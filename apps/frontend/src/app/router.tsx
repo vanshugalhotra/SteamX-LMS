@@ -15,6 +15,20 @@ export const router = createBrowserRouter([
     children: [
       { path: PATHS.home, element: <LandingPage /> },
       {
+        path: PATHS.about,
+        lazy: async () => {
+          const { AboutPage } = await import('@/features/landing/pages/AboutPage');
+          return { Component: AboutPage };
+        },
+      },
+      {
+        path: PATHS.contact,
+        lazy: async () => {
+          const { ContactPage } = await import('@/features/landing/pages/ContactPage');
+          return { Component: ContactPage };
+        },
+      },
+      {
         path: PATHS.login,
         loader: guestOnlyLoader,
         lazy: async () => {

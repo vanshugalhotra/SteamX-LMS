@@ -3,6 +3,8 @@ const TEACHER_BASE = '/steamx/teacher';
 
 export const PATHS = {
   home: '/',
+  about: '/about',
+  contact: '/contact',
   login: '/login',
   changePassword: '/change-password',
   admin: {
