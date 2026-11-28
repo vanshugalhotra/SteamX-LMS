@@ -22,9 +22,6 @@ describe('AboutPage', () => {
       screen.getByRole('heading', { name: 'Learning Beyond the Classroom' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Our Vision' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Get in touch' })).toHaveAttribute(
-      'href',
-      '/contact',
-    );
+    expect(screen.getByRole('link', { name: 'Get in touch' })).toHaveAttribute('href', '/contact');
   });
 });

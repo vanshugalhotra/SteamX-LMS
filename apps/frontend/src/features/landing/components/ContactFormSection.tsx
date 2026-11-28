@@ -16,12 +16,7 @@ const accents = {
   navy: 'bg-brand-navy text-white',
 };
 
-export function ContactFormSection({
-  number,
-  title,
-  accent,
-  children,
-}: ContactFormSectionProps) {
+export function ContactFormSection({ number, title, accent, children }: ContactFormSectionProps) {
   return (
     <section className="border-b-2 border-dashed border-coral-200 pb-6 last:border-0 last:pb-0">
       <h2 className="mb-4 flex items-center gap-3 text-lg font-semibold">

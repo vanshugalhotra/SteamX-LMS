@@ -12,11 +12,7 @@ const dots = {
   teal: 'bg-brand-secondary',
 };
 
-export function AboutSectionHeading({
-  title,
-  subtitle,
-  dot = 'coral',
-}: AboutSectionHeadingProps) {
+export function AboutSectionHeading({ title, subtitle, dot = 'coral' }: AboutSectionHeadingProps) {
   return (
     <header>
       <h2 className="flex items-center gap-3 text-3xl leading-tight font-semibold tracking-tight md:text-4xl">

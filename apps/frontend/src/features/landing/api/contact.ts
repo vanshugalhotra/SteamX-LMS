@@ -13,10 +13,7 @@ export interface ContactSubmission {
 export class ContactSubmissionError extends Error {
   readonly code: 'ENDPOINT_NOT_CONFIGURED' | 'REQUEST_FAILED';
 
-  constructor(
-    message: string,
-    code: 'ENDPOINT_NOT_CONFIGURED' | 'REQUEST_FAILED',
-  ) {
+  constructor(message: string, code: 'ENDPOINT_NOT_CONFIGURED' | 'REQUEST_FAILED') {
     super(message);
     this.name = 'ContactSubmissionError';
     this.code = code;

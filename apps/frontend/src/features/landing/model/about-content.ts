@@ -49,7 +49,8 @@ export const beliefs: AboutBelief[] = [
   },
   {
     title: 'Potential',
-    description: 'Help every child discover their strengths, build confidence and find their own path.',
+    description:
+      'Help every child discover their strengths, build confidence and find their own path.',
     symbol: '★',
     surface: 'bg-brand-navy',
     accent: 'bg-brand-accent text-brand-navy',
@@ -60,7 +61,8 @@ export const beliefs: AboutBelief[] = [
 export const programmes: AboutProgramme[] = [
   {
     title: 'Composite Skill Labs',
-    description: 'Integrated spaces where students explore, experiment and build practical skills across disciplines.',
+    description:
+      'Integrated spaces where students explore, experiment and build practical skills across disciplines.',
     icon: FlaskConical,
     accent: 'bg-brand-primary',
   },
@@ -72,14 +74,16 @@ export const programmes: AboutProgramme[] = [
   },
   {
     title: 'Climate & Sustainability',
-    description: 'Exploring environmental challenges and creating solutions for a more sustainable world.',
+    description:
+      'Exploring environmental challenges and creating solutions for a more sustainable world.',
     icon: Leaf,
     accent: 'bg-brand-secondary',
     iconInk: 'text-brand-navy',
   },
   {
     title: 'Entrepreneurship & Financial Literacy',
-    description: 'Developing initiative, problem-solving, financial awareness and an understanding of how ideas become impact.',
+    description:
+      'Developing initiative, problem-solving, financial awareness and an understanding of how ideas become impact.',
     icon: WalletCards,
     accent: 'bg-brand-accent',
     iconInk: 'text-brand-navy',
@@ -92,7 +96,8 @@ export const programmes: AboutProgramme[] = [
   },
   {
     title: 'Made around you',
-    description: 'Beyond these areas, we develop customised learning experiences, creative projects and programmes shaped around the needs of schools, communities and learners.',
+    description:
+      'Beyond these areas, we develop customised learning experiences, creative projects and programmes shaped around the needs of schools, communities and learners.',
     icon: Lightbulb,
     accent: 'bg-white',
   },

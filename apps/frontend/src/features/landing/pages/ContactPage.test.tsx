@@ -43,7 +43,10 @@ describe('ContactPage', () => {
     renderPage();
 
     await user.type(screen.getByRole('textbox', { name: 'Full Name *' }), 'Aarav Shah');
-    await user.type(screen.getByRole('textbox', { name: 'Email Address (optional)' }), 'aarav@example.com');
+    await user.type(
+      screen.getByRole('textbox', { name: 'Email Address (optional)' }),
+      'aarav@example.com',
+    );
     await user.click(screen.getByRole('radio', { name: 'Yes' }));
     await user.type(
       screen.getByRole('textbox', { name: 'Institution / Organisation Name' }),
@@ -78,7 +81,9 @@ describe('ContactPage', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Canada / United States' }));
     await user.click(screen.getByText('Select one or more'));
-    expect(screen.getByRole('checkbox', { name: 'School Board Collaborations' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('checkbox', { name: 'School Board Collaborations' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Composite Skill Lab' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: 'Rest of the World' }));

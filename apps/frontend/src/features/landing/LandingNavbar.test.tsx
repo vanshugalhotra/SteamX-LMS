@@ -14,9 +14,6 @@ describe('LandingNavbar', () => {
     expect(screen.getByRole('link', { name: 'SteamX home' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'About Us' })).toHaveAttribute('href', '/about');
     expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
-    expect(screen.getByRole('link', { name: 'Contact Us' })).toHaveAttribute(
-      'href',
-      '/contact',
-    );
+    expect(screen.getByRole('link', { name: 'Contact Us' })).toHaveAttribute('href', '/contact');
   });
 });

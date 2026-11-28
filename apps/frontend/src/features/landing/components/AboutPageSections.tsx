@@ -92,23 +92,29 @@ export function AboutBeyondClassroom() {
       <div className="grid items-stretch gap-5 lg:grid-cols-[7fr_5fr]">
         <article className="rounded-[28px] border-2 border-ink bg-white p-6 shadow-[7px_7px_0_0_var(--color-ink)] md:p-8">
           <p className="text-xl font-semibold leading-snug">
-            That&apos;s why we&apos;re developing our own learning software to support students as they explore concepts, follow their curiosity and learn at their own pace.
+            That&apos;s why we&apos;re developing our own learning software to support students as
+            they explore concepts, follow their curiosity and learn at their own pace.
           </p>
           <p className="mt-4">
-            Designed with schools, educators, homeschooling families and independent learners in mind, our platform aims to make meaningful, hands-on learning more accessible beyond traditional classroom settings.
+            Designed with schools, educators, homeschooling families and independent learners in
+            mind, our platform aims to make meaningful, hands-on learning more accessible beyond
+            traditional classroom settings.
           </p>
           <p className="mt-3">
-            Our platform supports students and the adults guiding their learning, making it easier to navigate new subjects, access learning resources and embrace independent exploration.
+            Our platform supports students and the adults guiding their learning, making it easier
+            to navigate new subjects, access learning resources and embrace independent exploration.
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
-            {['Schools', 'Educators', 'Homeschooling families', 'Independent learners'].map((item) => (
-              <span
-                key={item}
-                className="rounded-full border-2 border-brand-navy bg-brand-navy px-4 py-2 text-sm font-medium text-white shadow-[3px_3px_0_0_var(--color-brand-secondary)]"
-              >
-                {item}
-              </span>
-            ))}
+            {['Schools', 'Educators', 'Homeschooling families', 'Independent learners'].map(
+              (item) => (
+                <span
+                  key={item}
+                  className="rounded-full border-2 border-brand-navy bg-brand-navy px-4 py-2 text-sm font-medium text-white shadow-[3px_3px_0_0_var(--color-brand-secondary)]"
+                >
+                  {item}
+                </span>
+              ),
+            )}
           </div>
         </article>
         <div className="grid content-start gap-5">

@@ -16,8 +16,8 @@ export function ContactIntro() {
         Something brought you here. Let&apos;s take it from there.
       </p>
       <p className="mt-3 max-w-[42ch] text-base">
-        Interested in bringing STEAMX to your school, exploring our programmes, collaborating
-        with us or simply learning more? Get in touch.
+        Interested in bringing STEAMX to your school, exploring our programmes, collaborating with
+        us or simply learning more? Get in touch.
       </p>
 
       <ul aria-hidden="true" className="mt-8 flex max-w-md flex-wrap gap-3">

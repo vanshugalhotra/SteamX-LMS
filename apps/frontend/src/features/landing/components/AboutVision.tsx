@@ -26,8 +26,8 @@ export function AboutVision() {
           possibilities emerge.
         </p>
         <p className="mt-3">
-          The greatest discoveries happen when we look beyond boundaries and bring different ways
-          of thinking together.
+          The greatest discoveries happen when we look beyond boundaries and bring different ways of
+          thinking together.
         </p>
       </article>
     </section>

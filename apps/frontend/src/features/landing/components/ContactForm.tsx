@@ -23,11 +23,11 @@ const chips =
 export function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState(false);
-  const [submitErrorMessage, setSubmitErrorMessage] =
-    useState('Something went wrong. Please try again.');
+  const [submitErrorMessage, setSubmitErrorMessage] = useState(
+    'Something went wrong. Please try again.',
+  );
   const [sending, setSending] = useState(false);
-  const [associated, setAssociated] =
-    useState<'yes' | 'no' | undefined>(undefined);
+  const [associated, setAssociated] = useState<'yes' | 'no' | undefined>(undefined);
   const [region, setRegion] = useState<ContactValues['region'] | undefined>(undefined);
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
 
@@ -87,7 +87,12 @@ export function ContactForm() {
           <ContactFormSection number={1} title="Your Details" accent="teal">
             <FormField label="Full Name *" error={errors.name?.message}>
               {(control) => (
-                <Input {...control} {...register('name')} autoComplete="name" placeholder="Your full name" />
+                <Input
+                  {...control}
+                  {...register('name')}
+                  autoComplete="name"
+                  placeholder="Your full name"
+                />
               )}
             </FormField>
             <div className="grid gap-0 sm:grid-cols-2 sm:gap-3">
@@ -156,11 +161,7 @@ export function ContactForm() {
               <div className="mt-4">
                 <FormField label="Institution / Organisation Name">
                   {(control) => (
-                    <Input
-                      {...control}
-                      {...register('organisation')}
-                      autoComplete="organization"
-                    />
+                    <Input {...control} {...register('organisation')} autoComplete="organization" />
                   )}
                 </FormField>
                 <fieldset>
@@ -195,12 +196,7 @@ export function ContactForm() {
                 <div className="flex flex-wrap gap-2">
                   {['Parent', 'Guardian', 'Student', 'Educator', 'Other'].map((value) => (
                     <label key={value} className={chips}>
-                      <input
-                        {...register('role')}
-                        className="sr-only"
-                        type="radio"
-                        value={value}
-                      />
+                      <input {...register('role')} className="sr-only" type="radio" value={value} />
                       {value}
                     </label>
                   ))}
@@ -235,9 +231,7 @@ export function ContactForm() {
                 ))}
               </div>
             </fieldset>
-            {errors.region && (
-              <p className="mt-2 text-xs text-danger">{errors.region.message}</p>
-            )}
+            {errors.region && <p className="mt-2 text-xs text-danger">{errors.region.message}</p>}
           </ContactFormSection>
 
           <ContactFormSection number={4} title="What Are You Interested In?" accent="magenta">
@@ -267,10 +261,14 @@ export function ContactForm() {
                 />
               )}
             </FormField>
-            {submitError && (
-              <Alert className="mb-4">{submitErrorMessage}</Alert>
-            )}
-            <Button type="submit" variant="neo" size="lg" className="rounded-full" disabled={sending}>
+            {submitError && <Alert className="mb-4">{submitErrorMessage}</Alert>}
+            <Button
+              type="submit"
+              variant="neo"
+              size="lg"
+              className="rounded-full"
+              disabled={sending}
+            >
               {sending ? 'Sending…' : 'Send message'}
             </Button>
           </ContactFormSection>
