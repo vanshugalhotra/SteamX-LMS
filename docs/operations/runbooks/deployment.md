@@ -41,17 +41,19 @@ pnpm --dir infra staging:deploy app
 This builds an ARM64 Docker image, tags it with the git SHA, pushes to ECR (skips if the tag
 already exists), then runs `cdk deploy`. Migrations run automatically at container startup.
 
-## Deploy frontend only
+## Deploy frontend
 
-Build the SPA and sync to S3, then invalidate CloudFront:
-
-```powershell
-pnpm --dir apps/frontend build
-
-# Get the bucket name and distribution ID from Foundation outputs
-aws s3 sync apps/frontend/dist s3://<MediaBucketName>/spa/ --delete --region ap-south-1
-aws cloudfront create-invalidation --distribution-id <DistributionId> --paths "/*"
-```
+1. Merge frontend changes to `main` to deploy to staging.
+2. For a manual deploy, get `MediaBucketName`, `DistributionId`, and `AppUrl` from Foundation,
+   then run:
+   ```powershell
+   $env:VITE_API_URL = "<AppUrl>"
+   pnpm --dir apps/frontend build
+   $MediaBucketName = "<MediaBucketName>"
+   $DistributionId = "<DistributionId>"
+   aws s3 sync apps/frontend/dist "s3://$MediaBucketName/spa/" --delete --cache-control "no-cache" --region ap-south-1
+   aws cloudfront create-invalidation --distribution-id <DistributionId> --paths "/*"
+   ```
 
 ## Stop staging (save cost)
 
