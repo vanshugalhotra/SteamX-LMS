@@ -7,7 +7,7 @@ const account = '123456789012';
 const distributionArn = 'arn:aws:cloudfront::123456789012:distribution/EDFDVBD6EXAMPLE';
 const foundationStackArn =
   'arn:aws:cloudformation:ap-south-1:123456789012:stack/SteamxStagingFoundation/12345678-1234-1234-1234-123456789012';
-const providerArn = 'arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com';
+const providerArn = `arn:aws:iam::${account}:oidc-provider/token.actions.githubusercontent.com`;
 vi.setConfig({ testTimeout: 30000 });
 
 function getObject(value: unknown): Record<string, unknown> {
@@ -27,7 +27,7 @@ function getStringList(value: unknown): string[] {
   throw new Error('Expected a string or a list of strings in the synthesized template.');
 }
 
-function createRoleStack(githubOidcProviderArn?: string) {
+function createRoleStack() {
   const app = new App();
   const stack = new Stack(app, 'RoleTestStack', {
     env: { account, region: 'ap-south-1' },
@@ -38,7 +38,6 @@ function createRoleStack(githubOidcProviderArn?: string) {
   new GitHubDeployRole(stack, 'FrontendDeployRole', {
     envName: 'staging',
     githubRepo: 'vanshugalhotra/SteamX-LMS',
-    githubOidcProviderArn,
     mediaBucket,
     distributionArn,
     foundationStackArn,
@@ -109,12 +108,10 @@ function expectDeployPolicy(template: Template): void {
 }
 
 describe('GitHubDeployRole', () => {
-  it('creates the staging provider and a fixed-name role with restricted trust and permissions', () => {
+  it('imports the account OIDC provider and creates a fixed-name role with restricted trust and permissions', () => {
     const template = createRoleStack();
-    template.hasResourceProperties('Custom::AWSCDKOpenIdConnectProvider', {
-      Url: 'https://token.actions.githubusercontent.com',
-      ClientIDList: ['sts.amazonaws.com'],
-    });
+    template.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 0);
+    template.resourceCountIs('AWS::IAM::OIDCProvider', 0);
 
     const roles = Object.values(template.findResources('AWS::IAM::Role'));
     const role = roles.find(
@@ -127,6 +124,7 @@ describe('GitHubDeployRole', () => {
         {
           Effect: 'Allow',
           Action: 'sts:AssumeRoleWithWebIdentity',
+          Principal: { Federated: providerArn },
           Condition: {
             StringEquals: {
               'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
@@ -139,27 +137,5 @@ describe('GitHubDeployRole', () => {
     });
     expect(role?.Properties.ManagedPolicyArns).toBeUndefined();
     expectDeployPolicy(template);
-  });
-
-  it('imports a configured OIDC provider instead of creating one', () => {
-    const template = createRoleStack(providerArn);
-    template.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 0);
-    template.hasResourceProperties('AWS::IAM::Role', {
-      RoleName: 'steamx-staging-frontend-deploy',
-      AssumeRolePolicyDocument: {
-        Statement: [
-          {
-            Principal: { Federated: providerArn },
-            Condition: {
-              StringEquals: {
-                'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-                'token.actions.githubusercontent.com:sub':
-                  'repo:vanshugalhotra/SteamX-LMS:environment:staging',
-              },
-            },
-          },
-        ],
-      },
-    });
   });
 });

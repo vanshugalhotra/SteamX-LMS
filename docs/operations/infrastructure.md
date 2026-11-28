@@ -52,10 +52,12 @@ from Foundation. The fixed role ARN survives Foundation recreation; the role can
 `media/spa/`, invalidate the staging distribution, and describe Foundation (no object reads,
 curriculum `assets/`, or uploads access).
 
-Foundation creates the account-wide GitHub OIDC provider unless `githubOidcProviderArn` is set;
-future pipelines should reuse it. `VITE_API_URL` is currently set to `AppUrl` at build time until
-relative API URLs are supported (FE-INFRA). Production is not configured; later it can use a
-reviewer-protected `production` GitHub environment and a role trusting that environment.
+The GitHub OIDC provider is account-wide and must be created once outside CDK-managed stacks; the
+deploy-role construct imports its ARN derived from the stack account. This keeps it available when
+Foundation is destroyed and lets future pipelines reuse it. `VITE_API_URL` is currently set to
+`AppUrl` at build time until relative API URLs are supported (FE-INFRA). Production is not
+configured; later it can use a reviewer-protected `production` GitHub environment and a role
+trusting that environment.
 
 ## Migrations
 

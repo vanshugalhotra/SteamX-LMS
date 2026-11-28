@@ -1,10 +1,9 @@
-import { Duration, aws_iam as iam, aws_s3 as s3 } from 'aws-cdk-lib';
+import { Duration, Stack, aws_iam as iam, aws_s3 as s3 } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
 
 export interface GitHubDeployRoleProps {
   envName: string;
   githubRepo: string;
-  githubOidcProviderArn?: string;
   mediaBucket: s3.IBucket;
   distributionArn: string;
   foundationStackArn: string;
@@ -12,16 +11,12 @@ export interface GitHubDeployRoleProps {
 
 export class GitHubDeployRole extends iam.Role {
   constructor(scope: Construct, id: string, props: GitHubDeployRoleProps) {
-    const provider = props.githubOidcProviderArn
-      ? iam.OpenIdConnectProvider.fromOpenIdConnectProviderArn(
-          scope,
-          `${id}Provider`,
-          props.githubOidcProviderArn,
-        )
-      : new iam.OpenIdConnectProvider(scope, `${id}Provider`, {
-          url: 'https://token.actions.githubusercontent.com',
-          clientIds: ['sts.amazonaws.com'],
-        });
+    const providerArn = `arn:aws:iam::${Stack.of(scope).account}:oidc-provider/token.actions.githubusercontent.com`;
+    const provider = iam.OpenIdConnectProvider.fromOpenIdConnectProviderArn(
+      scope,
+      `${id}Provider`,
+      providerArn,
+    );
 
     super(scope, id, {
       roleName: `steamx-${props.envName}-frontend-deploy`,

@@ -43,8 +43,17 @@ already exists), then runs `cdk deploy`. Migrations run automatically at contain
 
 ## Deploy frontend
 
-1. Merge frontend changes to `main` to deploy to staging.
-2. For a manual deploy, get `MediaBucketName`, `DistributionId`, and `AppUrl` from Foundation,
+1. Check for the account-wide GitHub OIDC provider:
+   ```powershell
+   aws iam list-open-id-connect-providers --query "OpenIDConnectProviderList[].Arn" --output text
+   ```
+   If `arn:aws:iam::<ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com` is absent,
+   create it once:
+   ```powershell
+   aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com --region us-east-1
+   ```
+2. Merge frontend changes to `main` to deploy to staging.
+3. For a manual deploy, get `MediaBucketName`, `DistributionId`, and `AppUrl` from Foundation,
    then run:
    ```powershell
    $env:VITE_API_URL = "<AppUrl>"
