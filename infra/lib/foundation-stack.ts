@@ -13,6 +13,7 @@ import type { StackProps } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
 import { ContainerRegistry } from './constructs/container-registry.js';
 import { Database } from './constructs/database.js';
+import { GitHubDeployRole } from './constructs/github-deploy-role.js';
 import { LocalDevAccess } from './constructs/local-dev-access.js';
 import { Network } from './constructs/network.js';
 import { PrivateBucket } from './constructs/private-bucket.js';
@@ -108,7 +109,7 @@ export class FoundationStack extends Stack {
       this.uploadsBucket,
     );
 
-    new WebDistribution(this, 'WebDistribution', {
+    const webDistribution = new WebDistribution(this, 'WebDistribution', {
       appOrigin: config.appOrigin,
       domainName: config.domainName,
       hostedZone: this.hostedZone,
@@ -117,7 +118,20 @@ export class FoundationStack extends Stack {
       originVerifySecret: this.originVerifySecret,
     });
 
+    const frontendDeployRole = new GitHubDeployRole(this, 'FrontendDeployRole', {
+      envName: config.envName,
+      githubRepo: config.githubRepo,
+      mediaBucket: this.mediaBucket,
+      distributionArn: webDistribution.distributionArn,
+      foundationStackArn: this.formatArn({
+        service: 'cloudformation',
+        resource: 'stack',
+        resourceName: `${this.stackName}/*`,
+      }),
+    });
+
     new CfnOutput(this, 'MediaBucketName', { value: this.mediaBucket.bucketName });
+    new CfnOutput(this, 'FrontendDeployRoleArn', { value: frontendDeployRole.roleArn });
     new CfnOutput(this, 'UploadsBucketName', { value: this.uploadsBucket.bucketName });
     new CfnOutput(this, 'LocalDevUserName', { value: localDevAccess.user.userName });
     new CfnOutput(this, 'ApiRepositoryName', { value: this.repository.repositoryName });

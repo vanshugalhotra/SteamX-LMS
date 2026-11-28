@@ -439,6 +439,7 @@ describe('FoundationStack', () => {
     template.hasOutput('DistributionId', {});
     template.hasOutput('DistributionDomainName', {});
     template.hasOutput('AppUrl', {});
+    template.hasOutput('FrontendDeployRoleArn', {});
   });
 
   it('applies project and environment tags to the stack', () => {
