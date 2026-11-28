@@ -48,4 +48,14 @@ describe('loadEnvironmentConfig', () => {
     );
     expect(loaded.config.account).toBe(stagingConfig.account);
   });
+
+  it('rejects a malformed GitHub repository', () => {
+    expect(() =>
+      loadEnvironmentConfig(
+        { ...stagingConfig, githubRepo: 'owner/repo/extra' },
+        {},
+        { STEAMX_BUDGET_EMAIL: 'budget-recipient' },
+      ),
+    ).toThrow('githubRepo must be in owner/repo format');
+  });
 });
