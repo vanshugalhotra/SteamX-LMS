@@ -121,7 +121,6 @@ export class FoundationStack extends Stack {
     const frontendDeployRole = new GitHubDeployRole(this, 'FrontendDeployRole', {
       envName: config.envName,
       githubRepo: config.githubRepo,
-      githubOidcProviderArn: config.githubOidcProviderArn,
       mediaBucket: this.mediaBucket,
       distributionArn: webDistribution.distributionArn,
       foundationStackArn: this.formatArn({
