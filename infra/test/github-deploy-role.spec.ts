@@ -38,6 +38,8 @@ function createRoleStack() {
   new GitHubDeployRole(stack, 'FrontendDeployRole', {
     envName: 'staging',
     githubRepo: 'vanshugalhotra/SteamX-LMS',
+    githubOwnerId: '48551590',
+    githubRepositoryId: '1402998217',
     mediaBucket,
     distributionArn,
     foundationStackArn,
@@ -129,7 +131,7 @@ describe('GitHubDeployRole', () => {
             StringEquals: {
               'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
               'token.actions.githubusercontent.com:sub':
-                'repo:vanshugalhotra/SteamX-LMS:environment:staging',
+                'repo:vanshugalhotra@48551590/SteamX-LMS@1402998217:environment:staging',
             },
           },
         },
