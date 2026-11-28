@@ -4,6 +4,8 @@ import type { Construct } from 'constructs';
 export interface GitHubDeployRoleProps {
   envName: string;
   githubRepo: string;
+  githubOwnerId: string;
+  githubRepositoryId: string;
   mediaBucket: s3.IBucket;
   distributionArn: string;
   foundationStackArn: string;
@@ -11,6 +13,11 @@ export interface GitHubDeployRoleProps {
 
 export class GitHubDeployRole extends iam.Role {
   constructor(scope: Construct, id: string, props: GitHubDeployRoleProps) {
+    const [githubOwner, githubRepository] = props.githubRepo.split('/');
+    if (!githubOwner || !githubRepository) {
+      throw new Error('githubRepo must be in owner/repo format.');
+    }
+
     const providerArn = `arn:aws:iam::${Stack.of(scope).account}:oidc-provider/token.actions.githubusercontent.com`;
     const provider = iam.OpenIdConnectProvider.fromOpenIdConnectProviderArn(
       scope,
@@ -23,7 +30,7 @@ export class GitHubDeployRole extends iam.Role {
       assumedBy: new iam.WebIdentityPrincipal(provider.openIdConnectProviderArn, {
         StringEquals: {
           'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-          'token.actions.githubusercontent.com:sub': `repo:${props.githubRepo}:environment:${props.envName}`,
+          'token.actions.githubusercontent.com:sub': `repo:${githubOwner}@${props.githubOwnerId}/${githubRepository}@${props.githubRepositoryId}:environment:${props.envName}`,
         },
       }),
       maxSessionDuration: Duration.hours(1),

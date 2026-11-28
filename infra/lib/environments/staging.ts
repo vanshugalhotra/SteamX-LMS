@@ -8,6 +8,8 @@ export const stagingConfig: EnvConfig = {
   account: '761774876116',
   region: 'ap-south-1',
   githubRepo: 'vanshugalhotra/SteamX-LMS',
+  githubOwnerId: '48551590',
+  githubRepositoryId: '1402998217',
   monthlyBudgetUsd: 25,
   domainName: DOMAIN_NAME,
   appOrigin: `https://learn.${DOMAIN_NAME}`,

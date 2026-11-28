@@ -3,6 +3,8 @@ export interface EnvConfig {
   account: string;
   region: string;
   githubRepo: string;
+  githubOwnerId: string;
+  githubRepositoryId: string;
   monthlyBudgetUsd: number;
   domainName: string;
   appOrigin: string;
