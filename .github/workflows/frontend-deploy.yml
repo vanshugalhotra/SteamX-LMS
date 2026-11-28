@@ -2,8 +2,7 @@ name: Frontend deploy (staging)
 
 on:
   push:
-    # TEMP: remove fix-cd after validating the staging deploy from a feature branch.
-    branches: [main, fix-cd]
+    branches: [main]
     paths:
       - apps/frontend/**
       - packages/**
