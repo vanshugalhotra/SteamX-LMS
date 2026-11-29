@@ -238,7 +238,7 @@ describe('Deploy roles', () => {
       [
         'cloudformation:DescribeStacks',
         'ecr:GetAuthorizationToken',
-        'ecr:BatchCheckLayerAvailability,ecr:CompleteLayerUpload,ecr:DescribeImages,ecr:InitiateLayerUpload,ecr:PutImage,ecr:UploadLayerPart',
+        'ecr:BatchCheckLayerAvailability,ecr:BatchGetImage,ecr:CompleteLayerUpload,ecr:DescribeImages,ecr:InitiateLayerUpload,ecr:PutImage,ecr:UploadLayerPart',
         'ecs:DescribeServices,ecs:UpdateService',
         'ecs:DescribeTaskDefinition,ecs:RegisterTaskDefinition',
         'iam:PassRole',
@@ -251,7 +251,7 @@ describe('Deploy roles', () => {
     expect(
       getResourceList(
         byAction.get(
-          'ecr:BatchCheckLayerAvailability,ecr:CompleteLayerUpload,ecr:DescribeImages,ecr:InitiateLayerUpload,ecr:PutImage,ecr:UploadLayerPart',
+          'ecr:BatchCheckLayerAvailability,ecr:BatchGetImage,ecr:CompleteLayerUpload,ecr:DescribeImages,ecr:InitiateLayerUpload,ecr:PutImage,ecr:UploadLayerPart',
         )?.Resource,
       ),
     ).toEqual([`arn:aws:ecr:ap-south-1:${account}:repository/steamx-staging-api`]);

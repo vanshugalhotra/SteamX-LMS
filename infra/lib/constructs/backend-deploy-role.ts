@@ -62,6 +62,7 @@ export class BackendDeployRole extends iam.Role {
     this.addToPolicy(
       new iam.PolicyStatement({
         actions: [
+          'ecr:BatchGetImage',
           'ecr:BatchCheckLayerAvailability',
           'ecr:InitiateLayerUpload',
           'ecr:UploadLayerPart',
