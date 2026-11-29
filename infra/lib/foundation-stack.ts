@@ -6,14 +6,16 @@ import {
   aws_budgets as budgets,
   aws_certificatemanager as acm,
   aws_ec2 as ec2,
+  aws_iam as iam,
   aws_route53 as route53,
   aws_secretsmanager as secretsmanager,
 } from 'aws-cdk-lib';
 import type { StackProps } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
 import { ContainerRegistry } from './constructs/container-registry.js';
+import { BackendDeployRole } from './constructs/backend-deploy-role.js';
 import { Database } from './constructs/database.js';
-import { GitHubDeployRole } from './constructs/github-deploy-role.js';
+import { FrontendDeployRole } from './constructs/frontend-deploy-role.js';
 import { LocalDevAccess } from './constructs/local-dev-access.js';
 import { Network } from './constructs/network.js';
 import { PrivateBucket } from './constructs/private-bucket.js';
@@ -118,11 +120,17 @@ export class FoundationStack extends Stack {
       originVerifySecret: this.originVerifySecret,
     });
 
-    const frontendDeployRole = new GitHubDeployRole(this, 'FrontendDeployRole', {
+    const githubOidcProvider = iam.OpenIdConnectProvider.fromOpenIdConnectProviderArn(
+      this,
+      'GitHubOidcProvider',
+      `arn:aws:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`,
+    );
+    const frontendDeployRole = new FrontendDeployRole(this, 'FrontendDeployRole', {
       envName: config.envName,
       githubRepo: config.githubRepo,
       githubOwnerId: config.githubOwnerId,
       githubRepositoryId: config.githubRepositoryId,
+      oidcProvider: githubOidcProvider,
       mediaBucket: this.mediaBucket,
       distributionArn: webDistribution.distributionArn,
       foundationStackArn: this.formatArn({
@@ -131,9 +139,18 @@ export class FoundationStack extends Stack {
         resourceName: `${this.stackName}/*`,
       }),
     });
+    const backendDeployRole = new BackendDeployRole(this, 'BackendDeployRole', {
+      envName: config.envName,
+      githubRepo: config.githubRepo,
+      githubOwnerId: config.githubOwnerId,
+      githubRepositoryId: config.githubRepositoryId,
+      oidcProvider: githubOidcProvider,
+      repositoryArn: this.repository.repositoryArn,
+    });
 
     new CfnOutput(this, 'MediaBucketName', { value: this.mediaBucket.bucketName });
     new CfnOutput(this, 'FrontendDeployRoleArn', { value: frontendDeployRole.roleArn });
+    new CfnOutput(this, 'BackendDeployRoleArn', { value: backendDeployRole.roleArn });
     new CfnOutput(this, 'UploadsBucketName', { value: this.uploadsBucket.bucketName });
     new CfnOutput(this, 'LocalDevUserName', { value: localDevAccess.user.userName });
     new CfnOutput(this, 'ApiRepositoryName', { value: this.repository.repositoryName });

@@ -43,21 +43,40 @@ access keys; create them manually in the AWS console.
 
 ## Frontend deployment
 
-Staging deploys on frontend changes merged to `main`; GitHub Actions also supports manual dispatch.
+Staging frontend deploys on frontend-related changes merged to `main`; GitHub Actions also supports
+manual dispatch. The workflow builds and deploys independently and does not wait for the CI workflow.
+Backend-only changes do not trigger a frontend deployment.
 The deployment syncs `dist/` to `media/spa/` with `--delete`, removing old hashed assets. An open
 tab requesting a removed chunk can see a 404 and should reload after CloudFront invalidation.
-The GitHub `staging` environment should allow `main` and define `AWS_ROLE_ARN` from Foundation's
+The GitHub `staging` environment should allow `main` and define `AWS_FRONTEND_ROLE_ARN` from Foundation's
 `FrontendDeployRoleArn` output. The workflow reads `MediaBucketName`, `DistributionId`, and `AppUrl`
 from Foundation. The fixed role ARN survives Foundation recreation; the role can manage only
 `media/spa/`, invalidate the staging distribution, and describe Foundation (no object reads,
 curriculum `assets/`, or uploads access).
 
 The GitHub OIDC provider is account-wide and must be created once outside CDK-managed stacks; the
-deploy-role construct imports its ARN derived from the stack account. This keeps it available when
-Foundation is destroyed and lets future pipelines reuse it. `VITE_API_URL` is currently set to
-`AppUrl` at build time until relative API URLs are supported (FE-INFRA). Production is not
-configured; later it can use a reviewer-protected `production` GitHub environment and a role
-trusting that environment.
+Foundation stack imports it once and shares that provider object between both deploy roles. This
+keeps it available when Foundation is destroyed and avoids trying to create a second account-wide
+provider. The frontend environment variable is `AWS_FRONTEND_ROLE_ARN`, set to
+`FrontendDeployRoleArn`.
+`VITE_API_URL` is currently set to `AppUrl` at build time until relative API URLs are supported
+(FE-INFRA).
+
+## Backend deployment
+
+The normal staging backend deploy path is `.github/workflows/backend-deploy.yml`: it runs after
+successful CI for a push to `main`, or by manual dispatch. Manual dispatch can select an existing
+ECR `image_tag` for rollback. The workflow skips the ECS update when the App stack is absent or the
+API service has `desiredCount: 0`; bring staging up with `staging:deploy app` or `staging:start`,
+then re-run it. CI-created ECS task definitions are outside CloudFormation, so the next
+`staging:deploy app` replaces the current task definition with the image built from that checkout.
+
+Set the GitHub `staging` environment variable `AWS_BACKEND_ROLE_ARN` to Foundation's
+`BackendDeployRoleArn` output. The fixed `steamx-staging-backend-deploy` role can push images only
+to the API ECR repository, register task definitions, update only the `api` service, pass only App
+roles matching the App stack name prefix to ECS tasks, and describe the Foundation and App stacks.
+It cannot access S3 or CloudFront, or assume CDK bootstrap roles. The frontend's separate role uses
+`AWS_FRONTEND_ROLE_ARN`.
 
 ## Migrations
 
@@ -67,16 +86,27 @@ concurrent attempts during rolling deploys. Set `SKIP_MIGRATIONS=true` to skip.
 
 **Rule:** migrations must be backward-compatible — expand first, contract in a later release.
 
+If migration startup fails, ECS circuit-breaker rollback leaves the old tasks serving. Fix forward
+with a new migration. If Prisma recorded a failed migration, use ECS Exec and
+`prisma migrate resolve` with `--rolled-back` or `--applied` according to the actual database
+state.
+
+## Production status
+
+Production is not built. Its defined prerequisites are a reviewer-protected `production` GitHub
+environment with its own deploy role, plus a pre-deploy RDS snapshot and 14-day point-in-time
+recovery at production go-live (INFRA-16).
+
 ## Lifecycle scripts
 
 All in `infra/scripts/`, exposed via `pnpm` scripts. TypeScript + tsx, works on Windows.
 
-| Command                                       | What it does                                                                                                  |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `staging:deploy [all\|cert\|foundation\|app]` | Deploy the requested stack(s). App: builds ARM64 image → pushes to ECR → `cdk deploy`. Starts RDS if stopped. |
-| `staging:start`                               | Start RDS, restore ECS autoscaling, wait for stable.                                                          |
-| `staging:stop`                                | Scale ECS to 0, stop RDS.                                                                                     |
-| `staging:destroy`                             | Destroy App stack, stop RDS. Requires confirmation.                                                           |
-| `staging:destroy-data`                        | Destroy Foundation (all data). Requires `protectData: false`, App already destroyed, and confirmation phrase. |
-| `staging:destroy-all`                         | Destroy Foundation + Cert. Same guards as destroy-data.                                                       |
-| `staging:create-admin [--reset]`              | Run admin-create as a one-off ECS task using credentials from `apps/backend/.env`.                            |
+| Command                                       | What it does                                                                                                                                                                                       |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staging:deploy [all\|cert\|foundation\|app]` | Deploy the requested stack(s). App: builds ARM64 image → pushes to ECR → `cdk deploy`. Starts RDS if stopped. Use for infra changes and manual deploys; CI is the normal backend code deploy path. |
+| `staging:start`                               | Start RDS, restore ECS autoscaling, wait for stable.                                                                                                                                               |
+| `staging:stop`                                | Scale ECS to 0, stop RDS.                                                                                                                                                                          |
+| `staging:destroy`                             | Destroy App stack, stop RDS. Requires confirmation.                                                                                                                                                |
+| `staging:destroy-data`                        | Destroy Foundation (all data). Requires `protectData: false`, App already destroyed, and confirmation phrase.                                                                                      |
+| `staging:destroy-all`                         | Destroy Foundation + Cert. Same guards as destroy-data.                                                                                                                                            |
+| `staging:create-admin [--reset]`              | Run admin-create as a one-off ECS task using credentials from `apps/backend/.env`.                                                                                                                 |
