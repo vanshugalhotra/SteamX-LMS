@@ -312,6 +312,40 @@ export const router = createBrowserRouter([
           { path: PATHS.teacher.base, loader: () => redirect(PATHS.teacher.deliveries) },
         ],
       },
+      {
+        loader: roleProtectedLoader('student'),
+        lazy: async () => {
+          const { StudentLayout } = await import('@/features/student/components/StudentLayout');
+          return { Component: StudentLayout };
+        },
+        children: [
+          {
+            path: PATHS.student.dashboard,
+            lazy: async () => {
+              const { StudentDashboardPage } =
+                await import('@/features/student/pages/StudentDashboardPage');
+              return { Component: StudentDashboardPage };
+            },
+          },
+          {
+            path: PATHS.student.courses,
+            lazy: async () => {
+              const { StudentCoursesPage } =
+                await import('@/features/student/pages/StudentCoursesPage');
+              return { Component: StudentCoursesPage };
+            },
+          },
+          {
+            path: PATHS.student.course(':deliveryId'),
+            lazy: async () => {
+              const { StudentCoursePage } =
+                await import('@/features/student/pages/StudentCoursePage');
+              return { Component: StudentCoursePage };
+            },
+          },
+          { path: PATHS.student.base, loader: () => redirect(PATHS.student.dashboard) },
+        ],
+      },
       { path: '*', element: <div className="p-6">Page not found</div> },
     ],
   },

@@ -1,8 +1,8 @@
 import { ClipboardList } from 'lucide-react';
 import { Link, NavLink } from 'react-router';
 import { Logo } from '@/components/Logo';
+import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
-import { useSession } from '@/features/auth/queries';
 import { cn } from '@/lib/utils';
 import { PATHS } from '@/lib/paths';
 
@@ -10,8 +10,6 @@ const linkClass =
   'flex shrink-0 items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-4 focus-visible:ring-ring/40';
 
 export function TeacherSidebar() {
-  const profile = useSession();
-
   return (
     <aside className="bg-gray-50 lg:w-64 lg:shrink-0">
       <div className="flex flex-col gap-3 p-4 lg:sticky lg:top-0 lg:h-svh lg:p-6">
@@ -40,12 +38,7 @@ export function TeacherSidebar() {
             My Deliveries
           </NavLink>
         </nav>
-        <div className="hidden rounded-3xl bg-coral-500 p-4 text-brand-navy lg:mt-auto lg:block">
-          <p className="text-[11px]">Signed in as</p>
-          <p className="text-sm font-semibold">{profile?.name}</p>
-          <p className="text-[11px] capitalize">{profile?.roleKey}</p>
-          <LogoutButton className="mt-3 w-full" />
-        </div>
+        <PortalSidebarAccount className="hidden lg:block" />
       </div>
     </aside>
   );
