@@ -251,6 +251,9 @@ describe('Global authentication guard (e2e)', () => {
       .get('/api/v1/test-auth/public')
       .expect(200)
       .expect({ public: true });
-    await request(app.getHttpServer()).get('/health/live').expect(200).expect({ status: 'ok' });
+    await request(app.getHttpServer())
+      .get('/health/live')
+      .expect(200)
+      .expect({ status: 'ok', version: 'dev' });
   });
 });

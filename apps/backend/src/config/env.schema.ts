@@ -22,6 +22,7 @@ const MAX_ASSET_ACCESS_TTL_SECONDS = 12 * 60 * 60;
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    GIT_SHA: z.string().default('dev'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3333),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
@@ -149,6 +150,7 @@ const envSchema = z
   })
   .transform((env) => ({
     NODE_ENV: env.NODE_ENV,
+    GIT_SHA: env.GIT_SHA,
     PORT: env.PORT,
     LOG_LEVEL: env.LOG_LEVEL,
     DATABASE_URL: env.DATABASE_URL,

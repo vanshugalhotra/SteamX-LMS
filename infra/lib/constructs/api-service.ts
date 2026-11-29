@@ -12,6 +12,7 @@ import {
 import { Construct } from 'constructs';
 import { API_PORT } from './network.js';
 import type { EnvConfig } from '../environments/types.js';
+import { ecsClusterName } from '../naming.js';
 
 export interface ApiServiceProps {
   config: EnvConfig;
@@ -34,7 +35,7 @@ export class ApiService extends Construct {
 
     this.cluster = new ecs.Cluster(this, 'Cluster', {
       vpc: props.vpc,
-      clusterName: `steamx-${props.config.envName}`,
+      clusterName: ecsClusterName(props.config.envName),
       containerInsightsV2: ecs.ContainerInsights.DISABLED,
     });
 

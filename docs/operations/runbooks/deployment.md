@@ -31,15 +31,29 @@ AWS_ACCESS_KEY_ID=<manually-created local-dev key>
 AWS_SECRET_ACCESS_KEY=<manually-created local-dev secret>
 ```
 
-## Deploy a code change
+## Deploy a backend code change
+
+CI is the normal staging backend deployment path. After a successful CI run for a push to `main`,
+the backend workflow checks out that exact commit, builds and pushes its ARM64 image if needed,
+then deploys and verifies it. A manual run is available from **Actions → Backend deploy (staging)**.
+An optional `image_tag` must already exist in ECR and is intended for a rollback.
+
+The workflow pushes or reuses the image even when it cannot deploy. If the App stack is down or
+the ECS service has `desiredCount: 0`, it skips deployment and reports which command to run:
+`pnpm staging:deploy app` for a down App stack, or `pnpm staging:start` for stopped staging.
+Re-run the workflow after bringing staging up.
+
+`staging:deploy app` remains the manual path for infrastructure changes and local use:
 
 ```powershell
 $env:STEAMX_BUDGET_EMAIL = "alerts@example.com"
 pnpm --dir infra staging:deploy app
 ```
 
-This builds an ARM64 Docker image, tags it with the git SHA, pushes to ECR (skips if the tag
-already exists), then runs `cdk deploy`. Migrations run automatically at container startup.
+This builds an ARM64 Docker image, tags it with the short git SHA, pushes to ECR (skips if the tag
+already exists), then runs `cdk deploy`. CI-deployed task definitions are outside CloudFormation;
+the next `staging:deploy app` replaces the CI task definition with the image tag from that local
+checkout. Migrations run automatically at container startup.
 
 ## Deploy frontend
 
@@ -105,15 +119,21 @@ or `protectData` is true.
 ECS deployment circuit breaker is enabled — if the new task fails health checks, ECS
 automatically rolls back to the previous task definition.
 
-To manually roll back:
+For a manual rollback, run **Backend deploy (staging)** with `image_tag` set to the previous
+commit's short SHA. The image must still exist in ECR.
 
-```powershell
-# Find the previous task definition revision
-aws ecs describe-services --cluster steamx-staging --services api --region ap-south-1 --query "services[0].taskDefinition"
+If a migration makes startup fail, the circuit breaker rolls back the deployment and old tasks
+continue serving. Fix forward with a new backward-compatible migration. If Prisma recorded a failed
+migration, use ECS Exec in a running API task to run `prisma migrate resolve --rolled-back
+<migration_name>` or `prisma migrate resolve --applied <migration_name>`, choosing the option
+that matches the actual database state. Do not edit migration history to conceal a partial change.
+Migrations must remain backward-compatible: expand first, contract in a later release.
 
-# Force a deploy with the previous revision
-aws ecs update-service --cluster steamx-staging --service api --task-definition <previous-revision> --force-new-deployment --region ap-south-1
-```
+## Production status
+
+Production is not deployed or configured. At go-live, create a reviewer-protected `production`
+GitHub environment and its own deploy role. Add a pre-deploy RDS snapshot and 14-day point-in-time
+recovery as tracked by INFRA-16.
 
 ## Password reset for an admin
 

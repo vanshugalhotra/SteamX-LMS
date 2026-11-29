@@ -1,0 +1,306 @@
+name: Backend deploy (staging)
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Existing ECR image tag for a manual rollback
+        required: false
+        type: string
+
+concurrency:
+  group: backend-deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-24.04-arm
+    environment: staging
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AWS_REGION: ap-south-1
+      FOUNDATION_STACK: SteamxStagingFoundation
+      APP_STACK: SteamxStagingApp
+      ECS_CLUSTER: steamx-staging
+      ECS_SERVICE: api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_BACKEND_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Read Foundation outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          write_output() {
+            local variable="$1"
+            local key="$2"
+            local value
+            if ! value="$(aws cloudformation describe-stacks \
+              --stack-name "$FOUNDATION_STACK" \
+              --query "Stacks[0].Outputs[?OutputKey=='${key}'].OutputValue | [0]" \
+              --output text)"; then
+              echo "::error::Could not read Foundation stack '$FOUNDATION_STACK'. Deploy it before running this workflow."
+              exit 1
+            fi
+            if [[ -z "$value" || "$value" == "None" ]]; then
+              echo "::error::Foundation stack '$FOUNDATION_STACK' is missing required output '$key'."
+              exit 1
+            fi
+            printf '%s=%s\n' "$variable" "$value" >> "$GITHUB_ENV"
+          }
+
+          write_output ECR_REPOSITORY_URI ApiRepositoryUri
+          write_output ECR_REPOSITORY_NAME ApiRepositoryName
+          write_output APP_URL AppUrl
+
+      - name: Resolve image tag
+        id: tag
+        shell: bash
+        env:
+          DISPATCH_IMAGE_TAG: ${{ inputs.image_tag }}
+          DEPLOY_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ -n "$DISPATCH_IMAGE_TAG" ]]; then
+            if [[ ! "$DISPATCH_IMAGE_TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+              echo "::error::image_tag is not a valid ECR image tag."
+              exit 1
+            fi
+            image_tag="$DISPATCH_IMAGE_TAG"
+          else
+            image_tag="$(git rev-parse --short "$DEPLOY_SHA")"
+          fi
+
+          printf 'IMAGE_TAG=%s\n' "$image_tag" >> "$GITHUB_ENV"
+          printf 'tag=%s\n' "$image_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Check image in ECR
+        id: image
+        shell: bash
+        env:
+          DISPATCH_IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+
+          if aws ecr describe-images \
+            --repository-name "$ECR_REPOSITORY_NAME" \
+            --image-ids "imageTag=$IMAGE_TAG" \
+            --region "$AWS_REGION" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$DISPATCH_IMAGE_TAG" ]]; then
+            echo "::error::Image tag '$IMAGE_TAG' does not exist in ECR repository '$ECR_REPOSITORY_NAME'. Manual image_tag values must already exist."
+            exit 1
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to Amazon ECR
+        if: steps.image.outputs.exists == 'false'
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        if: steps.image.outputs.exists == 'false'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push ARM64 backend image
+        if: steps.image.outputs.exists == 'false'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          platforms: linux/arm64
+          build-args: |
+            GIT_SHA=${{ env.IMAGE_TAG }}
+          tags: ${{ env.ECR_REPOSITORY_URI }}:${{ env.IMAGE_TAG }}
+          push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Check App stack and service state
+        id: app_state
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if ! app_status="$(aws cloudformation describe-stacks \
+            --stack-name "$APP_STACK" \
+            --query 'Stacks[0].StackStatus' \
+            --output text 2>&1)"; then
+            if [[ "$app_status" == *"does not exist"* ]]; then
+              echo "state=down" >> "$GITHUB_OUTPUT"
+              echo "APP_STATE=down" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "::error::Could not determine App stack '$APP_STACK' status: $app_status"
+            exit 1
+          fi
+
+          case "$app_status" in
+            CREATE_COMPLETE|UPDATE_COMPLETE|UPDATE_ROLLBACK_COMPLETE)
+              desired_count="$(aws ecs describe-services \
+                --cluster "$ECS_CLUSTER" \
+                --services "$ECS_SERVICE" \
+                --query 'services[0].desiredCount' \
+                --output text)"
+              if [[ "$desired_count" == "0" ]]; then
+                state=stopped
+              elif [[ "$desired_count" =~ ^[0-9]+$ ]]; then
+                state=up
+              else
+                echo "::error::Could not read desiredCount for ECS service '$ECS_SERVICE' in '$ECS_CLUSTER' (received '$desired_count')."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::App stack '$APP_STACK' is in unsupported status '$app_status'; expected CREATE_COMPLETE, UPDATE_COMPLETE, or UPDATE_ROLLBACK_COMPLETE."
+              exit 1
+              ;;
+          esac
+
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          echo "APP_STATE=$state" >> "$GITHUB_ENV"
+
+      - name: Explain skipped deployment
+        if: steps.app_state.outputs.state == 'down' || steps.app_state.outputs.state == 'stopped'
+        shell: bash
+        run: |
+          {
+            echo "## Staging backend deployment skipped"
+            echo
+            echo "- Image pushed or already present: \`$IMAGE_TAG\`"
+            echo "- Deployment skipped because the App is $APP_STATE."
+            echo "- Run \`pnpm staging:deploy app\` if the App stack is down, or \`pnpm staging:start\` if staging is stopped, then re-run this workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fetch current task definition
+        if: steps.app_state.outputs.state == 'up'
+        shell: bash
+        run: |
+          set -euo pipefail
+          task_definition_arn="$(aws ecs describe-services \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --query 'services[0].taskDefinition' \
+            --output text)"
+          if [[ -z "$task_definition_arn" || "$task_definition_arn" == "None" ]]; then
+            echo "::error::Could not find the current task definition for '$ECS_SERVICE'."
+            exit 1
+          fi
+          aws ecs describe-task-definition \
+            --task-definition "$task_definition_arn" \
+            --query taskDefinition \
+            --output json > task-definition.json
+
+      - name: Render API container image
+        if: steps.app_state.outputs.state == 'up'
+        id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: api
+          image: ${{ env.ECR_REPOSITORY_URI }}:${{ env.IMAGE_TAG }}
+
+      - name: Deploy task definition
+        if: steps.app_state.outputs.state == 'up'
+        id: deploy
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          service: ${{ env.ECS_SERVICE }}
+          wait-for-service-stability: true
+          wait-for-minutes: 20
+
+      - name: Verify primary ECS deployment
+        if: steps.app_state.outputs.state == 'up'
+        shell: bash
+        env:
+          DEPLOYED_TASK_DEFINITION: ${{ steps.deploy.outputs.task-definition-arn }}
+        run: |
+          set -euo pipefail
+          service="$(aws ecs describe-services \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --query 'services[0]' \
+            --output json)"
+          primary="$(jq -cer '[.deployments[] | select(.status == "PRIMARY")][0]' <<< "$service")"
+          rollout_state="$(jq -r '.rolloutState // empty' <<< "$primary")"
+          primary_task_definition="$(jq -r '.taskDefinition // empty' <<< "$primary")"
+          running_count="$(jq -r '.runningCount // 0' <<< "$service")"
+
+          if [[ "$rollout_state" != "COMPLETED" ]]; then
+            echo "::error::Primary ECS deployment rolloutState is '$rollout_state', expected COMPLETED."
+            exit 1
+          fi
+          if [[ "$primary_task_definition" != "$DEPLOYED_TASK_DEFINITION" ]]; then
+            echo "::error::Primary task definition '$primary_task_definition' does not match registered deployment '$DEPLOYED_TASK_DEFINITION'."
+            exit 1
+          fi
+          if (( running_count < 1 )); then
+            echo "::error::ECS service has runningCount '$running_count', expected at least 1."
+            exit 1
+          fi
+
+      - name: Verify deployed version
+        if: steps.app_state.outputs.state == 'up'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error --max-time 5 "$APP_URL/health/live" \
+              | jq -e --arg version "$IMAGE_TAG" '.version == $version' >/dev/null; then
+              echo "Health endpoint reports version $IMAGE_TAG."
+              exit 0
+            fi
+            if [[ "$attempt" -lt 30 ]]; then
+              sleep 10
+            fi
+          done
+          echo "::error::Timed out waiting for '$APP_URL/health/live' to report version '$IMAGE_TAG'."
+          exit 1
+
+      - name: Show recent ECS service events
+        if: failure() && steps.app_state.outputs.state == 'up'
+        shell: bash
+        run: |
+          aws ecs describe-services \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --query 'services[0].events[:10].[createdAt,message]' \
+            --output table
+
+      - name: Write final deployment summary
+        if: always()
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [[ "$JOB_STATUS" == "success" && "$APP_STATE" == "up" ]]; then
+            result=deployed
+          elif [[ "$JOB_STATUS" == "success" ]]; then
+            result="skipped ($APP_STATE)"
+          else
+            result=failed
+          fi
+          {
+            echo "## Staging backend deployment"
+            echo
+            echo "- Image tag: \`${IMAGE_TAG:-unresolved}\`"
+            echo "- Result: $result"
+            echo "- App: ${APP_URL:-unavailable}"
+          } >> "$GITHUB_STEP_SUMMARY"
