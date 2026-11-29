@@ -1,7 +1,8 @@
 import { Duration, aws_iam as iam, aws_s3 as s3 } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
+import { githubEnvironmentSubject } from './github-oidc.js';
 
-export interface GitHubDeployRoleProps {
+export interface FrontendDeployRoleProps {
   envName: string;
   githubRepo: string;
   githubOwnerId: string;
@@ -12,19 +13,19 @@ export interface GitHubDeployRoleProps {
   foundationStackArn: string;
 }
 
-export class GitHubDeployRole extends iam.Role {
-  constructor(scope: Construct, id: string, props: GitHubDeployRoleProps) {
-    const [githubOwner, githubRepository] = props.githubRepo.split('/');
-    if (!githubOwner || !githubRepository) {
-      throw new Error('githubRepo must be in owner/repo format.');
-    }
-
+export class FrontendDeployRole extends iam.Role {
+  constructor(scope: Construct, id: string, props: FrontendDeployRoleProps) {
     super(scope, id, {
       roleName: `steamx-${props.envName}-frontend-deploy`,
       assumedBy: new iam.WebIdentityPrincipal(props.oidcProvider.openIdConnectProviderArn, {
         StringEquals: {
           'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-          'token.actions.githubusercontent.com:sub': `repo:${githubOwner}@${props.githubOwnerId}/${githubRepository}@${props.githubRepositoryId}:environment:${props.envName}`,
+          'token.actions.githubusercontent.com:sub': githubEnvironmentSubject(
+            props.githubRepo,
+            props.githubOwnerId,
+            props.githubRepositoryId,
+            props.envName,
+          ),
         },
       }),
       maxSessionDuration: Duration.hours(1),

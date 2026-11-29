@@ -2,7 +2,7 @@ import { App, Stack, aws_iam as iam, aws_s3 as s3 } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it, vi } from 'vitest';
 import { BackendDeployRole } from '../lib/constructs/backend-deploy-role.js';
-import { GitHubDeployRole } from '../lib/constructs/github-deploy-role.js';
+import { FrontendDeployRole } from '../lib/constructs/frontend-deploy-role.js';
 
 const account = '123456789012';
 const distributionArn = 'arn:aws:cloudfront::123456789012:distribution/EDFDVBD6EXAMPLE';
@@ -67,7 +67,7 @@ function createRoleStack() {
     'GitHubOidcProvider',
     providerArn,
   );
-  new GitHubDeployRole(stack, 'FrontendDeployRole', {
+  new FrontendDeployRole(stack, 'FrontendDeployRole', {
     envName: 'staging',
     githubRepo: 'vanshugalhotra/SteamX-LMS',
     githubOwnerId: '48551590',
@@ -80,6 +80,8 @@ function createRoleStack() {
   new BackendDeployRole(stack, 'BackendDeployRole', {
     envName: 'staging',
     githubRepo: 'vanshugalhotra/SteamX-LMS',
+    githubOwnerId: '48551590',
+    githubRepositoryId: '1402998217',
     oidcProvider,
     repositoryArn: `arn:aws:ecr:ap-south-1:${account}:repository/steamx-staging-api`,
   });
@@ -148,7 +150,7 @@ function expectDeployPolicy(template: Template): void {
   expect(serializedPolicy).not.toContain('s3:GetObject');
 }
 
-describe('GitHubDeployRole', () => {
+describe('Deploy roles', () => {
   it('shares the imported account OIDC provider and keeps frontend permissions restricted', () => {
     const template = createRoleStack();
     template.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 0);
@@ -199,7 +201,7 @@ describe('GitHubDeployRole', () => {
             StringEquals: {
               'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
               'token.actions.githubusercontent.com:sub':
-                'repo:vanshugalhotra/SteamX-LMS:environment:staging',
+                'repo:vanshugalhotra@48551590/SteamX-LMS@1402998217:environment:staging',
             },
           },
         },

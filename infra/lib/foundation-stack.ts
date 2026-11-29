@@ -15,7 +15,7 @@ import type { Construct } from 'constructs';
 import { ContainerRegistry } from './constructs/container-registry.js';
 import { BackendDeployRole } from './constructs/backend-deploy-role.js';
 import { Database } from './constructs/database.js';
-import { GitHubDeployRole } from './constructs/github-deploy-role.js';
+import { FrontendDeployRole } from './constructs/frontend-deploy-role.js';
 import { LocalDevAccess } from './constructs/local-dev-access.js';
 import { Network } from './constructs/network.js';
 import { PrivateBucket } from './constructs/private-bucket.js';
@@ -125,7 +125,7 @@ export class FoundationStack extends Stack {
       'GitHubOidcProvider',
       `arn:aws:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`,
     );
-    const frontendDeployRole = new GitHubDeployRole(this, 'FrontendDeployRole', {
+    const frontendDeployRole = new FrontendDeployRole(this, 'FrontendDeployRole', {
       envName: config.envName,
       githubRepo: config.githubRepo,
       githubOwnerId: config.githubOwnerId,
@@ -142,6 +142,8 @@ export class FoundationStack extends Stack {
     const backendDeployRole = new BackendDeployRole(this, 'BackendDeployRole', {
       envName: config.envName,
       githubRepo: config.githubRepo,
+      githubOwnerId: config.githubOwnerId,
+      githubRepositoryId: config.githubRepositoryId,
       oidcProvider: githubOidcProvider,
       repositoryArn: this.repository.repositoryArn,
     });

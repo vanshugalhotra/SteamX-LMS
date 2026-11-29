@@ -1,10 +1,13 @@
 import { ArnFormat, Duration, Stack, aws_iam as iam } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
+import { githubEnvironmentSubject } from './github-oidc.js';
 import { appStackName, ecsClusterName, foundationStackName } from '../naming.js';
 
 export interface BackendDeployRoleProps {
   envName: string;
   githubRepo: string;
+  githubOwnerId: string;
+  githubRepositoryId: string;
   oidcProvider: iam.IOpenIdConnectProvider;
   repositoryArn: string;
 }
@@ -39,7 +42,12 @@ export class BackendDeployRole extends iam.Role {
       assumedBy: new iam.WebIdentityPrincipal(props.oidcProvider.openIdConnectProviderArn, {
         StringEquals: {
           'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-          'token.actions.githubusercontent.com:sub': `repo:${props.githubRepo}:environment:${props.envName}`,
+          'token.actions.githubusercontent.com:sub': githubEnvironmentSubject(
+            props.githubRepo,
+            props.githubOwnerId,
+            props.githubRepositoryId,
+            props.envName,
+          ),
         },
       }),
       maxSessionDuration: Duration.hours(1),
