@@ -19,6 +19,7 @@ describe('validateEnv', () => {
 
     expect(env).toEqual({
       NODE_ENV: 'development',
+      GIT_SHA: 'dev',
       PORT: 4300,
       LOG_LEVEL: 'info',
       DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
@@ -66,6 +67,17 @@ describe('validateEnv', () => {
 
     expect(env.DB_POOL_MAX).toBe(25);
     expect(env.DB_CONNECTION_TIMEOUT_MS).toBe(8_000);
+  });
+
+  it('uses the supplied Git SHA as the application version', () => {
+    const env = validateEnv({
+      ...STORAGE_CONFIG,
+      AUTH_JWT_SECRET: VALID_SECRET,
+      DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
+      GIT_SHA: 'abc1234',
+    });
+
+    expect(env.GIT_SHA).toBe('abc1234');
   });
 
   it('parses cleanup settings and rejects values below their minimums', () => {

@@ -1,4 +1,4 @@
-import { Duration, Stack, aws_iam as iam, aws_s3 as s3 } from 'aws-cdk-lib';
+import { Duration, aws_iam as iam, aws_s3 as s3 } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
 
 export interface GitHubDeployRoleProps {
@@ -6,6 +6,7 @@ export interface GitHubDeployRoleProps {
   githubRepo: string;
   githubOwnerId: string;
   githubRepositoryId: string;
+  oidcProvider: iam.IOpenIdConnectProvider;
   mediaBucket: s3.IBucket;
   distributionArn: string;
   foundationStackArn: string;
@@ -18,16 +19,9 @@ export class GitHubDeployRole extends iam.Role {
       throw new Error('githubRepo must be in owner/repo format.');
     }
 
-    const providerArn = `arn:aws:iam::${Stack.of(scope).account}:oidc-provider/token.actions.githubusercontent.com`;
-    const provider = iam.OpenIdConnectProvider.fromOpenIdConnectProviderArn(
-      scope,
-      `${id}Provider`,
-      providerArn,
-    );
-
     super(scope, id, {
       roleName: `steamx-${props.envName}-frontend-deploy`,
-      assumedBy: new iam.WebIdentityPrincipal(provider.openIdConnectProviderArn, {
+      assumedBy: new iam.WebIdentityPrincipal(props.oidcProvider.openIdConnectProviderArn, {
         StringEquals: {
           'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
           'token.actions.githubusercontent.com:sub': `repo:${githubOwner}@${props.githubOwnerId}/${githubRepository}@${props.githubRepositoryId}:environment:${props.envName}`,

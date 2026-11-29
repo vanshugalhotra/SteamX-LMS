@@ -5,6 +5,7 @@ import { stagingConfig } from '../lib/environments/staging.js';
 import { AppStack } from '../lib/app-stack.js';
 import { FoundationStack } from '../lib/foundation-stack.js';
 import { EdgeCertificateStack } from '../lib/edge-certificate-stack.js';
+import { stackPrefix } from '../lib/naming.js';
 
 const app = new App();
 const environment = loadEnvironmentConfig(
@@ -16,7 +17,7 @@ const environment = loadEnvironmentConfig(
   process.env,
 );
 const config = environment.config;
-const prefix = `Steamx${config.envName[0]?.toUpperCase()}${config.envName.slice(1)}`;
+const prefix = stackPrefix(config.envName);
 
 const certStack = new EdgeCertificateStack(app, `${prefix}Cert`, config, {
   stackName: `${prefix}Cert`,

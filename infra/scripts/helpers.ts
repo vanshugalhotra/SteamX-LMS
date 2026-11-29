@@ -3,13 +3,14 @@ import { execSync, type ExecSyncOptionsWithBufferEncoding } from 'node:child_pro
 import { createInterface } from 'node:readline';
 import { stagingConfig } from '../lib/environments/staging.js';
 import type { EnvConfig } from '../lib/environments/types.js';
+import { stackPrefix as getStackPrefix } from '../lib/naming.js';
 
 export function getConfig(): EnvConfig {
   return stagingConfig;
 }
 
 export function stackPrefix(config: EnvConfig): string {
-  return `Steamx${config.envName[0]!.toUpperCase()}${config.envName.slice(1)}`;
+  return getStackPrefix(config.envName);
 }
 
 export function run(

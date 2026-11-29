@@ -24,8 +24,11 @@ describe('Health endpoints (e2e)', () => {
     await app.close();
   });
 
-  it('GET /health/live returns ok without prefix or version', async () => {
-    await request(app.getHttpServer()).get('/health/live').expect(200).expect({ status: 'ok' });
+  it('GET /health/live returns status and version without prefix', async () => {
+    await request(app.getHttpServer())
+      .get('/health/live')
+      .expect(200)
+      .expect({ status: 'ok', version: 'dev' });
     await request(app.getHttpServer()).get('/api/v1/health/live').expect(404);
   });
 

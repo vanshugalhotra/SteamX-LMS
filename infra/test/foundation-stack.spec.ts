@@ -327,6 +327,25 @@ describe('FoundationStack', () => {
     template.hasOutput('OriginVerifySecretArn', {});
   });
 
+  it('shares the external GitHub OIDC provider between frontend and backend deploy roles', () => {
+    const { template } = createFoundationStack();
+    template.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 0);
+    template.resourceCountIs('AWS::IAM::OIDCProvider', 0);
+
+    const providerArn =
+      'arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com';
+    const rolePrincipals = Object.values(template.findResources('AWS::IAM::Role'))
+      .filter((role) =>
+        ['steamx-staging-frontend-deploy', 'steamx-staging-backend-deploy'].includes(
+          role.Properties.RoleName,
+        ),
+      )
+      .map((role) => role.Properties.AssumeRolePolicyDocument.Statement[0]?.Principal.Federated);
+
+    expect(rolePrincipals).toEqual([providerArn, providerArn]);
+    template.hasOutput('BackendDeployRoleArn', {});
+  });
+
   it('creates the CloudFront distribution, routed behaviors, OAC policy, and app alias', () => {
     const { template } = createFoundationStack();
     const distributionResources = template.findResources('AWS::CloudFront::Distribution');
