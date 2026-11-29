@@ -1,18 +1,18 @@
-## What
+## What and why
+<!-- 1-3 lines. Link the issue: HEL-123 -->
+[Linear ticket](<Linear issue URL>)
 
-<!-- What does this PR change? Link the issue: HEL-123 -->
+## Changes
+<!-- Key points only. Mention anything a reviewer might trip over. -->
 
-## Why
+## How I tested
+<!-- Commands run and manual steps. UI changes: add a screenshot or GIF (mobile + desktop for Teacher/Student screens). -->
 
-<!-- Why is it needed? -->
+## Before merging
+- [ ] Tests added or updated for the new behavior or bug fix
+- [ ] Docs updated if behavior changed (`docs/<module>.md`)
+- [ ] No `console.log`, commented-out code, or TODO without an issue id
+- [ ] Lint, typecheck and tests pass locally
 
-## How to test
-
-<!-- Steps a reviewer can follow -->
-
-## Checklist
-
-- [ ] PR is small and focused (~500 lines or fewer)
-- [ ] Tests added or updated
-- [ ] No commented-out code or stray `console.log`
-- [ ] Migrations included, and backward-compatible, if the DB changed
+## Notes for the reviewer
+<!-- Known limitations, follow-ups, deploy order (backend before frontend?). Write "None" if none. -->
