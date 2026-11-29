@@ -17,3 +17,5 @@ AGENTS.md
 cdk.out/
 infra/node_modules/
 .tsupgrader
+.audit/
+.audit_global/
