@@ -2,7 +2,7 @@ import { useEffect, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Award, BookOpen, ClipboardList, Home, X } from 'lucide-react';
 import { Link, NavLink } from 'react-router';
 import { Logo } from '@/components/Logo';
-import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
+import { StudentSidebarFooter } from './StudentSidebarFooter';
 import { cn } from '@/lib/utils';
 import { PATHS } from '@/lib/paths';
 
@@ -97,7 +97,7 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
           </span>
         </nav>
 
-        <PortalSidebarAccount className="mt-auto" />
+        <StudentSidebarFooter />
       </aside>
     </>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Menu } from 'lucide-react';
+import { Calendar, Menu } from 'lucide-react';
 import { Outlet } from 'react-router';
 import { useSession } from '@/features/auth/queries';
 import { StudentSidebar } from './StudentSidebar';
@@ -14,12 +14,19 @@ function initials(name: string | undefined) {
     .join('');
 }
 
+function formatToday(date: Date) {
+  const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const weekday = date.toLocaleDateString('en-GB', { weekday: 'long' });
+  return `${day}, ${weekday}`;
+}
+
 export function StudentLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const wasMenuOpen = useRef(false);
   const profile = useSession();
+  const today = new Date();
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -53,7 +60,7 @@ export function StudentLayout() {
         closeButtonRef={closeButtonRef}
       />
       <main className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-7">
-        <header className="mb-5 flex min-h-11 items-center gap-3">
+        <header className="mb-1.5 flex min-h-11 items-center gap-2 sm:gap-3">
           <button
             ref={menuButtonRef}
             type="button"
@@ -67,15 +74,24 @@ export function StudentLayout() {
           >
             <Menu className="size-5" aria-hidden="true" />
           </button>
+          <time
+            dateTime={today.toLocaleDateString('en-CA')}
+            className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-medium whitespace-nowrap text-gray-600 shadow-md sm:pl-2"
+          >
+            <span className="hidden size-6.5 place-items-center text-gray-900 sm:grid">
+              <Calendar className="size-4" aria-hidden="true" />
+            </span>
+            {formatToday(today)}
+          </time>
           <span className="flex-1" />
-          <div className="flex min-w-0 items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3 shadow-md">
+          <div className="flex min-w-0 items-center gap-2 rounded-full bg-white p-1 shadow-md sm:pr-3">
             <span
               aria-hidden="true"
               className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-tertiary text-sm font-semibold text-brand-navy"
             >
               {initials(profile?.name)}
             </span>
-            <span className="min-w-0">
+            <span className="min-w-0 max-sm:sr-only">
               <span className="block truncate text-xs font-semibold">{profile?.name}</span>
               <span className="block text-[11px] text-gray-600">Student</span>
             </span>
