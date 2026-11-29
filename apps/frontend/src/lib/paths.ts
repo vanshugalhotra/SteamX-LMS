@@ -1,5 +1,6 @@
 const ADMIN_BASE = '/steamx/admin';
 const TEACHER_BASE = '/steamx/teacher';
+const STUDENT_BASE = '/steamx/student';
 
 export const PATHS = {
   home: '/',
@@ -45,5 +46,11 @@ export const PATHS = {
     base: TEACHER_BASE,
     deliveries: `${TEACHER_BASE}/deliveries`,
     delivery: (id: string) => `${TEACHER_BASE}/deliveries/${id}`,
+  },
+  student: {
+    base: STUDENT_BASE,
+    dashboard: `${STUDENT_BASE}/dashboard`,
+    courses: `${STUDENT_BASE}/courses`,
+    course: (deliveryId: string) => `${STUDENT_BASE}/courses/${deliveryId}`,
   },
 } as const;

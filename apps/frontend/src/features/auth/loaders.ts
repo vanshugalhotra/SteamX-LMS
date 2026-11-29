@@ -28,7 +28,7 @@ export function protectedLoader() {
   return loadProtectedSession();
 }
 
-export function roleProtectedLoader(roleKey: 'admin' | 'teacher') {
+export function roleProtectedLoader(roleKey: 'admin' | 'teacher' | 'student') {
   return async () => {
     const session = await loadProtectedSession();
     if (session instanceof Response) return session;

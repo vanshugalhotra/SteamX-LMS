@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { Logo } from '@/components/Logo';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
-import { useSession } from '@/features/auth/queries';
+import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
 import { cn } from '@/lib/utils';
 import { ADMIN_NAV, type NavChild, type NavItem } from '../nav';
 import { ChevronDown } from 'lucide-react';
@@ -116,7 +116,6 @@ function SidebarItem({ item, pathname }: { item: NavItem; pathname: string }) {
 
 export function AdminSidebar() {
   const { pathname } = useLocation();
-  const profile = useSession();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
   const toggle = (id: string) => {
@@ -184,12 +183,7 @@ export function AdminSidebar() {
           })}
         </nav>
 
-        <div className="hidden rounded-3xl bg-coral-500 p-4 text-brand-navy lg:mt-auto lg:block">
-          <p className="text-[11px]">Signed in as</p>
-          <p className="text-sm font-semibold">{profile?.name}</p>
-          <p className="text-[11px] capitalize">{profile?.roleKey}</p>
-          <LogoutButton className="mt-3 w-full" />
-        </div>
+        <PortalSidebarAccount className="hidden lg:block" />
       </div>
     </aside>
   );

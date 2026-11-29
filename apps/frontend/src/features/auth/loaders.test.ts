@@ -86,6 +86,18 @@ describe('auth route guards', () => {
       expect(redirectTarget(await roleProtectedLoader('teacher')())).toBe(PATHS.admin.dashboard);
     });
 
+    it('sends non-students away from student routes to their own home', async () => {
+      query.mockResolvedValue(profile(false, 'teacher'));
+      expect(redirectTarget(await roleProtectedLoader('student')())).toBe(PATHS.teacher.deliveries);
+    });
+
+    it('allows a student through and sends students home to the dashboard', async () => {
+      const session = profile(false, 'student');
+      query.mockResolvedValue(session);
+      expect(await roleProtectedLoader('student')()).toBe(session);
+      expect(getHomePath(session)).toBe(PATHS.student.dashboard);
+    });
+
     it('allows a user with the required role through', async () => {
       const session = profile(false, 'teacher');
       query.mockResolvedValue(session);
