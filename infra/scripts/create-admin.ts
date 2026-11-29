@@ -1,6 +1,6 @@
 /** staging:create-admin — Run the admin-create script as a one-off ECS Fargate task. */
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { loadEnvFile } from '../lib/load-env.js';
 import { getConfig, run, runCapture } from './helpers.js';
 
 async function main(): Promise<void> {
@@ -17,7 +17,7 @@ async function main(): Promise<void> {
   let password: string | undefined;
   let name: string | undefined;
   try {
-    process.loadEnvFile(resolve(process.cwd(), '../apps/backend/.env'));
+    loadEnvFile(new URL('../../apps/backend/.env', import.meta.url));
     steamxId = process.env.ADMIN_STEAMX_ID;
     password = process.env.ADMIN_PASSWORD;
     name = process.env.ADMIN_NAME;

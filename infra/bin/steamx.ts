@@ -2,10 +2,13 @@
 import { App } from 'aws-cdk-lib';
 import { loadEnvironmentConfig } from '../lib/environments/index.js';
 import { stagingConfig } from '../lib/environments/staging.js';
+import { loadInfraEnv } from '../lib/load-env.js';
 import { AppStack } from '../lib/app-stack.js';
 import { FoundationStack } from '../lib/foundation-stack.js';
 import { EdgeCertificateStack } from '../lib/edge-certificate-stack.js';
 import { stackPrefix } from '../lib/naming.js';
+
+loadInfraEnv();
 
 const app = new App();
 const environment = loadEnvironmentConfig(

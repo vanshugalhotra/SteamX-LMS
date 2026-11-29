@@ -1,5 +1,5 @@
 /** staging:stop — Scale to zero and stop RDS. */
-import { getConfig, run, stackPrefix, stopRds } from './helpers.js';
+import { getConfig, run, stopRds } from './helpers.js';
 
 async function main(): Promise<void> {
   const config = getConfig();

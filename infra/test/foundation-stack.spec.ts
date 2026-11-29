@@ -587,7 +587,6 @@ describe('FoundationStack', () => {
 
   it('has no reference to AppStack resources', () => {
     const { template } = createFoundationStack();
-    const templateJson = JSON.stringify(template.toJSON());
     // Foundation should not contain ECS service, cluster, ALB, or App-specific resources
     expect(Object.keys(template.findResources('AWS::ECS::Service'))).toHaveLength(0);
     expect(Object.keys(template.findResources('AWS::ECS::Cluster'))).toHaveLength(0);
