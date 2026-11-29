@@ -1,4 +1,4 @@
-import { ArrowRight, RotateCw } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import studentHero from '@/assets/student-hero.webp';
 import { useSession } from '@/features/auth/queries';
@@ -14,13 +14,11 @@ function DashboardHero({
   name,
   allCoursesInactive,
   isError,
-  onRetry,
 }: {
   course?: StudentLearningCourse;
   name?: string;
   allCoursesInactive: boolean;
   isError: boolean;
-  onRetry: () => void;
 }) {
   const firstName = name?.trim().split(/\s+/)[0];
   const progress = course ? getCourseProgress(course) : 0;
@@ -32,19 +30,9 @@ function DashboardHero({
           Welcome back{firstName ? `, ${firstName}` : ''}
         </h2>
         {isError ? (
-          <div role="alert" className="mt-3">
-            <p className="text-sm font-medium">
-              We couldn’t load your courses. Check your connection, then try again.
-            </p>
-            <button
-              type="button"
-              onClick={onRetry}
-              className="mt-4 inline-flex items-center gap-2 rounded-full bg-brand-coral px-5 py-2.5 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-ring/60"
-            >
-              <RotateCw className="size-4" aria-hidden="true" />
-              Try again
-            </button>
-          </div>
+          <p className="mt-3 text-sm font-medium">
+            Your course progress is unavailable right now. Use “Try again” below to reload.
+          </p>
         ) : course ? (
           <Link
             to={PATHS.student.course(course.deliveryId)}
@@ -129,7 +117,6 @@ export function StudentDashboardPage() {
           name={profile?.name}
           allCoursesInactive={allCoursesInactive}
           isError={coursesQuery.isError}
-          onRetry={() => void coursesQuery.refetch()}
         />
       )}
       <section aria-labelledby="student-courses-heading" className="mt-8 space-y-4">
