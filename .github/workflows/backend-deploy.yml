@@ -1,9 +1,6 @@
 name: Backend deploy (staging)
 
 on:
-  # TEMP: remove after the HEL-107 backend deploy test.
-  push:
-    branches: [HEL-107-backend-cd]
   workflow_run:
     workflows: ['CI']
     types: [completed]
@@ -21,7 +18,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/HEL-107-backend-cd') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-24.04-arm
     environment: staging
     permissions:
