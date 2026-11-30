@@ -66,8 +66,7 @@ export function StudentCoursePage() {
   const emptyOutline =
     progressQuery.isSuccess &&
     progressQuery.data.totalLessons === 0 &&
-    (outlineNotFound ||
-      (outlineQuery.isSuccess && outlineQuery.data.modules.length === 0));
+    (outlineNotFound || (outlineQuery.isSuccess && outlineQuery.data.modules.length === 0));
   const deliveryUnavailable =
     !emptyOutline &&
     ((outlineNotFound && progressNotFound) ||
@@ -175,8 +174,8 @@ export function StudentCoursePage() {
             inconsistentData
               ? 'Your course outline and progress could not be matched. Try again to reload them.'
               : queryError
-              ? `We couldn't load this course right now. ${getErrorMessage(queryError)}`
-              : 'We could not load your course outline.'
+                ? `We couldn't load this course right now. ${getErrorMessage(queryError)}`
+                : 'We could not load your course outline.'
           }
           onRetry={retry}
         />
