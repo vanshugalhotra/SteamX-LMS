@@ -1,7 +1,11 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
 import { LEARNING_ENDPOINTS } from './endpoints';
-import type { StudentLearningCourse } from '../model/types';
+import type {
+  StudentLearningCourse,
+  StudentLearningOutline,
+  StudentLearningProgress,
+} from '../model/types';
 
 export const STUDENT_COURSES_PAGE_SIZE = 20;
 
@@ -14,4 +18,14 @@ export function fetchStudentCourses(page = 1) {
   return apiFetch<Paginated<StudentLearningCourse>>(
     `${LEARNING_ENDPOINTS.courses}?${search.toString()}`,
   );
+}
+
+/** GET /learning/deliveries/:id/outline; returns only lessons visible to this student. */
+export function fetchStudentDeliveryOutline(deliveryId: string) {
+  return apiFetch<StudentLearningOutline>(LEARNING_ENDPOINTS.deliveryOutline(deliveryId));
+}
+
+/** GET /learning/deliveries/:id/progress; returns this student's released-lesson progress. */
+export function fetchStudentDeliveryProgress(deliveryId: string) {
+  return apiFetch<StudentLearningProgress>(LEARNING_ENDPOINTS.deliveryProgress(deliveryId));
 }

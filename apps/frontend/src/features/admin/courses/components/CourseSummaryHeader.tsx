@@ -53,7 +53,7 @@ export function CourseSummaryHeader({
             </ButtonLink>
             <CourseStatusSection course={outline.course} compact />
             {outline.course.status !== 'ARCHIVED' && (
-              <Button type="button" onClick={onAddModule} className="rounded-full bg-brand-navy">
+              <Button type="button" onClick={onAddModule} className="rounded-full bg-brand-navy text-white">
                 <Plus className="size-4" aria-hidden="true" />
                 Add module
               </Button>
