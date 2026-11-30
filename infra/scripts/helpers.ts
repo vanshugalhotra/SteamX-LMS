@@ -1,9 +1,12 @@
 /** Shared helpers for lifecycle scripts. */
 import { execSync, type ExecSyncOptionsWithBufferEncoding } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { loadInfraEnv } from '../lib/load-env.js';
 import { stagingConfig } from '../lib/environments/staging.js';
 import type { EnvConfig } from '../lib/environments/types.js';
 import { stackPrefix as getStackPrefix } from '../lib/naming.js';
+
+loadInfraEnv();
 
 export function getConfig(): EnvConfig {
   return stagingConfig;

@@ -2,6 +2,8 @@
 
 Prerequisites: AWS CLI configured for the target account, Docker with buildx, pnpm, Node ≥24.
 
+Infra commands load settings from the repository-root `.env` file; no per-shell environment setup is needed.
+
 ## Deploy from scratch (new account)
 
 ```powershell
@@ -13,7 +15,6 @@ pnpm --dir infra exec cdk bootstrap aws://ACCOUNT_ID/ap-south-1
 pnpm --dir infra exec cdk bootstrap aws://ACCOUNT_ID/us-east-1
 
 # 3. Deploy all stacks
-$env:STEAMX_BUDGET_EMAIL = "alerts@example.com"
 pnpm --dir infra staging:deploy all
 
 # 4. Set ADMIN_STEAMX_ID and ADMIN_PASSWORD in apps/backend/.env,
@@ -46,7 +47,6 @@ Re-run the workflow after bringing staging up.
 `staging:deploy app` remains the manual path for infrastructure changes and local use:
 
 ```powershell
-$env:STEAMX_BUDGET_EMAIL = "alerts@example.com"
 pnpm --dir infra staging:deploy app
 ```
 

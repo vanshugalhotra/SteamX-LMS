@@ -74,35 +74,6 @@ function getProperties(resource: unknown): Record<string, unknown> {
   return properties as Record<string, unknown>;
 }
 
-function getReferenceId(value: unknown): string | undefined {
-  if (typeof value !== 'object' || value === null || !('Ref' in value)) {
-    return undefined;
-  }
-  const reference = (value as { Ref?: unknown }).Ref;
-  return typeof reference === 'string' ? reference : undefined;
-}
-
-function getSecurityGroup(template: Template, description: string) {
-  const groups = Object.entries(template.findResources('AWS::EC2::SecurityGroup')).filter(
-    ([, resource]) => resource.Properties.GroupDescription === description,
-  );
-  expect(groups).toHaveLength(1);
-  const group = groups[0];
-  if (!group) {
-    throw new Error(`Expected security group with description "${description}".`);
-  }
-  return { logicalId: group[0], properties: group[1].Properties };
-}
-
-function getIngressGroupId(rule: unknown): string | undefined {
-  const groupId = getProperties(rule).GroupId;
-  if (typeof groupId !== 'object' || groupId === null || !('Fn::GetAtt' in groupId)) {
-    return undefined;
-  }
-  const attributes = (groupId as { 'Fn::GetAtt'?: unknown })['Fn::GetAtt'];
-  return Array.isArray(attributes) && typeof attributes[0] === 'string' ? attributes[0] : undefined;
-}
-
 describe('AppStack', () => {
   it('creates an ARM64 Fargate API task with Secrets Manager values', () => {
     const template = createAppTemplate();

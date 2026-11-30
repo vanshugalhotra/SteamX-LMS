@@ -17,7 +17,7 @@ scenario you need; API field requirements and individual endpoint cases are in S
    `enrollment.manage`, `release.manage`, and `submission.grade`; students receive `learning.read`,
    `lesson.complete`, and `submission.submit`. There is no Prisma seed
    script and no default admin account.
-5. Set `ADMIN_STEAMX_ID` and `ADMIN_PASSWORD`, then run
+5. Set `ADMIN_STEAMX_ID` and `ADMIN_PASSWORD` in `apps/backend/.env`, then run
    `pnpm --filter @steamx/backend admin:create`. This creates the first admin and sets
    `mustChangePassword`.
 6. For an empty local database, `pnpm --filter @steamx/backend exec prisma migrate reset` drops and
