@@ -3,6 +3,8 @@ import type { Paginated } from '@/lib/pagination';
 import { LEARNING_ENDPOINTS } from './endpoints';
 import type {
   StudentLearningCourse,
+  StudentLearningLessonAssetAccess,
+  StudentLearningLessonContent,
   StudentLearningOutline,
   StudentLearningProgress,
 } from '../model/types';
@@ -28,4 +30,22 @@ export function fetchStudentDeliveryOutline(deliveryId: string) {
 /** GET /learning/deliveries/:id/progress; returns this student's released-lesson progress. */
 export function fetchStudentDeliveryProgress(deliveryId: string) {
   return apiFetch<StudentLearningProgress>(LEARNING_ENDPOINTS.deliveryProgress(deliveryId));
+}
+
+/** GET /learning/deliveries/:id/lessons/:lessonId/content; only student-visible lessons are served. */
+export function fetchStudentLessonContent(deliveryId: string, lessonId: string) {
+  return apiFetch<StudentLearningLessonContent>(
+    LEARNING_ENDPOINTS.lessonContent(deliveryId, lessonId),
+  );
+}
+
+/** GET /learning/deliveries/:id/lessons/:lessonId/assets/:assetId/access */
+export function fetchStudentLessonAssetAccess(
+  deliveryId: string,
+  lessonId: string,
+  assetId: string,
+) {
+  return apiFetch<StudentLearningLessonAssetAccess>(
+    LEARNING_ENDPOINTS.lessonAssetAccess(deliveryId, lessonId, assetId),
+  );
 }

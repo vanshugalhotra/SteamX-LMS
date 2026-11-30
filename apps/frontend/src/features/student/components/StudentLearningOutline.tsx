@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Check, ChevronDown, Circle } from 'lucide-react';
+import { Link } from 'react-router';
+import { PATHS } from '@/lib/paths';
 import { getProgressPercentage } from '../model/course-progress';
 import type { StudentLearningModule } from '../model/types';
 
@@ -8,16 +10,24 @@ export function StudentLearningOutline({
   completedLessons,
   totalLessons,
   modules,
+  deliveryId,
+  currentLessonId,
 }: {
   courseTitle: string;
   completedLessons: number;
   totalLessons: number;
   modules: StudentLearningModule[];
+  deliveryId: string;
+  currentLessonId?: string;
 }) {
   const firstIncompleteModule = modules.findIndex((module) =>
     module.lessons.some((lesson) => !lesson.completed),
   );
-  const openModule = firstIncompleteModule === -1 ? 0 : firstIncompleteModule;
+  const selectedModule = modules.findIndex((module) =>
+    module.lessons.some((lesson) => lesson.id === currentLessonId),
+  );
+  const moduleToOpen = selectedModule !== -1 ? selectedModule : firstIncompleteModule;
+  const openModule = moduleToOpen === -1 ? 0 : moduleToOpen;
   const progress = getProgressPercentage(completedLessons, totalLessons);
   const [openModules, setOpenModules] = useState(() => {
     const moduleId = modules[openModule]?.id;
@@ -91,21 +101,28 @@ export function StudentLearningOutline({
               </summary>
               <ul className="mb-2 ml-5 grid gap-0.5 border-l-2 border-gray-200 pl-3">
                 {module.lessons.map((lesson) => (
-                  <li
-                    key={lesson.id}
-                    className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 text-[13px]"
-                  >
-                    {lesson.completed ? (
-                      <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-brand-teal text-brand-navy">
-                        <Check className="size-3" aria-hidden="true" />
+                  <li key={lesson.id}>
+                    <Link
+                      to={PATHS.student.lesson(deliveryId, lesson.id)}
+                      aria-current={lesson.id === currentLessonId ? 'page' : undefined}
+                      className={`flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 text-[13px] outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 ${
+                        lesson.id === currentLessonId
+                          ? 'bg-brand-side font-semibold text-brand-navy'
+                          : ''
+                      }`}
+                    >
+                      {lesson.completed ? (
+                        <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-brand-teal text-brand-navy">
+                          <Check className="size-3" aria-hidden="true" />
+                        </span>
+                      ) : (
+                        <Circle className="size-4.5 shrink-0 text-gray-400" aria-hidden="true" />
+                      )}
+                      <span className="min-w-0 flex-1">{lesson.title}</span>
+                      <span className="shrink-0 text-[11px] text-gray-500">
+                        {lesson.completed ? 'Complete' : 'Incomplete'}
                       </span>
-                    ) : (
-                      <Circle className="size-4.5 shrink-0 text-gray-400" aria-hidden="true" />
-                    )}
-                    <span className="min-w-0 flex-1">{lesson.title}</span>
-                    <span className="shrink-0 text-[11px] text-gray-500">
-                      {lesson.completed ? 'Complete' : 'Incomplete'}
-                    </span>
+                    </Link>
                   </li>
                 ))}
               </ul>

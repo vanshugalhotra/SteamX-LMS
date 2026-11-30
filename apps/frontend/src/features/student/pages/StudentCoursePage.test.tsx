@@ -12,6 +12,8 @@ import { StudentCoursePage } from './StudentCoursePage';
 vi.mock('../api/api', () => ({
   fetchStudentDeliveryOutline: vi.fn(),
   fetchStudentDeliveryProgress: vi.fn(),
+  fetchStudentLessonAssetAccess: vi.fn(),
+  fetchStudentLessonContent: vi.fn(),
 }));
 
 const mockedFetchOutline = vi.mocked(fetchStudentDeliveryOutline);
@@ -100,6 +102,10 @@ describe('StudentCoursePage', () => {
     expect(screen.getByText('Build a rover')).toBeInTheDocument();
     expect(screen.getByText('Complete')).toBeInTheDocument();
     expect(screen.getAllByText('Incomplete')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: /Meet your robot/ })).toHaveAttribute(
+      'href',
+      PATHS.student.lesson(deliveryId, 'lesson-1'),
+    );
     expect(screen.getByText('Getting started').closest('details')).toHaveAttribute('open');
     expect(screen.getByText('First build').closest('details')).not.toHaveAttribute('open');
     await user.click(screen.getByText('First build'));
