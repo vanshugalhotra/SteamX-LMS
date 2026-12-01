@@ -10,6 +10,7 @@ import type { StudentLearningOutline, StudentLearningProgress } from '../model/t
 import { StudentCoursePage } from './StudentCoursePage';
 
 vi.mock('../api/api', () => ({
+  completeStudentLesson: vi.fn(),
   fetchStudentDeliveryOutline: vi.fn(),
   fetchStudentDeliveryProgress: vi.fn(),
   fetchStudentLessonAssetAccess: vi.fn(),

@@ -4,6 +4,8 @@ export const LEARNING_ENDPOINTS = {
   deliveryProgress: (deliveryId: string) => `/learning/deliveries/${deliveryId}/progress`,
   lessonContent: (deliveryId: string, lessonId: string) =>
     `/learning/deliveries/${deliveryId}/lessons/${lessonId}/content`,
+  lessonCompletion: (deliveryId: string, lessonId: string) =>
+    `/learning/deliveries/${deliveryId}/lessons/${lessonId}/completion`,
   lessonAssetAccess: (deliveryId: string, lessonId: string, assetId: string) =>
     `/learning/deliveries/${deliveryId}/lessons/${lessonId}/assets/${assetId}/access`,
 } as const;
