@@ -202,6 +202,7 @@ export function StudentCoursePage() {
         completedLessons={completedLessons}
         totalLessons={totalLessons}
         modules={modules}
+        deliveryId={deliveryId}
       />
     </section>
   );

@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api-client';
-import { fetchStudentDeliveryOutline, fetchStudentDeliveryProgress } from './api';
+import {
+  fetchStudentDeliveryOutline,
+  fetchStudentDeliveryProgress,
+  fetchStudentLessonAssetAccess,
+  fetchStudentLessonContent,
+} from './api';
 
 vi.mock('@/lib/api-client', () => ({ apiFetch: vi.fn() }));
 const mockedApiFetch = vi.mocked(apiFetch);
@@ -21,5 +26,21 @@ describe('student delivery learning APIs', () => {
     await fetchStudentDeliveryProgress('delivery-1');
 
     expect(mockedApiFetch).toHaveBeenCalledWith('/learning/deliveries/delivery-1/progress');
+  });
+
+  it('fetches lesson content through the student delivery endpoint', async () => {
+    await fetchStudentLessonContent('delivery-1', 'lesson-1');
+
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/learning/deliveries/delivery-1/lessons/lesson-1/content',
+    );
+  });
+
+  it('fetches lesson asset URLs through the student-scoped access endpoint', async () => {
+    await fetchStudentLessonAssetAccess('delivery-1', 'lesson-1', 'asset-1');
+
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/learning/deliveries/delivery-1/lessons/lesson-1/assets/asset-1/access',
+    );
   });
 });
