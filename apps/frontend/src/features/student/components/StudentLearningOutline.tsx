@@ -1,0 +1,118 @@
+import { useState } from 'react';
+import { Check, ChevronDown, Circle } from 'lucide-react';
+import { getProgressPercentage } from '../model/course-progress';
+import type { StudentLearningModule } from '../model/types';
+
+export function StudentLearningOutline({
+  courseTitle,
+  completedLessons,
+  totalLessons,
+  modules,
+}: {
+  courseTitle: string;
+  completedLessons: number;
+  totalLessons: number;
+  modules: StudentLearningModule[];
+}) {
+  const firstIncompleteModule = modules.findIndex((module) =>
+    module.lessons.some((lesson) => !lesson.completed),
+  );
+  const openModule = firstIncompleteModule === -1 ? 0 : firstIncompleteModule;
+  const progress = getProgressPercentage(completedLessons, totalLessons);
+  const [openModules, setOpenModules] = useState(() => {
+    const moduleId = modules[openModule]?.id;
+    return new Set(moduleId ? [moduleId] : []);
+  });
+
+  return (
+    <aside
+      aria-label={`${courseTitle} course outline`}
+      className="overflow-hidden rounded-[22px] border border-gray-200 bg-white"
+    >
+      <header className="bg-brand-teal px-5 py-4 text-brand-navy">
+        <p className="text-xs font-medium">Course</p>
+        <h2 className="text-lg leading-tight font-semibold">{courseTitle}</h2>
+        <div
+          role="progressbar"
+          aria-label={`${courseTitle} progress`}
+          aria-valuenow={progress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="mt-4 h-2 overflow-hidden rounded-full bg-white/60"
+        >
+          <span
+            className="block h-full rounded-full bg-brand-coral transition-[width]"
+            style={{ width: `${String(progress)}%` }}
+          />
+        </div>
+        <p className="mt-2 text-xs font-medium">
+          {completedLessons} of {totalLessons} lessons · {progress}% complete
+        </p>
+      </header>
+      <div className="p-2">
+        {modules.map((module, index) => {
+          const moduleCompleted = module.lessons.filter((lesson) => lesson.completed).length;
+          const complete = moduleCompleted === module.lessons.length;
+
+          return (
+            <details
+              key={module.id}
+              open={openModules.has(module.id)}
+              onToggle={(event) => {
+                const isOpen = event.currentTarget.open;
+                setOpenModules((current) => {
+                  if (current.has(module.id) === isOpen) return current;
+                  const next = new Set(current);
+                  if (isOpen) next.add(module.id);
+                  else next.delete(module.id);
+                  return next;
+                });
+              }}
+              className="group border-b border-gray-100 last:border-0"
+            >
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-2.5 py-3 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
+                <span
+                  className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-semibold ${
+                    complete ? 'bg-brand-teal text-brand-navy' : 'bg-brand-coral text-brand-navy'
+                  }`}
+                >
+                  {complete ? <Check className="size-4" aria-hidden="true" /> : index + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{module.title}</span>
+                  <span className="text-xs text-gray-600">
+                    {moduleCompleted} of {module.lessons.length} lessons
+                  </span>
+                </span>
+                <ChevronDown
+                  className="size-4 shrink-0 text-gray-500 transition-transform group-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </summary>
+              <ul className="mb-2 ml-5 grid gap-0.5 border-l-2 border-gray-200 pl-3">
+                {module.lessons.map((lesson) => (
+                  <li
+                    key={lesson.id}
+                    className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 text-[13px]"
+                  >
+                    {lesson.completed ? (
+                      <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-brand-teal text-brand-navy">
+                        <Check className="size-3" aria-hidden="true" />
+                      </span>
+                    ) : (
+                      <Circle className="size-4.5 shrink-0 text-gray-400" aria-hidden="true" />
+                    )}
+                    <span className="min-w-0 flex-1">{lesson.title}</span>
+                    <span className="shrink-0 text-[11px] text-gray-500">
+                      {lesson.completed ? 'Complete' : 'Incomplete'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          );
+        })}
+      </div>
+    </aside>
+  );
+}
