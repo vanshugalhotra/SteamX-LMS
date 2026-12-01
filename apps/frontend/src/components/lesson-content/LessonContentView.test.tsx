@@ -189,6 +189,7 @@ it('renders PDF title, safe link, and caption', () => {
   expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   expect(link).toHaveClass('bg-brand-coral');
   expect(container.querySelector('figure > div > span svg')).toBeInTheDocument();
+  expect(screen.getByTitle(readyAsset.title)).toHaveAttribute('src', readyAccess.data.url);
   expect(screen.getByText(readyAsset.title)).toBeInTheDocument();
   expect(screen.getByText('Read this handout')).toBeInTheDocument();
 });

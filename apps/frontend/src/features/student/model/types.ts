@@ -88,3 +88,9 @@ export interface StudentLearningLessonAssetAccess {
     issuedAt: string;
   };
 }
+
+export interface StudentLearningLessonCompletion {
+  lessonId: string;
+  completed: boolean;
+  completedAt: string;
+}

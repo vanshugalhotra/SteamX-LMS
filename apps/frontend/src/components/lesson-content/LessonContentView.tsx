@@ -221,6 +221,14 @@ function AssetBlockView({
           Open PDF
         </a>
       </div>
+      <div className="relative h-[min(70vh,48rem)] min-h-96 bg-white">
+        <iframe
+          src={url}
+          title={asset?.title ?? 'Lesson PDF'}
+          loading="lazy"
+          className="size-full border-0"
+        />
+      </div>
       {caption && (
         <figcaption className="border-t border-brand-line px-4 py-3 text-sm text-gray-600 sm:px-5">
           {caption}

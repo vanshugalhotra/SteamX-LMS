@@ -3,15 +3,18 @@ import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { PATHS } from '@/lib/paths';
 import type { StudentLearningLesson } from '../model/types';
+import type { ReactNode } from 'react';
 
 export function StudentLessonNavigation({
   deliveryId,
   lessonId,
   lessons,
+  completionAction,
 }: {
   deliveryId: string;
   lessonId: string;
   lessons: StudentLearningLesson[];
+  completionAction: ReactNode;
 }) {
   const currentIndex = lessons.findIndex((lesson) => lesson.id === lessonId);
   const previous = currentIndex > 0 ? lessons[currentIndex - 1] : undefined;
@@ -37,17 +40,20 @@ export function StudentLessonNavigation({
           Previous
         </Button>
       )}
-      {next ? (
-        <ButtonLink to={PATHS.student.lesson(deliveryId, next.id)} variant="dark" size="default">
-          Next lesson
-          <ChevronRight className="size-4" aria-hidden="true" />
-        </ButtonLink>
-      ) : (
-        <Button type="button" variant="dark" size="default" disabled>
-          Next lesson
-          <ChevronRight className="size-4" aria-hidden="true" />
-        </Button>
-      )}
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {completionAction}
+        {next ? (
+          <ButtonLink to={PATHS.student.lesson(deliveryId, next.id)} variant="dark" size="default">
+            Next lesson
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </ButtonLink>
+        ) : (
+          <Button type="button" variant="dark" size="default" disabled>
+            Next lesson
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </Button>
+        )}
+      </div>
     </nav>
   );
 }

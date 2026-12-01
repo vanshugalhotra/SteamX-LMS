@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import {
+  completeStudentLesson,
   fetchStudentDeliveryOutline,
   fetchStudentDeliveryProgress,
   fetchStudentLessonAssetAccess,
@@ -13,6 +14,7 @@ import {
 } from '../api/api';
 import type {
   StudentLearningLessonAssetAccess,
+  StudentLearningLessonCompletion,
   StudentLearningLessonContent,
   StudentLearningOutline,
   StudentLearningProgress,
@@ -20,6 +22,7 @@ import type {
 import { StudentLessonPage } from './StudentLessonPage';
 
 vi.mock('../api/api', () => ({
+  completeStudentLesson: vi.fn(),
   fetchStudentDeliveryOutline: vi.fn(),
   fetchStudentDeliveryProgress: vi.fn(),
   fetchStudentLessonAssetAccess: vi.fn(),
@@ -30,6 +33,7 @@ const mockedFetchOutline = vi.mocked(fetchStudentDeliveryOutline);
 const mockedFetchProgress = vi.mocked(fetchStudentDeliveryProgress);
 const mockedFetchAssetAccess = vi.mocked(fetchStudentLessonAssetAccess);
 const mockedFetchContent = vi.mocked(fetchStudentLessonContent);
+const mockedCompleteLesson = vi.mocked(completeStudentLesson);
 const deliveryId = 'delivery-1';
 const lessonId = 'lesson-1';
 const outline: StudentLearningOutline = {
@@ -92,6 +96,11 @@ const assetAccess: StudentLearningLessonAssetAccess = {
     issuedAt: '2026-11-30T11:00:00.000Z',
   },
 };
+const completion: StudentLearningLessonCompletion = {
+  lessonId,
+  completed: true,
+  completedAt: '2026-12-01T10:00:00.000Z',
+};
 
 function renderLesson() {
   const queryClient = new QueryClient({
@@ -116,10 +125,12 @@ beforeEach(() => {
   mockedFetchProgress.mockReset();
   mockedFetchAssetAccess.mockReset();
   mockedFetchContent.mockReset();
+  mockedCompleteLesson.mockReset();
   mockedFetchOutline.mockResolvedValue(outline);
   mockedFetchProgress.mockResolvedValue(progress);
   mockedFetchAssetAccess.mockResolvedValue(assetAccess);
   mockedFetchContent.mockResolvedValue(content);
+  mockedCompleteLesson.mockResolvedValue(completion);
 });
 
 describe('StudentLessonPage', () => {
@@ -141,6 +152,10 @@ describe('StudentLessonPage', () => {
     expect(screen.getByRole('link', { name: 'Next lesson' })).toHaveAttribute(
       'href',
       PATHS.student.lesson(deliveryId, 'lesson-2'),
+    );
+    const nextLesson = screen.getByRole('link', { name: 'Next lesson' });
+    expect(nextLesson.parentElement).toContainElement(
+      screen.getByRole('button', { name: 'Mark as complete' }),
     );
   });
 
@@ -185,6 +200,90 @@ describe('StudentLessonPage', () => {
       assetAccess.url,
     );
     expect(mockedFetchAssetAccess).toHaveBeenCalledWith(deliveryId, lessonId, assetId);
+  });
+
+  it('completes a lesson and refreshes the outline and progress data', async () => {
+    const user = userEvent.setup();
+    const completedOutline = {
+      ...outline,
+      modules: [
+        {
+          ...outline.modules[0],
+          lessons: outline.modules[0].lessons.map((lesson) =>
+            lesson.id === lessonId ? { ...lesson, completed: true } : lesson,
+          ),
+        },
+      ],
+    };
+    const completedProgress = {
+      ...progress,
+      completedLessons: 1,
+      modules: [{ ...progress.modules[0], completedLessons: 1 }],
+    };
+    mockedFetchOutline.mockResolvedValueOnce(outline).mockResolvedValue(completedOutline);
+    mockedFetchProgress.mockResolvedValueOnce(progress).mockResolvedValue(completedProgress);
+
+    renderLesson();
+
+    await user.click(await screen.findByRole('button', { name: 'Mark as complete' }));
+
+    expect(mockedCompleteLesson).toHaveBeenCalledWith(deliveryId, lessonId);
+    expect(await screen.findByText('Lesson completed')).toBeInTheDocument();
+    expect(mockedFetchOutline).toHaveBeenCalledTimes(2);
+    expect(mockedFetchProgress).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('progressbar', { name: 'Robotics progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '33',
+    );
+  });
+
+  it('shows expired-access feedback and allows retrying lesson completion', async () => {
+    const user = userEvent.setup();
+    const completedOutline = {
+      ...outline,
+      modules: [
+        {
+          ...outline.modules[0],
+          lessons: outline.modules[0].lessons.map((lesson) =>
+            lesson.id === lessonId ? { ...lesson, completed: true } : lesson,
+          ),
+        },
+      ],
+    };
+    const completedProgress = {
+      ...progress,
+      completedLessons: 1,
+      modules: [{ ...progress.modules[0], completedLessons: 1 }],
+    };
+    mockedFetchOutline.mockResolvedValueOnce(outline).mockResolvedValue(completedOutline);
+    mockedFetchProgress.mockResolvedValueOnce(progress).mockResolvedValue(completedProgress);
+    mockedCompleteLesson
+      .mockRejectedValueOnce(new ApiError(403, 'Forbidden'))
+      .mockResolvedValueOnce(completion);
+
+    renderLesson();
+
+    await user.click(await screen.findByRole('button', { name: 'Mark as complete' }));
+    expect(
+      await screen.findByText(/course access may be inactive or expired/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mockedCompleteLesson).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText('Lesson completed')).toBeInTheDocument();
+  });
+
+  it('does not offer retry when the backend says the lesson is no longer released', async () => {
+    const user = userEvent.setup();
+    mockedCompleteLesson.mockRejectedValue(new ApiError(404, 'Not found'));
+
+    renderLesson();
+
+    await user.click(await screen.findByRole('button', { name: 'Mark as complete' }));
+    expect(
+      await screen.findByText('This lesson is no longer available to complete.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
   it('does not request content for a lesson outside the released student outline', async () => {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api-client';
 import {
+  completeStudentLesson,
   fetchStudentDeliveryOutline,
   fetchStudentDeliveryProgress,
   fetchStudentLessonAssetAccess,
@@ -26,6 +27,15 @@ describe('student delivery learning APIs', () => {
     await fetchStudentDeliveryProgress('delivery-1');
 
     expect(mockedApiFetch).toHaveBeenCalledWith('/learning/deliveries/delivery-1/progress');
+  });
+
+  it('completes a lesson through the student delivery endpoint', async () => {
+    await completeStudentLesson('delivery-1', 'lesson-1');
+
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/learning/deliveries/delivery-1/lessons/lesson-1/completion',
+      { method: 'PUT' },
+    );
   });
 
   it('fetches lesson content through the student delivery endpoint', async () => {
