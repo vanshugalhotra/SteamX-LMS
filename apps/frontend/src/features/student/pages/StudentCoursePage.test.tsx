@@ -64,6 +64,16 @@ const progress: StudentLearningProgress = {
   assignments: { total: 0, pending: 0, submitted: 0, graded: 0 },
 };
 
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {
+    throw new Error('Deferred promise resolver was not initialized.');
+  };
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+  return { promise, resolve };
+}
+
 function renderCourse() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -92,6 +102,7 @@ describe('StudentCoursePage', () => {
     renderCourse();
 
     expect(await screen.findByRole('heading', { name: 'Robotics', level: 2 })).toBeInTheDocument();
+    expect(screen.getByText('Robotics', { selector: '[aria-current="page"]' })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Robotics progress' })).toHaveAttribute(
       'aria-valuenow',
       '33',
@@ -128,6 +139,26 @@ describe('StudentCoursePage', () => {
 
     expect(await screen.findByText('No lessons released yet')).toBeInTheDocument();
     expect(screen.getByText(/Check back when your teacher releases/)).toBeInTheDocument();
+  });
+
+  it('keeps the loading section labelled while the course data is pending', async () => {
+    const outlineRequest = deferred<StudentLearningOutline>();
+    const progressRequest = deferred<StudentLearningProgress>();
+    mockedFetchOutline.mockReturnValue(outlineRequest.promise);
+    mockedFetchProgress.mockReturnValue(progressRequest.promise);
+
+    renderCourse();
+
+    const loadingStatus = screen.getByRole('status', { name: 'Loading course outline' });
+    expect(loadingStatus).toHaveAttribute('id', 'student-course-loading');
+    expect(loadingStatus.closest('section')).toHaveAttribute(
+      'aria-labelledby',
+      'student-course-loading',
+    );
+
+    outlineRequest.resolve(outline);
+    progressRequest.resolve(progress);
+    expect(await screen.findByRole('heading', { name: 'Robotics', level: 2 })).toBeInTheDocument();
   });
 
   it('keeps an outline lookup error retryable when progress could not be checked', async () => {

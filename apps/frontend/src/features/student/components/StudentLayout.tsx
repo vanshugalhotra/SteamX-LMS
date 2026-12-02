@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Calendar, Menu } from 'lucide-react';
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { useSession } from '@/features/auth/queries';
 import { StudentSidebar } from './StudentSidebar';
 
@@ -20,13 +20,37 @@ function formatToday(date: Date) {
   return `${day}, ${weekday}`;
 }
 
+function formatDateTime(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${String(date.getFullYear())}-${month}-${day}`;
+}
+
 export function StudentLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const wasMenuOpen = useRef(false);
+  const focusRouteAfterClose = useRef(false);
+  const location = useLocation();
+  const previousPathname = useRef(location.pathname);
   const profile = useSession();
   const today = new Date();
+
+  function focusRouteContent() {
+    const heading = mainRef.current?.querySelector<HTMLElement>('h1[tabindex="-1"]');
+    (heading ?? mainRef.current)?.focus();
+  }
+
+  useEffect(() => {
+    if (previousPathname.current === location.pathname) return;
+    previousPathname.current = location.pathname;
+    const drawerWasOpen = wasMenuOpen.current;
+    focusRouteAfterClose.current = drawerWasOpen;
+    setMenuOpen(false);
+    if (!drawerWasOpen) focusRouteContent();
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -45,13 +69,45 @@ export function StudentLayout() {
     if (menuOpen) {
       wasMenuOpen.current = true;
     } else if (wasMenuOpen.current) {
-      menuButtonRef.current?.focus();
+      if (focusRouteAfterClose.current) focusRouteContent();
+      else menuButtonRef.current?.focus();
+      focusRouteAfterClose.current = false;
       wasMenuOpen.current = false;
     }
   }, [menuOpen]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen || typeof window.matchMedia !== 'function') return;
+    const desktopBreakpoint = window.matchMedia('(min-width: 64rem)');
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (!event.matches) return;
+      focusRouteAfterClose.current = true;
+      setMenuOpen(false);
+    };
+    desktopBreakpoint.addEventListener('change', closeOnDesktop);
+    return () => {
+      desktopBreakpoint.removeEventListener('change', closeOnDesktop);
+    };
+  }, [menuOpen]);
+
   return (
     <div className="flex min-h-svh bg-white">
+      <a
+        href="#student-main"
+        inert={menuOpen}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-brand-navy focus:shadow-lg focus-visible:ring-4 focus-visible:ring-ring/40"
+      >
+        Skip to main content
+      </a>
       <StudentSidebar
         isOpen={menuOpen}
         onClose={() => {
@@ -59,8 +115,15 @@ export function StudentLayout() {
         }}
         closeButtonRef={closeButtonRef}
       />
-      <main className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-7">
-        <header className="mb-1.5 flex min-h-11 items-center gap-2 sm:gap-3">
+      <main
+        ref={mainRef}
+        id="student-main"
+        tabIndex={-1}
+        aria-label="Student portal"
+        inert={menuOpen}
+        className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-7"
+      >
+        <header className="sticky top-0 z-10 -mx-4 mb-1.5 flex min-h-11 items-center gap-2 bg-white/95 px-4 py-1 shadow-sm backdrop-blur sm:-mx-6 sm:gap-3 sm:px-6 lg:-mx-8 lg:px-8">
           <button
             ref={menuButtonRef}
             type="button"
@@ -75,7 +138,7 @@ export function StudentLayout() {
             <Menu className="size-5" aria-hidden="true" />
           </button>
           <time
-            dateTime={today.toLocaleDateString('en-CA')}
+            dateTime={formatDateTime(today)}
             className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-medium whitespace-nowrap text-gray-600 shadow-md sm:pl-2"
           >
             <span className="hidden size-6.5 place-items-center text-gray-900 sm:grid">

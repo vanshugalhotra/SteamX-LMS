@@ -102,7 +102,7 @@ export function StudentDashboardPage() {
 
   return (
     <section aria-labelledby="student-dashboard-title">
-      <h1 id="student-dashboard-title" className="text-[22px] font-semibold">
+      <h1 id="student-dashboard-title" tabIndex={-1} className="text-[22px] font-semibold">
         Dashboard
       </h1>
       {coursesQuery.isPending ? (

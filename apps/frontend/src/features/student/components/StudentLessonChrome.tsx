@@ -54,7 +54,11 @@ export function StudentLessonState({
 }) {
   return (
     <section className="space-y-4" aria-labelledby="student-lesson-state-title">
-      <h1 id="student-lesson-state-title" className="text-xl font-semibold text-brand-navy">
+      <h1
+        id="student-lesson-state-title"
+        tabIndex={-1}
+        className="text-xl font-semibold text-brand-navy"
+      >
         {title}
       </h1>
       <Alert>

@@ -23,7 +23,7 @@ export function StudentLessonNavigation({
   return (
     <nav
       aria-label="Lesson navigation"
-      className="flex items-center justify-between gap-4 border-t border-gray-200 pt-4"
+      className="flex flex-col gap-3 border-t border-gray-200 pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
     >
       {previous ? (
         <ButtonLink

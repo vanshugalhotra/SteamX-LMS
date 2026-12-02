@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PATHS } from '@/lib/paths';
 import { StudentLayout } from './StudentLayout';
 
@@ -10,13 +10,20 @@ vi.mock('@/features/auth/queries', () => ({
   useLogout: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 function renderLayout() {
   return render(
     <MemoryRouter initialEntries={[PATHS.student.courses]}>
       <Routes>
         <Route element={<StudentLayout />}>
-          <Route path={PATHS.student.dashboard} element={<h1>Dashboard content</h1>} />
-          <Route path={PATHS.student.courses} element={<h1>Courses content</h1>} />
+          <Route
+            path={PATHS.student.dashboard}
+            element={<h1 tabIndex={-1}>Dashboard content</h1>}
+          />
+          <Route path={PATHS.student.courses} element={<h1 tabIndex={-1}>Courses content</h1>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -33,6 +40,12 @@ describe('StudentLayout navigation', () => {
     await user.click(openButton);
     expect(screen.getByRole('button', { name: 'Close menu' })).toHaveFocus();
     expect(openButton).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('dialog', { name: 'Student navigation' })).toHaveAttribute(
+      'aria-modal',
+      'true',
+    );
+    expect(document.getElementById('student-main')).toHaveAttribute('inert');
+    expect(document.body).toHaveStyle({ overflow: 'hidden' });
 
     await user.tab({ shift: true });
     expect(screen.getByRole('link', { name: 'Student dashboard' })).toHaveFocus();
@@ -42,5 +55,62 @@ describe('StudentLayout navigation', () => {
     await user.keyboard('{Escape}');
     expect(openButton).toHaveAttribute('aria-expanded', 'false');
     expect(openButton).toHaveFocus();
+    expect(document.getElementById('student-main')).not.toHaveAttribute('inert');
+    expect(document.body).not.toHaveStyle({ overflow: 'hidden' });
+  });
+
+  it('offers a skip link first and focuses the page heading after route navigation', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+
+    const skipLink = screen.getByRole('link', { name: 'Skip to main content' });
+    await user.tab();
+    expect(skipLink).toHaveFocus();
+    expect(skipLink).toHaveAttribute('href', '#student-main');
+    expect(screen.getByRole('main', { name: 'Student portal' })).toHaveAttribute('tabindex', '-1');
+
+    await user.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+    await user.click(screen.getByRole('link', { name: /^Dashboard$/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Dashboard content' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Open navigation menu' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('closes the mobile drawer and restores page focus when the viewport becomes desktop-sized', async () => {
+    const user = userEvent.setup();
+    let onBreakpointChange: ((event: MediaQueryListEvent) => void) | undefined;
+    const desktopBreakpoint = {
+      matches: false,
+      media: '(min-width: 64rem)',
+      addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        onBreakpointChange = listener;
+      },
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => desktopBreakpoint),
+    );
+    renderLayout();
+
+    await user.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+    expect(document.getElementById('student-main')).toHaveAttribute('inert');
+
+    const event = new Event('change') as MediaQueryListEvent;
+    Object.defineProperty(event, 'matches', { value: true });
+    act(() => {
+      onBreakpointChange?.(event);
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Courses content' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Open navigation menu' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(document.getElementById('student-main')).not.toHaveAttribute('inert');
+    expect(document.body).not.toHaveStyle({ overflow: 'hidden' });
   });
 });
