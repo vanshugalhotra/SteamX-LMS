@@ -22,7 +22,9 @@ function StudentCourseBreadcrumb({ current }: { current: string }) {
         Courses
       </Link>
       <span aria-hidden="true">/</span>
-      <span className="font-medium text-gray-900">{current}</span>
+      <span aria-current="page" className="font-medium text-gray-900">
+        {current}
+      </span>
     </nav>
   );
 }
@@ -41,7 +43,9 @@ function StudentCoursePageError({
   return (
     <div className="space-y-4">
       <StudentCourseBreadcrumb current={title} />
-      <h1 className="text-[22px] font-semibold">{title}</h1>
+      <h1 tabIndex={-1} className="text-[22px] font-semibold">
+        {title}
+      </h1>
       <Alert>{message}</Alert>
       {retryable && (
         <Button variant="secondary" onClick={onRetry}>
@@ -113,7 +117,7 @@ export function StudentCoursePage() {
       <section className="space-y-4" aria-labelledby="student-course-title">
         <StudentCourseBreadcrumb current="Course access unavailable" />
         <header>
-          <h1 id="student-course-title" className="text-[22px] font-semibold">
+          <h1 id="student-course-title" tabIndex={-1} className="text-[22px] font-semibold">
             Course access unavailable
           </h1>
         </header>
@@ -135,7 +139,7 @@ export function StudentCoursePage() {
       <section className="space-y-4" aria-labelledby="student-course-title">
         <StudentCourseBreadcrumb current="Course outline" />
         <header>
-          <h1 id="student-course-title" className="text-[22px] font-semibold">
+          <h1 id="student-course-title" tabIndex={-1} className="text-[22px] font-semibold">
             Course outline
           </h1>
           <p className="mt-1 text-sm text-gray-600">Your learning progress will appear here.</p>
@@ -190,7 +194,11 @@ export function StudentCoursePage() {
     <section className="space-y-4" aria-labelledby="student-course-title">
       <StudentCourseBreadcrumb current={course.title} />
       <header>
-        <h1 id="student-course-title" className="text-[22px] font-semibold sm:text-2xl">
+        <h1
+          id="student-course-title"
+          tabIndex={-1}
+          className="text-[22px] font-semibold sm:text-2xl"
+        >
           Course outline
         </h1>
         <p className="mt-1 text-sm text-gray-600">

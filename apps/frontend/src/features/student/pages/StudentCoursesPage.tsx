@@ -13,7 +13,7 @@ export function StudentCoursesPage() {
   return (
     <section className="space-y-5" aria-labelledby="student-courses-title">
       <header>
-        <h1 id="student-courses-title" className="text-[22px] font-semibold">
+        <h1 id="student-courses-title" tabIndex={-1} className="text-[22px] font-semibold">
           Courses
         </h1>
         <p className="mt-1 text-sm text-gray-600">
@@ -29,12 +29,14 @@ export function StudentCoursesPage() {
         loadingLabel="Loading your courses"
       />
       {courses && courses.total > 0 && (
-        <Pagination
-          page={courses.page}
-          limit={courses.limit}
-          total={courses.total}
-          onPageChange={setPage}
-        />
+        <nav aria-label="Course pagination">
+          <Pagination
+            page={courses.page}
+            limit={courses.limit}
+            total={courses.total}
+            onPageChange={setPage}
+          />
+        </nav>
       )}
     </section>
   );

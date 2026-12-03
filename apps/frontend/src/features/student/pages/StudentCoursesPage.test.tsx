@@ -60,6 +60,7 @@ describe('StudentCoursesPage', () => {
     renderCourses();
 
     expect(await screen.findByText('Showing 1-20 of 21')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Course pagination' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View Robotics' })).toHaveAttribute(
       'href',
       PATHS.student.course(course.deliveryId),
