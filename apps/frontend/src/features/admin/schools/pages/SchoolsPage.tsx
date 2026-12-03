@@ -35,6 +35,8 @@ export function SchoolsPage() {
           placeholder="Search by name or code"
           label="Search schools"
           maxLength={SCHOOLS_SEARCH_MAX_LENGTH}
+          className="h-11.5 max-w-none border border-transparent bg-brand-chip px-4 py-0 transition-colors focus-within:border-coral-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-coral-100"
+          iconPosition="start"
         />
       </HeaderSlot>
       <div className="flex flex-wrap items-end justify-between gap-4">
