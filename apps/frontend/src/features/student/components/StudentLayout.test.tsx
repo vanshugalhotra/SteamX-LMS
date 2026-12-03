@@ -31,6 +31,28 @@ function renderLayout() {
 }
 
 describe('StudentLayout navigation', () => {
+  it('shows a colorful calendar badge while keeping the full date available to assistive tech', () => {
+    renderLayout();
+
+    const date = screen
+      .getByText(
+        new Date().toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }),
+      )
+      .closest('time');
+    expect(date).toHaveAttribute('datetime', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+    expect(date).toHaveTextContent(new Date().toLocaleDateString('en-GB', { weekday: 'long' }));
+    expect(date?.querySelector('[aria-hidden="true"]')).toHaveTextContent(
+      new Date().toLocaleDateString('en-GB', { month: 'short' }),
+    );
+    expect(date?.querySelector('[aria-hidden="true"]')).toHaveTextContent(
+      String(new Date().getDate()),
+    );
+  });
+
   it('supports active navigation, opening the mobile menu, and Escape focus restoration', async () => {
     const user = userEvent.setup();
     renderLayout();

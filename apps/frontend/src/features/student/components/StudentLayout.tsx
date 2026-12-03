@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Calendar, Menu } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 import { useSession } from '@/features/auth/queries';
 import { StudentSidebar } from './StudentSidebar';
@@ -14,16 +14,22 @@ function initials(name: string | undefined) {
     .join('');
 }
 
-function formatToday(date: Date) {
-  const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const weekday = date.toLocaleDateString('en-GB', { weekday: 'long' });
-  return `${day}, ${weekday}`;
-}
-
 function formatDateTime(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${String(date.getFullYear())}-${month}-${day}`;
+}
+
+function formatMonth(date: Date) {
+  return date.toLocaleDateString('en-GB', { month: 'short' });
+}
+
+function formatWeekday(date: Date) {
+  return date.toLocaleDateString('en-GB', { weekday: 'long' });
+}
+
+function formatLongDate(date: Date) {
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 export function StudentLayout() {
@@ -139,12 +145,28 @@ export function StudentLayout() {
           </button>
           <time
             dateTime={formatDateTime(today)}
-            className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-medium whitespace-nowrap text-gray-600 shadow-md sm:pl-2"
+            className="inline-flex min-w-0 items-center gap-2.5"
           >
-            <span className="hidden size-6.5 place-items-center text-gray-900 sm:grid">
-              <Calendar className="size-4" aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className="grid size-11 shrink-0 grid-rows-[1fr_2px_1.2fr] overflow-hidden rounded-xl border border-gray-200 bg-white text-center shadow-sm"
+            >
+              <span className="grid place-items-center bg-brand-navy px-1 text-[9px] leading-none font-semibold tracking-wide text-white uppercase">
+                {formatMonth(today)}
+              </span>
+              <span className="bg-linear-to-r from-brand-coral via-brand-tertiary to-brand-teal" />
+              <span className="grid place-items-center text-lg leading-none font-bold text-brand-navy">
+                {today.getDate()}
+              </span>
             </span>
-            {formatToday(today)}
+            <span className="min-w-0 leading-tight">
+              <span className="block text-xs font-semibold text-brand-navy">
+                {formatWeekday(today)}
+              </span>
+              <span className="block text-[11px] whitespace-nowrap text-gray-600">
+                {formatLongDate(today)}
+              </span>
+            </span>
           </time>
           <span className="flex-1" />
           <div className="flex min-w-0 items-center gap-2 rounded-full bg-white p-1 shadow-md sm:pr-3">
