@@ -13,7 +13,7 @@ import { changePassword } from '../api/api';
 import { AuthLayout } from '../components/AuthLayout';
 import { getErrorMessages } from '@/lib/api-errors';
 import { getHomePath } from '../model/redirects';
-import { sessionQueryOptions } from '../queries';
+import { sessionQueryOptions, useLogout } from '../queries';
 import { Spinner } from '@/components/ui/spinner';
 
 const changePasswordSchema = z
@@ -31,6 +31,7 @@ type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
 export function ChangePasswordPage() {
   const navigate = useNavigate();
+  const logout = useLogout();
   const [errorMessages, setErrorMessages] = useState<string[]>([]);
 
   const {
@@ -126,7 +127,7 @@ export function ChangePasswordPage() {
           type="submit"
           size="lg"
           className="mt-1.5 w-full shadow-lg shadow-coral-700/25"
-          disabled={isSubmitting}
+          disabled={isSubmitting || logout.isPending}
         >
           {isSubmitting ? (
             <>
@@ -135,6 +136,26 @@ export function ChangePasswordPage() {
             </>
           ) : (
             'Change password'
+          )}
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className="mt-3 w-full"
+          disabled={isSubmitting || logout.isPending}
+          onClick={() => {
+            logout.mutate();
+          }}
+        >
+          {logout.isPending ? (
+            <>
+              <Spinner />
+              Signing out…
+            </>
+          ) : (
+            'Sign out'
           )}
         </Button>
       </form>

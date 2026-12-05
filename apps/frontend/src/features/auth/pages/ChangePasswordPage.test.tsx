@@ -1,28 +1,36 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 
-const { changePasswordApi } = vi.hoisted(() => ({ changePasswordApi: vi.fn() }));
+const { changePasswordApi, logoutApi } = vi.hoisted(() => ({
+  changePasswordApi: vi.fn(),
+  logoutApi: vi.fn(),
+}));
 vi.mock('../api/api', () => ({
   changePassword: changePasswordApi,
+  logout: logoutApi,
   login: vi.fn(),
-  logout: vi.fn(),
   fetchSession: vi.fn(),
 }));
 
 import { ChangePasswordPage } from './ChangePasswordPage';
 
 function renderPage() {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   return render(
-    <MemoryRouter initialEntries={[PATHS.changePassword]}>
-      <Routes>
-        <Route path={PATHS.changePassword} element={<ChangePasswordPage />} />
-        <Route path={PATHS.admin.dashboard} element={<div>Dashboard home</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[PATHS.changePassword]}>
+        <Routes>
+          <Route path={PATHS.changePassword} element={<ChangePasswordPage />} />
+          <Route path={PATHS.admin.dashboard} element={<div>Dashboard home</div>} />
+          <Route path={PATHS.login} element={<div>Login</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -37,6 +45,7 @@ async function fill(current: string, next: string, confirm: string) {
 describe('ChangePasswordPage', () => {
   beforeEach(() => {
     changePasswordApi.mockReset();
+    logoutApi.mockReset();
   });
 
   it('requires all three fields', async () => {
@@ -104,5 +113,59 @@ describe('ChangePasswordPage', () => {
       expect(changePasswordApi).toHaveBeenCalled();
     });
     expect(screen.queryByText(/session has expired/i)).not.toBeInTheDocument();
+  });
+
+  it('renders a sign out button', () => {
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it('calls logout when sign out button is clicked', async () => {
+    logoutApi.mockResolvedValue(null);
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(logoutApi).toHaveBeenCalled();
+  });
+
+  it('disables both buttons while signing out', async () => {
+    // Using a function that never resolves to simulate async loading state
+    // eslint-disable-next-line @typescript-eslint/no-empty-function
+    logoutApi.mockImplementation(() => new Promise(() => {}));
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(screen.getByRole('button', { name: /Change password/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Signing out/i })).toBeDisabled();
+  });
+
+  it('disables sign out button while changing password', async () => {
+    // Using a function that never resolves to simulate async loading state
+    // eslint-disable-next-line @typescript-eslint/no-empty-function
+    changePasswordApi.mockImplementation(() => new Promise(() => {}));
+    renderPage();
+    await fill('old-pass', 'new-pass-1', 'new-pass-1');
+
+    expect(screen.getByRole('button', { name: /Saving/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+  });
+
+  it('allows sign out even if password validation fails', async () => {
+    logoutApi.mockResolvedValue(null);
+    renderPage();
+    // Fill with invalid data (passwords don't match)
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Current password'), 'old-pass');
+    await user.type(screen.getByLabelText('New password'), 'new-pass-1');
+    await user.type(screen.getByLabelText('Confirm new password'), 'new-pass-2');
+
+    // Sign out button should still work
+    const signOutButton = screen.getByRole('button', { name: 'Sign out' });
+    expect(signOutButton).not.toBeDisabled();
+    await user.click(signOutButton);
+
+    expect(logoutApi).toHaveBeenCalled();
   });
 });
