@@ -12,7 +12,7 @@ import { DirectoryList } from '@/components/list/DirectoryList';
 import { SchoolStatusBadge } from './SchoolStatusBadge';
 import { PATHS } from '@/lib/paths';
 
-/** Browse registered schools below the add/edit form (Edit opens that school). */
+/** Browse registered schools beside the add/edit form (Edit opens that school). */
 export function SchoolDirectory({ currentId }: { currentId?: string }) {
   const { search, setSearch, filter, setFilter, q, page, setPage } =
     useListParams<SchoolStatusFilter>('ALL');
@@ -40,30 +40,28 @@ export function SchoolDirectory({ currentId }: { currentId?: string }) {
       aria-labelledby="school-directory-title"
       className="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
     >
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-        <div className="min-w-0 shrink-0">
+      <div className="space-y-4">
+        <div>
           <h2 id="school-directory-title" className="text-lg font-semibold">
             School Directory
           </h2>
           <p className="mt-0.5 text-xs text-gray-600">Search and browse registered schools.</p>
         </div>
-
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-          <SearchBox
-            value={search}
-            onChange={setSearch}
-            placeholder="Search schools by name or code..."
-            label="Search schools"
-            maxLength={SCHOOLS_SEARCH_MAX_LENGTH}
-          />
-          <ListToolbar
-            filters={SCHOOL_STATUS_FILTERS}
-            filter={filter}
-            onFilterChange={setFilter}
-            filterLabel="Filter by account status"
-            variant="segmented"
-          />
-        </div>
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          placeholder="Search schools by name or code..."
+          label="Search schools"
+          maxLength={SCHOOLS_SEARCH_MAX_LENGTH}
+          className="w-full max-w-none"
+        />
+        <ListToolbar
+          filters={SCHOOL_STATUS_FILTERS}
+          filter={filter}
+          onFilterChange={setFilter}
+          filterLabel="Filter by account status"
+          variant="segmented"
+        />
       </div>
 
       <div className="mt-4 rounded-2xl bg-gray-50 p-3">
@@ -76,6 +74,8 @@ export function SchoolDirectory({ currentId }: { currentId?: string }) {
           emptyMessage="No schools match your filters."
           errorMessage="We couldn't load the schools. Please try again."
           loadingLabel="Loading schools"
+          cardLayout="compact"
+          columns={1}
           currentId={currentId}
         />
         {data && data.total > 0 && (

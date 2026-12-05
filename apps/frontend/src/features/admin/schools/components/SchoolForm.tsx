@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { FormSection } from '@/components/form/FormSection';
@@ -11,6 +11,8 @@ import { getSchoolFieldGroups } from '../config/schools.config';
 import { createSchoolSchema, editSchoolSchema, type SchoolFormValues } from '../model/schemas';
 import type { School, SchoolInput } from '../model/types';
 import { useCreateSchool, useUpdateSchool, useUpdateSchoolStatus } from '../queries';
+import { SchoolDirectory } from './SchoolDirectory';
+import { SchoolLivePreview } from './SchoolLivePreview';
 import { SchoolStatusSection } from './SchoolStatusSection';
 
 const toNull = (value: string) => (value === '' ? null : value);
@@ -70,6 +72,25 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
     resolver: zodResolver(school ? editSchoolSchema : createSchoolSchema),
     defaultValues: toDefaults(school),
   });
+  const values = useWatch({ control, defaultValue: toDefaults(school) });
+  const previewValues = {
+    name: values.name ?? '',
+    code: values.code ?? '',
+    city: values.city ?? '',
+    state: values.state ?? '',
+    postalCode: values.postalCode ?? '',
+    country: values.country ?? '',
+    status: values.status ?? 'ACTIVE',
+  };
+  const requiredValues = [
+    previewValues.name,
+    ...(school ? [] : [previewValues.code]),
+    previewValues.city,
+    previewValues.state,
+    previewValues.postalCode,
+    previewValues.country,
+  ];
+  const filledRequired = requiredValues.filter((value) => value.trim().length > 0).length;
 
   const busy = isSubmitting || create.isPending || update.isPending || updateStatus.isPending;
 
@@ -118,52 +139,70 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
   });
 
   return (
-    <form
-      noValidate
-      onSubmit={(e) => {
-        void onSubmit(e);
-      }}
-    >
-      {formError && <Alert className="mb-5">{formError}</Alert>}
+    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
+      <form
+        noValidate
+        onSubmit={(e) => {
+          void onSubmit(e);
+        }}
+        className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
+      >
+        {formError && <Alert className="mb-5">{formError}</Alert>}
 
-      {getSchoolFieldGroups(Boolean(school)).map((group, index) => (
-        <FormSection key={group.id} title={group.title} accent={group.accent}>
-          <FormRenderer
-            fields={group.fields}
-            register={register}
-            errors={errors}
-            disabled={busy}
-            control={control}
-          />
-          {index === 0 && school && (
-            <Controller
-              control={control}
-              name="status"
-              render={({ field }) => (
-                <SchoolStatusSection
-                  value={field.value}
-                  onChange={field.onChange}
-                  disabled={busy}
+        <div className="min-w-0">
+          {getSchoolFieldGroups(Boolean(school)).map((group, index) => (
+            <FormSection key={group.id} title={group.title} accent={group.accent}>
+              <FormRenderer
+                fields={group.fields}
+                register={register}
+                errors={errors}
+                disabled={busy}
+                control={control}
+              />
+              {index === 0 && school && (
+                <Controller
+                  control={control}
+                  name="status"
+                  render={({ field }) => (
+                    <SchoolStatusSection
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={busy}
+                    />
+                  )}
                 />
               )}
-            />
-          )}
-        </FormSection>
-      ))}
+            </FormSection>
+          ))}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-5">
-        <p className="text-xs text-gray-600">
-          <span className="text-coral-600">*</span> Required fields
-        </p>
-        <div className="ml-auto flex gap-3">
-          <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : school ? 'Save changes' : 'Create school'}
-          </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-5">
+            <p className="text-xs text-gray-600">
+              <span className="text-coral-600">*</span> Required fields
+            </p>
+            <div className="ml-auto flex gap-3">
+              <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? 'Saving…' : school ? 'Save changes' : 'Create school'}
+              </Button>
+            </div>
+          </div>
         </div>
+      </form>
+
+      <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
+        <SchoolLivePreview
+          name={previewValues.name}
+          code={previewValues.code}
+          city={previewValues.city}
+          state={previewValues.state}
+          status={school ? previewValues.status : undefined}
+          filledRequired={filledRequired}
+          requiredFieldCount={requiredValues.length}
+        />
+        <SchoolDirectory currentId={school?.id} />
       </div>
-    </form>
+    </div>
   );
 }
