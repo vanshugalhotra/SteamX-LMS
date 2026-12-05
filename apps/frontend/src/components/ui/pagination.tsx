@@ -28,7 +28,7 @@ export function Pagination({ page, limit, total, onPageChange }: PaginationProps
         >
           Previous
         </Button>
-        <span>
+        <span className="shrink-0 whitespace-nowrap tabular-nums">
           {page} / {pageCount}
         </span>
         <Button

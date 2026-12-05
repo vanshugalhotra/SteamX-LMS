@@ -74,7 +74,9 @@ export function ListToolbar<T extends string>({
     <div
       role="group"
       aria-label={filterLabel}
-      className={cn('flex flex-wrap gap-2', segmented && 'gap-0.5 rounded-full bg-gray-100 p-1')}
+      className={cn(
+        segmented ? 'inline-flex gap-0.5 rounded-full bg-gray-100 p-1' : 'flex flex-wrap gap-2',
+      )}
     >
       {filters.map((f) => (
         <button
