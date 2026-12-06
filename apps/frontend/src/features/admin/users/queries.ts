@@ -11,6 +11,7 @@ import {
   createTeacher,
   fetchUser,
   fetchUsers,
+  resetUserPassword,
   updateUser,
   updateUserStatus,
 } from './api/api';
@@ -108,6 +109,15 @@ export function useUpdateUserStatus() {
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: UserStatus }) =>
       updateUserStatus(id, status),
+    onSuccess: invalidate,
+  });
+}
+
+export function useResetUserPassword() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({
+    mutationFn: ({ id, newPassword }: { id: string; newPassword: string }) =>
+      resetUserPassword(id, newPassword),
     onSuccess: invalidate,
   });
 }

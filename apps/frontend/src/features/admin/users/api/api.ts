@@ -56,3 +56,11 @@ export function updateUserStatus(id: string, status: UserStatus) {
     body: JSON.stringify({ status }),
   });
 }
+
+/** POST /users/:id/reset-password - Reset a user's password. */
+export function resetUserPassword(id: string, newPassword: string): Promise<void> {
+  return apiFetch(USER_ENDPOINTS.resetPassword(id), {
+    method: 'POST',
+    body: JSON.stringify({ newPassword }),
+  });
+}
