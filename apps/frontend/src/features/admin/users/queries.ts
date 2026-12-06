@@ -11,6 +11,8 @@ import {
   createTeacher,
   fetchUser,
   fetchUsers,
+  renameSteamxId,
+  resetUserPassword,
   updateUser,
   updateUserStatus,
 } from './api/api';
@@ -108,6 +110,24 @@ export function useUpdateUserStatus() {
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: UserStatus }) =>
       updateUserStatus(id, status),
+    onSuccess: invalidate,
+  });
+}
+
+export function useResetUserPassword() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({
+    mutationFn: ({ id, newPassword }: { id: string; newPassword: string }) =>
+      resetUserPassword(id, newPassword),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRenameSteamxId() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({
+    mutationFn: ({ id, steamxId }: { id: string; steamxId: string }) =>
+      renameSteamxId(id, steamxId),
     onSuccess: invalidate,
   });
 }

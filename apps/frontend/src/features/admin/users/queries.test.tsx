@@ -2,20 +2,23 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchUsers } from './api/api';
+import { fetchUsers, renameSteamxId } from './api/api';
 import type { UserListItem } from './model/types';
-import { useActiveStudentSearch } from './queries';
+import { useActiveStudentSearch, useRenameSteamxId } from './queries';
 
 vi.mock('./api/api', () => ({
   createStudent: vi.fn(),
   createTeacher: vi.fn(),
   fetchUser: vi.fn(),
   fetchUsers: vi.fn(),
+  renameSteamxId: vi.fn(),
+  resetUserPassword: vi.fn(),
   updateUser: vi.fn(),
   updateUserStatus: vi.fn(),
 }));
 
 const mockedFetchUsers = vi.mocked(fetchUsers);
+const mockedRenameSteamxId = vi.mocked(renameSteamxId);
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -72,5 +75,52 @@ describe('active student search', () => {
 
     expect(result.current.options).toEqual([]);
     expect(mockedFetchUsers).not.toHaveBeenCalled();
+  });
+});
+
+describe('rename SteamX ID mutation', () => {
+  it('calls renameSteamxId with correct parameters', async () => {
+    const mockUser = {
+      id: 'user-123',
+      steamxId: 'OLD-ID',
+      name: 'Test User',
+      email: 'test@example.com',
+      status: 'ACTIVE' as const,
+      role: { key: 'student', name: 'Student' },
+      userType: 'STUDENT' as const,
+      schoolId: 'school-1',
+      createdAt: '2026-11-18T00:00:00.000Z',
+      mustChangePassword: false,
+      profile: null,
+    };
+
+    mockedRenameSteamxId.mockResolvedValue({
+      ...mockUser,
+      steamxId: 'NEW-ID',
+    });
+
+    const Wrapper = createWrapper();
+    const { result } = renderHook(() => useRenameSteamxId(), { wrapper: Wrapper });
+
+    result.current.mutate({ id: 'user-123', steamxId: 'NEW-ID' });
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+      expect(mockedRenameSteamxId).toHaveBeenCalledWith('user-123', 'NEW-ID');
+    });
+  });
+
+  it('handles rename errors gracefully', async () => {
+    const error = new Error('Rename failed');
+    mockedRenameSteamxId.mockRejectedValue(error);
+
+    const Wrapper = createWrapper();
+    const { result } = renderHook(() => useRenameSteamxId(), { wrapper: Wrapper });
+
+    result.current.mutate({ id: 'user-123', steamxId: 'NEW-ID' });
+
+    await waitFor(() => {
+      expect(result.current.isError).toBe(true);
+    });
   });
 });

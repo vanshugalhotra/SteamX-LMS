@@ -56,3 +56,19 @@ export function updateUserStatus(id: string, status: UserStatus) {
     body: JSON.stringify({ status }),
   });
 }
+
+/** POST /users/:id/reset-password - Reset a user's password. */
+export function resetUserPassword(id: string, newPassword: string): Promise<void> {
+  return apiFetch(USER_ENDPOINTS.resetPassword(id), {
+    method: 'POST',
+    body: JSON.stringify({ newPassword }),
+  });
+}
+
+/** PATCH /users/:id/steamx-id - Rename a user's SteamX ID. */
+export function renameSteamxId(id: string, steamxId: string) {
+  return apiFetch<User>(USER_ENDPOINTS.renameSteamxId(id), {
+    method: 'PATCH',
+    body: JSON.stringify({ steamxId }),
+  });
+}
