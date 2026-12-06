@@ -283,6 +283,14 @@ export const router = createBrowserRouter([
               return { Component: AdminViewPage };
             },
           },
+          {
+            path: PATHS.admin.credentialResets,
+            lazy: async () => {
+              const { CredentialResetsPage } =
+                await import('@/features/admin/credential-resets/pages/CredentialResetsPage');
+              return { Component: CredentialResetsPage };
+            },
+          },
           { path: PATHS.admin.base, loader: () => redirect(PATHS.admin.dashboard) },
         ],
       },
