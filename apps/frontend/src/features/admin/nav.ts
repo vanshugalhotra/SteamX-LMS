@@ -111,7 +111,7 @@ export const ADMIN_NAV: NavGroup[] = [
         ],
       },
       { label: 'Admins', icon: ShieldCheck, tone: 'magenta', to: PATHS.admin.admins },
-      { label: 'Credential Resets', icon: Lock, tone: 'gray' },
+      { label: 'Credential Resets', icon: Lock, tone: 'gray', to: PATHS.admin.credentialResets },
     ],
   },
   {

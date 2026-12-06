@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchUsers, renameSteamxId } from './api/api';
+import { fetchUsers, renameSteamxId, resetUserPassword } from './api/api';
 import type { UserListItem } from './model/types';
-import { useActiveStudentSearch, useRenameSteamxId } from './queries';
+import { useActiveStudentSearch, useRenameSteamxId, useResetUserPassword } from './queries';
 
 vi.mock('./api/api', () => ({
   createStudent: vi.fn(),
@@ -19,6 +19,7 @@ vi.mock('./api/api', () => ({
 
 const mockedFetchUsers = vi.mocked(fetchUsers);
 const mockedRenameSteamxId = vi.mocked(renameSteamxId);
+const mockedResetUserPassword = vi.mocked(resetUserPassword);
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -121,6 +122,21 @@ describe('rename SteamX ID mutation', () => {
 
     await waitFor(() => {
       expect(result.current.isError).toBe(true);
+    });
+  });
+});
+
+describe('useResetUserPassword', () => {
+  it('resets user password', async () => {
+    mockedResetUserPassword.mockResolvedValue(undefined);
+    const Wrapper = createWrapper();
+    const { result } = renderHook(() => useResetUserPassword(), { wrapper: Wrapper });
+
+    result.current.mutate({ id: 'user-id', newPassword: 'NewPassword123!' });
+
+    await waitFor(() => {
+      expect(mockedResetUserPassword).toHaveBeenCalledWith('user-id', 'NewPassword123!');
+      expect(result.current.isSuccess).toBe(true);
     });
   });
 });
