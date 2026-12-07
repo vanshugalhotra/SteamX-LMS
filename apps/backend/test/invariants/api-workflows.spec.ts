@@ -361,6 +361,16 @@ describe('Documented API workflows', () => {
           }
         }
         if (
+          route.method === 'POST' &&
+          route.path.endsWith('/items/:itemId/submission-files')
+        ) {
+          options.body = {
+            filename: 'permission-matrix.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 16,
+          };
+        }
+        if (
           session === teacherSession &&
           route.path.startsWith('/api/v1/deliveries/:id/assignments')
         ) {
@@ -390,6 +400,8 @@ describe('Documented API workflows', () => {
               route.path.endsWith('/lessons/:lessonId/assets/:assetId/access')
             ) {
               assertStatus(response, 404, 'NOT_FOUND');
+            } else if (route.path.endsWith('/items/:itemId/submission-files')) {
+              assertStatus(response, 403, 'PERMISSION_REQUIRED');
             } else if (route.path.endsWith('/lessons/:lessonId/completion')) {
               assertStatus(response, 403, 'PERMISSION_REQUIRED');
             } else if (route.path.endsWith('/progress')) {

@@ -15,14 +15,17 @@ function cleanFilename(filename: string): string {
  * Builds a safe inline Content-Disposition header for browser downloads.
  * The ASCII filename supports older clients; filename* preserves Unicode names.
  */
-export function buildContentDisposition(filename?: string): string {
+export function buildContentDisposition(
+  filename?: string,
+  disposition: 'inline' | 'attachment' = 'inline',
+): string {
   if (filename === undefined) {
-    return 'inline';
+    return disposition;
   }
 
   const cleaned = Array.from(cleanFilename(filename)).slice(0, 150).join('');
   if (cleaned.length === 0) {
-    return `inline; filename="file"; filename*=UTF-8''file`;
+    return `${disposition}; filename="file"; filename*=UTF-8''file`;
   }
 
   // The quoted fallback is printable ASCII only and bounded for broad client compatibility.
@@ -39,5 +42,5 @@ export function buildContentDisposition(filename?: string): string {
     (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
   );
 
-  return `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodedFilename}`;
+  return `${disposition}; filename="${asciiFallback}"; filename*=UTF-8''${encodedFilename}`;
 }

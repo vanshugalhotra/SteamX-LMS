@@ -9,11 +9,13 @@ import {
   Param,
   ParseUUIDPipe,
   Put,
+  Post,
   Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
+  ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -32,8 +34,13 @@ import {
   StudentAssignmentDetailResponseDto,
   StudentAssignmentListResponseDto,
   StudentAssignmentSubmissionDto,
+  StudentSubmissionFileDownloadDto,
+  StudentSubmissionUploadDto,
 } from './dto/student-assignment-response.dto.js';
-import { StudentSubmissionRequestDto } from './dto/student-submission-request.dto.js';
+import {
+  StudentSubmissionRequestDto,
+  StudentSubmissionUploadInitRequestDto,
+} from './dto/student-submission-request.dto.js';
 import { StudentAssignmentsService } from './student-assignments.service.js';
 import { StudentSubmissionsService } from './student-submissions.service.js';
 
@@ -50,6 +57,34 @@ export class StudentAssignmentsController {
     private readonly assignments: StudentAssignmentsService,
     private readonly submissions: StudentSubmissionsService,
   ) {}
+
+  /** Creates a direct-to-storage upload URL for one FILE_UPLOAD assignment item. */
+  @Post(':assignmentId/items/:itemId/submission-files')
+  @Header('Cache-Control', 'private, no-store')
+  @RequirePermission(PERMISSION.SUBMISSION_SUBMIT)
+  @ApiOperation({
+    summary: 'Initialize a student assignment file upload',
+    description:
+      'Checks assignment visibility, active enrollment, subscription, item type, configured MIME type, and size before returning a one-shot S3 PUT URL. No database row is created.',
+  })
+  @ApiCreatedResponse({ type: StudentSubmissionUploadDto })
+  @ApiBadRequestResponse({ description: 'An ID or upload request field is invalid.' })
+  @ApiUnprocessableEntityResponse({
+    description: 'SUBMISSION_INVALID when the item does not accept this file type or size.',
+  })
+  @ApiNotFoundResponse({ description: 'Delivery, assignment, or file item is not visible.' })
+  @ApiForbiddenResponse({
+    description: 'Requires submission.submit for a student with current course access.',
+  })
+  createSubmissionUpload(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) deliveryId: string,
+    @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Body() body: StudentSubmissionUploadInitRequestDto,
+  ): Promise<StudentSubmissionUploadDto> {
+    return this.submissions.createUpload(auth, deliveryId, assignmentId, itemId, body);
+  }
 
   // ─────────────────────────────────────────
   // GET /learning/deliveries/:id/assignments — List student assignments
@@ -106,7 +141,7 @@ export class StudentAssignmentsController {
   @ApiOperation({
     summary: "Submit or replace a student's assignment answers",
     description:
-      'Submits one answer for every item. A repeated identical answer set is a no-op, including when resubmission is disabled; different content replaces the prior answer set only when allowResubmission is enabled, clearing any previous grade. Multiple-choice assignments are auto-graded. Late submissions are accepted and lateness uses the due-date snapshot captured by the database.',
+      'Submits one answer for every text or multiple-choice item and a file list for every FILE_UPLOAD item. Files are staged directly in S3, verified by HEAD, copied to final keys, and committed atomically with answers. A changed submission replaces the prior full set only when allowResubmission is enabled, clearing any previous grade.',
   })
   @ApiOkResponse({ type: StudentAssignmentSubmissionDto })
   @ApiBadRequestResponse({ description: 'The request shape or either UUID is invalid.' })
@@ -114,7 +149,7 @@ export class StudentAssignmentsController {
     description: 'SUBMISSION_INVALID with per-item details.',
   })
   @ApiConflictResponse({
-    description: 'SUBMISSION_ALREADY_EXISTS or SUBMISSION_FILES_NOT_SUPPORTED.',
+    description: 'SUBMISSION_ALREADY_EXISTS or SUBMISSION_UPLOAD_NOT_COMPLETE.',
   })
   @ApiNotFoundResponse({ description: 'Delivery or assignment is not visible.' })
   @ApiForbiddenResponse({
@@ -127,5 +162,27 @@ export class StudentAssignmentsController {
     @Body() body: StudentSubmissionRequestDto,
   ): Promise<StudentAssignmentSubmissionDto> {
     return this.submissions.submit(auth, deliveryId, assignmentId, body);
+  }
+
+  /** Returns a short-lived attachment URL for a file in this student's own submission. */
+  @Get(':assignmentId/submission/files/:fileId/download')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary: 'Download a file from the authenticated student submission',
+    description:
+      'Only files in the caller’s own visible submission are accessible. The returned short-lived URL uses attachment content disposition.',
+  })
+  @ApiOkResponse({ type: StudentSubmissionFileDownloadDto })
+  @ApiBadRequestResponse({ description: 'A supplied ID is not a UUID.' })
+  @ApiNotFoundResponse({
+    description: 'Delivery, assignment, or own submission file is not found.',
+  })
+  getSubmissionFileDownload(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) deliveryId: string,
+    @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
+    @Param('fileId', ParseUUIDPipe) fileId: string,
+  ): Promise<StudentSubmissionFileDownloadDto> {
+    return this.submissions.getStudentFileDownloadUrl(auth, deliveryId, assignmentId, fileId);
   }
 }

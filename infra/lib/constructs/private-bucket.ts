@@ -4,6 +4,7 @@ import type { Construct } from 'constructs';
 export interface PrivateBucketProps {
   corsOrigins: string[];
   retainOnDelete: boolean;
+  expirePendingSubmissions?: boolean;
 }
 
 export class PrivateBucket extends s3.Bucket {
@@ -14,6 +15,16 @@ export class PrivateBucket extends s3.Bucket {
       enforceSSL: true,
       versioned: true,
       lifecycleRules: [
+        ...(props.expirePendingSubmissions
+          ? [
+              {
+                expiration: Duration.days(1),
+                noncurrentVersionExpiration: Duration.days(1),
+                prefix: 'submissions/',
+                tagFilters: { 'submission-state': 'pending' },
+              },
+            ]
+          : []),
         {
           noncurrentVersionExpiration: Duration.days(30),
           abortIncompleteMultipartUploadAfter: Duration.days(1),
@@ -24,7 +35,13 @@ export class PrivateBucket extends s3.Bucket {
         {
           allowedMethods: [s3.HttpMethods.PUT, s3.HttpMethods.GET, s3.HttpMethods.HEAD],
           allowedOrigins: props.corsOrigins,
-          allowedHeaders: ['Content-Type', 'Content-Length', 'If-None-Match', 'Range'],
+          allowedHeaders: [
+            'Content-Type',
+            'Content-Length',
+            'If-None-Match',
+            'Range',
+            'x-amz-tagging',
+          ],
           exposedHeaders: ['ETag', 'Content-Disposition'],
           maxAge: 3000,
         },

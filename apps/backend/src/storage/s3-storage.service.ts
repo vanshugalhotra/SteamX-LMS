@@ -5,6 +5,7 @@ import {
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
+  CopyObjectCommand,
   S3Client,
   type S3ClientConfig,
 } from '@aws-sdk/client-s3';
@@ -131,19 +132,36 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
       ContentType: contentType,
       ContentLength: sizeBytes,
       IfNoneMatch: '*',
+      ...(key.startsWith('submissions/') && key.includes('/pending/')
+        ? { Tagging: 'submission-state=pending' }
+        : {}),
     });
     const expiresIn = this.uploadUrlTtlSeconds;
     const url = await getSignedUrl(this.client, command, {
       expiresIn,
       // Force both browser-supplied values into the signature.
-      signableHeaders: new Set(['content-type', 'content-length', 'if-none-match']),
+      signableHeaders: new Set([
+        'content-type',
+        'content-length',
+        'if-none-match',
+        ...(key.startsWith('submissions/') && key.includes('/pending/') ? ['x-amz-tagging'] : []),
+      ]),
+      ...(key.startsWith('submissions/') && key.includes('/pending/')
+        ? { unhoistableHeaders: new Set(['x-amz-tagging']) }
+        : {}),
     });
 
     this.logger.debug({ operation: 'createUploadUrl', key, size: sizeBytes }, 'Created upload URL');
     return {
       url,
       method: 'PUT' as const,
-      headers: { 'Content-Type': contentType, 'If-None-Match': '*' as const },
+      headers: {
+        'Content-Type': contentType,
+        'If-None-Match': '*' as const,
+        ...(key.startsWith('submissions/') && key.includes('/pending/')
+          ? { 'x-amz-tagging': 'submission-state=pending' as const }
+          : {}),
+      },
       expiresAt: new Date(Date.now() + expiresIn * 1_000),
     };
   }
@@ -154,6 +172,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     expiresInSeconds,
     contentType,
     filename,
+    disposition,
   }: Parameters<StorageService['createDownloadUrl']>[0]) {
     assertValidKey(key);
     assertPositiveInteger(expiresInSeconds, 'expiresInSeconds');
@@ -164,7 +183,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     const command = new GetObjectCommand({
       Bucket: this.bucketForKey(key),
       Key: key,
-      ResponseContentDisposition: buildContentDisposition(filename),
+      ResponseContentDisposition: buildContentDisposition(filename, disposition),
       ...(contentType ? { ResponseContentType: contentType } : {}),
     });
     const url = await getSignedUrl(this.client, command, { expiresIn: expiresInSeconds });
@@ -288,6 +307,25 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
   async deleteObject(key: string): Promise<void> {
     assertValidKey(key);
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucketForKey(key), Key: key }));
+  }
+
+  async copyObject(sourceKey: string, destinationKey: string): Promise<void> {
+    assertValidKey(sourceKey);
+    assertValidKey(destinationKey);
+    const bucket = this.bucketForKey(sourceKey);
+    if (bucket !== this.bucketForKey(destinationKey)) {
+      throw new StorageInvalidArgumentError('Copy source and destination must use the same bucket');
+    }
+
+    await this.client.send(
+      new CopyObjectCommand({
+        Bucket: bucket,
+        Key: destinationKey,
+        CopySource: `${bucket}/${encodeURIComponent(sourceKey).replace(/%2F/g, '/')}`,
+        TaggingDirective: 'REPLACE',
+        Tagging: 'submission-state=final',
+      }),
+    );
   }
 
   /** Closes the shared S3 client when Nest shuts down. */

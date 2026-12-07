@@ -43,6 +43,17 @@ export class StorageCleanupQueueService {
     this.logger.setContext(StorageCleanupQueueService.name);
   }
 
+  /** Queues exact object keys for delayed cleanup after a failed storage/database operation. */
+  async enqueueObjects(objectKeys: string[]): Promise<void> {
+    if (objectKeys.length === 0) {
+      return;
+    }
+    await this.prisma.storageCleanupQueue.createMany({
+      data: objectKeys.map((objectKey) => ({ objectKey, isPrefix: false })),
+      skipDuplicates: true,
+    });
+  }
+
   /**
    * Deletes eligible queued prefixes and marks successful entries complete.
    * Failures stay pending for a later retry.

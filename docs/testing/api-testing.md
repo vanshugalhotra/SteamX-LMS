@@ -417,8 +417,20 @@ the same own-submission shape used by assignment detail.
 - [auto] Every assignment item is required exactly once. Unknown or foreign items, duplicates,
   missing items, invalid option IDs, answer fields for the wrong item type, empty or oversized text,
   and HTML text -> expect `422 SUBMISSION_INVALID` with all `{ itemId, rule }` details.
-- [auto] File-upload items -> expect `409 SUBMISSION_FILES_NOT_SUPPORTED` until file submissions
-  are implemented.
+- [auto] FILE_UPLOAD items accept one file group in the `files` array; text/choice items continue
+  to require one answer in `answers`.
+- [auto] Upload init rejects a MIME category outside the item `allowedTypes`, PRESENTATION MIME
+  types, zero/invalid sizes, and sizes over `maxSizeMb` or the 25 MiB server cap; it creates no
+  SubmissionFile row and never includes the original filename in the pending key.
+- [auto] Submit rejects too many files, missing objects, stored MIME/size outside the item config,
+  duplicate pending keys, and keys with another student, school, or assignment pending prefix.
+  Stored HEAD metadata, not request metadata, determines accepted type and size.
+- [auto] A transaction failure after storage copy queues each copied final key for object cleanup;
+  pending objects are retained for bucket lifecycle cleanup. Resubmission deletes prior file rows
+  in the same transaction, and the DB trigger queues their old final keys.
+- [auto] Student downloads return attachment URLs only for the authenticated student's own file.
+  Teacher downloads require an active teacher assignment, current subscription, and matching
+  delivery/assignment/submission/file IDs; another delivery's file returns `404 NOT_FOUND`.
 - [auto] A first TEXT submission creates one `SUBMITTED` row; a past due date is captured and
   returned as `isLate: true`. Late submissions are accepted.
 - [auto] A multiple-choice submission is immediately `GRADED`; percent, level, and letter are
@@ -436,6 +448,17 @@ the same own-submission shape used by assignment detail.
   malformed IDs -> `400 BAD_REQUEST`; no cookie -> `401 UNAUTHORIZED`.
 - [auto] Responses include `Cache-Control: private, no-store`; another student's submission is
   never read or changed.
+
+### Submission file downloads
+
+The student and teacher download routes return a short-lived attachment URL, never a storage key.
+
+- [auto] The student's own file returns `200`; another student's, school’s, assignment's, or
+  delivery's file -> expect `404 NOT_FOUND`.
+- [auto] A teacher assigned to the matching delivery with current course access receives `200`;
+  a teacher assigned only to another delivery, or with an expired subscription, is denied.
+- [auto] Response contains only `url` and `expiresAt`; URL uses attachment content disposition and
+  `Cache-Control: private, no-store`.
 
 ### `GET /learning/deliveries/:id/lessons/:lessonId/content`
 

@@ -66,7 +66,13 @@ export class InMemoryStorageService extends StorageService {
     return {
       url: `memory://upload/${key}`,
       method: 'PUT',
-      headers: { 'Content-Type': contentType, 'If-None-Match': '*' },
+      headers: {
+        'Content-Type': contentType,
+        'If-None-Match': '*',
+        ...(key.startsWith('submissions/') && key.includes('/pending/')
+          ? { 'x-amz-tagging': 'submission-state=pending' as const }
+          : {}),
+      },
       expiresAt: new Date(Date.now() + this.uploadUrlTtlSeconds * 1_000),
     };
   }
@@ -79,10 +85,25 @@ export class InMemoryStorageService extends StorageService {
     if (expiresInSeconds > MAX_DOWNLOAD_URL_TTL_SECONDS) {
       throw new StorageInvalidArgumentError('expiresInSeconds must not exceed 12 hours');
     }
+
     return {
       url: `memory://download/${key}`,
       expiresAt: new Date(Date.now() + expiresInSeconds * 1_000),
     };
+  }
+
+  async copyObject(sourceKey: string, destinationKey: string): Promise<void> {
+    assertValidKey(sourceKey);
+    assertValidKey(destinationKey);
+    const source = this.objects.get(sourceKey);
+    if (!source) {
+      throw new StorageObjectNotFoundError(sourceKey);
+    }
+    this.objects.set(destinationKey, {
+      bytes: Buffer.from(source.bytes),
+      sizeBytes: source.sizeBytes,
+      contentType: source.contentType,
+    });
   }
 
   async head(key: string): Promise<StorageHeadResult | null> {

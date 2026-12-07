@@ -8,7 +8,11 @@ export interface CreateUploadUrlInput {
 export interface CreateUploadUrlResult {
   url: string;
   method: 'PUT';
-  headers: { 'Content-Type': string; 'If-None-Match': '*' };
+  headers: {
+    'Content-Type': string;
+    'If-None-Match': '*';
+    'x-amz-tagging'?: 'submission-state=pending';
+  };
   expiresAt: Date;
 }
 
@@ -18,6 +22,7 @@ export interface CreateDownloadUrlInput {
   expiresInSeconds: number;
   contentType?: string;
   filename?: string;
+  disposition?: 'inline' | 'attachment';
 }
 
 export interface CreateDownloadUrlResult {

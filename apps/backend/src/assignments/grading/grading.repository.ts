@@ -153,6 +153,30 @@ export class GradingRepository {
     });
   }
 
+  /** Reads storage data only when file, submission, assignment, school, and delivery all match. */
+  findFile(input: {
+    deliveryId: string;
+    assignmentId: string;
+    submissionId: string;
+    fileId: string;
+    schoolId: string;
+  }) {
+    return this.prisma.submissionFile.findFirst({
+      where: {
+        id: input.fileId,
+        assignmentId: input.assignmentId,
+        schoolId: input.schoolId,
+        submission: {
+          id: input.submissionId,
+          assignmentId: input.assignmentId,
+          deliveryId: input.deliveryId,
+          schoolId: input.schoolId,
+        },
+      },
+      select: { storageKey: true, filename: true, mimeType: true },
+    });
+  }
+
   /** Serializes grade writes with student resubmits and checks the exact echoed millisecond. */
   grade(input: {
     assignmentId: string;

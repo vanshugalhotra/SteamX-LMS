@@ -71,7 +71,7 @@ export class ApiService extends Construct {
     );
     taskDefinition.addToTaskRolePolicy(
       new iam.PolicyStatement({
-        actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+        actions: ['s3:GetObject', 's3:PutObject', 's3:PutObjectTagging', 's3:DeleteObject'],
         resources: [props.uploadsBucket.arnForObjects('submissions/*')],
       }),
     );
