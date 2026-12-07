@@ -144,6 +144,13 @@ Open **Schools** in the sidebar (`/steamx/admin/schools`). The signed-in admin n
 
 If the list returns `403` (missing `school.read`), your local database probably has an older version of the `reference_data` migration applied. Reset the dev database (`prisma migrate reset` in `apps/backend`, which wipes local data) and run `admin:create` again.
 
+### Trying the teachers pages
+
+Open **Teachers** in the sidebar (`/steamx/admin/teachers`). The list uses server-side search, status and school filters, and pagination. The users list does not include primary assignment or delivery assignment counts.
+
+- **Add teacher** and **Edit** open route-based forms with a live profile preview and required-field progress beside the form. The searchable teacher directory sits below the preview on wider screens and follows the form on smaller screens.
+- The directory filters and paginates through the API; selecting a teacher opens that teacher's edit page.
+
 ## Project structure
 
 ```

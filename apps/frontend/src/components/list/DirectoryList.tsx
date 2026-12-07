@@ -13,17 +13,7 @@ export interface DirectoryCardData {
   badge: ReactNode;
   to: string;
   content?: ReactNode;
-  tone?: 'coral' | 'yellow' | 'magenta';
 }
-
-const FEATURED_SHADOWS = {
-  coral:
-    'shadow-[0_10px_26px_rgba(255,105,85,0.2)] hover:shadow-[0_16px_34px_rgba(255,105,85,0.34)]',
-  yellow:
-    'shadow-[0_10px_26px_rgba(242,193,59,0.24)] hover:shadow-[0_16px_34px_rgba(242,193,59,0.38)]',
-  magenta:
-    'shadow-[0_10px_26px_rgba(242,147,213,0.22)] hover:shadow-[0_16px_34px_rgba(242,147,213,0.34)]',
-} as const;
 
 interface DirectoryListProps<T> {
   rows: T[] | undefined;
@@ -36,8 +26,8 @@ interface DirectoryListProps<T> {
   loadingLabel: string;
   /** Uses taller skeletons for cards with custom visual content. */
   cardLayout?: 'compact' | 'featured';
-  /** Uses one column when rendered inside a narrow sidebar. */
-  columns?: 1 | 2;
+  /** Number of columns to use for the directory grid. */
+  columns?: 1 | 2 | 3;
   /** Highlights the item currently being edited. */
   currentId?: string;
 }
@@ -55,13 +45,16 @@ export function DirectoryList<T>({
   columns = 2,
   currentId,
 }: DirectoryListProps<T>) {
+  const gridColumns =
+    columns === 1
+      ? 'grid-cols-1'
+      : columns === 2
+        ? 'md:grid-cols-2'
+        : 'sm:grid-cols-2 xl:grid-cols-3';
+
   if (isPending) {
     return (
-      <div
-        className={cn('grid gap-3', columns === 1 ? 'grid-cols-1' : 'md:grid-cols-2')}
-        role="status"
-        aria-label={loadingLabel}
-      >
+      <div className={cn('grid gap-3', gridColumns)} role="status" aria-label={loadingLabel}>
         {Array.from({ length: 6 }, (_, i) => (
           <div
             key={i}
@@ -89,7 +82,7 @@ export function DirectoryList<T>({
   }
 
   return (
-    <ul className={cn('grid gap-3', columns === 1 ? 'grid-cols-1' : 'md:grid-cols-2')}>
+    <ul className={cn('grid gap-3', gridColumns)}>
       {rows.map((row, index) => {
         const card = toCard(row, index);
         const current = card.id === currentId;
@@ -102,8 +95,7 @@ export function DirectoryList<T>({
                 'outline-none focus-visible:ring-4 focus-visible:ring-ring/40',
                 card.content
                   ? cn(
-                      'group block h-full overflow-hidden rounded-3xl bg-white transition-[transform,box-shadow] duration-300 ease-out motion-safe:hover:-translate-y-1 motion-safe:hover:rotate-[0.4deg] motion-reduce:transition-none',
-                      card.tone ? FEATURED_SHADOWS[card.tone] : 'shadow-md hover:shadow-xl',
+                      'group block h-full overflow-hidden rounded-3xl bg-white shadow-sm transition-[transform,box-shadow] duration-300 ease-out hover:shadow-md motion-safe:hover:-translate-y-1 motion-safe:hover:rotate-[0.4deg] motion-reduce:transition-none',
                     )
                   : 'flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 hover:shadow-md',
                 current && 'ring-2 ring-coral-500',

@@ -32,7 +32,6 @@ function schoolCard(school: School, index: number) {
     badge: <SchoolStatusBadge status={school.status} />,
     to: PATHS.admin.schoolEdit(school.id),
     content: <SchoolDirectoryCard school={school} accent={accent} />,
-    tone: accent,
   };
 }
 
@@ -72,7 +71,7 @@ export function SchoolsPage() {
           iconPosition="start"
         />
       </HeaderSlot>
-      <section className="relative flex min-h-60 flex-col justify-between overflow-hidden rounded-3xl bg-teal-500 p-6 text-brand-navy sm:p-8">
+      <section className="relative flex min-h-52 flex-col justify-between overflow-hidden rounded-3xl bg-teal-500 p-6 text-brand-navy sm:p-8">
         <div
           aria-hidden="true"
           className="absolute -right-10 -top-12 size-48 rounded-full bg-coral-500 sm:size-56"
@@ -135,6 +134,7 @@ export function SchoolsPage() {
           errorMessage="We couldn't load the schools. Please try again."
           loadingLabel="Loading schools"
           cardLayout="featured"
+          columns={3}
         />
         {data && data.total > 0 && (
           <Pagination

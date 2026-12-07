@@ -7,7 +7,11 @@ import {
   type Path,
   type UseFormRegister,
 } from 'react-hook-form';
-import { AsyncSelect, type AsyncSearchResult } from '@/components/ui/async-select';
+import {
+  AsyncSelect,
+  type AsyncOption,
+  type AsyncSearchResult,
+} from '@/components/ui/async-select';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
@@ -62,6 +66,7 @@ interface AsyncFieldProps<T extends FieldValues> {
   control: Control<T>;
   disabled: boolean;
   aria: AriaProps;
+  onSelectOption?: (option: AsyncOption) => void;
 }
 
 /** Own component because useWatch is a hook and cannot be called inside the fields loop. */
@@ -71,6 +76,7 @@ function AsyncField<T extends FieldValues>({
   control,
   disabled,
   aria,
+  onSelectOption,
 }: AsyncFieldProps<T>) {
   const watched: unknown = useWatch({ control, name: field.dependsOn ?? field.name });
   const context = field.dependsOn && typeof watched === 'string' ? watched : '';
@@ -84,6 +90,7 @@ function AsyncField<T extends FieldValues>({
           {...aria}
           value={typeof f.value === 'string' ? f.value : ''}
           onChange={f.onChange}
+          onSelectOption={onSelectOption}
           useSearch={useSearch}
           searchContext={context}
           initialLabel={field.initialLabel}
@@ -101,6 +108,7 @@ interface FormRendererProps<T extends FieldValues> {
   control: Control<T>;
   errors: FieldErrors<T>;
   disabled?: boolean;
+  onAsyncSelectOption?: (fieldName: Path<T>, option: AsyncOption) => void;
 }
 
 export function FormRenderer<T extends FieldValues>({
@@ -109,6 +117,7 @@ export function FormRenderer<T extends FieldValues>({
   control,
   errors,
   disabled,
+  onAsyncSelectOption,
 }: FormRendererProps<T>) {
   const errorMap = errors as Record<string, { message?: unknown } | undefined>;
 
@@ -133,6 +142,7 @@ export function FormRenderer<T extends FieldValues>({
                       control={control}
                       disabled={isDisabled}
                       aria={aria}
+                      onSelectOption={(option) => onAsyncSelectOption?.(field.name, option)}
                     />
                   );
                 }

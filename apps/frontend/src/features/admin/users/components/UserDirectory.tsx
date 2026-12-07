@@ -2,6 +2,7 @@ import { DirectoryList } from '@/components/list/DirectoryList';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { Pagination } from '@/components/ui/pagination';
 import { useListParams } from '@/lib/use-list-params';
+import { cn } from '@/lib/utils';
 import { useSchoolNames } from '../../schools/queries';
 import type { UserListItem, UserRoleKey, UserStatusFilter } from '../model/types';
 import { useUsers } from '../queries';
@@ -24,6 +25,7 @@ interface UserDirectoryProps {
   searchMaxLength: number;
   editPath: (id: string) => string;
   currentId?: string;
+  rail?: boolean;
 }
 
 export function UserDirectory({
@@ -34,6 +36,7 @@ export function UserDirectory({
   searchMaxLength,
   editPath,
   currentId,
+  rail = false,
 }: UserDirectoryProps) {
   const { search, setSearch, filter, setFilter, q, page, setPage } =
     useListParams<UserStatusFilter>('ALL');
@@ -60,35 +63,49 @@ export function UserDirectory({
     badge: <UserStatusBadge status={u.status} />,
     to: editPath(u.id),
   });
+  const searchBox = (
+    <SearchBox
+      value={search}
+      onChange={setSearch}
+      placeholder={`Search ${plural} by name or SteamX ID...`}
+      label={`Search ${plural}`}
+      maxLength={searchMaxLength}
+      className={rail ? 'w-full max-w-none' : undefined}
+    />
+  );
+  const statusFilters = (
+    <ListToolbar
+      variant={rail ? undefined : 'segmented'}
+      filters={USER_STATUS_FILTERS(plural)}
+      filter={filter}
+      onFilterChange={setFilter}
+      filterLabel={rail ? 'Filter by account status' : 'Filter by status'}
+    />
+  );
 
   return (
     <section
       aria-labelledby={titleId}
       className="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
     >
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+      <div className={cn(rail ? 'space-y-4' : 'flex flex-wrap items-center gap-x-6 gap-y-4')}>
         <div className="min-w-0 shrink-0">
-          <h2 id={titleId} className="text-lg font-semibold capitalize">
-            {singular} Directory
+          <h2 id={titleId} className="text-lg font-semibold">
+            {singular.charAt(0).toUpperCase() + singular.slice(1)} Directory
           </h2>
           <p className="mt-0.5 text-xs text-gray-600">Search and browse registered {plural}.</p>
         </div>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-          <SearchBox
-            value={search}
-            onChange={setSearch}
-            placeholder={`Search ${plural} by name or SteamX ID...`}
-            label={`Search ${plural}`}
-            maxLength={searchMaxLength}
-          />
-          <ListToolbar
-            variant="segmented"
-            filters={USER_STATUS_FILTERS(plural)}
-            filter={filter}
-            onFilterChange={setFilter}
-            filterLabel="Filter by status"
-          />
-        </div>
+        {rail ? (
+          <>
+            {searchBox}
+            {statusFilters}
+          </>
+        ) : (
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
+            {searchBox}
+            {statusFilters}
+          </div>
+        )}
       </div>
 
       <div className="mt-4 rounded-2xl bg-gray-50 p-3">
@@ -102,6 +119,8 @@ export function UserDirectory({
           errorMessage={`We couldn't load the ${plural}. Please try again.`}
           loadingLabel={`Loading ${plural}`}
           currentId={currentId}
+          cardLayout="compact"
+          columns={rail ? 1 : 2}
         />
         {data && data.total > 0 && (
           <Pagination
