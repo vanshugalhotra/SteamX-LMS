@@ -124,6 +124,14 @@ export class InMemoryStorageService extends StorageService {
     return deleted;
   }
 
+  async deleteObject(key: string): Promise<void> {
+    assertValidKey(key);
+    if (this.deleteFailure) {
+      throw this.deleteFailure;
+    }
+    this.objects.delete(key);
+  }
+
   simulateUpload(key: string, { bytes, sizeBytes, contentType }: SimulatedUpload): void {
     assertValidKey(key);
     if (this.objects.has(key)) {

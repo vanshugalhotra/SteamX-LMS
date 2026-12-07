@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -282,6 +283,11 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
       'Deleted storage objects',
     );
     return deletedCount;
+  }
+
+  async deleteObject(key: string): Promise<void> {
+    assertValidKey(key);
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucketForKey(key), Key: key }));
   }
 
   /** Closes the shared S3 client when Nest shuts down. */

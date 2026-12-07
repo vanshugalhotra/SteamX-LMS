@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -152,6 +153,17 @@ describe('S3StorageService presigned URLs', () => {
 });
 
 describe('S3StorageService object operations', () => {
+  it('deletes exactly one submission object from the uploads bucket', async () => {
+    const { service, send } = createService();
+    send.mockResolvedValueOnce({});
+
+    await service.deleteObject(SUBMISSION_KEY);
+
+    const command = send.mock.calls[0]?.[0] as DeleteObjectCommand;
+    expect(command).toBeInstanceOf(DeleteObjectCommand);
+    expect(command.input).toMatchObject({ Bucket: UPLOADS_BUCKET, Key: SUBMISSION_KEY });
+  });
+
   it('returns null when HEAD reports a missing object and rethrows other errors', async () => {
     const { service, send } = createService();
     send.mockRejectedValueOnce(makeS3Error('NotFound', 404));

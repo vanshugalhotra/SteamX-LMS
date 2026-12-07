@@ -55,6 +55,9 @@ export abstract class StorageService {
 
   /** Deletes every object under a validated prefix and returns the number removed. */
   abstract deleteByPrefix(prefix: string): Promise<number>;
+
+  /** Deletes one object without affecting other objects sharing its prefix. */
+  abstract deleteObject(key: string): Promise<void>;
 }
 
 /** Shared argument check used by storage implementations to keep validation consistent. */
