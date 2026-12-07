@@ -19,6 +19,7 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module.js';
 import { DeliveriesModule } from './deliveries/deliveries.module.js';
 import { LearningModule } from './learning/learning.module.js';
 import { AssignmentsModule } from './assignments/assignments.module.js';
+import { ProgressModule } from './progress/progress.module.js';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { AssignmentsModule } from './assignments/assignments.module.js';
     DeliveriesModule,
     LearningModule,
     AssignmentsModule,
+    ProgressModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: OriginGuard },

@@ -32,39 +32,28 @@ Roles (`admin`, `teacher`, `student`) receive named permissions through `role_pe
 Permission names are defined in `apps/backend/src/auth/permissions.ts`; default grants are seeded
 by migrations.
 
-| Actor                   | School scope                                                | User records visible          |
-| ----------------------- | ----------------------------------------------------------- | ----------------------------- |
-| Platform staff          | Any school, or all schools if no school filter is supplied. | All users.                    |
-| School staff or student | Only the authenticated user's school.                       | The caller's own user record. |
+Resolve school scope from the authenticated actor and apply it with the target ID in the repository
+query. Do not fetch a record and check its school afterward. Foreign or invisible resources return
+the same 404 as missing resources.
 
-Resolve scope with `resolveSchoolScope` and apply it in the repository query with the target ID.
-Do not fetch a record and check its school afterward. Foreign or invisible IDs return the same 404
-as missing IDs.
+| Route group                           | Admin                                              | Teacher                                   | Student                                                              | Extra conditions                                                                                                                                                                                                                                          |
+| ------------------------------------- | -------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Assignment templates                  | Manage and read with `assignment.template.manage`. | Denied by default.                        | Denied.                                                              | Templates are global curriculum content.                                                                                                                                                                                                                  |
+| Delivery assignment management        | Denied.                                            | Manage with `assignment.manage`.          | Denied.                                                              | Teacher must have an active assignment to the delivery. Writes also need an active delivery and current course subscription. Publishing needs a due date, a valid blueprint, and a released student-facing lesson when anchored.                          |
+| Student assignment reads and grades   | Denied.                                            | Denied.                                   | Read with `learning.read`.                                           | Active enrollment, active delivery, current course subscription, and `PUBLISHED` assignment. Lesson anchors must be active or archived `STUDENT` lessons released to that delivery. Only the caller's submission is returned.                             |
+| Student submission and file access    | Denied.                                            | Denied.                                   | Submit with `submission.submit`; read/download with `learning.read`. | Same enrollment, delivery, subscription, and publication checks. Uploads must match a file-upload item. Download is limited to the caller's own submission file.                                                                                          |
+| Teacher submission review and grading | Denied by default.                                 | Review and grade with `submission.grade`. | Denied.                                                              | Teacher must have an active assignment to the delivery. Reads are scoped to that delivery and do not require a current subscription. Grading requires an active delivery and current subscription; teacher file downloads require a current subscription. |
+| Teacher delivery progress             | Read with `delivery.read`.                         | Read with `delivery.read`.                | Denied.                                                              | Teacher must have an active assignment to the delivery. Admin access follows platform school scope. The requested student must have an enrollment record in that delivery. Progress reads do not require a current subscription.                          |
 
 School-owned workflows that require an active school use `ActiveSchoolService`. Authentication
 rejects school users while their school is inactive; it does not change their stored user status.
+School users are scoped to their authenticated school and generally see only their own user record;
+platform staff can select any school and read all user records.
 
-## Learning and subscription access
-
-- Curriculum and asset-management data are global. Curriculum services also require platform staff;
-  an assigned permission alone does not grant school users authoring access.
-- Students need an active enrollment in an active delivery. They can see ACTIVE or ARCHIVED
-  STUDENT lessons released to that delivery.
-- Students need `submission.submit` to submit or replace answers for their own visible assignment.
-- Student assignment reads require a published assignment; lesson anchors follow that same
-  released-student-lesson visibility rule, and only the authenticated student's submission is read.
-- Assigned teachers need an active assignment in an active delivery. They can read ACTIVE or
-  ARCHIVED lessons, including TEACHER_ONLY and unreleased lessons. DRAFT lessons are hidden.
-- Teachers with `assignment.manage` can manage every assignment in a delivery they are actively
-  assigned to; unassigned or removed teachers receive 404.
-- Teachers with `submission.grade` can review and grade submissions only in deliveries to which they are actively assigned.
-- School-bound learning actors must match the loaded resource's school and have a current course
-  subscription. Hidden or foreign learning resources return 404; expired subscription access
-  returns 403 after visibility checks.
-- Platform staff bypass subscription checks in `CourseAccessService.assertCourseAccess`, but
-  subscription-gated writes call `assertSubscriptionActive` and still require an active term.
-- Asset access is through a visible lesson reference, not an asset ID alone. The returned URL is
-  temporary.
+Student learning routes need current course access. Platform staff bypass subscription checks for
+reads, but subscription-gated writes still require an active term. Curriculum and asset-management
+data are global; curriculum authoring still requires platform staff. Asset access uses a visible
+lesson reference and returns a temporary URL.
 
 See [database constraints](./database.md) and [API test cases](../testing/api-testing.md) for
 persistence and route-level rules.

@@ -130,8 +130,8 @@ export const API_ERROR = {
     TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY:
       'This assignment template has already been copied to this delivery',
     SUBMISSION_ALREADY_EXISTS: 'A submission already exists and resubmission is disabled',
-    SUBMISSION_FILES_NOT_SUPPORTED: 'File submissions are not supported yet',
     SUBMISSION_INVALID: 'Submission answers are invalid',
+    SUBMISSION_UPLOAD_NOT_COMPLETE: 'The uploaded file is not available yet. Retry after upload.',
     SUBMISSION_GRADE_INVALID: 'Submission grade is invalid',
     SUBMISSION_CHANGED:
       'The student resubmitted this work. Review the latest submission before grading.',

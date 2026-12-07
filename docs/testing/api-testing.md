@@ -330,6 +330,46 @@ subscription expiry and return a paginated, newest-first list.
 - [auto] Each item includes student identity, the student's CURRENT class section as read-only information, enrollment status/timestamps, and enrolling/ending actors; there is no class filter.
 - [auto] When the delivery is missing, foreign, or has no active teacher stint -> expect `404 NOT_FOUND`; student -> `403 FORBIDDEN`; no cookie -> `401 UNAUTHORIZED`.
 
+### `GET /deliveries/:id/progress/students`
+
+Caller: `admin` or `teacher` with `delivery.read`; a teacher must have an active assignment to the
+delivery. The list defaults to ACTIVE enrollments.
+
+- [auto] Return students sorted by name and ID with only their id, name, SteamX ID, current
+  class/section, eligible lesson totals/completions, PUBLISHED assignment counts, average grade
+  percent, and grade level.
+- [auto] Counts match the student's own learning progress for the same delivery; lessons include
+  only released STUDENT lessons with ACTIVE or ARCHIVED status. Zero completions and zero graded
+  submissions produce zero counts and a null average/level.
+- [auto] Assignment counts include only PUBLISHED assignments; the latest resubmission counts once,
+  and unpublished assignments do not contribute. Removed enrollments are omitted by default and
+  appear only with `status=REMOVED`.
+- [auto] Filter enrollment status before pagination; names are stable-sorted, totals match the
+  filter, and limits above 100 or invalid status/page values return `400 VALIDATION_ERROR`.
+- [auto] List queries use one enrollment-page query and a fixed pair of grouped lesson and
+  assignment aggregate queries; query count does not grow with page size.
+- [auto] Another delivery, school, or removed/inactive teacher assignment -> expect `404 NOT_FOUND`;
+  student -> `403 FORBIDDEN`; admin reads follow platform school scope. Reads remain available after
+  subscription expiry, like grading GET reads.
+- [auto] Response has `Cache-Control: private, no-store` and no password, guardian, feedback,
+  answer, storage key, email, or unrelated user fields.
+
+### `GET /deliveries/:id/progress/students/:studentId`
+
+Caller and delivery scope are the same as the progress list.
+
+- [auto] Return only released student-facing lessons with completion timestamps and all PUBLISHED
+  assignments with status, lateness/overdue state, submission timestamp, grade percent, and level.
+- [auto] Late submissions use the due-date snapshot captured at submission. `isOverdue` is true
+  only for a not-submitted assignment whose due date has passed. Unsubmitted or ungraded work has
+  null grade percent and level.
+- [auto] Unreleased, TEACHER_ONLY, DRAFT, or otherwise ineligible lessons and DRAFT/UNPUBLISHED
+  assignments are absent. No answers, feedback, answer keys, password data, guardian data, or
+  storage keys appear.
+- [auto] A student not enrolled in the delivery, a foreign student, or a delivery outside teacher
+  assignment/school scope -> expect `404 NOT_FOUND`; student caller -> `403 FORBIDDEN`; malformed
+  UUID -> `400 BAD_REQUEST`; no cookie -> `401 UNAUTHORIZED`.
+
 ### `DELETE /deliveries/:id/enrollments/:studentId`
 
 Caller: `admin` or an assigned `teacher` with `enrollment.manage`; ends an active enrollment without
@@ -417,8 +457,20 @@ the same own-submission shape used by assignment detail.
 - [auto] Every assignment item is required exactly once. Unknown or foreign items, duplicates,
   missing items, invalid option IDs, answer fields for the wrong item type, empty or oversized text,
   and HTML text -> expect `422 SUBMISSION_INVALID` with all `{ itemId, rule }` details.
-- [auto] File-upload items -> expect `409 SUBMISSION_FILES_NOT_SUPPORTED` until file submissions
-  are implemented.
+- [auto] FILE_UPLOAD items accept one file group in the `files` array; text/choice items continue
+  to require one answer in `answers`.
+- [auto] Upload init rejects a MIME category outside the item `allowedTypes`, PRESENTATION MIME
+  types, zero/invalid sizes, and sizes over `maxSizeMb` or the 25 MiB server cap; it creates no
+  SubmissionFile row and never includes the original filename in the pending key.
+- [auto] Submit rejects too many files, missing objects, stored MIME/size outside the item config,
+  duplicate pending keys, and keys with another student, school, or assignment pending prefix.
+  Stored HEAD metadata, not request metadata, determines accepted type and size.
+- [auto] A transaction failure after storage copy queues each copied final key for object cleanup;
+  pending objects are retained for bucket lifecycle cleanup. Resubmission deletes prior file rows
+  in the same transaction, and the DB trigger queues their old final keys.
+- [auto] Student downloads return attachment URLs only for the authenticated student's own file.
+  Teacher downloads require an active teacher assignment, current subscription, and matching
+  delivery/assignment/submission/file IDs; another delivery's file returns `404 NOT_FOUND`.
 - [auto] A first TEXT submission creates one `SUBMITTED` row; a past due date is captured and
   returned as `isLate: true`. Late submissions are accepted.
 - [auto] A multiple-choice submission is immediately `GRADED`; percent, level, and letter are
@@ -436,6 +488,17 @@ the same own-submission shape used by assignment detail.
   malformed IDs -> `400 BAD_REQUEST`; no cookie -> `401 UNAUTHORIZED`.
 - [auto] Responses include `Cache-Control: private, no-store`; another student's submission is
   never read or changed.
+
+### Submission file downloads
+
+The student and teacher download routes return a short-lived attachment URL, never a storage key.
+
+- [auto] The student's own file returns `200`; another student's, school’s, assignment's, or
+  delivery's file -> expect `404 NOT_FOUND`.
+- [auto] A teacher assigned to the matching delivery with current course access receives `200`;
+  a teacher assigned only to another delivery, or with an expired subscription, is denied.
+- [auto] Response contains only `url` and `expiresAt`; URL uses attachment content disposition and
+  `Cache-Control: private, no-store`.
 
 ### `GET /learning/deliveries/:id/lessons/:lessonId/content`
 

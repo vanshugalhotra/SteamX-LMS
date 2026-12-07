@@ -3,6 +3,7 @@ import { CurriculumModule } from '../curriculum/curriculum.module.js';
 import { DeliveriesModule } from '../deliveries/deliveries.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module.js';
+import { StorageModule } from '../storage/storage.module.js';
 import { AssignmentPublishingService } from './delivery/assignment-publishing.service.js';
 import { AssignmentTemplateCopyService } from './delivery/assignment-template-copy.service.js';
 import { DeliveryAssignmentAccessService } from './delivery/delivery-assignment-access.service.js';
@@ -20,7 +21,7 @@ import { GradingRepository } from './grading/grading.repository.js';
 import { GradingService } from './grading/grading.service.js';
 
 @Module({
-  imports: [PrismaModule, CurriculumModule, DeliveriesModule, SubscriptionsModule],
+  imports: [PrismaModule, CurriculumModule, DeliveriesModule, SubscriptionsModule, StorageModule],
   controllers: [
     AssignmentsController,
     AssignmentTemplatesController,

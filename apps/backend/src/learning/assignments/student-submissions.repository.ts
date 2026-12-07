@@ -11,26 +11,85 @@ import {
   type StudentSubmissionRecord,
 } from '../../assignments/delivery/delivery-assignments.repository.js';
 
+export type NewSubmissionFile = {
+  itemId: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageKey: string;
+};
+
+export class SubmissionTargetChangedError extends Error {
+  constructor() {
+    super('Submission changed while preparing uploaded files.');
+    this.name = SubmissionTargetChangedError.name;
+  }
+}
+
 /** Performs insert, idempotent retry, resubmission, and MCQ grading in one transaction. */
 @Injectable()
 export class StudentSubmissionsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Reads the existing submission ID so storage copies can be prepared before the transaction. */
+  findSubmissionId(input: {
+    assignmentId: string;
+    deliveryId: string;
+    schoolId: string;
+    studentId: string;
+  }): Promise<{ id: string } | null> {
+    return this.prisma.submission.findFirst({
+      where: {
+        assignmentId: input.assignmentId,
+        deliveryId: input.deliveryId,
+        schoolId: input.schoolId,
+        studentId: input.studentId,
+      },
+      select: { id: true },
+    });
+  }
+
+  /** Reads a file only when every supplied owner and route scope matches. */
+  findStudentFile(input: {
+    fileId: string;
+    assignmentId: string;
+    deliveryId: string;
+    schoolId: string;
+    studentId: string;
+  }) {
+    return this.prisma.submissionFile.findFirst({
+      where: {
+        id: input.fileId,
+        submission: {
+          assignmentId: input.assignmentId,
+          deliveryId: input.deliveryId,
+          schoolId: input.schoolId,
+          studentId: input.studentId,
+        },
+      },
+      select: { storageKey: true, filename: true, mimeType: true },
+    });
+  }
+
   /** Locks this student's row before applying replace semantics and returning its current state. */
   submit(input: {
+    submissionId: string;
     assignmentId: string;
     deliveryId: string;
     schoolId: string;
     studentId: string;
     answers: NormalizedSubmissionAnswer[];
+    files: NewSubmissionFile[];
     itemCount: number;
     isMcq: boolean;
-  }): Promise<StudentSubmissionRecord> {
+  }): Promise<{ submission: StudentSubmissionRecord; unchanged: boolean }> {
     return this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT id::text AS id
         FROM submissions
         WHERE assignment_id = ${input.assignmentId}::uuid
+          AND delivery_id = ${input.deliveryId}::uuid
+          AND school_id = ${input.schoolId}::uuid
           AND student_id = ${input.studentId}::uuid
         FOR UPDATE
       `);
@@ -38,6 +97,7 @@ export class StudentSubmissionsRepository {
         where: {
           id: input.assignmentId,
           deliveryId: input.deliveryId,
+          schoolId: input.schoolId,
           status: 'PUBLISHED',
         },
         select: { allowResubmission: true },
@@ -49,24 +109,38 @@ export class StudentSubmissionsRepository {
       let submissionId: string;
       if (locked[0]) {
         submissionId = locked[0].id;
+        if (submissionId !== input.submissionId) {
+          throw new SubmissionTargetChangedError();
+        }
         const existing = await tx.submission.findUniqueOrThrow({
           where: { id: submissionId },
           select: {
             answers: { select: { itemId: true, answerText: true, selectedOptionId: true } },
+            files: {
+              select: { itemId: true, filename: true, mimeType: true, sizeBytes: true },
+            },
           },
         });
-        if (isSameSubmissionContent(existing.answers, input.answers)) {
-          return tx.submission.findUniqueOrThrow({
-            where: { id: submissionId },
-            select: STUDENT_SUBMISSION_SELECT,
-          });
+        if (
+          isSameSubmissionContent(existing.answers, input.answers) &&
+          isSameFileContent(existing.files, input.files)
+        ) {
+          return {
+            submission: await tx.submission.findUniqueOrThrow({
+              where: { id: submissionId },
+              select: STUDENT_SUBMISSION_SELECT,
+            }),
+            unchanged: true,
+          };
         }
         if (!assignment.allowResubmission) {
           throw new ConflictException(API_ERROR.SUBMISSION_ALREADY_EXISTS);
         }
 
         await tx.submissionAnswer.deleteMany({ where: { submissionId } });
+        await tx.submissionFile.deleteMany({ where: { submissionId } });
         await this.insertAnswers(tx, submissionId, input);
+        await this.insertFiles(tx, submissionId, input);
         await tx.submission.update({
           where: { id: submissionId },
           data: {
@@ -83,6 +157,7 @@ export class StudentSubmissionsRepository {
       } else {
         const submission = await tx.submission.create({
           data: {
+            id: input.submissionId,
             schoolId: input.schoolId,
             assignmentId: input.assignmentId,
             deliveryId: input.deliveryId,
@@ -92,6 +167,7 @@ export class StudentSubmissionsRepository {
         });
         submissionId = submission.id;
         await this.insertAnswers(tx, submissionId, input);
+        await this.insertFiles(tx, submissionId, input);
       }
 
       if (input.isMcq) {
@@ -112,10 +188,13 @@ export class StudentSubmissionsRepository {
         });
       }
 
-      return tx.submission.findUniqueOrThrow({
-        where: { id: submissionId },
-        select: STUDENT_SUBMISSION_SELECT,
-      });
+      return {
+        submission: await tx.submission.findUniqueOrThrow({
+          where: { id: submissionId },
+          select: STUDENT_SUBMISSION_SELECT,
+        }),
+        unchanged: false,
+      };
     });
   }
 
@@ -140,4 +219,49 @@ export class StudentSubmissionsRepository {
       })),
     });
   }
+
+  private insertFiles(
+    tx: Prisma.TransactionClient,
+    submissionId: string,
+    input: { assignmentId: string; schoolId: string; files: NewSubmissionFile[] },
+  ): Promise<unknown> {
+    if (input.files.length === 0) {
+      return Promise.resolve();
+    }
+    return tx.submissionFile.createMany({
+      data: input.files.map((file) => ({
+        schoolId: input.schoolId,
+        submissionId,
+        assignmentId: input.assignmentId,
+        itemId: file.itemId,
+        storageKey: file.storageKey,
+        filename: file.filename,
+        mimeType: file.mimeType,
+        sizeBytes: BigInt(file.sizeBytes),
+      })),
+    });
+  }
+}
+
+function isSameFileContent(
+  existing: Array<{
+    itemId: string;
+    filename: string;
+    mimeType: string;
+    sizeBytes: bigint;
+  }>,
+  submitted: NewSubmissionFile[],
+): boolean {
+  if (existing.length !== submitted.length) {
+    return false;
+  }
+  const toKey = (file: {
+    itemId: string;
+    filename: string;
+    mimeType: string;
+    sizeBytes: bigint | number;
+  }) => `${file.itemId}\0${file.filename}\0${file.mimeType}\0${file.sizeBytes}`;
+  const existingContent = existing.map(toKey).sort();
+  const submittedContent = submitted.map(toKey).sort();
+  return existingContent.every((entry, index) => entry === submittedContent[index]);
 }

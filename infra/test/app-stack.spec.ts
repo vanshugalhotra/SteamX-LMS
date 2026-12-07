@@ -301,6 +301,13 @@ describe('AppStack', () => {
     expect(objectResourceJson).toHaveLength(2);
     expect(objectResourceJson.some((resource) => resource.includes('assets/*'))).toBe(true);
     expect(objectResourceJson.some((resource) => resource.includes('submissions/*'))).toBe(true);
+    const uploadsObjectStatement = s3Statements.find(
+      (statement) =>
+        actionsFor(statement).includes('s3:GetObject') &&
+        JSON.stringify(statement.Resource).includes('submissions/*'),
+    );
+    expect(uploadsObjectStatement).toBeDefined();
+    expect(actionsFor(uploadsObjectStatement!)).toContain('s3:PutObjectTagging');
 
     const listStatements = s3Statements.filter((statement) =>
       actionsFor(statement).includes('s3:ListBucket'),

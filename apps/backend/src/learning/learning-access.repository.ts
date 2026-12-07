@@ -10,13 +10,7 @@ import {
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import type { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-
-export function releasedStudentLessonFilter() {
-  return Prisma.sql`
-    l.status IN ('ACTIVE'::content_status, 'ARCHIVED'::content_status)
-    AND l.audience = 'STUDENT'::lesson_audience
-  `;
-}
+import { releasedStudentLessonFilter } from './learning-visibility.js';
 
 const LEARNING_DELIVERY_SELECT = {
   id: true,

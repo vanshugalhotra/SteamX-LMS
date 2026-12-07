@@ -32,6 +32,7 @@ import { GradingQueryDto } from './dto/grading-query.dto.js';
 import {
   TeacherSubmissionDetailResponseDto,
   TeacherSubmissionListResponseDto,
+  TeacherSubmissionFileDownloadDto,
 } from './dto/grading-response.dto.js';
 import { GradingService } from './grading.service.js';
 
@@ -99,6 +100,32 @@ export class GradingController {
     @Param('submissionId', ParseUUIDPipe) submissionId: string,
   ): Promise<TeacherSubmissionDetailResponseDto> {
     return this.grading.findById(actor, deliveryId, assignmentId, submissionId);
+  }
+
+  /** Returns a short-lived attachment URL for a file in a teacher-visible submission. */
+  @Get(':submissionId/files/:fileId/download')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary: 'Download a submission file for teacher review',
+    description:
+      'Requires active teacher assignment to this delivery and current course subscription. Submission and file must both belong to the requested assignment and delivery.',
+  })
+  @ApiOkResponse({ type: TeacherSubmissionFileDownloadDto })
+  @ApiBadRequestResponse({ description: 'A supplied ID is not a UUID.' })
+  @ApiNotFoundResponse({
+    description: 'Delivery, assignment, submission, or file is outside scope.',
+  })
+  @ApiForbiddenResponse({
+    description: 'Requires submission.grade, active teacher assignment, and current subscription.',
+  })
+  getFileDownload(
+    @CurrentAuth() actor: AuthContext,
+    @Param('id', ParseUUIDPipe) deliveryId: string,
+    @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
+    @Param('submissionId', ParseUUIDPipe) submissionId: string,
+    @Param('fileId', ParseUUIDPipe) fileId: string,
+  ): Promise<TeacherSubmissionFileDownloadDto> {
+    return this.grading.getFileDownloadUrl(actor, deliveryId, assignmentId, submissionId, fileId);
   }
 
   // ─────────────────────────────────────────

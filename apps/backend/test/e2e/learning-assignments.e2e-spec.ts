@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
+import { vi } from 'vitest';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
@@ -29,7 +30,9 @@ import {
   type TestUserFixture,
   type TwoSchoolFixture,
 } from '../support/factories/fixtures.js';
-import { createTestApp } from '../support/create-test-app.js';
+import { createTestApp, getTestStorageService } from '../support/create-test-app.js';
+import { InMemoryStorageService } from '../support/in-memory-storage.service.js';
+import { StudentSubmissionsRepository } from '../../src/learning/assignments/student-submissions.repository.js';
 import { expectError } from '../support/expect-error.js';
 import { loginAsCookie } from '../support/login.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';
@@ -40,6 +43,7 @@ const futureDueDate = '2099-12-31T23:59:59.000Z';
 describe('Student assignment reads (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
+  let storage: InMemoryStorageService;
   let setupClient: PrismaClient;
   let setupPool: Pool;
   let fixture: TwoSchoolFixture;
@@ -108,6 +112,7 @@ describe('Student assignment reads (e2e)', () => {
 
     app = await createTestApp(AppModule);
     prisma = app.get(PrismaService);
+    storage = getTestStorageService(app);
     origin =
       app.get<ConfigService<Env, true>>(ConfigService).get('CORS_ORIGINS', { infer: true })[0] ??
       '';
@@ -664,12 +669,56 @@ describe('Student assignment reads (e2e)', () => {
     }>,
     cookie = studentCookie,
     targetDeliveryId = deliveryId,
+    files?: Array<{ itemId: string; files: Array<{ pendingKey: string; filename: string }> }>,
   ) {
     return request(app.getHttpServer())
       .put(`/api/v1/learning/deliveries/${targetDeliveryId}/assignments/${assignmentId}/submission`)
       .set('Origin', origin)
       .set('Cookie', cookie)
-      .send({ answers });
+      .send({ answers, ...(files === undefined ? {} : { files }) });
+  }
+
+  function initSubmissionUpload(
+    assignmentId: string,
+    itemId: string,
+    body: { filename: string; mimeType: string; sizeBytes: number },
+    cookie = studentCookie,
+    targetDeliveryId = deliveryId,
+  ) {
+    return request(app.getHttpServer())
+      .post(
+        `/api/v1/learning/deliveries/${targetDeliveryId}/assignments/${assignmentId}/items/${itemId}/submission-files`,
+      )
+      .set('Origin', origin)
+      .set('Cookie', cookie)
+      .send(body);
+  }
+
+  function getStudentFileDownload(
+    assignmentId: string,
+    fileId: string,
+    cookie = studentCookie,
+    targetDeliveryId = deliveryId,
+  ) {
+    return request(app.getHttpServer())
+      .get(
+        `/api/v1/learning/deliveries/${targetDeliveryId}/assignments/${assignmentId}/submission/files/${fileId}/download`,
+      )
+      .set('Cookie', cookie);
+  }
+
+  function getTeacherFileDownload(
+    assignmentId: string,
+    submissionId: string,
+    fileId: string,
+    cookie = teacherCookie,
+    targetDeliveryId = deliveryId,
+  ) {
+    return request(app.getHttpServer())
+      .get(
+        `/api/v1/deliveries/${targetDeliveryId}/assignments/${assignmentId}/submissions/${submissionId}/files/${fileId}/download`,
+      )
+      .set('Cookie', cookie);
   }
 
   /** Requests the teacher's scoped submission list for an assignment. */
@@ -1266,7 +1315,7 @@ describe('Student assignment reads (e2e)', () => {
     });
   });
 
-  it('collects validation errors for each answer rule and rejects file-upload assignments', async () => {
+  it('collects validation errors for each answer rule and requires file items', async () => {
     const textId = await createPublishedAssignment({
       title: 'Validation answers',
       dueAt: futureDueDate,
@@ -1403,7 +1452,212 @@ describe('Student assignment reads (e2e)', () => {
         answers: [{ itemId: textItem!.id, answerText: 'ok', unknown: true }],
       })
       .expect(400);
-    expectError(await submitAssignment(fileId, []), 409, 'SUBMISSION_FILES_NOT_SUPPORTED');
+    const [fileItem] = await getAssignmentItems(fileId);
+    const missingFile = await submitAssignment(fileId, [], studentCookie, deliveryId, []).expect(
+      422,
+    );
+    expectError(missingFile, 422, 'SUBMISSION_INVALID');
+    expect(missingFile.body.details).toContainEqual({
+      itemId: fileItem!.id,
+      rule: 'fileRequired',
+    });
+  });
+
+  it('uploads, validates, replaces, and downloads scoped submission files', async () => {
+    const assignmentId = await createPublishedAssignment({
+      title: 'Submission file lifecycle',
+      dueAt: futureDueDate,
+      blueprint: {
+        allowResubmission: true,
+        items: [
+          {
+            type: 'FILE_UPLOAD',
+            prompt: 'Upload a PDF.',
+            config: { maxFiles: 2, maxSizeMb: 1, allowedTypes: ['PDF'] },
+          },
+        ],
+        rubric: null,
+      },
+    });
+    const [item] = await getAssignmentItems(assignmentId);
+    const itemId = item!.id;
+    const initBody = { filename: 'student report.pdf', mimeType: 'application/pdf', sizeBytes: 32 };
+    const ownPrefix = `submissions/${fixture.schoolA.school.id}/pending/${assignmentId}/${fixture.schoolA.student.id}/`;
+    const pendingKey = (): string => `${ownPrefix}${randomUUID()}.pdf`;
+    const submitFiles = (
+      keys: string[],
+      cookie = studentCookie,
+      names = keys.map((_, index) => `report-${index}.pdf`),
+    ) =>
+      submitAssignment(assignmentId, [], cookie, deliveryId, [
+        { itemId, files: keys.map((key, index) => ({ pendingKey: key, filename: names[index]! })) },
+      ]);
+
+    const initialized = await initSubmissionUpload(assignmentId, itemId, initBody).expect(201);
+    expect(initialized.body.pendingKey).toMatch(new RegExp(`^${ownPrefix}`));
+    expect(initialized.body.pendingKey).not.toContain(initBody.filename);
+    expect(initialized.body.headers['x-amz-tagging']).toBe('submission-state=pending');
+    expect(await prisma.submissionFile.count({ where: { assignmentId } })).toBe(0);
+
+    const oversizedInit = await initSubmissionUpload(assignmentId, itemId, {
+      ...initBody,
+      sizeBytes: 1024 * 1024 + 1,
+    }).expect(422);
+    expectError(oversizedInit, 422, 'SUBMISSION_INVALID');
+    const wrongInitType = await initSubmissionUpload(assignmentId, itemId, {
+      ...initBody,
+      mimeType: 'image/png',
+    }).expect(422);
+    expectError(wrongInitType, 422, 'SUBMISSION_INVALID');
+
+    const invalidKeys = [
+      `submissions/${fixture.schoolB.school.id}/pending/${assignmentId}/${fixture.schoolA.student.id}/${randomUUID()}.pdf`,
+      `submissions/${fixture.schoolA.school.id}/pending/${assignmentId}/${otherStudent.id}/${randomUUID()}.pdf`,
+      `submissions/${fixture.schoolA.school.id}/pending/${randomUUID()}/${fixture.schoolA.student.id}/${randomUUID()}.pdf`,
+    ];
+    for (const key of invalidKeys) {
+      const invalid = await submitFiles([key]).expect(422);
+      expectError(invalid, 422, 'SUBMISSION_INVALID');
+      expect(invalid.body.details).toContainEqual({ itemId, rule: 'pendingKeyInvalid' });
+    }
+
+    const tooManyKeys = [pendingKey(), pendingKey(), pendingKey()];
+    const tooMany = await submitFiles(tooManyKeys).expect(422);
+    expect(tooMany.body.details).toContainEqual({ itemId, rule: 'tooManyFiles' });
+
+    const missingKey = pendingKey();
+    expectError(await submitFiles([missingKey]), 409, 'SUBMISSION_UPLOAD_NOT_COMPLETE');
+
+    const actualOversizeKey = pendingKey();
+    storage.simulateUpload(actualOversizeKey, {
+      bytes: Buffer.from('large'),
+      sizeBytes: 1024 * 1024 + 1,
+      contentType: 'application/pdf',
+    });
+    const actualOversize = await submitFiles([actualOversizeKey]).expect(422);
+    expect(actualOversize.body.details).toContainEqual({
+      itemId,
+      rule: 'uploadedFileTypeOrSizeInvalid',
+    });
+
+    const wrongHeadTypeKey = pendingKey();
+    storage.simulateUpload(wrongHeadTypeKey, {
+      bytes: Buffer.from('wrong type'),
+      contentType: 'image/png',
+    });
+    const wrongHeadType = await submitFiles([wrongHeadTypeKey]).expect(422);
+    expect(wrongHeadType.body.details).toContainEqual({
+      itemId,
+      rule: 'uploadedFileTypeOrSizeInvalid',
+    });
+
+    storage.simulateUpload(initialized.body.pendingKey, {
+      bytes: Buffer.from('%PDF-1.4 test'),
+      sizeBytes: initBody.sizeBytes,
+      contentType: 'application/pdf',
+    });
+    const first = await submitFiles([initialized.body.pendingKey], studentCookie, [
+      'first report.pdf',
+    ]).expect(200);
+    expect(first.body.files).toMatchObject([
+      {
+        itemId,
+        filename: 'first report.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: initBody.sizeBytes,
+      },
+    ]);
+    expect(storage.has(initialized.body.pendingKey)).toBe(true);
+
+    const submission = await prisma.submission.findUniqueOrThrow({
+      where: {
+        assignmentId_studentId: {
+          assignmentId,
+          studentId: fixture.schoolA.student.id,
+        },
+      },
+      select: { id: true, files: { select: { id: true, storageKey: true } } },
+    });
+    const oldFile = submission.files[0]!;
+    expect(storage.has(oldFile.storageKey)).toBe(true);
+
+    const ownDownload = await getStudentFileDownload(assignmentId, oldFile.id).expect(200);
+    expect(ownDownload.headers['cache-control']).toBe('private, no-store');
+    expect(ownDownload.body.url).toMatch(/^memory:\/\/download\//);
+    expect(storage.downloadRequests.at(-1)).toMatchObject({
+      key: oldFile.storageKey,
+      disposition: 'attachment',
+      filename: 'first report.pdf',
+    });
+    expectError(
+      await getStudentFileDownload(
+        assignmentId,
+        oldFile.id,
+        foreignStudentCookie,
+        foreignDeliveryId,
+      ),
+      404,
+      'NOT_FOUND',
+    );
+    expectError(
+      await getTeacherFileDownload(
+        assignmentId,
+        submission.id,
+        oldFile.id,
+        teacherCookie,
+        otherDeliveryId,
+      ),
+      404,
+      'NOT_FOUND',
+    );
+    const teacherDownload = await getTeacherFileDownload(
+      assignmentId,
+      submission.id,
+      oldFile.id,
+    ).expect(200);
+    expect(teacherDownload.body.url).toMatch(/^memory:\/\/download\//);
+
+    const replacementUpload = await initSubmissionUpload(assignmentId, itemId, initBody).expect(
+      201,
+    );
+    storage.simulateUpload(replacementUpload.body.pendingKey, {
+      bytes: Buffer.from('%PDF-1.4 replacement'),
+      sizeBytes: initBody.sizeBytes,
+      contentType: 'application/pdf',
+    });
+    const replacement = await submitFiles([replacementUpload.body.pendingKey], studentCookie, [
+      'replacement.pdf',
+    ]).expect(200);
+    expect(replacement.body.files[0].filename).toBe('replacement.pdf');
+    await expect(
+      prisma.storageCleanupQueue.findFirst({ where: { objectKey: oldFile.storageKey } }),
+    ).resolves.toMatchObject({ isPrefix: false, doneAt: null });
+    expect(storage.has(oldFile.storageKey)).toBe(true);
+
+    const repository = app.get(StudentSubmissionsRepository);
+    const failingUpload = await initSubmissionUpload(assignmentId, itemId, initBody).expect(201);
+    storage.simulateUpload(failingUpload.body.pendingKey, {
+      bytes: Buffer.from('%PDF-1.4 transaction failure'),
+      sizeBytes: initBody.sizeBytes,
+      contentType: 'application/pdf',
+    });
+    const finalPrefix = `submissions/${fixture.schoolA.school.id}/${submission.id}/${itemId}/`;
+    const previousKeys = new Set(storage.keys(finalPrefix));
+    const submitSpy = vi
+      .spyOn(repository, 'submit')
+      .mockRejectedValueOnce(new Error('transaction failed'));
+    try {
+      await submitFiles([failingUpload.body.pendingKey], studentCookie, [
+        'failed transaction.pdf',
+      ]).expect(500);
+    } finally {
+      submitSpy.mockRestore();
+    }
+    const failedCopy = storage.keys(finalPrefix).find((key) => !previousKeys.has(key));
+    expect(failedCopy).toBeTruthy();
+    await expect(
+      prisma.storageCleanupQueue.findFirst({ where: { objectKey: failedCopy } }),
+    ).resolves.toMatchObject({ isPrefix: false, doneAt: null });
   });
 
   it('serializes concurrent first submits and replacements without mixing answers', async () => {

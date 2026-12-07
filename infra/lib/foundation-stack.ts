@@ -90,6 +90,7 @@ export class FoundationStack extends Stack {
     this.uploadsBucket = new PrivateBucket(this, 'Uploads', {
       corsOrigins,
       retainOnDelete: config.protectData,
+      expirePendingSubmissions: true,
     });
 
     this.database = new Database(this, 'Database', {

@@ -45,4 +45,17 @@ describe('InMemoryStorageService', () => {
 
     await expect(storage.readFirstBytes(KEY, 16)).resolves.toEqual(Buffer.from('replacement'));
   });
+
+  it('deletes only the requested key and allows repeated deletion', async () => {
+    const storage = new InMemoryStorageService();
+    const neighbor = `${KEY}-neighbor`;
+    storage.simulateUpload(KEY, { bytes: Buffer.from('first'), contentType: 'text/plain' });
+    storage.simulateUpload(neighbor, { bytes: Buffer.from('neighbor'), contentType: 'text/plain' });
+
+    await storage.deleteObject(KEY);
+    await storage.deleteObject(KEY);
+
+    expect(storage.has(KEY)).toBe(false);
+    expect(storage.has(neighbor)).toBe(true);
+  });
 });

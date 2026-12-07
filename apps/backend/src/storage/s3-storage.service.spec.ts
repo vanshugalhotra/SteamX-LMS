@@ -1,4 +1,6 @@
 import {
+  DeleteObjectCommand,
+  CopyObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -54,6 +56,7 @@ function createPresigningService() {
     accessKeyId: 'dummy-access-key',
     secretAccessKey: 'dummy-secret-key',
   });
+
   const logger = { setContext: vi.fn(), debug: vi.fn() } as unknown as PinoLogger;
   return new S3StorageService(config, client, logger);
 }
@@ -108,6 +111,7 @@ describe('S3StorageService presigned URLs', () => {
       contentType: 'application/pdf',
       filename: 'report; final.pdf',
     });
+
     const parsed = new URL(url);
 
     expect(parsed.searchParams.get('response-content-disposition')).toContain(
@@ -118,6 +122,18 @@ describe('S3StorageService presigned URLs', () => {
     expect(parsed.hostname).toContain(MEDIA_BUCKET);
   });
 
+  it('uses attachment disposition when requested for submission downloads', async () => {
+    const service = createPresigningService();
+    const { url } = await service.createDownloadUrl({
+      key: SUBMISSION_KEY,
+      expiresInSeconds: 120,
+      filename: 'student report.pdf',
+      disposition: 'attachment',
+    });
+
+    expect(new URL(url).searchParams.get('response-content-disposition')).toContain('attachment;');
+  });
+
   it('presigns submission PUT and GET requests against the uploads bucket', async () => {
     const service = createPresigningService();
     const upload = await service.createUploadUrl({
@@ -125,6 +141,7 @@ describe('S3StorageService presigned URLs', () => {
       contentType: 'application/pdf',
       sizeBytes: 123,
     });
+
     const download = await service.createDownloadUrl({
       key: SUBMISSION_KEY,
       expiresInSeconds: 120,
@@ -132,6 +149,38 @@ describe('S3StorageService presigned URLs', () => {
 
     expect(new URL(upload.url).hostname).toContain(UPLOADS_BUCKET);
     expect(new URL(download.url).hostname).toContain(UPLOADS_BUCKET);
+  });
+
+  it('tags pending submission PUTs for lifecycle expiration and signs the required header', async () => {
+    const service = createPresigningService();
+    const key = `submissions/${UUID}/pending/${UUID}/${UUID}/${UUID}.pdf`;
+    const upload = await service.createUploadUrl({
+      key,
+      contentType: 'application/pdf',
+      sizeBytes: 123,
+    });
+
+    expect(upload.headers['x-amz-tagging']).toBe('submission-state=pending');
+    expect(new URL(upload.url).searchParams.get('X-Amz-SignedHeaders')).toContain('x-amz-tagging');
+  });
+
+  it('copies pending submission objects to final keys and removes lifecycle tags', async () => {
+    const { service, send } = createService();
+    send.mockResolvedValueOnce({});
+    const sourceKey = `submissions/${UUID}/pending/${UUID}/${UUID}/${UUID}.pdf`;
+    const destinationKey = `submissions/${UUID}/${UUID}/${UUID}/${UUID}.pdf`;
+
+    await service.copyObject(sourceKey, destinationKey);
+
+    const command = send.mock.calls[0]?.[0] as CopyObjectCommand;
+    expect(command).toBeInstanceOf(CopyObjectCommand);
+    expect(command.input).toMatchObject({
+      Bucket: UPLOADS_BUCKET,
+      Key: destinationKey,
+      TaggingDirective: 'REPLACE',
+      Tagging: 'submission-state=final',
+    });
+    expect(command.input.CopySource).toContain(encodeURIComponent(sourceKey).replace(/%2F/g, '/'));
   });
 
   it.each([0, -1, 1.5, 12 * 60 * 60 + 1])('rejects download TTL %s', async (expiresInSeconds) => {
@@ -152,6 +201,17 @@ describe('S3StorageService presigned URLs', () => {
 });
 
 describe('S3StorageService object operations', () => {
+  it('deletes exactly one submission object from the uploads bucket', async () => {
+    const { service, send } = createService();
+    send.mockResolvedValueOnce({});
+
+    await service.deleteObject(SUBMISSION_KEY);
+
+    const command = send.mock.calls[0]?.[0] as DeleteObjectCommand;
+    expect(command).toBeInstanceOf(DeleteObjectCommand);
+    expect(command.input).toMatchObject({ Bucket: UPLOADS_BUCKET, Key: SUBMISSION_KEY });
+  });
+
   it('returns null when HEAD reports a missing object and rethrows other errors', async () => {
     const { service, send } = createService();
     send.mockRejectedValueOnce(makeS3Error('NotFound', 404));

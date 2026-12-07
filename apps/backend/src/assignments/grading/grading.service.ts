@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
+import { CourseAccessService } from '../../subscriptions/course-access.service.js';
+import { StorageService } from '../../storage/storage.service.js';
 import { paginate } from '../../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
 import { toTeacherSubmissionDetail, toTeacherSubmissionListItem } from './grading.mapper.js';
@@ -15,6 +17,7 @@ import type { GradeSubmissionRequestDto } from './dto/grade-submission-request.d
 import type {
   TeacherSubmissionDetailResponseDto,
   TeacherSubmissionListItemDto,
+  TeacherSubmissionFileDownloadDto,
 } from './dto/grading-response.dto.js';
 import { DeliveryAssignmentAccessService } from '../delivery/delivery-assignment-access.service.js';
 import { GradingRepository } from './grading.repository.js';
@@ -31,6 +34,8 @@ export class GradingService {
   constructor(
     private readonly access: DeliveryAssignmentAccessService,
     private readonly grading: GradingRepository,
+    private readonly courseAccess: CourseAccessService,
+    private readonly storage: StorageService,
   ) {}
 
   /** Lists active delivery enrollments and their state for one delivery assignment. */
@@ -67,6 +72,35 @@ export class GradingService {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
     return toTeacherSubmissionDetail(detail, new Date());
+  }
+
+  /** Signs a file download after checking teacher, delivery, school, and subscription scope. */
+  async getFileDownloadUrl(
+    actor: AuthContext,
+    deliveryId: string,
+    assignmentId: string,
+    submissionId: string,
+    fileId: string,
+  ): Promise<TeacherSubmissionFileDownloadDto> {
+    const delivery = await this.access.loadForRead(actor, deliveryId);
+    await this.courseAccess.assertSubscriptionActive(delivery.schoolId, delivery.courseId);
+    const file = await this.grading.findFile({
+      deliveryId,
+      assignmentId,
+      submissionId,
+      fileId,
+      schoolId: delivery.schoolId,
+    });
+    if (!file) {
+      throw new NotFoundException(API_ERROR.NOT_FOUND);
+    }
+    return this.storage.createDownloadUrl({
+      key: file.storageKey,
+      expiresInSeconds: 300,
+      contentType: file.mimeType,
+      filename: file.filename,
+      disposition: 'attachment',
+    });
   }
 
   /** Validates and transactionally replaces an existing submission's teacher grade. */
