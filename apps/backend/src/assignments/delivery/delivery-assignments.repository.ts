@@ -1,7 +1,7 @@
 /** Persists delivery assignment lifecycle operations and page-level aggregate counts. */
 import { Injectable } from '@nestjs/common';
 import { AssignmentStatus, Prisma, SubmissionStatus } from '../../generated/prisma/client.js';
-import { releasedStudentLessonFilter } from '../../learning/learning-access.repository.js';
+import { releasedStudentLessonFilter } from '../../learning/learning-visibility.js';
 import {
   STUDENT_SUBMISSION_STATE,
   type StudentSubmissionState,

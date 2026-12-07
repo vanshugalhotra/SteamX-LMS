@@ -331,6 +331,33 @@ enrollment, released ACTIVE STUDENT lesson with a READY asset referenced in its 
    `PUT /api/v1/learning/deliveries/:id/lessons/:lessonId/completion`; reread progress and the
    course list. Their counts must match, with completed lessons no greater than total lessons.
 
+## Teacher progress review
+
+**Goal:** Verify a delivery teacher can review enrolled students' learning and assignment progress
+without exposing student-only or grading-detail data.
+
+**Preconditions:** Current subscription, ACTIVE delivery, active teacher assignment, ACTIVE
+students with at least one active enrollment, released student-facing lessons, and PUBLISHED
+assignments with a mix of unsubmitted, submitted, and graded work.
+
+1. As the assigned teacher, request
+   `GET /api/v1/deliveries/:id/progress/students`; verify only ACTIVE enrollments appear by
+   default, in student-name order, with aggregate counts and the equal-weight grade average.
+2. Compare lesson counts and assignment state counts for one student with
+   `GET /api/v1/learning/deliveries/:id/progress`; values must agree for the same published,
+   student-visible data.
+3. Request
+   `GET /api/v1/deliveries/:id/progress/students/:studentId`; confirm released lessons,
+   completion timestamps, published assignment status and late/overdue states, and grade levels.
+   Verify there are no answers, feedback, password/guardian fields, or storage keys.
+4. Filter `status=REMOVED`; confirm removed enrollments appear only when requested. Test empty
+   completion/grade sets, a resubmitted assignment, and an unpublished assignment.
+5. Try another delivery, a foreign-school delivery/student, and a removed teacher assignment; each
+   must return `404 NOT_FOUND`. A student caller must receive `403 FORBIDDEN`. Confirm limits above
+   100 return `400 VALIDATION_ERROR`.
+6. With query logging/counting enabled in the e2e test, request two different page sizes and verify
+   the list executes the same number of aggregate queries.
+
 ## Lesson un-released during a student session
 
 **Goal:** Verify lesson visibility changes immediately without deleting a student's completion.
