@@ -12,17 +12,26 @@ import { API_ERROR_CODE, getErrorMessages, hasErrorCode } from '@/lib/api-errors
 import { useRenameSteamxId } from '../queries';
 import type { User } from '../model/types';
 
-const renameSteamxIdSchema = z.object({
-  steamxId: z
-    .string()
-    .min(1, 'Enter a new SteamX ID')
-    .refine(
-      (id) => /^[A-Z0-9-]{4,20}$/.test(id),
-      'Must contain only uppercase letters, numbers, and hyphens',
-    ),
-});
+// Mirrors backend isValidSteamxId: ^SCHOOLCODE-[A-Z]{4,8}[0-9]{3}$. The school code is the
+// current ID's prefix, since IDs are always SCHOOLCODE-NAMEPART###.
+function createRenameSteamxIdSchema(currentSteamxId: string) {
+  const schoolCode = currentSteamxId.slice(0, currentSteamxId.lastIndexOf('-'));
+  const escapedSchoolCode = schoolCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^${escapedSchoolCode}-[A-Z]{4,8}[0-9]{3}$`);
+  return z.object({
+    steamxId: z
+      .string()
+      .min(1, 'Enter a new SteamX ID')
+      .refine(
+        (id) => pattern.test(id),
+        `Use the format ${schoolCode}-NAME123 (4-8 capital letters, then 3 digits)`,
+      ),
+  });
+}
 
-type RenameSteamxIdValues = z.infer<typeof renameSteamxIdSchema>;
+interface RenameSteamxIdValues {
+  steamxId: string;
+}
 
 interface RenameSteamxIdDialogProps {
   user: User;
@@ -47,7 +56,7 @@ export function RenameSteamxIdDialog({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<RenameSteamxIdValues>({
-    resolver: zodResolver(renameSteamxIdSchema),
+    resolver: zodResolver(createRenameSteamxIdSchema(user.steamxId)),
     defaultValues: { steamxId: '' },
   });
 
