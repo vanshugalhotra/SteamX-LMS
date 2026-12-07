@@ -16,6 +16,7 @@ import {
 import type { User } from '../../users/model/types';
 import { useCreateStudent, useUpdateUser, useUpdateUserStatus } from '../../users/queries';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
+import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
 import { getStudentFieldGroups } from '../config/students.config';
 import { createStudentSchema, editStudentSchema, type StudentFormValues } from '../model/schemas';
 import { Link } from 'react-router';
@@ -56,6 +57,7 @@ export function StudentForm({
   const update = useUpdateUser();
   const updateStatus = useUpdateUserStatus();
   const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
 
   const {
     register,
@@ -182,6 +184,20 @@ export function StudentForm({
                 disabled={busy}
               />
             )}
+            {student && group.id === 'school' && (
+              <div className="mt-4">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setRenameDialogOpen(true);
+                  }}
+                >
+                  Rename SteamX ID
+                </Button>
+              </div>
+            )}
             {student && group.id === 'account' && (
               <Controller
                 control={control}
@@ -212,6 +228,17 @@ export function StudentForm({
           </Button>
         </div>
       </div>
+
+      {student && (
+        <RenameSteamxIdDialog
+          user={student}
+          open={renameDialogOpen}
+          onClose={() => {
+            setRenameDialogOpen(false);
+          }}
+          onSuccess={onDone}
+        />
+      )}
     </form>
   );
 }

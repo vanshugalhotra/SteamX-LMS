@@ -64,3 +64,11 @@ export function resetUserPassword(id: string, newPassword: string): Promise<void
     body: JSON.stringify({ newPassword }),
   });
 }
+
+/** PATCH /users/:id/steamx-id - Rename a user's SteamX ID. */
+export function renameSteamxId(id: string, steamxId: string) {
+  return apiFetch<User>(USER_ENDPOINTS.renameSteamxId(id), {
+    method: 'PATCH',
+    body: JSON.stringify({ steamxId }),
+  });
+}

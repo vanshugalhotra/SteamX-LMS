@@ -19,6 +19,7 @@ import { useCreateTeacher, useUpdateUser, useUpdateUserStatus } from '../../user
 import { UserStatusSection } from '../../users/components/UserStatusSection';
 import { TeacherDirectory } from './TeacherDirectory';
 import { TeacherLivePreview } from './TeacherLivePreview';
+import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
 import { getTeacherFieldGroups } from '../config/teachers.config';
 import { createTeacherSchema, editTeacherSchema, type TeacherFormValues } from '../model/schemas';
 
@@ -51,6 +52,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
   const updateStatus = useUpdateUserStatus();
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [selectedSchool, setSelectedSchool] = useState<{ id: string; name: string } | null>(null);
+  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
 
   const {
     register,
@@ -181,6 +183,20 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
                   }}
                 />
               )}
+              {teacher && group.id === 'school' && (
+                <div className="mt-4">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setRenameDialogOpen(true);
+                    }}
+                  >
+                    Rename SteamX ID
+                  </Button>
+                </div>
+              )}
               {teacher && group.id === 'account' && (
                 <Controller
                   control={control}
@@ -211,6 +227,16 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
             </Button>
           </div>
         </div>
+        {teacher && (
+          <RenameSteamxIdDialog
+            user={teacher}
+            open={renameDialogOpen}
+            onClose={() => {
+              setRenameDialogOpen(false);
+            }}
+            onSuccess={onDone}
+          />
+        )}
       </form>
       <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <TeacherLivePreview
