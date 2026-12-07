@@ -137,10 +137,9 @@ The global 401/403 handlers (`app/session-handlers.ts`) only run for API calls m
 
 Open **Schools** in the sidebar (`/steamx/admin/schools`). The signed-in admin needs the `school.read` permission (and `school.manage` to create or edit); both are granted to the admin role by the backend migrations.
 
-- The list loads from `GET /schools`. Search (by name or code, debounced), the status filter (All, Active, Inactive) and pagination are handled by the API.
-- **Add school** opens a new page. Empty required fields show field errors; a duplicate school code is shown on the code field.
-- **Edit** opens the same page. The code cannot be changed, and clearing an optional field saves it as empty.
-- Esc, the close button or a click on the backdrop closes the page and returns focus to the button that opened it.
+- The list loads from `GET /schools`. Search (by name or code, debounced), the counted status filters (All, Active, Inactive) and pagination are handled by the API.
+- **Add school** opens a route-based form with a live preview and searchable school directory beside it on wider screens. Empty required fields show field errors; a duplicate school code is shown on the code field.
+- **Edit** opens the same route-based layout. The code cannot be changed, and clearing an optional field saves it as empty.
 - If the list cannot be loaded, an error with a **Retry** button is shown.
 
 If the list returns `403` (missing `school.read`), your local database probably has an older version of the `reference_data` migration applied. Reset the dev database (`prisma migrate reset` in `apps/backend`, which wipes local data) and run `admin:create` again.

@@ -3,6 +3,7 @@ import type { Paginated } from '@/lib/pagination';
 import { LEARNING_ENDPOINTS } from './endpoints';
 import type {
   StudentLearningCourse,
+  StudentLearningLessonCompletion,
   StudentLearningLessonAssetAccess,
   StudentLearningLessonContent,
   StudentLearningOutline,
@@ -36,6 +37,14 @@ export function fetchStudentDeliveryProgress(deliveryId: string) {
 export function fetchStudentLessonContent(deliveryId: string, lessonId: string) {
   return apiFetch<StudentLearningLessonContent>(
     LEARNING_ENDPOINTS.lessonContent(deliveryId, lessonId),
+  );
+}
+
+/** PUT /learning/deliveries/:id/lessons/:lessonId/completion */
+export function completeStudentLesson(deliveryId: string, lessonId: string) {
+  return apiFetch<StudentLearningLessonCompletion>(
+    LEARNING_ENDPOINTS.lessonCompletion(deliveryId, lessonId),
+    { method: 'PUT' },
   );
 }
 

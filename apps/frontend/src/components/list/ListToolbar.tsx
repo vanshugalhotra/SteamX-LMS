@@ -13,11 +13,27 @@ interface SearchBoxProps {
   placeholder: string;
   label: string;
   maxLength?: number;
+  className?: string;
+  iconPosition?: 'start' | 'end';
 }
 
-export function SearchBox({ value, onChange, placeholder, label, maxLength }: SearchBoxProps) {
+export function SearchBox({
+  value,
+  onChange,
+  placeholder,
+  label,
+  maxLength,
+  className,
+  iconPosition = 'end',
+}: SearchBoxProps) {
   return (
-    <label className="flex max-w-xs min-w-0 flex-1 items-center gap-2 rounded-full bg-gray-100 px-5 py-3 text-gray-600 focus-within:ring-4 focus-within:ring-ring/40">
+    <label
+      className={cn(
+        'flex max-w-xs min-w-0 flex-1 items-center gap-2 rounded-full bg-gray-100 px-5 py-3 text-gray-600 focus-within:ring-4 focus-within:ring-ring/40',
+        className,
+      )}
+    >
+      {iconPosition === 'start' && <Search className="size-4 shrink-0" aria-hidden="true" />}
       <input
         type="search"
         value={value}
@@ -27,9 +43,12 @@ export function SearchBox({ value, onChange, placeholder, label, maxLength }: Se
         }}
         placeholder={placeholder}
         aria-label={label}
-        className="w-full min-w-0 bg-transparent text-xs text-foreground outline-none placeholder:text-gray-400"
+        className={cn(
+          'w-full min-w-0 bg-transparent text-xs text-foreground outline-none placeholder:text-gray-400',
+          iconPosition === 'start' && 'flex-1 text-sm',
+        )}
       />
-      <Search className="size-4 shrink-0" aria-hidden="true" />
+      {iconPosition === 'end' && <Search className="size-4 shrink-0" aria-hidden="true" />}
     </label>
   );
 }
@@ -55,7 +74,9 @@ export function ListToolbar<T extends string>({
     <div
       role="group"
       aria-label={filterLabel}
-      className={cn('flex flex-wrap gap-2', segmented && 'gap-0.5 rounded-full bg-gray-100 p-1')}
+      className={cn(
+        segmented ? 'inline-flex gap-0.5 rounded-full bg-gray-100 p-1' : 'flex flex-wrap gap-2',
+      )}
     >
       {filters.map((f) => (
         <button

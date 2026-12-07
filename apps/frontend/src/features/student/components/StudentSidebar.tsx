@@ -58,6 +58,8 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
       <aside
         onKeyDown={keepFocusInDrawer}
         id="student-navigation"
+        role={isOpen ? 'dialog' : undefined}
+        aria-modal={isOpen ? true : undefined}
         aria-label="Student navigation"
         className={cn(
           'fixed inset-y-0 left-0 z-30 flex w-68.5 flex-col gap-5 overflow-y-auto border-r border-gray-200 bg-gray-50 p-5 transition-[transform,visibility] duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:h-svh lg:w-64 lg:shrink-0 lg:translate-x-0 lg:visible lg:p-6',

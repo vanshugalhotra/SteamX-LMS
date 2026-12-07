@@ -4,6 +4,7 @@ import { ApiError } from '@/lib/api-client';
 import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { StudentLessonBreadcrumb, StudentLessonState } from '../components/StudentLessonChrome';
+import { StudentLessonCompletionAction } from '../components/StudentLessonCompletionAction';
 import { StudentLearningOutline } from '../components/StudentLearningOutline';
 import { StudentLessonNavigation } from '../components/StudentLessonNavigation';
 import {
@@ -11,6 +12,7 @@ import {
   type StudentLessonContentState,
 } from '../components/StudentLessonViewer';
 import {
+  useCompleteStudentLesson,
   useStudentDeliveryOutline,
   useStudentDeliveryProgress,
   useStudentLessonContent,
@@ -25,6 +27,7 @@ export function StudentLessonPage() {
   const [outlineOpen, setOutlineOpen] = useState(true);
   const outlineQuery = useStudentDeliveryOutline(deliveryId);
   const progressQuery = useStudentDeliveryProgress(deliveryId);
+  const completionMutation = useCompleteStudentLesson();
   const lesson = outlineQuery.data?.modules
     .flatMap((module) => module.lessons)
     .find((outlineLesson) => outlineLesson.id === lessonId);
@@ -41,6 +44,9 @@ export function StudentLessonPage() {
   };
   const retryContent = () => {
     void contentQuery.refetch();
+  };
+  const completeLesson = () => {
+    completionMutation.mutate({ deliveryId, lessonId });
   };
 
   if (!deliveryId || !lessonId) {
@@ -146,6 +152,9 @@ export function StudentLessonPage() {
   const { course, modules } = outlineQuery.data;
   const { totalLessons, completedLessons } = progressQuery.data;
   const lessons = modules.flatMap((courseModule) => courseModule.lessons);
+  const completionMatchesLesson =
+    completionMutation.variables?.deliveryId === deliveryId &&
+    completionMutation.variables.lessonId === lessonId;
   const lessonContent = contentQuery.data?.lessonId === lessonId ? contentQuery.data : undefined;
   const title = lessonContent?.title ?? lesson.title;
   const contentForbidden = isApiStatus(contentQuery.error, 403);
@@ -204,7 +213,21 @@ export function StudentLessonPage() {
           />
         </div>
       </div>
-      <StudentLessonNavigation deliveryId={deliveryId} lessonId={lessonId} lessons={lessons} />
+      <StudentLessonNavigation
+        deliveryId={deliveryId}
+        lessonId={lessonId}
+        lessons={lessons}
+        completionAction={
+          contentState.status === 'ready' ? (
+            <StudentLessonCompletionAction
+              completed={lesson.completed}
+              pending={completionMatchesLesson && completionMutation.isPending}
+              error={completionMatchesLesson ? completionMutation.error : null}
+              onComplete={completeLesson}
+            />
+          ) : null
+        }
+      />
     </section>
   );
 }

@@ -16,15 +16,20 @@ import {
 } from 'lucide-react';
 import { PATHS } from '@/lib/paths';
 
+export type NavTone = 'yellow' | 'teal' | 'coral' | 'magenta' | 'gray' | 'purple' | 'pink';
+
 export interface NavChild {
   label: string;
   to: string;
   icon: LucideIcon;
+  tone: NavTone;
+  action?: 'create';
 }
 
 export interface NavItem {
   label: string;
   icon: LucideIcon;
+  tone: NavTone;
   to?: string;
   children?: NavChild[];
 }
@@ -36,7 +41,10 @@ export interface NavGroup {
 }
 
 export const ADMIN_NAV: NavGroup[] = [
-  { id: 'main', items: [{ label: 'Dashboard', icon: LayoutGrid, to: PATHS.admin.dashboard }] },
+  {
+    id: 'main',
+    items: [{ label: 'Dashboard', icon: LayoutGrid, tone: 'yellow', to: PATHS.admin.dashboard }],
+  },
   {
     id: 'people',
     label: 'People',
@@ -44,34 +52,66 @@ export const ADMIN_NAV: NavGroup[] = [
       {
         label: 'Schools',
         icon: School,
+        tone: 'teal',
         to: PATHS.admin.schools,
         children: [
-          { label: 'View schools', to: PATHS.admin.schools, icon: School },
-          { label: 'Add school', to: PATHS.admin.schoolNew, icon: Plus },
-          { label: 'Classes', to: PATHS.admin.classSections, icon: LayoutGrid },
-          { label: 'Add class', to: PATHS.admin.classSectionNew, icon: Plus },
+          { label: 'View schools', to: PATHS.admin.schools, icon: School, tone: 'teal' },
+          {
+            label: 'Add school',
+            to: PATHS.admin.schoolNew,
+            icon: Plus,
+            tone: 'coral',
+            action: 'create',
+          },
+          { label: 'Classes', to: PATHS.admin.classSections, icon: LayoutGrid, tone: 'magenta' },
+          {
+            label: 'Add class',
+            to: PATHS.admin.classSectionNew,
+            icon: Plus,
+            tone: 'coral',
+            action: 'create',
+          },
         ],
       },
       {
         label: 'Teachers',
         icon: GraduationCap,
+        tone: 'magenta',
         to: PATHS.admin.teachers,
         children: [
-          { label: 'View teachers', to: PATHS.admin.teachers, icon: GraduationCap },
-          { label: 'Add teacher', to: PATHS.admin.teacherNew, icon: Plus },
+          {
+            label: 'View teachers',
+            to: PATHS.admin.teachers,
+            icon: GraduationCap,
+            tone: 'magenta',
+          },
+          {
+            label: 'Add teacher',
+            to: PATHS.admin.teacherNew,
+            icon: Plus,
+            tone: 'coral',
+            action: 'create',
+          },
         ],
       },
       {
         label: 'Students',
         icon: User,
+        tone: 'yellow',
         to: PATHS.admin.students,
         children: [
-          { label: 'View students', to: PATHS.admin.students, icon: User },
-          { label: 'Add student', to: PATHS.admin.studentNew, icon: Plus },
+          { label: 'View students', to: PATHS.admin.students, icon: User, tone: 'yellow' },
+          {
+            label: 'Add student',
+            to: PATHS.admin.studentNew,
+            icon: Plus,
+            tone: 'coral',
+            action: 'create',
+          },
         ],
       },
-      { label: 'Admins', icon: ShieldCheck, to: PATHS.admin.admins },
-      { label: 'Credential Resets', icon: Lock },
+      { label: 'Admins', icon: ShieldCheck, tone: 'magenta', to: PATHS.admin.admins },
+      { label: 'Credential Resets', icon: Lock, tone: 'gray', to: PATHS.admin.credentialResets },
     ],
   },
   {
@@ -81,17 +121,20 @@ export const ADMIN_NAV: NavGroup[] = [
       {
         label: 'Courses & Lessons',
         icon: BookOpen,
+        tone: 'teal',
         to: PATHS.admin.courses,
       },
-      { label: 'Asset Library', icon: FileImage, to: PATHS.admin.assets },
-      { label: 'Curriculum Access', icon: KeyRound },
-      { label: 'Deliveries', icon: UsersRound, to: PATHS.admin.deliveries },
-      { label: 'Assignments', icon: ClipboardList },
+      { label: 'Asset Library', icon: FileImage, tone: 'yellow', to: PATHS.admin.assets },
+      { label: 'Curriculum Access', icon: KeyRound, tone: 'purple' },
+      { label: 'Deliveries', icon: UsersRound, tone: 'coral', to: PATHS.admin.deliveries },
+      { label: 'Assignments', icon: ClipboardList, tone: 'pink' },
     ],
   },
   {
     id: 'billing',
     label: 'Billing',
-    items: [{ label: 'Subscriptions', icon: CreditCard, to: PATHS.admin.subscriptions }],
+    items: [
+      { label: 'Subscriptions', icon: CreditCard, tone: 'magenta', to: PATHS.admin.subscriptions },
+    ],
   },
 ];

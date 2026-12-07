@@ -1,5 +1,6 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  completeStudentLesson,
   fetchStudentCourses,
   fetchStudentDeliveryOutline,
   fetchStudentDeliveryProgress,
@@ -60,6 +61,21 @@ export function useStudentLessonContent(deliveryId: string, lessonId: string, en
     queryFn: () => fetchStudentLessonContent(deliveryId, lessonId),
     enabled: Boolean(deliveryId && lessonId && enabled),
     retry: false,
+  });
+}
+
+export function useCompleteStudentLesson() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ deliveryId, lessonId }: { deliveryId: string; lessonId: string }) =>
+      completeStudentLesson(deliveryId, lessonId),
+    onSuccess: async (_completion, { deliveryId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) }),
+        queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.progress(deliveryId) }),
+        queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
+      ]);
+    },
   });
 }
 
