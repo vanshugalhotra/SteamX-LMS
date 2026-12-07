@@ -20,6 +20,9 @@ export const MAX_SNIFF_BYTES = 4096; // Enough for magic-byte checks.
 // Keep a download link valid for no more than 12 hours.
 export const MAX_DOWNLOAD_URL_TTL_SECONDS = 12 * 60 * 60;
 
+/** Storage-only ceiling for submitted files; assignment config may set a lower limit. */
+export const MAX_SUBMISSION_FILE_BYTES = 25 * 1024 * 1024;
+
 /** Raised when an expected storage object does not exist. */
 export class StorageObjectNotFoundError extends Error {
   constructor(key: string) {
@@ -47,6 +50,9 @@ export abstract class StorageService {
    */
   abstract createDownloadUrl(input: CreateDownloadUrlInput): Promise<CreateDownloadUrlResult>;
 
+  /** Copies an object within storage; source and destination must belong to the same bucket. */
+  abstract copyObject(sourceKey: string, destinationKey: string): Promise<void>;
+
   /** Reads object size and content type; returns null only when the key is missing. */
   abstract head(key: string): Promise<StorageHeadResult | null>;
 
@@ -55,6 +61,9 @@ export abstract class StorageService {
 
   /** Deletes every object under a validated prefix and returns the number removed. */
   abstract deleteByPrefix(prefix: string): Promise<number>;
+
+  /** Deletes one object without affecting other objects sharing its prefix. */
+  abstract deleteObject(key: string): Promise<void>;
 }
 
 /** Shared argument check used by storage implementations to keep validation consistent. */

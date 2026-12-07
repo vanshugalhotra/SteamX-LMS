@@ -16,14 +16,14 @@ export interface StorageCleanupDrainOptions {
   maxBatches?: number;
 }
 
-/** Counts entries handled by this drain and eligible object entries that are not supported yet. */
+/** Counts entries handled by this drain. */
 export interface StorageCleanupDrainResult {
   done: number;
   failed: number;
   skipped: number;
 }
 
-/** Drains delayed S3 prefix-deletion jobs and leaves failures pending for a later retry. */
+/** Drains delayed S3 deletion jobs and leaves failures pending for a later retry. */
 @Injectable()
 export class StorageCleanupQueueService {
   /** How long clients can upload, before the extra late-upload grace period. */
@@ -43,9 +43,20 @@ export class StorageCleanupQueueService {
     this.logger.setContext(StorageCleanupQueueService.name);
   }
 
+  /** Queues exact object keys for delayed cleanup after a failed storage/database operation. */
+  async enqueueObjects(objectKeys: string[]): Promise<void> {
+    if (objectKeys.length === 0) {
+      return;
+    }
+    await this.prisma.storageCleanupQueue.createMany({
+      data: objectKeys.map((objectKey) => ({ objectKey, isPrefix: false })),
+      skipDuplicates: true,
+    });
+  }
+
   /**
    * Deletes eligible queued prefixes and marks successful entries complete.
-   * Failures stay pending for a later retry; object-only entries are counted but not processed.
+   * Failures stay pending for a later retry.
    */
   async drain(options: StorageCleanupDrainOptions = {}): Promise<StorageCleanupDrainResult> {
     const batchSize = options.batchSize ?? this.defaultBatchSize;
@@ -54,32 +65,16 @@ export class StorageCleanupQueueService {
     const eligibleBefore = new Date(
       Date.now() - (this.uploadUrlTtlSeconds + UPLOAD_URL_LATE_PUT_GRACE_SECONDS) * 1_000,
     );
-    const skipped = await this.prisma.storageCleanupQueue.count({
-      where: {
-        isPrefix: false,
-        doneAt: null,
-        queuedAt: { lte: eligibleBefore },
-      },
-    });
-
-    if (skipped > 0) {
-      this.logger.warn(
-        { skipped },
-        'Eligible object cleanup entries are waiting for prefix deletion support',
-      );
-    }
-
     let done = 0;
     let failed = 0;
     let cursorId: string | undefined;
-    const entriesToProcess: Array<{ id: string; objectKey: string }> = [];
+    const entriesToProcess: Array<{ id: string; objectKey: string; isPrefix: boolean }> = [];
 
     // Read all selected pages before changing doneAt; otherwise completed rows leave the result set and
     // can shift later rows past the cursor, causing eligible work to be skipped until another drain.
     for (let batchIndex = 0; batchIndex < maxBatches; batchIndex += 1) {
       const entries = await this.prisma.storageCleanupQueue.findMany({
         where: {
-          isPrefix: true,
           doneAt: null,
           queuedAt: { lte: eligibleBefore },
         },
@@ -101,8 +96,11 @@ export class StorageCleanupQueueService {
 
     for (const entry of entriesToProcess) {
       try {
-        // Prefix deletion is idempotent, so concurrent API instances can safely retry the same entry.
-        await this.storage.deleteByPrefix(entry.objectKey);
+        if (entry.isPrefix) {
+          await this.storage.deleteByPrefix(entry.objectKey);
+        } else {
+          await this.storage.deleteObject(entry.objectKey);
+        }
         // Only mark it complete if another worker has not already done so.
         await this.prisma.storageCleanupQueue.updateMany({
           where: { id: entry.id, doneAt: null },
@@ -119,6 +117,6 @@ export class StorageCleanupQueueService {
       }
     }
 
-    return { done, failed, skipped };
+    return { done, failed, skipped: 0 };
   }
 }

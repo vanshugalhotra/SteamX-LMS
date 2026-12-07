@@ -204,11 +204,40 @@ describe('cleanup services (database)', () => {
     }
   });
 
-  it('skips eligible non-prefix entries and honors the maximum number of batches', async () => {
-    const skipped = await createQueueEntry({
+  it('deletes exact object entries without deleting neighboring keys', async () => {
+    const prefix = newPrefix();
+    storagePrefixes.push(prefix);
+    const key = `${prefix}object`;
+    const neighbor = `${key}-neighbor`;
+    storage.simulateUpload(key, { bytes: Buffer.from('object'), contentType: 'text/plain' });
+    storage.simulateUpload(neighbor, { bytes: Buffer.from('neighbor'), contentType: 'text/plain' });
+    const entry = await createQueueEntry({
+      objectKey: key,
       isPrefix: false,
       queuedAt: eligibleTimestamp(),
     });
+
+    storage.failDeletes(new Error('temporary storage failure'));
+    expect(await queue.drain()).toMatchObject({ failed: 1 });
+    expect(storage.has(key)).toBe(true);
+    await expect(
+      prisma.storageCleanupQueue.findUnique({ where: { id: entry.id } }),
+    ).resolves.toMatchObject({
+      doneAt: null,
+    });
+
+    storage.failDeletes(null);
+    expect(await queue.drain()).toMatchObject({ done: 1, skipped: 0 });
+    expect(storage.has(key)).toBe(false);
+    expect(storage.has(neighbor)).toBe(true);
+    await expect(
+      prisma.storageCleanupQueue.findUnique({ where: { id: entry.id } }),
+    ).resolves.toMatchObject({
+      doneAt: expect.any(Date),
+    });
+  });
+
+  it('honors the maximum number of batches', async () => {
     const entries = await Promise.all(
       Array.from({ length: 7 }, (_, index) =>
         createQueueEntry({ queuedAt: new Date(eligibleTimestamp().getTime() + index) }),
@@ -216,17 +245,12 @@ describe('cleanup services (database)', () => {
     );
 
     const firstRun = await queue.drain({ batchSize: 2, maxBatches: 2 });
-    expect(firstRun).toMatchObject({ done: 4, skipped: 1 });
+    expect(firstRun).toMatchObject({ done: 4, skipped: 0 });
     expect(
       await prisma.storageCleanupQueue.count({
         where: { id: { in: entries.map(({ id }) => id) }, doneAt: null },
       }),
     ).toBe(3);
-    await expect(
-      prisma.storageCleanupQueue.findUnique({ where: { id: skipped.id } }),
-    ).resolves.toMatchObject({ doneAt: null });
-    expect(storage.deleteCallsForPrefix(skipped.prefix)).toBe(0);
-
     const secondRun = await queue.drain({ batchSize: 2, maxBatches: 2 });
     expect(secondRun.done).toBe(3);
   });

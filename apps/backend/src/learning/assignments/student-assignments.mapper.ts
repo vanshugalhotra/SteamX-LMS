@@ -286,8 +286,9 @@ type StudentGradeFields = {
   gradedAt: Date | null;
 };
 
-type StudentSubmissionForMapping = Omit<StudentSubmissionRecord, 'answers'> & {
+type StudentSubmissionForMapping = Omit<StudentSubmissionRecord, 'answers' | 'files'> & {
   answers: (StudentSubmissionRecord['answers'][number] & {
     isCorrect?: boolean | null;
   })[];
+  files: Omit<StudentSubmissionRecord['files'][number], 'storageKey'>[];
 };

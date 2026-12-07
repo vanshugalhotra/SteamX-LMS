@@ -147,6 +147,38 @@ export class StudentAssignmentFileDto {
   sizeBytes!: number;
 }
 
+export class StudentSubmissionUploadDto {
+  @ApiProperty({ maxLength: 1024 })
+  pendingKey!: string;
+
+  @ApiProperty({ format: 'uri' })
+  url!: string;
+
+  @ApiProperty({ enum: ['PUT'] })
+  method!: 'PUT';
+
+  @ApiProperty({
+    type: Object,
+    example: {
+      'Content-Type': 'application/pdf',
+      'If-None-Match': '*',
+      'x-amz-tagging': 'submission-state=pending',
+    },
+  })
+  headers!: Record<string, string>;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  expiresAt!: Date;
+}
+
+export class StudentSubmissionFileDownloadDto {
+  @ApiProperty({ format: 'uri' })
+  url!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  expiresAt!: Date;
+}
+
 export class StudentAssignmentSubmissionDto {
   @ApiProperty({ enum: [SubmissionStatus.SUBMITTED, SubmissionStatus.GRADED] })
   state!: SubmissionStatus;

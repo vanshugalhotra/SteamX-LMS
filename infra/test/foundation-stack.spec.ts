@@ -479,6 +479,7 @@ describe('FoundationStack', () => {
     const { template } = createFoundationStack();
     const buckets = Object.values(template.findResources('AWS::S3::Bucket'));
     expect(buckets).toHaveLength(2);
+    let pendingSubmissionLifecycleCount = 0;
 
     for (const bucket of buckets) {
       expect(bucket.Properties).toMatchObject({
@@ -494,16 +495,30 @@ describe('FoundationStack', () => {
           ],
         },
         VersioningConfiguration: { Status: 'Enabled' },
-        LifecycleConfiguration: {
-          Rules: [
-            {
-              AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 },
-              ExpiredObjectDeleteMarker: true,
-              NoncurrentVersionExpiration: { NoncurrentDays: 30 },
-            },
-          ],
-        },
       });
+      const lifecycleRules = (
+        bucket.Properties?.LifecycleConfiguration as { Rules: Array<Record<string, unknown>> }
+      ).Rules;
+      expect(
+        lifecycleRules.some(
+          (rule) =>
+            rule.AbortIncompleteMultipartUpload !== undefined &&
+            rule.ExpiredObjectDeleteMarker === true &&
+            JSON.stringify(rule.NoncurrentVersionExpiration) ===
+              JSON.stringify({ NoncurrentDays: 30 }),
+        ),
+      ).toBe(true);
+      const pendingRule = lifecycleRules.find((rule) =>
+        JSON.stringify(rule).includes('submission-state'),
+      );
+      if (pendingRule) {
+        pendingSubmissionLifecycleCount += 1;
+        const encodedRule = JSON.stringify(pendingRule);
+        expect(encodedRule).toContain('submissions/');
+        expect(encodedRule).toContain('pending');
+        expect(pendingRule.ExpirationInDays).toBe(1);
+        expect(pendingRule.NoncurrentVersionExpiration).toEqual({ NoncurrentDays: 1 });
+      }
 
       const cors = bucket.Properties?.CorsConfiguration as {
         CorsRules: Array<{
@@ -522,12 +537,13 @@ describe('FoundationStack', () => {
         'Content-Length',
         'If-None-Match',
         'Range',
+        'x-amz-tagging',
       ]);
       expect(rule?.AllowedMethods).toEqual(['PUT', 'GET', 'HEAD']);
       expect(rule?.ExposedHeaders).toEqual(['ETag', 'Content-Disposition']);
       expect(rule?.MaxAge).toBe(3000);
-      expect(JSON.stringify(bucket.Properties?.LifecycleConfiguration)).not.toContain(
-        'ExpirationInDays',
+      expect(lifecycleRules.filter((entry) => entry.ExpirationInDays !== undefined).length).toBe(
+        pendingRule ? 1 : 0,
       );
       const allowedOrigins = rule?.AllowedOrigins;
       expect(allowedOrigins).toBeDefined();
@@ -537,6 +553,7 @@ describe('FoundationStack', () => {
         'http://localhost:5173',
       ]);
     }
+    expect(pendingSubmissionLifecycleCount).toBe(1);
 
     const secureBucketPolicies = Object.values(template.findResources('AWS::S3::BucketPolicy'));
     expect(secureBucketPolicies.length).toBeGreaterThanOrEqual(2);

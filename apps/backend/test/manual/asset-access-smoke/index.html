@@ -85,5 +85,36 @@
     </form>
     <p id="result" aria-live="polite"></p>
     <div id="preview"></div>
+    <hr />
+    <h2>Assignment file submission smoke test</h2>
+    <p class="notice">
+      Use a student account enrolled in the delivery and a published assignment with one PDF
+      FILE_UPLOAD item. The script uploads a tiny PDF directly to S3, submits it, and downloads it
+      through the student API.
+    </p>
+    <form id="submission-settings">
+      <label>
+        Student SteamX ID
+        <input id="student-steamx-id" type="text" autocomplete="username" required />
+      </label>
+      <label>
+        Student password
+        <input id="student-password" type="password" autocomplete="current-password" required />
+      </label>
+      <label>
+        Delivery ID
+        <input id="submission-delivery-id" type="text" autocomplete="off" required />
+      </label>
+      <label>
+        Published assignment ID
+        <input id="submission-assignment-id" type="text" autocomplete="off" required />
+      </label>
+      <label>
+        FILE_UPLOAD item ID
+        <input id="submission-item-id" type="text" autocomplete="off" required />
+      </label>
+      <button id="submit-file" type="submit">Upload, submit, and download</button>
+    </form>
+    <p id="submission-result" aria-live="polite"></p>
   </body>
 </html>

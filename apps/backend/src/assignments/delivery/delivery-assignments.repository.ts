@@ -91,7 +91,14 @@ export const STUDENT_SUBMISSION_SELECT = {
   },
   files: {
     orderBy: [{ id: 'asc' }],
-    select: { id: true, itemId: true, filename: true, mimeType: true, sizeBytes: true },
+    select: {
+      id: true,
+      itemId: true,
+      filename: true,
+      mimeType: true,
+      sizeBytes: true,
+      storageKey: true,
+    },
   },
 } satisfies Prisma.SubmissionSelect;
 

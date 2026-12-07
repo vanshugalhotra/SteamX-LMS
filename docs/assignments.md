@@ -110,9 +110,35 @@ Feedback is limited to 5,000 characters.
 
 ## Submitting
 
-Students submit one answer for every item. The PUT replaces the complete answer set when
-`allowResubmission` is enabled; a changed submission clears any existing teacher grade before
-multiple-choice assignments are auto-graded again. A repeated identical answer set is a no-op, even
-when resubmission is disabled, so it does not change `submittedAt`, lateness, or the grade. Late
-submissions are accepted; `isLate` compares `submittedAt` with the due date captured for that
-submission. Text answers are trimmed plain text, and file-upload items are not yet supported.
+Students initialize uploads with
+`POST /api/v1/learning/deliveries/:id/assignments/:assignmentId/items/:itemId/submission-files`.
+The assignment must be PUBLISHED and visible to the enrolled student, and the item must be
+FILE_UPLOAD. The request supplies `filename`, `mimeType`, and `sizeBytes`; the server checks the
+item's allowed types and `maxSizeMb` (capped by the 25 MiB server limit) and returns a short-lived,
+one-shot S3 PUT URL plus a `pendingKey`. PDF (`application/pdf`) and IMAGE
+(`image/jpeg`, `image/png`, `image/webp`) are supported. PRESENTATION uploads are disabled.
+Uploads are tagged for one-day pending-object lifecycle expiration. No database row is made at init.
+
+The submission PUT includes one `{ itemId, files: [{ pendingKey, filename }] }` group for each
+FILE_UPLOAD item, alongside the existing `answers` array for text and multiple-choice items. It
+checks each key against the caller's school, assignment, and student pending prefix, then HEADs each
+object and enforces the configured file count, MIME type, and size using stored metadata. The server
+copies accepted objects to final submission keys before writing. Submission rows, answers, and
+SubmissionFile metadata are committed together; copied objects are queued for cleanup if that
+transaction fails. Pending objects are not deleted by the API. Resubmission replaces all prior
+answers and files in one transaction; the database trigger queues removed file keys.
+
+`GET /api/v1/learning/deliveries/:id/assignments/:assignmentId/submission/files/:fileId/download`
+returns a short-lived attachment URL for the student's own visible submission. Teachers with
+`submission.grade` use
+`GET /api/v1/deliveries/:id/assignments/:assignmentId/submissions/:submissionId/files/:fileId/download`;
+the teacher must be assigned to that delivery and its course subscription must be current. Both
+routes return 404 for files outside their scoped submission. Submission responses expose only
+`id`, `itemId`, `filename`, `mimeType`, and `sizeBytes`, never storage keys or URLs.
+
+The submission PUT replaces the complete answer/file set when `allowResubmission` is enabled; a
+changed submission clears any existing teacher grade before multiple-choice assignments are
+auto-graded again. A repeated identical answer set is a no-op, even when resubmission is disabled,
+so it does not change `submittedAt`, lateness, or the grade. Late submissions are accepted;
+`isLate` compares `submittedAt` with the due date captured for that submission. Text answers are
+trimmed plain text.

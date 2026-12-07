@@ -92,6 +92,14 @@ export class TeacherSubmissionFileDto {
   sizeBytes!: number;
 }
 
+export class TeacherSubmissionFileDownloadDto {
+  @ApiProperty({ format: 'uri' })
+  url!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  expiresAt!: Date;
+}
+
 export class TeacherSubmissionGradedByDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;

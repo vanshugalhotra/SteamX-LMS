@@ -5,6 +5,7 @@ import { CurriculumModule } from '../curriculum/curriculum.module.js';
 import { DeliveriesModule } from '../deliveries/deliveries.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module.js';
+import { StorageModule } from '../storage/storage.module.js';
 import { LearningAccessRepository } from './learning-access.repository.js';
 import { LearningAccessService } from './learning-access.service.js';
 import { LearningController } from './learning.controller.js';
@@ -23,6 +24,7 @@ import { StudentSubmissionsService } from './assignments/student-submissions.ser
     CurriculumModule,
     AssetsModule,
     AssignmentsModule,
+    StorageModule,
   ],
   controllers: [
     LearningController,

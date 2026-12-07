@@ -45,6 +45,9 @@ export function validateSubmissionPayload(
 
   const normalized: NormalizedSubmissionAnswer[] = [];
   for (const item of items) {
+    if (item.type === ASSIGNMENT_ITEM_TYPE.FILE_UPLOAD) {
+      continue;
+    }
     const itemAnswers = answersByItem.get(item.id) ?? [];
     if (itemAnswers.length === 0) {
       problems.push({ itemId: item.id, rule: 'required' });
@@ -87,7 +90,7 @@ export function validateSubmissionPayload(
           answerText: answerText ?? null,
         });
       } else {
-        problems.push({ itemId: item.id, rule: 'fileUploadNotSupported' });
+        problems.push({ itemId: item.id, rule: 'fileUploadAnswerNotAllowed' });
       }
     }
   }
