@@ -80,6 +80,26 @@ and uses the shared grade-scale rounding rule. Unsubmitted and ungraded work is 
 means there is no submission; ASG-4 calls this `NOT_SUBMITTED`. `submitted` and `graded` match the
 student assignment states, and the three states sum to `total`.
 
+## Teacher progress
+
+Teachers with `delivery.read` can read student progress for deliveries where they have an active
+teacher assignment. Platform admins use the same school-scope behavior as other delivery reads.
+These GET routes use the grading-read access rules: delivery visibility is checked, but a current
+subscription is not required for reading progress.
+
+`GET /api/v1/deliveries/:id/progress/students` returns a paginated, student-name-sorted list.
+`status` filters enrollment status and defaults to `ACTIVE`. Each student includes their current
+class/section, counts for released `STUDENT` lessons in `ACTIVE` or `ARCHIVED` status, and counts
+across the delivery's `PUBLISHED` assignments. Grade average is the equal-weight mean of graded
+percentages, rounded by the shared grade scale; no graded work returns a null average and level.
+
+`GET /api/v1/deliveries/:id/progress/students/:studentId` returns the enrolled student's released
+student-facing lessons and all `PUBLISHED` assignments. `isLate` uses the due-date snapshot for a
+submission and predicts lateness for work not yet submitted; `isOverdue` is true only for
+unsubmitted work past its due date. Grade level is derived from the stored grade percentage.
+Responses contain no answers, feedback, or storage data. Missing/foreign students and deliveries
+outside the teacher's active assignment or admin scope return `404`.
+
 Student responses omit answer keys, template and teacher details, storage keys, and file URLs.
 Only assignment detail may include `isCorrect` on the student's own SINGLE_CHOICE answers, and
 only for a graded submission when resubmission is disabled or the assignment deadline has passed.

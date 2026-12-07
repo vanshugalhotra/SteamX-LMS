@@ -330,6 +330,46 @@ subscription expiry and return a paginated, newest-first list.
 - [auto] Each item includes student identity, the student's CURRENT class section as read-only information, enrollment status/timestamps, and enrolling/ending actors; there is no class filter.
 - [auto] When the delivery is missing, foreign, or has no active teacher stint -> expect `404 NOT_FOUND`; student -> `403 FORBIDDEN`; no cookie -> `401 UNAUTHORIZED`.
 
+### `GET /deliveries/:id/progress/students`
+
+Caller: `admin` or `teacher` with `delivery.read`; a teacher must have an active assignment to the
+delivery. The list defaults to ACTIVE enrollments.
+
+- [auto] Return students sorted by name and ID with only their id, name, SteamX ID, current
+  class/section, eligible lesson totals/completions, PUBLISHED assignment counts, average grade
+  percent, and grade level.
+- [auto] Counts match the student's own learning progress for the same delivery; lessons include
+  only released STUDENT lessons with ACTIVE or ARCHIVED status. Zero completions and zero graded
+  submissions produce zero counts and a null average/level.
+- [auto] Assignment counts include only PUBLISHED assignments; the latest resubmission counts once,
+  and unpublished assignments do not contribute. Removed enrollments are omitted by default and
+  appear only with `status=REMOVED`.
+- [auto] Filter enrollment status before pagination; names are stable-sorted, totals match the
+  filter, and limits above 100 or invalid status/page values return `400 VALIDATION_ERROR`.
+- [auto] List queries use one enrollment-page query and a fixed pair of grouped lesson and
+  assignment aggregate queries; query count does not grow with page size.
+- [auto] Another delivery, school, or removed/inactive teacher assignment -> expect `404 NOT_FOUND`;
+  student -> `403 FORBIDDEN`; admin reads follow platform school scope. Reads remain available after
+  subscription expiry, like grading GET reads.
+- [auto] Response has `Cache-Control: private, no-store` and no password, guardian, feedback,
+  answer, storage key, email, or unrelated user fields.
+
+### `GET /deliveries/:id/progress/students/:studentId`
+
+Caller and delivery scope are the same as the progress list.
+
+- [auto] Return only released student-facing lessons with completion timestamps and all PUBLISHED
+  assignments with status, lateness/overdue state, submission timestamp, grade percent, and level.
+- [auto] Late submissions use the due-date snapshot captured at submission. `isOverdue` is true
+  only for a not-submitted assignment whose due date has passed. Unsubmitted or ungraded work has
+  null grade percent and level.
+- [auto] Unreleased, TEACHER_ONLY, DRAFT, or otherwise ineligible lessons and DRAFT/UNPUBLISHED
+  assignments are absent. No answers, feedback, answer keys, password data, guardian data, or
+  storage keys appear.
+- [auto] A student not enrolled in the delivery, a foreign student, or a delivery outside teacher
+  assignment/school scope -> expect `404 NOT_FOUND`; student caller -> `403 FORBIDDEN`; malformed
+  UUID -> `400 BAD_REQUEST`; no cookie -> `401 UNAUTHORIZED`.
+
 ### `DELETE /deliveries/:id/enrollments/:studentId`
 
 Caller: `admin` or an assigned `teacher` with `enrollment.manage`; ends an active enrollment without
