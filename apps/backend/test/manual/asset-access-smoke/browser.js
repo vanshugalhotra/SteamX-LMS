@@ -209,10 +209,7 @@ submissionForm.addEventListener('submit', async (event) => {
         files: [{ itemId, files: [{ pendingKey: init.body.pendingKey, filename }] }],
       }),
     });
-    expect(
-      submitted.response.status === 200,
-      `Submit returned HTTP ${submitted.response.status}.`,
-    );
+    expect(submitted.response.status === 200, `Submit returned HTTP ${submitted.response.status}.`);
     const file = submitted.body.files?.[0];
     expect(file?.id, 'Submission response did not contain the uploaded file.');
 

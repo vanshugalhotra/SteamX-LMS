@@ -360,10 +360,7 @@ describe('Documented API workflows', () => {
             options.body = { studentIds: [randomUUID()] };
           }
         }
-        if (
-          route.method === 'POST' &&
-          route.path.endsWith('/items/:itemId/submission-files')
-        ) {
+        if (route.method === 'POST' && route.path.endsWith('/items/:itemId/submission-files')) {
           options.body = {
             filename: 'permission-matrix.pdf',
             mimeType: 'application/pdf',
