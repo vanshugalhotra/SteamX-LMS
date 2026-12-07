@@ -19,6 +19,7 @@ vi.mock('../../users/queries', () => ({
   useCreateTeacher: () => ({ mutateAsync: createMock, isPending: false }),
   useUpdateUser: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateUserStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRenameSteamxId: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('../../schools/queries', () => ({
   useSchoolNames: () => new Map([['school-1', 'Greenfield']]),
@@ -199,6 +200,9 @@ describe('Teachers pages', () => {
     if (mode === 'edit') {
       expect(link).toHaveAttribute('aria-current', 'true');
       expect(screen.getByDisplayValue('Science')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Rename SteamX ID' }));
+      expect(screen.getByRole('dialog', { name: 'Rename SteamX ID' })).toBeVisible();
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     } else {
       expect(screen.getByLabelText(/Password/)).toBeInTheDocument();
     }
