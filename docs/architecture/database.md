@@ -4,9 +4,8 @@ This page summarizes the PostgreSQL model and constraints; check the Prisma sche
 before changing stored data or adding a workflow.
 
 The Prisma schema defines the tables and migrations enforce PostgreSQL rules. Subscriptions,
-deliveries, teacher assignments, enrollments, and lesson releases have API implementations. Use
-this page to check persistence constraints before changing a workflow. Assignment and submission
-tables are present in the schema, but their feature APIs are not implemented.
+deliveries, teacher assignments, enrollments, lesson releases, assignments, and submissions have API
+implementations. Use this page to check persistence constraints before changing a workflow.
 
 ## Tables
 
@@ -96,13 +95,13 @@ For route-level behavior, see the [API testing guide](../testing/api-testing.md)
   - Archiving a parent archives active descendants only (not drafts) and does not change existing deliveries.
   - Draft content is never student-visible. Released active/archived content stays available until subscription expiry.
 - **Asset files:** IDs are UUIDv7. Storage keys must start with `assets/<asset_id>/<asset_file_id>/`. Only one READY file per asset. READY/FAILED rows reject updates. VIDEO READY files require a playback key. The database permits `UPLOADED → READY` for IMAGE/PDF and requires `PROCESSING` for VIDEO/PPTX; the current completion service routes supported types through `PROCESSING`. PPTX remains in the enum but uploads are rejected.
-- **Cleanup queue:** Deleting an asset file queues its prefix; deleting a submission file queues its object key. The current worker handles prefixes only. Pending jobs have partial indexes.
+- **Cleanup queue:** Deleting an asset file queues its prefix; deleting a submission file queues its exact object key. The worker handles both job types. Pending jobs have partial indexes.
 
 ### Assignments & submissions
 
 - **Enforced by the database**
-  - Structural CHECKs, partial unique indexes, assignment/submission identity immutability, assignment rubric/anchor freeze after a submission, item/option freeze (except purge), submission insert eligibility and timestamps, computed answer correctness, answer/file update rejection, and submission-file size/key checks.
-- **Enforced by the service (see ASG-2 to ASG-5)**
+  - Structural CHECKs, partial unique indexes, assignment/submission identity immutability, assignment rubric/anchor freeze after a submission, item/option freeze (until a retention purge exists), submission insert eligibility and timestamps, computed answer correctness, answer/file update rejection, and submission-file size/key checks.
+- **Enforced by the service (see [Assignments](../assignments.md))**
   - Publish checklist: active delivery, course access, at least one item, valid MCQ options (at least two and exactly one correct), all-MCQ or none, no rubric on MCQ, anchor lesson not `TEACHER_ONLY`, template and delivery in the same course, and creator/grader authorization.
   - Lifecycle: DRAFT is never published; PUBLISHED is visible to students; UNPUBLISHED was published and is hidden again. No PUBLISHED→DRAFT transition. Content edits (items, options, rubric, anchor) are allowed only when not PUBLISHED and no submission exists; while PUBLISHED, only title, description, due date, and resubmission setting may change.
 
