@@ -25,6 +25,7 @@ import {
 } from './storage.service.js';
 
 export const S3_CLIENT = Symbol('S3_CLIENT');
+const S3_REQUEST_TIMEOUT_MS = 15_000;
 
 export interface S3StorageClientOptions {
   region: string;
@@ -202,6 +203,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     try {
       const result = await this.client.send(
         new HeadObjectCommand({ Bucket: this.bucketForKey(key), Key: key }),
+        { abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS) },
       );
       const sizeBytes = result.ContentLength ?? 0;
       if (result.ContentLength === undefined) {
@@ -236,6 +238,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
           Key: key,
           Range: `bytes=0-${length - 1}`,
         }),
+        { abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS) },
       );
       const bytes = result.Body
         ? Buffer.from(await result.Body.transformToByteArray())
@@ -269,6 +272,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
           Prefix: prefix,
           ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
         }),
+        { abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS) },
       );
       const keys = (page.Contents ?? [])
         .map((object) => object.Key)
@@ -286,6 +290,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
             Bucket: this.bucketForKey(prefix),
             Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
           }),
+          { abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS) },
         );
         if (result.Errors && result.Errors.length > 0) {
           throw new Error(`S3 reported ${result.Errors.length} object deletion error(s)`);
@@ -306,7 +311,9 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
 
   async deleteObject(key: string): Promise<void> {
     assertValidKey(key);
-    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucketForKey(key), Key: key }));
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucketForKey(key), Key: key }), {
+      abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS),
+    });
   }
 
   async copyObject(sourceKey: string, destinationKey: string): Promise<void> {
@@ -325,6 +332,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
         TaggingDirective: 'REPLACE',
         Tagging: 'submission-state=final',
       }),
+      { abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS) },
     );
   }
 

@@ -1551,6 +1551,17 @@ describe('Student assignment reads (e2e)', () => {
       rule: 'uploadedFileTypeOrSizeInvalid',
     });
 
+    const mismatchedMagicKey = pendingKey();
+    storage.simulateUpload(mismatchedMagicKey, {
+      bytes: Buffer.from('<html><script>alert(1)</script></html>'),
+      contentType: 'application/pdf',
+    });
+    const mismatchedMagic = await submitFiles([mismatchedMagicKey]).expect(422);
+    expect(mismatchedMagic.body.details).toContainEqual({
+      itemId,
+      rule: 'uploadedFileTypeOrSizeInvalid',
+    });
+
     storage.simulateUpload(initialized.body.pendingKey, {
       bytes: Buffer.from('%PDF-1.4 test'),
       sizeBytes: initBody.sizeBytes,
@@ -1658,6 +1669,51 @@ describe('Student assignment reads (e2e)', () => {
     await expect(
       prisma.storageCleanupQueue.findFirst({ where: { objectKey: failedCopy } }),
     ).resolves.toMatchObject({ isPrefix: false, doneAt: null });
+  });
+
+  it('rejects upload initialization after a submission when resubmission is disabled', async () => {
+    const assignmentId = await createPublishedAssignment({
+      title: 'No resubmission upload init',
+      dueAt: futureDueDate,
+      blueprint: {
+        allowResubmission: false,
+        items: [
+          {
+            type: 'FILE_UPLOAD',
+            prompt: 'Upload a PDF.',
+            config: { maxFiles: 1, maxSizeMb: 1, allowedTypes: ['PDF'] },
+          },
+        ],
+        rubric: null,
+      },
+    });
+    const [item] = await getAssignmentItems(assignmentId);
+    const firstUpload = await initSubmissionUpload(assignmentId, item!.id, {
+      filename: 'first.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: 32,
+    }).expect(201);
+    storage.simulateUpload(firstUpload.body.pendingKey, {
+      bytes: Buffer.from('%PDF-1.4 first'),
+      sizeBytes: 32,
+      contentType: 'application/pdf',
+    });
+    await submitAssignment(assignmentId, [], studentCookie, deliveryId, [
+      {
+        itemId: item!.id,
+        files: [{ pendingKey: firstUpload.body.pendingKey, filename: 'first.pdf' }],
+      },
+    ]).expect(200);
+
+    expectError(
+      await initSubmissionUpload(assignmentId, item!.id, {
+        filename: 'second.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 32,
+      }),
+      409,
+      'SUBMISSION_ALREADY_EXISTS',
+    );
   });
 
   it('serializes concurrent first submits and replacements without mixing answers', async () => {

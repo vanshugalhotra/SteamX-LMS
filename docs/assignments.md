@@ -70,9 +70,10 @@ supported; presentation uploads are not enabled. The server checks the item rule
 25 MiB maximum. Upload URLs are short-lived and pending uploads expire.
 
 When the student submits, the server checks that each pending key belongs to that student, assignment,
-and school, then verifies the stored file type and size. It copies accepted objects to final private
-storage and saves submission, answer, and file records together. Failed writes queue copied objects
-for cleanup. Resubmission replaces the old files and queues their exact storage keys.
+and school, then verifies the stored file type, size, and supported file signature (PDF or image magic
+bytes). It copies accepted objects to final private storage and saves submission, answer, and file
+records together. Failed writes queue copied objects for cleanup. Resubmission replaces the old files
+and queues their exact storage keys.
 
 Students and assigned teachers download files through separate authorized routes. The routes return
 short-lived URLs; submission metadata does not expose storage keys or permanent URLs.
