@@ -52,6 +52,7 @@ describe('Teacher delivery progress (e2e)', () => {
   let deliveryId: string;
   let courseId: string;
   let moduleId: string;
+  let unreleasedLessonId: string;
   let subscriptionId: string;
   let foreignCourseId: string;
   let foreignSubscriptionId: string;
@@ -137,6 +138,18 @@ describe('Teacher delivery progress (e2e)', () => {
       select: { id: true },
     });
     lessonIds.push(...lessons.map(({ id }) => id));
+    const unreleasedLesson = await prisma.lesson.create({
+      data: {
+        courseId,
+        moduleId,
+        title: `Unreleased lesson ${randomUUID()}`,
+        position: 3,
+        status: ContentStatus.ACTIVE,
+        audience: LessonAudience.STUDENT,
+      },
+      select: { id: true },
+    });
+    unreleasedLessonId = unreleasedLesson.id;
     await prisma.deliveryLessonRelease.createMany({
       data: lessonIds.map((lessonId) => ({
         deliveryId,
@@ -264,6 +277,22 @@ describe('Teacher delivery progress (e2e)', () => {
       '2099-12-31T23:59:59.000Z',
     );
     await createPublishedAssignment('Overdue assignment', '2020-01-01T00:00:00.000Z');
+    const hiddenDraft = await request(app.getHttpServer())
+      .post(`/api/v1/deliveries/${deliveryId}/assignments`)
+      .set('Origin', origin)
+      .set('Cookie', teacherCookie)
+      .send({
+        title: 'Unreleased lesson assignment',
+        dueAt: '2099-12-31T23:59:59.000Z',
+        lessonId: unreleasedLessonId,
+        blueprint: textBlueprint,
+      })
+      .expect(201);
+    assignmentIds.push(hiddenDraft.body.id);
+    await prisma.assignment.update({
+      where: { id: hiddenDraft.body.id },
+      data: { status: 'PUBLISHED', publishedAt: new Date() },
+    });
     const unpublished = await request(app.getHttpServer())
       .post(`/api/v1/deliveries/${deliveryId}/assignments`)
       .set('Origin', origin)
@@ -454,6 +483,11 @@ describe('Teacher delivery progress (e2e)', () => {
     expect(
       response.body.assignments.some(
         (assignment: { title: string }) => assignment.title === 'Unpublished assignment',
+      ),
+    ).toBe(false);
+    expect(
+      response.body.assignments.some(
+        (assignment: { title: string }) => assignment.title === 'Unreleased lesson assignment',
       ),
     ).toBe(false);
     expect(JSON.stringify(response.body)).not.toMatch(

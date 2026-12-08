@@ -1,12 +1,10 @@
 /** Reads delivery-scoped progress using page-level and grouped aggregate queries. */
 import { Injectable } from '@nestjs/common';
+import { EnrollmentStatus, Prisma, SubmissionStatus } from '../generated/prisma/client.js';
 import {
-  AssignmentStatus,
-  EnrollmentStatus,
-  Prisma,
-  SubmissionStatus,
-} from '../generated/prisma/client.js';
-import { releasedStudentLessonFilter } from '../learning/learning-visibility.js';
+  releasedStudentLessonFilter,
+  studentAssignmentVisibilityWhere,
+} from '../learning/learning-visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export type ProgressStudentRecord = {
@@ -187,6 +185,7 @@ export class ProgressRepository {
     const selectedStudents = Prisma.join(
       studentIds.map((studentId) => Prisma.sql`(${studentId}::uuid)`),
     );
+    const visibility = studentAssignmentVisibilityWhere(deliveryId);
     return this.prisma.$queryRaw<ProgressAssignmentCountRecord[]>(Prisma.sql`
       WITH selected_students(student_id) AS (VALUES ${selectedStudents})
       SELECT
@@ -201,8 +200,7 @@ export class ProgressRepository {
         ) AS "gradePercents"
       FROM selected_students students
       LEFT JOIN assignments a
-        ON a.delivery_id = ${deliveryId}::uuid
-       AND a.status = ${AssignmentStatus.PUBLISHED}::assignment_status
+        ON ${visibility}
       LEFT JOIN submissions s
         ON s.assignment_id = a.id
        AND s.student_id = students.student_id
@@ -279,6 +277,7 @@ export class ProgressRepository {
     deliveryId: string,
     studentId: string,
   ): Promise<ProgressAssignmentRecord[]> {
+    const visibility = studentAssignmentVisibilityWhere(deliveryId);
     return this.prisma.$queryRaw<ProgressAssignmentRecord[]>(Prisma.sql`
       SELECT
         a.id::text AS id,
@@ -292,8 +291,7 @@ export class ProgressRepository {
       LEFT JOIN submissions s
         ON s.assignment_id = a.id
        AND s.student_id = ${studentId}::uuid
-      WHERE a.delivery_id = ${deliveryId}::uuid
-        AND a.status = ${AssignmentStatus.PUBLISHED}::assignment_status
+      WHERE ${visibility}
       ORDER BY a.title ASC, a.id ASC
     `);
   }
