@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { Alert } from '@/components/ui/alert';
@@ -14,12 +14,15 @@ import {
 } from '../model/schemas';
 import type { ClassSection } from '../model/types';
 import { useCreateClassSection, useUpdateClassSection } from '../queries';
+import { ClassSectionFormGrid } from './ClassSectionFormLayout';
+import { ClassSectionLivePreview } from './ClassSectionLivePreview';
 
 interface ClassSectionFormProps {
   section?: ClassSection;
   schoolName?: string;
   onDone: () => void;
   onCancel: () => void;
+  actions?: ReactNode;
 }
 
 export function ClassSectionForm({
@@ -27,10 +30,14 @@ export function ClassSectionForm({
   schoolName = '',
   onDone,
   onCancel,
+  actions,
 }: ClassSectionFormProps) {
   const create = useCreateClassSection();
   const update = useUpdateClassSection();
   const [formError, setFormError] = useState<string | null>(null);
+  const [selectedSchool, setSelectedSchool] = useState<{ value: string; label: string } | null>(
+    null,
+  );
 
   const {
     register,
@@ -48,6 +55,17 @@ export function ClassSectionForm({
     },
   });
   const busy = isSubmitting || create.isPending || update.isPending;
+  const values = useWatch({ control });
+  const requiredValues = section
+    ? [values.className ?? '', values.sectionName ?? '']
+    : [values.schoolId ?? '', values.className ?? ''];
+  const filledRequired = requiredValues.filter((value) => value.trim().length > 0).length;
+  const previewSchoolName =
+    selectedSchool && selectedSchool.value === values.schoolId
+      ? selectedSchool.label
+      : section && values.schoolId === section.schoolId
+        ? schoolName
+        : '';
 
   const onSubmit = handleSubmit(async (values) => {
     if (busy) return;
@@ -77,28 +95,46 @@ export function ClassSectionForm({
   });
 
   return (
-    <form
-      noValidate
-      onSubmit={(e) => {
-        void onSubmit(e);
-      }}
+    <ClassSectionFormGrid
+      currentId={section?.id}
+      preview={
+        <ClassSectionLivePreview
+          className={values.className ?? ''}
+          sectionName={values.sectionName ?? ''}
+          schoolName={previewSchoolName}
+          isEdit={Boolean(section)}
+          filledRequired={filledRequired}
+          requiredFieldCount={requiredValues.length}
+        />
+      }
     >
-      {formError && <Alert className="mb-5">{formError}</Alert>}
-      <FormRenderer
-        fields={getClassSectionFields(Boolean(section))}
-        register={register}
-        control={control}
-        errors={errors}
-        disabled={busy}
-      />
-      <div className="flex justify-end gap-3 border-t border-gray-200 pt-5">
-        <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Saving…' : section ? 'Save changes' : 'Add class section'}
-        </Button>
-      </div>
-    </form>
+      <form
+        noValidate
+        onSubmit={(e) => {
+          void onSubmit(e);
+        }}
+      >
+        {formError && <Alert className="mb-5">{formError}</Alert>}
+        <FormRenderer
+          fields={getClassSectionFields(Boolean(section))}
+          register={register}
+          control={control}
+          errors={errors}
+          disabled={busy}
+          onAsyncSelectOption={(fieldName, option) => {
+            if (fieldName === 'schoolId') setSelectedSchool(option);
+          }}
+        />
+        <div className="flex justify-end gap-3 border-t border-gray-200 pt-5">
+          <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy}>
+            {busy ? 'Saving…' : section ? 'Save changes' : 'Add class section'}
+          </Button>
+        </div>
+      </form>
+      {actions}
+    </ClassSectionFormGrid>
   );
 }

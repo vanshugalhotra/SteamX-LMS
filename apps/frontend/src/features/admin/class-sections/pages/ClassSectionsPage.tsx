@@ -43,21 +43,34 @@ export function ClassSectionsPage() {
           placeholder="Search by class or section"
           label="Search class sections"
           maxLength={CLASS_SECTIONS_SEARCH_MAX_LENGTH}
+          className="h-11.5 max-w-none border border-transparent bg-brand-chip px-4 py-0 transition-colors focus-within:border-coral-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-coral-100"
+          iconPosition="start"
         />
       </HeaderSlot>
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Class sections</h1>
-          <p className="mt-1 text-xs text-gray-600">
-            Classes and sections students are assigned to.
-          </p>
+      <section className="relative flex min-h-52 flex-col justify-between overflow-hidden rounded-3xl bg-teal-500 p-6 text-brand-navy sm:p-8">
+        <div
+          aria-hidden="true"
+          className="absolute -right-10 -top-12 size-48 rounded-full bg-coral-500 sm:size-56"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute right-24 top-14 hidden size-24 rounded-full bg-yellow-500 sm:block"
+        />
+        <div className="relative max-w-2xl">
+          <h1 className="text-2xl font-semibold sm:text-3xl">Class sections</h1>
+          <p className="mt-1 text-sm">Classes and sections students are assigned to.</p>
         </div>
-        <ButtonLink to={PATHS.admin.classSectionNew}>
-          <Plus className="size-4" aria-hidden="true" />
-          Add class section
-        </ButtonLink>
-      </div>
+        <div className="relative mt-5 flex flex-wrap items-end gap-4">
+          <ButtonLink
+            to={PATHS.admin.classSectionNew}
+            className="rounded-full bg-brand-navy text-white hover:bg-brand-navy/90"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Add class section
+          </ButtonLink>
+        </div>
+      </section>
 
       <div className="w-full sm:max-w-64">
         <AsyncSelect
@@ -76,7 +89,9 @@ export function ClassSectionsPage() {
           getRowId={(c) => c.id}
           isPending={isPending}
           isError={isError}
-          onRetry={() => void refetch()}
+          onRetry={() => {
+            void refetch();
+          }}
           emptyMessage="No class sections match your filters."
           errorMessage="We couldn't load the class sections. Please try again."
           loadingLabel="Loading class sections"

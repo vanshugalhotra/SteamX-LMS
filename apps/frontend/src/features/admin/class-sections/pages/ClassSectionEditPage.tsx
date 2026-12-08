@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -10,6 +9,7 @@ import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors'
 import { PATHS } from '@/lib/paths';
 import { useSchoolNames } from '../../schools/queries';
 import { ClassSectionForm } from '../components/ClassSectionForm';
+import { ClassSectionFormGrid, ClassSectionFormLayout } from '../components/ClassSectionFormLayout';
 import { classSectionLabel } from '../model/types';
 import { useClassSection, useDeleteClassSection } from '../queries';
 
@@ -47,7 +47,7 @@ export function ClassSectionEditPage() {
   if (isPending) {
     content = (
       <div
-        className="h-48 animate-pulse rounded-xl bg-gray-100"
+        className="h-48 rounded-xl bg-gray-100 motion-safe:animate-pulse"
         role="status"
         aria-label="Loading class section"
       />
@@ -58,7 +58,12 @@ export function ClassSectionEditPage() {
       <div className="space-y-3">
         <Alert>{notFound ? 'Class section not found.' : getErrorMessage(error)}</Alert>
         {!notFound && (
-          <Button variant="secondary" onClick={() => void refetch()}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void refetch();
+            }}
+          >
             Retry
           </Button>
         )}
@@ -66,54 +71,58 @@ export function ClassSectionEditPage() {
     );
   } else {
     content = (
-      <>
-        <ClassSectionForm
-          key={`${section.id}-${schoolName}`}
-          section={section}
-          schoolName={schoolName}
-          onDone={backToList}
-          onCancel={backToList}
-        />
-        <div className="mt-6 flex items-center justify-between gap-3 rounded-xl bg-gray-50 p-4">
-          <p className="text-xs text-gray-600">
-            Deleting is only possible when no student is assigned to this class section.
-          </p>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => {
-              setConfirming(true);
-            }}
-          >
-            Delete
-          </Button>
-        </div>
-        <ConfirmDialog
-          open={confirming}
-          title="Delete class section?"
-          description={`"${classSectionLabel(section)}" will be removed permanently.`}
-          confirmLabel="Delete"
-          pending={remove.isPending}
-          pendingLabel="Deleting…"
-          onConfirm={onDelete}
-          onCancel={() => {
-            setConfirming(false);
-          }}
-        />
-      </>
+      <ClassSectionForm
+        key={`${section.id}-${schoolName}`}
+        section={section}
+        schoolName={schoolName}
+        onDone={backToList}
+        onCancel={backToList}
+        actions={
+          <>
+            <div className="mt-6 flex items-center justify-between gap-3 rounded-xl bg-gray-50 p-4">
+              <p className="text-xs text-gray-600">
+                Deleting is only possible when no student is assigned to this class section.
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setConfirming(true);
+                }}
+              >
+                Delete
+              </Button>
+            </div>
+            <ConfirmDialog
+              open={confirming}
+              title="Delete class section?"
+              description={`"${classSectionLabel(section)}" will be removed permanently.`}
+              confirmLabel="Delete"
+              pending={remove.isPending}
+              pendingLabel="Deleting…"
+              onConfirm={onDelete}
+              onCancel={() => {
+                setConfirming(false);
+              }}
+            />
+          </>
+        }
+      />
     );
   }
 
+  if (isPending || error) {
+    content = <ClassSectionFormGrid currentId={section?.id}>{content}</ClassSectionFormGrid>;
+  }
+
   return (
-    <FormPageLayout
+    <ClassSectionFormLayout
       title="Edit class section"
       subtitle="Update the class and section name."
-      backTo={PATHS.admin.classSections}
-      backLabel="Class sections"
       tag={section ? classSectionLabel(section) : undefined}
       tagVariant="warning"
     >
       {content}
-    </FormPageLayout>
+    </ClassSectionFormLayout>
   );
 }

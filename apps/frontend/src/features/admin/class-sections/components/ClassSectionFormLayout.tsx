@@ -1,0 +1,45 @@
+import type { ReactNode } from 'react';
+import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { PATHS } from '@/lib/paths';
+import { ClassSectionDirectory } from './ClassSectionDirectory';
+
+export function ClassSectionFormLayout(props: {
+  title: string;
+  subtitle: string;
+  tag?: string;
+  tagVariant?: 'success' | 'warning';
+  children: ReactNode;
+}) {
+  return (
+    <FormPageLayout
+      {...props}
+      compactHeader
+      className="max-w-7xl space-y-3"
+      contentClassName="border-0 bg-transparent p-0"
+      backTo={PATHS.admin.classSections}
+      backLabel="Class sections"
+    />
+  );
+}
+
+export function ClassSectionFormGrid({
+  children,
+  preview,
+  currentId,
+}: {
+  children: ReactNode;
+  preview?: ReactNode;
+  currentId?: string;
+}) {
+  return (
+    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
+      <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6">
+        {children}
+      </div>
+      <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
+        {preview}
+        <ClassSectionDirectory currentId={currentId} />
+      </div>
+    </div>
+  );
+}

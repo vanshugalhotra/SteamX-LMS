@@ -151,6 +151,20 @@ Open **Teachers** in the sidebar (`/steamx/admin/teachers`). The list uses serve
 - **Add teacher** and **Edit** open route-based forms with a live profile preview and required-field progress beside the form. The searchable teacher directory sits below the preview on wider screens and follows the form on smaller screens.
 - The directory filters and paginates through the API; selecting a teacher opens that teacher's edit page.
 
+### Trying the students pages
+
+Open **Students** in the sidebar (`/steamx/admin/students`). The table uses server-side search, status and school filters, and pagination. The users list does not include class-section details, so the table does not show a class column.
+
+- **Add student** and **Edit** open route-based forms with a live profile preview and required-field progress beside the form. The searchable student directory sits below the preview on wider screens and follows the form on smaller screens.
+- The directory filters and paginates through the API; selecting a student opens that student's edit page. Passwords are never displayed in the preview.
+
+### Trying the class sections pages
+
+Open **Class sections** in the sidebar (`/steamx/admin/class-sections`). The table supports server-side search, school filtering, and pagination.
+
+- **Add class section** and **Edit** show a live preview and required-field progress, with a searchable, school-filtered directory alongside the form on wider screens and below it on smaller screens. The section defaults to "All" when omitted on creation.
+- A class section can only be deleted if no students are assigned. Class sections do not have a status or student count in the list API.
+
 ## Project structure
 
 ```

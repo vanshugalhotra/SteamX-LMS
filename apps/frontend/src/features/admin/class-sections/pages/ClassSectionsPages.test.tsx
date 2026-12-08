@@ -1,0 +1,234 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
+import { PATHS } from '@/lib/paths';
+import type { ClassSectionListParams } from '../queries';
+
+const { listMock, detailMock, refetchMock, createMock, updateMock, deleteMock } = vi.hoisted(
+  () => ({
+    listMock: vi.fn(),
+    detailMock: vi.fn(),
+    refetchMock: vi.fn(),
+    createMock: vi.fn(),
+    updateMock: vi.fn(),
+    deleteMock: vi.fn(),
+  }),
+);
+
+vi.mock('../queries', () => ({
+  useClassSections: listMock,
+  useClassSection: detailMock,
+  useCreateClassSection: () => ({ mutateAsync: createMock, isPending: false }),
+  useUpdateClassSection: () => ({ mutateAsync: updateMock, isPending: false }),
+  useDeleteClassSection: () => ({ mutate: deleteMock, isPending: false }),
+}));
+vi.mock('../../schools/queries', () => ({
+  useSchoolNames: () => new Map([['school-1', 'Greenfield']]),
+  useSchoolSearch: () => ({
+    options: [{ value: 'school-1', label: 'Greenfield' }],
+    isPending: false,
+    isError: false,
+  }),
+  useAnySchoolSearch: () => ({
+    options: [{ value: 'school-1', label: 'Greenfield' }],
+    isPending: false,
+    isError: false,
+  }),
+}));
+vi.mock('@/features/admin/components/HeaderSlot', () => ({
+  HeaderSlot: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
+import { ClassSectionCreatePage } from './ClassSectionCreatePage';
+import { ClassSectionEditPage } from './ClassSectionEditPage';
+import { ClassSectionsPage } from './ClassSectionsPage';
+
+const section = {
+  id: 'section-1',
+  schoolId: 'school-1',
+  className: 'Grade 8',
+  sectionName: 'A',
+  createdAt: '2026-01-01',
+  updatedAt: '2026-01-01',
+};
+
+function renderPage(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path={PATHS.admin.classSections} element={<ClassSectionsPage />} />
+        <Route path={PATHS.admin.classSectionNew} element={<ClassSectionCreatePage />} />
+        <Route path={PATHS.admin.classSectionEdit(':id')} element={<ClassSectionEditPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  listMock.mockImplementation((params: ClassSectionListParams) => ({
+    data: { items: [section], page: params.page, limit: params.limit, total: 15 },
+    isPending: false,
+    isError: false,
+    refetch: refetchMock,
+  }));
+  detailMock.mockReturnValue({
+    data: section,
+    isPending: false,
+    error: null,
+    refetch: refetchMock,
+  });
+});
+
+describe('Class section pages', () => {
+  it('keeps the list and its server-backed controls', async () => {
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.classSections);
+    expect(screen.getByRole('heading', { name: 'Class sections' }).closest('section')).toHaveClass(
+      'min-h-52',
+    );
+    expect(screen.getByRole('link', { name: 'Add class section' })).toHaveAttribute(
+      'href',
+      PATHS.admin.classSectionNew,
+    );
+    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+      'href',
+      PATHS.admin.classSectionEdit(section.id),
+    );
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    await user.click(screen.getByRole('combobox', { name: 'Filter by school' }));
+    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search class sections' }), 'Grade');
+    await waitFor(() => {
+      expect(listMock).toHaveBeenLastCalledWith({
+        page: 1,
+        limit: 10,
+        q: 'Grade',
+        schoolId: 'school-1',
+      });
+    });
+  });
+
+  it('previews create fields and submits the existing default-section payload', async () => {
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.classSectionNew);
+    const preview = screen.getByRole('complementary', { name: 'Live preview' });
+    const progress = within(preview).getByRole('progressbar', {
+      name: 'Required fields completed',
+    });
+    expect(progress).toHaveAttribute('aria-valuenow', '0');
+    expect(progress).toHaveAttribute('aria-valuemax', '2');
+    await user.type(screen.getByRole('textbox', { name: /Class \*/ }), 'Grade 8');
+    await user.click(screen.getByRole('combobox', { name: /^School/ }));
+    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
+    expect(within(preview).getByText('Grade 8 - All')).toBeInTheDocument();
+    expect(within(preview).getByText('Greenfield')).toBeInTheDocument();
+    expect(progress).toHaveAttribute('aria-valuenow', '2');
+    await user.click(screen.getByRole('button', { name: 'Add class section' }));
+    await waitFor(() => {
+      expect(createMock).toHaveBeenCalledWith({ schoolId: 'school-1', className: 'Grade 8' });
+    });
+  });
+
+  it('retains the list error and retry state', async () => {
+    listMock.mockReturnValue({ isPending: false, isError: true, refetch: refetchMock });
+    renderPage(PATHS.admin.classSections);
+    expect(
+      screen.getByText("We couldn't load the class sections. Please try again."),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetchMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['create', PATHS.admin.classSectionNew],
+    ['edit', PATHS.admin.classSectionEdit(section.id)],
+  ])('renders one responsive directory on %s and filters it by school', async (mode, path) => {
+    const user = userEvent.setup();
+    renderPage(path);
+    const directory = screen.getByRole('region', { name: 'Class Section Directory' });
+    expect(screen.getAllByRole('region', { name: 'Class Section Directory' })).toHaveLength(1);
+    expect(directory.parentElement).toHaveClass('xl:sticky', 'xl:overflow-y-auto');
+    expect(directory.parentElement?.parentElement).toHaveClass(
+      'xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]',
+    );
+    const link = within(directory).getByRole('link', { name: /Grade 8 - A/ });
+    expect(link).toHaveAttribute('href', PATHS.admin.classSectionEdit(section.id));
+    if (mode === 'edit') {
+      expect(link).toHaveAttribute('aria-current', 'true');
+      const preview = screen.getByRole('complementary', { name: 'Live preview' });
+      expect(within(preview).getByText('Grade 8 - A')).toBeInTheDocument();
+      expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
+      await user.clear(screen.getByRole('textbox', { name: /Section \*/ }));
+      expect(within(preview).getByText('Grade 8 - Section')).toBeInTheDocument();
+      expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      expect(screen.getByRole('dialog', { name: 'Delete class section?' })).toBeVisible();
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+      expect(deleteMock).not.toHaveBeenCalled();
+    }
+    await user.click(
+      within(directory).getByRole('combobox', { name: 'Filter directory by school' }),
+    );
+    await user.click(within(directory).getByRole('option', { name: 'Greenfield' }));
+    expect(listMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ schoolId: 'school-1', page: 1 }),
+    );
+  });
+
+  it('saves edited values and keeps deletion behind confirmation', async () => {
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.classSectionEdit(section.id));
+    await user.clear(screen.getByRole('textbox', { name: /Section \*/ }));
+    await user.type(screen.getByRole('textbox', { name: /Section \*/ }), 'B');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(updateMock).toHaveBeenCalledWith({
+        id: section.id,
+        body: { className: 'Grade 8', sectionName: 'B' },
+      });
+    });
+  });
+
+  it('requires confirmation before deleting', async () => {
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.classSectionEdit(section.id));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete class section?' });
+    expect(dialog).toHaveAccessibleDescription('"Grade 8 - A" will be removed permanently.');
+    expect(deleteMock).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(deleteMock).toHaveBeenCalledOnce();
+    expect(deleteMock.mock.calls[0]?.[0]).toBe(section.id);
+  });
+
+  it.each(['loading', 'not found', 'error'])(
+    'shows %s inside the grid with the directory',
+    async (state) => {
+      detailMock.mockReturnValue({
+        isPending: state === 'loading',
+        error:
+          state === 'loading' ? null : new ApiError(state === 'not found' ? 404 : 500, 'Error'),
+        refetch: refetchMock,
+      });
+      renderPage(PATHS.admin.classSectionEdit('missing'));
+      expect(
+        screen.getByRole('region', { name: 'Class Section Directory' }).parentElement,
+      ).toHaveClass('xl:sticky');
+      if (state === 'loading')
+        expect(screen.getByLabelText('Loading class section')).toHaveClass(
+          'motion-safe:animate-pulse',
+        );
+      if (state === 'not found')
+        expect(screen.getByText('Class section not found.')).toBeInTheDocument();
+      if (state === 'error') {
+        await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(refetchMock).toHaveBeenCalledOnce();
+      }
+    },
+  );
+});

@@ -1,5 +1,4 @@
 import { useNavigate, useParams } from 'react-router';
-import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
@@ -11,6 +10,7 @@ import { useSchoolNames } from '../../schools/queries';
 import { useUser } from '../../users/queries';
 import { StudentDirectory } from '../components/StudentDirectory';
 import { StudentForm } from '../components/StudentForm';
+import { StudentFormLayout } from '../components/StudentFormLayout';
 
 export function StudentEditPage() {
   const { id = '' } = useParams();
@@ -36,7 +36,7 @@ export function StudentEditPage() {
   if (loading) {
     content = (
       <div
-        className="h-64 animate-pulse rounded-xl bg-gray-100"
+        className="h-64 rounded-xl bg-gray-100 motion-safe:animate-pulse"
         role="status"
         aria-label="Loading student"
       />
@@ -47,7 +47,12 @@ export function StudentEditPage() {
     content = (
       <div className="space-y-3">
         <Alert>{getErrorMessage(error)}</Alert>
-        <Button variant="secondary" onClick={() => void refetch()}>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            void refetch();
+          }}
+        >
           Retry
         </Button>
       </div>
@@ -66,17 +71,27 @@ export function StudentEditPage() {
     );
   }
 
+  if (loading || notFound || error) {
+    content = (
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
+        <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6">
+          {content}
+        </div>
+        <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
+          <StudentDirectory currentId={user?.id} />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <FormPageLayout
+    <StudentFormLayout
       title="Edit student"
       subtitle="Update the student's details and account status."
-      backTo={PATHS.admin.students}
-      backLabel="Students"
       tag={user?.steamxId}
       tagVariant="warning"
-      below={<StudentDirectory currentId={user?.id} />}
     >
       {content}
-    </FormPageLayout>
+    </StudentFormLayout>
   );
 }

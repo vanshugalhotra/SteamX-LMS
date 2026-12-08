@@ -16,7 +16,6 @@ import {
   STUDENTS_PAGE_SIZE,
   STUDENTS_SEARCH_MAX_LENGTH,
 } from '../config/students.config';
-import { UserStatsCards } from '../../users/components/UserStatsCards';
 
 export function StudentsPage() {
   const {
@@ -47,26 +46,37 @@ export function StudentsPage() {
         <SearchBox
           value={search}
           onChange={setSearch}
-          placeholder="Search by name, SteamX ID or email"
+          placeholder="Search by name or SteamX ID"
           label="Search students"
           maxLength={STUDENTS_SEARCH_MAX_LENGTH}
+          className="h-11.5 max-w-none border border-transparent bg-brand-chip px-4 py-0 transition-colors focus-within:border-coral-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-coral-100"
+          iconPosition="start"
         />
       </HeaderSlot>
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Students</h1>
-          <p className="mt-1 text-xs text-gray-600">
-            Manage student profiles, schools and classes.
-          </p>
+      <section className="relative flex min-h-52 flex-col justify-between overflow-hidden rounded-3xl bg-teal-500 p-6 text-brand-navy sm:p-8">
+        <div
+          aria-hidden="true"
+          className="absolute -right-10 -top-12 size-48 rounded-full bg-coral-500 sm:size-56"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute right-24 top-14 hidden size-24 rounded-full bg-yellow-500 sm:block"
+        />
+        <div className="relative max-w-2xl">
+          <h1 className="text-2xl font-semibold sm:text-3xl">Students</h1>
+          <p className="mt-1 text-sm">Manage student profiles, schools and classes.</p>
         </div>
-        <ButtonLink to={PATHS.admin.studentNew}>
-          <Plus className="size-4" aria-hidden="true" />
-          Add Student
-        </ButtonLink>
-      </div>
-
-      <UserStatsCards role="student" plural="students" />
+        <div className="relative mt-5 flex flex-wrap items-end gap-4">
+          <ButtonLink
+            to={PATHS.admin.studentNew}
+            className="rounded-full bg-brand-navy text-white hover:bg-brand-navy/90"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Add student
+          </ButtonLink>
+        </div>
+      </section>
 
       <div className="flex flex-wrap items-center gap-2">
         <ListToolbar
@@ -94,7 +104,9 @@ export function StudentsPage() {
           getRowId={(student) => student.id}
           isPending={isPending}
           isError={isError}
-          onRetry={() => void refetch()}
+          onRetry={() => {
+            void refetch();
+          }}
           emptyMessage="No students match your filters."
           errorMessage="We couldn't load the students. Please try again."
           loadingLabel="Loading students"
