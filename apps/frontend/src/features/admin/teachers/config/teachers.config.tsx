@@ -61,15 +61,6 @@ export function getTeacherColumns(
       cell: (t) => schoolName(t.schoolId),
     },
     {
-      key: 'assignment',
-      header: 'Primary assignment',
-      width: '1.4fr',
-      mobileLabel: true,
-      // TODO: the users list does not return `primaryAssignment` (only GET /users/:id does).
-      // Show it here once the backend adds it to the list item.
-      cell: () => <span className="text-gray-600">-</span>,
-    },
-    {
       key: 'email',
       header: 'Email',
       width: '1.6fr',

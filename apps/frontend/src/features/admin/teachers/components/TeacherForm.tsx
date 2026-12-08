@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
+import type { AsyncOption } from '@/components/ui/async-select';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
@@ -16,6 +17,8 @@ import {
 import type { User } from '../../users/model/types';
 import { useCreateTeacher, useUpdateUser, useUpdateUserStatus } from '../../users/queries';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
+import { TeacherDirectory } from './TeacherDirectory';
+import { TeacherLivePreview } from './TeacherLivePreview';
 import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
 import { getTeacherFieldGroups } from '../config/teachers.config';
 import { createTeacherSchema, editTeacherSchema, type TeacherFormValues } from '../model/schemas';
@@ -48,6 +51,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
   const update = useUpdateUser();
   const updateStatus = useUpdateUserStatus();
   const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [selectedSchool, setSelectedSchool] = useState<{ id: string; name: string } | null>(null);
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
 
   const {
@@ -63,6 +67,19 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
   });
 
   const busy = isSubmitting || create.isPending || update.isPending || updateStatus.isPending;
+  const values = useWatch({ control, defaultValue: toDefaults(teacher, schoolName) });
+  const requiredValues = teacher
+    ? [values.name ?? '']
+    : [
+        values.name ?? '',
+        values.schoolId ?? '',
+        (values.password ?? '').length >= 8 ? 'valid' : '',
+      ];
+  const filledRequired = requiredValues.filter((value) => value.trim().length > 0).length;
+  const previewSchoolName =
+    selectedSchool?.id === values.schoolId && selectedSchool
+      ? selectedSchool.name
+      : (schoolName ?? '');
 
   const showError = (error: unknown) => {
     if (
@@ -126,94 +143,114 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
   });
 
   return (
-    <form
-      noValidate
-      onSubmit={(e) => {
-        void onSubmit(e);
-      }}
-    >
-      {formErrors.length > 0 && (
-        <Alert className="mb-5">
-          {formErrors.length === 1 ? (
-            formErrors[0]
-          ) : (
-            <ul className="list-disc pl-4">
-              {formErrors.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          )}
-        </Alert>
-      )}
-
-      {getTeacherFieldGroups(Boolean(teacher))
-        .filter((group) => group.fields.length > 0 || (teacher && group.id === 'account'))
-        .map((group) => (
-          <FormSection key={group.id} title={group.title} accent={group.accent}>
-            {group.fields.length > 0 && (
-              <FormRenderer
-                fields={group.fields}
-                register={register}
-                errors={errors}
-                disabled={busy}
-                control={control}
-              />
+    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
+      <form
+        noValidate
+        onSubmit={(e) => {
+          void onSubmit(e);
+        }}
+        className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
+      >
+        {formErrors.length > 0 && (
+          <Alert className="mb-5">
+            {formErrors.length === 1 ? (
+              formErrors[0]
+            ) : (
+              <ul className="list-disc pl-4">
+                {formErrors.map((message) => (
+                  <li key={message}>{message}</li>
+                ))}
+              </ul>
             )}
-            {teacher && group.id === 'school' && (
-              <div className="mt-4">
-                <Button
-                  type="button"
-                  variant="secondary"
+          </Alert>
+        )}
+
+        {getTeacherFieldGroups(Boolean(teacher))
+          .filter((group) => group.fields.length > 0 || (teacher && group.id === 'account'))
+          .map((group) => (
+            <FormSection key={group.id} title={group.title} accent={group.accent}>
+              {group.fields.length > 0 && (
+                <FormRenderer
+                  fields={group.fields}
+                  register={register}
+                  errors={errors}
                   disabled={busy}
-                  onClick={() => {
-                    setRenameDialogOpen(true);
+                  control={control}
+                  onAsyncSelectOption={(fieldName, option: AsyncOption) => {
+                    if (fieldName === 'schoolId') {
+                      setSelectedSchool({ id: option.value, name: option.label });
+                    }
                   }}
-                >
-                  Rename SteamX ID
-                </Button>
-              </div>
-            )}
-            {teacher && group.id === 'account' && (
-              <Controller
-                control={control}
-                name="status"
-                render={({ field }) => (
-                  <UserStatusSection
-                    plural="teachers"
-                    value={field.value}
-                    onChange={field.onChange}
+                />
+              )}
+              {teacher && group.id === 'school' && (
+                <div className="mt-4">
+                  <Button
+                    type="button"
+                    variant="secondary"
                     disabled={busy}
-                  />
-                )}
-              />
-            )}
-          </FormSection>
-        ))}
+                    onClick={() => {
+                      setRenameDialogOpen(true);
+                    }}
+                  >
+                    Rename SteamX ID
+                  </Button>
+                </div>
+              )}
+              {teacher && group.id === 'account' && (
+                <Controller
+                  control={control}
+                  name="status"
+                  render={({ field }) => (
+                    <UserStatusSection
+                      plural="teachers"
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={busy}
+                    />
+                  )}
+                />
+              )}
+            </FormSection>
+          ))}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-5">
-        <p className="text-xs text-gray-600">
-          <span className="text-coral-600">*</span> Required fields
-        </p>
-        <div className="ml-auto flex gap-3">
-          <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : teacher ? 'Save changes' : 'Create teacher'}
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-5">
+          <p className="text-xs text-gray-600">
+            <span className="text-coral-600">*</span> Required fields
+          </p>
+          <div className="ml-auto flex gap-3">
+            <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? 'Saving…' : teacher ? 'Save changes' : 'Create teacher'}
+            </Button>
+          </div>
         </div>
-      </div>
-
-      {teacher && (
-        <RenameSteamxIdDialog
-          user={teacher}
-          open={renameDialogOpen}
-          onClose={() => {
-            setRenameDialogOpen(false);
-          }}
-          onSuccess={onDone}
+        {teacher && (
+          <RenameSteamxIdDialog
+            user={teacher}
+            open={renameDialogOpen}
+            onClose={() => {
+              setRenameDialogOpen(false);
+            }}
+            onSuccess={onDone}
+          />
+        )}
+      </form>
+      <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
+        <TeacherLivePreview
+          name={values.name ?? ''}
+          steamxId={values.steamxId ?? ''}
+          schoolName={previewSchoolName}
+          email={values.email ?? ''}
+          primaryAssignment={values.primaryAssignment ?? ''}
+          status={teacher ? values.status : undefined}
+          filledRequired={filledRequired}
+          requiredFieldCount={requiredValues.length}
         />
-      )}
-    </form>
+        <TeacherDirectory currentId={teacher?.id} />
+      </div>
+    </div>
   );
 }

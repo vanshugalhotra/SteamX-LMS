@@ -16,8 +16,6 @@ import {
   TEACHERS_PAGE_SIZE,
   TEACHERS_SEARCH_MAX_LENGTH,
 } from '../config/teachers.config';
-import { StatsCard } from '@/components/ui/stats-card';
-import { UserStatsCards } from '../../users/components/UserStatsCards';
 
 export function TeachersPage() {
   const {
@@ -51,26 +49,34 @@ export function TeachersPage() {
           placeholder="Search by name, SteamX ID or email"
           label="Search teachers"
           maxLength={TEACHERS_SEARCH_MAX_LENGTH}
+          className="h-11.5 max-w-none border border-transparent bg-brand-chip px-4 py-0 transition-colors focus-within:border-coral-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-coral-100"
+          iconPosition="start"
         />
       </HeaderSlot>
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Teachers</h1>
-          <p className="mt-1 text-xs text-gray-600">
-            Manage teacher profiles and school assignments.
-          </p>
+      <section className="relative flex min-h-52 flex-col justify-between overflow-hidden rounded-3xl bg-teal-500 p-6 text-brand-navy sm:p-8">
+        <div
+          aria-hidden="true"
+          className="absolute -right-10 -top-12 size-48 rounded-full bg-coral-500 sm:size-56"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute right-24 top-14 hidden size-24 rounded-full bg-yellow-500 sm:block"
+        />
+        <div className="relative max-w-2xl">
+          <h1 className="text-2xl font-semibold sm:text-3xl">Teachers</h1>
+          <p className="mt-1 text-sm">Manage teacher profiles and school assignments.</p>
         </div>
-        <ButtonLink to={PATHS.admin.teacherNew}>
-          <Plus className="size-4" aria-hidden="true" />
-          Add teacher
-        </ButtonLink>
-      </div>
-
-      <UserStatsCards role="teacher" plural="teachers">
-        {/* TODO: placeholder until the CourseDeliveries API provides this count. */}
-        <StatsCard label="Delivery assignments" hint="Placeholder data" value={12} tone="plain" />
-      </UserStatsCards>
+        <div className="relative mt-5 flex flex-wrap items-end gap-4">
+          <ButtonLink
+            to={PATHS.admin.teacherNew}
+            className="rounded-full bg-brand-navy text-white hover:bg-brand-navy/90"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Add teacher
+          </ButtonLink>
+        </div>
+      </section>
 
       <div className="flex flex-wrap items-center gap-2">
         <ListToolbar
