@@ -202,8 +202,6 @@ export class StudentSubmissionsService {
 
       if (result.unchanged) {
         await this.cleanup.enqueueObjects(copiedKeys);
-      } else if (result.removedStorageKeys.length > 0) {
-        await this.cleanup.enqueueObjects(result.removedStorageKeys);
       }
       return toStudentSubmission(result.submission, assignment.dueAt, new Date());
     }

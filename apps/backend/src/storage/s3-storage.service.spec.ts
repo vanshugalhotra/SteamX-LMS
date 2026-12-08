@@ -9,6 +9,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '../config/env.schema.js';
 import { validateEnv } from '../config/env.schema.js';
@@ -21,6 +22,28 @@ const KEY = `assets/${UUID}/original`;
 const SUBMISSION_KEY = `submissions/${UUID}/submission.pdf`;
 const MEDIA_BUCKET = 'media-test-bucket';
 const UPLOADS_BUCKET = 'uploads-test-bucket';
+
+describe('createS3Client', () => {
+  it('configures shared connection and request timeouts on every S3 command', async () => {
+    const client = createS3Client({
+      region: 'ap-south-1',
+      accessKeyId: 'dummy-access-key',
+      secretAccessKey: 'dummy-secret-key',
+    });
+    const handler = client.config.requestHandler;
+
+    expect(handler).toBeInstanceOf(NodeHttpHandler);
+    const configs = await (
+      handler as unknown as {
+        configProvider: Promise<{ connectionTimeout: number; requestTimeout: number }>;
+      }
+    ).configProvider;
+    expect(configs).toMatchObject({
+      connectionTimeout: 5_000,
+      requestTimeout: 15_000,
+    });
+  });
+});
 
 function createService(send = vi.fn()) {
   const config = new ConfigService<Env, true>(

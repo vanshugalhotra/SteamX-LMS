@@ -10,6 +10,7 @@ import {
   type S3ClientConfig,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
@@ -26,6 +27,7 @@ import {
 
 export const S3_CLIENT = Symbol('S3_CLIENT');
 const S3_REQUEST_TIMEOUT_MS = 15_000;
+const S3_CONNECTION_TIMEOUT_MS = 5_000;
 
 export interface S3StorageClientOptions {
   region: string;
@@ -37,6 +39,10 @@ export interface S3StorageClientOptions {
 export function createS3Client(options: S3StorageClientOptions): S3Client {
   const clientOptions: S3ClientConfig = {
     region: options.region,
+    requestHandler: new NodeHttpHandler({
+      connectionTimeout: S3_CONNECTION_TIMEOUT_MS,
+      requestTimeout: S3_REQUEST_TIMEOUT_MS,
+    }),
     // The SDK's default checksums break presigned browser uploads.
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',
@@ -203,7 +209,6 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     try {
       const result = await this.client.send(
         new HeadObjectCommand({ Bucket: this.bucketForKey(key), Key: key }),
-        { abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS) },
       );
       const sizeBytes = result.ContentLength ?? 0;
       if (result.ContentLength === undefined) {
@@ -238,7 +243,6 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
           Key: key,
           Range: `bytes=0-${length - 1}`,
         }),
-        { abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS) },
       );
       const bytes = result.Body
         ? Buffer.from(await result.Body.transformToByteArray())
@@ -272,7 +276,6 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
           Prefix: prefix,
           ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
         }),
-        { abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS) },
       );
       const keys = (page.Contents ?? [])
         .map((object) => object.Key)
@@ -290,7 +293,6 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
             Bucket: this.bucketForKey(prefix),
             Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
           }),
-          { abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS) },
         );
         if (result.Errors && result.Errors.length > 0) {
           throw new Error(`S3 reported ${result.Errors.length} object deletion error(s)`);
@@ -311,9 +313,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
 
   async deleteObject(key: string): Promise<void> {
     assertValidKey(key);
-    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucketForKey(key), Key: key }), {
-      abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS),
-    });
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucketForKey(key), Key: key }));
   }
 
   async copyObject(sourceKey: string, destinationKey: string): Promise<void> {
@@ -332,7 +332,6 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
         TaggingDirective: 'REPLACE',
         Tagging: 'submission-state=final',
       }),
-      { abortSignal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS) },
     );
   }
 

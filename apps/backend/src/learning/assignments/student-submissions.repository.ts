@@ -85,10 +85,8 @@ export class StudentSubmissionsRepository {
   }): Promise<{
     submission: StudentSubmissionRecord;
     unchanged: boolean;
-    removedStorageKeys: string[];
   }> {
     return this.prisma.$transaction(async (tx) => {
-      let removedStorageKeys: string[] = [];
       const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT id::text AS id
         FROM submissions
@@ -127,7 +125,6 @@ export class StudentSubmissionsRepository {
                 filename: true,
                 mimeType: true,
                 sizeBytes: true,
-                storageKey: true,
               },
             },
           },
@@ -142,14 +139,12 @@ export class StudentSubmissionsRepository {
               select: STUDENT_SUBMISSION_SELECT,
             }),
             unchanged: true,
-            removedStorageKeys: [],
           };
         }
         if (!assignment.allowResubmission) {
           throw new ConflictException(API_ERROR.SUBMISSION_ALREADY_EXISTS);
         }
 
-        removedStorageKeys = existing.files.map((file) => file.storageKey);
         await tx.submissionAnswer.deleteMany({ where: { submissionId } });
         await tx.submissionFile.deleteMany({ where: { submissionId } });
         await this.insertAnswers(tx, submissionId, input);
@@ -207,7 +202,6 @@ export class StudentSubmissionsRepository {
           select: STUDENT_SUBMISSION_SELECT,
         }),
         unchanged: false,
-        removedStorageKeys,
       };
     });
   }

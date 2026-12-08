@@ -1643,6 +1643,11 @@ describe('Student assignment reads (e2e)', () => {
     await expect(
       prisma.storageCleanupQueue.findFirst({ where: { objectKey: oldFile.storageKey } }),
     ).resolves.toMatchObject({ isPrefix: false, doneAt: null });
+    await expect(
+      prisma.storageCleanupQueue.count({
+        where: { objectKey: oldFile.storageKey, doneAt: null },
+      }),
+    ).resolves.toBe(1);
     expect(storage.has(oldFile.storageKey)).toBe(true);
 
     const repository = app.get(StudentSubmissionsRepository);
