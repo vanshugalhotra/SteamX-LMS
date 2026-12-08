@@ -1,7 +1,7 @@
 /** Persists learning-owned student assignment reads and visibility filters. */
 import { Injectable } from '@nestjs/common';
-import { AssignmentStatus, Prisma, SubmissionStatus } from '../../generated/prisma/client.js';
-import { releasedStudentLessonFilter } from '../learning-visibility.js';
+import { Prisma, SubmissionStatus } from '../../generated/prisma/client.js';
+import { studentAssignmentVisibilityWhere } from '../learning-visibility.js';
 import {
   revealCorrectness,
   STUDENT_SUBMISSION_STATE,
@@ -153,7 +153,7 @@ export class StudentAssignmentsRepository {
             : Prisma.sql`AND s.status = ${query.state}::submission_status`
       }
     `;
-    const visibility = this.studentAssignmentVisibilityWhere(deliveryId);
+    const visibility = studentAssignmentVisibilityWhere(deliveryId);
     const [items, totals] = await Promise.all([
       this.prisma.$queryRaw<StudentAssignmentListRecord[]>(Prisma.sql`
         SELECT
@@ -214,7 +214,7 @@ export class StudentAssignmentsRepository {
         ON s.assignment_id = a.id
        AND s.delivery_id = a.delivery_id
        AND s.student_id = ${studentId}::uuid
-      WHERE ${this.studentAssignmentVisibilityWhere(deliveryId)}
+      WHERE ${studentAssignmentVisibilityWhere(deliveryId)}
         AND s.status = 'GRADED'::submission_status
         AND s.grade_percent IS NOT NULL
       ORDER BY s.graded_at DESC, a.id ASC
@@ -237,7 +237,7 @@ export class StudentAssignmentsRepository {
         ON s.assignment_id = a.id
        AND s.delivery_id = a.delivery_id
        AND s.student_id = ${studentId}::uuid
-      WHERE ${this.studentAssignmentVisibilityWhere(deliveryId)}
+      WHERE ${studentAssignmentVisibilityWhere(deliveryId)}
     `);
     if (!counts) {
       throw new Error('Expected assignment count aggregates for a delivery.');
@@ -275,7 +275,7 @@ export class StudentAssignmentsRepository {
             ON s.assignment_id = a.id
            AND s.delivery_id = a.delivery_id
            AND s.student_id = ${studentId}::uuid
-          WHERE ${this.studentAssignmentVisibilityWhere(deliveryId, assignmentId)}
+          WHERE ${studentAssignmentVisibilityWhere(deliveryId, assignmentId)}
           LIMIT 1
         `);
         if (!visible) {
@@ -327,28 +327,5 @@ export class StudentAssignmentsRepository {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
-  }
-
-  private studentAssignmentVisibilityWhere(deliveryId: string, assignmentId?: string): Prisma.Sql {
-    const lessonFilter = releasedStudentLessonFilter();
-    return Prisma.sql`
-      a.delivery_id = ${deliveryId}::uuid
-      AND a.status = ${AssignmentStatus.PUBLISHED}::assignment_status
-      AND (
-        a.lesson_id IS NULL
-        OR EXISTS (
-          SELECT 1
-          FROM delivery_lesson_releases r
-          JOIN lessons l
-            ON l.id = r.lesson_id
-           AND l.course_id = r.course_id
-          WHERE r.delivery_id = a.delivery_id
-            AND r.lesson_id = a.lesson_id
-            AND r.course_id = a.course_id
-            AND ${lessonFilter}
-        )
-      )
-      ${assignmentId === undefined ? Prisma.empty : Prisma.sql`AND a.id = ${assignmentId}::uuid`}
-    `;
   }
 }

@@ -81,8 +81,11 @@ short-lived URLs; submission metadata does not expose storage keys or permanent 
 ## Teacher progress
 
 Teachers can read progress for deliveries to which they are actively assigned. Progress counts
-published assignments as not submitted, submitted, or graded. Grade averages include only graded
-work and give each assignment equal weight. These read routes do not require a current subscription.
+student-visible assignments as not submitted, submitted, or graded: PUBLISHED assignments that are
+not lesson-anchored or are anchored to an active/archived STUDENT lesson released to the delivery.
+This is an assignments read model shared with the student assignment visibility predicate. Grade
+averages include only graded work and give each assignment equal weight. These read routes do not
+require a current subscription.
 
 ## Answer privacy
 
