@@ -237,8 +237,7 @@ describe('User status and password reset endpoints (e2e)', () => {
     );
   });
 
-  // Skipped because resetPassword currently permits resetting platform-staff accounts.
-  it.skip('rejects resetting a visible platform-staff target', async () => {
+  it('rejects resetting a visible platform-staff target', async () => {
     const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
     const platformStaff = await ctx.prisma.$transaction((tx) =>
       createTestUser(tx, {
