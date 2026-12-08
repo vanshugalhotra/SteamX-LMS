@@ -1,4 +1,4 @@
-import { MAX_SUBMISSION_FILE_BYTES } from '../../storage/storage.service.js';
+import { MAX_SUBMISSION_FILE_BYTES } from '../../../storage/storage.service.js';
 
 export const MEBIBYTE = 1024 * 1024;
 

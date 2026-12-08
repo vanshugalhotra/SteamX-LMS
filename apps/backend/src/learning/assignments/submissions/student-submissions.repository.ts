@@ -1,15 +1,15 @@
 /** Persists student submissions and replaces answers atomically. */
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, SubmissionStatus } from '../../generated/prisma/client.js';
-import { API_ERROR } from '../../common/errors/api-errors.js';
-import { PrismaService } from '../../prisma/prisma.service.js';
+import { Prisma, SubmissionStatus } from '../../../generated/prisma/client.js';
+import { API_ERROR } from '../../../common/errors/api-errors.js';
+import { PrismaService } from '../../../prisma/prisma.service.js';
 import { isSameSubmissionContent } from './submission-rules.js';
 import type { NormalizedSubmissionAnswer } from './submission-rules.js';
 import { computeMcqGrade } from './submission-rules.js';
 import {
   STUDENT_SUBMISSION_SELECT,
   type StudentSubmissionRecord,
-} from './student-assignments.repository.js';
+} from '../student-assignments/student-assignments.repository.js';
 
 export type NewSubmissionFile = {
   itemId: string;

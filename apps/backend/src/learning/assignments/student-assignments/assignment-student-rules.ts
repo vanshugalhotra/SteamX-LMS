@@ -1,5 +1,5 @@
 /** Pure student assignment state rules shared by read and submission workflows. */
-import { SubmissionStatus } from '../../generated/prisma/client.js';
+import { SubmissionStatus } from '../../../generated/prisma/client.js';
 
 export const STUDENT_SUBMISSION_STATE = {
   NOT_SUBMITTED: 'NOT_SUBMITTED',

@@ -9,12 +9,13 @@ import { LearningAccessRepository } from './learning-access.repository.js';
 import { LearningAccessService } from './learning-access.service.js';
 import { LearningController } from './learning.controller.js';
 import { LearningService } from './learning.service.js';
-import { StudentAssignmentsController } from './assignments/student-assignments.controller.js';
-import { StudentAssignmentGradesController } from './assignments/student-assignment-grades.controller.js';
-import { StudentAssignmentsService } from './assignments/student-assignments.service.js';
-import { StudentAssignmentsRepository } from './assignments/student-assignments.repository.js';
-import { StudentSubmissionsRepository } from './assignments/student-submissions.repository.js';
-import { StudentSubmissionsService } from './assignments/student-submissions.service.js';
+import { StudentAssignmentGradesController } from './assignments/student-assignments/student-assignment-grades.controller.js';
+import { StudentAssignmentsController } from './assignments/student-assignments/student-assignments.controller.js';
+import { StudentAssignmentsRepository } from './assignments/student-assignments/student-assignments.repository.js';
+import { StudentAssignmentsService } from './assignments/student-assignments/student-assignments.service.js';
+import { StudentSubmissionsController } from './assignments/submissions/student-submissions.controller.js';
+import { StudentSubmissionsRepository } from './assignments/submissions/student-submissions.repository.js';
+import { StudentSubmissionsService } from './assignments/submissions/student-submissions.service.js';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { StudentSubmissionsService } from './assignments/student-submissions.ser
     LearningController,
     StudentAssignmentsController,
     StudentAssignmentGradesController,
+    StudentSubmissionsController,
   ],
   providers: [
     LearningAccessRepository,

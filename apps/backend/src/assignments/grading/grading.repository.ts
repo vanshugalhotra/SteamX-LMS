@@ -3,7 +3,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma, SubmissionStatus } from '../../generated/prisma/client.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import type { StudentSubmissionState } from '../../learning/assignments/assignment-student-rules.js';
+import type { StudentSubmissionState } from '../../learning/assignments/student-assignments/assignment-student-rules.js';
 import type { LevelCode } from '../../grading/grade-scale.js';
 
 const REVIEW_SUBMISSION_SELECT = {

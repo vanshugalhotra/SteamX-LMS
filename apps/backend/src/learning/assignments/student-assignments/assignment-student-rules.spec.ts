@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SubmissionStatus } from '../../generated/prisma/client.js';
+import { SubmissionStatus } from '../../../generated/prisma/client.js';
 import {
   canSubmit,
   isLate,

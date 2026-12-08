@@ -1,8 +1,11 @@
 /** Maps explicitly selected assignment and submission data to teacher-safe response DTOs. */
 import { Prisma, type SubmissionStatus } from '../../generated/prisma/client.js';
 import { gradeFromPercent, isLevelCode, type LevelCode } from '../../grading/grade-scale.js';
-import { isLate, submissionState } from '../../learning/assignments/assignment-student-rules.js';
-import { toStudentSafeAssignmentItem } from '../../learning/assignments/student-assignments.mapper.js';
+import {
+  isLate,
+  submissionState,
+} from '../../learning/assignments/student-assignments/assignment-student-rules.js';
+import { toStudentSafeAssignmentItem } from '../../learning/assignments/student-assignments/student-assignments.mapper.js';
 import type {
   TeacherSubmissionDetailResponseDto,
   TeacherSubmissionListItemDto,

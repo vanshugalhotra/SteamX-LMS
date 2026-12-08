@@ -7,12 +7,12 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { CurrentAuth } from '../../auth/decorators/current-auth.decorator.js';
-import { RequirePermission } from '../../auth/decorators/require-permission.decorator.js';
-import { PERMISSION } from '../../auth/permissions.js';
-import type { AuthContext } from '../../auth/types/auth-context.js';
-import { ApiProtectedController } from '../../common/decorators/api-protected-controller.decorator.js';
-import { StudentAssignmentGradesResponseDto } from './dto/student-assignment-grades-response.dto.js';
+import { CurrentAuth } from '../../../auth/decorators/current-auth.decorator.js';
+import { RequirePermission } from '../../../auth/decorators/require-permission.decorator.js';
+import { PERMISSION } from '../../../auth/permissions.js';
+import type { AuthContext } from '../../../auth/types/auth-context.js';
+import { ApiProtectedController } from '../../../common/decorators/api-protected-controller.decorator.js';
+import { StudentAssignmentGradesResponseDto } from '../dto/student-assignment-grades-response.dto.js';
 import { StudentAssignmentsService } from './student-assignments.service.js';
 
 @ApiTags('Learning assignments')

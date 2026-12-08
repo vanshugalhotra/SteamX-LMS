@@ -1,11 +1,11 @@
 /** Maps explicitly selected assignment records to the student-safe API shapes. */
-import { SubmissionStatus, type Prisma } from '../../generated/prisma/client.js';
+import { SubmissionStatus, type Prisma } from '../../../generated/prisma/client.js';
 import {
   averagePercent,
   gradeFromPercent,
   isLevelCode,
   type LevelCode,
-} from '../../grading/grade-scale.js';
+} from '../../../grading/grade-scale.js';
 import {
   canSubmit,
   isLate,
@@ -18,8 +18,8 @@ import type {
   StudentAssignmentDetailResponseDto,
   StudentAssignmentSubmissionDto,
   StudentAssignmentSummaryDto,
-} from './dto/student-assignment-response.dto.js';
-import type { StudentAssignmentGradesResponseDto } from './dto/student-assignment-grades-response.dto.js';
+} from '../dto/student-assignment-response.dto.js';
+import type { StudentAssignmentGradesResponseDto } from '../dto/student-assignment-grades-response.dto.js';
 import type {
   StudentAssignmentDetailRecord,
   StudentAssignmentGradeRecord,

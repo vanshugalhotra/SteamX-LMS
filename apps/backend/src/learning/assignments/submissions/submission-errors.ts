@@ -2,7 +2,7 @@ import {
   getPostgresCode,
   getPrismaReason,
   isPrismaKnownError,
-} from '../../common/errors/prisma-error.js';
+} from '../../../common/errors/prisma-error.js';
 
 export function isSubmissionUniqueViolation(error: unknown): boolean {
   if (getPostgresCode(error) === '23505') {
