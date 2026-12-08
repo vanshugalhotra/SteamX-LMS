@@ -32,7 +32,7 @@ import {
 } from '../support/factories/fixtures.js';
 import { createTestApp, getTestStorageService } from '../support/create-test-app.js';
 import { InMemoryStorageService } from '../support/in-memory-storage.service.js';
-import { StudentSubmissionsRepository } from '../../src/learning/assignments/student-submissions.repository.js';
+import { StudentSubmissionsRepository } from '../../src/learning/assignments/submissions/student-submissions.repository.js';
 import { expectError } from '../support/expect-error.js';
 import { loginAsCookie } from '../support/login.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';

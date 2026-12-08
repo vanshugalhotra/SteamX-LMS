@@ -5,7 +5,7 @@ import { PaginationQueryDto } from '../../../common/pagination/pagination-query.
 import {
   STUDENT_SUBMISSION_STATE,
   type StudentSubmissionState,
-} from '../assignment-student-rules.js';
+} from '../student-assignments/assignment-student-rules.js';
 
 export class StudentAssignmentListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({

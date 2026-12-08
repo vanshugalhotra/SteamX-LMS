@@ -1,13 +1,13 @@
 /** Persists learning-owned student assignment reads and visibility filters. */
 import { Injectable } from '@nestjs/common';
-import { Prisma, SubmissionStatus } from '../../generated/prisma/client.js';
-import { studentAssignmentVisibilityWhere } from '../learning-visibility.js';
+import { Prisma, SubmissionStatus } from '../../../generated/prisma/client.js';
+import { studentAssignmentVisibilityWhere } from '../../learning-visibility.js';
 import {
   revealCorrectness,
   STUDENT_SUBMISSION_STATE,
   type StudentSubmissionState,
 } from './assignment-student-rules.js';
-import { PrismaService } from '../../prisma/prisma.service.js';
+import { PrismaService } from '../../../prisma/prisma.service.js';
 
 const STUDENT_ASSIGNMENT_DETAIL_SELECT = {
   id: true,

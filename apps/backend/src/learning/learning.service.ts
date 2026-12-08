@@ -31,7 +31,7 @@ import { LearningAccessRepository } from './learning-access.repository.js';
 import type { LearningLessonCompletionRecord } from './learning-access.repository.js';
 import { AssetAccessService } from '../assets/asset-access.service.js';
 import type { LearningAssetAccessResponseDto } from './dto/learning-asset-access-response.dto.js';
-import { StudentAssignmentsRepository } from './assignments/student-assignments.repository.js';
+import { StudentAssignmentsRepository } from './assignments/student-assignments/student-assignments.repository.js';
 
 /** Provides learning navigation and access-checked student/teacher lesson content. */
 @Injectable()

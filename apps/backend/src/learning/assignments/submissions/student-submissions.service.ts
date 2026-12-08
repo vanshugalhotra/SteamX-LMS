@@ -7,30 +7,30 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { ItemType } from '../../generated/prisma/client.js';
-import type { AuthContext } from '../../auth/types/auth-context.js';
-import { API_ERROR } from '../../common/errors/api-errors.js';
+import { ItemType } from '../../../generated/prisma/client.js';
+import type { AuthContext } from '../../../auth/types/auth-context.js';
+import { API_ERROR } from '../../../common/errors/api-errors.js';
 import {
   isResubmissionDisabledViolation,
   isSubmissionGuardViolation,
   isSubmissionUniqueViolation,
 } from './submission-errors.js';
-import type { StudentAssignmentDetailRecord } from './student-assignments.repository.js';
-import { StudentAssignmentsRepository } from './student-assignments.repository.js';
-import { StorageCleanupQueueService } from '../../storage/storage-cleanup-queue.service.js';
-import { StorageService } from '../../storage/storage.service.js';
-import { assertValidKey, StorageInvalidArgumentError } from '../../storage/storage-keys.js';
-import { LearningAccessService } from '../learning-access.service.js';
+import type { StudentAssignmentDetailRecord } from '../student-assignments/student-assignments.repository.js';
+import { StudentAssignmentsRepository } from '../student-assignments/student-assignments.repository.js';
+import { StorageCleanupQueueService } from '../../../storage/storage-cleanup-queue.service.js';
+import { StorageService } from '../../../storage/storage.service.js';
+import { assertValidKey, StorageInvalidArgumentError } from '../../../storage/storage-keys.js';
+import { LearningAccessService } from '../../learning-access.service.js';
 import {
   StudentSubmissionUploadInitRequestDto,
   type StudentSubmissionRequestDto,
-} from './dto/student-submission-request.dto.js';
+} from '../dto/student-submission-request.dto.js';
 import type {
   StudentSubmissionFileDownloadDto,
   StudentAssignmentSubmissionDto,
   StudentSubmissionUploadDto,
-} from './dto/student-assignment-response.dto.js';
-import { toStudentSubmission } from './student-assignments.mapper.js';
+} from '../dto/student-assignment-response.dto.js';
+import { toStudentSubmission } from '../student-assignments/student-assignments.mapper.js';
 import { validateSubmissionPayload } from './submission-rules.js';
 import {
   StudentSubmissionsRepository,

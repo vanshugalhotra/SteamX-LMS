@@ -1,5 +1,8 @@
 import { averagePercent, gradeFromPercent } from '../grading/grade-scale.js';
-import { isLate, submissionState } from '../learning/assignments/assignment-student-rules.js';
+import {
+  isLate,
+  submissionState,
+} from '../learning/assignments/student-assignments/assignment-student-rules.js';
 import type {
   ProgressAssignmentCountRecord,
   ProgressAssignmentRecord,

@@ -5,7 +5,7 @@ import { SubmissionStatus } from '../../../generated/prisma/client.js';
 import {
   STUDENT_SUBMISSION_STATE,
   type StudentSubmissionState,
-} from '../../../learning/assignments/assignment-student-rules.js';
+} from '../../../learning/assignments/student-assignments/assignment-student-rules.js';
 import {
   StudentAssignmentItemDto,
   StudentAssignmentRubricDto,

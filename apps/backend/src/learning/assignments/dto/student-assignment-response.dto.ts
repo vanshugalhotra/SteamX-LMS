@@ -5,7 +5,7 @@ import { SubmissionStatus } from '../../../generated/prisma/client.js';
 import {
   STUDENT_SUBMISSION_STATE,
   type StudentSubmissionState,
-} from '../assignment-student-rules.js';
+} from '../student-assignments/assignment-student-rules.js';
 
 export class StudentAssignmentGradeDto {
   @ApiProperty({ minimum: 0, maximum: 100 })
