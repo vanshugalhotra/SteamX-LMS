@@ -15,10 +15,8 @@ import {
   getPrismaReason,
   isPrismaKnownError,
 } from '../../common/errors/prisma-error.js';
-import {
-  DeliveryAssignmentsService,
-  type StudentAssignmentDetailRecord,
-} from '../../assignments/delivery/delivery-assignments.service.js';
+import type { StudentAssignmentDetailRecord } from './student-assignments.repository.js';
+import { StudentAssignmentsRepository } from './student-assignments.repository.js';
 import { StorageCleanupQueueService } from '../../storage/storage-cleanup-queue.service.js';
 import { MAX_SUBMISSION_FILE_BYTES, StorageService } from '../../storage/storage.service.js';
 import { assertValidKey, StorageInvalidArgumentError } from '../../storage/storage-keys.js';
@@ -62,7 +60,7 @@ type SubmissionFileCandidate = {
 export class StudentSubmissionsService {
   constructor(
     private readonly access: LearningAccessService,
-    private readonly assignments: DeliveryAssignmentsService,
+    private readonly assignments: StudentAssignmentsRepository,
     private readonly submissions: StudentSubmissionsRepository,
     private readonly storage: StorageService,
     private readonly cleanup: StorageCleanupQueueService,
@@ -230,7 +228,7 @@ export class StudentSubmissionsService {
     if (access.studentId === undefined) {
       throw new ForbiddenException(API_ERROR.FORBIDDEN);
     }
-    const assignment = await this.assignments.findStudentAssignmentById(
+    const assignment = await this.assignments.findById(
       access.deliveryId,
       access.studentId,
       assignmentId,

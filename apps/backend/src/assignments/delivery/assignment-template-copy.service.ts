@@ -1,10 +1,10 @@
 /** Creates delivery assignment copies from active, same-course templates. */
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus } from '../../generated/prisma/client.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
-import { isPrismaKnownError } from '../../common/errors/prisma-error.js';
+import { throwConflictOnDuplicate } from '../../common/errors/prisma-error.js';
 import { readAssignmentBlueprint } from '../assignment-template/assignment-templates.mapper.js';
 import { AssignmentTemplatesRepository } from '../assignment-template/assignment-templates.repository.js';
 import { parseAssignmentBlueprint } from '../blueprint/blueprint.validator.js';
@@ -68,38 +68,8 @@ export class AssignmentTemplateCopyService {
       );
       return toDeliveryAssignmentDetailResponse(this.assignments, assignment);
     } catch (error) {
-      if (isTemplateCopyDuplicate(error)) {
-        throw new ConflictException(API_ERROR.TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY);
-      }
+      throwConflictOnDuplicate(error, API_ERROR.TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY);
       throw error;
     }
   }
-}
-
-/** Recognizes only the delivery/template partial unique index. */
-function isTemplateCopyDuplicate(error: unknown): boolean {
-  if (
-    !isPrismaKnownError(error) ||
-    error.code !== 'P2002' ||
-    !error.meta ||
-    typeof error.meta !== 'object'
-  ) {
-    return false;
-  }
-  const target = readProperty(error.meta, 'target');
-  const adapter = readProperty(error.meta, 'driverAdapterError');
-  const cause = readProperty(adapter, 'cause');
-  const constraintName = readProperty(readProperty(cause, 'constraint'), 'index');
-  const targets = [...(Array.isArray(target) ? target : [target]), constraintName].filter(
-    (value): value is string => typeof value === 'string',
-  );
-  return targets.some((value) => {
-    const normalized = value.toLowerCase().replaceAll('_', '');
-    return normalized.includes('delivery') && normalized.includes('sourcetemplate');
-  });
-}
-
-/** Reads one property from untrusted Prisma adapter metadata. */
-function readProperty(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }

@@ -101,6 +101,7 @@ export class DeliveryAssignmentsController {
   @ApiOkResponse({ type: DeliveryAssignmentListResponseDto })
   @ApiBadRequestResponse({ description: 'The delivery ID or pagination filter is invalid.' })
   @ApiNotFoundResponse({ description: 'Delivery not found or not assigned to the teacher.' })
+  @ApiForbiddenResponse({ description: 'Permission denied or not assigned to the delivery.' })
   findMany(
     @CurrentAuth() actor: AuthContext,
     @Param('id', ParseUUIDPipe) deliveryId: string,
@@ -115,6 +116,7 @@ export class DeliveryAssignmentsController {
   @ApiOkResponse({ type: DeliveryAssignmentResponseDto })
   @ApiBadRequestResponse({ description: 'The delivery or assignment ID is not a UUID.' })
   @ApiNotFoundResponse({ description: 'Delivery or assignment not found in the delivery.' })
+  @ApiForbiddenResponse({ description: 'Permission denied or not assigned to the delivery.' })
   findById(
     @CurrentAuth() actor: AuthContext,
     @Param('id', ParseUUIDPipe) deliveryId: string,
