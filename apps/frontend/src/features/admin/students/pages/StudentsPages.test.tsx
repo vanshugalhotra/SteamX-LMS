@@ -1,0 +1,300 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
+import { PATHS } from '@/lib/paths';
+import type { User, UserListParams } from '../../users/model/types';
+
+const {
+  useUsersMock,
+  useUserMock,
+  useClassSectionMock,
+  refetchMock,
+  createMock,
+  updateMock,
+  statusMock,
+} = vi.hoisted(() => ({
+  useUsersMock: vi.fn(),
+  useUserMock: vi.fn(),
+  useClassSectionMock: vi.fn(),
+  refetchMock: vi.fn(),
+  createMock: vi.fn(),
+  updateMock: vi.fn(),
+  statusMock: vi.fn(),
+}));
+
+vi.mock('../../users/queries', () => ({
+  useUsers: useUsersMock,
+  useUser: useUserMock,
+  useCreateStudent: () => ({ mutateAsync: createMock, isPending: false }),
+  useUpdateUser: () => ({ mutateAsync: updateMock, isPending: false }),
+  useUpdateUserStatus: () => ({ mutateAsync: statusMock, isPending: false }),
+  useRenameSteamxId: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock('../../schools/queries', () => ({
+  useSchoolNames: () =>
+    new Map([
+      ['school-1', 'Greenfield'],
+      ['school-2', 'Oak School'],
+    ]),
+  useSchoolSearch: () => ({
+    options: [
+      { value: 'school-1', label: 'Greenfield' },
+      { value: 'school-2', label: 'Oak School' },
+    ],
+    isPending: false,
+    isError: false,
+  }),
+  useAnySchoolSearch: () => ({
+    options: [{ value: 'school-1', label: 'Greenfield' }],
+    isPending: false,
+    isError: false,
+  }),
+}));
+vi.mock('../../class-sections/queries', () => ({
+  useClassSection: useClassSectionMock,
+  useClassSectionSearch: (_search: string, schoolId: string) => ({
+    options: schoolId ? [{ value: `class-${schoolId}`, label: 'Grade 5 - A' }] : [],
+    isPending: false,
+    isError: false,
+  }),
+}));
+vi.mock('@/features/admin/components/HeaderSlot', () => ({
+  HeaderSlot: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
+import { StudentCreatePage } from './StudentCreatePage';
+import { StudentEditPage } from './StudentEditPage';
+import { StudentsPage } from './StudentsPage';
+
+const student: User = {
+  id: 'student-1',
+  steamxId: 'GPS-ALEX123',
+  name: 'Alex Student',
+  email: null,
+  status: 'ACTIVE',
+  role: { key: 'student', name: 'Student' },
+  userType: 'STUDENT',
+  schoolId: 'school-1',
+  createdAt: '2026-10-01T00:00:00.000Z',
+  mustChangePassword: false,
+  profile: { guardianName: 'Sam Student', classSectionId: 'class-school-1' },
+};
+
+function renderPage(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path={PATHS.admin.students} element={<StudentsPage />} />
+        <Route path={PATHS.admin.studentNew} element={<StudentCreatePage />} />
+        <Route path={PATHS.admin.studentEdit(':id')} element={<StudentEditPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useUsersMock.mockImplementation((params: UserListParams) => ({
+    data: { items: [student], page: params.page, limit: params.limit, total: 15 },
+    isPending: false,
+    isError: false,
+    refetch: refetchMock,
+  }));
+  useUserMock.mockReturnValue({
+    data: student,
+    isPending: false,
+    error: null,
+    refetch: refetchMock,
+  });
+  useClassSectionMock.mockReturnValue({
+    data: { className: 'Grade 5', sectionName: 'A' },
+    isPending: false,
+  });
+});
+
+describe('Students pages', () => {
+  it('keeps the table and server-backed search, filters, pagination, and actions', async () => {
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.students);
+    expect(screen.getByRole('heading', { name: 'Students' }).closest('section')).toHaveClass(
+      'min-h-52',
+    );
+    expect(screen.getByRole('link', { name: 'Add student' })).toHaveAttribute(
+      'href',
+      PATHS.admin.studentNew,
+    );
+    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+      'href',
+      PATHS.admin.studentEdit(student.id),
+    );
+    expect(screen.queryByText('Class')).not.toBeInTheDocument();
+    expect(useUsersMock).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(useUsersMock).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    await user.click(screen.getByRole('button', { name: 'Inactive' }));
+    expect(screen.getByRole('button', { name: 'Inactive' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Filter by school' }));
+    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search students' }), 'Alex');
+    await waitFor(() => {
+      expect(useUsersMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          page: 1,
+          limit: 10,
+          q: 'Alex',
+          role: 'student',
+          status: 'INACTIVE',
+          schoolId: 'school-1',
+        }),
+      );
+    });
+  });
+
+  it('retains list loading, error, retry and empty states', async () => {
+    const user = userEvent.setup();
+    useUsersMock.mockReturnValue({ isPending: true, isError: false, refetch: refetchMock });
+    const { rerender } = renderPage(PATHS.admin.students);
+    expect(screen.getByLabelText('Loading students')).toBeInTheDocument();
+    useUsersMock.mockReturnValue({ isPending: false, isError: true, refetch: refetchMock });
+    rerender(
+      <MemoryRouter>
+        <StudentsPage />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByText("We couldn't load the students. Please try again."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetchMock).toHaveBeenCalledOnce();
+    useUsersMock.mockReturnValue({
+      data: { items: [], total: 0 },
+      isPending: false,
+      isError: false,
+      refetch: refetchMock,
+    });
+    rerender(
+      <MemoryRouter>
+        <StudentsPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('No students match your filters.')).toBeInTheDocument();
+  });
+
+  it('updates preview and required progress without revealing the password or stale class', async () => {
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.studentNew);
+    const preview = screen.getByRole('complementary', { name: 'Live preview' });
+    const progress = within(preview).getByRole('progressbar', {
+      name: 'Required fields completed',
+    });
+    expect(progress).toHaveAttribute('aria-valuemax', '4');
+    expect(progress).toHaveAttribute('aria-valuenow', '0');
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Alex Student');
+    await user.type(screen.getByRole('textbox', { name: /Guardian name/ }), 'Sam');
+    await user.click(screen.getByRole('combobox', { name: /School/ }));
+    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
+    await user.click(screen.getByRole('combobox', { name: /Class section/ }));
+    await user.click(screen.getByRole('option', { name: 'Grade 5 - A' }));
+    await user.type(screen.getByLabelText(/Password/), 'Password1');
+    expect(within(preview).getByText('Alex Student')).toBeInTheDocument();
+    expect(within(preview).getByText(/Greenfield/)).toBeInTheDocument();
+    expect(within(preview).getByText(/Grade 5 - A · Guardian: Sam/)).toBeInTheDocument();
+    expect(within(preview).queryByText(/Password1/)).not.toBeInTheDocument();
+    expect(progress).toHaveAttribute('aria-valuenow', '4');
+    await user.click(screen.getByRole('combobox', { name: /School/ }));
+    await user.click(screen.getByRole('option', { name: 'Oak School' }));
+    expect(within(preview).getByText(/Oak School/)).toBeInTheDocument();
+    expect(within(preview).queryByText(/Grade 5 - A/)).not.toBeInTheDocument();
+    expect(progress).toHaveAttribute('aria-valuenow', '3');
+    await user.click(screen.getByRole('combobox', { name: /Class section/ }));
+    await user.click(screen.getByRole('option', { name: 'Grade 5 - A' }));
+    await user.click(screen.getByRole('button', { name: 'Create student' }));
+    await waitFor(() => {
+      expect(createMock).toHaveBeenCalledWith({
+        name: 'Alex Student',
+        guardianName: 'Sam',
+        schoolId: 'school-2',
+        classSectionId: 'class-school-2',
+        password: 'Password1',
+      });
+    });
+  });
+
+  it.each([
+    ['create', PATHS.admin.studentNew],
+    ['edit', PATHS.admin.studentEdit(student.id)],
+  ])('renders one responsive directory on the %s page', async (mode, path) => {
+    const user = userEvent.setup();
+    renderPage(path);
+    const directory = screen.getByRole('region', { name: 'Student Directory' });
+    const form = screen.getByRole('textbox', { name: /Full name/ }).closest('form');
+    expect(form?.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    expect(form?.firstElementChild?.firstElementChild?.getAttribute('style')).toContain(
+      'linear-gradient',
+    );
+    expect(screen.getAllByRole('region', { name: 'Student Directory' })).toHaveLength(1);
+    expect(directory.parentElement).toHaveClass('xl:sticky', 'xl:overflow-y-auto');
+    expect(directory.parentElement?.parentElement).toHaveClass(
+      'xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]',
+    );
+    expect(
+      within(directory).getByRole('searchbox', { name: 'Search students' }).parentElement,
+    ).toHaveClass('w-full', 'max-w-none');
+    expect(
+      within(directory).getByRole('group', { name: 'Filter by account status' }),
+    ).toBeVisible();
+    const link = within(directory).getByRole('link', { name: /Alex Student/ });
+    expect(link).toHaveAttribute('href', PATHS.admin.studentEdit(student.id));
+    if (mode === 'edit') {
+      expect(link).toHaveAttribute('aria-current', 'true');
+      const preview = screen.getByRole('complementary', { name: 'Live preview' });
+      expect(within(preview).getByText(/Grade 5 - A · Guardian: Sam Student/)).toBeInTheDocument();
+      expect(within(preview).getByText('Active')).toBeInTheDocument();
+      expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
+      await user.click(
+        within(screen.getByRole('radiogroup', { name: 'Account status' })).getByRole('radio', {
+          name: 'Inactive',
+        }),
+      );
+      expect(within(preview).getByText('Inactive')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Rename SteamX ID' }));
+      expect(screen.getByRole('dialog', { name: 'Rename SteamX ID' })).toBeVisible();
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    }
+    await user.click(within(directory).getByRole('button', { name: 'Inactive' }));
+    expect(useUsersMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, role: 'student', status: 'INACTIVE' }),
+    );
+  });
+
+  it.each(['loading', 'not found', 'error'])(
+    'keeps directory in the edit grid during %s',
+    async (state) => {
+      if (state === 'loading') {
+        useUserMock.mockReturnValue({ isPending: true, error: null, refetch: refetchMock });
+      } else {
+        useUserMock.mockReturnValue({
+          isPending: false,
+          error: new ApiError(state === 'not found' ? 404 : 500, 'Error'),
+          refetch: refetchMock,
+        });
+      }
+      renderPage(PATHS.admin.studentEdit('missing'));
+      const directory = screen.getByRole('region', { name: 'Student Directory' });
+      expect(directory.parentElement).toHaveClass('xl:sticky', 'xl:overflow-y-auto');
+      if (state === 'loading')
+        expect(screen.getByLabelText('Loading student')).toHaveClass('motion-safe:animate-pulse');
+      if (state === 'not found') expect(screen.getByText('Student not found.')).toBeInTheDocument();
+      if (state === 'error') {
+        await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(refetchMock).toHaveBeenCalledOnce();
+      }
+    },
+  );
+});

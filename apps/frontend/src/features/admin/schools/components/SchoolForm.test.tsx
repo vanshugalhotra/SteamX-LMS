@@ -38,6 +38,11 @@ describe('SchoolForm', () => {
     );
 
     expect(screen.getByText('Your new school')).toBeInTheDocument();
+    const form = screen.getByRole('textbox', { name: /School name/ }).closest('form');
+    expect(form?.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    expect(form?.firstElementChild?.firstElementChild?.getAttribute('style')).toContain(
+      'linear-gradient',
+    );
     expect(screen.getByText('0 of 6 required fields filled')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Required fields completed' })).toHaveAttribute(
       'aria-valuenow',
@@ -82,6 +87,10 @@ describe('SchoolForm', () => {
       </MemoryRouter>,
     );
 
+    const form = screen.getByRole('textbox', { name: /School name/ }).closest('form');
+    expect(form?.firstElementChild?.firstElementChild?.getAttribute('style')).toContain(
+      'linear-gradient',
+    );
     expect(screen.getByText('4 of 5 required fields filled')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Required fields completed' })).toHaveAttribute(
       'aria-valuemax',

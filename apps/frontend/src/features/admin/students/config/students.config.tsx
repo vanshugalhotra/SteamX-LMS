@@ -55,15 +55,6 @@ export function getStudentColumns(
       cell: (s) => schoolName(s.schoolId),
     },
     {
-      key: 'class',
-      header: 'Class',
-      width: '1fr',
-      mobileLabel: true,
-      // TODO: the users list does not return the class section (only GET /users/:id does).
-      // Show it here once the backend adds it to the list item.
-      cell: () => <span className="text-gray-600">-</span>,
-    },
-    {
       key: 'status',
       header: 'Status',
       width: '.8fr',

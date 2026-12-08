@@ -12,6 +12,7 @@ export function StudentDirectory({ currentId }: { currentId?: string }) {
       searchMaxLength={STUDENTS_SEARCH_MAX_LENGTH}
       editPath={PATHS.admin.studentEdit}
       currentId={currentId}
+      rail
     />
   );
 }
