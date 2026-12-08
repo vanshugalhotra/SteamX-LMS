@@ -11,14 +11,14 @@ import { ItemType } from '../../generated/prisma/client.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import {
-  getPostgresCode,
-  getPrismaReason,
-  isPrismaKnownError,
-} from '../../common/errors/prisma-error.js';
+  isResubmissionDisabledViolation,
+  isSubmissionGuardViolation,
+  isSubmissionUniqueViolation,
+} from './submission-errors.js';
 import type { StudentAssignmentDetailRecord } from './student-assignments.repository.js';
 import { StudentAssignmentsRepository } from './student-assignments.repository.js';
 import { StorageCleanupQueueService } from '../../storage/storage-cleanup-queue.service.js';
-import { MAX_SUBMISSION_FILE_BYTES, StorageService } from '../../storage/storage.service.js';
+import { StorageService } from '../../storage/storage.service.js';
 import { assertValidKey, StorageInvalidArgumentError } from '../../storage/storage-keys.js';
 import { LearningAccessService } from '../learning-access.service.js';
 import {
@@ -37,23 +37,18 @@ import {
   SubmissionTargetChangedError,
 } from './student-submissions.repository.js';
 import type { NewSubmissionFile } from './student-submissions.repository.js';
+import {
+  extensionForMime,
+  fileSizeLimit,
+  fileUploadConfig,
+  hasExpectedFileMagic,
+  MIME_TYPES,
+  normalizeContentType,
+  SubmissionFileConfigError,
+  type SubmissionFileCandidate,
+} from './submission-files.js';
 
 const DOWNLOAD_URL_TTL_SECONDS = 300;
-const MEBIBYTE = 1024 * 1024;
-const MIME_TYPES = {
-  'application/pdf': { category: 'PDF', extension: '.pdf' },
-  'image/jpeg': { category: 'IMAGE', extension: '.jpg' },
-  'image/png': { category: 'IMAGE', extension: '.png' },
-  'image/webp': { category: 'IMAGE', extension: '.webp' },
-} as const;
-
-type SubmissionFileCandidate = {
-  itemId: string;
-  pendingKey: string;
-  filename: string;
-  mimeType: string;
-  sizeBytes: number;
-};
 
 /** Submits and replaces complete answer and file sets within the student's delivery scope. */
 @Injectable()
@@ -84,9 +79,27 @@ export class StudentSubmissionsService {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
 
+    const existing = await this.submissions.findSubmissionId({
+      assignmentId,
+      deliveryId: access.deliveryId,
+      schoolId: access.schoolId,
+      studentId,
+    });
+    if (existing && !assignment.allowResubmission) {
+      throw new ConflictException(API_ERROR.SUBMISSION_ALREADY_EXISTS);
+    }
+
     const mimeType = body.mimeType.trim().toLowerCase();
     const fileType = MIME_TYPES[mimeType as keyof typeof MIME_TYPES];
-    const config = fileUploadConfig(item.config);
+    let config: ReturnType<typeof fileUploadConfig>;
+    try {
+      config = fileUploadConfig(item.config);
+    } catch (error) {
+      if (error instanceof SubmissionFileConfigError) {
+        throw invalidSubmission([{ itemId, rule: 'fileUploadConfigInvalid' }]);
+      }
+      throw error;
+    }
     const sizeLimit = fileSizeLimit(config.maxSizeMb);
     if (
       !fileType ||
@@ -270,7 +283,16 @@ export class StudentSubmissionsService {
         continue;
       }
 
-      const config = fileUploadConfig(item.config);
+      let config: ReturnType<typeof fileUploadConfig>;
+      try {
+        config = fileUploadConfig(item.config);
+      } catch (error) {
+        if (error instanceof SubmissionFileConfigError) {
+          problems.push({ itemId: item.id, rule: 'fileUploadConfigInvalid' });
+          continue;
+        }
+        throw error;
+      }
       const files = groupsForItem[0]?.files ?? [];
       if (files.length === 0) {
         problems.push({ itemId: item.id, rule: 'fileRequired' });
@@ -322,6 +344,11 @@ export class StudentSubmissionsService {
           problems.push({ itemId: item.id, rule: 'uploadedFileTypeOrSizeInvalid' });
           continue;
         }
+        const prefix = await this.storage.readFirstBytes(file.pendingKey, 12);
+        if (!hasExpectedFileMagic(mimeType, prefix)) {
+          problems.push({ itemId: item.id, rule: 'uploadedFileTypeOrSizeInvalid' });
+          continue;
+        }
         candidates.push({
           itemId: item.id,
           pendingKey: file.pendingKey,
@@ -352,109 +379,9 @@ export class StudentSubmissionsService {
   }
 }
 
-function fileUploadConfig(config: unknown): {
-  maxFiles: number;
-  maxSizeMb: number;
-  allowedTypes: string[];
-} {
-  if (
-    config === null ||
-    typeof config !== 'object' ||
-    Array.isArray(config) ||
-    !('maxFiles' in config) ||
-    !('maxSizeMb' in config) ||
-    !('allowedTypes' in config) ||
-    typeof config.maxFiles !== 'number' ||
-    typeof config.maxSizeMb !== 'number' ||
-    !Array.isArray(config.allowedTypes) ||
-    !config.allowedTypes.every((type) => typeof type === 'string')
-  ) {
-    throw new Error('Expected a valid FILE_UPLOAD item configuration.');
-  }
-  return {
-    maxFiles: config.maxFiles,
-    maxSizeMb: config.maxSizeMb,
-    allowedTypes: config.allowedTypes,
-  };
-}
-
-function fileSizeLimit(maxSizeMb: number): number {
-  return Math.min(maxSizeMb * MEBIBYTE, MAX_SUBMISSION_FILE_BYTES);
-}
-
-function normalizeContentType(contentType: string): string {
-  return contentType.split(';', 1)[0]!.trim().toLowerCase();
-}
-
-function extensionForMime(mimeType: string): string {
-  const fileType = MIME_TYPES[mimeType as keyof typeof MIME_TYPES];
-  if (!fileType) {
-    throw new Error('Expected a supported submission file MIME type.');
-  }
-  return fileType.extension;
-}
-
 function invalidSubmission(details: Array<{ itemId: string; rule: string }>) {
   return new UnprocessableEntityException({
     ...API_ERROR.SUBMISSION_INVALID,
     details,
   });
-}
-
-function isSubmissionUniqueViolation(error: unknown): boolean {
-  if (getPostgresCode(error) === '23505') {
-    const reason = getPrismaReason(error).toLowerCase();
-    return (
-      reason.includes('submissions') && reason.includes('assignment') && reason.includes('student')
-    );
-  }
-  if (!isPrismaKnownError(error) || error.code !== 'P2002') {
-    return false;
-  }
-  const target = JSON.stringify(error.meta ?? '').toLowerCase();
-  return target.includes('assignment') && target.includes('student');
-}
-
-function isResubmissionDisabledViolation(error: unknown): boolean {
-  return (
-    getPostgresCode(error) === '23000' &&
-    collectErrorText(error).includes('assignment does not allow resubmission')
-  );
-}
-
-function isSubmissionGuardViolation(error: unknown): boolean {
-  const text = collectErrorText(error);
-  return (
-    getPostgresCode(error) === '23000' &&
-    (text.includes('trg_submissions_validate_insert') ||
-      text.includes('submissions require a published assignment') ||
-      text.includes('submissions require an active enrollment') ||
-      text.includes('submissions require current course access'))
-  );
-}
-
-function collectErrorText(value: unknown, depth = 0): string {
-  if (depth > 4 || value === null || typeof value !== 'object') {
-    return '';
-  }
-  if (value instanceof Error) {
-    return `${value.message} ${collectErrorText(value.cause, depth + 1)}`;
-  }
-  const record = value as Record<string, unknown>;
-  const fields = [
-    'message',
-    'constraint',
-    'detail',
-    'cause',
-    'driverAdapterError',
-    'reason',
-    'meta',
-  ];
-  return fields
-    .map((field) => {
-      const entry = record[field];
-      return typeof entry === 'string' ? entry : collectErrorText(entry, depth + 1);
-    })
-    .join(' ')
-    .toLowerCase();
 }

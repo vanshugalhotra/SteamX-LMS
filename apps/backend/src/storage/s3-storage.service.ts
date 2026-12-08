@@ -10,6 +10,7 @@ import {
   type S3ClientConfig,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
@@ -25,6 +26,8 @@ import {
 } from './storage.service.js';
 
 export const S3_CLIENT = Symbol('S3_CLIENT');
+const S3_REQUEST_TIMEOUT_MS = 15_000;
+const S3_CONNECTION_TIMEOUT_MS = 5_000;
 
 export interface S3StorageClientOptions {
   region: string;
@@ -36,6 +39,10 @@ export interface S3StorageClientOptions {
 export function createS3Client(options: S3StorageClientOptions): S3Client {
   const clientOptions: S3ClientConfig = {
     region: options.region,
+    requestHandler: new NodeHttpHandler({
+      connectionTimeout: S3_CONNECTION_TIMEOUT_MS,
+      requestTimeout: S3_REQUEST_TIMEOUT_MS,
+    }),
     // The SDK's default checksums break presigned browser uploads.
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',

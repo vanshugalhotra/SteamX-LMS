@@ -82,7 +82,10 @@ export class StudentSubmissionsRepository {
     files: NewSubmissionFile[];
     itemCount: number;
     isMcq: boolean;
-  }): Promise<{ submission: StudentSubmissionRecord; unchanged: boolean }> {
+  }): Promise<{
+    submission: StudentSubmissionRecord;
+    unchanged: boolean;
+  }> {
     return this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT id::text AS id
@@ -117,7 +120,12 @@ export class StudentSubmissionsRepository {
           select: {
             answers: { select: { itemId: true, answerText: true, selectedOptionId: true } },
             files: {
-              select: { itemId: true, filename: true, mimeType: true, sizeBytes: true },
+              select: {
+                itemId: true,
+                filename: true,
+                mimeType: true,
+                sizeBytes: true,
+              },
             },
           },
         });

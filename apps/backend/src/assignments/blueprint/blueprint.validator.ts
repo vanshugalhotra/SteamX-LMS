@@ -36,7 +36,7 @@ export function parseAssignmentBlueprint(value: unknown): AssignmentBlueprint {
 export function assertPublishableBlueprint(blueprint: AssignmentBlueprint): void {
   const problems: BlueprintProblem[] = [];
 
-  if (!Array.isArray(blueprint.items) || blueprint.items.length === 0) {
+  if (blueprint.items.length === 0) {
     problems.push({
       path: 'items',
       rule: 'minItems',
@@ -44,16 +44,15 @@ export function assertPublishableBlueprint(blueprint: AssignmentBlueprint): void
     });
   }
 
-  const items = Array.isArray(blueprint.items) ? blueprint.items : [];
-  const singleChoiceIndexes = items.flatMap((item, index) =>
+  const singleChoiceIndexes = blueprint.items.flatMap((item, index) =>
     item.type === ASSIGNMENT_ITEM_TYPE.SINGLE_CHOICE ? [index] : [],
   );
 
-  for (const [index, item] of items.entries()) {
+  for (const [index, item] of blueprint.items.entries()) {
     if (item.type !== ASSIGNMENT_ITEM_TYPE.SINGLE_CHOICE) {
       continue;
     }
-    const options = Array.isArray(item.options) ? item.options : [];
+    const options = item.options;
     const optionPath = `items.${index}.options`;
     if (options.length < 2) {
       problems.push({
@@ -62,7 +61,7 @@ export function assertPublishableBlueprint(blueprint: AssignmentBlueprint): void
         message: 'A single-choice item requires at least two options',
       });
     }
-    if (options.filter(isCorrectOption).length !== 1) {
+    if (options.filter((option) => option.isCorrect).length !== 1) {
       problems.push({
         path: optionPath,
         rule: 'exactlyOneCorrect',
@@ -71,7 +70,7 @@ export function assertPublishableBlueprint(blueprint: AssignmentBlueprint): void
     }
   }
 
-  if (singleChoiceIndexes.length > 0 && singleChoiceIndexes.length !== items.length) {
+  if (singleChoiceIndexes.length > 0 && singleChoiceIndexes.length !== blueprint.items.length) {
     problems.push({
       path: 'items',
       rule: 'homogeneousTypes',
@@ -93,9 +92,4 @@ export function assertPublishableBlueprint(blueprint: AssignmentBlueprint): void
       details: problems,
     });
   }
-}
-
-/** Checks that a candidate option explicitly marks itself correct. */
-function isCorrectOption(value: { isCorrect: boolean }): boolean {
-  return value.isCorrect;
 }
