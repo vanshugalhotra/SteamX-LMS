@@ -162,7 +162,7 @@ Open **Students** in the sidebar (`/steamx/admin/students`). The table uses serv
 
 Open **Class sections** in the sidebar (`/steamx/admin/class-sections`). The table supports server-side search, school filtering, and pagination.
 
-- **Add class section** and **Edit** show a live preview and required-field progress, with a searchable, school-filtered directory alongside the form on wider screens and below it on smaller screens. The section defaults to "All" when omitted on creation.
+- **Add class section** and **Edit** show a live preview and required-field progress below the form, with a searchable, school-filtered directory alongside on wider screens and below it on smaller screens. The section defaults to "All" when omitted on creation.
 - A class section can only be deleted if no students are assigned. Class sections do not have a status or student count in the list API.
 
 ## Project structure

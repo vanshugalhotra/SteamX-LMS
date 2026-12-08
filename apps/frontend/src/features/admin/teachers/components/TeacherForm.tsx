@@ -4,6 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { FormRenderer } from '@/components/form/FormRenderer';
+import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -149,8 +150,9 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
         onSubmit={(e) => {
           void onSubmit(e);
         }}
-        className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
+        className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
       >
+        <FormAccentBar />
         {formErrors.length > 0 && (
           <Alert className="mb-5">
             {formErrors.length === 1 ? (

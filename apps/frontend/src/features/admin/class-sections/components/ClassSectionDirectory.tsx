@@ -1,4 +1,5 @@
 import { DirectoryList } from '@/components/list/DirectoryList';
+import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { SearchBox } from '@/components/list/ListToolbar';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Pagination } from '@/components/ui/pagination';
@@ -41,8 +42,9 @@ export function ClassSectionDirectory({ currentId }: { currentId?: string }) {
   return (
     <section
       aria-labelledby="class-section-directory-title"
-      className="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
+      className="relative rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
     >
+      <FormAccentBar segmented />
       <div className="space-y-4">
         <div>
           <h2 id="class-section-directory-title" className="text-lg font-semibold">

@@ -156,11 +156,19 @@ describe('Class section pages', () => {
     expect(directory.parentElement?.parentElement).toHaveClass(
       'xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]',
     );
+    const form = screen.getByRole('textbox', { name: /Class \*/ }).closest('form');
+    const card = form?.parentElement;
+    const preview = screen.getByRole('complementary', { name: 'Live preview' });
+    expect(card?.parentElement).toBe(preview.parentElement);
+    expect(card?.nextElementSibling).toBe(preview);
+    expect(card?.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    expect(card?.firstElementChild?.children).toHaveLength(4);
+    expect(directory.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    expect(directory.firstElementChild?.children).toHaveLength(4);
     const link = within(directory).getByRole('link', { name: /Grade 8 - A/ });
     expect(link).toHaveAttribute('href', PATHS.admin.classSectionEdit(section.id));
     if (mode === 'edit') {
       expect(link).toHaveAttribute('aria-current', 'true');
-      const preview = screen.getByRole('complementary', { name: 'Live preview' });
       expect(within(preview).getByText('Grade 8 - A')).toBeInTheDocument();
       expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
       await user.clear(screen.getByRole('textbox', { name: /Section \*/ }));
