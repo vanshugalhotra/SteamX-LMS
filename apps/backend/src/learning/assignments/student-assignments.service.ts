@@ -1,6 +1,5 @@
 /** Applies learning access rules and maps the authenticated student's assignment reads. */
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { DeliveryAssignmentsService } from '../../assignments/delivery/delivery-assignments.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { paginate } from '../../common/pagination/paginate.js';
@@ -17,13 +16,14 @@ import type {
   StudentAssignmentSummaryDto,
 } from './dto/student-assignment-response.dto.js';
 import type { StudentAssignmentGradesResponseDto } from './dto/student-assignment-grades-response.dto.js';
+import { StudentAssignmentsRepository } from './student-assignments.repository.js';
 
 /** Provides access-checked student assignment list and detail reads. */
 @Injectable()
 export class StudentAssignmentsService {
   constructor(
     private readonly access: LearningAccessService,
-    private readonly assignments: DeliveryAssignmentsService,
+    private readonly assignments: StudentAssignmentsRepository,
   ) {}
 
   /** Lists published visible assignments and only the authenticated student's submission state. */
@@ -37,11 +37,7 @@ export class StudentAssignmentsService {
       throw new ForbiddenException(API_ERROR.FORBIDDEN);
     }
 
-    const page = await this.assignments.findStudentAssignments(
-      access.deliveryId,
-      access.studentId,
-      query,
-    );
+    const page = await this.assignments.findMany(access.deliveryId, access.studentId, query);
     const now = new Date();
     return paginate(
       page.items.map((assignment) => toStudentAssignmentSummary(assignment, now)),
@@ -63,7 +59,7 @@ export class StudentAssignmentsService {
     }
 
     const now = new Date();
-    const assignment = await this.assignments.findStudentAssignmentById(
+    const assignment = await this.assignments.findById(
       access.deliveryId,
       access.studentId,
       assignmentId,
@@ -85,10 +81,7 @@ export class StudentAssignmentsService {
       throw new ForbiddenException(API_ERROR.FORBIDDEN);
     }
 
-    const records = await this.assignments.findStudentAssignmentGrades(
-      access.deliveryId,
-      access.studentId,
-    );
+    const records = await this.assignments.findGrades(access.deliveryId, access.studentId);
     return toStudentAssignmentGrades(records, new Date());
   }
 }

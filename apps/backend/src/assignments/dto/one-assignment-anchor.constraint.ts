@@ -5,7 +5,7 @@ import {
   type ValidatorConstraintInterface,
 } from 'class-validator';
 
-@ValidatorConstraint({ name: 'oneTemplateAnchor', async: false })
+@ValidatorConstraint({ name: 'oneAssignmentAnchor', async: false })
 export class OneAssignmentAnchorConstraint implements ValidatorConstraintInterface {
   validate(_value: unknown, args: ValidationArguments): boolean {
     const body = args.object as Record<string, unknown>;

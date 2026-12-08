@@ -1,10 +1,13 @@
 /** Applies active-teacher visibility and release-equivalent write eligibility to assignments. */
 import { ConflictException, Injectable } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { DeliveryStatus } from '../../generated/prisma/client.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { CourseAccessService } from '../../subscriptions/course-access.service.js';
 import { DeliveryAccessService } from '../../deliveries/delivery-access.service.js';
+import type { AssignmentDetailRecord } from './delivery-assignments.repository.js';
+import { DeliveryAssignmentsRepository } from './delivery-assignments.repository.js';
 
 /** Provides delivery lookup and write checks shared by assignment CRUD and publishing. */
 @Injectable()
@@ -12,7 +15,20 @@ export class DeliveryAssignmentAccessService {
   constructor(
     private readonly deliveryAccess: DeliveryAccessService,
     private readonly courseAccess: CourseAccessService,
+    private readonly assignments: DeliveryAssignmentsRepository,
   ) {}
+
+  /** Loads an assignment in its delivery scope so missing and foreign IDs share a 404. */
+  async requireAssignment(
+    deliveryId: string,
+    assignmentId: string,
+  ): Promise<AssignmentDetailRecord> {
+    const assignment = await this.assignments.findById(deliveryId, assignmentId);
+    if (!assignment) {
+      throw new NotFoundException(API_ERROR.NOT_FOUND);
+    }
+    return assignment;
+  }
 
   /** Loads a delivery after requiring an active teacher assignment, without subscription gating. */
   loadForRead(actor: AuthContext, deliveryId: string) {

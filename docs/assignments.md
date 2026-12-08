@@ -23,13 +23,17 @@ Publishing requires an active delivery, a current course subscription, a due dat
 and a student-facing lesson if the assignment is lesson-anchored. A template copy must use an active
 template from the delivery's course. It cannot be copied twice into the same delivery.
 
-Title, description, due date, and resubmission setting can be changed in any status. Items and options
-are editable only while the assignment is not published and has no submissions. Template-copy items
-stay locked; their rubric text can change only while unlocked.
+Title, description, due date, and resubmission setting can be changed in any status. A published
+assignment must keep a due date; clearing `dueAt` is rejected. Items and options are editable only
+while the assignment is not published and has no submissions. Template-copy items stay locked; their
+rubric text can change only while unlocked.
 
 Students see only `PUBLISHED` assignments in an active delivery where they are enrolled and the
 school has current course access. Lesson-anchored assignments also need an active or archived
 `STUDENT` lesson released to that delivery. `DRAFT` and `UNPUBLISHED` assignments are hidden.
+
+Only assignments with no submissions can be deleted. Unpublishing a `DRAFT` is rejected;
+repeated unpublishing of an `UNPUBLISHED` assignment is idempotent.
 
 ## Submissions and late work
 

@@ -31,7 +31,7 @@ export class AssignmentPublishingService {
     assignmentId: string,
   ): Promise<DeliveryAssignmentResponseDto> {
     const delivery = await this.access.loadForRead(actor, deliveryId);
-    const current = await this.requireAssignment(deliveryId, assignmentId);
+    const current = await this.access.requireAssignment(deliveryId, assignmentId);
     await this.access.assertWriteEligibility(delivery);
     if (current.status === AssignmentStatus.PUBLISHED) {
       return toDeliveryAssignmentDetailResponse(this.assignments, current);
@@ -57,7 +57,7 @@ export class AssignmentPublishingService {
       current.publishedAt ?? new Date(),
     );
     if (!updated) {
-      const latest = await this.requireAssignment(deliveryId, assignmentId);
+      const latest = await this.access.requireAssignment(deliveryId, assignmentId);
       if (latest.status === AssignmentStatus.PUBLISHED) {
         return toDeliveryAssignmentDetailResponse(this.assignments, latest);
       }
@@ -77,7 +77,7 @@ export class AssignmentPublishingService {
     assignmentId: string,
   ): Promise<DeliveryAssignmentResponseDto> {
     const delivery = await this.access.loadForRead(actor, deliveryId);
-    const current = await this.requireAssignment(deliveryId, assignmentId);
+    const current = await this.access.requireAssignment(deliveryId, assignmentId);
     await this.access.assertWriteEligibility(delivery);
     if (current.status === AssignmentStatus.UNPUBLISHED) {
       return toDeliveryAssignmentDetailResponse(this.assignments, current);
@@ -87,7 +87,7 @@ export class AssignmentPublishingService {
     }
     const updated = await this.assignments.unpublish(deliveryId, assignmentId, current.status);
     if (!updated) {
-      const latest = await this.requireAssignment(deliveryId, assignmentId);
+      const latest = await this.access.requireAssignment(deliveryId, assignmentId);
       if (latest.status === AssignmentStatus.UNPUBLISHED) {
         return toDeliveryAssignmentDetailResponse(this.assignments, latest);
       }
@@ -98,14 +98,5 @@ export class AssignmentPublishingService {
       'Delivery assignment unpublished',
     );
     return toDeliveryAssignmentDetailResponse(this.assignments, updated);
-  }
-
-  /** Loads an assignment only when it belongs to the already-visible delivery. */
-  private async requireAssignment(deliveryId: string, assignmentId: string) {
-    const assignment = await this.assignments.findById(deliveryId, assignmentId);
-    if (!assignment) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
-    }
-    return assignment;
   }
 }

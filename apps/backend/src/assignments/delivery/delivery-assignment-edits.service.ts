@@ -38,7 +38,7 @@ export class DeliveryAssignmentEditsService {
     if (Object.values(body).every((value) => value === undefined)) {
       throw new BadRequestException(API_ERROR.EMPTY_UPDATE);
     }
-    const current = await this.requireAssignment(deliveryId, assignmentId);
+    const current = await this.access.requireAssignment(deliveryId, assignmentId);
     await this.access.assertWriteEligibility(delivery);
     if (current.status === AssignmentStatus.PUBLISHED && body.dueAt === null) {
       throw new ConflictException(API_ERROR.ASSIGNMENT_DUE_DATE_REQUIRED);
@@ -88,7 +88,7 @@ export class DeliveryAssignmentEditsService {
   /** Deletes an assignment and its content only when no submission exists. */
   async delete(actor: AuthContext, deliveryId: string, assignmentId: string): Promise<void> {
     const delivery = await this.access.loadForRead(actor, deliveryId);
-    await this.requireAssignment(deliveryId, assignmentId);
+    await this.access.requireAssignment(deliveryId, assignmentId);
     await this.access.assertWriteEligibility(delivery);
     try {
       if (!(await this.assignments.deleteIfUnused(deliveryId, assignmentId))) {
@@ -103,14 +103,6 @@ export class DeliveryAssignmentEditsService {
     }
   }
 
-  /** Loads an assignment in its delivery scope so missing and foreign IDs share a 404. */
-  private async requireAssignment(deliveryId: string, assignmentId: string) {
-    const assignment = await this.assignments.findById(deliveryId, assignmentId);
-    if (!assignment) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
-    }
-    return assignment;
-  }
   /** Maps database freeze trigger failures to the service's stable content-lock response. */
   private mapFreezeError(error: unknown): void {
     const reason = getPrismaReason(error).toLowerCase();

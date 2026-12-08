@@ -25,7 +25,7 @@ import type {
   StudentAssignmentGradeRecord,
   StudentAssignmentListRecord,
   StudentSubmissionRecord,
-} from '../../assignments/delivery/delivery-assignments.repository.js';
+} from './student-assignments.repository.js';
 
 /** Converts list rows without exposing submission or assignment internals. */
 export function toStudentAssignmentSummary(

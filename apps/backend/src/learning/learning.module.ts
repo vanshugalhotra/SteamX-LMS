@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { AssetsModule } from '../assets/assets.module.js';
-import { AssignmentsModule } from '../assignments/assignments.module.js';
 import { CurriculumModule } from '../curriculum/curriculum.module.js';
 import { DeliveriesModule } from '../deliveries/deliveries.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
@@ -13,6 +12,7 @@ import { LearningService } from './learning.service.js';
 import { StudentAssignmentsController } from './assignments/student-assignments.controller.js';
 import { StudentAssignmentGradesController } from './assignments/student-assignment-grades.controller.js';
 import { StudentAssignmentsService } from './assignments/student-assignments.service.js';
+import { StudentAssignmentsRepository } from './assignments/student-assignments.repository.js';
 import { StudentSubmissionsRepository } from './assignments/student-submissions.repository.js';
 import { StudentSubmissionsService } from './assignments/student-submissions.service.js';
 
@@ -23,7 +23,6 @@ import { StudentSubmissionsService } from './assignments/student-submissions.ser
     DeliveriesModule,
     CurriculumModule,
     AssetsModule,
-    AssignmentsModule,
     StorageModule,
   ],
   controllers: [
@@ -36,6 +35,7 @@ import { StudentSubmissionsService } from './assignments/student-submissions.ser
     LearningAccessService,
     LearningService,
     StudentAssignmentsService,
+    StudentAssignmentsRepository,
     StudentSubmissionsRepository,
     StudentSubmissionsService,
   ],

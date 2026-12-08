@@ -1,7 +1,7 @@
 /** Validates and compares student answers without persistence or framework dependencies. */
 import { ASSIGNMENT_ITEM_TYPE, ASSIGNMENT_LIMITS } from '../../assignments/blueprint/constants.js';
 import { gradeFromPercent, mcqPercent } from '../../grading/grade-scale.js';
-import type { StudentAssignmentDetailRecord } from '../../assignments/delivery/delivery-assignments.service.js';
+import type { StudentAssignmentDetailRecord } from './student-assignments.repository.js';
 
 export type SubmissionAnswerInput = {
   itemId: string;

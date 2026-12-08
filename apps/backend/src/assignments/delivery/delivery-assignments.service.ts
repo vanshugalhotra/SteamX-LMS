@@ -16,24 +16,11 @@ import type {
   DeliveryAssignmentResponseDto,
   DeliveryAssignmentSummaryDto,
 } from '../dto/delivery-assignment-response.dto.js';
-import type {
-  StudentAssignmentCounts,
-  StudentAssignmentDetailRecord,
-  StudentAssignmentGradeRecord,
-  StudentAssignmentListRecord,
-} from './delivery-assignments.repository.js';
-import type { StudentSubmissionState } from '../../learning/assignments/assignment-student-rules.js';
+import type {} from './delivery-assignments.repository.js';
 import { DeliveryAssignmentAccessService } from './delivery-assignment-access.service.js';
 import { toDeliveryAssignmentDetailResponse } from './delivery-assignment-response.js';
 import { toDeliveryAssignmentSummary } from './delivery-assignments.mapper.js';
 import { DeliveryAssignmentsRepository } from './delivery-assignments.repository.js';
-
-export type {
-  StudentAssignmentCounts,
-  StudentAssignmentDetailRecord,
-  StudentAssignmentGradeRecord,
-  StudentAssignmentListRecord,
-} from './delivery-assignments.repository.js';
 
 /** Creates DRAFT assignments and serves delivery-scoped list and detail reads. */
 @Injectable()
@@ -104,49 +91,8 @@ export class DeliveryAssignmentsService {
     assignmentId: string,
   ): Promise<DeliveryAssignmentResponseDto> {
     await this.access.loadForRead(actor, deliveryId);
-    const assignment = await this.requireAssignment(deliveryId, assignmentId);
+    const assignment = await this.access.requireAssignment(deliveryId, assignmentId);
     return toDeliveryAssignmentDetailResponse(this.assignments, assignment);
-  }
-
-  /** Delegates student-scoped list reads to the assignments repository. */
-  findStudentAssignments(
-    deliveryId: string,
-    studentId: string,
-    query: {
-      page: number;
-      limit: number;
-      state?: StudentSubmissionState;
-      lessonId?: string;
-      moduleId?: string;
-    },
-  ): Promise<{ items: StudentAssignmentListRecord[]; total: number }> {
-    return this.assignments.findStudentAssignments(deliveryId, studentId, query);
-  }
-
-  /** Delegates one student-scoped read of graded visible assignments. */
-  findStudentAssignmentGrades(
-    deliveryId: string,
-    studentId: string,
-  ): Promise<StudentAssignmentGradeRecord[]> {
-    return this.assignments.findStudentAssignmentGrades(deliveryId, studentId);
-  }
-
-  /** Delegates one grouped read of the student's visible assignment states. */
-  countStudentAssignmentStates(
-    deliveryId: string,
-    studentId: string,
-  ): Promise<StudentAssignmentCounts> {
-    return this.assignments.countStudentAssignmentStates(deliveryId, studentId);
-  }
-
-  /** Delegates a student-scoped detail read to the assignments repository. */
-  findStudentAssignmentById(
-    deliveryId: string,
-    studentId: string,
-    assignmentId: string,
-    now?: Date,
-  ): Promise<StudentAssignmentDetailRecord | null> {
-    return this.assignments.findStudentAssignmentById(deliveryId, studentId, assignmentId, now);
   }
 
   /** Validates optional module and lesson anchors using the curriculum's scoped services. */
@@ -161,14 +107,5 @@ export class DeliveryAssignmentsService {
     if (lessonId !== undefined && !(await this.lessons.findAssignmentAnchor(courseId, lessonId))) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
-  }
-
-  /** Loads an assignment in its delivery scope so missing and foreign IDs share a 404. */
-  private async requireAssignment(deliveryId: string, assignmentId: string) {
-    const assignment = await this.assignments.findById(deliveryId, assignmentId);
-    if (!assignment) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
-    }
-    return assignment;
   }
 }

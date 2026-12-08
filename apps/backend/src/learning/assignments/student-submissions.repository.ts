@@ -9,7 +9,7 @@ import { computeMcqGrade } from './submission-rules.js';
 import {
   STUDENT_SUBMISSION_SELECT,
   type StudentSubmissionRecord,
-} from '../../assignments/delivery/delivery-assignments.repository.js';
+} from './student-assignments.repository.js';
 
 export type NewSubmissionFile = {
   itemId: string;
