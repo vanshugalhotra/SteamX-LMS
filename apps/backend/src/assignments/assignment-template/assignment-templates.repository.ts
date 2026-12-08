@@ -107,5 +107,5 @@ export class AssignmentTemplatesRepository {
 
 /** Converts validated blueprint data to Prisma's JSON input type. */
 function toJsonInput(blueprint: AssignmentBlueprint): Prisma.InputJsonValue {
-  return JSON.parse(JSON.stringify(blueprint)) as Prisma.InputJsonValue;
+  return blueprint as Prisma.InputJsonValue;
 }

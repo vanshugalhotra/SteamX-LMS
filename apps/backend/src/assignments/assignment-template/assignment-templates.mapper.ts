@@ -33,7 +33,7 @@ export function toAssignmentTemplateResponse(
 function mapSummary(
   template: AssignmentTemplate,
   blueprint: AssignmentBlueprint,
-): Omit<AssignmentTemplateSummaryDto, never> {
+): AssignmentTemplateSummaryDto {
   return {
     id: template.id,
     courseId: template.courseId,
