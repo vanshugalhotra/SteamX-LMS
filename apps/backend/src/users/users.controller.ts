@@ -196,14 +196,15 @@ export class UsersController {
   // POST /users/:id/reset-password — Reset a user password
   // ─────────────────────────────────────────
 
-  /** Resets another visible user's password; returns no content and rejects self-reset. */
+  /** Resets a manageable user's password; rejects self-reset and platform-staff targets. */
   @RequirePermission(PERMISSION.USER_PASSWORD_RESET)
   @Post(':id/reset-password')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Reset a user password' })
   @ApiNoContentResponse({ description: 'Password reset; the user must change it after login.' })
   @ApiBadRequestResponse({
-    description: 'The user ID or password is invalid, or this is a self-reset.',
+    description:
+      'The user ID or password is invalid, this is a self-reset, or the target is unmanageable.',
   })
   @ApiNotFoundResponse({ description: 'User not found or not visible.' })
   resetPassword(

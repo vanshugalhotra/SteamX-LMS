@@ -41,6 +41,9 @@ pnpm --filter frontend typecheck
 - Keep tests independent and focused on observable behavior.
 - Mock external boundaries in unit tests; do not mock PostgreSQL in database or e2e tests.
 - Add a database test for new database constraints or triggers and an e2e test for new routes.
+- The invariant suite checks authorization metadata on every registered controller route and probes
+  API routes anonymously. Keep route-specific role and resource behavior in focused feature tests,
+  rather than adding special cases to a global route sweep.
 - Use an isolated test database. Never run reset commands against shared or production data.
 - For the manual fixture accounts, see [testing seed data](./testing-seed-data.md). That seed is
   for a fresh development database, not the automated test database.

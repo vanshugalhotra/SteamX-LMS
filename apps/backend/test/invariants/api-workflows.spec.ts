@@ -4,7 +4,6 @@ import {
   assertEveryResponseSafe,
   assertStatus,
   startInvariantApi,
-  type ApiRoute,
   type InvariantApi,
 } from '../support/invariant-api.js';
 
@@ -315,7 +314,7 @@ describe('Documented API workflows', () => {
     );
   });
 
-  it('walks the default permission matrix for admin, teacher, and student', async () => {
+  it('checks representative default-role boundaries and authenticated-only access', async () => {
     const admin = (await api.login()).cookie;
     const school = await createSchool(admin, 'Workflow Permission School');
     const section = await createSection(admin, school.id);
@@ -327,117 +326,19 @@ describe('Documented API workflows', () => {
     for (const session of [teacherSession, studentSession]) {
       assertStatus(await api.send('GET', '/api/v1/auth/me', { cookie: session.cookie }), 200);
       assertStatus(
-        await api.send('POST', '/api/v1/auth/logout', {
-          cookie: session.cookie,
-          body: {},
-        }),
-        204,
+        await api.send('GET', '/api/v1/schools', { cookie: session.cookie }),
+        403,
+        'PERMISSION_REQUIRED',
       );
-      for (const route of api.routes.filter(isBackendRoute)) {
-        if (isPublicRoute(route) || isSessionOnlyRoute(route)) {
-          continue;
-        }
-        if (route.path === '/api/v1/assignments/defaults') {
-          assertStatus(
-            await api.send(route.method, concretePath(route), { cookie: session.cookie }),
-            200,
-          );
-          continue;
-        }
-        const options: { body?: object } = {};
-        if (
-          route.method === 'PUT' &&
-          route.path.endsWith('/assignments/:assignmentId/submission')
-        ) {
-          options.body = { answers: [] };
-        }
-        if (route.method === 'PUT' && route.path.endsWith('/submissions/:submissionId/grade')) {
-          options.body = { submittedAt: new Date().toISOString(), level: '4' };
-        }
-        if (route.method === 'POST' || route.method === 'PATCH' || route.method === 'DELETE') {
-          options.body = {};
-          if (route.method === 'POST' && route.path.endsWith('/deliveries/:id/enrollments')) {
-            options.body = { studentIds: [randomUUID()] };
-          }
-        }
-        if (route.method === 'POST' && route.path.endsWith('/items/:itemId/submission-files')) {
-          options.body = {
-            filename: 'permission-matrix.pdf',
-            mimeType: 'application/pdf',
-            sizeBytes: 16,
-          };
-        }
-        if (
-          session === teacherSession &&
-          route.path.startsWith('/api/v1/deliveries/:id/assignments')
-        ) {
-          if (route.method === 'POST' && route.path.endsWith('/from-template')) {
-            options.body = { templateId: randomUUID() };
-          } else if (route.method === 'POST') {
-            options.body = { title: 'Permission matrix draft' };
-          } else if (route.method === 'PATCH') {
-            options.body = { title: 'Permission matrix update' };
-          }
-        }
-        const response = await api.send(route.method, concretePath(route), {
-          cookie: session.cookie,
-          ...options,
-        });
-        if (
-          session === teacherSession &&
-          route.path.startsWith('/api/v1/deliveries/:id/assignments')
-        ) {
-          assertStatus(response, 404, 'NOT_FOUND');
-          continue;
-        }
-        if (route.path.startsWith('/api/v1/learning')) {
-          if (session === teacherSession) {
-            if (
-              route.path.endsWith('/lessons/:lessonId/content') ||
-              route.path.endsWith('/lessons/:lessonId/assets/:assetId/access')
-            ) {
-              assertStatus(response, 404, 'NOT_FOUND');
-            } else if (route.path.endsWith('/items/:itemId/submission-files')) {
-              assertStatus(response, 403, 'PERMISSION_REQUIRED');
-            } else if (route.path.endsWith('/lessons/:lessonId/completion')) {
-              assertStatus(response, 403, 'PERMISSION_REQUIRED');
-            } else if (route.path.endsWith('/progress')) {
-              assertStatus(response, 404, 'NOT_FOUND');
-            } else if (route.path.endsWith('/grades')) {
-              assertStatus(response, 404, 'NOT_FOUND');
-            } else if (route.path.endsWith('/assignments/:assignmentId/submission')) {
-              assertStatus(response, 403, 'PERMISSION_REQUIRED');
-            } else if (route.path.includes('/assignments')) {
-              assertStatus(response, 404, 'NOT_FOUND');
-            } else {
-              assertStatus(response, 403, 'FORBIDDEN');
-            }
-          } else if (route.path.endsWith('/courses')) {
-            assertStatus(response, 200);
-          } else {
-            assertStatus(response, 404, 'NOT_FOUND');
-          }
-          continue;
-        }
-        if (session === teacherSession && route.path.includes('/deliveries/:id/enrollments')) {
-          assertStatus(response, 404, 'NOT_FOUND');
-          continue;
-        }
-        if (session === teacherSession && route.path.includes('/deliveries/:id/releases')) {
-          assertStatus(response, 404, 'NOT_FOUND');
-          continue;
-        }
-        if (
-          session === teacherSession &&
-          route.method === 'GET' &&
-          route.path.includes('deliveries') &&
-          !route.path.includes('/teachers')
-        ) {
-          assertStatus(response, route.path.endsWith('/deliveries') ? 200 : 404);
-          continue;
-        }
-        assertStatus(response, 403, 'PERMISSION_REQUIRED');
-      }
+      assertStatus(
+        await api.send('GET', '/api/v1/users', { cookie: session.cookie }),
+        403,
+        'PERMISSION_REQUIRED',
+      );
+      assertStatus(
+        await api.send('GET', '/api/v1/assignments/defaults', { cookie: session.cookie }),
+        200,
+      );
     }
     assertStatus(await api.send('GET', '/api/v1/schools', { cookie: admin }), 200);
     assertStatus(await api.send('GET', '/api/v1/users', { cookie: admin }), 200);
@@ -631,22 +532,4 @@ function cookieFrom(response: { headers: Record<string, string | string[] | unde
     throw new Error('Password change did not refresh the session cookie.');
   }
   return first.split(';', 1)[0]!;
-}
-
-function concretePath(route: ApiRoute): string {
-  return route.path.replace(/:[A-Za-z0-9_]+/g, () => randomUUID()).replace(/\*[\w]+/g, 'live');
-}
-
-function isBackendRoute(route: ApiRoute): boolean {
-  return route.path.startsWith('/api/v1/') || route.path.startsWith('/health/');
-}
-
-function isPublicRoute(route: ApiRoute): boolean {
-  return route.path === '/api/v1/auth/login' || route.path.startsWith('/health/');
-}
-
-function isSessionOnlyRoute(route: ApiRoute): boolean {
-  return ['/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/change-password'].includes(
-    route.path,
-  );
 }

@@ -1113,7 +1113,7 @@ Caller: authenticated role with `user.password.reset`; resets another visible us
 - [auto] When a student without `user.password.reset` calls -> expect `403 FORBIDDEN`.
 - [auto] When school staff has a custom reset grant but targets another user -> current self-only visibility returns `404`; targeting self is rejected with `400 CANNOT_RESET_OWN_PASSWORD`.
 - [auto] When no cookie is sent -> expect `401 UNAUTHORIZED`.
-- [auto: known-failing] When target is another platform-staff account -> expect `400 USER_NOT_MANAGEABLE`; the service currently permits this reset.
+- [auto] When target is another platform-staff account -> expect `400 USER_NOT_MANAGEABLE`.
 - [auto] When ID is malformed -> expect `400 BAD_REQUEST`; missing or invisible target -> expect `404 NOT_FOUND`.
 - [manual] When reset is repeatedly submitted -> there is no request rate limiter or idempotency key; an accepted reset invalidates prior tokens.
 

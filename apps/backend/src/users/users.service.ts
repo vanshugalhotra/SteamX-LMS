@@ -384,6 +384,7 @@ export class UsersService {
     if (user.id === actor.userId) {
       throw new BadRequestException(API_ERROR.CANNOT_RESET_OWN_PASSWORD);
     }
+    this.assertSchoolUser(user);
 
     this.validatePassword(newPassword, user.steamxId);
     const passwordHash = await this.passwords.hash(newPassword);
