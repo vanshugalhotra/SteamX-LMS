@@ -1,11 +1,11 @@
 /** staging:destroy-all — Destroy everything: Foundation (data) + Cert. */
 import {
   appStackExists,
+  deleteLocalDevAccessKeys,
   deleteMediaSigningPrivateKeySecret,
   getConfig,
   promptConfirmation,
   run,
-  runCapture,
   stackPrefix,
 } from './helpers.js';
 
@@ -29,21 +29,7 @@ async function main(): Promise<void> {
 
   await promptConfirmation('destroy staging data');
 
-  // Delete IAM access keys of the local-dev user
-  const userName = `steamx-${config.envName}-local-dev`;
-  try {
-    const keysJson = runCapture(
-      `aws iam list-access-keys --user-name ${userName} --query "AccessKeyMetadata[].AccessKeyId" --output json`,
-    );
-    const keys = JSON.parse(keysJson) as string[];
-    for (const keyId of keys) {
-      console.log(`Deleting access key ${keyId} for ${userName}...`);
-      run(`aws iam delete-access-key --user-name ${userName} --access-key-id ${keyId}`);
-    }
-  } catch {
-    console.log(`No access keys to delete for ${userName} (or user does not exist).`);
-  }
-
+  deleteLocalDevAccessKeys(config);
   run(`pnpm exec cdk destroy ${prefix}Foundation --exclusively --force`);
   deleteMediaSigningPrivateKeySecret(config);
   run(`pnpm exec cdk destroy ${prefix}Cert --exclusively --force`);

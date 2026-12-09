@@ -16,6 +16,27 @@ export function stackPrefix(config: EnvConfig): string {
   return getStackPrefix(config.envName);
 }
 
+export function deleteLocalDevAccessKeys(config: EnvConfig): void {
+  const userName = `steamx-${config.envName}-local-dev`;
+  const userCount = runCapture(
+    `aws iam list-users --query "Users[?UserName=='${userName}'] | length(@)" --output text`,
+  );
+  if (userCount === '0') {
+    console.log(`Local development user ${userName} does not exist; skipping access-key cleanup.`);
+    return;
+  }
+
+  const keyIds = runCapture(
+    `aws iam list-access-keys --user-name ${userName} --query "AccessKeyMetadata[].AccessKeyId" --output text`,
+  )
+    .split(/\s+/)
+    .filter(Boolean);
+  for (const keyId of keyIds) {
+    console.log(`Deleting one access key for ${userName}...`);
+    run(`aws iam delete-access-key --user-name ${userName} --access-key-id ${keyId}`);
+  }
+}
+
 export function deleteMediaSigningPrivateKeySecret(config: EnvConfig): void {
   const secretArn = runCapture(
     `aws secretsmanager list-secrets --filters Key=name,Values=${config.mediaSigningPrivateKeySecretName} --region ${config.region} --query "SecretList[0].ARN" --output text`,

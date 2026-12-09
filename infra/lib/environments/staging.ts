@@ -1,7 +1,6 @@
 import type { EnvConfig } from './types.js';
 
 const DOMAIN_NAME = 'version26.in';
-const LOCAL_DEV_CORS_ORIGINS = ['http://localhost:3000', 'http://localhost:5173'];
 
 export const stagingConfig: EnvConfig = {
   envName: 'staging',
@@ -23,7 +22,6 @@ goR5SOXcAK7IzpQ3udoKM3vt5CD/9GN1IkMtpjYiIM9UERFoBq5o9FKnXiuai6YO
 aQIDAQAB
 -----END PUBLIC KEY-----`,
   mediaSigningPrivateKeySecretName: 'steamx-staging-cloudfront-media-signing-private-key',
-  localDevCorsOrigins: LOCAL_DEV_CORS_ORIGINS,
   apiScaling: {
     minTasks: 1,
     maxTasks: 2,

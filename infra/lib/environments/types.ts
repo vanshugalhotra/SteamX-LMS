@@ -10,7 +10,6 @@ export interface EnvConfig {
   appOrigin: string;
   mediaSigningPublicKeyPem: string;
   mediaSigningPrivateKeySecretName: string;
-  localDevCorsOrigins: string[];
   apiScaling: {
     minTasks: number;
     maxTasks: number;

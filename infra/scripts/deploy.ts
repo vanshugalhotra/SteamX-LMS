@@ -12,6 +12,16 @@ import {
 const VALID_TARGETS = ['all', 'cert', 'foundation', 'app'] as const;
 type Target = (typeof VALID_TARGETS)[number];
 
+function shouldEnableLocalDev(args: string[], target: Target): boolean {
+  if (args.some((arg) => arg !== '--local-dev') || args.length > 1) {
+    throw new Error('The only optional argument is --local-dev.');
+  }
+  if (args.includes('--local-dev') && target !== 'foundation' && target !== 'all') {
+    throw new Error('--local-dev is only valid when deploying foundation or all stacks.');
+  }
+  return args.includes('--local-dev');
+}
+
 function deployStack(stackName: string, extraArgs = ''): void {
   console.log(`\n--- cdk diff ${stackName} ---`);
   try {
@@ -41,6 +51,7 @@ async function main(): Promise<void> {
     );
   }
 
+  const localDev = shouldEnableLocalDev(process.argv.slice(3), target);
   const targets: Target[] = target === 'all' ? ['cert', 'foundation', 'app'] : [target];
 
   for (const t of targets) {
@@ -55,7 +66,7 @@ async function main(): Promise<void> {
         if (isRdsStopped(config)) {
           startRdsAndWait(config);
         }
-        deployStack(`${prefix}Foundation`);
+        deployStack(`${prefix}Foundation`, `-c localDev=${localDev}`);
         break;
       }
       case 'app': {
