@@ -20,6 +20,7 @@ describe('buildHlsJobSettings', () => {
       Type: 'HLS_GROUP_SETTINGS',
       HlsGroupSettings: {
         Destination: 's3://media/assets/asset-id/file-id/hls/index',
+        MinSegmentLength: 0,
         SegmentLength: 8,
       },
     });

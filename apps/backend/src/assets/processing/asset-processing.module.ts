@@ -12,13 +12,34 @@ import {
 import { NoPlaybackAssetProcessor } from './no-playback-asset-processors.js';
 import { MediaConvertVideoProcessor } from './mediaconvert-video-processor.js';
 
+export function createMediaConvertClient(options: {
+  region: string;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+}): MediaConvertClient {
+  return new MediaConvertClient({
+    region: options.region,
+    ...(options.accessKeyId &&
+      options.secretAccessKey && {
+        credentials: {
+          accessKeyId: options.accessKeyId,
+          secretAccessKey: options.secretAccessKey,
+        },
+      }),
+  });
+}
+
 /** Registers one processor per supported type and exposes the lookup registry. */
 @Module({
   providers: [
     {
       provide: MediaConvertClient,
       useFactory: (config: ConfigService<Env, true>) =>
-        new MediaConvertClient({ region: config.get('storage.region', { infer: true }) }),
+        createMediaConvertClient({
+          region: config.get('storage.region', { infer: true }),
+          accessKeyId: config.get('storage.accessKeyId', { infer: true }),
+          secretAccessKey: config.get('storage.secretAccessKey', { infer: true }),
+        }),
       inject: [ConfigService],
     },
     {

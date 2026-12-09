@@ -29,6 +29,7 @@ export function buildHlsJobSettings(
           Type: 'HLS_GROUP_SETTINGS',
           HlsGroupSettings: {
             Destination: `${input.outputUri}/hls/index`,
+            MinSegmentLength: 0,
             SegmentLength: input.segmentSeconds,
           },
         },
