@@ -7,9 +7,12 @@ import { stagingConfig } from '../lib/environments/staging.js';
 const budgetEmail = 'budget-recipient';
 vi.setConfig({ testTimeout: 30000 });
 
-function createFoundationStack(protectData = false) {
+function createFoundationStack(
+  protectData = false,
+  mediaSigningPublicKeyPem = stagingConfig.mediaSigningPublicKeyPem,
+) {
   const account = '123456789012';
-  const config = { ...stagingConfig, account, protectData };
+  const config = { ...stagingConfig, account, protectData, mediaSigningPublicKeyPem };
   const app = new App({
     context: {
       'hosted-zone:account=123456789012:domainName=version26.in:region=ap-south-1': {
@@ -89,6 +92,23 @@ function getIngressGroupId(rule: unknown): string | undefined {
 }
 
 describe('FoundationStack', () => {
+  it('creates a replacement public-key resource when the configured signing key changes', () => {
+    const currentTemplate = createFoundationStack().template;
+    const rotatedPem = stagingConfig.mediaSigningPublicKeyPem.replace('MIIB', 'MIIA');
+    const rotatedTemplate = createFoundationStack(false, rotatedPem).template;
+
+    const currentPublicKeyId = Object.keys(
+      currentTemplate.findResources('AWS::CloudFront::PublicKey'),
+    )[0];
+    const rotatedPublicKeyId = Object.keys(
+      rotatedTemplate.findResources('AWS::CloudFront::PublicKey'),
+    )[0];
+
+    expect(currentPublicKeyId).toBeDefined();
+    expect(rotatedPublicKeyId).toBeDefined();
+    expect(rotatedPublicKeyId).not.toBe(currentPublicKeyId);
+  });
+
   it('creates the staging PostgreSQL database with the expected storage, backup, and deletion settings', () => {
     const { template } = createFoundationStack();
     const instances = Object.values(template.findResources('AWS::RDS::DBInstance'));
@@ -121,7 +141,6 @@ describe('FoundationStack', () => {
       },
     });
   });
-
   it('places the database in isolated subnets and attaches only the database security group', () => {
     const { template } = createFoundationStack();
     const isolatedSubnetIds = new Set(
@@ -372,7 +391,9 @@ describe('FoundationStack', () => {
         OriginRequestPolicyId: string;
         PathPattern: string;
         TargetOriginId: string;
+        TrustedKeyGroups?: string[];
         ViewerProtocolPolicy: string;
+        FunctionAssociations?: Array<{ EventType: string }>;
       }>;
       Origins: Array<Record<string, unknown>>;
       CustomErrorResponses?: unknown[];
@@ -398,15 +419,35 @@ describe('FoundationStack', () => {
       S3OriginConfig: { OriginAccessIdentity: '' },
     });
     expect(spaOrigin?.OriginAccessControlId).toBeDefined();
+    const mediaBehavior = distributionConfig.CacheBehaviors.find(
+      (behavior) => behavior.PathPattern === '/media/*',
+    );
+    expect(mediaBehavior).toMatchObject({
+      AllowedMethods: ['GET', 'HEAD'],
+      CachePolicyId: '658327ea-f89d-4fab-a63d-7e88639e58f6',
+      ViewerProtocolPolicy: 'https-only',
+      TrustedKeyGroups: expect.any(Array),
+      FunctionAssociations: [{ EventType: 'viewer-request' }],
+    });
+    expect(mediaBehavior?.TrustedKeyGroups).toHaveLength(1);
+    expect(mediaBehavior?.FunctionAssociations).toHaveLength(1);
+    expect(
+      distributionConfig.Origins.find((origin) => origin.OriginPath === '/assets'),
+    ).toMatchObject({
+      OriginPath: '/assets',
+      S3OriginConfig: { OriginAccessIdentity: '' },
+    });
 
     expect(distributionConfig.CacheBehaviors.map((behavior) => behavior.PathPattern)).toEqual([
       '/api/*',
       '/health/*',
+      '/media/*',
     ]);
-    expect(distributionConfig.CacheBehaviors[0]?.TargetOriginId).toBe(
-      distributionConfig.CacheBehaviors[1]?.TargetOriginId,
+    const apiBehaviors = distributionConfig.CacheBehaviors.filter((behavior) =>
+      ['/api/*', '/health/*'].includes(behavior.PathPattern),
     );
-    for (const behavior of distributionConfig.CacheBehaviors) {
+    expect(apiBehaviors[0]?.TargetOriginId).toBe(apiBehaviors[1]?.TargetOriginId);
+    for (const behavior of apiBehaviors) {
       expect(behavior).toMatchObject({
         CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad',
         OriginRequestPolicyId: 'b689b0a8-53d0-40ab-baf2-68738e2966ac',
@@ -430,6 +471,9 @@ describe('FoundationStack', () => {
     expect(
       Object.values(template.findResources('AWS::CloudFront::OriginAccessControl')),
     ).toHaveLength(1);
+    template.resourceCountIs('AWS::CloudFront::PublicKey', 1);
+    template.resourceCountIs('AWS::CloudFront::KeyGroup', 1);
+    template.resourceCountIs('AWS::CloudFront::Function', 2);
     expect(
       Object.keys(template.findResources('AWS::CloudFront::CloudFrontOriginAccessIdentity')),
     ).toHaveLength(0);
@@ -445,6 +489,21 @@ describe('FoundationStack', () => {
     expect(JSON.stringify(distributionPolicy?.Properties?.PolicyDocument)).toContain(
       `"Ref":"${distributionLogicalId}"`,
     );
+    expect(JSON.stringify(distributionPolicy?.Properties?.PolicyDocument)).toContain('spa/*');
+    expect(JSON.stringify(distributionPolicy?.Properties?.PolicyDocument)).toContain('assets/*');
+    const distributionStatements = (
+      distributionPolicy?.Properties?.PolicyDocument as {
+        Statement: Array<{ Action?: string | string[]; Resource?: unknown }>;
+      }
+    ).Statement.filter((statement) => JSON.stringify(statement.Action).includes('s3:GetObject'));
+    expect(distributionStatements).toHaveLength(2);
+    expect(distributionStatements.map((statement) => JSON.stringify(statement.Resource))).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('spa/*'),
+        expect.stringContaining('assets/*'),
+      ]),
+    );
+    expect(JSON.stringify(distributionStatements)).not.toContain('bucket/*');
     expect(distributionConfig.CustomErrorResponses).toBeUndefined();
     expect(distributionConfig.PriceClass).toBeUndefined();
     const appAlias = Object.values(template.findResources('AWS::Route53::RecordSet')).find(
@@ -457,6 +516,7 @@ describe('FoundationStack', () => {
     expect(JSON.stringify(appAlias?.Properties?.AliasTarget)).toContain(distributionLogicalId);
     template.hasOutput('DistributionId', {});
     template.hasOutput('DistributionDomainName', {});
+    template.hasOutput('MediaSigningPublicKeyId', {});
     template.hasOutput('AppUrl', {});
     template.hasOutput('FrontendDeployRoleArn', {});
   });

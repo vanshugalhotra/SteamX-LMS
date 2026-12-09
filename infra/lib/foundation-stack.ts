@@ -118,6 +118,7 @@ export class FoundationStack extends Stack {
       mediaBucket: this.mediaBucket,
       certificate: edgeCertificate,
       originVerifySecret: this.originVerifySecret,
+      mediaSigningPublicKeyPem: config.mediaSigningPublicKeyPem,
     });
 
     const githubOidcProvider = iam.OpenIdConnectProvider.fromOpenIdConnectProviderArn(

@@ -8,6 +8,8 @@ export interface EnvConfig {
   monthlyBudgetUsd: number;
   domainName: string;
   appOrigin: string;
+  mediaSigningPublicKeyPem: string;
+  mediaSigningPrivateKeySecretName: string;
   localDevCorsOrigins: string[];
   apiScaling: {
     minTasks: number;

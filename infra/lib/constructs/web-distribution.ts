@@ -1,8 +1,11 @@
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
+  Aws,
   CfnOutput,
   aws_cloudfront as cloudfront,
   aws_cloudfront_origins as origins,
+  aws_iam as iam,
   aws_route53 as route53,
   aws_route53_targets as route53Targets,
   aws_s3 as s3,
@@ -18,6 +21,24 @@ export interface WebDistributionProps {
   mediaBucket: s3.IBucket;
   certificate: acm.ICertificate;
   originVerifySecret: secretsmanager.ISecret;
+  mediaSigningPublicKeyPem: string;
+}
+
+class OacS3Origin extends cloudfront.OriginBase {
+  constructor(
+    bucket: s3.IBucket,
+    originAccessControl: cloudfront.IOriginAccessControl,
+    originPath: string,
+  ) {
+    super(bucket.bucketRegionalDomainName, {
+      originAccessControlId: originAccessControl.originAccessControlId,
+      originPath,
+    });
+  }
+
+  protected override renderS3OriginConfig(): cloudfront.CfnDistribution.S3OriginConfigProperty {
+    return { originAccessIdentity: '' };
+  }
 }
 
 export class WebDistribution extends cloudfront.Distribution {
@@ -36,15 +57,39 @@ export class WebDistribution extends cloudfront.Distribution {
       }),
       runtime: cloudfront.FunctionRuntime.JS_2_0,
     });
+    const mediaRewrite = new cloudfront.Function(scope, 'MediaRewrite', {
+      code: cloudfront.FunctionCode.fromFile({
+        filePath: fileURLToPath(new URL('../edge/media-rewrite.js', import.meta.url)),
+      }),
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+    });
+    const keyFingerprint = createHash('sha256')
+      .update(props.mediaSigningPublicKeyPem.trim())
+      .digest('hex')
+      .slice(0, 12);
+    const mediaSigningPublicKey = new cloudfront.PublicKey(
+      scope,
+      `MediaSigningPublicKey${keyFingerprint}`,
+      {
+        encodedKey: props.mediaSigningPublicKeyPem,
+        comment: 'CloudFront media signing key',
+      },
+    );
+    const mediaSigningKeyGroup = new cloudfront.KeyGroup(scope, 'MediaSigningKeyGroup', {
+      items: [mediaSigningPublicKey],
+      comment: 'Trusted key group for protected media',
+    });
+    const mediaOriginAccessControl = new cloudfront.S3OriginAccessControl(
+      scope,
+      'MediaOriginAccessControl',
+    );
 
     super(scope, id, {
       domainNames: [hostname],
       certificate: props.certificate,
       minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
       defaultBehavior: {
-        origin: origins.S3BucketOrigin.withOriginAccessControl(props.mediaBucket, {
-          originPath: '/spa',
-        }),
+        origin: new OacS3Origin(props.mediaBucket, mediaOriginAccessControl, '/spa'),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
@@ -71,8 +116,38 @@ export class WebDistribution extends cloudfront.Distribution {
           cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
         },
+        '/media/*': {
+          origin: new OacS3Origin(props.mediaBucket, mediaOriginAccessControl, '/assets'),
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+          allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+          cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+          trustedKeyGroups: [mediaSigningKeyGroup],
+          functionAssociations: [
+            {
+              eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
+              function: mediaRewrite,
+            },
+          ],
+        },
       },
     });
+
+    props.mediaBucket.addToResourcePolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:GetObject'],
+        resources: [props.mediaBucket.arnForObjects('spa/*')],
+        principals: [new iam.ServicePrincipal('cloudfront.amazonaws.com')],
+        conditions: { StringEquals: { 'AWS:SourceArn': this.distributionArn } },
+      }),
+    );
+    props.mediaBucket.addToResourcePolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:GetObject'],
+        resources: [props.mediaBucket.arnForObjects('assets/*')],
+        principals: [new iam.ServicePrincipal('cloudfront.amazonaws.com')],
+        conditions: { StringEquals: { 'AWS:SourceArn': this.distributionArn } },
+      }),
+    );
 
     new route53.ARecord(scope, 'AppAlias', {
       zone: props.hostedZone,
@@ -82,6 +157,9 @@ export class WebDistribution extends cloudfront.Distribution {
 
     new CfnOutput(scope, 'DistributionId', { value: this.distributionId });
     new CfnOutput(scope, 'DistributionDomainName', { value: this.distributionDomainName });
+    new CfnOutput(scope, 'MediaSigningPublicKeyId', {
+      value: mediaSigningPublicKey.publicKeyId,
+    });
     new CfnOutput(scope, 'AppUrl', { value: props.appOrigin });
   }
 }

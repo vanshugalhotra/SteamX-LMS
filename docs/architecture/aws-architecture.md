@@ -30,15 +30,21 @@ no separate migration task is needed.
 
 ## Request routing
 
-| Request    | CloudFront behavior / origin  | Access and handling                                                                                                                          |
-| ---------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/api/*`   | ALB                           | Caching off; forward cookies and authorization headers, not `Host`. Add secret `X-Origin-Verify`; ALB rejects requests without it.           |
-| `/media/*` | `media` S3 bucket through OAC | Signed cookies required, scoped to cookie path `/media/`. Viewer-request function strips `/media` before resolving the `assets/` object key. |
-| Default    | `media` S3 bucket through OAC | Maps to `spa/`. Default-behavior function rewrites extension-less paths to `/index.html` for SPA navigation.                                 |
+| Request    | CloudFront behavior / origin  | Access and handling                                                                                                                                  |
+| ---------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/*`   | ALB                           | Caching off; forward cookies and authorization headers, not `Host`. Add secret `X-Origin-Verify`; ALB rejects requests without it.                   |
+| `/media/*` | `media` S3 bucket through OAC | Trusted key group and signed cookies; viewer-request function allows only HLS paths, then strips `/media` before resolving the `assets/` object key. |
+| Default    | `media` S3 bucket through OAC | Maps to `spa/`. Default-behavior function rewrites extension-less paths to `/index.html` for SPA navigation.                                         |
 
-Use one CloudFront distribution on the flat-rate Pro plan: $15/month, 10M requests, with bundled
-WAF, DDoS protection, and DNS and no overage. Do not configure distribution-level custom error
-responses; they could turn API or media errors into `index.html`.
+Staging uses pay-as-you-go. Production is planned to use a flat-rate CloudFront plan; the account
+console verification confirms the chosen plan supports trusted key groups and signed cookies.
+Do not configure distribution-level custom error responses; they could turn API or media errors
+into `index.html`.
+
+Staging smoke confirmed the cookie policy uses the viewer URL
+`https://learn.version26.in/media/<assetId>/<fileId>/hls/*`; signature validation precedes the
+function, which blocks `original/` paths even with a valid cookie. See
+[infrastructure operations](../operations/infrastructure.md).
 
 Use an ACM certificate in `us-east-1` for CloudFront and a separate ACM certificate in
 `ap-south-1` for the ALB origin.
@@ -153,5 +159,4 @@ for up to 14 days.
 ## Open items
 
 - How are images and PDFs served: signed cookies or presigned S3 URLs?
-- Verify the CloudFront Pro plan supports key groups/signed cookies, multiple origins, OAC and CloudFront Functions, and what happens when the 10M request cap is exceeded.
 - MediaConvert cost per minute and processing time (to be measured in the video spike).

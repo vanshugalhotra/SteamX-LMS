@@ -53,6 +53,8 @@ related schema or workflow.
 - **File processing:** Context: the current registered processors do not transform files.
   Decision: pass supported uploads through. Consequence: video playback uses the stored file key;
   HLS conversion is not implemented.
+- **Protected media:** Use signed cookies and a viewer-request HLS allowlist; INFRA-13 signs the
+  staging-verified `/media/<assetId>/<fileId>/hls/*` resource.
 
 For enforced details, see [database constraints](./database.md), [access control](./access-control.md),
 and [lesson content](./lesson-content.md).

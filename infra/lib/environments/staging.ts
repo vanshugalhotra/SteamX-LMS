@@ -13,6 +13,16 @@ export const stagingConfig: EnvConfig = {
   monthlyBudgetUsd: 25,
   domainName: DOMAIN_NAME,
   appOrigin: `https://learn.${DOMAIN_NAME}`,
+  mediaSigningPublicKeyPem: `-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsT0KBMm0i5DlbCn6/iJG
+ooQa+fcT1ZX3BP+TBX/wi39qFBs0seZOxqe3UQu5yNWk1vg5R5zd5aa6ct+DWlsR
+EFvCOOI5c5/OhiVatft4DsrGdr/kB4aYUmbrCMdOYEd7C9CiGzRlIg35Hkq57JeZ
+PpFiE00aiUH82QNfKTm+eE0iySXXtYTMP+yAs8zntmW+rCfDbsFJlZ9wG5j7hKio
+8xX3tLtCc1NHFaxY46RFr8Wthd6XzNc1PP+F4gynVMi95q1kR3FR71qxC6v4IVIS
+goR5SOXcAK7IzpQ3udoKM3vt5CD/9GN1IkMtpjYiIM9UERFoBq5o9FKnXiuai6YO
+aQIDAQAB
+-----END PUBLIC KEY-----`,
+  mediaSigningPrivateKeySecretName: 'steamx-staging-cloudfront-media-signing-private-key',
   localDevCorsOrigins: LOCAL_DEV_CORS_ORIGINS,
   apiScaling: {
     minTasks: 1,

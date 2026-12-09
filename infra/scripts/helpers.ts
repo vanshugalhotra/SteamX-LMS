@@ -16,6 +16,19 @@ export function stackPrefix(config: EnvConfig): string {
   return getStackPrefix(config.envName);
 }
 
+export function deleteMediaSigningPrivateKeySecret(config: EnvConfig): void {
+  const secretArn = runCapture(
+    `aws secretsmanager list-secrets --filters Key=name,Values=${config.mediaSigningPrivateKeySecretName} --region ${config.region} --query "SecretList[0].ARN" --output text`,
+  );
+  if (!secretArn || secretArn === 'None') {
+    console.log('CloudFront media signing secret does not exist; skipping its deletion.');
+    return;
+  }
+  run(
+    `aws secretsmanager delete-secret --secret-id ${config.mediaSigningPrivateKeySecretName} --force-delete-without-recovery --region ${config.region}`,
+  );
+}
+
 export function run(
   command: string,
   options?: ExecSyncOptionsWithBufferEncoding & { silent?: boolean },

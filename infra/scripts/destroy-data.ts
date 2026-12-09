@@ -1,6 +1,7 @@
 /** staging:destroy-data — Destroy the Foundation stack (deletes database, buckets, secrets). */
 import {
   appStackExists,
+  deleteMediaSigningPrivateKeySecret,
   getConfig,
   promptConfirmation,
   run,
@@ -47,8 +48,11 @@ async function main(): Promise<void> {
   }
 
   run(`pnpm exec cdk destroy ${prefix}Foundation --exclusively --force`);
+  deleteMediaSigningPrivateKeySecret(config);
 
-  console.log('\n✓ Foundation stack destroyed. Only the Cert stack remains.');
+  console.log(
+    '\n✓ Foundation stack and its external media signing secret destroyed. Only the Cert stack remains.',
+  );
 }
 
 export { main as destroyData };

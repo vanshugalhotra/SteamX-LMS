@@ -35,11 +35,23 @@ access keys; create them manually in the AWS console.
 
 ## Web delivery
 
-| Path        | Origin                        | Notes                                           |
-| ----------- | ----------------------------- | ----------------------------------------------- |
-| Default     | `media` bucket `spa/` via OAC | Extension-less paths rewrite to `/index.html`   |
-| `/api/*`    | ALB `origin.<domain>`         | All methods, uncached, `X-Origin-Verify` header |
-| `/health/*` | ALB `origin.<domain>`         | GET/HEAD, uncached                              |
+| Path        | Origin                           | Notes                                                         |
+| ----------- | -------------------------------- | ------------------------------------------------------------- |
+| Default     | `media` bucket `spa/` via OAC    | Extension-less paths rewrite to `/index.html`                 |
+| `/media/*`  | `media` bucket `assets/` via OAC | Signed cookies; function only allows lowercase UUID HLS paths |
+| `/api/*`    | ALB `origin.<domain>`            | All methods, uncached, `X-Origin-Verify` header               |
+| `/health/*` | ALB `origin.<domain>`            | GET/HEAD, uncached                                            |
+
+The `/media/*` behavior uses a trusted key group and a cookie-free cache key. Its viewer-request
+function allows only HLS paths and strips `/media`; OAC grants this distribution access to
+`assets/*` only. The function still blocks `original/` requests with a valid cookie.
+
+Staging smoke confirmed INFRA-13 must sign
+`https://learn.version26.in/media/<assetId>/<fileId>/hls/*` (use each environment's app hostname).
+CloudFront validates the cookie before running the function. Store the private key in Secrets
+Manager using the [signing-key runbook](./runbooks/cloudfront-media-signing-key.md); INFRA-12
+grants no ECS task access. `staging:destroy` keeps Foundation; data-destroy commands remove it and
+the separately managed signing secret.
 
 ## Frontend deployment
 
@@ -109,4 +121,5 @@ All in `infra/scripts/`, exposed via `pnpm` scripts. TypeScript + tsx, works on 
 | `staging:destroy`                             | Destroy App stack, stop RDS. Requires confirmation.                                                                                                                                                |
 | `staging:destroy-data`                        | Destroy Foundation (all data). Requires `protectData: false`, App already destroyed, and confirmation phrase.                                                                                      |
 | `staging:destroy-all`                         | Destroy Foundation + Cert. Same guards as destroy-data.                                                                                                                                            |
+| `staging:media:smoke`                         | Upload temporary test objects and verify protected media access; deletes the exact object versions it created.                                                                                     |
 | `staging:create-admin [--reset]`              | Run admin-create as a one-off ECS task using credentials from `apps/backend/.env`.                                                                                                                 |

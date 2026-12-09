@@ -1,6 +1,7 @@
 /** staging:destroy-all — Destroy everything: Foundation (data) + Cert. */
 import {
   appStackExists,
+  deleteMediaSigningPrivateKeySecret,
   getConfig,
   promptConfirmation,
   run,
@@ -44,6 +45,7 @@ async function main(): Promise<void> {
   }
 
   run(`pnpm exec cdk destroy ${prefix}Foundation --exclusively --force`);
+  deleteMediaSigningPrivateKeySecret(config);
   run(`pnpm exec cdk destroy ${prefix}Cert --exclusively --force`);
 
   console.log('\n✓ All stacks destroyed.');
