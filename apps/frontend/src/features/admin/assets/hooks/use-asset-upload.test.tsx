@@ -285,6 +285,35 @@ describe('useAssetUpload replacement mode', () => {
       expect(fetchAssetFile).not.toHaveBeenCalled();
     });
 
+    it('stops polling after the deadline and offers a status retry', async () => {
+      fetchAssetFile.mockResolvedValue(processingFile);
+      const { result } = renderHook(() => useAssetUpload(), { wrapper: createWrapper() });
+      await selectVideo(result.current.chooseFile);
+      vi.useFakeTimers();
+      await act(async () => {
+        await result.current.startUpload();
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10 * 60 * 1000 + 3000);
+      });
+      expect(result.current.phase).toBe('failed');
+      expect(result.current.retryStep).toBe('status');
+      expect(result.current.canRetry).toBe(true);
+      expect(result.current.error).toContain('taking longer than expected');
+      const calls = fetchAssetFile.mock.calls.length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9000);
+      });
+      expect(fetchAssetFile).toHaveBeenCalledTimes(calls); // polling stopped
+      expect(completeAssetFileUpload).toHaveBeenCalledTimes(1);
+
+      // retry resumes polling with a fresh deadline
+      await act(async () => {
+        await result.current.retryUpload();
+      });
+      expect(result.current.phase).toBe('processing');
+    });
+
     it('ignores a status response after the upload is reset', async () => {
       let resolveStatus: (value: typeof processingFile) => void = () => {
         throw new Error('Status request was not started');

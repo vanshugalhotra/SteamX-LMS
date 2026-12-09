@@ -29,6 +29,7 @@ export type AssetUploadPhase =
 export type AssetUploadRetryStep = 'create' | 'replace' | 'complete' | 'status';
 
 const PROCESSING_POLL_INTERVAL_MS = 3000;
+const PROCESSING_POLL_TIMEOUT_MS = 10 * 60 * 1000;
 
 const UPLOAD_FAILURE_MESSAGES: Record<string, string> = {
   SIZE_MISMATCH: 'The uploaded file size did not match the selected file.',
@@ -127,6 +128,8 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
 
     let cancelled = false;
     let timer: number;
+    const deadline = Date.now() + PROCESSING_POLL_TIMEOUT_MS;
+
     const poll = async () => {
       try {
         const result = await fetchAssetFile(processingAssetId, processingFileId);
@@ -140,6 +143,12 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
             setPhase('failed');
             setError(getFileFailureMessage(result));
           }
+          return;
+        }
+        if (Date.now() >= deadline) {
+          setRetryStep('status');
+          setPhase('failed');
+          setError('Processing is taking longer than expected. Retry the status check.');
           return;
         }
         timer = window.setTimeout(() => void poll(), PROCESSING_POLL_INTERVAL_MS);
