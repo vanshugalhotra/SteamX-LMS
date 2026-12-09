@@ -4,11 +4,11 @@ CDK app in `infra/`. Region: `ap-south-1`.
 
 ## Stacks
 
-| Stack             | Region       | Contains                                                                   |
-| ----------------- | ------------ | -------------------------------------------------------------------------- |
-| `<Env>Cert`       | `us-east-1`  | ACM certificate for `learn.<domain>` (CloudFront requires us-east-1)       |
-| `<Env>Foundation` | `ap-south-1` | VPC, RDS, secrets, S3 buckets, ECR, CloudFront, local-dev IAM user, budget |
-| `<Env>App`        | `ap-south-1` | ECS cluster, Fargate service, ALB, Route53 `origin` record, log group      |
+| Stack             | Region       | Contains                                                                          |
+| ----------------- | ------------ | --------------------------------------------------------------------------------- |
+| `<Env>Cert`       | `us-east-1`  | ACM certificate for `learn.<domain>` (CloudFront requires us-east-1)              |
+| `<Env>Foundation` | `ap-south-1` | VPC, RDS, secrets, S3 buckets, ECR, CloudFront, budget; optional local-dev access |
+| `<Env>App`        | `ap-south-1` | ECS cluster, Fargate service, ALB, Route53 `origin` record, log group             |
 
 App depends on Foundation. Foundation never references App. Destroying App leaves the SPA
 working but API calls return 502. Destroying Foundation deletes all data.
@@ -30,9 +30,16 @@ Two private, versioned, HTTPS-only S3 buckets:
 
 Noncurrent versions expire after 30 days. Incomplete multipart uploads abort after 1 day.
 
-The `steamx-<env>-local-dev` IAM user has scoped access to both buckets and can create and inspect
-MediaConvert jobs using the Default queue, passing only the MediaConvert service role. CDK does not
-create access keys; create them manually in the AWS console. The user has no signing-secret access.
+Local-development access is opt-in and disabled by default. Enable it with
+`pnpm --dir infra staging:deploy foundation --local-dev` (or
+`pnpm --dir infra staging:deploy all --local-dev`).
+This adds localhost origins to bucket CORS and creates the `steamx-<env>-local-dev` IAM user, scoped
+to both buckets and MediaConvert jobs using the Default queue. CDK does not create access keys;
+create them manually in the AWS console. The user has no signing-secret access. For direct CDK
+commands, pass `-c localDev=true`.
+
+Disabling local development on an existing Foundation stack removes that IAM user. Remove any
+manually created access keys before deploying with the flag off; deployment does not delete keys.
 
 ## Web delivery
 

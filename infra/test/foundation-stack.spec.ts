@@ -11,6 +11,7 @@ vi.setConfig({ testTimeout: 30000 });
 function createFoundationStack(
   protectData = false,
   mediaSigningPublicKeyPem = stagingConfig.mediaSigningPublicKeyPem,
+  localDev = false,
 ) {
   const account = testAccount;
   const config = { ...stagingConfig, account, protectData, mediaSigningPublicKeyPem };
@@ -31,6 +32,7 @@ function createFoundationStack(
     stackName: 'SteamxStagingFoundation',
     env: { account, region: config.region },
     edgeCertificate,
+    localDev,
     crossRegionReferences: true,
   });
   return { stack, template: Template.fromStack(stack) };
@@ -608,11 +610,7 @@ describe('FoundationStack', () => {
       );
       const allowedOrigins = rule?.AllowedOrigins;
       expect(allowedOrigins).toBeDefined();
-      expect(allowedOrigins).toEqual([
-        stagingConfig.appOrigin,
-        'http://localhost:3000',
-        'http://localhost:5173',
-      ]);
+      expect(allowedOrigins).toEqual([stagingConfig.appOrigin]);
     }
     expect(pendingSubmissionLifecycleCount).toBe(1);
 
@@ -635,12 +633,20 @@ describe('FoundationStack', () => {
     }
   });
 
-  it('limits the local development user to the two bucket prefixes and creates no access keys', () => {
+  it('omits local development resources by default', () => {
     const { template } = createFoundationStack();
+    template.resourceCountIs('AWS::IAM::User', 0);
+    template.resourceCountIs('AWS::IAM::AccessKey', 0);
+    expect(template.toJSON().Outputs).not.toHaveProperty('LocalDevUserName');
+  });
+
+  it('includes scoped local development access only when enabled', () => {
+    const { template } = createFoundationStack(false, undefined, true);
     template.resourceCountIs('AWS::IAM::AccessKey', 0);
     template.hasResourceProperties('AWS::IAM::User', {
       UserName: 'steamx-staging-local-dev',
     });
+    template.hasOutput('LocalDevUserName', {});
 
     const buckets = template.findResources('AWS::S3::Bucket');
     const bucketIds = Object.keys(buckets);
@@ -703,6 +709,17 @@ describe('FoundationStack', () => {
         (statement) => !JSON.stringify(statement.Resource).includes('"*"'),
       ),
     ).toBe(true);
+
+    for (const bucket of Object.values(buckets)) {
+      const cors = bucket.Properties?.CorsConfiguration as {
+        CorsRules: Array<{ AllowedOrigins: string[] }>;
+      };
+      expect(cors.CorsRules[0]?.AllowedOrigins).toEqual([
+        stagingConfig.appOrigin,
+        'http://localhost:3000',
+        'http://localhost:5173',
+      ]);
+    }
   });
 
   it('creates a scoped MediaConvert service role for the media bucket', () => {
