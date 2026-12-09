@@ -35,11 +35,33 @@ access keys; create them manually in the AWS console.
 
 ## Web delivery
 
-| Path        | Origin                        | Notes                                           |
-| ----------- | ----------------------------- | ----------------------------------------------- |
-| Default     | `media` bucket `spa/` via OAC | Extension-less paths rewrite to `/index.html`   |
-| `/api/*`    | ALB `origin.<domain>`         | All methods, uncached, `X-Origin-Verify` header |
-| `/health/*` | ALB `origin.<domain>`         | GET/HEAD, uncached                              |
+| Path        | Origin                           | Notes                                                         |
+| ----------- | -------------------------------- | ------------------------------------------------------------- |
+| Default     | `media` bucket `spa/` via OAC    | Extension-less paths rewrite to `/index.html`                 |
+| `/media/*`  | `media` bucket `assets/` via OAC | Signed cookies; function only allows lowercase UUID HLS paths |
+| `/api/*`    | ALB `origin.<domain>`            | All methods, uncached, `X-Origin-Verify` header               |
+| `/health/*` | ALB `origin.<domain>`            | GET/HEAD, uncached                                            |
+
+The media behavior uses the same distribution and a trusted key group. Its cache policy does not
+include cookies; CloudFront validates the signed cookie before serving a cached object. The
+viewer-request function strips `/media`, so `/media/<assetId>/<fileId>/hls/<path>` maps to
+`assets/<assetId>/<fileId>/hls/<path>`. The function rejects other paths, encoded characters,
+double slashes, dot segments, and case variants. Bucket policy grants this distribution only
+`spa/*` and `assets/*`; the protected media origin has access to `assets/*` only.
+
+The staging smoke test confirmed that the signed-cookie `Resource` is matched against the original
+viewer URL, not the rewritten URI. INFRA-13 must sign a per-file policy for
+`https://learn.version26.in/media/<assetId>/<fileId>/hls/*` (use the corresponding app hostname in
+each environment). The smoke test also confirmed signature validation runs before the
+viewer-request function: an unsigned malformed request has no function marker, while a request with
+a valid broad cookie for a disallowed `original/` path is rejected with the function marker. Thus
+the function remains the barrier that prevents signed viewers from reaching originals.
+
+The public key is part of the Foundation stack. The private key is deliberately not managed by
+CDK; create it in Secrets Manager using the [media signing key runbook](./runbooks/cloudfront-media-signing-key.md).
+No ECS task role has access to it in INFRA-12. `staging:destroy` removes only the App stack and
+leaves the distribution intact; `staging:destroy-data` and `staging:destroy-all` remove the
+distribution, key group, public key, and the separately managed signing secret.
 
 ## Frontend deployment
 
@@ -109,4 +131,5 @@ All in `infra/scripts/`, exposed via `pnpm` scripts. TypeScript + tsx, works on 
 | `staging:destroy`                             | Destroy App stack, stop RDS. Requires confirmation.                                                                                                                                                |
 | `staging:destroy-data`                        | Destroy Foundation (all data). Requires `protectData: false`, App already destroyed, and confirmation phrase.                                                                                      |
 | `staging:destroy-all`                         | Destroy Foundation + Cert. Same guards as destroy-data.                                                                                                                                            |
+| `staging:media:smoke`                         | Upload temporary test objects and verify protected media access; deletes the exact object versions it created.                                                                                     |
 | `staging:create-admin [--reset]`              | Run admin-create as a one-off ECS task using credentials from `apps/backend/.env`.                                                                                                                 |

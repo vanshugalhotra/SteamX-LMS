@@ -53,6 +53,10 @@ related schema or workflow.
 - **File processing:** Context: the current registered processors do not transform files.
   Decision: pass supported uploads through. Consequence: video playback uses the stored file key;
   HLS conversion is not implemented.
+- **Protected media delivery:** Context: original uploads must never be exposed through the CDN.
+  Decision: require CloudFront signed cookies and allowlist only HLS paths in a viewer-request
+  function. Consequence: INFRA-13 must use the policy resource pattern confirmed by the staging
+  smoke test.
 
 For enforced details, see [database constraints](./database.md), [access control](./access-control.md),
 and [lesson content](./lesson-content.md).
