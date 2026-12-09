@@ -10,9 +10,9 @@ const UPLOAD_STEPS = [
 
 function getActiveStep(phase: AssetUploadPhase, retryStep: AssetUploadRetryStep): number {
   if (phase === 'uploading') return 1;
-  if (phase === 'completing') return 2;
+  if (phase === 'completing' || phase === 'processing') return 2;
   if (phase === 'ready') return 3;
-  if (phase === 'failed') return retryStep === 'complete' ? 2 : 1;
+  if (phase === 'failed') return retryStep === 'complete' || retryStep === 'status' ? 2 : 1;
   return 0;
 }
 
@@ -83,6 +83,7 @@ export function UploadStepper({
                   {index === 0 && fileName ? fileName : step.description}
                   {index === 1 && phase === 'uploading' ? ` · ${String(progress)}%` : ''}
                   {index === 2 && phase === 'completing' ? ' · Verifying upload' : ''}
+                  {index === 2 && phase === 'processing' ? ' · Processing video' : ''}
                 </span>
               </span>
             </li>
