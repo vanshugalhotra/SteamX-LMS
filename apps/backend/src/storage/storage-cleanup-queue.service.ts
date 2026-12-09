@@ -102,11 +102,13 @@ export class StorageCleanupQueueService {
           await this.storage.deleteObject(entry.objectKey);
         }
         // Only mark it complete if another worker has not already done so.
-        await this.prisma.storageCleanupQueue.updateMany({
+        const completion = await this.prisma.storageCleanupQueue.updateMany({
           where: { id: entry.id, doneAt: null },
           data: { doneAt: new Date() },
         });
-        done += 1;
+        if (completion.count === 1) {
+          done += 1;
+        }
       } catch (error) {
         failed += 1;
         // Leave the row pending so the next scheduled drain can retry it.

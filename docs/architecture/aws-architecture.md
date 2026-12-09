@@ -70,7 +70,9 @@ Use an ACM certificate in `us-east-1` for CloudFront and a separate ACM certific
 - Run `prisma migrate deploy` automatically at container startup in `docker-entrypoint.sh`.
 - Migrations must remain backward-compatible with the previous app version: expand first, then
   contract in a later release while old and new tasks can overlap.
-- In-process storage cleanup and MediaConvert polling use `FOR UPDATE SKIP LOCKED`.
+- Background jobs run in-process on every API task. They must be idempotent and use conditional
+  updates (for example WHERE status = 'PROCESSING' or WHERE done_at IS NULL) so a duplicate run is
+  harmless. Add row locking only if a job has a costly side effect that cannot be made idempotent.
 - Set NestJS trusted proxy hops to 2 (CloudFront → ALB → task). Use ECS Exec for database debugging;
   no bastion.
 
@@ -103,7 +105,7 @@ for up to 14 days.
 
 - Admin uploads the original video with a presigned S3 `PUT`.
 - The API creates a MediaConvert job for HLS at 480p and 720p, using 6-second segments.
-- The scheduler polls job status and marks the asset `READY`.
+- A MediaConvert status poller that marks the asset `READY` is planned; no poller is implemented yet.
 - For playback, the API checks authentication, school subscription, and lesson release, then issues
   CloudFront signed cookies scoped only to that file's `hls/` prefix, never the original upload.
 - Signed cookies have a short 1–2 hour TTL and are re-issued when the viewer switches videos.
@@ -144,8 +146,7 @@ for up to 14 days.
   CloudFront origin-facing prefix list.
 - Keep S3 private and use OAC for CloudFront origins. Never expose the original video.
 - Keep task, frontend-deploy, and storage permissions scoped to their required bucket/prefixes.
-- Keep schema changes compatible across overlapping ECS versions; serialize scheduler work with
-  `FOR UPDATE SKIP LOCKED`.
+- Keep schema changes compatible across overlapping ECS versions.
 
 ## Known tradeoffs
 
@@ -154,7 +155,6 @@ for up to 14 days.
   task access.
 - Signed-cookie access cannot be revoked immediately; expiry bounds the access window.
 - Without RDS Proxy, database connections scale with the task count and pool size.
-- In-process schedulers run on more than one task; database row locking coordinates their work.
 
 ## Open items
 
