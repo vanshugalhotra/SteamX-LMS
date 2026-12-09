@@ -52,7 +52,9 @@ the ECS service has `desiredCount: 0`, it skips deployment and reports which com
 `pnpm staging:deploy app` for a down App stack, or `pnpm staging:start` for stopped staging.
 Re-run the workflow after bringing staging up.
 
-`staging:deploy app` remains the manual path for infrastructure changes and local use:
+`staging:deploy app` is the manual path for App-stack infrastructure changes and deploying the
+backend image built from the current local checkout. It does not configure local-development IAM
+access or bucket CORS; use `staging:deploy foundation --local-dev` for those:
 
 ```powershell
 pnpm --dir infra staging:deploy app
