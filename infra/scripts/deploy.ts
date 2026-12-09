@@ -12,6 +12,16 @@ import {
 const VALID_TARGETS = ['all', 'cert', 'foundation', 'app'] as const;
 type Target = (typeof VALID_TARGETS)[number];
 
+function getLocalDevContext(args: string[], target: Target): string {
+  if (args.some((arg) => arg !== '--local-dev') || args.length > 1) {
+    throw new Error('The only optional argument is --local-dev.');
+  }
+  if (args.includes('--local-dev') && target !== 'foundation' && target !== 'all') {
+    throw new Error('--local-dev is only valid when deploying foundation or all stacks.');
+  }
+  return `-c localDev=${args.includes('--local-dev')}`;
+}
+
 function deployStack(stackName: string, extraArgs = ''): void {
   console.log(`\n--- cdk diff ${stackName} ---`);
   try {
@@ -41,13 +51,14 @@ async function main(): Promise<void> {
     );
   }
 
+  const localDevContext = getLocalDevContext(process.argv.slice(3), target);
   const targets: Target[] = target === 'all' ? ['cert', 'foundation', 'app'] : [target];
 
   for (const t of targets) {
     switch (t) {
       case 'cert': {
         console.log('\n=== Deploying Cert stack ===');
-        deployStack(`${prefix}Cert`);
+        deployStack(`${prefix}Cert`, localDevContext);
         break;
       }
       case 'foundation': {
@@ -55,7 +66,7 @@ async function main(): Promise<void> {
         if (isRdsStopped(config)) {
           startRdsAndWait(config);
         }
-        deployStack(`${prefix}Foundation`);
+        deployStack(`${prefix}Foundation`, localDevContext);
         break;
       }
       case 'app': {
@@ -93,7 +104,7 @@ async function main(): Promise<void> {
           );
         }
 
-        deployStack(`${prefix}App`, `-c imageTag=${sha}`);
+        deployStack(`${prefix}App`, `${localDevContext} -c imageTag=${sha}`);
         break;
       }
     }

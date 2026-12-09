@@ -22,7 +22,15 @@ pnpm --dir infra staging:deploy all
 pnpm staging:create-admin
 ```
 
-After deploy, configure local backend `.env` with the Foundation stack outputs:
+If local development needs direct S3 or MediaConvert access, use this instead of step 3:
+
+```powershell
+pnpm --dir infra staging:deploy all --local-dev
+```
+
+The flag is off by default. It adds localhost bucket CORS origins and creates a scoped
+`steamx-<env>-local-dev` IAM user. CDK does not create access keys; create them manually in the AWS
+console. Configure the local backend `.env` with the Foundation outputs and those credentials:
 
 ```text
 S3_MEDIA_BUCKET=<MediaBucketName>

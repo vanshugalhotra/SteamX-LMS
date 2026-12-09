@@ -20,9 +20,11 @@ import { Network } from './constructs/network.js';
 import { PrivateBucket } from './constructs/private-bucket.js';
 import { WebDistribution } from './constructs/web-distribution.js';
 import type { EnvConfig } from './environments/types.js';
+import { LOCAL_DEV_CORS_ORIGINS } from './local-dev.js';
 
 export interface FoundationStackProps extends StackProps {
   edgeCertificate: acm.ICertificate;
+  localDev: boolean;
 }
 
 /** Owns VPC, RDS, secrets, buckets, ECR, CloudFront, budget — everything that survives App teardown. */
@@ -46,7 +48,7 @@ export class FoundationStack extends Stack {
     budgetEmail: string,
     props: FoundationStackProps,
   ) {
-    const { edgeCertificate, ...stackProps } = props;
+    const { edgeCertificate, localDev, ...stackProps } = props;
     super(scope, id, stackProps);
 
     Tags.of(this).add('project', 'steamx');
@@ -84,7 +86,7 @@ export class FoundationStack extends Stack {
       removalPolicy,
     });
 
-    const corsOrigins = [config.appOrigin, ...config.localDevCorsOrigins];
+    const corsOrigins = [config.appOrigin, ...(localDev ? LOCAL_DEV_CORS_ORIGINS : [])];
     this.mediaBucket = new PrivateBucket(this, 'Media', {
       corsOrigins,
       retainOnDelete: config.protectData,
@@ -121,15 +123,18 @@ export class FoundationStack extends Stack {
       retainOnDelete: config.protectData,
     });
 
-    // Keep this construct path so CloudFormation updates the existing local-dev user in place.
-    const localDevAccess = new LocalDevAccess(
-      this,
-      'DevStorage',
-      config.envName,
-      this.mediaBucket,
-      this.uploadsBucket,
-      this.mediaConvertRole,
-    );
+    if (localDev) {
+      // Keep this construct path so CloudFormation updates the existing local-dev user in place.
+      const localDevAccess = new LocalDevAccess(
+        this,
+        'DevStorage',
+        config.envName,
+        this.mediaBucket,
+        this.uploadsBucket,
+        this.mediaConvertRole,
+      );
+      new CfnOutput(this, 'LocalDevUserName', { value: localDevAccess.user.userName });
+    }
 
     const webDistribution = new WebDistribution(this, 'WebDistribution', {
       appOrigin: config.appOrigin,
@@ -175,7 +180,6 @@ export class FoundationStack extends Stack {
     new CfnOutput(this, 'FrontendDeployRoleArn', { value: frontendDeployRole.roleArn });
     new CfnOutput(this, 'BackendDeployRoleArn', { value: backendDeployRole.roleArn });
     new CfnOutput(this, 'UploadsBucketName', { value: this.uploadsBucket.bucketName });
-    new CfnOutput(this, 'LocalDevUserName', { value: localDevAccess.user.userName });
     new CfnOutput(this, 'ApiRepositoryName', { value: this.repository.repositoryName });
     new CfnOutput(this, 'ApiRepositoryUri', { value: this.repository.repositoryUri });
     new CfnOutput(this, 'OriginVerifySecretArn', {

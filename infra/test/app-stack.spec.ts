@@ -37,6 +37,7 @@ function createTemplates(imageTag?: string) {
       stackName: 'SteamxStagingFoundation',
       env,
       edgeCertificate,
+      localDev: false,
       crossRegionReferences: true,
     },
   );
