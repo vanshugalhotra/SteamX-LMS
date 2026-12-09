@@ -42,26 +42,16 @@ access keys; create them manually in the AWS console.
 | `/api/*`    | ALB `origin.<domain>`            | All methods, uncached, `X-Origin-Verify` header               |
 | `/health/*` | ALB `origin.<domain>`            | GET/HEAD, uncached                                            |
 
-The media behavior uses the same distribution and a trusted key group. Its cache policy does not
-include cookies; CloudFront validates the signed cookie before serving a cached object. The
-viewer-request function strips `/media`, so `/media/<assetId>/<fileId>/hls/<path>` maps to
-`assets/<assetId>/<fileId>/hls/<path>`. The function rejects other paths, encoded characters,
-double slashes, dot segments, and case variants. Bucket policy grants this distribution only
-`spa/*` and `assets/*`; the protected media origin has access to `assets/*` only.
+The `/media/*` behavior uses a trusted key group and a cookie-free cache key. Its viewer-request
+function allows only HLS paths and strips `/media`; OAC grants this distribution access to
+`assets/*` only. The function still blocks `original/` requests with a valid cookie.
 
-The staging smoke test confirmed that the signed-cookie `Resource` is matched against the original
-viewer URL, not the rewritten URI. INFRA-13 must sign a per-file policy for
-`https://learn.version26.in/media/<assetId>/<fileId>/hls/*` (use the corresponding app hostname in
-each environment). The smoke test also confirmed signature validation runs before the
-viewer-request function: an unsigned malformed request has no function marker, while a request with
-a valid broad cookie for a disallowed `original/` path is rejected with the function marker. Thus
-the function remains the barrier that prevents signed viewers from reaching originals.
-
-The public key is part of the Foundation stack. The private key is deliberately not managed by
-CDK; create it in Secrets Manager using the [media signing key runbook](./runbooks/cloudfront-media-signing-key.md).
-No ECS task role has access to it in INFRA-12. `staging:destroy` removes only the App stack and
-leaves the distribution intact; `staging:destroy-data` and `staging:destroy-all` remove the
-distribution, key group, public key, and the separately managed signing secret.
+Staging smoke confirmed INFRA-13 must sign
+`https://learn.version26.in/media/<assetId>/<fileId>/hls/*` (use each environment's app hostname).
+CloudFront validates the cookie before running the function. Store the private key in Secrets
+Manager using the [signing-key runbook](./runbooks/cloudfront-media-signing-key.md); INFRA-12
+grants no ECS task access. `staging:destroy` keeps Foundation; data-destroy commands remove it and
+the separately managed signing secret.
 
 ## Frontend deployment
 

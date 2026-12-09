@@ -41,12 +41,10 @@ console verification confirms the chosen plan supports trusted key groups and si
 Do not configure distribution-level custom error responses; they could turn API or media errors
 into `index.html`.
 
-The staging smoke test confirmed that signed-cookie policy resources match the original viewer URL:
-`https://learn.version26.in/media/<assetId>/<fileId>/hls/*` (use the corresponding app hostname in
-each environment), not the URI after `/media` is stripped. It also confirmed signature validation
-runs before the viewer-request function. A valid broad cookie reaches the function, which rejects
-the `original/` path; an unsigned malformed request is denied before the function runs. See
-[infrastructure operations](../operations/infrastructure.md) for the staging evidence.
+Staging smoke confirmed the cookie policy uses the viewer URL
+`https://learn.version26.in/media/<assetId>/<fileId>/hls/*`; signature validation precedes the
+function, which blocks `original/` paths even with a valid cookie. See
+[infrastructure operations](../operations/infrastructure.md).
 
 Use an ACM certificate in `us-east-1` for CloudFront and a separate ACM certificate in
 `ap-south-1` for the ALB origin.
