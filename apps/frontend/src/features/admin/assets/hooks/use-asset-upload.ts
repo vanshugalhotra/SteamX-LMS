@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router';
 import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
+import { fetchAssetFile } from '../api/api';
 import { AssetPutError, putAssetFile } from '../api/put-asset-file';
 import {
   AssetUploadValidationError,
@@ -10,7 +12,12 @@ import {
   type ValidatedAssetFile,
 } from '../config/upload-validation';
 import type { AssetFile, AssetType, AssetUploadRequest } from '../model/types';
-import { useCompleteAssetFileUpload, useCreateAsset, useRequestAssetFileUpload } from '../queries';
+import {
+  assetKeys,
+  useCompleteAssetFileUpload,
+  useCreateAsset,
+  useRequestAssetFileUpload,
+} from '../queries';
 
 interface UseAssetUploadOptions {
   /** Replace the file of this asset instead of creating a new asset. */
@@ -18,8 +25,10 @@ interface UseAssetUploadOptions {
 }
 
 export type AssetUploadPhase =
-  'idle' | 'preparing' | 'uploading' | 'completing' | 'ready' | 'failed';
-export type AssetUploadRetryStep = 'create' | 'replace' | 'complete';
+  'idle' | 'preparing' | 'uploading' | 'completing' | 'processing' | 'ready' | 'failed';
+export type AssetUploadRetryStep = 'create' | 'replace' | 'complete' | 'status';
+
+const PROCESSING_POLL_INTERVAL_MS = 3000;
 
 const UPLOAD_FAILURE_MESSAGES: Record<string, string> = {
   SIZE_MISMATCH: 'The uploaded file size did not match the selected file.',
@@ -58,9 +67,11 @@ function getPutFailureMessage(error: unknown): string {
 
 export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const createAsset = useCreateAsset();
   const requestFile = useRequestAssetFileUpload();
   const completeFile = useCompleteAssetFileUpload();
+  const isReplacement = Boolean(existingAsset);
   const putTask = useRef<{ abort: () => void } | null>(null);
   const readyTimeout = useRef<number | null>(null);
   const validationRun = useRef(0);
@@ -80,11 +91,13 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     phase === 'preparing' ||
     phase === 'uploading' ||
     phase === 'completing' ||
+    phase === 'processing' ||
     phase === 'ready' ||
     createAsset.isPending ||
     requestFile.isPending ||
     completeFile.isPending;
-  const fileSelectionDisabled = busy || (phase === 'failed' && retryStep === 'complete');
+  const fileSelectionDisabled =
+    busy || (phase === 'failed' && (retryStep === 'complete' || retryStep === 'status'));
   const titleDisabled = busy || Boolean(uploadRequest);
   const canRetry = phase === 'failed' && Boolean(error ?? uploadRequest);
 
@@ -97,15 +110,53 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     [],
   );
 
-  const showUploadSuccess = () => {
+  const showUploadSuccess = useCallback(() => {
     setPhase('ready');
-    toast.success(existingAsset ? 'File replaced' : 'Asset uploaded and ready');
+    toast.success(isReplacement ? 'File replaced' : 'Asset uploaded and ready');
     // A replacement stays on the details page; the caller shows the result.
-    if (existingAsset) return;
+    if (isReplacement) return;
     readyTimeout.current = window.setTimeout(() => {
       void navigate(PATHS.admin.assets);
     }, 850);
-  };
+  }, [isReplacement, navigate]);
+
+  const processingAssetId = uploadRequest?.asset.id;
+  const processingFileId = uploadRequest?.file.id;
+  useEffect(() => {
+    if (phase !== 'processing' || !processingAssetId || !processingFileId) return;
+
+    let cancelled = false;
+    let timer: number;
+    const poll = async () => {
+      try {
+        const result = await fetchAssetFile(processingAssetId, processingFileId);
+        if (cancelled) return;
+        if (result.status === 'READY' || result.status === 'FAILED') {
+          void queryClient.invalidateQueries({ queryKey: assetKeys.all });
+          if (result.status === 'READY') {
+            showUploadSuccess();
+          } else {
+            setRetryStep('replace');
+            setPhase('failed');
+            setError(getFileFailureMessage(result));
+          }
+          return;
+        }
+        timer = window.setTimeout(() => void poll(), PROCESSING_POLL_INTERVAL_MS);
+      } catch (statusError) {
+        if (cancelled) return;
+        setRetryStep('status');
+        setPhase('failed');
+        setError(`Could not check file processing status. ${getErrorMessage(statusError)}`);
+      }
+    };
+
+    timer = window.setTimeout(() => void poll(), PROCESSING_POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [phase, processingAssetId, processingFileId, queryClient, showUploadSuccess]);
 
   const chooseFile = async (selected: File | undefined) => {
     if (!selected || fileSelectionDisabled) return;
@@ -192,6 +243,10 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
         setError(getFileFailureMessage(result));
         return;
       }
+      if (result.status === 'PROCESSING') {
+        setPhase('processing');
+        return;
+      }
 
       setRetryStep('complete');
       setPhase('failed');
@@ -261,6 +316,11 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
 
   const retryUpload = async () => {
     if (busy) return;
+    if (retryStep === 'status' && uploadRequest) {
+      setError(null);
+      setPhase('processing');
+      return;
+    }
     if (retryStep === 'complete' && uploadRequest) {
       setPhase('completing');
       setError(null);
@@ -275,6 +335,8 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
           setRetryStep('replace');
           setPhase('failed');
           setError(getFileFailureMessage(result));
+        } else if (result.status === 'PROCESSING') {
+          setPhase('processing');
         } else {
           setPhase('failed');
           setError('The file is not ready yet. Retry finalization.');

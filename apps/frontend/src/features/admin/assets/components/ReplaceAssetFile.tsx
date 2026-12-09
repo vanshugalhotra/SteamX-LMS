@@ -15,7 +15,7 @@ export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps
   const upload = useAssetUpload({ existingAsset: asset });
   const inputRef = useRef<HTMLInputElement>(null);
   const { phase, file, validatedFile } = upload;
-  const working = phase === 'preparing' || phase === 'completing';
+  const working = phase === 'preparing' || phase === 'completing' || phase === 'processing';
 
   const onPick = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0];
@@ -24,7 +24,7 @@ export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps
   };
 
   let body;
-  if (blockedReason) {
+  if (blockedReason && phase === 'idle') {
     body = <p className="text-[11px] text-gray-600">{blockedReason}</p>;
   } else if (phase === 'ready') {
     body = (
@@ -62,7 +62,11 @@ export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps
   } else if (working) {
     body = (
       <p className="text-xs text-gray-600" role="status">
-        {phase === 'preparing' ? 'Preparing the upload…' : 'Verifying the new file…'}
+        {phase === 'preparing'
+          ? 'Preparing the upload…'
+          : phase === 'processing'
+            ? 'Processing the new video…'
+            : 'Verifying the new file…'}
       </p>
     );
   } else {
@@ -78,7 +82,7 @@ export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps
         <div className="flex flex-wrap gap-2">
           {phase === 'failed' && upload.canRetry && (
             <Button size="sm" onClick={() => void upload.retryUpload()}>
-              Retry
+              {upload.retryStep === 'status' ? 'Retry status check' : 'Retry'}
             </Button>
           )}
           {phase !== 'failed' && file && validatedFile && (

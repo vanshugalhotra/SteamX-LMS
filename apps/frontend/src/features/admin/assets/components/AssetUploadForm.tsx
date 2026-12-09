@@ -179,13 +179,15 @@ export function AssetUploadForm() {
           )}
         </div>
 
-        {(phase === 'uploading' || phase === 'completing') && (
+        {(phase === 'uploading' || phase === 'completing' || phase === 'processing') && (
           <div className="space-y-2" aria-live="polite">
             <div className="flex items-center justify-between gap-3 text-xs">
               <p className="font-medium">
                 {phase === 'uploading'
                   ? 'Uploading your file…'
-                  : 'Checking and preparing your file…'}
+                  : phase === 'processing'
+                    ? 'Processing your video…'
+                    : 'Checking and preparing your file…'}
               </p>
               {phase === 'uploading' && <span>{progress}%</span>}
             </div>
@@ -223,7 +225,11 @@ export function AssetUploadForm() {
             }}
             disabled={busy || !file || !validatedFile}
           >
-            {retryStep === 'complete' ? 'Retry verification' : 'Retry upload'}
+            {retryStep === 'status'
+              ? 'Retry status check'
+              : retryStep === 'complete'
+                ? 'Retry verification'
+                : 'Retry upload'}
           </Button>
         )}
 
@@ -249,9 +255,11 @@ export function AssetUploadForm() {
                 ? 'Preparing…'
                 : phase === 'completing'
                   ? 'Verifying…'
-                  : phase === 'ready'
-                    ? 'Ready'
-                    : 'Upload asset'}
+                  : phase === 'processing'
+                    ? 'Processing…'
+                    : phase === 'ready'
+                      ? 'Ready'
+                      : 'Upload asset'}
             </Button>
           ) : null}
         </div>
