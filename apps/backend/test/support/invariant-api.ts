@@ -1,5 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  CreateJobCommand,
+  GetJobCommand,
+  JobStatus,
+  MediaConvertClient,
+} from '@aws-sdk/client-mediaconvert';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { PasswordService } from '../../src/auth/services/password.service.js';
@@ -57,7 +63,18 @@ export async function startInvariantApi(
     options.teacherPermissions && options.teacherPermissions.length > 0
       ? await grantPermissions(setupClient, 'teacher', options.teacherPermissions)
       : undefined;
-  const app = await createTestApp();
+  const mediaConvertClient = {
+    send: async (command: CreateJobCommand | GetJobCommand) => {
+      if (command instanceof CreateJobCommand) {
+        const token = command.input.ClientRequestToken;
+        if (!token) throw new Error('Test CreateJob command is missing its client token.');
+        return { Job: { Id: `job-${token}` } };
+      }
+
+      return { Job: { Id: command.input.Id, Status: JobStatus.COMPLETE } };
+    },
+  } as unknown as MediaConvertClient;
+  const app = await createTestApp(undefined, mediaConvertClient);
   const storage = getTestStorageService(app);
   const prisma = app.get(PrismaService);
   const config = app.get<ConfigService<Env, true>>(ConfigService);

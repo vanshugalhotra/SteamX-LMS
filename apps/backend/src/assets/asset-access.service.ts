@@ -10,11 +10,18 @@ import { API_ERROR } from '../common/errors/api-errors.js';
 import { StorageService } from '../storage/storage.service.js';
 import type { AssetAccessResponseDto } from './dto/asset-access-response.dto.js';
 import { AssetsRepository } from './assets.repository.js';
+import { MediaCookieSigner } from './media-cookie-signer.js';
+import type { SignedMediaCookie } from './media-cookie-signer.js';
 
 type AssetFileForSigning = Pick<
   AssetFile,
   'id' | 'assetId' | 'storageKey' | 'playbackKey' | 'originalFilename' | 'mimeType'
 >;
+
+export interface AssetAccessResult {
+  response: AssetAccessResponseDto;
+  cookies: SignedMediaCookie[];
+}
 
 function ttlFor(type: AssetType, access: Env['assetAccess']): number {
   switch (type) {
@@ -22,8 +29,6 @@ function ttlFor(type: AssetType, access: Env['assetAccess']): number {
       return access.imageTtlSeconds;
     case AssetType.PDF:
       return access.pdfTtlSeconds;
-    case AssetType.VIDEO:
-      return access.videoTtlSeconds;
     default:
       throw new Error(`Asset type "${type}" cannot be served.`);
   }
@@ -36,6 +41,7 @@ export class AssetAccessService {
     private readonly assets: AssetsRepository,
     private readonly storage: StorageService,
     private readonly config: ConfigService<Env, true>,
+    private readonly mediaCookieSigner: MediaCookieSigner,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AssetAccessService.name);
@@ -47,7 +53,7 @@ export class AssetAccessService {
    * @throws NotFoundException when the asset is missing.
    * @throws ConflictException when the asset has no READY file.
    */
-  async issueForAuthor(assetId: string, actor: AuthContext): Promise<AssetAccessResponseDto> {
+  async issueForAuthor(assetId: string, actor: AuthContext): Promise<AssetAccessResult> {
     assertPlatformStaff(actor);
     // This lookup filters files to READY and takes the newest one, excluding in-progress replacements.
     const asset = await this.assets.findAssetForAccess(assetId);
@@ -74,13 +80,28 @@ export class AssetAccessService {
    * @returns The temporary URL, expiry, asset type, and MIME type.
    * @throws Error when the file has no MIME type or its asset type cannot be served.
    */
-  async issueForFile(
-    file: AssetFileForSigning,
-    assetType: AssetType,
-  ): Promise<AssetAccessResponseDto> {
+  async issueForFile(file: AssetFileForSigning, assetType: AssetType): Promise<AssetAccessResult> {
     if (!file.mimeType) {
       throw new Error('READY asset file is missing its MIME type.');
     }
+    if (assetType === AssetType.VIDEO) {
+      if (!file.playbackKey?.endsWith('/hls/index.m3u8')) {
+        throw new ConflictException(API_ERROR.VIDEO_PLAYBACK_UNAVAILABLE);
+      }
+
+      const { cookies, expiresAt } = this.mediaCookieSigner.sign(file.assetId, file.id);
+      const mediaBaseUrl = this.config.get('mediaPlayback', { infer: true }).baseUrl;
+      return {
+        response: {
+          url: `${mediaBaseUrl}/media/${file.assetId}/${file.id}/hls/index.m3u8`,
+          expiresAt,
+          type: assetType,
+          mimeType: 'application/vnd.apple.mpegurl',
+        },
+        cookies,
+      };
+    }
+
     const key = file.playbackKey ?? file.storageKey;
     const { url, expiresAt } = await this.storage.createDownloadUrl({
       key,
@@ -88,6 +109,9 @@ export class AssetAccessService {
       contentType: file.mimeType,
       filename: file.originalFilename ?? undefined,
     });
-    return { url, expiresAt, type: assetType, mimeType: file.mimeType };
+    return {
+      response: { url, expiresAt, type: assetType, mimeType: file.mimeType },
+      cookies: [],
+    };
   }
 }

@@ -36,6 +36,8 @@ export class FoundationStack extends Stack {
   public readonly originVerifySecret: secretsmanager.Secret;
   public readonly database: Database;
   public readonly network: Network;
+  public readonly mediaConvertRole: iam.Role;
+  public readonly mediaSigningPublicKeyId: string;
 
   constructor(
     scope: Construct,
@@ -87,6 +89,23 @@ export class FoundationStack extends Stack {
       corsOrigins,
       retainOnDelete: config.protectData,
     });
+    this.mediaConvertRole = new iam.Role(this, 'MediaConvertRole', {
+      assumedBy: new iam.ServicePrincipal('mediaconvert.amazonaws.com', {
+        conditions: { StringEquals: { 'aws:SourceAccount': this.account } },
+      }),
+    });
+    this.mediaConvertRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:GetObject'],
+        resources: [this.mediaBucket.arnForObjects('assets/*')],
+      }),
+    );
+    this.mediaConvertRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:PutObject'],
+        resources: [this.mediaBucket.arnForObjects('assets/*/hls/*')],
+      }),
+    );
     this.uploadsBucket = new PrivateBucket(this, 'Uploads', {
       corsOrigins,
       retainOnDelete: config.protectData,
@@ -109,6 +128,7 @@ export class FoundationStack extends Stack {
       config.envName,
       this.mediaBucket,
       this.uploadsBucket,
+      this.mediaConvertRole,
     );
 
     const webDistribution = new WebDistribution(this, 'WebDistribution', {
@@ -120,6 +140,7 @@ export class FoundationStack extends Stack {
       originVerifySecret: this.originVerifySecret,
       mediaSigningPublicKeyPem: config.mediaSigningPublicKeyPem,
     });
+    this.mediaSigningPublicKeyId = webDistribution.mediaSigningPublicKeyId;
 
     const githubOidcProvider = iam.OpenIdConnectProvider.fromOpenIdConnectProviderArn(
       this,
@@ -150,6 +171,7 @@ export class FoundationStack extends Stack {
     });
 
     new CfnOutput(this, 'MediaBucketName', { value: this.mediaBucket.bucketName });
+    new CfnOutput(this, 'MediaConvertRoleArn', { value: this.mediaConvertRole.roleArn });
     new CfnOutput(this, 'FrontendDeployRoleArn', { value: frontendDeployRole.roleArn });
     new CfnOutput(this, 'BackendDeployRoleArn', { value: backendDeployRole.roleArn });
     new CfnOutput(this, 'UploadsBucketName', { value: this.uploadsBucket.bucketName });

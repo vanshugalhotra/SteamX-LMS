@@ -5,13 +5,14 @@ import { FoundationStack } from '../lib/foundation-stack.js';
 import { stagingConfig } from '../lib/environments/staging.js';
 
 const budgetEmail = 'budget-recipient';
+const testAccount = '123456789012';
 vi.setConfig({ testTimeout: 30000 });
 
 function createFoundationStack(
   protectData = false,
   mediaSigningPublicKeyPem = stagingConfig.mediaSigningPublicKeyPem,
 ) {
-  const account = '123456789012';
+  const account = testAccount;
   const config = { ...stagingConfig, account, protectData, mediaSigningPublicKeyPem };
   const app = new App({
     context: {
@@ -647,12 +648,22 @@ describe('FoundationStack', () => {
 
     // Find the IAM policy that references buckets (local-dev user policy)
     const policyResources = Object.values(template.findResources('AWS::IAM::Policy'));
-    const userPolicy = policyResources.find((p) =>
-      JSON.stringify(p.Properties?.PolicyDocument).includes('assets/*'),
+    const userEntry = Object.entries(template.findResources('AWS::IAM::User')).find(
+      ([, user]) => user.Properties.UserName === 'steamx-staging-local-dev',
+    );
+    expect(userEntry).toBeDefined();
+    const userId = userEntry?.[0];
+    expect(userId).toBeDefined();
+    const userPolicy = policyResources.find((policy) =>
+      JSON.stringify(policy.Properties).includes(userId ?? ''),
     );
     expect(userPolicy).toBeDefined();
     const policyDocument = userPolicy?.Properties?.PolicyDocument as {
-      Statement: Array<{ Resource: unknown }>;
+      Statement: Array<{
+        Action: string | string[];
+        Resource: unknown;
+        Condition?: { StringEquals?: Record<string, unknown> };
+      }>;
     };
     const policyJson = JSON.stringify(policyDocument);
     for (const logicalId of bucketIds) {
@@ -660,6 +671,95 @@ describe('FoundationStack', () => {
     }
     expect(policyJson).toContain('assets/*');
     expect(policyJson).toContain('submissions/*');
+    const actionNames = (statement: (typeof policyDocument.Statement)[number]): string[] =>
+      Array.isArray(statement.Action) ? statement.Action : [statement.Action];
+    const mediaConvertStatements = policyDocument.Statement.filter((statement) =>
+      actionNames(statement).some((action) =>
+        ['mediaconvert:CreateJob', 'mediaconvert:GetJob', 'iam:PassRole'].includes(action),
+      ),
+    );
+    expect(mediaConvertStatements).toHaveLength(3);
+    const mediaConvertByAction = new Map(
+      mediaConvertStatements.map((statement) => [actionNames(statement)[0], statement]),
+    );
+    expect([...mediaConvertByAction.keys()].sort()).toEqual(
+      ['iam:PassRole', 'mediaconvert:CreateJob', 'mediaconvert:GetJob'].sort(),
+    );
+    expect(JSON.stringify(mediaConvertByAction.get('mediaconvert:CreateJob')?.Resource)).toContain(
+      `:mediaconvert:ap-south-1:${testAccount}:queues/Default`,
+    );
+    expect(JSON.stringify(mediaConvertByAction.get('mediaconvert:GetJob')?.Resource)).toContain(
+      `:mediaconvert:ap-south-1:${testAccount}:jobs/*`,
+    );
+    const passRole = mediaConvertByAction.get('iam:PassRole');
+    expect(JSON.stringify(passRole?.Resource)).toContain('MediaConvertRole');
+    expect(passRole?.Condition).toEqual({
+      StringEquals: { 'iam:PassedToService': 'mediaconvert.amazonaws.com' },
+    });
+    expect(policyJson).not.toContain('secretsmanager:GetSecretValue');
+    expect(policyJson).not.toContain(stagingConfig.mediaSigningPrivateKeySecretName);
+    expect(
+      mediaConvertStatements.every(
+        (statement) => !JSON.stringify(statement.Resource).includes('"*"'),
+      ),
+    ).toBe(true);
+  });
+
+  it('creates a scoped MediaConvert service role for the media bucket', () => {
+    const { template } = createFoundationStack();
+    const roleEntries = Object.entries(template.findResources('AWS::IAM::Role')).filter(
+      ([, role]) =>
+        JSON.stringify(role.Properties.AssumeRolePolicyDocument).includes(
+          'mediaconvert.amazonaws.com',
+        ),
+    );
+    expect(roleEntries).toHaveLength(1);
+    const roleEntry = roleEntries[0];
+    if (!roleEntry) {
+      throw new Error('Expected the MediaConvert service role.');
+    }
+    const [roleId, role] = roleEntry;
+    expect(role.Properties.RoleName).toBeUndefined();
+    expect(role.Properties.AssumeRolePolicyDocument).toEqual({
+      Statement: [
+        {
+          Action: 'sts:AssumeRole',
+          Effect: 'Allow',
+          Principal: { Service: 'mediaconvert.amazonaws.com' },
+          Condition: { StringEquals: { 'aws:SourceAccount': testAccount } },
+        },
+      ],
+      Version: '2012-10-17',
+    });
+
+    const attachedPolicies = Object.values(template.findResources('AWS::IAM::Policy')).filter(
+      (policy) =>
+        JSON.stringify(policy.Properties).includes(roleId) &&
+        JSON.stringify(policy.Properties.PolicyDocument).includes('/assets/*/hls/*'),
+    );
+    expect(attachedPolicies).toHaveLength(1);
+    const policyDocument = attachedPolicies[0]?.Properties.PolicyDocument as {
+      Statement: Array<{ Action: string | string[]; Resource: unknown }>;
+    };
+    expect(policyDocument.Statement).toHaveLength(2);
+    const statementsByAction = new Map(
+      policyDocument.Statement.map((statement) => [
+        Array.isArray(statement.Action) ? statement.Action[0] : statement.Action,
+        statement,
+      ]),
+    );
+    expect([...statementsByAction.keys()].sort()).toEqual(['s3:GetObject', 's3:PutObject']);
+    const getObjectResource = JSON.stringify(statementsByAction.get('s3:GetObject')?.Resource);
+    const putObjectResource = JSON.stringify(statementsByAction.get('s3:PutObject')?.Resource);
+    expect(getObjectResource).toContain('/assets/*');
+    expect(putObjectResource).toContain('/assets/*/hls/*');
+    expect(putObjectResource.replace('/assets/*/hls/*', '/assets/*')).toBe(getObjectResource);
+    expect(
+      policyDocument.Statement.every(
+        (statement) => !JSON.stringify(statement.Resource).includes('"*"'),
+      ),
+    ).toBe(true);
+    template.hasOutput('MediaConvertRoleArn', {});
   });
 
   it('has no reference to AppStack resources', () => {

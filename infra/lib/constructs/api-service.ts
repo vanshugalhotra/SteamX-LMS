@@ -1,6 +1,8 @@
 import {
+  ArnFormat,
   Duration,
   RemovalPolicy,
+  Stack,
   aws_ec2 as ec2,
   aws_ecr as ecr,
   aws_ecs as ecs,
@@ -20,9 +22,12 @@ export interface ApiServiceProps {
   ecsSecurityGroup: ec2.ISecurityGroup;
   repository: ecr.IRepository;
   mediaBucket: s3.IBucket;
+  mediaConvertRole: iam.IRole;
+  mediaSigningPublicKeyId: string;
   uploadsBucket: s3.IBucket;
   jwtSecret: secretsmanager.ISecret;
   databaseCredentialsSecret: secretsmanager.ISecret;
+  mediaSigningPrivateKeySecret: secretsmanager.ISecret;
 }
 
 export class ApiService extends Construct {
@@ -56,6 +61,20 @@ export class ApiService extends Construct {
       },
     });
 
+    const stack = Stack.of(this);
+    const defaultQueueArn = stack.formatArn({
+      service: 'mediaconvert',
+      resource: 'queues',
+      resourceName: 'Default',
+      arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+    });
+    const jobArn = stack.formatArn({
+      service: 'mediaconvert',
+      resource: 'jobs',
+      resourceName: '*',
+      arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+    });
+
     taskDefinition.addToTaskRolePolicy(
       new iam.PolicyStatement({
         actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
@@ -67,6 +86,25 @@ export class ApiService extends Construct {
         actions: ['s3:ListBucket'],
         resources: [props.mediaBucket.bucketArn],
         conditions: { StringLike: { 's3:prefix': 'assets/*' } },
+      }),
+    );
+    taskDefinition.addToTaskRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['mediaconvert:CreateJob'],
+        resources: [defaultQueueArn],
+      }),
+    );
+    taskDefinition.addToTaskRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['mediaconvert:GetJob'],
+        resources: [jobArn],
+      }),
+    );
+    taskDefinition.addToTaskRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['iam:PassRole'],
+        resources: [props.mediaConvertRole.roleArn],
+        conditions: { StringEquals: { 'iam:PassedToService': 'mediaconvert.amazonaws.com' } },
       }),
     );
     taskDefinition.addToTaskRolePolicy(
@@ -103,6 +141,9 @@ export class ApiService extends Construct {
         S3_MEDIA_BUCKET: props.mediaBucket.bucketName,
         S3_UPLOADS_BUCKET: props.uploadsBucket.bucketName,
         CORS_ORIGINS: props.config.appOrigin,
+        MEDIACONVERT_ROLE_ARN: props.mediaConvertRole.roleArn,
+        MEDIA_BASE_URL: props.config.appOrigin,
+        CLOUDFRONT_KEY_PAIR_ID: props.mediaSigningPublicKeyId,
       },
       secrets: {
         DB_USERNAME: ecs.Secret.fromSecretsManager(props.databaseCredentialsSecret, 'username'),
@@ -110,6 +151,7 @@ export class ApiService extends Construct {
         DB_HOST: ecs.Secret.fromSecretsManager(props.databaseCredentialsSecret, 'host'),
         DB_PORT: ecs.Secret.fromSecretsManager(props.databaseCredentialsSecret, 'port'),
         AUTH_JWT_SECRET: ecs.Secret.fromSecretsManager(props.jwtSecret),
+        CLOUDFRONT_PRIVATE_KEY: ecs.Secret.fromSecretsManager(props.mediaSigningPrivateKeySecret),
       },
       logging: ecs.LogDrivers.awsLogs({
         logGroup: this.logGroup,

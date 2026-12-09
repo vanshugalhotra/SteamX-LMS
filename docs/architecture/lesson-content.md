@@ -108,6 +108,17 @@ omits lesson status, audience, position, release metadata, version and timestamp
 processing, storage, and size details. A referenced asset without a READY file remains in the tree
 and has a summary with `mimeType: null`.
 
+### Video playback handoff
+
+The authorized asset-access endpoints return an HLS playlist URL with
+`mimeType: application/vnd.apple.mpegurl` for a READY video and set the three scoped CloudFront
+signed cookies. Use hls.js where needed and native HLS on Safari; same-origin requests send the
+cookies automatically. Request access again when switching videos or after `expiresAt`. The
+watermark overlay uses the response's `viewer` fields and is frontend-only. The admin upload flow
+must show `PROCESSING` and refresh until the file becomes `READY`, or show `FAILED` with
+`lastError`. Playback works only on the deployed CloudFront domain; frontend playback is not
+implemented here.
+
 ## Saving content
 
 `PUT /lessons/:id/content` replaces the complete lesson tree. Send the latest version with all

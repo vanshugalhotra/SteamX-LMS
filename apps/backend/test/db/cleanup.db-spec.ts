@@ -268,11 +268,10 @@ describe('cleanup services (database)', () => {
     ).resolves.toBe(0);
   });
 
-  it('deletes stale non-READY files, preserves recent and READY files, and removes ghost assets', async () => {
+  it('deletes stale abandoned files but preserves PROCESSING, recent, and READY files', async () => {
     const nonReadyStatuses = [
       AssetFileStatus.UPLOADING,
       AssetFileStatus.UPLOADED,
-      AssetFileStatus.PROCESSING,
       AssetFileStatus.FAILED,
     ];
     const stale = await Promise.all(
@@ -291,6 +290,15 @@ describe('cleanup services (database)', () => {
         return created;
       }),
     );
+    const processing = await createAssetFile(
+      AssetFileStatus.PROCESSING,
+      new Date(Date.now() - 48 * 60 * 60 * 1_000),
+    );
+    await prisma.$executeRaw`
+      UPDATE "asset_files"
+      SET "updated_at" = ${new Date(Date.now() - 48 * 60 * 60 * 1_000)}
+      WHERE "id" = ${processing.fileId}::uuid
+    `;
     const recent = await createAssetFile(AssetFileStatus.UPLOADING);
     const ready = await createAssetFile(
       AssetFileStatus.READY,
@@ -301,8 +309,8 @@ describe('cleanup services (database)', () => {
     await createLessonBlock(referenced.assetId);
 
     const result = await assets.run();
-    expect(result.staleFilesDeleted).toBe(4);
-    expect(result.ghostAssetsDeleted).toBe(4);
+    expect(result.staleFilesDeleted).toBe(3);
+    expect(result.ghostAssetsDeleted).toBe(3);
     for (const entry of stale) {
       await expect(
         prisma.assetFile.findUnique({ where: { id: entry.fileId } }),
@@ -312,6 +320,15 @@ describe('cleanup services (database)', () => {
       ).resolves.toHaveLength(1);
       await expect(prisma.asset.findUnique({ where: { id: entry.assetId } })).resolves.toBeNull();
     }
+    await expect(
+      prisma.assetFile.findUnique({ where: { id: processing.fileId } }),
+    ).resolves.toMatchObject({ status: AssetFileStatus.PROCESSING });
+    await expect(
+      prisma.storageCleanupQueue.findMany({ where: { objectKey: processing.prefix } }),
+    ).resolves.toHaveLength(0);
+    await expect(
+      prisma.asset.findUnique({ where: { id: processing.assetId } }),
+    ).resolves.not.toBeNull();
     await expect(
       prisma.assetFile.findUnique({ where: { id: recent.fileId } }),
     ).resolves.toMatchObject({ status: AssetFileStatus.UPLOADING });

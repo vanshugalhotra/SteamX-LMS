@@ -48,6 +48,8 @@ const appStack = new AppStack(app, `${prefix}App`, config, {
   albSg: foundationStack.network.albSg,
   repository: foundationStack.repository,
   mediaBucket: foundationStack.mediaBucket,
+  mediaConvertRole: foundationStack.mediaConvertRole,
+  mediaSigningPublicKeyId: foundationStack.mediaSigningPublicKeyId,
   uploadsBucket: foundationStack.uploadsBucket,
   hostedZone: foundationStack.hostedZone,
   originCertificate: foundationStack.originCertificate,

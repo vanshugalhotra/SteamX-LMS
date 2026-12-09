@@ -49,6 +49,7 @@ describe('Learning asset access endpoint (e2e)', () => {
   let peerTeacherCookie: string;
   let studentName: string;
   let assetAccessTtls: Env['assetAccess'];
+  let mediaPlayback: Env['mediaPlayback'];
   let deliveryId: string;
   let removedEnrollmentDeliveryId: string;
   let foreignDeliveryId: string;
@@ -93,6 +94,7 @@ describe('Learning asset access endpoint (e2e)', () => {
     const config = app.get<ConfigService<Env, true>>(ConfigService);
     origin = config.get('CORS_ORIGINS', { infer: true })[0] ?? '';
     assetAccessTtls = config.get('assetAccess', { infer: true });
+    mediaPlayback = config.get('mediaPlayback', { infer: true });
     if (!origin) {
       throw new Error('Learning asset access e2e tests require a configured CORS_ORIGINS entry.');
     }
@@ -463,11 +465,10 @@ describe('Learning asset access endpoint (e2e)', () => {
   it.each([
     ['PDF', 'pdf', 'pdfTtlSeconds'],
     ['image', 'image', 'imageTtlSeconds'],
-    ['video', 'video', 'videoTtlSeconds'],
   ] as const)(
     'returns signed %s access and viewer watermark data',
     async (_label, assetKey, ttlKey) => {
-      const asset = assetKey === 'pdf' ? pdf : assetKey === 'image' ? image : video;
+      const asset = assetKey === 'pdf' ? pdf : image;
       const ttlSeconds = assetAccessTtls[ttlKey];
       const before = Date.now();
       const response = await getAssetAccess(studentCookie, deliveryId, activeLessonId, asset.id)
@@ -479,8 +480,7 @@ describe('Learning asset access endpoint (e2e)', () => {
       expect(response.body).toMatchObject({
         url: expect.stringMatching(/^memory:\/\/download\/assets\//),
         type: assetKey.toUpperCase(),
-        mimeType:
-          assetKey === 'pdf' ? 'application/pdf' : assetKey === 'image' ? 'image/png' : 'video/mp4',
+        mimeType: assetKey === 'pdf' ? 'application/pdf' : 'image/png',
         viewer: {
           name: studentName,
           steamxId: fixture.schoolA.student.steamxId,
@@ -498,12 +498,52 @@ describe('Learning asset access endpoint (e2e)', () => {
       expect(expiresAt).toBeLessThanOrEqual(Date.now() + ttlSeconds * 1_000);
       expect(getTestStorageService(app).downloadRequests.at(-1)).toMatchObject({
         expiresInSeconds: ttlSeconds,
-        contentType:
-          assetKey === 'pdf' ? 'application/pdf' : assetKey === 'image' ? 'image/png' : 'video/mp4',
+        contentType: assetKey === 'pdf' ? 'application/pdf' : 'image/png',
       });
       expectNoHiddenAssetFields(response.body);
     },
   );
+
+  it('returns a signed HLS playlist URL and exactly three scoped cookies for video', async () => {
+    const file = await prisma.assetFile.findFirstOrThrow({
+      where: { assetId: video.id, status: AssetFileStatus.READY },
+      select: { id: true },
+    });
+    const downloadRequestCount = getTestStorageService(app).downloadRequests.length;
+    const before = Date.now();
+    const response = await getAssetAccess(studentCookie, deliveryId, activeLessonId, video.id)
+      .expect(200)
+      .expect('Cache-Control', 'private, no-store');
+
+    expect(response.body).toMatchObject({
+      url: `${mediaPlayback.baseUrl}/media/${video.id}/${file.id}/hls/index.m3u8`,
+      type: 'VIDEO',
+      mimeType: 'application/vnd.apple.mpegurl',
+      viewer: {
+        name: studentName,
+        steamxId: fixture.schoolA.student.steamxId,
+        schoolName: fixture.schoolA.school.name,
+      },
+    });
+    expect(Date.parse(response.body.expiresAt)).toBeGreaterThanOrEqual(
+      Math.floor(before / 1_000) * 1_000 + mediaPlayback.cookieTtlSeconds * 1_000,
+    );
+    const cookies = response.headers['set-cookie'];
+    if (!Array.isArray(cookies)) {
+      throw new Error('Expected three Set-Cookie headers');
+    }
+    expect(cookies).toHaveLength(3);
+    expect(cookies.map((cookie) => cookie.split('=', 1)[0])).toEqual([
+      'CloudFront-Policy',
+      'CloudFront-Signature',
+      'CloudFront-Key-Pair-Id',
+    ]);
+    expect(
+      cookies.every((cookie) => cookie.includes(`Path=/media/${video.id}/${file.id}/hls/`)),
+    ).toBe(true);
+    expect(getTestStorageService(app).downloadRequests).toHaveLength(downloadRequestCount);
+    expectNoHiddenAssetFields(response.body);
+  });
 
   it('serves nested two-column and archived assets', async () => {
     const nested = await getAssetAccess(
@@ -526,10 +566,20 @@ describe('Learning asset access endpoint (e2e)', () => {
   });
 
   it('requires a READY asset block in the requested lesson and hides foreign resources', async () => {
-    await getAssetAccess(studentCookie, deliveryId, activeLessonId, otherLessonAsset.id).expect(
-      404,
-    );
-    await getAssetAccess(studentCookie, deliveryId, activeLessonId, foreignAsset.id).expect(404);
+    const wrongLesson = await getAssetAccess(
+      studentCookie,
+      deliveryId,
+      activeLessonId,
+      otherLessonAsset.id,
+    ).expect(404);
+    const foreign = await getAssetAccess(
+      studentCookie,
+      deliveryId,
+      activeLessonId,
+      foreignAsset.id,
+    ).expect(404);
+    expect(wrongLesson.headers['set-cookie']).toBeUndefined();
+    expect(foreign.headers['set-cookie']).toBeUndefined();
     await getAssetAccess(studentCookie, deliveryId, activeLessonId, randomUUID()).expect(404);
     await getAssetAccess(studentCookie, deliveryId, activeLessonId, noReadyAsset.id).expect(404);
     await getAssetAccess(studentCookie, foreignDeliveryId, foreignLessonId, foreignAsset.id).expect(
@@ -538,18 +588,20 @@ describe('Learning asset access endpoint (e2e)', () => {
   });
 
   it('hides unreleased, teacher-only, unenrolled, and removed-student access', async () => {
-    await getAssetAccess(
+    const unreleased = await getAssetAccess(
       studentCookie,
       deliveryId,
       unreleasedLessonId,
       hiddenLessonAsset.id,
     ).expect(404);
-    await getAssetAccess(
+    const teacherOnly = await getAssetAccess(
       studentCookie,
       deliveryId,
       teacherOnlyLessonId,
       teacherOnlyAsset.id,
     ).expect(404);
+    expect(unreleased.headers['set-cookie']).toBeUndefined();
+    expect(teacherOnly.headers['set-cookie']).toBeUndefined();
     await getAssetAccess(unenrolledStudentCookie, deliveryId, activeLessonId, image.id).expect(404);
     await getAssetAccess(
       studentCookie,
@@ -567,6 +619,7 @@ describe('Learning asset access endpoint (e2e)', () => {
       expiredAsset.id,
     ).expect(403);
     expect(response.body.code).toBe('SUBSCRIPTION_EXPIRED');
+    expect(response.headers['set-cookie']).toBeUndefined();
   });
 
   it('allows assigned teachers including TEACHER_ONLY lessons, but not unassigned teachers', async () => {
@@ -584,7 +637,13 @@ describe('Learning asset access endpoint (e2e)', () => {
     ).expect(200);
 
     expect(studentLesson.body.viewer.schoolName).toBe(fixture.schoolA.school.name);
-    expect(teacherOnly.body.url).toMatch(/^memory:\/\/download\/assets\//);
+    const teacherOnlyFile = await prisma.assetFile.findFirstOrThrow({
+      where: { assetId: teacherOnlyAsset.id, status: AssetFileStatus.READY },
+      select: { id: true },
+    });
+    expect(teacherOnly.body.url).toBe(
+      `${mediaPlayback.baseUrl}/media/${teacherOnlyAsset.id}/${teacherOnlyFile.id}/hls/index.m3u8`,
+    );
     await getAssetAccess(unassignedTeacherCookie, deliveryId, activeLessonId, image.id).expect(404);
     await getAssetAccess(peerTeacherCookie, deliveryId, activeLessonId, image.id).expect(404);
     expectNoHiddenAssetFields(studentLesson.body);
@@ -592,8 +651,20 @@ describe('Learning asset access endpoint (e2e)', () => {
   });
 
   it('returns 403 for platform staff and 401 without authentication', async () => {
-    await getAssetAccess(adminCookie, deliveryId, activeLessonId, image.id).expect(403);
-    await getAssetAccess(undefined, deliveryId, activeLessonId, image.id).expect(401);
+    const forbidden = await getAssetAccess(
+      adminCookie,
+      deliveryId,
+      activeLessonId,
+      image.id,
+    ).expect(403);
+    const unauthenticated = await getAssetAccess(
+      undefined,
+      deliveryId,
+      activeLessonId,
+      image.id,
+    ).expect(401);
+    expect(forbidden.headers['set-cookie']).toBeUndefined();
+    expect(unauthenticated.headers['set-cookie']).toBeUndefined();
   });
 
   it('hides an asset on the next access request after its lesson is unreleased', async () => {

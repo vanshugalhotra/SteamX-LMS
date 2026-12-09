@@ -87,6 +87,7 @@ export const API_ERROR = {
     ASSET_NOT_READY: 'Asset does not have a READY file',
     ASSET_TYPE_NOT_SUPPORTED: 'Asset type is not supported.',
     REPLACEMENT_IN_PROGRESS: 'An asset file is already being processed.',
+    VIDEO_PLAYBACK_UNAVAILABLE: 'The READY video does not have an HLS playlist.',
   }),
 
   ...defineErrors({

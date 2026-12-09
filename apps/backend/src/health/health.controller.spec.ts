@@ -17,6 +17,10 @@ describe('HealthController', () => {
         AWS_REGION: 'ap-south-1',
         S3_MEDIA_BUCKET: 'media-test-bucket',
         S3_UPLOADS_BUCKET: 'uploads-test-bucket',
+        MEDIACONVERT_ROLE_ARN: 'arn:aws:iam::000000000000:role/mediaconvert-test',
+        MEDIA_BASE_URL: 'https://media.example.test',
+        CLOUDFRONT_KEY_PAIR_ID: 'test-key-pair-id',
+        CLOUDFRONT_PRIVATE_KEY: 'test-private-key',
         GIT_SHA: 'abc1234',
       }),
     );

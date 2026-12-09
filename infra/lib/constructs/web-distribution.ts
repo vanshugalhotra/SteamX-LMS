@@ -42,6 +42,8 @@ class OacS3Origin extends cloudfront.OriginBase {
 }
 
 export class WebDistribution extends cloudfront.Distribution {
+  public readonly mediaSigningPublicKeyId: string;
+
   constructor(scope: Construct, id: string, props: WebDistributionProps) {
     const hostname = new URL(props.appOrigin).hostname;
     const apiOrigin = new origins.HttpOrigin(`origin.${props.domainName}`, {
@@ -132,6 +134,8 @@ export class WebDistribution extends cloudfront.Distribution {
       },
     });
 
+    this.mediaSigningPublicKeyId = mediaSigningPublicKey.publicKeyId;
+
     props.mediaBucket.addToResourcePolicy(
       new iam.PolicyStatement({
         actions: ['s3:GetObject'],
@@ -158,7 +162,7 @@ export class WebDistribution extends cloudfront.Distribution {
     new CfnOutput(scope, 'DistributionId', { value: this.distributionId });
     new CfnOutput(scope, 'DistributionDomainName', { value: this.distributionDomainName });
     new CfnOutput(scope, 'MediaSigningPublicKeyId', {
-      value: mediaSigningPublicKey.publicKeyId,
+      value: this.mediaSigningPublicKeyId,
     });
     new CfnOutput(scope, 'AppUrl', { value: props.appOrigin });
   }

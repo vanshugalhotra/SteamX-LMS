@@ -6,10 +6,12 @@ import { AssetUsageRepository } from './library/asset-usage.repository.js';
 import { AssetsRepository } from './assets.repository.js';
 import { AssetsService } from './assets.service.js';
 import { AssetAccessService } from './asset-access.service.js';
+import { MediaCookieSigner } from './media-cookie-signer.js';
 import { AssetCleanupService } from './cleanup/asset-cleanup.service.js';
 import { CleanupScheduler } from './cleanup/cleanup-scheduler.js';
-// Registered as the next lifecycle seam; these endpoints do not invoke processing yet.
 import { AssetProcessingModule } from './processing/asset-processing.module.js';
+import { MediaConvertStatusService } from './processing/mediaconvert-status.service.js';
+import { MediaConvertStatusScheduler } from './processing/mediaconvert-status-scheduler.js';
 
 /** Wires asset persistence and routes to the shared storage and processing boundaries. */
 @Module({
@@ -20,8 +22,11 @@ import { AssetProcessingModule } from './processing/asset-processing.module.js';
     AssetUsageRepository,
     AssetsService,
     AssetAccessService,
+    MediaCookieSigner,
     AssetCleanupService,
     CleanupScheduler,
+    MediaConvertStatusService,
+    MediaConvertStatusScheduler,
   ],
   exports: [AssetsService, AssetAccessService],
 })

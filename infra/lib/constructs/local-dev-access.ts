@@ -1,4 +1,4 @@
-import { aws_iam as iam } from 'aws-cdk-lib';
+import { ArnFormat, Stack, aws_iam as iam } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import type { PrivateBucket } from './private-bucket.js';
 
@@ -14,8 +14,23 @@ export class LocalDevAccess extends Construct {
     envName: string,
     media: PrivateBucket,
     uploads: PrivateBucket,
+    mediaConvertRole: iam.IRole,
   ) {
     super(scope, id);
+
+    const stack = Stack.of(this);
+    const defaultQueueArn = stack.formatArn({
+      service: 'mediaconvert',
+      resource: 'queues',
+      resourceName: 'Default',
+      arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+    });
+    const jobArn = stack.formatArn({
+      service: 'mediaconvert',
+      resource: 'jobs',
+      resourceName: '*',
+      arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+    });
 
     this.user = new iam.User(this, 'LocalDevUser', {
       userName: `steamx-${envName}-local-dev`,
@@ -45,6 +60,25 @@ export class LocalDevAccess extends Construct {
         actions: ['s3:ListBucket'],
         resources: [uploads.bucketArn],
         conditions: { StringLike: { 's3:prefix': [UPLOADS_OBJECT_PREFIX] } },
+      }),
+    );
+    this.user.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['mediaconvert:CreateJob'],
+        resources: [defaultQueueArn],
+      }),
+    );
+    this.user.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['mediaconvert:GetJob'],
+        resources: [jobArn],
+      }),
+    );
+    this.user.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['iam:PassRole'],
+        resources: [mediaConvertRole.roleArn],
+        conditions: { StringEquals: { 'iam:PassedToService': 'mediaconvert.amazonaws.com' } },
       }),
     );
   }

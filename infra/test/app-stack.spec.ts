@@ -8,8 +8,10 @@ import { stagingConfig } from '../lib/environments/staging.js';
 
 vi.setConfig({ testTimeout: 30000 });
 
+const testAccount = '123456789012';
+
 function createTemplates(imageTag?: string) {
-  const account = '123456789012';
+  const account = testAccount;
   const app = new App({
     context: {
       'hosted-zone:account=123456789012:domainName=version26.in:region=ap-south-1': {
@@ -46,6 +48,8 @@ function createTemplates(imageTag?: string) {
     albSg: foundation.network.albSg,
     repository: foundation.repository,
     mediaBucket: foundation.mediaBucket,
+    mediaConvertRole: foundation.mediaConvertRole,
+    mediaSigningPublicKeyId: foundation.mediaSigningPublicKeyId,
     uploadsBucket: foundation.uploadsBucket,
     hostedZone: foundation.hostedZone,
     originCertificate: foundation.originCertificate,
@@ -101,6 +105,9 @@ describe('AppStack', () => {
         { Name: 'S3_MEDIA_BUCKET', Value: expect.anything() },
         { Name: 'S3_UPLOADS_BUCKET', Value: expect.anything() },
         { Name: 'CORS_ORIGINS', Value: stagingConfig.appOrigin },
+        { Name: 'MEDIACONVERT_ROLE_ARN', Value: expect.anything() },
+        { Name: 'MEDIA_BASE_URL', Value: stagingConfig.appOrigin },
+        { Name: 'CLOUDFRONT_KEY_PAIR_ID', Value: expect.anything() },
       ]),
       Secrets: expect.arrayContaining([
         { Name: 'DB_USERNAME', ValueFrom: expect.anything() },
@@ -108,11 +115,29 @@ describe('AppStack', () => {
         { Name: 'DB_HOST', ValueFrom: expect.anything() },
         { Name: 'DB_PORT', ValueFrom: expect.anything() },
         { Name: 'AUTH_JWT_SECRET', ValueFrom: expect.anything() },
+        { Name: 'CLOUDFRONT_PRIVATE_KEY', ValueFrom: expect.anything() },
       ]),
     });
     const environmentJson = JSON.stringify(container?.Environment);
     expect(environmentJson).not.toContain('DB_PASSWORD');
     expect(environmentJson).not.toContain('AUTH_JWT_SECRET');
+    expect(environmentJson).not.toContain('CLOUDFRONT_PRIVATE_KEY');
+    expect(JSON.stringify(container?.Secrets)).toContain(
+      stagingConfig.mediaSigningPrivateKeySecretName,
+    );
+    expect(environmentJson).toContain('MediaConvertRole');
+    expect(environmentJson).toContain('MediaSigningPublicKey');
+    const executionRolePolicy = Object.values(template.findResources('AWS::IAM::Policy')).find(
+      (policy) => {
+        const policyJson = JSON.stringify(policy.Properties?.PolicyDocument);
+        return (
+          policyJson.includes(stagingConfig.mediaSigningPrivateKeySecretName) &&
+          policyJson.includes('secretsmanager:GetSecretValue')
+        );
+      },
+    );
+    expect(executionRolePolicy).toBeDefined();
+    expect(JSON.stringify(executionRolePolicy?.Properties.Roles)).toContain('ExecutionRole');
     expect(JSON.stringify(container?.Image)).toContain(':missing-image-tag');
   });
 
@@ -283,7 +308,10 @@ describe('AppStack', () => {
     const statements = policyDocument.Statement as Array<{
       Action: string | string[];
       Resource: unknown;
-      Condition?: { StringLike?: Record<string, unknown> };
+      Condition?: {
+        StringLike?: Record<string, unknown>;
+        StringEquals?: Record<string, unknown>;
+      };
     }>;
     const actionsFor = (statement: (typeof statements)[number]): string[] =>
       Array.isArray(statement.Action) ? statement.Action : [statement.Action];
@@ -329,7 +357,43 @@ describe('AppStack', () => {
     expect(
       statements
         .flatMap(actionsFor)
-        .every((action) => action.startsWith('s3:') || ecsExecActions.has(action)),
+        .every(
+          (action) =>
+            action.startsWith('s3:') ||
+            ecsExecActions.has(action) ||
+            ['mediaconvert:CreateJob', 'mediaconvert:GetJob', 'iam:PassRole'].includes(action),
+        ),
+    ).toBe(true);
+
+    const mediaConvertStatements = statements.filter((statement) =>
+      actionsFor(statement).some((action) =>
+        ['mediaconvert:CreateJob', 'mediaconvert:GetJob', 'iam:PassRole'].includes(action),
+      ),
+    );
+    expect(mediaConvertStatements).toHaveLength(3);
+    const mediaConvertByAction = new Map(
+      mediaConvertStatements.map((statement) => [actionsFor(statement)[0], statement]),
+    );
+    expect([...mediaConvertByAction.keys()].sort()).toEqual(
+      ['iam:PassRole', 'mediaconvert:CreateJob', 'mediaconvert:GetJob'].sort(),
+    );
+    const createJob = mediaConvertByAction.get('mediaconvert:CreateJob');
+    expect(JSON.stringify(createJob?.Resource)).toContain(
+      `:mediaconvert:${stagingConfig.region}:${testAccount}:queues/Default`,
+    );
+    const getJob = mediaConvertByAction.get('mediaconvert:GetJob');
+    expect(JSON.stringify(getJob?.Resource)).toContain(
+      `:mediaconvert:${stagingConfig.region}:${testAccount}:jobs/*`,
+    );
+    const passRole = mediaConvertByAction.get('iam:PassRole');
+    expect(JSON.stringify(passRole?.Resource)).toContain('MediaConvertRole');
+    expect(passRole?.Condition).toEqual({
+      StringEquals: { 'iam:PassedToService': 'mediaconvert.amazonaws.com' },
+    });
+    expect(
+      mediaConvertStatements.every(
+        (statement) => !JSON.stringify(statement.Resource).includes('"*"'),
+      ),
     ).toBe(true);
   });
 });

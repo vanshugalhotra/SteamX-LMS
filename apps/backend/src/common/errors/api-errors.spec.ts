@@ -82,6 +82,7 @@ describe('API_ERROR', () => {
       'USER_NOT_MANAGEABLE',
       'VALIDATION_ERROR',
       'VERSION_CONFLICT',
+      'VIDEO_PLAYBACK_UNAVAILABLE',
     ]);
   });
 });

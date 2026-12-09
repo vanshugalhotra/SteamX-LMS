@@ -6,6 +6,12 @@ import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { vi } from 'vitest';
+import {
+  CreateJobCommand,
+  GetJobCommand,
+  JobStatus,
+  MediaConvertClient,
+} from '@aws-sdk/client-mediaconvert';
 import { AppModule } from '../../src/app.module.js';
 import type { Env } from '../../src/config/env.schema.js';
 import {
@@ -18,6 +24,7 @@ import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { AssetsService } from '../../src/assets/assets.service.js';
 import { AssetProcessorRegistry } from '../../src/assets/processing/asset-processor.registry.js';
+import { MediaConvertStatusService } from '../../src/assets/processing/mediaconvert-status.service.js';
 import { PERMISSION } from '../../src/auth/permissions.js';
 import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
 import {
@@ -44,6 +51,26 @@ const PNG_BYTES = Buffer.from([
 ]);
 const PDF_BYTES = Buffer.from('%PDF-1.7xxxxxxxx', 'ascii');
 const MP4_BYTES = Buffer.from('0000ftypisom0000', 'ascii');
+const mediaConvertJobStatuses = new Map<string, JobStatus>();
+const mediaConvertGetJobFailures = new Set<string>();
+const submittedMediaConvertJobs = new Map<string, CreateJobCommand['input']>();
+let mediaConvertCreateJobFailure: Error | undefined;
+const mediaConvertSend = vi.fn(async (command: CreateJobCommand | GetJobCommand) => {
+  if (command instanceof CreateJobCommand) {
+    if (mediaConvertCreateJobFailure) throw mediaConvertCreateJobFailure;
+    const token = command.input.ClientRequestToken;
+    if (!token) throw new Error('Test CreateJob command is missing its client token.');
+    const jobId = `job-${token}`;
+    submittedMediaConvertJobs.set(token, command.input);
+    return { Job: { Id: jobId } };
+  }
+
+  const jobId = command.input.Id;
+  if (!jobId) throw new Error('Test GetJob command is missing its job ID.');
+  if (mediaConvertGetJobFailures.has(jobId)) throw new Error('Test GetJob failure.');
+  return { Job: { Id: jobId, Status: mediaConvertJobStatuses.get(jobId) ?? JobStatus.SUBMITTED } };
+});
+const fakeMediaConvertClient = { send: mediaConvertSend } as unknown as MediaConvertClient;
 
 type CreatedAssetResponse = {
   asset: { id: string; type: AssetType; title: string; status: ContentStatus };
@@ -76,6 +103,7 @@ describe('Assets endpoints (e2e)', () => {
   let schoolStaffCookie: string;
   let limits: Env['assetLimits'];
   let accessTtls: Env['assetAccess'];
+  let mediaPlayback: Env['mediaPlayback'];
   let revokeTeacherAssetRead: (() => Promise<void>) | undefined;
   const createdAssetIds: string[] = [];
   const createdCourseIds: string[] = [];
@@ -95,12 +123,13 @@ describe('Assets endpoints (e2e)', () => {
     ]);
     revokeTeacherAssetRead = teacherAssetReadGrant.revoke;
 
-    app = await createTestApp(AppModule);
+    app = await createTestApp(AppModule, fakeMediaConvertClient);
     prisma = app.get(PrismaService);
     const config = app.get<ConfigService<Env, true>>(ConfigService);
     origin = config.get('CORS_ORIGINS', { infer: true })[0] ?? '';
     limits = config.get('assetLimits', { infer: true });
     accessTtls = config.get('assetAccess', { infer: true });
+    mediaPlayback = config.get('mediaPlayback', { infer: true });
     if (!origin) {
       throw new Error('Assets e2e tests require a configured CORS_ORIGINS entry.');
     }
@@ -265,6 +294,13 @@ describe('Assets endpoints (e2e)', () => {
     return createTestAssetFile(prisma, assetId, status, mimeType, options);
   }
 
+  async function failPendingVideoJobsForTest(): Promise<void> {
+    await prisma.assetFile.updateMany({
+      where: { status: AssetFileStatus.PROCESSING, asset: { type: AssetType.VIDEO } },
+      data: { status: AssetFileStatus.FAILED, lastError: 'TEST_RESET' },
+    });
+  }
+
   async function createDatabaseCourse(title: string) {
     const course = await prisma.course.create({ data: { title } });
     createdCourseIds.push(course.id);
@@ -330,7 +366,6 @@ describe('Assets endpoints (e2e)', () => {
   it.each([
     [AssetType.IMAGE, 'image/png', 'image.png', 'imageTtlSeconds'],
     [AssetType.PDF, 'application/pdf', 'notes.pdf', 'pdfTtlSeconds'],
-    [AssetType.VIDEO, 'video/mp4', 'lesson.mp4', 'videoTtlSeconds'],
   ] as const)(
     'issues a no-store access URL for a READY %s asset',
     async (type, mimeType, filename, ttlKey) => {
@@ -359,22 +394,50 @@ describe('Assets endpoints (e2e)', () => {
     },
   );
 
-  it('signs a video playbackKey when it differs from storageKey', async () => {
+  it('serves READY video through a signed-cookie HLS URL, never an S3 URL', async () => {
     const assetId = await createDatabaseAsset(AssetType.VIDEO);
     const fileId = randomUUID().toLowerCase();
     const playbackKey = `assets/${assetId}/${fileId}/hls/index.m3u8`;
-    const file = await createDatabaseFile(assetId, AssetFileStatus.READY, 'video/mp4', {
+    await createDatabaseFile(assetId, AssetFileStatus.READY, 'video/mp4', {
       fileId,
       playbackKey,
     });
     const storage = getTestStorageService(app);
     const requestCount = storage.downloadRequests.length;
 
-    await getAssetAccess(adminCookie, assetId).expect(200);
+    const before = Date.now();
+    const response = await getAssetAccess(adminCookie, assetId).expect(200);
 
-    expect(storage.downloadRequests).toHaveLength(requestCount + 1);
-    expect(storage.downloadRequests.at(-1)?.key).toBe(playbackKey);
-    expect(storage.downloadRequests.at(-1)?.key).not.toBe(file.storageKey);
+    expect(response.body).toMatchObject({
+      url: `${mediaPlayback.baseUrl}/media/${assetId}/${fileId}/hls/index.m3u8`,
+      type: AssetType.VIDEO,
+      mimeType: 'application/vnd.apple.mpegurl',
+    });
+    expect(Date.parse(response.body.expiresAt)).toBeGreaterThanOrEqual(
+      Math.floor(before / 1_000) * 1_000 + mediaPlayback.cookieTtlSeconds * 1_000,
+    );
+    const cookies = response.headers['set-cookie'];
+    if (!Array.isArray(cookies)) {
+      throw new Error('Expected three Set-Cookie headers');
+    }
+    expect(cookies.map((cookie) => cookie.split('=', 1)[0])).toEqual([
+      'CloudFront-Policy',
+      'CloudFront-Signature',
+      'CloudFront-Key-Pair-Id',
+    ]);
+    expect(cookies).toHaveLength(3);
+    expect(
+      cookies.every((cookie) => cookie.includes(`Path=/media/${assetId}/${fileId}/hls/`)),
+    ).toBe(true);
+    expect(
+      cookies.every(
+        (cookie) =>
+          /; Secure(?:;|$)/.test(cookie) &&
+          /; HttpOnly(?:;|$)/.test(cookie) &&
+          /; SameSite=Lax(?:;|$)/.test(cookie),
+      ),
+    ).toBe(true);
+    expect(storage.downloadRequests).toHaveLength(requestCount);
   });
 
   it('returns ASSET_NOT_READY when the asset has no files', async () => {
@@ -582,8 +645,18 @@ describe('Assets endpoints (e2e)', () => {
   ] as const)(
     'replaces a READY %s file and preserves it until completion',
     async (type, mime, bytes) => {
+      if (type === AssetType.VIDEO) {
+        await failPendingVideoJobsForTest();
+      }
       const original = await createAndUpload(type, mime, bytes);
       await completeAssetFile(adminCookie, original.asset.id, original.file.id).expect(200);
+      if (type === AssetType.VIDEO) {
+        mediaConvertJobStatuses.set(`job-${original.file.id}`, JobStatus.COMPLETE);
+        await app.get(MediaConvertStatusService).run();
+        await expect(
+          prisma.assetFile.findUniqueOrThrow({ where: { id: original.file.id } }),
+        ).resolves.toMatchObject({ status: AssetFileStatus.READY });
+      }
       const oldKey = `assets/${original.asset.id}/${original.file.id}/original`;
 
       const replacementResponse = await postAssetFile(adminCookie, original.asset.id, {
@@ -606,15 +679,26 @@ describe('Assets endpoints (e2e)', () => {
         original.file.id,
       );
       const storage = getTestStorageService(app);
-      await getAssetAccess(adminCookie, original.asset.id).expect(200);
-      expect(storage.downloadRequests.at(-1)?.key).toBe(oldKey);
+      const downloadsBeforeAccess = storage.downloadRequests.length;
+      const originalAccess = await getAssetAccess(adminCookie, original.asset.id).expect(200);
+      if (type === AssetType.VIDEO) {
+        expect(originalAccess.body.url).toBe(
+          `${mediaPlayback.baseUrl}/media/${original.asset.id}/${original.file.id}/hls/index.m3u8`,
+        );
+        expect(storage.downloadRequests).toHaveLength(downloadsBeforeAccess);
+      } else {
+        expect(storage.downloadRequests.at(-1)?.key).toBe(oldKey);
+      }
 
       await completeAssetFile(adminCookie, replacement.asset.id, replacement.file.id).expect(200);
       if (type === AssetType.VIDEO) {
+        mediaConvertJobStatuses.set(`job-${replacement.file.id}`, JobStatus.COMPLETE);
+        await app.get(MediaConvertStatusService).run();
         await expect(
           prisma.assetFile.findUniqueOrThrow({ where: { id: replacement.file.id } }),
         ).resolves.toMatchObject({
-          playbackKey: `assets/${replacement.asset.id}/${replacement.file.id}/original`,
+          status: AssetFileStatus.READY,
+          playbackKey: `assets/${replacement.asset.id}/${replacement.file.id}/hls/index.m3u8`,
         });
       }
       await expect(
@@ -632,10 +716,16 @@ describe('Assets endpoints (e2e)', () => {
       expect(queueRows).toEqual([
         { object_key: `assets/${original.asset.id}/${original.file.id}/`, is_prefix: true },
       ]);
-      await getAssetAccess(adminCookie, original.asset.id).expect(200);
-      expect(storage.downloadRequests.at(-1)?.key).toBe(
-        `assets/${replacement.asset.id}/${replacement.file.id}/original`,
-      );
+      const replacementAccess = await getAssetAccess(adminCookie, original.asset.id).expect(200);
+      if (type === AssetType.VIDEO) {
+        expect(replacementAccess.body.url).toBe(
+          `${mediaPlayback.baseUrl}/media/${replacement.asset.id}/${replacement.file.id}/hls/index.m3u8`,
+        );
+      } else {
+        expect(storage.downloadRequests.at(-1)?.key).toBe(
+          `assets/${replacement.asset.id}/${replacement.file.id}/original`,
+        );
+      }
     },
   );
 
@@ -1389,10 +1479,11 @@ describe('Assets endpoints (e2e)', () => {
         created.asset.id,
         created.file.id,
       ).expect(200);
+      const expectedStatus = video ? AssetFileStatus.PROCESSING : AssetFileStatus.READY;
       expect(completed.body).toMatchObject({
         id: created.file.id,
         assetId: created.asset.id,
-        status: AssetFileStatus.READY,
+        status: expectedStatus,
         sizeBytes: bytes.length,
         mimeType,
         lastError: null,
@@ -1402,10 +1493,19 @@ describe('Assets endpoints (e2e)', () => {
       const databaseFile = await prisma.assetFile.findUniqueOrThrow({
         where: { id: created.file.id },
       });
-      expect(databaseFile.status).toBe(AssetFileStatus.READY);
+      expect(databaseFile.status).toBe(expectedStatus);
       expect(databaseFile.sizeBytes).toBe(BigInt(bytes.length));
       expect(databaseFile.mimeType).toBe(mimeType);
-      expect(databaseFile.playbackKey).toBe(video ? databaseFile.storageKey : null);
+      if (video) {
+        expect(databaseFile.processingJobId).toBe(`job-${created.file.id}`);
+        expect(submittedMediaConvertJobs.get(created.file.id)).toMatchObject({
+          ClientRequestToken: created.file.id,
+          UserMetadata: { assetFileId: created.file.id },
+          Role: 'arn:aws:iam::000000000000:role/mediaconvert-test',
+        });
+      } else {
+        expect(databaseFile.playbackKey).toBeNull();
+      }
 
       const repeated = await completeAssetFile(
         adminCookie,
@@ -1416,6 +1516,12 @@ describe('Assets endpoints (e2e)', () => {
       expect(await prisma.assetFile.findUniqueOrThrow({ where: { id: created.file.id } })).toEqual(
         databaseFile,
       );
+      if (video) {
+        await prisma.assetFile.update({
+          where: { id: created.file.id },
+          data: { status: AssetFileStatus.FAILED, lastError: 'TEST_CLEANUP' },
+        });
+      }
     },
   );
 
@@ -1520,6 +1626,134 @@ describe('Assets endpoints (e2e)', () => {
     ).toMatchObject({ status: AssetFileStatus.FAILED, lastError: 'PROCESSING_FAILED' });
   });
 
+  it('marks a failed MediaConvert CreateJob attempt FAILED with a sanitized error', async () => {
+    const created = await createAndUpload(AssetType.VIDEO, 'video/mp4', MP4_BYTES);
+    mediaConvertCreateJobFailure = new Error('AWS internals and credentials');
+    try {
+      const response = await completeAssetFile(
+        adminCookie,
+        created.asset.id,
+        created.file.id,
+      ).expect(200);
+      expect(response.body).toMatchObject({
+        status: AssetFileStatus.FAILED,
+        lastError: 'PROCESSING_FAILED',
+      });
+      expect(JSON.stringify(response.body)).not.toContain('credentials');
+      await expect(
+        prisma.assetFile.findUniqueOrThrow({ where: { id: created.file.id } }),
+      ).resolves.toMatchObject({ status: AssetFileStatus.FAILED, lastError: 'PROCESSING_FAILED' });
+    } finally {
+      mediaConvertCreateJobFailure = undefined;
+    }
+  });
+
+  it('polls completed video jobs to READY and replaces the previous READY file', async () => {
+    await failPendingVideoJobsForTest();
+    const assetId = await createDatabaseAsset(AssetType.VIDEO);
+    const previous = await createDatabaseFile(assetId, AssetFileStatus.READY, 'video/mp4');
+    const pending = await createDatabaseFile(assetId, AssetFileStatus.PROCESSING, 'video/mp4');
+    const jobId = `poll-${pending.id}`;
+    await prisma.assetFile.update({
+      where: { id: pending.id },
+      data: { processingJobId: jobId },
+    });
+    mediaConvertJobStatuses.set(jobId, JobStatus.COMPLETE);
+
+    const status = app.get(MediaConvertStatusService);
+    await expect(status.run()).resolves.toMatchObject({ checked: 1, completed: 1 });
+    await expect(
+      prisma.assetFile.findUniqueOrThrow({ where: { id: pending.id } }),
+    ).resolves.toMatchObject({
+      status: AssetFileStatus.READY,
+      playbackKey: `assets/${assetId}/${pending.id}/hls/index.m3u8`,
+    });
+    await expect(prisma.assetFile.findUnique({ where: { id: previous.id } })).resolves.toBeNull();
+    await expect(
+      prisma.storageCleanupQueue.findMany({
+        where: { objectKey: `assets/${assetId}/${previous.id}/` },
+      }),
+    ).resolves.toHaveLength(1);
+
+    const getJobCalls = mediaConvertSend.mock.calls.filter(
+      ([command]) => command instanceof GetJobCommand,
+    ).length;
+    await expect(status.run()).resolves.toMatchObject({ checked: 0 });
+    expect(
+      mediaConvertSend.mock.calls.filter(([command]) => command instanceof GetJobCommand),
+    ).toHaveLength(getJobCalls);
+  });
+
+  it('isolates poll failures, marks failed and timed-out jobs, and leaves active jobs unchanged', async () => {
+    await failPendingVideoJobsForTest();
+    const states = await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        const assetId = await createDatabaseAsset(AssetType.VIDEO);
+        const file = await createDatabaseFile(assetId, AssetFileStatus.PROCESSING, 'video/mp4');
+        const jobId = `poll-${file.id}`;
+        await prisma.assetFile.update({
+          where: { id: file.id },
+          data: { processingJobId: jobId },
+        });
+        return { assetId, fileId: file.id, jobId };
+      }),
+    );
+    mediaConvertJobStatuses.set(states[0]!.jobId, JobStatus.ERROR);
+    mediaConvertJobStatuses.set(states[1]!.jobId, JobStatus.SUBMITTED);
+    mediaConvertJobStatuses.set(states[2]!.jobId, JobStatus.SUBMITTED);
+    mediaConvertJobStatuses.set(states[3]!.jobId, JobStatus.SUBMITTED);
+    mediaConvertGetJobFailures.add(states[3]!.jobId);
+    mediaConvertJobStatuses.set(states[4]!.jobId, JobStatus.COMPLETE);
+    mediaConvertGetJobFailures.add(states[5]!.jobId);
+    await prisma.assetFile.update({
+      where: { id: states[2]!.fileId },
+      data: { updatedAt: new Date(Date.now() - 121 * 60 * 1_000) },
+    });
+    await prisma.assetFile.update({
+      where: { id: states[5]!.fileId },
+      data: { updatedAt: new Date(Date.now() - 121 * 60 * 1_000) },
+    });
+
+    const result = await app.get(MediaConvertStatusService).run();
+
+    expect(result).toMatchObject({
+      checked: 6,
+      completed: 1,
+      failed: 3,
+      unchanged: 1,
+      errors: 2,
+    });
+    await expect(
+      prisma.assetFile.findUniqueOrThrow({ where: { id: states[0]!.fileId } }),
+    ).resolves.toMatchObject({
+      status: AssetFileStatus.FAILED,
+      lastError: 'MEDIACONVERT_JOB_FAILED',
+    });
+    await expect(
+      prisma.assetFile.findUniqueOrThrow({ where: { id: states[1]!.fileId } }),
+    ).resolves.toMatchObject({ status: AssetFileStatus.PROCESSING });
+    await expect(
+      prisma.assetFile.findUniqueOrThrow({ where: { id: states[2]!.fileId } }),
+    ).resolves.toMatchObject({
+      status: AssetFileStatus.FAILED,
+      lastError: 'processing timed out',
+    });
+    await expect(
+      prisma.assetFile.findUniqueOrThrow({ where: { id: states[3]!.fileId } }),
+    ).resolves.toMatchObject({ status: AssetFileStatus.PROCESSING });
+    await expect(
+      prisma.assetFile.findUniqueOrThrow({ where: { id: states[4]!.fileId } }),
+    ).resolves.toMatchObject({
+      status: AssetFileStatus.READY,
+      playbackKey: `assets/${states[4]!.assetId}/${states[4]!.fileId}/hls/index.m3u8`,
+    });
+    await expect(
+      prisma.assetFile.findUniqueOrThrow({ where: { id: states[5]!.fileId } }),
+    ).resolves.toMatchObject({
+      status: AssetFileStatus.FAILED,
+      lastError: 'processing timed out',
+    });
+  });
   it('does not log signed URLs from processor errors', async () => {
     const internalError = 'private error https://storage.example.test/signed?token=secret';
     const created = await createAndUpload(AssetType.IMAGE, 'image/jpeg', JPEG_BYTES);

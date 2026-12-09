@@ -48,6 +48,7 @@ import {
 import { AssetsRepository } from './assets.repository.js';
 import { AssetUsageRepository } from './library/asset-usage.repository.js';
 import { AssetProcessorRegistry } from './processing/asset-processor.registry.js';
+import type { AssetProcessingResult } from './processing/asset-processor.js';
 import type { MakeReadyInput } from './assets.types.js';
 import type { AssetSummary } from './assets.types.js';
 import { pickCurrentFile } from './library/asset-library.js';
@@ -413,10 +414,10 @@ export class AssetsService {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
 
-    let playbackKey: string | null;
+    let result: AssetProcessingResult;
     try {
       const processor = this.processors.get(processingFile.asset.type);
-      ({ playbackKey } = await processor.process(processingFile));
+      result = await processor.process(processingFile);
     } catch (error) {
       this.logger.error(
         {
@@ -430,10 +431,22 @@ export class AssetsService {
       return this.failUpload(file.id, AssetFileStatus.PROCESSING, 'PROCESSING_FAILED');
     }
 
+    if ('jobId' in result) {
+      const saved = await this.assets.setProcessingJobId(file.id, result.jobId);
+      if (!saved) {
+        return this.getCurrentFileState(file.id);
+      }
+      this.logger.info(
+        { actorId: actor.userId, assetId: normalizedAssetId, fileId: file.id },
+        'Asset processing job submitted',
+      );
+      return this.getCurrentFileState(file.id);
+    }
+
     const readyFile = await this.makeReady(file.id, {
       sizeBytes: head.sizeBytes,
       mimeType: normalizedHeadMimeType,
-      playbackKey,
+      playbackKey: result.playbackKey,
     });
     this.logger.info(
       { actorId: actor.userId, assetId: normalizedAssetId, fileId: file.id },
@@ -448,6 +461,13 @@ export class AssetsService {
    */
   makeReady(fileId: string, input: MakeReadyInput): Promise<AssetFile> {
     return this.assets.makeReady(fileId, input);
+  }
+
+  /** Marks a processing file failed only if no competing poll already changed its state. */
+  failProcessing(fileId: string, lastError: string): Promise<boolean> {
+    return this.assets.transition(fileId, AssetFileStatus.PROCESSING, AssetFileStatus.FAILED, {
+      lastError,
+    });
   }
 
   /** Marks the expected upload state as failed and returns the persisted file state. */

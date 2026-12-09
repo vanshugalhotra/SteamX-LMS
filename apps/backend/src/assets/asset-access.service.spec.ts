@@ -9,6 +9,7 @@ import type { Env } from '../config/env.schema.js';
 import { InMemoryStorageService } from '../../test/support/in-memory-storage.service.js';
 import type { AssetsRepository } from './assets.repository.js';
 import { AssetAccessService } from './asset-access.service.js';
+import type { MediaCookieSigner } from './media-cookie-signer.js';
 
 const file: Pick<
   AssetFile,
@@ -36,11 +37,9 @@ function actor(userType: UserType): AuthContext {
 
 function createService(
   storage: InMemoryStorageService,
-  access: Env['assetAccess'] = {
-    imageTtlSeconds: 600,
-    pdfTtlSeconds: 1800,
-    videoTtlSeconds: 7200,
-  },
+  signer: Pick<MediaCookieSigner, 'sign'> = { sign: vi.fn() },
+  access: Env['assetAccess'] = { imageTtlSeconds: 600, pdfTtlSeconds: 1800 },
+  repository: AssetsRepository = {} as AssetsRepository,
 ) {
   const config = new ConfigService<Env, true>(
     validateEnv({
@@ -50,39 +49,40 @@ function createService(
       AWS_REGION: 'ap-south-1',
       S3_MEDIA_BUCKET: 'media-test-bucket',
       S3_UPLOADS_BUCKET: 'uploads-test-bucket',
+      MEDIACONVERT_ROLE_ARN: 'arn:aws:iam::000000000000:role/mediaconvert-test',
+      MEDIA_BASE_URL: 'https://media.example.test',
+      CLOUDFRONT_KEY_PAIR_ID: 'test-key-pair-id',
+      CLOUDFRONT_PRIVATE_KEY: 'test-private-key',
       ASSET_ACCESS_TTL_IMAGE_SECONDS: access.imageTtlSeconds,
       ASSET_ACCESS_TTL_PDF_SECONDS: access.pdfTtlSeconds,
-      ASSET_ACCESS_TTL_VIDEO_SECONDS: access.videoTtlSeconds,
     }),
   );
-  const repository = {} as AssetsRepository;
   const logger = { setContext: vi.fn(), debug: vi.fn() } as unknown as PinoLogger;
-  return new AssetAccessService(repository, storage, config, logger);
+  return new AssetAccessService(repository, storage, config, signer as MediaCookieSigner, logger);
 }
 
 describe('AssetAccessService', () => {
   it.each([
     [AssetType.IMAGE, 'image/png', 601],
     [AssetType.PDF, 'application/pdf', 1801],
-    [AssetType.VIDEO, 'video/mp4', 7201],
-  ] as const)('uses configured TTL and file metadata for %s', async (type, mimeType, ttl) => {
+  ] as const)('uses configured storage URL TTL for %s', async (type, mimeType, ttl) => {
     const storage = new InMemoryStorageService();
-    const service = createService(storage, {
+    const service = createService(storage, undefined, {
       imageTtlSeconds: 601,
       pdfTtlSeconds: 1801,
-      videoTtlSeconds: 7201,
     });
     const now = Date.now();
 
-    const response = await service.issueForFile({ ...file, mimeType }, type);
+    const result = await service.issueForFile({ ...file, mimeType }, type);
 
-    expect(response).toMatchObject({
+    expect(result.response).toMatchObject({
       url: `memory://download/${file.storageKey}`,
       type,
       mimeType,
     });
-    expect(response.expiresAt.getTime()).toBeGreaterThanOrEqual(now + ttl * 1_000);
-    expect(response.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + ttl * 1_000);
+    expect(result.cookies).toEqual([]);
+    expect(result.response.expiresAt.getTime()).toBeGreaterThanOrEqual(now + ttl * 1_000);
+    expect(result.response.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + ttl * 1_000);
     expect(storage.downloadRequests).toEqual([
       {
         key: file.storageKey,
@@ -93,15 +93,39 @@ describe('AssetAccessService', () => {
     ]);
   });
 
-  it('uses playbackKey when present and falls back to storageKey otherwise', async () => {
+  it('returns a deployed HLS URL and signed cookies without requesting an S3 URL', async () => {
     const storage = new InMemoryStorageService();
-    const service = createService(storage);
-    const playbackKey = `${file.storageKey.slice(0, file.storageKey.lastIndexOf('/'))}/hls/index.m3u8`;
+    const sign = vi.fn().mockReturnValue({
+      cookies: [{ name: 'CloudFront-Policy', value: 'signed', options: { path: '/media/' } }],
+      expiresAt: new Date('2026-03-01T00:00:00.000Z'),
+    });
+    const service = createService(storage, { sign });
+    const playbackKey = `assets/${file.assetId}/${file.id}/hls/index.m3u8`;
 
-    await service.issueForFile({ ...file, playbackKey }, AssetType.VIDEO);
-    await service.issueForFile(file, AssetType.VIDEO);
+    const result = await service.issueForFile({ ...file, playbackKey }, AssetType.VIDEO);
 
-    expect(storage.downloadRequests.map(({ key }) => key)).toEqual([playbackKey, file.storageKey]);
+    expect(result.response).toEqual({
+      url: `https://media.example.test/media/${file.assetId}/${file.id}/hls/index.m3u8`,
+      expiresAt: new Date('2026-03-01T00:00:00.000Z'),
+      type: AssetType.VIDEO,
+      mimeType: 'application/vnd.apple.mpegurl',
+    });
+    expect(result.cookies).toHaveLength(1);
+    expect(sign).toHaveBeenCalledWith(file.assetId, file.id);
+    expect(storage.downloadRequests).toEqual([]);
+  });
+
+  it('rejects a READY video without an HLS index before signing cookies', async () => {
+    const storage = new InMemoryStorageService();
+    const sign = vi.fn();
+    const service = createService(storage, { sign });
+
+    await expect(service.issueForFile(file, AssetType.VIDEO)).rejects.toMatchObject({
+      response: { code: 'VIDEO_PLAYBACK_UNAVAILABLE' },
+      status: 409,
+    });
+    expect(sign).not.toHaveBeenCalled();
+    expect(storage.downloadRequests).toEqual([]);
   });
 
   it('omits a null filename from the storage download request', async () => {
@@ -121,20 +145,7 @@ describe('AssetAccessService', () => {
       files: [],
     });
     const repository = { findAssetForAccess } as unknown as AssetsRepository;
-    const config = new ConfigService<Env, true>(
-      validateEnv({
-        NODE_ENV: 'test',
-        AUTH_JWT_SECRET: 'test-auth-secret-with-at-least-thirty-two-characters',
-        DATABASE_URL: 'postgresql://localhost/steamx_test',
-        AWS_REGION: 'ap-south-1',
-        S3_MEDIA_BUCKET: 'media-test-bucket',
-        S3_UPLOADS_BUCKET: 'uploads-test-bucket',
-      }),
-    );
-    const service = new AssetAccessService(repository, storage, config, {
-      setContext: vi.fn(),
-      debug: vi.fn(),
-    } as unknown as PinoLogger);
+    const service = createService(storage, undefined, undefined, repository);
 
     await expect(
       service.issueForAuthor(file.assetId, actor(UserType.PLATFORM_STAFF)),
@@ -151,20 +162,7 @@ describe('AssetAccessService', () => {
       const storage = new InMemoryStorageService();
       const findAssetForAccess = vi.fn();
       const repository = { findAssetForAccess } as unknown as AssetsRepository;
-      const config = new ConfigService<Env, true>(
-        validateEnv({
-          NODE_ENV: 'test',
-          AUTH_JWT_SECRET: 'test-auth-secret-with-at-least-thirty-two-characters',
-          DATABASE_URL: 'postgresql://localhost/steamx_test',
-          AWS_REGION: 'ap-south-1',
-          S3_MEDIA_BUCKET: 'media-test-bucket',
-          S3_UPLOADS_BUCKET: 'uploads-test-bucket',
-        }),
-      );
-      const service = new AssetAccessService(repository, storage, config, {
-        setContext: vi.fn(),
-        debug: vi.fn(),
-      } as unknown as PinoLogger);
+      const service = createService(storage, undefined, undefined, repository);
 
       await expect(service.issueForAuthor(file.assetId, actor(userType))).rejects.toBeInstanceOf(
         ForbiddenException,

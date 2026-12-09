@@ -92,21 +92,28 @@ export class AssetsController {
   // GET /assets/:id/access — Get an asset access URL
   // ─────────────────────────────────────────
 
-  /** Issues a no-store, short-lived URL for a READY file to platform staff. */
+  /** Issues a no-store URL for a READY file; videos also set scoped CloudFront cookies. */
   @RequirePermission(PERMISSION.ASSET_READ)
   @Get(':id/access')
   @ApiOperation({ summary: 'Get an asset access URL' })
-  @ApiOkResponse({ description: 'Short-lived asset access URL.', type: AssetAccessResponseDto })
+  @ApiOkResponse({
+    description: 'Short-lived asset URL; VIDEO responses also set three signed playback cookies.',
+    type: AssetAccessResponseDto,
+  })
   @ApiBadRequestResponse({ description: 'The asset ID is not a UUID.' })
-  @ApiConflictResponse({ description: 'Asset has no READY file.' })
+  @ApiConflictResponse({ description: 'Asset has no READY file or its video has no HLS playlist.' })
   @ApiNotFoundResponse({ description: 'Asset not found.' })
-  issueAccess(
+  async issueAccess(
     @CurrentAuth() actor: AuthContext,
     @Param('id', ParseUUIDPipe) id: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AssetAccessResponseDto> {
     response.setHeader('Cache-Control', 'no-store');
-    return this.assetAccess.issueForAuthor(id, actor);
+    const access = await this.assetAccess.issueForAuthor(id, actor);
+    for (const cookie of access.cookies) {
+      response.cookie(cookie.name, cookie.value, cookie.options);
+    }
+    return access.response;
   }
 
   // ─────────────────────────────────────────
