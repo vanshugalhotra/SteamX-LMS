@@ -5,6 +5,7 @@ import {
   aws_certificatemanager as acm,
   aws_ec2 as ec2,
   aws_ecr as ecr,
+  aws_iam as iam,
   aws_route53 as route53,
   aws_s3 as s3,
   aws_secretsmanager as secretsmanager,
@@ -21,6 +22,8 @@ export interface AppStackProps extends StackProps {
   albSg: ec2.ISecurityGroup;
   repository: ecr.IRepository;
   mediaBucket: s3.IBucket;
+  mediaConvertRole: iam.IRole;
+  mediaSigningPublicKeyId: string;
   uploadsBucket: s3.IBucket;
   hostedZone: route53.IHostedZone;
   originCertificate: acm.ICertificate;
@@ -37,6 +40,8 @@ export class AppStack extends Stack {
       albSg,
       repository,
       mediaBucket,
+      mediaConvertRole,
+      mediaSigningPublicKeyId,
       uploadsBucket,
       hostedZone,
       originCertificate,
@@ -56,9 +61,16 @@ export class AppStack extends Stack {
       ecsSecurityGroup: ecsSg,
       repository,
       mediaBucket,
+      mediaConvertRole,
+      mediaSigningPublicKeyId,
       uploadsBucket,
       jwtSecret,
       databaseCredentialsSecret,
+      mediaSigningPrivateKeySecret: secretsmanager.Secret.fromSecretNameV2(
+        this,
+        'MediaSigningPrivateKeySecret',
+        config.mediaSigningPrivateKeySecretName,
+      ),
     });
     const origin = new OriginLoadBalancer(this, 'Origin', {
       vpc,

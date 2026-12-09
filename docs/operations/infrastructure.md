@@ -30,8 +30,9 @@ Two private, versioned, HTTPS-only S3 buckets:
 
 Noncurrent versions expire after 30 days. Incomplete multipart uploads abort after 1 day.
 
-The `steamx-<env>-local-dev` IAM user has scoped access to both buckets. CDK does not create
-access keys; create them manually in the AWS console.
+The `steamx-<env>-local-dev` IAM user has scoped access to both buckets and can create and inspect
+MediaConvert jobs using the Default queue, passing only the MediaConvert service role. CDK does not
+create access keys; create them manually in the AWS console. The user has no signing-secret access.
 
 ## Web delivery
 
@@ -46,12 +47,34 @@ The `/media/*` behavior uses a trusted key group and a cookie-free cache key. It
 function allows only HLS paths and strips `/media`; OAC grants this distribution access to
 `assets/*` only. The function still blocks `original/` requests with a valid cookie.
 
-Staging smoke confirmed INFRA-13 must sign
-`https://learn.version26.in/media/<assetId>/<fileId>/hls/*` (use each environment's app hostname).
-CloudFront validates the cookie before running the function. Store the private key in Secrets
-Manager using the [signing-key runbook](./runbooks/cloudfront-media-signing-key.md); INFRA-12
-grants no ECS task access. `staging:destroy` keeps Foundation; data-destroy commands remove it and
-the separately managed signing secret.
+The Foundation stack creates a MediaConvert role trusted by `mediaconvert.amazonaws.com`, restricted
+to this account, with read access to `media/assets/*` and write access to
+`media/assets/*/hls/*`. The App task role can create jobs on the regional Default queue, inspect
+jobs, and pass only this role to MediaConvert.
+
+The configured pipeline is upload to `assets/<assetId>/<fileId>/original`, MediaConvert output
+under `assets/<assetId>/<fileId>/hls/`, then playback using CloudFront signed cookies. This
+infrastructure must be deployed before deploying the backend change that requires these settings;
+the backend video-processing behavior is not yet built.
+
+The container receives `MEDIACONVERT_ROLE_ARN` (Foundation `MediaConvertRoleArn`),
+`MEDIA_BASE_URL` (Foundation `AppUrl`), `CLOUDFRONT_KEY_PAIR_ID` (Foundation
+`MediaSigningPublicKeyId`), and `CLOUDFRONT_PRIVATE_KEY` from the Secrets Manager secret named by
+the environment config. Set the first three in local `.env` files from those stack outputs. Keep
+the private key in Secrets Manager using the [signing-key runbook](./runbooks/cloudfront-media-signing-key.md);
+do not put it in plain environment variables. Playback only works on the deployed CloudFront
+domain.
+
+## Verified behavior
+
+The recorded staging smoke result confirms the signed-cookie policy Resource
+`https://<host>/media/<assetId>/<fileId>/hls/*`, matching the original viewer URL.
+`infra/scripts/media-smoke.ts` probes this form first and falls back to the rewritten URI only if
+that probe fails; its printed result reports which form passed. CloudFront validates the cookie
+before running the function. Staging uses pay-as-you-go CloudFront pricing.
+
+`staging:destroy` keeps Foundation; data-destroy commands remove it and the separately managed
+signing secret.
 
 ## Frontend deployment
 
