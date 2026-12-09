@@ -52,18 +52,41 @@ to this account, with read access to `media/assets/*` and write access to
 `media/assets/*/hls/*`. The App task role can create jobs on the regional Default queue, inspect
 jobs, and pass only this role to MediaConvert.
 
-The configured pipeline is upload to `assets/<assetId>/<fileId>/original`, MediaConvert output
-under `assets/<assetId>/<fileId>/hls/`, then playback using CloudFront signed cookies. This
-infrastructure must be deployed before deploying the backend change that requires these settings;
-the backend video-processing behavior is not yet built.
+Video uploads go to `assets/<assetId>/<fileId>/original`. The backend creates an idempotent
+MediaConvert job using the file ID as its client request token; the file remains `PROCESSING`.
+MediaConvert writes a flat HLS group under `assets/<assetId>/<fileId>/hls/`, including
+`index.m3u8`. An in-process poller checks up to 20 oldest processing videos every 30 seconds by
+default. It conditionally changes completed jobs to `READY` and failed/canceled or timed-out jobs
+to `FAILED`; duplicate polls are safe. Processing jobs time out after 120 minutes by default.
+Stale-file cleanup does not delete `PROCESSING` files.
 
-The container receives `MEDIACONVERT_ROLE_ARN` (Foundation `MediaConvertRoleArn`),
-`MEDIA_BASE_URL` (Foundation `AppUrl`), `CLOUDFRONT_KEY_PAIR_ID` (Foundation
-`MediaSigningPublicKeyId`), and `CLOUDFRONT_PRIVATE_KEY` from the Secrets Manager secret named by
-the environment config. Set the first three in local `.env` files from those stack outputs. Keep
-the private key in Secrets Manager using the [signing-key runbook](./runbooks/cloudfront-media-signing-key.md);
-do not put it in plain environment variables. Playback only works on the deployed CloudFront
-domain.
+The ECS task uses the MediaConvert role and the CloudFront key-pair ID for job creation and
+playback. The private key remains a Secrets Manager secret and is injected as a container secret.
+Deploy Foundation and App infrastructure before deploying the backend version that requires these
+settings.
+
+| Backend setting                      | Value                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------ |
+| `MEDIACONVERT_ROLE_ARN`              | Required; Foundation `MediaConvertRoleArn` output                              |
+| `MEDIA_BASE_URL`                     | Required; Foundation `AppUrl` output, the deployed CloudFront origin           |
+| `CLOUDFRONT_KEY_PAIR_ID`             | Required; Foundation `MediaSigningPublicKeyId` output                          |
+| `CLOUDFRONT_PRIVATE_KEY`             | Required; the configured Secrets Manager secret, injected into ECS as a secret |
+| `VIDEO_HLS_SEGMENT_SECONDS`          | `6` seconds; allowed range 2–10                                                |
+| `VIDEO_HLS_RENDITIONS`               | `720,480`; supported heights are 1080, 720, 480, and 360                       |
+| `MEDIACONVERT_POLL_ENABLED`          | `true`                                                                         |
+| `MEDIACONVERT_POLL_INTERVAL_SECONDS` | `30`; minimum 5                                                                |
+| `VIDEO_PROCESSING_TIMEOUT_MINUTES`   | `120`                                                                          |
+| `MEDIA_COOKIE_TTL_SECONDS`           | `7200`; maximum 86400                                                          |
+
+Set the first three required settings in local `.env` files from the Foundation outputs. The
+private key must not be committed or stored in a plain-text `.env`; use the
+[signing-key runbook](./runbooks/cloudfront-media-signing-key.md) for secret handling. Playback
+only works on the deployed CloudFront domain.
+
+For a READY video, either authorized asset-access endpoint returns the CloudFront HLS playlist URL
+and sets `CloudFront-Policy`, `CloudFront-Signature`, and `CloudFront-Key-Pair-Id` cookies scoped to
+that video's HLS path. The cookie policy expires with the response's `expiresAt`; no S3 URL is
+issued for video playback.
 
 ## Verified behavior
 

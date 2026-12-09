@@ -82,7 +82,9 @@ export async function createTestAssetFile(
     return { id: progressed.id, storageKey };
   }
 
-  const playbackKey = options.playbackKey ?? (mimeType === 'video/mp4' ? storageKey : undefined);
+  const playbackKey =
+    options.playbackKey ??
+    (mimeType === 'video/mp4' ? `assets/${assetId}/${id}/hls/index.m3u8` : undefined);
   await prisma.assetFile.update({
     where: { id },
     data: {

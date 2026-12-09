@@ -1,4 +1,5 @@
 import { config } from 'dotenv';
+import { generateKeyPairSync } from 'node:crypto';
 
 const testEnv = config({ path: '.env.test', quiet: true });
 if (testEnv.error || !testEnv.parsed) {
@@ -7,9 +8,16 @@ if (testEnv.error || !testEnv.parsed) {
 
 process.env.ASSET_ACCESS_TTL_IMAGE_SECONDS ??= '600';
 process.env.ASSET_ACCESS_TTL_PDF_SECONDS ??= '1800';
-process.env.ASSET_ACCESS_TTL_VIDEO_SECONDS ??= '7200';
 process.env.S3_MEDIA_BUCKET ??= 'media-test-bucket';
 process.env.S3_UPLOADS_BUCKET ??= 'uploads-test-bucket';
+process.env.MEDIACONVERT_ROLE_ARN = 'arn:aws:iam::000000000000:role/mediaconvert-test';
+process.env.MEDIA_BASE_URL = 'https://media.example.test';
+process.env.CLOUDFRONT_KEY_PAIR_ID = 'test-key-pair-id';
+const testSigningKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
+process.env.CLOUDFRONT_PRIVATE_KEY = testSigningKey
+  .export({ type: 'pkcs8', format: 'pem' })
+  .toString();
+process.env.MEDIACONVERT_POLL_ENABLED = 'false';
 process.env.CLEANUP_ENABLED = 'false';
 
 export function getTestDatabaseUrl(): string {

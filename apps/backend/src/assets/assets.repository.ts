@@ -3,7 +3,7 @@
  * that keep one READY file per asset.
  */
 import { Injectable } from '@nestjs/common';
-import { AssetFileStatus, ContentStatus, Prisma } from '../generated/prisma/client.js';
+import { AssetFileStatus, AssetType, ContentStatus, Prisma } from '../generated/prisma/client.js';
 import type { Asset, AssetFile } from '../generated/prisma/client.js';
 import type { SupportedAssetType } from './asset-rules.js';
 import type { AssetListQueryDto } from './dto/asset-list-query.dto.js';
@@ -14,6 +14,7 @@ import {
   ASSET_DETAIL_SELECT,
   ASSET_LIBRARY_SELECT,
   ASSET_SUMMARY_SELECT,
+  PROCESSING_VIDEO_FILE_SELECT,
 } from './assets.types.js';
 import type {
   AssetAccessRecord,
@@ -24,6 +25,7 @@ import type {
   CreateAssetFileRecordInput,
   DeleteAssetResult,
   MakeReadyInput,
+  ProcessingVideoFile,
   ReplaceAssetFileResult,
   UpdateAssetStatusResult,
 } from './assets.types.js';
@@ -36,6 +38,7 @@ export type {
   CreateAssetFileRecordInput,
   DeleteAssetResult,
   MakeReadyInput,
+  ProcessingVideoFile,
   ReplaceAssetFileResult,
   UpdateAssetStatusResult,
 } from './assets.types.js';
@@ -252,6 +255,25 @@ export class AssetsRepository {
   /** Loads a file attempt by its primary ID for returning its latest state after a race. */
   findFileById(fileId: string): Promise<AssetFile | null> {
     return this.prisma.assetFile.findUnique({ where: { id: fileId } });
+  }
+
+  /** Lists the oldest in-flight video files for the MediaConvert poller. */
+  findProcessingVideoFiles(take: number): Promise<ProcessingVideoFile[]> {
+    return this.prisma.assetFile.findMany({
+      where: { status: AssetFileStatus.PROCESSING, asset: { type: AssetType.VIDEO } },
+      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+      take,
+      select: PROCESSING_VIDEO_FILE_SELECT,
+    });
+  }
+
+  /** Persists a job only while the file remains PROCESSING. */
+  async setProcessingJobId(fileId: string, jobId: string): Promise<boolean> {
+    const result = await this.prisma.assetFile.updateMany({
+      where: { id: fileId, status: AssetFileStatus.PROCESSING },
+      data: { processingJobId: jobId },
+    });
+    return result.count === 1;
   }
 
   /** Applies one status transition only if this caller still owns the expected current state. */

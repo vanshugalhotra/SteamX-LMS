@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../src/config/env.schema.js';
 import { AssetFileStatus, AssetType, ContentStatus } from '../../src/generated/prisma/client.js';
 import { AssetProcessorRegistry } from '../../src/assets/processing/asset-processor.registry.js';
+import { MediaConvertStatusService } from '../../src/assets/processing/mediaconvert-status.service.js';
 import { CleanupScheduler } from '../../src/assets/cleanup/cleanup-scheduler.js';
 import { getTestStorageService } from '../support/create-test-app.js';
 import {
@@ -226,6 +227,11 @@ describe('Asset library invariants', () => {
     assertStatus(await complete(cookie, pdf.asset.id, pdf.file.id), 200);
     const video = await createUpload(cookie, AssetType.VIDEO, 'video/mp4', VIDEO_BYTES);
     assertStatus(await complete(cookie, video.asset.id, video.file.id), 200);
+    await api.app.get(MediaConvertStatusService).run();
+    storage.simulateUpload(`assets/${video.asset.id}/${video.file.id}/hls/index.m3u8`, {
+      bytes: Buffer.from('#EXTM3U'),
+      contentType: 'application/vnd.apple.mpegurl',
+    });
 
     const imageReplacement = await replaceUpload(
       cookie,
@@ -264,6 +270,11 @@ describe('Asset library invariants', () => {
     );
     assertStatus(await complete(cookie, video.asset.id, superseded.body.file.id), 404, 'NOT_FOUND');
     assertStatus(await complete(cookie, video.asset.id, videoReplacement.file.id), 200);
+    await api.app.get(MediaConvertStatusService).run();
+    storage.simulateUpload(`assets/${video.asset.id}/${videoReplacement.file.id}/hls/index.m3u8`, {
+      bytes: Buffer.from('#EXTM3U'),
+      contentType: 'application/vnd.apple.mpegurl',
+    });
 
     const archived = await api.send('PATCH', `/api/v1/assets/${video.asset.id}/status`, {
       cookie,
@@ -278,6 +289,15 @@ describe('Asset library invariants', () => {
     });
 
     assertStatus(await api.send('DELETE', `/api/v1/assets/${pdf.asset.id}`, { cookie }), 204);
+
+    const processingVideo = await createUpload(cookie, AssetType.VIDEO, 'video/mp4', VIDEO_BYTES);
+    const processingVideoResponse = await complete(
+      cookie,
+      processingVideo.asset.id,
+      processingVideo.file.id,
+    );
+    assertStatus(processingVideoResponse, 200);
+    expect(processingVideoResponse.body.status).toBe(AssetFileStatus.PROCESSING);
 
     const abandoned = await api.send('POST', '/api/v1/assets', {
       cookie,
@@ -305,10 +325,20 @@ describe('Asset library invariants', () => {
     await api.prisma.assetFile.updateMany({
       where: {
         assetId: { in: [...assetIds] },
-        status: { not: AssetFileStatus.READY },
+        status: {
+          in: [AssetFileStatus.UPLOADING, AssetFileStatus.UPLOADED, AssetFileStatus.PROCESSING],
+        },
       },
       data: { updatedAt: staleAt },
     });
+    await expect(
+      api.prisma.assetFile.count({
+        where: {
+          assetId: { in: [...assetIds] },
+          status: AssetFileStatus.PROCESSING,
+        },
+      }),
+    ).resolves.toBeGreaterThan(0);
 
     const oldEnough = new Date(
       Date.now() - (config.get('storage.uploadUrlTtlSeconds', { infer: true }) + 301) * 1_000,
@@ -335,7 +365,7 @@ describe('Asset library invariants', () => {
       const remainingStaleFiles = await api.prisma.assetFile.count({
         where: {
           assetId: { in: [...assetIds] },
-          status: { not: AssetFileStatus.READY },
+          status: { in: [AssetFileStatus.UPLOADING, AssetFileStatus.UPLOADED] },
           updatedAt: { lt: staleAt },
         },
       });
@@ -352,6 +382,9 @@ describe('Asset library invariants', () => {
       }
     }
     expect(completed).toBe(true);
+    await expect(
+      api.prisma.assetFile.findUnique({ where: { id: processingVideo.file.id } }),
+    ).resolves.toMatchObject({ status: AssetFileStatus.PROCESSING });
 
     const files = await api.prisma.assetFile.findMany({
       select: { storageKey: true, playbackKey: true, status: true },

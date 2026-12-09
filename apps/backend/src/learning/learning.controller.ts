@@ -8,10 +8,12 @@ import {
   ParseUUIDPipe,
   Put,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiForbiddenResponse,
+  ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -30,6 +32,7 @@ import { LearningOutlineResponseDto } from './dto/learning-outline-response.dto.
 import { LearningLessonCompletionResponseDto } from './dto/learning-lesson-completion-response.dto.js';
 import { LearningProgressResponseDto } from './dto/learning-progress-response.dto.js';
 import { LearningService } from './learning.service.js';
+import type { Response } from 'express';
 
 @ApiTags('Learning')
 @ApiProtectedController()
@@ -159,26 +162,33 @@ export class LearningController {
   // ─────────────────────────────────────────
   // GET /learning/deliveries/:id/lessons/:lessonId/assets/:assetId/access — Serve lesson asset
   // ─────────────────────────────────────────
-  /** Issues a short-lived asset URL and identity data for the lesson watermark overlay. */
+  /** Issues an asset URL and viewer data; video access also sets scoped CloudFront cookies. */
   @RequirePermission(PERMISSION.LEARNING_READ)
   @Get('deliveries/:id/lessons/:lessonId/assets/:assetId/access')
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: 'Get a lesson asset access URL' })
   @ApiOkResponse({
-    description: 'Short-lived URL and viewer data for a READY asset referenced by the lesson.',
+    description:
+      'Short-lived asset URL and viewer data; VIDEO responses also set three signed playback cookies.',
     type: LearningAssetAccessResponseDto,
   })
   @ApiBadRequestResponse({ description: 'A delivery, lesson, or asset ID is not a UUID.' })
   @ApiNotFoundResponse({ description: 'Asset not found or not visible in this lesson.' })
+  @ApiConflictResponse({ description: 'The READY video does not have an HLS playlist.' })
   @ApiForbiddenResponse({
     description: 'The caller lacks learning.read, or the course subscription is inactive.',
   })
-  getLessonAssetAccess(
+  async getLessonAssetAccess(
     @CurrentAuth() auth: AuthContext,
     @Param('id', ParseUUIDPipe) deliveryId: string,
     @Param('lessonId', ParseUUIDPipe) lessonId: string,
     @Param('assetId', ParseUUIDPipe) assetId: string,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<LearningAssetAccessResponseDto> {
-    return this.learning.getLessonAssetAccess(auth, deliveryId, lessonId, assetId);
+    const access = await this.learning.getLessonAssetAccess(auth, deliveryId, lessonId, assetId);
+    for (const cookie of access.cookies) {
+      response.cookie(cookie.name, cookie.value, cookie.options);
+    }
+    return access.response;
   }
 }

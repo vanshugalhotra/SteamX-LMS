@@ -1,5 +1,7 @@
 /** Defines and validates the typed environment configuration used by the backend. */
 import { z } from 'zod';
+import { isVideoRenditionHeight } from './video-presets.js';
+import type { VideoRenditionHeight } from './video-presets.js';
 
 const AUTH_TOKEN_TTL_MIN_SECONDS = 60;
 const AUTH_TOKEN_TTL_DEFAULT_SECONDS = 86_400;
@@ -18,6 +20,41 @@ const DEFAULT_ASSET_MAX_BYTES_IMAGE = 10 * 1024 * 1024;
 const DEFAULT_ASSET_MAX_BYTES_PDF = 50 * 1024 * 1024;
 const DEFAULT_ASSET_MAX_BYTES_VIDEO = 1024 * 1024 * 1024;
 const MAX_ASSET_ACCESS_TTL_SECONDS = 12 * 60 * 60;
+const DEFAULT_VIDEO_HLS_SEGMENT_SECONDS = 6;
+const DEFAULT_VIDEO_HLS_RENDITIONS = '720,480';
+const DEFAULT_MEDIACONVERT_POLL_INTERVAL_SECONDS = 30;
+const DEFAULT_VIDEO_PROCESSING_TIMEOUT_MINUTES = 120;
+const DEFAULT_MEDIA_COOKIE_TTL_SECONDS = 7_200;
+const MAX_MEDIA_COOKIE_TTL_SECONDS = 86_400;
+
+const videoRenditionsSchema = z
+  .string()
+  .default(DEFAULT_VIDEO_HLS_RENDITIONS)
+  .transform((value, context): VideoRenditionHeight[] => {
+    const parts = value.split(',').map((part) => part.trim());
+    const parsed: VideoRenditionHeight[] = [];
+
+    for (const part of parts) {
+      const height = Number(part);
+      if (part.length === 0 || !Number.isInteger(height) || !isVideoRenditionHeight(height)) {
+        context.addIssue({
+          code: 'custom',
+          message: 'must be a comma-separated list of supported rendition heights',
+        });
+        return [];
+      }
+      parsed.push(height);
+    }
+
+    if (parsed.length === 0) {
+      context.addIssue({
+        code: 'custom',
+        message: 'must contain at least one rendition height',
+      });
+    }
+
+    return [...new Set(parsed)].sort((left, right) => right - left);
+  });
 
 const envSchema = z
   .object({
@@ -57,6 +94,21 @@ const envSchema = z
     AWS_REGION: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
     S3_MEDIA_BUCKET: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
     S3_UPLOADS_BUCKET: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
+    MEDIACONVERT_ROLE_ARN: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
+    MEDIA_BASE_URL: z
+      .string({ error: 'is required' })
+      .min(1, { error: 'is required' })
+      .pipe(z.url({ error: 'must be a valid HTTPS origin' }))
+      .refine(
+        (value) => {
+          const url = new URL(value);
+          return url.protocol === 'https:' && url.pathname === '/' && !url.search && !url.hash;
+        },
+        { error: 'must be a valid HTTPS origin' },
+      )
+      .transform((value) => new URL(value).origin),
+    CLOUDFRONT_KEY_PAIR_ID: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
+    CLOUDFRONT_PRIVATE_KEY: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
     AWS_ACCESS_KEY_ID: z.preprocess(
       (value) => (value === '' ? undefined : value),
       z.string().min(1).optional(),
@@ -122,14 +174,35 @@ const envSchema = z
         error: `must not exceed ${MAX_ASSET_ACCESS_TTL_SECONDS} seconds`,
       })
       .default(1800),
-    ASSET_ACCESS_TTL_VIDEO_SECONDS: z.coerce
+    VIDEO_HLS_SEGMENT_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(2)
+      .max(10)
+      .default(DEFAULT_VIDEO_HLS_SEGMENT_SECONDS),
+    VIDEO_HLS_RENDITIONS: videoRenditionsSchema,
+    MEDIACONVERT_POLL_ENABLED: z
+      .enum(['true', 'false'])
+      .transform((value) => value === 'true')
+      .default(true),
+    MEDIACONVERT_POLL_INTERVAL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .default(DEFAULT_MEDIACONVERT_POLL_INTERVAL_SECONDS),
+    VIDEO_PROCESSING_TIMEOUT_MINUTES: z.coerce
       .number()
       .int()
       .positive()
-      .max(MAX_ASSET_ACCESS_TTL_SECONDS, {
-        error: `must not exceed ${MAX_ASSET_ACCESS_TTL_SECONDS} seconds`,
+      .default(DEFAULT_VIDEO_PROCESSING_TIMEOUT_MINUTES),
+    MEDIA_COOKIE_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(MAX_MEDIA_COOKIE_TTL_SECONDS, {
+        error: `must not exceed ${MAX_MEDIA_COOKIE_TTL_SECONDS} seconds`,
       })
-      .default(7200),
+      .default(DEFAULT_MEDIA_COOKIE_TTL_SECONDS),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV === 'production' && env.CORS_ORIGINS.length === 0) {
@@ -168,6 +241,20 @@ const envSchema = z
       secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
       uploadUrlTtlSeconds: env.UPLOAD_URL_TTL_SECONDS,
     },
+    mediaConvert: {
+      roleArn: env.MEDIACONVERT_ROLE_ARN,
+      hlsSegmentSeconds: env.VIDEO_HLS_SEGMENT_SECONDS,
+      hlsRenditions: env.VIDEO_HLS_RENDITIONS,
+      pollEnabled: env.MEDIACONVERT_POLL_ENABLED,
+      pollIntervalSeconds: env.MEDIACONVERT_POLL_INTERVAL_SECONDS,
+      processingTimeoutMinutes: env.VIDEO_PROCESSING_TIMEOUT_MINUTES,
+    },
+    mediaPlayback: {
+      baseUrl: env.MEDIA_BASE_URL,
+      keyPairId: env.CLOUDFRONT_KEY_PAIR_ID,
+      privateKey: env.CLOUDFRONT_PRIVATE_KEY,
+      cookieTtlSeconds: env.MEDIA_COOKIE_TTL_SECONDS,
+    },
     cleanup: {
       enabled: env.CLEANUP_ENABLED,
       intervalSeconds: env.CLEANUP_INTERVAL_SECONDS,
@@ -182,7 +269,6 @@ const envSchema = z
     assetAccess: {
       imageTtlSeconds: env.ASSET_ACCESS_TTL_IMAGE_SECONDS,
       pdfTtlSeconds: env.ASSET_ACCESS_TTL_PDF_SECONDS,
-      videoTtlSeconds: env.ASSET_ACCESS_TTL_VIDEO_SECONDS,
     },
   }));
 

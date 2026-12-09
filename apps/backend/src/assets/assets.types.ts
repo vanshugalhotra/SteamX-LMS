@@ -66,6 +66,17 @@ export const ASSET_ACCESS_SELECT = {
   },
 } satisfies Prisma.AssetSelect;
 
+export const PROCESSING_VIDEO_FILE_SELECT = {
+  id: true,
+  assetId: true,
+  status: true,
+  storageKey: true,
+  processingJobId: true,
+  mimeType: true,
+  sizeBytes: true,
+  updatedAt: true,
+} satisfies Prisma.AssetFileSelect;
+
 export const ASSET_SUMMARY_SELECT = {
   id: true,
   type: true,
@@ -90,6 +101,9 @@ export const ASSET_SUMMARY_SELECT = {
 export type AssetLibraryRecord = Prisma.AssetGetPayload<{ select: typeof ASSET_LIBRARY_SELECT }>;
 export type AssetDetailRecord = Prisma.AssetGetPayload<{ select: typeof ASSET_DETAIL_SELECT }>;
 export type AssetAccessRecord = Prisma.AssetGetPayload<{ select: typeof ASSET_ACCESS_SELECT }>;
+export type ProcessingVideoFile = Prisma.AssetFileGetPayload<{
+  select: typeof PROCESSING_VIDEO_FILE_SELECT;
+}>;
 export type AssetSummaryRecord = Prisma.AssetGetPayload<{ select: typeof ASSET_SUMMARY_SELECT }>;
 export type AssetSummary = {
   id: string;

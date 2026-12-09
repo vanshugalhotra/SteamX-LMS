@@ -11,7 +11,7 @@ export interface AssetCleanupResult {
   ghostAssetsDeleted: number;
 }
 
-/** Removes stale non-READY file rows and assets with neither files nor lesson references. */
+/** Removes stale abandoned file rows and assets with neither files nor lesson references. */
 @Injectable()
 export class AssetCleanupService {
   /** Maximum stale files and empty assets processed in one run. */
@@ -31,11 +31,11 @@ export class AssetCleanupService {
 
   /** Deletes up to one configured batch of stale files and one batch of empty assets. */
   async run(): Promise<AssetCleanupResult> {
-    // READY files are live content; only remove incomplete or failed files past the age limit.
+    // READY content and active MediaConvert work survive cleanup regardless of age.
     const staleCutoff = new Date(Date.now() - this.staleAfterHours * 60 * 60 * 1_000);
     const staleFileCandidates = await this.prisma.assetFile.findMany({
       where: {
-        status: { not: AssetFileStatus.READY },
+        status: { notIn: [AssetFileStatus.READY, AssetFileStatus.PROCESSING] },
         updatedAt: { lt: staleCutoff },
       },
       orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
@@ -48,7 +48,7 @@ export class AssetCleanupService {
         : await this.prisma.assetFile.deleteMany({
             where: {
               id: { in: staleFileCandidates.map(({ id }) => id) },
-              status: { not: AssetFileStatus.READY },
+              status: { notIn: [AssetFileStatus.READY, AssetFileStatus.PROCESSING] },
               updatedAt: { lt: staleCutoff },
             },
           });

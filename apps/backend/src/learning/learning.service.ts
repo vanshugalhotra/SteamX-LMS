@@ -31,6 +31,7 @@ import { LearningAccessRepository } from './learning-access.repository.js';
 import type { LearningLessonCompletionRecord } from './learning-access.repository.js';
 import { AssetAccessService } from '../assets/asset-access.service.js';
 import type { LearningAssetAccessResponseDto } from './dto/learning-asset-access-response.dto.js';
+import type { SignedMediaCookie } from '../assets/media-cookie-signer.js';
 import { StudentAssignmentsRepository } from './assignments/student-assignments/student-assignments.repository.js';
 
 /** Provides learning navigation and access-checked student/teacher lesson content. */
@@ -179,7 +180,7 @@ export class LearningService {
     deliveryId: string,
     lessonId: string,
     assetId: string,
-  ): Promise<LearningAssetAccessResponseDto> {
+  ): Promise<{ response: LearningAssetAccessResponseDto; cookies: SignedMediaCookie[] }> {
     const access = await this.access.assertLessonAccess(auth, deliveryId, lessonId);
     const asset = await this.learning.findServableAsset(lessonId, assetId);
     if (!asset) {
@@ -193,12 +194,15 @@ export class LearningService {
 
     const issuedAt = new Date();
     const signedAccess = await this.assetAccess.issueForFile(asset.file, asset.type);
-    return toLearningAssetAccess(signedAccess, {
-      name: auth.name,
-      steamxId: auth.steamxId,
-      schoolName: school.name,
-      issuedAt: issuedAt.toISOString(),
-    });
+    return {
+      response: toLearningAssetAccess(signedAccess.response, {
+        name: auth.name,
+        steamxId: auth.steamxId,
+        schoolName: school.name,
+        issuedAt: issuedAt.toISOString(),
+      }),
+      cookies: signedAccess.cookies,
+    };
   }
 
   private getStudentSchoolId(auth: AuthContext): string {

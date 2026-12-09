@@ -16,10 +16,10 @@ export class LearningAssetAccessViewerDto {
 }
 
 export class LearningAssetAccessResponseDto {
-  @ApiProperty({ format: 'uri' })
+  @ApiProperty({ format: 'uri', description: 'For VIDEO, the CloudFront HLS playlist URL.' })
   url!: string;
 
-  @ApiProperty({ format: 'date-time' })
+  @ApiProperty({ format: 'date-time', description: 'URL or signed-cookie expiry.' })
   expiresAt!: string;
 
   @ApiProperty({ enum: AssetType })

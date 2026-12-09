@@ -1,10 +1,18 @@
 import { validateEnv } from './env.schema.js';
 
 const VALID_SECRET = 'test-auth-secret-with-at-least-thirty-two-characters';
+const MEDIA_CONFIG = {
+  MEDIACONVERT_ROLE_ARN: 'arn:aws:iam::000000000000:role/mediaconvert-test',
+  MEDIA_BASE_URL: 'https://media.example.test',
+  CLOUDFRONT_KEY_PAIR_ID: 'test-key-pair-id',
+  CLOUDFRONT_PRIVATE_KEY: 'test-private-key',
+};
+
 const STORAGE_CONFIG = {
   AWS_REGION: 'ap-south-1',
   S3_MEDIA_BUCKET: 'media-test-bucket',
   S3_UPLOADS_BUCKET: 'uploads-test-bucket',
+  ...MEDIA_CONFIG,
 };
 
 describe('validateEnv', () => {
@@ -37,6 +45,20 @@ describe('validateEnv', () => {
         secretAccessKey: undefined,
         uploadUrlTtlSeconds: 900,
       },
+      mediaConvert: {
+        roleArn: STORAGE_CONFIG.MEDIACONVERT_ROLE_ARN,
+        hlsSegmentSeconds: 6,
+        hlsRenditions: [720, 480],
+        pollEnabled: true,
+        pollIntervalSeconds: 30,
+        processingTimeoutMinutes: 120,
+      },
+      mediaPlayback: {
+        baseUrl: 'https://media.example.test',
+        keyPairId: STORAGE_CONFIG.CLOUDFRONT_KEY_PAIR_ID,
+        privateKey: STORAGE_CONFIG.CLOUDFRONT_PRIVATE_KEY,
+        cookieTtlSeconds: 7_200,
+      },
       cleanup: {
         enabled: true,
         intervalSeconds: 300,
@@ -51,7 +73,6 @@ describe('validateEnv', () => {
       assetAccess: {
         imageTtlSeconds: 600,
         pdfTtlSeconds: 1800,
-        videoTtlSeconds: 7200,
       },
     });
   });
@@ -238,6 +259,7 @@ describe('validateEnv', () => {
   it('requires both S3 buckets and AWS region', () => {
     expect(() =>
       validateEnv({
+        ...MEDIA_CONFIG,
         AUTH_JWT_SECRET: VALID_SECRET,
         DATABASE_URL: 'postgresql://localhost/steamx_test',
         AWS_REGION: 'ap-south-1',
@@ -246,6 +268,7 @@ describe('validateEnv', () => {
 
     expect(() =>
       validateEnv({
+        ...MEDIA_CONFIG,
         AUTH_JWT_SECRET: VALID_SECRET,
         DATABASE_URL: 'postgresql://localhost/steamx_test',
         S3_MEDIA_BUCKET: 'media-test-bucket',
@@ -255,6 +278,7 @@ describe('validateEnv', () => {
 
     expect(() =>
       validateEnv({
+        ...MEDIA_CONFIG,
         AUTH_JWT_SECRET: VALID_SECRET,
         DATABASE_URL: 'postgresql://localhost/steamx_test',
         S3_MEDIA_BUCKET: 'media-test-bucket',
@@ -288,10 +312,10 @@ describe('validateEnv', () => {
     ['ASSET_ACCESS_TTL_PDF_SECONDS', '-1'],
     ['ASSET_ACCESS_TTL_PDF_SECONDS', '1.5'],
     ['ASSET_ACCESS_TTL_PDF_SECONDS', '43201'],
-    ['ASSET_ACCESS_TTL_VIDEO_SECONDS', '0'],
-    ['ASSET_ACCESS_TTL_VIDEO_SECONDS', '-1'],
-    ['ASSET_ACCESS_TTL_VIDEO_SECONDS', '1.5'],
-    ['ASSET_ACCESS_TTL_VIDEO_SECONDS', '43201'],
+    ['MEDIA_COOKIE_TTL_SECONDS', '0'],
+    ['MEDIA_COOKIE_TTL_SECONDS', '-1'],
+    ['MEDIA_COOKIE_TTL_SECONDS', '1.5'],
+    ['MEDIA_COOKIE_TTL_SECONDS', '86401'],
   ])('rejects invalid %s value %s', (variable, value) => {
     expect(() =>
       validateEnv({
@@ -303,20 +327,70 @@ describe('validateEnv', () => {
     ).toThrow(`- ${variable}:`);
   });
 
-  it('accepts the maximum asset access URL TTL', () => {
+  it('accepts the maximum media cookie TTL', () => {
     const env = validateEnv({
       ...STORAGE_CONFIG,
       AUTH_JWT_SECRET: VALID_SECRET,
       DATABASE_URL: 'postgresql://localhost/steamx_test',
-      ASSET_ACCESS_TTL_IMAGE_SECONDS: '43200',
-      ASSET_ACCESS_TTL_PDF_SECONDS: '43200',
-      ASSET_ACCESS_TTL_VIDEO_SECONDS: '43200',
+      MEDIA_COOKIE_TTL_SECONDS: '86400',
     });
 
-    expect(env.assetAccess).toEqual({
-      imageTtlSeconds: 43_200,
-      pdfTtlSeconds: 43_200,
-      videoTtlSeconds: 43_200,
+    expect(env.mediaPlayback.cookieTtlSeconds).toBe(86_400);
+  });
+
+  it('parses, de-duplicates, and sorts video renditions', () => {
+    const env = validateEnv({
+      ...STORAGE_CONFIG,
+      AUTH_JWT_SECRET: VALID_SECRET,
+      DATABASE_URL: 'postgresql://localhost/steamx_test',
+      VIDEO_HLS_RENDITIONS: '480, 1080,720,480',
     });
+
+    expect(env.mediaConvert.hlsRenditions).toEqual([1080, 720, 480]);
+  });
+
+  it.each(['', '480,', '240', '720,abc'])('rejects invalid video renditions %s', (value) => {
+    expect(() =>
+      validateEnv({
+        ...STORAGE_CONFIG,
+        AUTH_JWT_SECRET: VALID_SECRET,
+        DATABASE_URL: 'postgresql://localhost/steamx_test',
+        VIDEO_HLS_RENDITIONS: value,
+      }),
+    ).toThrow('- VIDEO_HLS_RENDITIONS:');
+  });
+
+  it.each([
+    ['VIDEO_HLS_SEGMENT_SECONDS', '1'],
+    ['VIDEO_HLS_SEGMENT_SECONDS', '11'],
+    ['MEDIACONVERT_POLL_INTERVAL_SECONDS', '4'],
+    ['VIDEO_PROCESSING_TIMEOUT_MINUTES', '0'],
+  ])('rejects invalid video-processing setting %s=%s', (variable, value) => {
+    expect(() =>
+      validateEnv({
+        ...STORAGE_CONFIG,
+        AUTH_JWT_SECRET: VALID_SECRET,
+        DATABASE_URL: 'postgresql://localhost/steamx_test',
+        [variable]: value,
+      }),
+    ).toThrow(`- ${variable}:`);
+  });
+
+  it('requires all media playback and MediaConvert values', () => {
+    for (const variable of [
+      'MEDIACONVERT_ROLE_ARN',
+      'MEDIA_BASE_URL',
+      'CLOUDFRONT_KEY_PAIR_ID',
+      'CLOUDFRONT_PRIVATE_KEY',
+    ] as const) {
+      const { [variable]: _omitted, ...remaining } = STORAGE_CONFIG;
+      expect(() =>
+        validateEnv({
+          ...remaining,
+          AUTH_JWT_SECRET: VALID_SECRET,
+          DATABASE_URL: 'postgresql://localhost/steamx_test',
+        }),
+      ).toThrow(`- ${variable}: is required`);
+    }
   });
 });
