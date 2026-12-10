@@ -13,6 +13,26 @@ export type AdminSummary = {
   activeStudents: number;
 };
 
+export const RELEASE_NUDGE_TYPES = ['NOTHING_RELEASED', 'RUNNING_OUT'] as const;
+export type ReleaseNudge = (typeof RELEASE_NUDGE_TYPES)[number];
+
+export type TeacherDeliveryRow = {
+  deliveryId: string;
+  label: string;
+  academicYear: string;
+  courseId: string;
+  courseTitle: string;
+  schoolId: string;
+  schoolName: string;
+  enrolledStudents: bigint;
+  averageProgressPercent: number;
+  ungradedSubmissions: bigint;
+  releasedLessons: bigint;
+  totalLessons: bigint;
+  releaseNudge: ReleaseNudge | null;
+  subscriptionEndsOn: string | null;
+};
+
 export type ExpiringSubscriptionRow = {
   schoolId: string;
   schoolName: string;

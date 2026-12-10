@@ -1,10 +1,14 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, ForbiddenException, Get } from '@nestjs/common';
 import { ApiForbiddenResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentAuth } from '../auth/decorators/current-auth.decorator.js';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator.js';
 import { PERMISSION } from '../auth/permissions.js';
+import type { AuthContext } from '../auth/types/auth-context.js';
 import { ApiProtectedController } from '../common/decorators/api-protected-controller.decorator.js';
+import { API_ERROR } from '../common/errors/api-errors.js';
 import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
+import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
 import { DashboardService } from './dashboard.service.js';
 
 @ApiTags('Dashboard')
@@ -39,5 +43,23 @@ export class DashboardController {
   })
   getAdminAttention(): Promise<AdminAttentionResponseDto> {
     return this.dashboard.getAdminAttention();
+  }
+
+  // ─────────────────────────────────────────
+  // GET /dashboard/teacher/deliveries — Teacher's deliveries
+  // ─────────────────────────────────────────
+  @RequirePermission(PERMISSION.DASHBOARD_TEACHER)
+  @Get('teacher/deliveries')
+  @ApiOperation({ summary: "Get the authenticated teacher's deliveries" })
+  @ApiOkResponse({
+    description: 'Active deliveries assigned to the authenticated teacher.',
+    type: TeacherDeliveryResponseDto,
+    isArray: true,
+  })
+  getTeacherDeliveries(@CurrentAuth() auth: AuthContext): Promise<TeacherDeliveryResponseDto[]> {
+    if (auth.schoolId === null) {
+      throw new ForbiddenException(API_ERROR.FORBIDDEN);
+    }
+    return this.dashboard.getTeacherDeliveries(auth.userId, auth.schoolId);
   }
 }

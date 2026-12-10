@@ -4,9 +4,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ATTENTION_LIST_LIMIT,
   EXPIRING_WINDOW_DAYS,
+  RELEASE_NUDGE_THRESHOLD,
   RECENTLY_EXPIRED_WINDOW_DAYS,
   SETUP_GRACE_DAYS,
+  SUBSCRIPTION_NOTICE_DAYS,
 } from './dashboard.constants.js';
+import { releasedStudentLessonFilter } from '../learning/learning-visibility.js';
 import type {
   AdminSummary,
   AttentionList,
@@ -15,6 +18,7 @@ import type {
   ProblemAssetRow,
   RecentlyExpiredSubscriptionRow,
   SetupIncompleteRow,
+  TeacherDeliveryRow,
 } from './dashboard.types.js';
 
 @Injectable()
@@ -29,6 +33,185 @@ export class DashboardRepository {
       throw new Error('business_today() did not return a date');
     }
     return row.today;
+  }
+
+  findTeacherDeliveries(
+    teacherId: string,
+    schoolId: string,
+    today: string,
+  ): Promise<TeacherDeliveryRow[]> {
+    const progressLessonFilter = releasedStudentLessonFilter();
+    return this.prisma.$queryRaw<TeacherDeliveryRow[]>(Prisma.sql`
+      WITH teacher_deliveries AS (
+        SELECT
+          d.id AS delivery_id,
+          d.label,
+          d.academic_year,
+          d.course_id,
+          course.title AS course_title,
+          school.id AS school_id,
+          school.name AS school_name
+        FROM deliveries d
+        JOIN delivery_teachers dt
+          ON dt.delivery_id = d.id
+         AND dt.school_id = d.school_id
+         AND dt.teacher_id = ${teacherId}::uuid
+         AND dt.removed_at IS NULL
+        JOIN schools school
+          ON school.id = d.school_id
+         AND school.status = 'ACTIVE'
+        JOIN courses course ON course.id = d.course_id
+        WHERE d.school_id = ${schoolId}::uuid
+          AND d.status = 'ACTIVE'
+      ),
+      active_enrollments AS (
+        SELECT e.delivery_id, e.student_id
+        FROM delivery_enrollments e
+        JOIN teacher_deliveries td ON td.delivery_id = e.delivery_id
+        JOIN users student
+          ON student.id = e.student_id
+         AND student.status = 'ACTIVE'
+         AND student.user_type = 'STUDENT'::user_type
+        WHERE e.status = 'ACTIVE'
+      ),
+      enrollment_counts AS (
+        SELECT delivery_id, COUNT(*) AS enrolled_students
+        FROM active_enrollments
+        GROUP BY delivery_id
+      ),
+      progress_per_student AS (
+        SELECT
+          e.delivery_id,
+          e.student_id,
+          COUNT(DISTINCT l.id)::numeric AS lessons_total,
+          COUNT(DISTINCT completion.lesson_id)::numeric AS lessons_completed
+        FROM active_enrollments e
+        JOIN teacher_deliveries td ON td.delivery_id = e.delivery_id
+        LEFT JOIN delivery_lesson_releases release
+          ON release.delivery_id = e.delivery_id
+         AND release.course_id = td.course_id
+        LEFT JOIN lessons l
+          ON l.id = release.lesson_id
+         AND l.course_id = release.course_id
+         AND ${progressLessonFilter}
+        LEFT JOIN lesson_completions completion
+          ON completion.delivery_id = e.delivery_id
+         AND completion.student_id = e.student_id
+         AND completion.lesson_id = l.id
+        GROUP BY e.delivery_id, e.student_id
+      ),
+      progress_counts AS (
+        SELECT
+          delivery_id,
+          ROUND(AVG(
+            CASE
+              WHEN lessons_total = 0 THEN 0::numeric
+              ELSE lessons_completed * 100 / lessons_total
+            END
+          ))::int AS average_progress_percent
+        FROM progress_per_student
+        GROUP BY delivery_id
+      ),
+      total_lesson_counts AS (
+        SELECT td.delivery_id, COUNT(lesson.id) AS total_lessons
+        FROM teacher_deliveries td
+        LEFT JOIN lessons lesson
+          ON lesson.course_id = td.course_id
+         AND lesson.status = 'ACTIVE'::content_status
+         AND lesson.audience = 'STUDENT'::lesson_audience
+        GROUP BY td.delivery_id
+      ),
+      released_lesson_counts AS (
+        SELECT td.delivery_id, COUNT(lesson.id) AS released_lessons
+        FROM teacher_deliveries td
+        LEFT JOIN delivery_lesson_releases release
+          ON release.delivery_id = td.delivery_id
+         AND release.course_id = td.course_id
+        LEFT JOIN lessons lesson
+          ON lesson.id = release.lesson_id
+         AND lesson.course_id = release.course_id
+         AND lesson.status = 'ACTIVE'::content_status
+         AND lesson.audience = 'STUDENT'::lesson_audience
+        GROUP BY td.delivery_id
+      ),
+      completed_released_lesson_counts AS (
+        SELECT e.delivery_id, COUNT(completion.lesson_id) AS completed_released_lessons
+        FROM active_enrollments e
+        JOIN teacher_deliveries td ON td.delivery_id = e.delivery_id
+        JOIN delivery_lesson_releases release
+          ON release.delivery_id = e.delivery_id
+         AND release.course_id = td.course_id
+        JOIN lessons lesson
+          ON lesson.id = release.lesson_id
+         AND lesson.course_id = release.course_id
+         AND lesson.status = 'ACTIVE'::content_status
+         AND lesson.audience = 'STUDENT'::lesson_audience
+        JOIN lesson_completions completion
+          ON completion.delivery_id = e.delivery_id
+         AND completion.student_id = e.student_id
+         AND completion.lesson_id = lesson.id
+        GROUP BY e.delivery_id
+      ),
+      ungraded_submission_counts AS (
+        SELECT submission.delivery_id, COUNT(*) AS ungraded_submissions
+        FROM submissions submission
+        JOIN active_enrollments e
+          ON e.delivery_id = submission.delivery_id
+         AND e.student_id = submission.student_id
+        WHERE submission.status = 'SUBMITTED'::submission_status
+        GROUP BY submission.delivery_id
+      ),
+      subscription_notice_dates AS (
+        SELECT td.delivery_id, MAX(to_char(subscription.end_date, 'YYYY-MM-DD')) AS ends_on
+        FROM teacher_deliveries td
+        JOIN subscriptions subscription
+          ON subscription.school_id = td.school_id
+         AND subscription.course_id = td.course_id
+        WHERE subscription.start_date <= ${today}::date
+          AND subscription.end_date >= ${today}::date
+          AND subscription.end_date <= ${today}::date + ${SUBSCRIPTION_NOTICE_DAYS}::int
+        GROUP BY td.delivery_id
+      )
+      SELECT
+        td.delivery_id::text AS "deliveryId",
+        td.label AS "label",
+        td.academic_year AS "academicYear",
+        td.course_id::text AS "courseId",
+        td.course_title AS "courseTitle",
+        td.school_id::text AS "schoolId",
+        td.school_name AS "schoolName",
+        COALESCE(enrollment_counts.enrolled_students, 0)::bigint AS "enrolledStudents",
+        COALESCE(progress_counts.average_progress_percent, 0)::int AS "averageProgressPercent",
+        COALESCE(ungraded_submission_counts.ungraded_submissions, 0)::bigint AS "ungradedSubmissions",
+        COALESCE(released_lesson_counts.released_lessons, 0)::bigint AS "releasedLessons",
+        COALESCE(total_lesson_counts.total_lessons, 0)::bigint AS "totalLessons",
+        CASE
+          WHEN COALESCE(enrollment_counts.enrolled_students, 0) > 0
+            AND COALESCE(released_lesson_counts.released_lessons, 0) = 0
+            THEN 'NOTHING_RELEASED'
+          WHEN COALESCE(enrollment_counts.enrolled_students, 0) > 0
+            AND COALESCE(released_lesson_counts.released_lessons, 0) > 0
+            AND released_lesson_counts.released_lessons < total_lesson_counts.total_lessons
+            AND COALESCE(completed_released_lesson_counts.completed_released_lessons, 0)::numeric
+              >= enrollment_counts.enrolled_students
+                * released_lesson_counts.released_lessons
+                * ${RELEASE_NUDGE_THRESHOLD}::numeric
+            THEN 'RUNNING_OUT'
+          ELSE NULL
+        END AS "releaseNudge",
+        subscription_notice_dates.ends_on AS "subscriptionEndsOn"
+      FROM teacher_deliveries td
+      LEFT JOIN enrollment_counts ON enrollment_counts.delivery_id = td.delivery_id
+      LEFT JOIN progress_counts ON progress_counts.delivery_id = td.delivery_id
+      LEFT JOIN ungraded_submission_counts
+        ON ungraded_submission_counts.delivery_id = td.delivery_id
+      LEFT JOIN released_lesson_counts ON released_lesson_counts.delivery_id = td.delivery_id
+      LEFT JOIN total_lesson_counts ON total_lesson_counts.delivery_id = td.delivery_id
+      LEFT JOIN completed_released_lesson_counts
+        ON completed_released_lesson_counts.delivery_id = td.delivery_id
+      LEFT JOIN subscription_notice_dates ON subscription_notice_dates.delivery_id = td.delivery_id
+      ORDER BY td.course_title ASC, td.label ASC, td.delivery_id ASC
+    `);
   }
 
   async getAdminSummary(): Promise<AdminSummary> {

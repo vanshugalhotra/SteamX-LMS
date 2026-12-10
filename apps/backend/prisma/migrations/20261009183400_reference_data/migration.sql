@@ -27,6 +27,8 @@ VALUES
   ('delivery.manage',        'Create deliveries and change delivery status'),
   ('delivery.read',          'View deliveries'),
   ('dashboard.admin',        'View the admin dashboard summary'),
+  ('dashboard.student',      'View the student dashboard'),
+  ('dashboard.teacher',      'View the teacher dashboard'),
   ('enrollment.manage',      'Enroll students and manage delivery enrollments'),
   ('learning.read',          'Read assigned learning deliveries and lessons'),
   ('lesson.complete',        'Complete released student lessons'),
@@ -89,6 +91,7 @@ CROSS JOIN permissions
 WHERE roles.key = 'teacher'
   AND permissions.key IN (
     'assignment.manage',
+    'dashboard.teacher',
     'delivery.read',
     'enrollment.manage',
     'learning.read',
@@ -103,5 +106,10 @@ SELECT roles.id, permissions.id
 FROM roles
 CROSS JOIN permissions
 WHERE roles.key = 'student'
-  AND permissions.key IN ('learning.read', 'lesson.complete', 'submission.submit')
+  AND permissions.key IN (
+    'dashboard.student',
+    'learning.read',
+    'lesson.complete',
+    'submission.submit'
+  )
 ON CONFLICT (role_id, permission_id) DO NOTHING;
