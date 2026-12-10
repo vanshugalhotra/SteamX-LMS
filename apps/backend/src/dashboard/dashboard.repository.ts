@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, SchoolStatus, UserStatus, UserType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  ASSIGNMENT_LIST_LIMIT,
   ATTENTION_LIST_LIMIT,
+  DRAFTS_LIMIT,
+  TO_GRADE_LIMIT,
   EXPIRING_WINDOW_DAYS,
   RELEASE_NUDGE_THRESHOLD,
   RECENTLY_EXPIRED_WINDOW_DAYS,
@@ -18,7 +21,10 @@ import type {
   ProblemAssetRow,
   RecentlyExpiredSubscriptionRow,
   SetupIncompleteRow,
+  TeacherAssignmentRow,
   TeacherDeliveryRow,
+  TeacherDraftRow,
+  TeacherToGradeRow,
 } from './dashboard.types.js';
 
 @Injectable()
@@ -42,38 +48,8 @@ export class DashboardRepository {
   ): Promise<TeacherDeliveryRow[]> {
     const progressLessonFilter = releasedStudentLessonFilter();
     return this.prisma.$queryRaw<TeacherDeliveryRow[]>(Prisma.sql`
-      WITH teacher_deliveries AS (
-        SELECT
-          d.id AS delivery_id,
-          d.label,
-          d.academic_year,
-          d.course_id,
-          course.title AS course_title,
-          school.id AS school_id,
-          school.name AS school_name
-        FROM deliveries d
-        JOIN delivery_teachers dt
-          ON dt.delivery_id = d.id
-         AND dt.school_id = d.school_id
-         AND dt.teacher_id = ${teacherId}::uuid
-         AND dt.removed_at IS NULL
-        JOIN schools school
-          ON school.id = d.school_id
-         AND school.status = 'ACTIVE'
-        JOIN courses course ON course.id = d.course_id
-        WHERE d.school_id = ${schoolId}::uuid
-          AND d.status = 'ACTIVE'
-      ),
-      active_enrollments AS (
-        SELECT e.delivery_id, e.student_id
-        FROM delivery_enrollments e
-        JOIN teacher_deliveries td ON td.delivery_id = e.delivery_id
-        JOIN users student
-          ON student.id = e.student_id
-         AND student.status = 'ACTIVE'
-         AND student.user_type = 'STUDENT'::user_type
-        WHERE e.status = 'ACTIVE'
-      ),
+      WITH ${teacherDeliveriesCte(teacherId, schoolId)},
+      ${activeEnrollmentsCte('teacher_deliveries')},
       enrollment_counts AS (
         SELECT delivery_id, COUNT(*) AS enrolled_students
         FROM active_enrollments
@@ -211,6 +187,120 @@ export class DashboardRepository {
         ON completed_released_lesson_counts.delivery_id = td.delivery_id
       LEFT JOIN subscription_notice_dates ON subscription_notice_dates.delivery_id = td.delivery_id
       ORDER BY td.course_title ASC, td.label ASC, td.delivery_id ASC
+    `);
+  }
+
+  getTeacherToGrade(teacherId: string, schoolId: string): Promise<TeacherToGradeRow[]> {
+    return this.prisma.$queryRaw<TeacherToGradeRow[]>(Prisma.sql`
+      WITH ${teacherDeliveriesCte(teacherId, schoolId)},
+      ${activeEnrollmentsCte('teacher_deliveries')}
+      SELECT
+        count(*) OVER ()::bigint AS total,
+        submission.id::text AS "submissionId",
+        assignment.id::text AS "assignmentId",
+        assignment.title AS "assignmentTitle",
+        td.delivery_id::text AS "deliveryId",
+        td.label AS "deliveryLabel",
+        td.course_title AS "courseTitle",
+        student.id::text AS "studentId",
+        student.name AS "studentName",
+        submission.submitted_at AS "submittedAt",
+        submission.due_at_at_submission AS "dueAtAtSubmission"
+      FROM submissions submission
+      JOIN active_enrollments enrollment
+        ON enrollment.delivery_id = submission.delivery_id
+       AND enrollment.student_id = submission.student_id
+      JOIN teacher_deliveries td ON td.delivery_id = submission.delivery_id
+      JOIN assignments assignment
+        ON assignment.id = submission.assignment_id
+       AND assignment.delivery_id = submission.delivery_id
+      JOIN users student ON student.id = submission.student_id
+      WHERE submission.status = 'SUBMITTED'::submission_status
+      ORDER BY submission.submitted_at ASC, submission.id ASC
+      LIMIT ${TO_GRADE_LIMIT}
+    `);
+  }
+
+  getTeacherDueSoon(
+    teacherId: string,
+    schoolId: string,
+    now: Date,
+    dueSoonEnd: Date,
+  ): Promise<TeacherAssignmentRow[]> {
+    return this.prisma.$queryRaw<TeacherAssignmentRow[]>(Prisma.sql`
+      WITH ${teacherDeliveriesCte(teacherId, schoolId)},
+      ${teacherAssignmentCandidatesCte(Prisma.sql`
+        assignment.due_at > ${now}::timestamptz
+        AND assignment.due_at <= ${dueSoonEnd}::timestamptz
+      `)},
+      ${teacherAssignmentCountCtes()}
+      SELECT
+        count(*) OVER ()::bigint AS total,
+        assignment.id::text AS "assignmentId",
+        assignment.title AS title,
+        assignment.delivery_id::text AS "deliveryId",
+        assignment.delivery_label AS "deliveryLabel",
+        assignment.course_title AS "courseTitle",
+        assignment.due_at AS "dueAt",
+        COALESCE(submitted_counts.submitted_count, 0)::bigint AS "submittedCount",
+        COALESCE(enrollment_counts.enrolled_count, 0)::bigint AS "enrolledCount"
+      FROM candidate_assignments assignment
+      LEFT JOIN enrollment_counts ON enrollment_counts.delivery_id = assignment.delivery_id
+      LEFT JOIN submitted_counts ON submitted_counts.assignment_id = assignment.id
+      ORDER BY assignment.due_at ASC, assignment.id ASC
+      LIMIT ${ASSIGNMENT_LIST_LIMIT}
+    `);
+  }
+
+  getTeacherOverdue(
+    teacherId: string,
+    schoolId: string,
+    now: Date,
+    overdueStart: Date,
+  ): Promise<TeacherAssignmentRow[]> {
+    return this.prisma.$queryRaw<TeacherAssignmentRow[]>(Prisma.sql`
+      WITH ${teacherDeliveriesCte(teacherId, schoolId)},
+      ${teacherAssignmentCandidatesCte(Prisma.sql`
+        assignment.due_at <= ${now}::timestamptz
+        AND assignment.due_at >= ${overdueStart}::timestamptz
+      `)},
+      ${teacherAssignmentCountCtes()}
+      SELECT
+        count(*) OVER ()::bigint AS total,
+        assignment.id::text AS "assignmentId",
+        assignment.title AS title,
+        assignment.delivery_id::text AS "deliveryId",
+        assignment.delivery_label AS "deliveryLabel",
+        assignment.course_title AS "courseTitle",
+        assignment.due_at AS "dueAt",
+        COALESCE(submitted_counts.submitted_count, 0)::bigint AS "submittedCount",
+        COALESCE(enrollment_counts.enrolled_count, 0)::bigint AS "enrolledCount"
+      FROM candidate_assignments assignment
+      LEFT JOIN enrollment_counts ON enrollment_counts.delivery_id = assignment.delivery_id
+      LEFT JOIN submitted_counts ON submitted_counts.assignment_id = assignment.id
+      WHERE COALESCE(submitted_counts.submitted_count, 0)
+        < COALESCE(enrollment_counts.enrolled_count, 0)
+      ORDER BY assignment.due_at DESC, assignment.id ASC
+      LIMIT ${ASSIGNMENT_LIST_LIMIT}
+    `);
+  }
+
+  getTeacherDrafts(teacherId: string, schoolId: string): Promise<TeacherDraftRow[]> {
+    return this.prisma.$queryRaw<TeacherDraftRow[]>(Prisma.sql`
+      WITH ${teacherDeliveriesCte(teacherId, schoolId)}
+      SELECT
+        count(*) OVER ()::bigint AS total,
+        assignment.id::text AS "assignmentId",
+        assignment.title AS title,
+        td.delivery_id::text AS "deliveryId",
+        td.label AS "deliveryLabel",
+        td.course_title AS "courseTitle",
+        assignment.created_at AS "createdAt"
+      FROM assignments assignment
+      JOIN teacher_deliveries td ON td.delivery_id = assignment.delivery_id
+      WHERE assignment.status = 'DRAFT'::assignment_status
+      ORDER BY assignment.created_at DESC, assignment.id ASC
+      LIMIT ${DRAFTS_LIMIT}
     `);
   }
 
@@ -517,4 +607,96 @@ export class DashboardRepository {
 
 function dateValue(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
+}
+
+function teacherDeliveriesCte(teacherId: string, schoolId: string): Prisma.Sql {
+  return Prisma.sql`
+    teacher_deliveries AS (
+      SELECT
+        d.id AS delivery_id,
+        d.label,
+        d.academic_year,
+        d.course_id,
+        course.title AS course_title,
+        school.id AS school_id,
+        school.name AS school_name
+      FROM deliveries d
+      JOIN delivery_teachers dt
+        ON dt.delivery_id = d.id
+       AND dt.school_id = d.school_id
+       AND dt.teacher_id = ${teacherId}::uuid
+       AND dt.removed_at IS NULL
+      JOIN schools school
+        ON school.id = d.school_id
+       AND school.status = 'ACTIVE'
+      JOIN courses course ON course.id = d.course_id
+      WHERE d.school_id = ${schoolId}::uuid
+        AND d.status = 'ACTIVE'
+    )
+  `;
+}
+
+function activeEnrollmentsCte(
+  deliveryScope: 'teacher_deliveries' | 'candidate_deliveries',
+): Prisma.Sql {
+  const deliveryScopeTable =
+    deliveryScope === 'teacher_deliveries'
+      ? Prisma.sql`teacher_deliveries`
+      : Prisma.sql`candidate_deliveries`;
+  return Prisma.sql`
+    active_enrollments AS (
+      SELECT e.delivery_id, e.student_id
+      FROM delivery_enrollments e
+      JOIN ${deliveryScopeTable} scope ON scope.delivery_id = e.delivery_id
+      JOIN users student
+        ON student.id = e.student_id
+       AND student.status = 'ACTIVE'
+       AND student.user_type = 'STUDENT'::user_type
+      WHERE e.status = 'ACTIVE'
+    )
+  `;
+}
+
+function teacherAssignmentCandidatesCte(predicate: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`
+    candidate_assignments AS (
+      SELECT
+        assignment.id,
+        assignment.delivery_id,
+        assignment.title,
+        assignment.due_at,
+        td.label AS delivery_label,
+        td.course_title
+      FROM assignments assignment
+      JOIN teacher_deliveries td ON td.delivery_id = assignment.delivery_id
+      WHERE assignment.status = 'PUBLISHED'::assignment_status
+        AND ${predicate}
+    )
+  `;
+}
+
+function teacherAssignmentCountCtes(): Prisma.Sql {
+  return Prisma.sql`
+    candidate_deliveries AS (
+      SELECT DISTINCT delivery_id
+      FROM candidate_assignments
+    ),
+    ${activeEnrollmentsCte('candidate_deliveries')},
+    enrollment_counts AS (
+      SELECT delivery_id, count(*) AS enrolled_count
+      FROM active_enrollments
+      GROUP BY delivery_id
+    ),
+    submitted_counts AS (
+      SELECT submission.assignment_id, count(*) AS submitted_count
+      FROM candidate_assignments candidate
+      JOIN submissions submission
+        ON submission.assignment_id = candidate.id
+       AND submission.delivery_id = candidate.delivery_id
+      JOIN active_enrollments enrollment
+        ON enrollment.delivery_id = submission.delivery_id
+       AND enrollment.student_id = submission.student_id
+      GROUP BY submission.assignment_id
+    )
+  `;
 }
