@@ -29,6 +29,7 @@ export const PATHS = {
     courseCurriculum: (id: string) => `${ADMIN_BASE}/courses/${id}/curriculum`,
     lessonEdit: (id: string) => `${ADMIN_BASE}/lessons/${id}/edit`,
     deliveries: `${ADMIN_BASE}/deliveries`,
+    assignmentTemplates: `${ADMIN_BASE}/assignment-templates`,
     deliveryNew: `${ADMIN_BASE}/deliveries/new`,
     deliveryTeachers: (id: string) => `${ADMIN_BASE}/deliveries/${id}/teachers`,
     deliveryStudents: (id: string) => `${ADMIN_BASE}/deliveries/${id}/students`,

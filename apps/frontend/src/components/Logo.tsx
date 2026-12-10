@@ -19,12 +19,12 @@ export function Logo({
     return (
       <span className={cn('inline-flex items-center', className)}>
         <img
-          className={cn('size-10 object-contain sm:size-12', markClassName)}
+          className={cn('size-12 object-contain sm:size-14', markClassName)}
           src={logoMark}
           alt=""
         />
         <img
-          className="ml-1.5 h-auto w-28 object-contain sm:w-36"
+          className="-ml-4 h-auto w-28 object-contain sm:w-36"
           src={logoWordmark}
           alt="SteamX, Curiosity to Creation"
         />
@@ -48,7 +48,7 @@ export function Logo({
     <span className={cn('inline-flex items-center', className)}>
       <img className="size-12 object-contain" src={logoMark} alt="" />
       <img
-        className="ml-1.5 h-auto w-36 object-contain"
+        className="-ml-4 h-auto w-36 object-contain"
         src={logoWordmark}
         alt="SteamX, Curiosity to Creation"
       />
