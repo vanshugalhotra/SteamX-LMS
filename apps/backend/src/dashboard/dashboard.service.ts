@@ -1,14 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema.js';
-import {
-  AdminAttentionResponseDto,
-  DeliveryCapReachedItemDto,
-  ExpiringSubscriptionItemDto,
-  ProblemAssetItemDto,
-  RecentlyExpiredSubscriptionItemDto,
-  SetupIncompleteItemDto,
-} from './dto/admin-attention-response.dto.js';
+import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
 import { DashboardRepository } from './dashboard.repository.js';
 
@@ -45,39 +38,31 @@ export class DashboardService {
       this.dashboard.getStorageCleanup(),
     ]);
 
-    return Object.assign(new AdminAttentionResponseDto(), {
+    return {
       expiringSubscriptions: {
         total: expiringSubscriptions.total,
-        items: expiringSubscriptions.items.map((item) =>
-          Object.assign(new ExpiringSubscriptionItemDto(), item),
-        ),
+        items: expiringSubscriptions.items,
       },
       recentlyExpired: {
         total: recentlyExpired.total,
-        items: recentlyExpired.items.map((item) =>
-          Object.assign(new RecentlyExpiredSubscriptionItemDto(), item),
-        ),
+        items: recentlyExpired.items,
       },
       setupIncomplete: {
         total: setupIncomplete.total,
-        items: setupIncomplete.items.map((item) =>
-          Object.assign(new SetupIncompleteItemDto(), item),
-        ),
+        items: setupIncomplete.items,
       },
       deliveryCapReached: {
         total: deliveryCapReached.total,
-        items: deliveryCapReached.items.map((item) =>
-          Object.assign(new DeliveryCapReachedItemDto(), item),
-        ),
+        items: deliveryCapReached.items,
       },
       problemAssets: {
         total: problemAssets.total,
-        items: problemAssets.items.map((item) => Object.assign(new ProblemAssetItemDto(), item)),
+        items: problemAssets.items,
       },
       storageCleanup: {
         pending: storageCleanup.pending,
         oldestQueuedAt: storageCleanup.oldestQueuedAt?.toISOString() ?? null,
       },
-    });
+    };
   }
 }

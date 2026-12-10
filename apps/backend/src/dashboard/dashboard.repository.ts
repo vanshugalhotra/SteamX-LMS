@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AssetFileStatus, SchoolStatus, UserStatus, UserType } from '../generated/prisma/client.js';
+import { Prisma, SchoolStatus, UserStatus, UserType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ATTENTION_LIST_LIMIT,
@@ -86,11 +86,10 @@ export class DashboardRepository {
     };
   }
 
-  async getExpiringSubscriptions(today: string): Promise<AttentionList<ExpiringSubscriptionRow>> {
-    const [row] = await this.prisma.$queryRaw<
-      { total: bigint; items: ExpiringSubscriptionRow[] }[]
-    >`
-      WITH candidates AS (
+  getExpiringSubscriptions(today: string): Promise<AttentionList<ExpiringSubscriptionRow>> {
+    return this.queryAttentionList<ExpiringSubscriptionRow>(
+      Prisma.sql`
+        candidates AS (
         SELECT
           s.school_id AS "schoolId",
           school.name AS "schoolName",
@@ -105,28 +104,17 @@ export class DashboardRepository {
         WHERE s.start_date <= ${today}::date
           AND s.end_date >= ${today}::date
           AND s.end_date <= ${today}::date + ${EXPIRING_WINDOW_DAYS}::int
-      ),
-      page AS (
-        SELECT *
-        FROM candidates
-        ORDER BY "endDate" ASC, "schoolName" ASC
-        LIMIT ${ATTENTION_LIST_LIMIT}
-      )
-      SELECT
-        (SELECT count(*) FROM candidates)::bigint AS total,
-        COALESCE((SELECT json_agg(to_jsonb(page)) FROM page), '[]'::json) AS items
-    `;
-    if (!row) {
-      throw new Error('Expiring subscriptions query returned no result');
-    }
-    return { total: Number(row.total), items: row.items };
+        )
+      `,
+      Prisma.sql`*`,
+      Prisma.sql`"endDate" ASC, "schoolName" ASC`,
+    );
   }
 
-  async getRecentlyExpired(today: string): Promise<AttentionList<RecentlyExpiredSubscriptionRow>> {
-    const [row] = await this.prisma.$queryRaw<
-      { total: bigint; items: RecentlyExpiredSubscriptionRow[] }[]
-    >`
-      WITH latest_subscriptions AS (
+  getRecentlyExpired(today: string): Promise<AttentionList<RecentlyExpiredSubscriptionRow>> {
+    return this.queryAttentionList<RecentlyExpiredSubscriptionRow>(
+      Prisma.sql`
+        latest_subscriptions AS (
         SELECT DISTINCT ON (s.school_id, s.course_id)
           s.id,
           s.school_id,
@@ -149,26 +137,17 @@ export class DashboardRepository {
         JOIN courses course ON course.id = latest.course_id
         WHERE latest.end_date < ${today}::date
           AND latest.end_date >= ${today}::date - ${RECENTLY_EXPIRED_WINDOW_DAYS}::int
-      ),
-      page AS (
-        SELECT *
-        FROM candidates
-        ORDER BY "endDate" DESC, "schoolName" ASC
-        LIMIT ${ATTENTION_LIST_LIMIT}
-      )
-      SELECT
-        (SELECT count(*) FROM candidates)::bigint AS total,
-        COALESCE((SELECT json_agg(to_jsonb(page)) FROM page), '[]'::json) AS items
-    `;
-    if (!row) {
-      throw new Error('Recently expired subscriptions query returned no result');
-    }
-    return { total: Number(row.total), items: row.items };
+        )
+      `,
+      Prisma.sql`*`,
+      Prisma.sql`"endDate" DESC, "schoolName" ASC`,
+    );
   }
 
-  async getSetupIncomplete(today: string): Promise<AttentionList<SetupIncompleteRow>> {
-    const [row] = await this.prisma.$queryRaw<{ total: bigint; items: SetupIncompleteRow[] }[]>`
-      WITH eligible_subscriptions AS (
+  getSetupIncomplete(today: string): Promise<AttentionList<SetupIncompleteRow>> {
+    return this.queryAttentionList<SetupIncompleteRow>(
+      Prisma.sql`
+        eligible_subscriptions AS (
         SELECT
           s.id AS subscription_id,
           s.school_id,
@@ -242,33 +221,17 @@ export class DashboardRepository {
           active.start_date
         FROM active_deliveries active
         WHERE NOT active.has_active_teacher OR NOT active.has_active_students
-      ),
-      page AS (
-        SELECT
-          "schoolId",
-          "schoolName",
-          "courseId",
-          "courseTitle",
-          "subscriptionId",
-          "deliveryId",
-          reason
-        FROM candidates
-        ORDER BY start_date ASC, "schoolName" ASC
-        LIMIT ${ATTENTION_LIST_LIMIT}
-      )
-      SELECT
-        (SELECT count(*) FROM candidates)::bigint AS total,
-        COALESCE((SELECT json_agg(to_jsonb(page)) FROM page), '[]'::json) AS items
-    `;
-    if (!row) {
-      throw new Error('Incomplete setup query returned no result');
-    }
-    return { total: Number(row.total), items: row.items };
+        )
+      `,
+      Prisma.sql`"schoolId", "schoolName", "courseId", "courseTitle", "subscriptionId", "deliveryId", reason`,
+      Prisma.sql`start_date ASC, "schoolName" ASC`,
+    );
   }
 
-  async getDeliveryCapReached(today: string): Promise<AttentionList<DeliveryCapReachedRow>> {
-    const [row] = await this.prisma.$queryRaw<{ total: bigint; items: DeliveryCapReachedRow[] }[]>`
-      WITH candidates AS (
+  getDeliveryCapReached(today: string): Promise<AttentionList<DeliveryCapReachedRow>> {
+    return this.queryAttentionList<DeliveryCapReachedRow>(
+      Prisma.sql`
+        candidates AS (
         SELECT
           s.school_id AS "schoolId",
           school.name AS "schoolName",
@@ -288,26 +251,17 @@ export class DashboardRepository {
           AND s.end_date >= ${today}::date
         GROUP BY s.id, school.name, course.title
         HAVING count(delivery.id) >= s.max_deliveries
-      ),
-      page AS (
-        SELECT *
-        FROM candidates
-        ORDER BY "schoolName" ASC
-        LIMIT ${ATTENTION_LIST_LIMIT}
-      )
-      SELECT
-        (SELECT count(*) FROM candidates)::bigint AS total,
-        COALESCE((SELECT json_agg(to_jsonb(page)) FROM page), '[]'::json) AS items
-    `;
-    if (!row) {
-      throw new Error('Delivery cap query returned no result');
-    }
-    return { total: Number(row.total), items: row.items };
+        )
+      `,
+      Prisma.sql`*`,
+      Prisma.sql`"schoolName" ASC`,
+    );
   }
 
-  async getProblemAssets(timeoutMinutes: number): Promise<AttentionList<ProblemAssetRow>> {
-    const [row] = await this.prisma.$queryRaw<{ total: bigint; items: ProblemAssetRow[] }[]>`
-      WITH latest_files AS (
+  getProblemAssets(timeoutMinutes: number): Promise<AttentionList<ProblemAssetRow>> {
+    return this.queryAttentionList<ProblemAssetRow>(
+      Prisma.sql`
+        latest_files AS (
         SELECT DISTINCT ON (file.asset_id)
           file.asset_id,
           file.status,
@@ -321,30 +275,43 @@ export class DashboardRepository {
           asset.title,
           asset.type::text AS type,
           CASE
-            WHEN latest.status = ${AssetFileStatus.FAILED} THEN 'FAILED'
+            WHEN latest.status = 'FAILED' THEN 'FAILED'
             ELSE 'STUCK_PROCESSING'
           END AS reason,
           latest.updated_at AS since
         FROM latest_files latest
         JOIN assets asset ON asset.id = latest.asset_id
-        WHERE latest.status = ${AssetFileStatus.FAILED}
+        WHERE latest.status = 'FAILED'
           OR (
-            latest.status = ${AssetFileStatus.PROCESSING}
+            latest.status = 'PROCESSING'
             AND latest.updated_at < now() - (${timeoutMinutes} * interval '1 minute')
           )
-      ),
+        )
+      `,
+      Prisma.sql`*`,
+      Prisma.sql`since ASC`,
+    );
+  }
+
+  private async queryAttentionList<Row>(
+    candidateCtes: Prisma.Sql,
+    pageColumns: Prisma.Sql,
+    orderBy: Prisma.Sql,
+  ): Promise<AttentionList<Row>> {
+    const [row] = await this.prisma.$queryRaw<{ total: bigint; items: Row[] }[]>(Prisma.sql`
+      WITH ${candidateCtes},
       page AS (
-        SELECT *
+        SELECT ${pageColumns}
         FROM candidates
-        ORDER BY since ASC
+        ORDER BY ${orderBy}
         LIMIT ${ATTENTION_LIST_LIMIT}
       )
       SELECT
         (SELECT count(*) FROM candidates)::bigint AS total,
         COALESCE((SELECT json_agg(to_jsonb(page)) FROM page), '[]'::json) AS items
-    `;
+    `);
     if (!row) {
-      throw new Error('Problem assets query returned no result');
+      throw new Error('Attention list query returned no result');
     }
     return { total: Number(row.total), items: row.items };
   }

@@ -1,4 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { AssetType } from '../../generated/prisma/client.js';
+import {
+  PROBLEM_ASSET_REASONS,
+  SETUP_INCOMPLETE_REASONS,
+  type ProblemAssetReason,
+  type SetupIncompleteReason,
+} from '../dashboard.types.js';
 
 export class ExpiringSubscriptionItemDto {
   @ApiProperty({ format: 'uuid' })
@@ -65,8 +72,8 @@ export class SetupIncompleteItemDto {
   @ApiProperty({ format: 'uuid', nullable: true })
   deliveryId!: string | null;
 
-  @ApiProperty({ enum: ['NO_DELIVERY', 'NO_TEACHER', 'NO_STUDENTS'] })
-  reason!: string;
+  @ApiProperty({ enum: SETUP_INCOMPLETE_REASONS })
+  reason!: SetupIncompleteReason;
 }
 
 export class DeliveryCapReachedItemDto {
@@ -99,11 +106,11 @@ export class ProblemAssetItemDto {
   @ApiProperty()
   title!: string;
 
-  @ApiProperty({ enum: ['IMAGE', 'VIDEO', 'PDF', 'PPTX'] })
-  type!: string;
+  @ApiProperty({ enum: AssetType })
+  type!: AssetType;
 
-  @ApiProperty({ enum: ['FAILED', 'STUCK_PROCESSING'] })
-  reason!: string;
+  @ApiProperty({ enum: PROBLEM_ASSET_REASONS })
+  reason!: ProblemAssetReason;
 
   @ApiProperty({ format: 'date-time' })
   since!: string;

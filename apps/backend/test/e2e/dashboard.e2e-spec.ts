@@ -414,15 +414,23 @@ describe('Dashboard endpoints (e2e)', () => {
       type: AssetType.VIDEO,
       title: 'Dashboard recent asset',
     });
+    const recoveredAssetId = await createTestAsset(prisma, {
+      type: AssetType.IMAGE,
+      title: 'Dashboard recovered asset',
+    });
     const readyAssetId = await createTestAsset(prisma, {
       type: AssetType.IMAGE,
       title: 'Dashboard ready asset',
     });
-    assetIds.push(failedAssetId, stuckAssetId, recentAssetId, readyAssetId);
+    assetIds.push(failedAssetId, stuckAssetId, recentAssetId, recoveredAssetId, readyAssetId);
     await createTestAssetFile(prisma, failedAssetId, AssetFileStatus.READY, 'image/png', {
       createdAt: new Date(Date.now() - 10_000),
     });
     await createTestAssetFile(prisma, failedAssetId, AssetFileStatus.FAILED);
+    await createTestAssetFile(prisma, recoveredAssetId, AssetFileStatus.FAILED, 'image/png', {
+      createdAt: new Date(Date.now() - 10_000),
+    });
+    await createTestAssetFile(prisma, recoveredAssetId, AssetFileStatus.READY);
     const stuckFile = await createTestAssetFile(
       prisma,
       stuckAssetId,
@@ -526,7 +534,7 @@ describe('Dashboard endpoints (e2e)', () => {
     );
     expect(
       response.body.problemAssets.items.some((item: { assetId: string }) =>
-        [recentAssetId, readyAssetId].includes(item.assetId),
+        [recentAssetId, recoveredAssetId, readyAssetId].includes(item.assetId),
       ),
     ).toBe(false);
     expect(response.body.storageCleanup).toMatchObject({

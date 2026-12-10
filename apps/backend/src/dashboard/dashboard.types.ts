@@ -1,3 +1,11 @@
+import type { AssetType } from '../generated/prisma/client.js';
+
+export const SETUP_INCOMPLETE_REASONS = ['NO_DELIVERY', 'NO_TEACHER', 'NO_STUDENTS'] as const;
+export type SetupIncompleteReason = (typeof SETUP_INCOMPLETE_REASONS)[number];
+
+export const PROBLEM_ASSET_REASONS = ['FAILED', 'STUCK_PROCESSING'] as const;
+export type ProblemAssetReason = (typeof PROBLEM_ASSET_REASONS)[number];
+
 export type AdminSummary = {
   schoolsWithValidSubscription: number;
   validSubscriptions: number;
@@ -32,7 +40,7 @@ export type SetupIncompleteRow = {
   courseTitle: string;
   subscriptionId: string;
   deliveryId: string | null;
-  reason: 'NO_DELIVERY' | 'NO_TEACHER' | 'NO_STUDENTS';
+  reason: SetupIncompleteReason;
 };
 
 export type DeliveryCapReachedRow = {
@@ -48,8 +56,8 @@ export type DeliveryCapReachedRow = {
 export type ProblemAssetRow = {
   assetId: string;
   title: string;
-  type: string;
-  reason: 'FAILED' | 'STUCK_PROCESSING';
+  type: AssetType;
+  reason: ProblemAssetReason;
   since: string;
 };
 
