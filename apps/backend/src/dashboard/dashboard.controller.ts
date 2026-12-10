@@ -3,6 +3,7 @@ import { ApiForbiddenResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nes
 import { RequirePermission } from '../auth/decorators/require-permission.decorator.js';
 import { PERMISSION } from '../auth/permissions.js';
 import { ApiProtectedController } from '../common/decorators/api-protected-controller.decorator.js';
+import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
 import { DashboardService } from './dashboard.service.js';
 
@@ -24,5 +25,19 @@ export class DashboardController {
   @ApiOkResponse({ description: 'Admin dashboard KPI summary.', type: AdminSummaryResponseDto })
   getAdminSummary(): Promise<AdminSummaryResponseDto> {
     return this.dashboard.getAdminSummary();
+  }
+
+  // ─────────────────────────────────────────
+  // GET /dashboard/admin/attention — Admin dashboard needs attention
+  // ─────────────────────────────────────────
+  @RequirePermission(PERMISSION.DASHBOARD_ADMIN)
+  @Get('admin/attention')
+  @ApiOperation({ summary: 'Get admin dashboard items needing attention' })
+  @ApiOkResponse({
+    description: 'Admin dashboard items requiring follow-up.',
+    type: AdminAttentionResponseDto,
+  })
+  getAdminAttention(): Promise<AdminAttentionResponseDto> {
+    return this.dashboard.getAdminAttention();
   }
 }
