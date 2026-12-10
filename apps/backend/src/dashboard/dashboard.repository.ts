@@ -99,7 +99,7 @@ export class DashboardRepository {
          AND lesson.audience = 'STUDENT'::lesson_audience
         GROUP BY td.delivery_id
       ),
-      released_lesson_counts AS MATERIALIZED (
+      released_lesson_counts AS (
         SELECT td.delivery_id, COUNT(lesson.id) AS released_lessons
         FROM teacher_deliveries td
         LEFT JOIN delivery_lesson_releases release
@@ -336,12 +336,13 @@ export class DashboardRepository {
          AND lesson.status = 'ACTIVE'::content_status
          AND lesson.audience = 'STUDENT'::lesson_audience
       ),
+      -- Local EXPLAIN showed avoiding a per-enrollment recount of released lessons.
       released_lesson_counts AS MATERIALIZED (
         SELECT delivery_id, COUNT(*) AS released_count
         FROM released_lessons
         GROUP BY delivery_id
       ),
-      completion_counts AS MATERIALIZED (
+      completion_counts AS (
         SELECT
           e.enrollment_id,
           e.delivery_id,
@@ -356,7 +357,7 @@ export class DashboardRepository {
          AND completion.lesson_id = released.lesson_id
         GROUP BY e.enrollment_id, e.delivery_id, e.student_id, e.enrolled_at
       ),
-      last_completions AS MATERIALIZED (
+      last_completions AS (
         SELECT e.enrollment_id, MAX(completion.completed_at) AS last_completion_at
         FROM active_enrollments e
         LEFT JOIN lesson_completions completion
@@ -364,7 +365,7 @@ export class DashboardRepository {
          AND completion.student_id = e.student_id
         GROUP BY e.enrollment_id
       ),
-      overdue_counts AS MATERIALIZED (
+      overdue_counts AS (
         SELECT e.enrollment_id, COUNT(assignment.id) AS overdue_count
         FROM active_enrollments e
         JOIN assignments assignment
@@ -381,6 +382,7 @@ export class DashboardRepository {
         )
         GROUP BY e.enrollment_id
       ),
+      -- Local EXPLAIN showed this avoids repeated nested-loop scans of the aggregates.
       enrollment_metrics AS MATERIALIZED (
         SELECT
           completion.enrollment_id,
@@ -391,9 +393,9 @@ export class DashboardRepository {
           last_completion.last_completion_at,
           COALESCE(overdue_count.overdue_count, 0) AS overdue_count
         FROM completion_counts completion
-        FULL OUTER JOIN last_completions last_completion
+        LEFT JOIN last_completions last_completion
           ON last_completion.enrollment_id = completion.enrollment_id
-        FULL OUTER JOIN overdue_counts overdue_count
+        LEFT JOIN overdue_counts overdue_count
           ON overdue_count.enrollment_id = completion.enrollment_id
       ),
       enrollment_activity AS (

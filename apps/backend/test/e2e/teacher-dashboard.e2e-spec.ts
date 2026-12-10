@@ -55,6 +55,63 @@ const resubmissionBlueprint = {
   allowResubmission: true,
 };
 
+type StudentSchoolFixture = Pick<TwoSchoolFixture['schoolA'], 'school' | 'section'>;
+
+type StudentCreationContext = {
+  prisma: PrismaService;
+  school: StudentSchoolFixture;
+  passwordHash: string;
+  createdStudentIds: string[];
+};
+
+async function createStudent(context: StudentCreationContext, name: string): Promise<string> {
+  const student = await context.prisma.$transaction((tx) =>
+    createTestStudent(
+      tx,
+      context.school.school.id,
+      context.school.section.id,
+      context.passwordHash,
+      name,
+    ),
+  );
+  context.createdStudentIds.push(student.id);
+  return student.id;
+}
+
+async function enroll(
+  prisma: PrismaService,
+  schoolId: string,
+  deliveryId: string,
+  studentId: string,
+  enrolledAt: Date,
+): Promise<void> {
+  await prisma.deliveryEnrollment.create({
+    data: { schoolId, deliveryId, studentId, enrolledAt },
+  });
+}
+
+async function addRelease(
+  prisma: PrismaService,
+  deliveryId: string,
+  lessonId: string,
+  schoolId: string,
+  courseId: string,
+): Promise<void> {
+  await prisma.deliveryLessonRelease.create({
+    data: { deliveryId, lessonId, schoolId, courseId },
+  });
+}
+
+async function withFrozenClock<T>(now: Date, action: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(now);
+  try {
+    return await action();
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 describe('Teacher dashboard deliveries (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
@@ -627,6 +684,12 @@ describe('Teacher dashboard deliveries (e2e)', () => {
     const fixedNow = new Date();
     const day = 24 * 60 * 60 * 1000;
     const passwordHash = await new PasswordService().hash(TENANCY_TEST_PASSWORD);
+    const studentContext = {
+      prisma,
+      school: fixture.schoolA,
+      passwordHash,
+      createdStudentIds,
+    };
     const lessonIds = await prisma.lesson.findMany({
       where: {
         courseId: primaryCourseId,
@@ -638,53 +701,18 @@ describe('Teacher dashboard deliveries (e2e)', () => {
     });
     const firstLessonId = lessonIds[0]!.id;
 
-    const createStudent = async (name: string, schoolId = fixture.schoolA.school.id) => {
-      const sectionId =
-        schoolId === fixture.schoolA.school.id
-          ? fixture.schoolA.section.id
-          : fixture.schoolB.section.id;
-      const student = await prisma.$transaction((tx) =>
-        createTestStudent(tx, schoolId, sectionId, passwordHash, name),
-      );
-      createdStudentIds.push(student.id);
-      return student.id;
-    };
-    const enroll = async (deliveryId: string, studentId: string, enrolledAt: Date) => {
-      await prisma.deliveryEnrollment.create({
-        data: {
-          schoolId:
-            deliveryId === deliveries.foreign
-              ? fixture.schoolB.school.id
-              : fixture.schoolA.school.id,
-          deliveryId,
-          studentId,
-          enrolledAt,
-        },
-      });
-    };
-    const addRelease = async (deliveryId: string, lessonId: string, schoolId: string) => {
-      await prisma.deliveryLessonRelease.create({
-        data: {
-          deliveryId,
-          lessonId,
-          schoolId,
-          courseId: primaryCourseId,
-        },
-      });
-    };
-
-    const inactiveCompletionRecent = await createStudent('Recent completion');
-    const inactiveCompletionOld = await createStudent('Old completion');
-    const inactiveEnrollmentRecent = await createStudent('Recent enrollment');
-    const inactiveEnrollmentOld = await createStudent('Old enrollment');
-    const fullyComplete = await createStudent('Fully complete');
-    const zeroRelease = await createStudent('Zero released lessons');
-    const bothReasons = await createStudent('Both reasons');
-    const oneOverdue = await createStudent('One overdue');
-    const submittedOnTime = await createStudent('Submitted on time');
-    const submittedLate = await createStudent('Submitted late');
-    const enrolledAfterDue = await createStudent('Enrolled after due date');
-    const otherTeacherStudent = await createStudent('Other teacher student');
+    const inactiveCompletionRecent = await createStudent(studentContext, 'Recent completion');
+    const inactiveCompletionOld = await createStudent(studentContext, 'Old completion');
+    const inactiveEnrollmentRecent = await createStudent(studentContext, 'Recent enrollment');
+    const inactiveEnrollmentOld = await createStudent(studentContext, 'Old enrollment');
+    const fullyComplete = await createStudent(studentContext, 'Fully complete');
+    const zeroRelease = await createStudent(studentContext, 'Zero released lessons');
+    const bothReasons = await createStudent(studentContext, 'Both reasons');
+    const oneOverdue = await createStudent(studentContext, 'One overdue');
+    const submittedOnTime = await createStudent(studentContext, 'Submitted on time');
+    const submittedLate = await createStudent(studentContext, 'Submitted late');
+    const enrolledAfterDue = await createStudent(studentContext, 'Enrolled after due date');
+    const otherTeacherStudent = await createStudent(studentContext, 'Other teacher student');
     const foreignStudent = fixture.schoolB.student.id;
 
     const overdueDelivery = await createDelivery(
@@ -709,17 +737,33 @@ describe('Teacher dashboard deliveries (e2e)', () => {
         teacherId: fixture.schoolA.teacher.id,
       })),
     });
-    await addRelease(overdueDelivery, firstLessonId, fixture.schoolA.school.id);
-    await addRelease(inactiveDelivery, firstLessonId, fixture.schoolA.school.id);
+    await addRelease(
+      prisma,
+      overdueDelivery,
+      firstLessonId,
+      fixture.schoolA.school.id,
+      primaryCourseId,
+    );
+    await addRelease(
+      prisma,
+      inactiveDelivery,
+      firstLessonId,
+      fixture.schoolA.school.id,
+      primaryCourseId,
+    );
 
     const recentActivity = new Date(fixedNow.getTime() - 13 * day - 23 * 60 * 60 * 1000);
     const oldActivity = new Date(fixedNow.getTime() - 14 * day - 60 * 60 * 1000);
     await enroll(
+      prisma,
+      fixture.schoolA.school.id,
       deliveries.allReleased,
       inactiveCompletionRecent,
       new Date(fixedNow.getTime() - 30 * day),
     );
     await enroll(
+      prisma,
+      fixture.schoolA.school.id,
       deliveries.allReleased,
       inactiveCompletionOld,
       new Date(fixedNow.getTime() - 30 * day),
@@ -745,9 +789,27 @@ describe('Teacher dashboard deliveries (e2e)', () => {
       ],
     });
 
-    await enroll(deliveries.runningOut, inactiveEnrollmentRecent, recentActivity);
-    await enroll(deliveries.runningOut, inactiveEnrollmentOld, oldActivity);
-    await enroll(deliveries.allReleased, fullyComplete, new Date(fixedNow.getTime() - 20 * day));
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      deliveries.runningOut,
+      inactiveEnrollmentRecent,
+      recentActivity,
+    );
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      deliveries.runningOut,
+      inactiveEnrollmentOld,
+      oldActivity,
+    );
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      deliveries.allReleased,
+      fullyComplete,
+      new Date(fixedNow.getTime() - 20 * day),
+    );
     await prisma.lessonCompletion.createMany({
       data: lessonIds.map((lesson) => ({
         schoolId: fixture.schoolA.school.id,
@@ -758,19 +820,64 @@ describe('Teacher dashboard deliveries (e2e)', () => {
         completedAt: new Date(fixedNow.getTime() - 19 * day),
       })),
     });
-    await enroll(zeroReleaseDelivery, zeroRelease, new Date(fixedNow.getTime() - 30 * day));
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      zeroReleaseDelivery,
+      zeroRelease,
+      new Date(fixedNow.getTime() - 30 * day),
+    );
 
-    await enroll(overdueDelivery, bothReasons, new Date(fixedNow.getTime() - 30 * day));
-    await enroll(inactiveDelivery, bothReasons, new Date(fixedNow.getTime() - 30 * day));
-    await enroll(overdueDelivery, oneOverdue, new Date(fixedNow.getTime() - 30 * day));
-    await enroll(overdueDelivery, submittedOnTime, new Date(fixedNow.getTime() - 30 * day));
-    await enroll(overdueDelivery, submittedLate, new Date(fixedNow.getTime() - 30 * day));
-    await enroll(overdueDelivery, enrolledAfterDue, new Date(fixedNow.getTime() - day));
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      overdueDelivery,
+      bothReasons,
+      new Date(fixedNow.getTime() - 30 * day),
+    );
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      inactiveDelivery,
+      bothReasons,
+      new Date(fixedNow.getTime() - 30 * day),
+    );
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      overdueDelivery,
+      oneOverdue,
+      new Date(fixedNow.getTime() - 30 * day),
+    );
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      overdueDelivery,
+      submittedOnTime,
+      new Date(fixedNow.getTime() - 30 * day),
+    );
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      overdueDelivery,
+      submittedLate,
+      new Date(fixedNow.getTime() - 30 * day),
+    );
+    const enrolledAfterDueAt = new Date(fixedNow.getTime() - day);
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      overdueDelivery,
+      enrolledAfterDue,
+      enrolledAfterDueAt,
+    );
 
     const dueOneDayAgo = new Date(fixedNow.getTime() - day);
     const dueTwoDaysAgo = new Date(fixedNow.getTime() - 2 * day);
     const beforeEnrollmentDue = new Date(fixedNow.getTime() - 31 * day);
     const futureDue = new Date(fixedNow.getTime() + day);
+    const dueJustBeforeEnrollment = new Date(enrolledAfterDueAt.getTime() - 1);
+    const dueExactlyAtEnrollment = enrolledAfterDueAt;
     const overdueAssignments = await Promise.all([
       createPublishedAssignment(
         overdueDelivery,
@@ -795,6 +902,18 @@ describe('Teacher dashboard deliveries (e2e)', () => {
         'Attention due in future',
         textBlueprint,
         futureDue.toISOString(),
+      ),
+      createPublishedAssignment(
+        overdueDelivery,
+        'Attention due just before enrollment',
+        textBlueprint,
+        dueJustBeforeEnrollment.toISOString(),
+      ),
+      createPublishedAssignment(
+        overdueDelivery,
+        'Attention due exactly at enrollment',
+        textBlueprint,
+        dueExactlyAtEnrollment.toISOString(),
       ),
     ]);
     const draftId = await createDraftAssignment(overdueDelivery, 'Ignored overdue draft');
@@ -840,6 +959,14 @@ describe('Teacher dashboard deliveries (e2e)', () => {
           gradedAt: fixedNow,
           gradedById: fixture.schoolA.teacher.id,
         })),
+        ...[bothReasons, oneOverdue, submittedOnTime, submittedLate].flatMap((studentId) =>
+          [overdueAssignments[4]!, overdueAssignments[5]!].map((assignmentId) => ({
+            schoolId: fixture.schoolA.school.id,
+            deliveryId: overdueDelivery,
+            assignmentId,
+            studentId,
+          })),
+        ),
       ],
     });
     await prisma.lessonCompletion.createMany({
@@ -853,21 +980,72 @@ describe('Teacher dashboard deliveries (e2e)', () => {
       })),
     });
 
-    await enroll(deliveries.peerOnly, otherTeacherStudent, oldActivity);
-    await addRelease(deliveries.peerOnly, firstLessonId, fixture.schoolA.school.id);
-    await addRelease(deliveries.foreign, firstLessonId, fixture.schoolB.school.id);
-    await enroll(deliveries.foreign, foreignStudent, oldActivity);
-    await addRelease(deliveries.removedStint, firstLessonId, fixture.schoolA.school.id);
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      deliveries.peerOnly,
+      otherTeacherStudent,
+      oldActivity,
+    );
+    await addRelease(
+      prisma,
+      deliveries.peerOnly,
+      firstLessonId,
+      fixture.schoolA.school.id,
+      primaryCourseId,
+    );
+    await addRelease(
+      prisma,
+      deliveries.foreign,
+      firstLessonId,
+      fixture.schoolB.school.id,
+      primaryCourseId,
+    );
+    await enroll(
+      prisma,
+      fixture.schoolB.school.id,
+      deliveries.foreign,
+      foreignStudent,
+      oldActivity,
+    );
+    await addRelease(
+      prisma,
+      deliveries.removedStint,
+      firstLessonId,
+      fixture.schoolA.school.id,
+      primaryCourseId,
+    );
 
     await prisma.delivery.update({
       where: { id: deliveries.inactiveDelivery },
       data: { status: DeliveryStatus.ACTIVE },
     });
-    await addRelease(deliveries.inactiveDelivery, firstLessonId, fixture.schoolA.school.id);
-    const ignoredByRemovedStint = await createStudent('Removed stint student');
-    await enroll(deliveries.removedStint, ignoredByRemovedStint, oldActivity);
-    const ignoredByInactiveDelivery = await createStudent('Inactive delivery student');
-    await enroll(deliveries.inactiveDelivery, ignoredByInactiveDelivery, oldActivity);
+    await addRelease(
+      prisma,
+      deliveries.inactiveDelivery,
+      firstLessonId,
+      fixture.schoolA.school.id,
+      primaryCourseId,
+    );
+    const ignoredByRemovedStint = await createStudent(studentContext, 'Removed stint student');
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      deliveries.removedStint,
+      ignoredByRemovedStint,
+      oldActivity,
+    );
+    const ignoredByInactiveDelivery = await createStudent(
+      studentContext,
+      'Inactive delivery student',
+    );
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      deliveries.inactiveDelivery,
+      ignoredByInactiveDelivery,
+      oldActivity,
+    );
     await prisma.delivery.update({
       where: { id: deliveries.inactiveDelivery },
       data: { status: DeliveryStatus.INACTIVE },
@@ -879,23 +1057,24 @@ describe('Teacher dashboard deliveries (e2e)', () => {
       },
       data: { enrolledAt: new Date(fixedNow.getTime() - 30 * day) },
     });
-    const exactBoundary = await createStudent('Exactly fourteen days');
-    await enroll(deliveries.runningOut, exactBoundary, new Date(fixedNow.getTime() - 14 * day));
+    const exactBoundary = await createStudent(studentContext, 'Exactly fourteen days');
+    await enroll(
+      prisma,
+      fixture.schoolA.school.id,
+      deliveries.runningOut,
+      exactBoundary,
+      new Date(fixedNow.getTime() - 14 * day),
+    );
 
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(fixedNow);
-    let response: request.Response;
-    try {
-      response = await request(app.getHttpServer())
+    const response = await withFrozenClock(fixedNow, () =>
+      request(app.getHttpServer())
         .get(url)
         .query({ teacherId: secondTeacher.id })
         .set('Cookie', teacherCookie)
-        .expect(200);
-    } finally {
-      vi.useRealTimers();
-    }
+        .expect(200),
+    );
 
-    const items = response!.body.items as Array<{
+    const items = response.body.items as Array<{
       studentId: string;
       deliveryId: string;
       reason: string;
@@ -948,9 +1127,7 @@ describe('Teacher dashboard deliveries (e2e)', () => {
       .filter((item) => item.reason === 'INACTIVE')
       .map((item) => item.lastActivityAt);
     expect(inactiveActivityTimes).toEqual(
-      [...inactiveActivityTimes].sort((left, right) =>
-        (left ?? '').localeCompare(right ?? ''),
-      ),
+      [...inactiveActivityTimes].sort((left, right) => (left ?? '').localeCompare(right ?? '')),
     );
 
     const peerResponse = await request(app.getHttpServer())
@@ -1004,20 +1181,15 @@ describe('Teacher dashboard deliveries (e2e)', () => {
       }),
     );
 
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(fixedNow);
-    let response: request.Response;
-    try {
-      response = await request(app.getHttpServer())
+    const response = await withFrozenClock(fixedNow, () =>
+      request(app.getHttpServer())
         .get('/api/v1/dashboard/teacher/students-attention')
         .set('Cookie', teacherCookie)
-        .expect(200);
-    } finally {
-      vi.useRealTimers();
-    }
-    expect(response!.body.total).toBe(11);
-    expect(response!.body.items).toHaveLength(10);
-    expect(response!.body.items.map((item: { studentId: string }) => item.studentId)).toEqual(
+        .expect(200),
+    );
+    expect(response.body.total).toBe(11);
+    expect(response.body.items).toHaveLength(10);
+    expect(response.body.items.map((item: { studentId: string }) => item.studentId)).toEqual(
       students.slice(1).reverse(),
     );
   });
