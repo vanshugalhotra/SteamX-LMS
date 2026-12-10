@@ -18,6 +18,7 @@ This index helps developers find the guide for the task they are working on.
 | Work with assignments, grading, and submissions     | [Assignments](./assignments.md)                                                                                              |
 | Understand a recorded design choice                 | [Decisions](./architecture/decisions.md)                                                                                     |
 | Interpret an API error                              | [API errors](./api/api-errors.md)                                                                                            |
+| Understand admin dashboard KPIs                     | [Admin dashboard](./api/dashboard.md)                                                                                        |
 | Run tests or write API/workflow tests               | [Testing](./testing/testing.md), [API testing](./testing/api-testing.md), [workflow testing](./testing/workflows-testing.md) |
 | Load manual test data                               | [Testing seed data](./testing/testing-seed-data.md)                                                                          |
 | Deploy the current CDK stack                        | [Infrastructure](./operations/infrastructure.md)                                                                             |

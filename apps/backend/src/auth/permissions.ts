@@ -26,6 +26,7 @@ export const PERMISSION = {
   LESSON_COMPLETE: 'lesson.complete',
   SUBMISSION_SUBMIT: 'submission.submit',
   SUBMISSION_GRADE: 'submission.grade',
+  DASHBOARD_ADMIN: 'dashboard.admin',
 } as const;
 
 export type PermissionKey = (typeof PERMISSION)[keyof typeof PERMISSION];

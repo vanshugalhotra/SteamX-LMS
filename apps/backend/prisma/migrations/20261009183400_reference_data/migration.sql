@@ -26,6 +26,7 @@ VALUES
   -- Deliveries
   ('delivery.manage',        'Create deliveries and change delivery status'),
   ('delivery.read',          'View deliveries'),
+  ('dashboard.admin',        'View the admin dashboard summary'),
   ('enrollment.manage',      'Enroll students and manage delivery enrollments'),
   ('learning.read',          'Read assigned learning deliveries and lessons'),
   ('lesson.complete',        'Complete released student lessons'),
@@ -64,6 +65,7 @@ WHERE roles.key = 'admin'
     'curriculum.write',
     'delivery.manage',
     'delivery.read',
+    'dashboard.admin',
     'enrollment.manage',
     'release.manage',
     'school.manage',
