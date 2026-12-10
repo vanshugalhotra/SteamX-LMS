@@ -11,6 +11,7 @@ import {
   RECENTLY_EXPIRED_WINDOW_DAYS,
   SETUP_GRACE_DAYS,
   SUBSCRIPTION_NOTICE_DAYS,
+  STUDENTS_ATTENTION_LIMIT,
 } from './dashboard.constants.js';
 import { releasedStudentLessonFilter } from '../learning/learning-visibility.js';
 import type {
@@ -24,6 +25,7 @@ import type {
   TeacherAssignmentRow,
   TeacherDeliveryRow,
   TeacherDraftRow,
+  TeacherStudentAttentionRow,
   TeacherToGradeRow,
 } from './dashboard.types.js';
 
@@ -301,6 +303,158 @@ export class DashboardRepository {
       WHERE assignment.status = 'DRAFT'::assignment_status
       ORDER BY assignment.created_at DESC, assignment.id ASC
       LIMIT ${DRAFTS_LIMIT}
+    `);
+  }
+
+  getTeacherStudentsAttention(
+    teacherId: string,
+    schoolId: string,
+    now: Date,
+    inactivityCutoff: Date,
+  ): Promise<TeacherStudentAttentionRow[]> {
+    return this.prisma.$queryRaw<TeacherStudentAttentionRow[]>(Prisma.sql`
+      WITH ${teacherDeliveriesCte(teacherId, schoolId)},
+      active_enrollments AS (
+        SELECT e.id AS enrollment_id, e.delivery_id, e.student_id, e.enrolled_at
+        FROM delivery_enrollments e
+        JOIN teacher_deliveries td ON td.delivery_id = e.delivery_id
+        JOIN users student
+          ON student.id = e.student_id
+         AND student.status = 'ACTIVE'
+         AND student.user_type = 'STUDENT'::user_type
+        WHERE e.status = 'ACTIVE'
+      ),
+      released_lessons AS (
+        SELECT td.delivery_id, lesson.id AS lesson_id
+        FROM teacher_deliveries td
+        JOIN delivery_lesson_releases release
+          ON release.delivery_id = td.delivery_id
+         AND release.course_id = td.course_id
+        JOIN lessons lesson
+          ON lesson.id = release.lesson_id
+         AND lesson.course_id = release.course_id
+         AND lesson.status = 'ACTIVE'::content_status
+         AND lesson.audience = 'STUDENT'::lesson_audience
+      ),
+      -- Local EXPLAIN showed avoiding a per-enrollment recount of released lessons.
+      released_lesson_counts AS MATERIALIZED (
+        SELECT delivery_id, COUNT(*) AS released_count
+        FROM released_lessons
+        GROUP BY delivery_id
+      ),
+      completion_counts AS (
+        SELECT
+          e.enrollment_id,
+          e.delivery_id,
+          e.student_id,
+          e.enrolled_at,
+          COUNT(DISTINCT completion.lesson_id) AS completed_count
+        FROM active_enrollments e
+        LEFT JOIN released_lessons released ON released.delivery_id = e.delivery_id
+        LEFT JOIN lesson_completions completion
+          ON completion.delivery_id = e.delivery_id
+         AND completion.student_id = e.student_id
+         AND completion.lesson_id = released.lesson_id
+        GROUP BY e.enrollment_id, e.delivery_id, e.student_id, e.enrolled_at
+      ),
+      last_completions AS (
+        SELECT e.enrollment_id, MAX(completion.completed_at) AS last_completion_at
+        FROM active_enrollments e
+        LEFT JOIN lesson_completions completion
+          ON completion.delivery_id = e.delivery_id
+         AND completion.student_id = e.student_id
+        GROUP BY e.enrollment_id
+      ),
+      overdue_counts AS (
+        SELECT e.enrollment_id, COUNT(assignment.id) AS overdue_count
+        FROM active_enrollments e
+        JOIN assignments assignment
+          ON assignment.delivery_id = e.delivery_id
+         AND assignment.status = 'PUBLISHED'::assignment_status
+         AND assignment.due_at < ${now}::timestamptz
+         AND assignment.due_at > e.enrolled_at
+        WHERE NOT EXISTS (
+          SELECT 1
+          FROM submissions submission
+          WHERE submission.assignment_id = assignment.id
+            AND submission.student_id = e.student_id
+            AND submission.delivery_id = e.delivery_id
+        )
+        GROUP BY e.enrollment_id
+      ),
+      -- Local EXPLAIN showed this avoids repeated nested-loop scans of the aggregates.
+      enrollment_metrics AS MATERIALIZED (
+        SELECT
+          completion.enrollment_id,
+          completion.delivery_id,
+          completion.student_id,
+          completion.enrolled_at,
+          completion.completed_count,
+          last_completion.last_completion_at,
+          COALESCE(overdue_count.overdue_count, 0) AS overdue_count
+        FROM completion_counts completion
+        LEFT JOIN last_completions last_completion
+          ON last_completion.enrollment_id = completion.enrollment_id
+        LEFT JOIN overdue_counts overdue_count
+          ON overdue_count.enrollment_id = completion.enrollment_id
+      ),
+      enrollment_activity AS (
+        SELECT
+          metrics.enrollment_id,
+          metrics.student_id,
+          metrics.delivery_id,
+          GREATEST(metrics.enrolled_at, COALESCE(metrics.last_completion_at, metrics.enrolled_at))
+            AS last_activity_at,
+          COALESCE(released_count.released_count, 0) AS released_count,
+          metrics.completed_count,
+          metrics.overdue_count
+        FROM enrollment_metrics metrics
+        LEFT JOIN released_lesson_counts released_count
+          ON released_count.delivery_id = metrics.delivery_id
+      ),
+      candidates AS (
+        SELECT
+          activity.student_id,
+          student.name AS student_name,
+          td.delivery_id,
+          td.label AS delivery_label,
+          td.course_title,
+          CASE
+            WHEN activity.overdue_count >= 1 THEN 'OVERDUE_NOT_SUBMITTED'
+            ELSE 'INACTIVE'
+          END AS reason,
+          activity.last_activity_at,
+          activity.overdue_count
+        FROM enrollment_activity activity
+        JOIN users student ON student.id = activity.student_id
+        JOIN teacher_deliveries td ON td.delivery_id = activity.delivery_id
+        WHERE activity.overdue_count >= 1
+           OR (
+             activity.released_count > activity.completed_count
+             AND activity.last_activity_at < ${inactivityCutoff}::timestamptz
+           )
+      )
+      SELECT
+        COUNT(*) OVER ()::bigint AS total,
+        candidate.student_id::text AS "studentId",
+        candidate.student_name AS "studentName",
+        candidate.delivery_id::text AS "deliveryId",
+        candidate.delivery_label AS "deliveryLabel",
+        candidate.course_title AS "courseTitle",
+        candidate.reason AS reason,
+        CASE WHEN candidate.reason = 'INACTIVE' THEN candidate.last_activity_at ELSE NULL END
+          AS "lastActivityAt",
+        CASE WHEN candidate.reason = 'OVERDUE_NOT_SUBMITTED' THEN candidate.overdue_count ELSE NULL END
+          AS "overdueCount"
+      FROM candidates candidate
+      ORDER BY
+        CASE WHEN candidate.reason = 'OVERDUE_NOT_SUBMITTED' THEN 0 ELSE 1 END,
+        candidate.overdue_count DESC,
+        candidate.last_activity_at ASC,
+        candidate.student_name ASC,
+        candidate.student_id ASC,
+        candidate.delivery_id ASC
+      LIMIT ${STUDENTS_ATTENTION_LIMIT}
     `);
   }
 

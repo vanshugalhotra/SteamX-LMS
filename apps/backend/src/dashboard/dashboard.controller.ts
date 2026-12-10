@@ -11,6 +11,7 @@ import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
 import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
 import { TeacherAssignmentsResponseDto } from './dto/teacher-assignments-response.dto.js';
 import { TeacherToGradeResponseDto } from './dto/teacher-to-grade-response.dto.js';
+import { TeacherStudentsAttentionResponseDto } from './dto/teacher-students-attention-response.dto.js';
 import { DashboardService } from './dashboard.service.js';
 
 @ApiTags('Dashboard')
@@ -92,6 +93,23 @@ export class DashboardController {
   getTeacherAssignments(@CurrentAuth() auth: AuthContext): Promise<TeacherAssignmentsResponseDto> {
     const scope = this.teacherScope(auth);
     return this.dashboard.getTeacherAssignments(scope.teacherId, scope.schoolId);
+  }
+
+  // ─────────────────────────────────────────
+  // GET /dashboard/teacher/students-attention — Students needing attention
+  // ─────────────────────────────────────────
+  @RequirePermission(PERMISSION.DASHBOARD_TEACHER)
+  @Get('teacher/students-attention')
+  @ApiOperation({ summary: "Get the authenticated teacher's students needing attention" })
+  @ApiOkResponse({
+    description: 'Inactive students and students with overdue assignments in active deliveries.',
+    type: TeacherStudentsAttentionResponseDto,
+  })
+  getTeacherStudentsAttention(
+    @CurrentAuth() auth: AuthContext,
+  ): Promise<TeacherStudentsAttentionResponseDto> {
+    const scope = this.teacherScope(auth);
+    return this.dashboard.getTeacherStudentsAttention(scope.teacherId, scope.schoolId);
   }
 
   private teacherScope(auth: AuthContext): { teacherId: string; schoolId: string } {

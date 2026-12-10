@@ -75,3 +75,15 @@ independently counted lists in those same deliveries:
 Enrollment and submission counts exclude inactive students and ended enrollments. Due-soon and
 overdue lists are capped at 10 each; drafts are capped at 5. All cutoffs use one service-computed
 request timestamp. These teacher read lists do not require a current subscription.
+
+## Teacher students needing attention
+
+`GET /api/v1/dashboard/teacher/students-attention` requires `dashboard.teacher` and returns at most
+10 rows for active enrollments of active students in the authenticated teacher's active deliveries
+and active school. Each student/delivery pair appears once. A row is `OVERDUE_NOT_SUBMITTED` when
+one or more published assignments have a due timestamp earlier than the request time, later than
+the enrollment timestamp, and no submission exists; any submission status counts as submitted.
+Otherwise, an `INACTIVE` row requires an incomplete ACTIVE STUDENT lesson released to that delivery
+and a last activity (enrollment or lesson completion) strictly older than 14 days. The full row
+count is returned as `total`; overdue rows are ordered by overdue count descending, followed by
+inactive rows ordered by oldest activity.

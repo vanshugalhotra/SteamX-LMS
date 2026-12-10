@@ -69,6 +69,18 @@ export type TeacherDraftRow = {
   createdAt: Date;
 };
 
+export type TeacherStudentAttentionRow = {
+  total: bigint;
+  studentId: string;
+  studentName: string;
+  deliveryId: string;
+  deliveryLabel: string;
+  courseTitle: string;
+  reason: 'INACTIVE' | 'OVERDUE_NOT_SUBMITTED';
+  lastActivityAt: Date | null;
+  overdueCount: bigint | null;
+};
+
 export type ExpiringSubscriptionRow = {
   schoolId: string;
   schoolName: string;
