@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema.js';
 import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
+import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
 import { DashboardRepository } from './dashboard.repository.js';
 
 @Injectable()
@@ -64,5 +65,31 @@ export class DashboardService {
         oldestQueuedAt: storageCleanup.oldestQueuedAt?.toISOString() ?? null,
       },
     };
+  }
+
+  async getTeacherDeliveries(
+    teacherId: string,
+    schoolId: string,
+  ): Promise<TeacherDeliveryResponseDto[]> {
+    const today = await this.dashboard.getBusinessToday();
+    const deliveries = await this.dashboard.findTeacherDeliveries(teacherId, schoolId, today);
+    return deliveries.map((delivery) =>
+      Object.assign(new TeacherDeliveryResponseDto(), {
+        deliveryId: delivery.deliveryId,
+        label: delivery.label,
+        academicYear: delivery.academicYear,
+        courseId: delivery.courseId,
+        courseTitle: delivery.courseTitle,
+        schoolId: delivery.schoolId,
+        schoolName: delivery.schoolName,
+        enrolledStudents: Number(delivery.enrolledStudents),
+        averageProgressPercent: delivery.averageProgressPercent,
+        ungradedSubmissions: Number(delivery.ungradedSubmissions),
+        releasedLessons: Number(delivery.releasedLessons),
+        totalLessons: Number(delivery.totalLessons),
+        releaseNudge: delivery.releaseNudge,
+        subscriptionEndsOn: delivery.subscriptionEndsOn,
+      }),
+    );
   }
 }

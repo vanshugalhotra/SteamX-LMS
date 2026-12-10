@@ -2,3 +2,5 @@ export const ATTENTION_LIST_LIMIT = 20;
 export const EXPIRING_WINDOW_DAYS = 30;
 export const RECENTLY_EXPIRED_WINDOW_DAYS = 60;
 export const SETUP_GRACE_DAYS = 7;
+export const SUBSCRIPTION_NOTICE_DAYS = 30;
+export const RELEASE_NUDGE_THRESHOLD = 0.8;

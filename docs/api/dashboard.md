@@ -38,3 +38,20 @@ up to 20 items per list, with `total` reflecting the full result count:
 School-scoped lists exclude inactive schools. Asset and storage cleanup lists are platform-wide.
 Subscription dates use `business_today()` in the database; asset processing timeout uses typed
 application configuration.
+
+## Teacher deliveries
+
+`GET /api/v1/dashboard/teacher/deliveries` requires `dashboard.teacher` and returns a plain,
+course-title/label-sorted array for the authenticated teacher's active deliveries in active schools.
+The response includes active enrollment, lesson progress, submitted work awaiting grading, student
+lesson release counts, a release nudge, and a subscription end date when it falls within the next
+30 inclusive business days. An active enrollment requires both an active enrollment record and an
+active student account.
+
+Progress uses the same released student-lesson definition as teacher progress: released lessons with
+STUDENT audience and ACTIVE or ARCHIVED status. Each enrolled student's completed/total ratio is
+averaged, treating a student with no released lessons as 0%, then rounded once to the nearest whole
+percent. Release counts and nudge calculations use ACTIVE STUDENT lessons only. A `RUNNING_OUT`
+nudge requires at least 80% of enrolled-student/released-lesson pairs to be complete and at least
+one ACTIVE STUDENT lesson still unreleased; a `NOTHING_RELEASED` nudge requires enrolled students
+and no released lessons.
