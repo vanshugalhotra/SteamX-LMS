@@ -618,6 +618,410 @@ describe('Teacher dashboard deliveries (e2e)', () => {
     });
   });
 
+  it('returns scoped inactive students and overdue students needing attention', async () => {
+    const url = '/api/v1/dashboard/teacher/students-attention';
+    await request(app.getHttpServer()).get(url).expect(401);
+    await request(app.getHttpServer()).get(url).set('Cookie', adminCookie).expect(403);
+    await request(app.getHttpServer()).get(url).set('Cookie', studentCookie).expect(403);
+
+    const fixedNow = new Date();
+    const day = 24 * 60 * 60 * 1000;
+    const passwordHash = await new PasswordService().hash(TENANCY_TEST_PASSWORD);
+    const lessonIds = await prisma.lesson.findMany({
+      where: {
+        courseId: primaryCourseId,
+        status: ContentStatus.ACTIVE,
+        audience: LessonAudience.STUDENT,
+      },
+      orderBy: { position: 'asc' },
+      select: { id: true },
+    });
+    const firstLessonId = lessonIds[0]!.id;
+
+    const createStudent = async (name: string, schoolId = fixture.schoolA.school.id) => {
+      const sectionId =
+        schoolId === fixture.schoolA.school.id
+          ? fixture.schoolA.section.id
+          : fixture.schoolB.section.id;
+      const student = await prisma.$transaction((tx) =>
+        createTestStudent(tx, schoolId, sectionId, passwordHash, name),
+      );
+      createdStudentIds.push(student.id);
+      return student.id;
+    };
+    const enroll = async (deliveryId: string, studentId: string, enrolledAt: Date) => {
+      await prisma.deliveryEnrollment.create({
+        data: {
+          schoolId:
+            deliveryId === deliveries.foreign
+              ? fixture.schoolB.school.id
+              : fixture.schoolA.school.id,
+          deliveryId,
+          studentId,
+          enrolledAt,
+        },
+      });
+    };
+    const addRelease = async (deliveryId: string, lessonId: string, schoolId: string) => {
+      await prisma.deliveryLessonRelease.create({
+        data: {
+          deliveryId,
+          lessonId,
+          schoolId,
+          courseId: primaryCourseId,
+        },
+      });
+    };
+
+    const inactiveCompletionRecent = await createStudent('Recent completion');
+    const inactiveCompletionOld = await createStudent('Old completion');
+    const inactiveEnrollmentRecent = await createStudent('Recent enrollment');
+    const inactiveEnrollmentOld = await createStudent('Old enrollment');
+    const fullyComplete = await createStudent('Fully complete');
+    const zeroRelease = await createStudent('Zero released lessons');
+    const bothReasons = await createStudent('Both reasons');
+    const oneOverdue = await createStudent('One overdue');
+    const submittedOnTime = await createStudent('Submitted on time');
+    const submittedLate = await createStudent('Submitted late');
+    const enrolledAfterDue = await createStudent('Enrolled after due date');
+    const otherTeacherStudent = await createStudent('Other teacher student');
+    const foreignStudent = fixture.schoolB.student.id;
+
+    const overdueDelivery = await createDelivery(
+      fixture.schoolA.school.id,
+      primaryCourseId,
+      'Attention overdue',
+    );
+    const inactiveDelivery = await createDelivery(
+      fixture.schoolA.school.id,
+      primaryCourseId,
+      'Attention inactive',
+    );
+    const zeroReleaseDelivery = await createDelivery(
+      fixture.schoolA.school.id,
+      primaryCourseId,
+      'Attention no releases',
+    );
+    await prisma.deliveryTeacher.createMany({
+      data: [overdueDelivery, inactiveDelivery, zeroReleaseDelivery].map((deliveryId) => ({
+        schoolId: fixture.schoolA.school.id,
+        deliveryId,
+        teacherId: fixture.schoolA.teacher.id,
+      })),
+    });
+    await addRelease(overdueDelivery, firstLessonId, fixture.schoolA.school.id);
+    await addRelease(inactiveDelivery, firstLessonId, fixture.schoolA.school.id);
+
+    const recentActivity = new Date(fixedNow.getTime() - 13 * day - 23 * 60 * 60 * 1000);
+    const oldActivity = new Date(fixedNow.getTime() - 14 * day - 60 * 60 * 1000);
+    await enroll(
+      deliveries.allReleased,
+      inactiveCompletionRecent,
+      new Date(fixedNow.getTime() - 30 * day),
+    );
+    await enroll(
+      deliveries.allReleased,
+      inactiveCompletionOld,
+      new Date(fixedNow.getTime() - 30 * day),
+    );
+    await prisma.lessonCompletion.createMany({
+      data: [
+        {
+          schoolId: fixture.schoolA.school.id,
+          deliveryId: deliveries.allReleased,
+          studentId: inactiveCompletionRecent,
+          lessonId: lessonIds[0]!.id,
+          courseId: primaryCourseId,
+          completedAt: recentActivity,
+        },
+        {
+          schoolId: fixture.schoolA.school.id,
+          deliveryId: deliveries.allReleased,
+          studentId: inactiveCompletionOld,
+          lessonId: lessonIds[0]!.id,
+          courseId: primaryCourseId,
+          completedAt: oldActivity,
+        },
+      ],
+    });
+
+    await enroll(deliveries.runningOut, inactiveEnrollmentRecent, recentActivity);
+    await enroll(deliveries.runningOut, inactiveEnrollmentOld, oldActivity);
+    await enroll(deliveries.allReleased, fullyComplete, new Date(fixedNow.getTime() - 20 * day));
+    await prisma.lessonCompletion.createMany({
+      data: lessonIds.map((lesson) => ({
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: deliveries.allReleased,
+        studentId: fullyComplete,
+        lessonId: lesson.id,
+        courseId: primaryCourseId,
+        completedAt: new Date(fixedNow.getTime() - 19 * day),
+      })),
+    });
+    await enroll(zeroReleaseDelivery, zeroRelease, new Date(fixedNow.getTime() - 30 * day));
+
+    await enroll(overdueDelivery, bothReasons, new Date(fixedNow.getTime() - 30 * day));
+    await enroll(inactiveDelivery, bothReasons, new Date(fixedNow.getTime() - 30 * day));
+    await enroll(overdueDelivery, oneOverdue, new Date(fixedNow.getTime() - 30 * day));
+    await enroll(overdueDelivery, submittedOnTime, new Date(fixedNow.getTime() - 30 * day));
+    await enroll(overdueDelivery, submittedLate, new Date(fixedNow.getTime() - 30 * day));
+    await enroll(overdueDelivery, enrolledAfterDue, new Date(fixedNow.getTime() - day));
+
+    const dueOneDayAgo = new Date(fixedNow.getTime() - day);
+    const dueTwoDaysAgo = new Date(fixedNow.getTime() - 2 * day);
+    const beforeEnrollmentDue = new Date(fixedNow.getTime() - 31 * day);
+    const futureDue = new Date(fixedNow.getTime() + day);
+    const overdueAssignments = await Promise.all([
+      createPublishedAssignment(
+        overdueDelivery,
+        'Attention due one day ago',
+        textBlueprint,
+        dueOneDayAgo.toISOString(),
+      ),
+      createPublishedAssignment(
+        overdueDelivery,
+        'Attention due two days ago',
+        textBlueprint,
+        dueTwoDaysAgo.toISOString(),
+      ),
+      createPublishedAssignment(
+        overdueDelivery,
+        'Attention due before enrollment',
+        textBlueprint,
+        beforeEnrollmentDue.toISOString(),
+      ),
+      createPublishedAssignment(
+        overdueDelivery,
+        'Attention due in future',
+        textBlueprint,
+        futureDue.toISOString(),
+      ),
+    ]);
+    const draftId = await createDraftAssignment(overdueDelivery, 'Ignored overdue draft');
+    await prisma.assignment.update({
+      where: { id: draftId },
+      data: { dueAt: dueOneDayAgo },
+    });
+    const unpublishedId = await createPublishedAssignment(
+      overdueDelivery,
+      'Ignored unpublished overdue assignment',
+      textBlueprint,
+      dueOneDayAgo.toISOString(),
+    );
+    await request(app.getHttpServer())
+      .post(`/api/v1/deliveries/${overdueDelivery}/assignments/${unpublishedId}/unpublish`)
+      .set('Origin', origin)
+      .set('Cookie', teacherCookie)
+      .expect(200);
+
+    await prisma.submission.createMany({
+      data: [
+        {
+          schoolId: fixture.schoolA.school.id,
+          deliveryId: overdueDelivery,
+          assignmentId: overdueAssignments[1]!,
+          studentId: oneOverdue,
+        },
+        ...[overdueAssignments[0]!, overdueAssignments[1]!].map((assignmentId, index) => ({
+          schoolId: fixture.schoolA.school.id,
+          deliveryId: overdueDelivery,
+          assignmentId,
+          studentId: submittedOnTime,
+          submittedAt: new Date((index === 0 ? dueOneDayAgo : dueTwoDaysAgo).getTime() - 60_000),
+        })),
+        ...[overdueAssignments[0]!, overdueAssignments[1]!].map((assignmentId, index) => ({
+          schoolId: fixture.schoolA.school.id,
+          deliveryId: overdueDelivery,
+          assignmentId,
+          studentId: submittedLate,
+          status: SubmissionStatus.GRADED,
+          submittedAt: new Date((index === 0 ? dueOneDayAgo : dueTwoDaysAgo).getTime() + 60_000),
+          gradePercent: new Prisma.Decimal(80),
+          gradedAt: fixedNow,
+          gradedById: fixture.schoolA.teacher.id,
+        })),
+      ],
+    });
+    await prisma.lessonCompletion.createMany({
+      data: [submittedOnTime, submittedLate].map((studentId) => ({
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: overdueDelivery,
+        studentId,
+        lessonId: firstLessonId,
+        courseId: primaryCourseId,
+        completedAt: new Date(fixedNow.getTime() - day),
+      })),
+    });
+
+    await enroll(deliveries.peerOnly, otherTeacherStudent, oldActivity);
+    await addRelease(deliveries.peerOnly, firstLessonId, fixture.schoolA.school.id);
+    await addRelease(deliveries.foreign, firstLessonId, fixture.schoolB.school.id);
+    await enroll(deliveries.foreign, foreignStudent, oldActivity);
+    await addRelease(deliveries.removedStint, firstLessonId, fixture.schoolA.school.id);
+
+    await prisma.delivery.update({
+      where: { id: deliveries.inactiveDelivery },
+      data: { status: DeliveryStatus.ACTIVE },
+    });
+    await addRelease(deliveries.inactiveDelivery, firstLessonId, fixture.schoolA.school.id);
+    const ignoredByRemovedStint = await createStudent('Removed stint student');
+    await enroll(deliveries.removedStint, ignoredByRemovedStint, oldActivity);
+    const ignoredByInactiveDelivery = await createStudent('Inactive delivery student');
+    await enroll(deliveries.inactiveDelivery, ignoredByInactiveDelivery, oldActivity);
+    await prisma.delivery.update({
+      where: { id: deliveries.inactiveDelivery },
+      data: { status: DeliveryStatus.INACTIVE },
+    });
+    await prisma.deliveryEnrollment.updateMany({
+      where: {
+        deliveryId: deliveries.runningOut,
+        studentId: { in: [inactiveStudent.id, endedStudent.id] },
+      },
+      data: { enrolledAt: new Date(fixedNow.getTime() - 30 * day) },
+    });
+    const exactBoundary = await createStudent('Exactly fourteen days');
+    await enroll(deliveries.runningOut, exactBoundary, new Date(fixedNow.getTime() - 14 * day));
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(fixedNow);
+    let response: request.Response;
+    try {
+      response = await request(app.getHttpServer())
+        .get(url)
+        .query({ teacherId: secondTeacher.id })
+        .set('Cookie', teacherCookie)
+        .expect(200);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const items = response!.body.items as Array<{
+      studentId: string;
+      deliveryId: string;
+      reason: string;
+      lastActivityAt: string | null;
+      overdueCount: number | null;
+    }>;
+    const findItem = (studentId: string, deliveryId: string) =>
+      items.find((item) => item.studentId === studentId && item.deliveryId === deliveryId);
+    expect(findItem(inactiveCompletionRecent, deliveries.allReleased)).toBeUndefined();
+    expect(findItem(inactiveCompletionOld, deliveries.allReleased)).toMatchObject({
+      reason: 'INACTIVE',
+      lastActivityAt: oldActivity.toISOString(),
+      overdueCount: null,
+    });
+    expect(findItem(inactiveEnrollmentRecent, deliveries.runningOut)).toBeUndefined();
+    expect(findItem(inactiveEnrollmentOld, deliveries.runningOut)).toMatchObject({
+      reason: 'INACTIVE',
+      lastActivityAt: oldActivity.toISOString(),
+    });
+    expect(findItem(fullyComplete, deliveries.allReleased)).toBeUndefined();
+    expect(findItem(zeroRelease, zeroReleaseDelivery)).toBeUndefined();
+    expect(findItem(bothReasons, overdueDelivery)).toMatchObject({
+      reason: 'OVERDUE_NOT_SUBMITTED',
+      overdueCount: 2,
+      lastActivityAt: null,
+    });
+    expect(findItem(bothReasons, inactiveDelivery)).toMatchObject({
+      reason: 'INACTIVE',
+      overdueCount: null,
+      lastActivityAt: new Date(fixedNow.getTime() - 30 * day).toISOString(),
+    });
+    expect(findItem(oneOverdue, overdueDelivery)?.overdueCount).toBe(1);
+    expect(findItem(submittedOnTime, overdueDelivery)).toBeUndefined();
+    expect(findItem(submittedLate, overdueDelivery)).toBeUndefined();
+    expect(findItem(enrolledAfterDue, overdueDelivery)).toBeUndefined();
+    expect(findItem(exactBoundary, deliveries.runningOut)).toBeUndefined();
+    expect(findItem(otherTeacherStudent, deliveries.peerOnly)).toBeUndefined();
+    expect(findItem(foreignStudent, deliveries.foreign)).toBeUndefined();
+    expect(findItem(ignoredByRemovedStint, deliveries.removedStint)).toBeUndefined();
+    expect(findItem(ignoredByInactiveDelivery, deliveries.inactiveDelivery)).toBeUndefined();
+    expect(findItem(inactiveStudent.id, deliveries.runningOut)).toBeUndefined();
+    expect(findItem(endedStudent.id, deliveries.runningOut)).toBeUndefined();
+    expect(
+      items.filter((item) => item.studentId === bothReasons).map((item) => item.deliveryId),
+    ).toHaveLength(2);
+    expect(
+      items.filter((item) => item.reason === 'OVERDUE_NOT_SUBMITTED').map((item) => item.studentId),
+    ).toEqual([bothReasons, oneOverdue]);
+    const inactiveActivityTimes = items
+      .filter((item) => item.reason === 'INACTIVE')
+      .map((item) => item.lastActivityAt);
+    expect(inactiveActivityTimes).toEqual(
+      [...inactiveActivityTimes].sort((left, right) =>
+        (left ?? '').localeCompare(right ?? ''),
+      ),
+    );
+
+    const peerResponse = await request(app.getHttpServer())
+      .get(url)
+      .set('Cookie', secondTeacherCookie)
+      .expect(200);
+    expect(peerResponse.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          studentId: otherTeacherStudent,
+          deliveryId: deliveries.peerOnly,
+        }),
+      ]),
+    );
+    const foreignResponse = await request(app.getHttpServer())
+      .get(url)
+      .set('Cookie', foreignTeacherCookie)
+      .expect(200);
+    expect(foreignResponse.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ studentId: foreignStudent, deliveryId: deliveries.foreign }),
+      ]),
+    );
+  });
+
+  it('orders inactive students by oldest activity and returns ten items with the full total', async () => {
+    const fixedNow = new Date();
+    const day = 24 * 60 * 60 * 1000;
+    const passwordHash = await new PasswordService().hash(TENANCY_TEST_PASSWORD);
+    const students = await Promise.all(
+      Array.from({ length: 11 }, async (_, index) => {
+        const student = await prisma.$transaction((tx) =>
+          createTestStudent(
+            tx,
+            fixture.schoolA.school.id,
+            fixture.schoolA.section.id,
+            passwordHash,
+            `Attention cap ${String(index).padStart(2, '0')}`,
+          ),
+        );
+        createdStudentIds.push(student.id);
+        await prisma.deliveryEnrollment.create({
+          data: {
+            schoolId: fixture.schoolA.school.id,
+            deliveryId: deliveries.allReleased,
+            studentId: student.id,
+            enrolledAt: new Date(fixedNow.getTime() - (20 + index) * day),
+          },
+        });
+        return student.id;
+      }),
+    );
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(fixedNow);
+    let response: request.Response;
+    try {
+      response = await request(app.getHttpServer())
+        .get('/api/v1/dashboard/teacher/students-attention')
+        .set('Cookie', teacherCookie)
+        .expect(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(response!.body.total).toBe(11);
+    expect(response!.body.items).toHaveLength(10);
+    expect(response!.body.items.map((item: { studentId: string }) => item.studentId)).toEqual(
+      students.slice(1).reverse(),
+    );
+  });
+
   it('returns only active students submissions in active teacher deliveries, ordered and capped', async () => {
     const toGradeUrl = '/api/v1/dashboard/teacher/to-grade';
     const assignmentsUrl = '/api/v1/dashboard/teacher/assignments';

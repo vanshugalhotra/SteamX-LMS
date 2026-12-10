@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema.js';
 import { isLate } from '../learning/assignments/student-assignments/assignment-student-rules.js';
-import { DUE_SOON_DAYS, OVERDUE_LOOKBACK_DAYS } from './dashboard.constants.js';
+import { DUE_SOON_DAYS, INACTIVITY_DAYS, OVERDUE_LOOKBACK_DAYS } from './dashboard.constants.js';
 import { DashboardRepository } from './dashboard.repository.js';
 import type { TeacherAssignmentRow } from './dashboard.types.js';
+import type { TeacherStudentAttentionRow } from './dashboard.types.js';
 import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
 import {
@@ -15,6 +16,10 @@ import {
   TeacherDraftListDto,
 } from './dto/teacher-assignments-response.dto.js';
 import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
+import {
+  TeacherStudentAttentionItemDto,
+  TeacherStudentsAttentionResponseDto,
+} from './dto/teacher-students-attention-response.dto.js';
 import {
   TeacherToGradeItemDto,
   TeacherToGradeResponseDto,
@@ -162,6 +167,24 @@ export class DashboardService {
       }),
     });
   }
+
+  async getTeacherStudentsAttention(
+    teacherId: string,
+    schoolId: string,
+  ): Promise<TeacherStudentsAttentionResponseDto> {
+    const now = new Date();
+    const inactivityCutoff = addDays(now, -INACTIVITY_DAYS);
+    const rows = await this.dashboard.getTeacherStudentsAttention(
+      teacherId,
+      schoolId,
+      now,
+      inactivityCutoff,
+    );
+    return Object.assign(new TeacherStudentsAttentionResponseDto(), {
+      total: rows[0] ? Number(rows[0].total) : 0,
+      items: rows.map(toTeacherStudentAttentionItem),
+    });
+  }
 }
 
 function toTeacherAssignmentList(rows: TeacherAssignmentRow[]): TeacherAssignmentListDto {
@@ -179,6 +202,21 @@ function toTeacherAssignmentList(rows: TeacherAssignmentRow[]): TeacherAssignmen
         enrolledCount: Number(row.enrolledCount),
       }),
     ),
+  });
+}
+
+function toTeacherStudentAttentionItem(
+  row: TeacherStudentAttentionRow,
+): TeacherStudentAttentionItemDto {
+  return Object.assign(new TeacherStudentAttentionItemDto(), {
+    studentId: row.studentId,
+    studentName: row.studentName,
+    deliveryId: row.deliveryId,
+    deliveryLabel: row.deliveryLabel,
+    courseTitle: row.courseTitle,
+    reason: row.reason,
+    lastActivityAt: row.lastActivityAt?.toISOString() ?? null,
+    overdueCount: row.overdueCount === null ? null : Number(row.overdueCount),
   });
 }
 

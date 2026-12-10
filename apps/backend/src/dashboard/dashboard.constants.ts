@@ -9,3 +9,5 @@ export const DUE_SOON_DAYS = 7;
 export const OVERDUE_LOOKBACK_DAYS = 14;
 export const DRAFTS_LIMIT = 5;
 export const ASSIGNMENT_LIST_LIMIT = 10;
+export const INACTIVITY_DAYS = 14;
+export const STUDENTS_ATTENTION_LIMIT = 10;
