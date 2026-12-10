@@ -55,3 +55,23 @@ percent. Release counts and nudge calculations use ACTIVE STUDENT lessons only. 
 nudge requires at least 80% of enrolled-student/released-lesson pairs to be complete and at least
 one ACTIVE STUDENT lesson still unreleased; a `NOTHING_RELEASED` nudge requires enrolled students
 and no released lessons.
+
+## Teacher assignment overview
+
+`GET /api/v1/dashboard/teacher/to-grade` requires `dashboard.teacher` and returns submitted work
+from active enrollments of active students in the authenticated teacher's active deliveries. The
+submission's assignment status is not used as a filter. Multiple-choice submissions are excluded
+because they are automatically graded. Results are ordered oldest-first and capped at 10; `total`
+is the full count. Lateness uses the submission's saved due-date snapshot.
+
+`GET /api/v1/dashboard/teacher/assignments` requires `dashboard.teacher` and returns three
+independently counted lists in those same deliveries:
+
+- `dueSoon`: published assignments due after the request time and within the next 7 days.
+- `overdue`: published assignments due within the previous 14 days that still have unsubmitted
+  active-enrollment students.
+- `drafts`: assignments whose status is `DRAFT`; `UNPUBLISHED` assignments are omitted.
+
+Enrollment and submission counts exclude inactive students and ended enrollments. Due-soon and
+overdue lists are capped at 10 each; drafts are capped at 5. All cutoffs use one service-computed
+request timestamp. These teacher read lists do not require a current subscription.

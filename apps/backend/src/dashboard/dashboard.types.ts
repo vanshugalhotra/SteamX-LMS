@@ -33,6 +33,42 @@ export type TeacherDeliveryRow = {
   subscriptionEndsOn: string | null;
 };
 
+export type TeacherToGradeRow = {
+  total: bigint;
+  submissionId: string;
+  assignmentId: string;
+  assignmentTitle: string;
+  deliveryId: string;
+  deliveryLabel: string;
+  courseTitle: string;
+  studentId: string;
+  studentName: string;
+  submittedAt: Date;
+  dueAtAtSubmission: Date | null;
+};
+
+export type TeacherAssignmentRow = {
+  total: bigint;
+  assignmentId: string;
+  title: string;
+  deliveryId: string;
+  deliveryLabel: string;
+  courseTitle: string;
+  dueAt: Date;
+  submittedCount: bigint;
+  enrolledCount: bigint;
+};
+
+export type TeacherDraftRow = {
+  total: bigint;
+  assignmentId: string;
+  title: string;
+  deliveryId: string;
+  deliveryLabel: string;
+  courseTitle: string;
+  createdAt: Date;
+};
+
 export type ExpiringSubscriptionRow = {
   schoolId: string;
   schoolName: string;

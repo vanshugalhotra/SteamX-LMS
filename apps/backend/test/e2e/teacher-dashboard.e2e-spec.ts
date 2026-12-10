@@ -49,6 +49,11 @@ const choiceBlueprint = {
   rubric: null,
   allowResubmission: false,
 };
+const resubmissionBlueprint = {
+  items: [{ type: 'TEXT', prompt: 'Explain your answer.', config: { maxLength: 2000 } }],
+  rubric: null,
+  allowResubmission: true,
+};
 
 describe('Teacher dashboard deliveries (e2e)', () => {
   let app: INestApplication<App>;
@@ -67,6 +72,9 @@ describe('Teacher dashboard deliveries (e2e)', () => {
   let foreignTeacherCookie: string;
   let primaryCourseId: string;
   let moduleId: string;
+  let textAssignmentId: string;
+  let gradedAssignmentId: string;
+  let mcqAssignmentId: string;
   let deliveries: Record<
     | 'runningOut'
     | 'nothingReleased'
@@ -83,6 +91,8 @@ describe('Teacher dashboard deliveries (e2e)', () => {
   const courseIds: string[] = [];
   const deliveryIds: string[] = [];
   const assignmentIds: string[] = [];
+  const assignmentDeliveryIds = new Map<string, string>();
+  const assignmentCookies = new Map<string, string>();
   const createdTeacherIds: string[] = [];
   const createdStudentIds: string[] = [];
 
@@ -343,17 +353,17 @@ describe('Teacher dashboard deliveries (e2e)', () => {
       ],
     });
 
-    const textAssignmentId = await createPublishedAssignment(
+    textAssignmentId = await createPublishedAssignment(
       deliveries.runningOut,
       'Pending text assignment',
       textBlueprint,
     );
-    const gradedAssignmentId = await createPublishedAssignment(
+    gradedAssignmentId = await createPublishedAssignment(
       deliveries.runningOut,
       'Graded text assignment',
       textBlueprint,
     );
-    const mcqAssignmentId = await createPublishedAssignment(
+    mcqAssignmentId = await createPublishedAssignment(
       deliveries.runningOut,
       'Auto-graded choice assignment',
       choiceBlueprint,
@@ -430,18 +440,22 @@ describe('Teacher dashboard deliveries (e2e)', () => {
 
   afterEach(async () => {
     if (fixture) {
+      await prisma.delivery.updateMany({
+        where: { id: { in: deliveryIds }, status: DeliveryStatus.INACTIVE },
+        data: { status: DeliveryStatus.ACTIVE },
+      });
       for (const assignmentId of assignmentIds) {
+        const deliveryId = assignmentDeliveryIds.get(assignmentId) ?? deliveries.runningOut;
+        const cookie = assignmentCookies.get(assignmentId) ?? teacherCookie;
         const assignment = await prisma.assignment.findUnique({
           where: { id: assignmentId },
           select: { status: true },
         });
         if (assignment?.status === 'PUBLISHED') {
           await request(app.getHttpServer())
-            .post(
-              `/api/v1/deliveries/${deliveries.runningOut}/assignments/${assignmentId}/unpublish`,
-            )
+            .post(`/api/v1/deliveries/${deliveryId}/assignments/${assignmentId}/unpublish`)
             .set('Origin', origin)
-            .set('Cookie', teacherCookie)
+            .set('Cookie', cookie)
             .expect(200);
         }
       }
@@ -496,6 +510,8 @@ describe('Teacher dashboard deliveries (e2e)', () => {
     courseIds.length = 0;
     deliveryIds.length = 0;
     assignmentIds.length = 0;
+    assignmentDeliveryIds.clear();
+    assignmentCookies.clear();
     createdTeacherIds.length = 0;
     createdStudentIds.length = 0;
   });
@@ -602,6 +618,394 @@ describe('Teacher dashboard deliveries (e2e)', () => {
     });
   });
 
+  it('returns only active students submissions in active teacher deliveries, ordered and capped', async () => {
+    const toGradeUrl = '/api/v1/dashboard/teacher/to-grade';
+    const assignmentsUrl = '/api/v1/dashboard/teacher/assignments';
+    for (const url of [toGradeUrl, assignmentsUrl]) {
+      await request(app.getHttpServer()).get(url).expect(401);
+      await request(app.getHttpServer()).get(url).set('Cookie', adminCookie).expect(403);
+      await request(app.getHttpServer()).get(url).set('Cookie', studentCookie).expect(403);
+    }
+
+    await prisma.deliveryTeacher.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: deliveries.runningOut,
+        teacherId: secondTeacher.id,
+      },
+    });
+
+    const fixedNow = new Date();
+    const resubmissionAssignmentId = await createPublishedAssignment(
+      deliveries.runningOut,
+      'Late resubmission',
+      resubmissionBlueprint,
+      new Date(fixedNow.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+    );
+    const resubmissionItem = await prisma.assignmentItem.findFirstOrThrow({
+      where: { assignmentId: resubmissionAssignmentId },
+      select: { id: true },
+    });
+    await prisma.assignment.update({
+      where: { id: resubmissionAssignmentId },
+      data: { dueAt: new Date(fixedNow.getTime() - 60 * 60 * 1000) },
+    });
+    const submissionUrl = `/api/v1/learning/deliveries/${deliveries.runningOut}/assignments/${resubmissionAssignmentId}/submission`;
+    await request(app.getHttpServer())
+      .put(submissionUrl)
+      .set('Origin', origin)
+      .set('Cookie', studentCookie)
+      .send({ answers: [{ itemId: resubmissionItem.id, answerText: 'First.' }] })
+      .expect(200);
+    const firstSubmission = await prisma.submission.findUniqueOrThrow({
+      where: {
+        assignmentId_studentId: {
+          assignmentId: resubmissionAssignmentId,
+          studentId: fixture.schoolA.student.id,
+        },
+      },
+      select: { submittedAt: true },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await request(app.getHttpServer())
+      .put(submissionUrl)
+      .set('Origin', origin)
+      .set('Cookie', studentCookie)
+      .send({ answers: [{ itemId: resubmissionItem.id, answerText: 'Second.' }] })
+      .expect(200);
+
+    const unpublishedAssignmentId = await createPublishedAssignment(
+      deliveries.runningOut,
+      'Unpublished submission',
+      textBlueprint,
+    );
+    await prisma.submission.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: deliveries.runningOut,
+        assignmentId: unpublishedAssignmentId,
+        studentId: fixture.schoolA.student.id,
+      },
+    });
+    await request(app.getHttpServer())
+      .post(
+        `/api/v1/deliveries/${deliveries.runningOut}/assignments/${unpublishedAssignmentId}/unpublish`,
+      )
+      .set('Origin', origin)
+      .set('Cookie', teacherCookie)
+      .expect(200);
+
+    const cappedAssignmentIds = await Promise.all(
+      Array.from({ length: 8 }, (_, index) =>
+        createPublishedAssignment(
+          deliveries.runningOut,
+          `Capped assignment ${index} ${randomUUID()}`,
+          textBlueprint,
+        ),
+      ),
+    );
+    await prisma.submission.createMany({
+      data: cappedAssignmentIds.map((assignmentId) => ({
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: deliveries.runningOut,
+        assignmentId,
+        studentId: fixture.schoolA.student.id,
+      })),
+    });
+
+    const peerOnlySubmissionId = await createScopedSubmission(
+      deliveries.peerOnly,
+      fixture.schoolA.school.id,
+      fixture.schoolA.student.id,
+      secondTeacherCookie,
+    );
+    await prisma.deliveryTeacher.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: deliveries.removedStint,
+        teacherId: secondTeacher.id,
+      },
+    });
+    const removedStintSubmissionId = await createScopedSubmission(
+      deliveries.removedStint,
+      fixture.schoolA.school.id,
+      fixture.schoolA.student.id,
+      secondTeacherCookie,
+    );
+
+    await prisma.delivery.update({
+      where: { id: deliveries.inactiveDelivery },
+      data: { status: DeliveryStatus.ACTIVE },
+    });
+    const inactiveDeliverySubmissionId = await createScopedSubmission(
+      deliveries.inactiveDelivery,
+      fixture.schoolA.school.id,
+      fixture.schoolA.student.id,
+      teacherCookie,
+    );
+    await prisma.delivery.update({
+      where: { id: deliveries.inactiveDelivery },
+      data: { status: DeliveryStatus.INACTIVE },
+    });
+
+    const foreignSubmissionId = await createScopedSubmission(
+      deliveries.foreign,
+      fixture.schoolB.school.id,
+      fixture.schoolB.student.id,
+      foreignTeacherCookie,
+    );
+
+    const response = await request(app.getHttpServer())
+      .get(toGradeUrl)
+      .query({ teacherId: secondTeacher.id })
+      .set('Cookie', teacherCookie)
+      .expect(200);
+    expect(response.body.total).toBe(11);
+    expect(response.body.items).toHaveLength(10);
+    expect(
+      response.body.items.map((item: { submissionId: string }) => item.submissionId),
+    ).not.toEqual(
+      expect.arrayContaining([
+        peerOnlySubmissionId,
+        removedStintSubmissionId,
+        inactiveDeliverySubmissionId,
+        foreignSubmissionId,
+      ]),
+    );
+    expect(response.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ assignmentId: unpublishedAssignmentId }),
+        expect.objectContaining({
+          assignmentId: resubmissionAssignmentId,
+          isLate: true,
+        }),
+        expect.objectContaining({
+          assignmentId: textAssignmentId,
+          isLate: false,
+        }),
+      ]),
+    );
+    expect(
+      response.body.items.map((item: { assignmentId: string }) => item.assignmentId),
+    ).not.toEqual(expect.arrayContaining([gradedAssignmentId, mcqAssignmentId]));
+
+    const latestResubmission = await prisma.submission.findUniqueOrThrow({
+      where: {
+        assignmentId_studentId: {
+          assignmentId: resubmissionAssignmentId,
+          studentId: fixture.schoolA.student.id,
+        },
+      },
+      select: { id: true, submittedAt: true },
+    });
+    expect(latestResubmission.submittedAt.getTime()).toBeGreaterThan(
+      firstSubmission.submittedAt.getTime(),
+    );
+    const latestResubmissionItem = response.body.items.find(
+      (item: { assignmentId: string }) => item.assignmentId === resubmissionAssignmentId,
+    ) as { submissionId: string; submittedAt: string };
+    expect(latestResubmissionItem).toMatchObject({
+      submissionId: latestResubmission.id,
+      submittedAt: latestResubmission.submittedAt.toISOString(),
+    });
+
+    const expectedSubmissionIds = await prisma.submission.findMany({
+      where: {
+        deliveryId: deliveries.runningOut,
+        studentId: fixture.schoolA.student.id,
+        status: SubmissionStatus.SUBMITTED,
+      },
+      orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+    expect(response.body.items.map((item: { submissionId: string }) => item.submissionId)).toEqual(
+      expectedSubmissionIds.slice(0, 10).map(({ id }) => id),
+    );
+
+    const coTeacherResponse = await request(app.getHttpServer())
+      .get(toGradeUrl)
+      .set('Cookie', secondTeacherCookie)
+      .expect(200);
+    expect(coTeacherResponse.body.total).toBe(13);
+
+    const foreignTeacherResponse = await request(app.getHttpServer())
+      .get(toGradeUrl)
+      .set('Cookie', foreignTeacherCookie)
+      .expect(200);
+    expect(foreignTeacherResponse.body.total).toBe(1);
+    expect(foreignTeacherResponse.body.items[0].submissionId).toBe(foreignSubmissionId);
+  });
+
+  it('returns assignment cutoff lists, grouped active-student counts, and capped drafts', async () => {
+    const fixedNow = new Date();
+    const day = 24 * 60 * 60 * 1000;
+    const dueSoonIncludedAt = new Date(fixedNow.getTime() + 6 * day + 23 * 60 * 60 * 1000);
+    const dueSoonExcludedAt = new Date(fixedNow.getTime() + 7 * day + 60 * 60 * 1000);
+    const overdueIncludedAt = new Date(fixedNow.getTime() - 13 * day - 23 * 60 * 60 * 1000);
+    const overdueExcludedAt = new Date(fixedNow.getTime() - 14 * day - 60 * 60 * 1000);
+
+    await prisma.assignment.update({
+      where: { id: textAssignmentId },
+      data: { dueAt: dueSoonIncludedAt },
+    });
+    const updatedDueSoonAssignment = await prisma.assignment.findUniqueOrThrow({
+      where: { id: textAssignmentId },
+      select: { dueAt: true, status: true },
+    });
+    expect(updatedDueSoonAssignment).toMatchObject({
+      dueAt: dueSoonIncludedAt,
+      status: 'PUBLISHED',
+    });
+    const dueSoonExcludedId = await createPublishedAssignment(
+      deliveries.runningOut,
+      'Due just outside the window',
+      textBlueprint,
+      dueSoonExcludedAt.toISOString(),
+    );
+    const gradedDueSoonId = await createPublishedAssignment(
+      deliveries.allReleased,
+      'Graded due-soon assignment',
+      textBlueprint,
+      new Date(fixedNow.getTime() + 6 * day + 22 * 60 * 60 * 1000).toISOString(),
+    );
+    const gradedDueSoonSubmission = await prisma.submission.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: deliveries.allReleased,
+        assignmentId: gradedDueSoonId,
+        studentId: fixture.schoolA.student.id,
+      },
+      select: { id: true },
+    });
+    await prisma.submission.update({
+      where: { id: gradedDueSoonSubmission.id },
+      data: {
+        status: SubmissionStatus.GRADED,
+        gradePercent: new Prisma.Decimal(75),
+        gradedAt: fixedNow,
+        gradedById: fixture.schoolA.teacher.id,
+      },
+    });
+    const overdueIncludedId = await createPublishedAssignment(
+      deliveries.runningOut,
+      'Overdue within the window',
+      textBlueprint,
+      overdueIncludedAt.toISOString(),
+    );
+    const recentOverdueId = await createPublishedAssignment(
+      deliveries.runningOut,
+      'Recently overdue',
+      textBlueprint,
+      new Date(fixedNow.getTime() - 2 * day).toISOString(),
+    );
+    const overdueExcludedId = await createPublishedAssignment(
+      deliveries.runningOut,
+      'Overdue outside the window',
+      textBlueprint,
+      overdueExcludedAt.toISOString(),
+    );
+    const fullySubmittedOverdueId = await createPublishedAssignment(
+      deliveries.runningOut,
+      'Overdue but complete',
+      textBlueprint,
+      overdueIncludedAt.toISOString(),
+    );
+    await prisma.submission.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: deliveries.runningOut,
+        assignmentId: fullySubmittedOverdueId,
+        studentId: fixture.schoolA.student.id,
+      },
+    });
+
+    await prisma.deliveryTeacher.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: deliveries.noStudents,
+        teacherId: fixture.schoolA.teacher.id,
+      },
+    });
+    const zeroEnrollmentOverdueId = await createPublishedAssignment(
+      deliveries.noStudents,
+      'Overdue without enrollments',
+      textBlueprint,
+      overdueIncludedAt.toISOString(),
+    );
+
+    const draftIds = await Promise.all(
+      Array.from({ length: 6 }, (_, index) =>
+        createDraftAssignment(deliveries.runningOut, `Dashboard draft ${index} ${randomUUID()}`),
+      ),
+    );
+    const draftCreatedAts = draftIds.map(
+      (_, index) => new Date(fixedNow.getTime() - index * 60 * 60 * 1000),
+    );
+    await Promise.all(
+      draftIds.map((id, index) =>
+        prisma.assignment.update({
+          where: { id },
+          data: { createdAt: draftCreatedAts[index] },
+        }),
+      ),
+    );
+    const unpublishedId = await createPublishedAssignment(
+      deliveries.runningOut,
+      'Assignment hidden from dashboard',
+      textBlueprint,
+    );
+    await request(app.getHttpServer())
+      .post(`/api/v1/deliveries/${deliveries.runningOut}/assignments/${unpublishedId}/unpublish`)
+      .set('Origin', origin)
+      .set('Cookie', teacherCookie)
+      .expect(200);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/teacher/assignments')
+      .set('Cookie', teacherCookie)
+      .expect(200);
+    expect(response.body.dueSoon.total).toBe(2);
+    expect(response.body.dueSoon.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          assignmentId: textAssignmentId,
+          submittedCount: 1,
+          enrolledCount: 1,
+          dueAt: dueSoonIncludedAt.toISOString(),
+        }),
+        expect.objectContaining({
+          assignmentId: gradedDueSoonId,
+          submittedCount: 1,
+          enrolledCount: 2,
+        }),
+      ]),
+    );
+    expect(
+      response.body.dueSoon.items.map((item: { assignmentId: string }) => item.assignmentId),
+    ).toEqual([gradedDueSoonId, textAssignmentId]);
+    expect(
+      response.body.dueSoon.items.map((item: { assignmentId: string }) => item.assignmentId),
+    ).not.toContain(dueSoonExcludedId);
+    expect(response.body.overdue.total).toBe(2);
+    expect(
+      response.body.overdue.items.map((item: { assignmentId: string }) => item.assignmentId),
+    ).toEqual([recentOverdueId, overdueIncludedId]);
+    expect(
+      response.body.overdue.items.map((item: { assignmentId: string }) => item.assignmentId),
+    ).not.toEqual(
+      expect.arrayContaining([overdueExcludedId, fullySubmittedOverdueId, zeroEnrollmentOverdueId]),
+    );
+    expect(response.body.drafts.total).toBe(6);
+    expect(response.body.drafts.items).toHaveLength(5);
+    expect(
+      response.body.drafts.items.map((item: { assignmentId: string }) => item.assignmentId),
+    ).toEqual(draftIds.slice(0, 5));
+    expect(response.body.drafts.items[0].createdAt).toBe(draftCreatedAts[0]!.toISOString());
+    expect(
+      response.body.drafts.items.map((item: { assignmentId: string }) => item.assignmentId),
+    ).not.toContain(unpublishedId);
+  });
+
   async function createSubscription(
     schoolId: string,
     courseId: string,
@@ -658,21 +1062,61 @@ describe('Teacher dashboard deliveries (e2e)', () => {
   async function createPublishedAssignment(
     deliveryId: string,
     title: string,
-    blueprint: typeof textBlueprint | typeof choiceBlueprint,
+    blueprint: typeof textBlueprint | typeof choiceBlueprint | typeof resubmissionBlueprint,
+    dueAt = '2099-12-31T23:59:59.000Z',
+    cookie = teacherCookie,
   ): Promise<string> {
     const created = await request(app.getHttpServer())
       .post(`/api/v1/deliveries/${deliveryId}/assignments`)
       .set('Origin', origin)
-      .set('Cookie', teacherCookie)
-      .send({ title, dueAt: '2099-12-31T23:59:59.000Z', blueprint })
+      .set('Cookie', cookie)
+      .send({ title, dueAt, blueprint })
       .expect(201);
     assignmentIds.push(created.body.id);
+    assignmentDeliveryIds.set(created.body.id as string, deliveryId);
+    assignmentCookies.set(created.body.id as string, cookie);
     await request(app.getHttpServer())
       .post(`/api/v1/deliveries/${deliveryId}/assignments/${created.body.id}/publish`)
       .set('Origin', origin)
-      .set('Cookie', teacherCookie)
+      .set('Cookie', cookie)
       .expect(200);
     return created.body.id as string;
+  }
+
+  async function createDraftAssignment(deliveryId: string, title: string): Promise<string> {
+    const created = await request(app.getHttpServer())
+      .post(`/api/v1/deliveries/${deliveryId}/assignments`)
+      .set('Origin', origin)
+      .set('Cookie', teacherCookie)
+      .send({ title, blueprint: textBlueprint })
+      .expect(201);
+    assignmentIds.push(created.body.id);
+    assignmentDeliveryIds.set(created.body.id as string, deliveryId);
+    assignmentCookies.set(created.body.id as string, teacherCookie);
+    return created.body.id as string;
+  }
+
+  async function createScopedSubmission(
+    deliveryId: string,
+    schoolId: string,
+    studentId: string,
+    cookie: string,
+  ): Promise<string> {
+    await prisma.deliveryEnrollment.create({
+      data: { schoolId, deliveryId, studentId },
+    });
+    const assignmentId = await createPublishedAssignment(
+      deliveryId,
+      `Scoped submission ${randomUUID()}`,
+      textBlueprint,
+      undefined,
+      cookie,
+    );
+    const submission = await prisma.submission.create({
+      data: { schoolId, deliveryId, assignmentId, studentId },
+      select: { id: true },
+    });
+    return submission.id;
   }
 });
 
