@@ -59,10 +59,8 @@ export class DashboardController {
     isArray: true,
   })
   getTeacherDeliveries(@CurrentAuth() auth: AuthContext): Promise<TeacherDeliveryResponseDto[]> {
-    if (auth.schoolId === null) {
-      throw new ForbiddenException(API_ERROR.FORBIDDEN);
-    }
-    return this.dashboard.getTeacherDeliveries(auth.userId, auth.schoolId);
+    const scope = this.teacherScope(auth);
+    return this.dashboard.getTeacherDeliveries(scope.teacherId, scope.schoolId);
   }
 
   // ─────────────────────────────────────────
@@ -76,10 +74,8 @@ export class DashboardController {
     type: TeacherToGradeResponseDto,
   })
   getTeacherToGrade(@CurrentAuth() auth: AuthContext): Promise<TeacherToGradeResponseDto> {
-    if (auth.schoolId === null) {
-      throw new ForbiddenException(API_ERROR.FORBIDDEN);
-    }
-    return this.dashboard.getTeacherToGrade(auth.userId, auth.schoolId);
+    const scope = this.teacherScope(auth);
+    return this.dashboard.getTeacherToGrade(scope.teacherId, scope.schoolId);
   }
 
   // ─────────────────────────────────────────
@@ -94,9 +90,14 @@ export class DashboardController {
     type: TeacherAssignmentsResponseDto,
   })
   getTeacherAssignments(@CurrentAuth() auth: AuthContext): Promise<TeacherAssignmentsResponseDto> {
+    const scope = this.teacherScope(auth);
+    return this.dashboard.getTeacherAssignments(scope.teacherId, scope.schoolId);
+  }
+
+  private teacherScope(auth: AuthContext): { teacherId: string; schoolId: string } {
     if (auth.schoolId === null) {
       throw new ForbiddenException(API_ERROR.FORBIDDEN);
     }
-    return this.dashboard.getTeacherAssignments(auth.userId, auth.schoolId);
+    return { teacherId: auth.userId, schoolId: auth.schoolId };
   }
 }

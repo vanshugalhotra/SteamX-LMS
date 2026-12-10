@@ -762,16 +762,18 @@ describe('Teacher dashboard deliveries (e2e)', () => {
       .expect(200);
     expect(response.body.total).toBe(11);
     expect(response.body.items).toHaveLength(10);
-    expect(
-      response.body.items.map((item: { submissionId: string }) => item.submissionId),
-    ).not.toEqual(
-      expect.arrayContaining([
-        peerOnlySubmissionId,
-        removedStintSubmissionId,
-        inactiveDeliverySubmissionId,
-        foreignSubmissionId,
-      ]),
+    const excludedSubmissionIds = [
+      peerOnlySubmissionId,
+      removedStintSubmissionId,
+      inactiveDeliverySubmissionId,
+      foreignSubmissionId,
+    ];
+    const returnedSubmissionIds = response.body.items.map(
+      (item: { submissionId: string }) => item.submissionId,
     );
+    expect(
+      returnedSubmissionIds.filter((id: string) => excludedSubmissionIds.includes(id)),
+    ).toEqual([]);
     expect(response.body.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ assignmentId: unpublishedAssignmentId }),
@@ -785,9 +787,13 @@ describe('Teacher dashboard deliveries (e2e)', () => {
         }),
       ]),
     );
+    const excludedAssignmentIds = [gradedAssignmentId, mcqAssignmentId];
+    const returnedAssignmentIds = response.body.items.map(
+      (item: { assignmentId: string }) => item.assignmentId,
+    );
     expect(
-      response.body.items.map((item: { assignmentId: string }) => item.assignmentId),
-    ).not.toEqual(expect.arrayContaining([gradedAssignmentId, mcqAssignmentId]));
+      returnedAssignmentIds.filter((id: string) => excludedAssignmentIds.includes(id)),
+    ).toEqual([]);
 
     const latestResubmission = await prisma.submission.findUniqueOrThrow({
       where: {
@@ -990,11 +996,15 @@ describe('Teacher dashboard deliveries (e2e)', () => {
     expect(
       response.body.overdue.items.map((item: { assignmentId: string }) => item.assignmentId),
     ).toEqual([recentOverdueId, overdueIncludedId]);
-    expect(
-      response.body.overdue.items.map((item: { assignmentId: string }) => item.assignmentId),
-    ).not.toEqual(
-      expect.arrayContaining([overdueExcludedId, fullySubmittedOverdueId, zeroEnrollmentOverdueId]),
+    const excludedOverdueIds = [
+      overdueExcludedId,
+      fullySubmittedOverdueId,
+      zeroEnrollmentOverdueId,
+    ];
+    const returnedOverdueIds = response.body.overdue.items.map(
+      (item: { assignmentId: string }) => item.assignmentId,
     );
+    expect(returnedOverdueIds.filter((id: string) => excludedOverdueIds.includes(id))).toEqual([]);
     expect(response.body.drafts.total).toBe(6);
     expect(response.body.drafts.items).toHaveLength(5);
     expect(

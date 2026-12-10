@@ -18,6 +18,7 @@ import {
 import { DashboardRepository } from './dashboard.repository.js';
 import { DUE_SOON_DAYS, OVERDUE_LOOKBACK_DAYS } from './dashboard.constants.js';
 import { isLate } from '../learning/assignments/student-assignments/assignment-student-rules.js';
+import type { TeacherAssignmentRow } from './dashboard.types.js';
 
 @Injectable()
 export class DashboardService {
@@ -122,11 +123,7 @@ export class DashboardService {
           studentId: row.studentId,
           studentName: row.studentName,
           submittedAt: row.submittedAt.toISOString(),
-          isLate: isLate(
-            { submittedAt: row.submittedAt, dueAtAtSubmission: row.dueAtAtSubmission },
-            null,
-            now,
-          ),
+          isLate: isSubmittedWorkLate(row.submittedAt, row.dueAtAtSubmission, now),
         }),
       ),
     });
@@ -146,36 +143,8 @@ export class DashboardService {
     ]);
 
     return Object.assign(new TeacherAssignmentsResponseDto(), {
-      dueSoon: Object.assign(new TeacherAssignmentListDto(), {
-        total: dueSoonRows[0] ? Number(dueSoonRows[0].total) : 0,
-        items: dueSoonRows.map((row) =>
-          Object.assign(new TeacherAssignmentItemDto(), {
-            assignmentId: row.assignmentId,
-            title: row.title,
-            deliveryId: row.deliveryId,
-            deliveryLabel: row.deliveryLabel,
-            courseTitle: row.courseTitle,
-            dueAt: row.dueAt.toISOString(),
-            submittedCount: Number(row.submittedCount),
-            enrolledCount: Number(row.enrolledCount),
-          }),
-        ),
-      }),
-      overdue: Object.assign(new TeacherAssignmentListDto(), {
-        total: overdueRows[0] ? Number(overdueRows[0].total) : 0,
-        items: overdueRows.map((row) =>
-          Object.assign(new TeacherAssignmentItemDto(), {
-            assignmentId: row.assignmentId,
-            title: row.title,
-            deliveryId: row.deliveryId,
-            deliveryLabel: row.deliveryLabel,
-            courseTitle: row.courseTitle,
-            dueAt: row.dueAt.toISOString(),
-            submittedCount: Number(row.submittedCount),
-            enrolledCount: Number(row.enrolledCount),
-          }),
-        ),
-      }),
+      dueSoon: toTeacherAssignmentList(dueSoonRows),
+      overdue: toTeacherAssignmentList(overdueRows),
       drafts: Object.assign(new TeacherDraftListDto(), {
         total: draftRows[0] ? Number(draftRows[0].total) : 0,
         items: draftRows.map((row) =>
@@ -191,4 +160,30 @@ export class DashboardService {
       }),
     });
   }
+}
+
+function toTeacherAssignmentList(rows: TeacherAssignmentRow[]): TeacherAssignmentListDto {
+  return Object.assign(new TeacherAssignmentListDto(), {
+    total: rows[0] ? Number(rows[0].total) : 0,
+    items: rows.map((row) =>
+      Object.assign(new TeacherAssignmentItemDto(), {
+        assignmentId: row.assignmentId,
+        title: row.title,
+        deliveryId: row.deliveryId,
+        deliveryLabel: row.deliveryLabel,
+        courseTitle: row.courseTitle,
+        dueAt: row.dueAt.toISOString(),
+        submittedCount: Number(row.submittedCount),
+        enrolledCount: Number(row.enrolledCount),
+      }),
+    ),
+  });
+}
+
+function isSubmittedWorkLate(
+  submittedAt: Date,
+  dueAtAtSubmission: Date | null,
+  now: Date,
+): boolean {
+  return isLate({ submittedAt, dueAtAtSubmission }, null, now);
 }
