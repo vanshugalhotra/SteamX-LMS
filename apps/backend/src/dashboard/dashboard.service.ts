@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema.js';
+import { isLate } from '../learning/assignments/student-assignments/assignment-student-rules.js';
+import { DUE_SOON_DAYS, OVERDUE_LOOKBACK_DAYS } from './dashboard.constants.js';
+import { DashboardRepository } from './dashboard.repository.js';
+import type { TeacherAssignmentRow } from './dashboard.types.js';
 import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
-import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
 import {
   TeacherAssignmentItemDto,
   TeacherAssignmentListDto,
@@ -11,14 +14,13 @@ import {
   TeacherDraftItemDto,
   TeacherDraftListDto,
 } from './dto/teacher-assignments-response.dto.js';
+import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
 import {
   TeacherToGradeItemDto,
   TeacherToGradeResponseDto,
 } from './dto/teacher-to-grade-response.dto.js';
-import { DashboardRepository } from './dashboard.repository.js';
-import { DUE_SOON_DAYS, OVERDUE_LOOKBACK_DAYS } from './dashboard.constants.js';
-import { isLate } from '../learning/assignments/student-assignments/assignment-student-rules.js';
-import type { TeacherAssignmentRow } from './dashboard.types.js';
+
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class DashboardService {
@@ -134,8 +136,8 @@ export class DashboardService {
     schoolId: string,
   ): Promise<TeacherAssignmentsResponseDto> {
     const now = new Date();
-    const dueSoonEnd = new Date(now.getTime() + DUE_SOON_DAYS * 24 * 60 * 60 * 1000);
-    const overdueStart = new Date(now.getTime() - OVERDUE_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
+    const dueSoonEnd = addDays(now, DUE_SOON_DAYS);
+    const overdueStart = addDays(now, -OVERDUE_LOOKBACK_DAYS);
     const [dueSoonRows, overdueRows, draftRows] = await Promise.all([
       this.dashboard.getTeacherDueSoon(teacherId, schoolId, now, dueSoonEnd),
       this.dashboard.getTeacherOverdue(teacherId, schoolId, now, overdueStart),
@@ -186,4 +188,8 @@ function isSubmittedWorkLate(
   now: Date,
 ): boolean {
   return isLate({ submittedAt, dueAtAtSubmission }, null, now);
+}
+
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * MILLISECONDS_PER_DAY);
 }

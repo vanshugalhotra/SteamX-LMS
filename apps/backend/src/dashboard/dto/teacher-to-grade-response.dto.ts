@@ -36,6 +36,6 @@ export class TeacherToGradeResponseDto {
   @ApiProperty({ minimum: 0 })
   total!: number;
 
-  @ApiProperty({ type: TeacherToGradeItemDto, isArray: true })
+  @ApiProperty({ type: [TeacherToGradeItemDto] })
   items!: TeacherToGradeItemDto[];
 }
