@@ -1,6 +1,15 @@
 import { apiFetch } from '@/lib/api-client';
 import { ASSIGNMENT_TEMPLATE_ENDPOINTS } from './endpoints';
-import type { AssignmentTemplateListParams, AssignmentTemplateListResponse } from '../model/types';
+import type {
+  AssignmentTemplateListParams,
+  AssignmentTemplateListResponse,
+  AssignmentTemplateSummary,
+} from '../model/types';
+import type {
+  AssignmentTemplate,
+  CreateAssignmentTemplatePayload,
+  UpdateAssignmentTemplatePayload,
+} from '../model/types';
 
 export function buildAssignmentTemplateListSearchParams(params: AssignmentTemplateListParams) {
   const search = new URLSearchParams({
@@ -20,4 +29,25 @@ export function fetchAssignmentTemplates(params: AssignmentTemplateListParams) {
   return apiFetch<AssignmentTemplateListResponse>(
     `${ASSIGNMENT_TEMPLATE_ENDPOINTS.list}?${search.toString()}`,
   );
+}
+
+/** GET /assignment-templates/:id */
+export function fetchAssignmentTemplate(id: string) {
+  return apiFetch<AssignmentTemplate>(ASSIGNMENT_TEMPLATE_ENDPOINTS.byId(id));
+}
+
+/** POST /assignment-templates */
+export function createAssignmentTemplate(payload: CreateAssignmentTemplatePayload) {
+  return apiFetch<AssignmentTemplateSummary>(ASSIGNMENT_TEMPLATE_ENDPOINTS.list, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+/** PATCH /assignment-templates/:id */
+export function updateAssignmentTemplate(id: string, payload: UpdateAssignmentTemplatePayload) {
+  return apiFetch<AssignmentTemplateSummary>(ASSIGNMENT_TEMPLATE_ENDPOINTS.byId(id), {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
 }

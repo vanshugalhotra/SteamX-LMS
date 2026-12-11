@@ -75,6 +75,22 @@ export const router = createBrowserRouter([
             },
           },
           {
+            path: PATHS.admin.assignmentTemplateNew,
+            lazy: async () => {
+              const { AssignmentTemplateCreatePage } =
+                await import('@/features/admin/assignment-templates/pages/AssignmentTemplateCreatePage');
+              return { Component: AssignmentTemplateCreatePage };
+            },
+          },
+          {
+            path: PATHS.admin.assignmentTemplateEdit(':id'),
+            lazy: async () => {
+              const { AssignmentTemplateEditPage } =
+                await import('@/features/admin/assignment-templates/pages/AssignmentTemplateEditPage');
+              return { Component: AssignmentTemplateEditPage };
+            },
+          },
+          {
             path: PATHS.admin.deliveryNew,
             lazy: async () => {
               const { DeliveryCreatePage } =

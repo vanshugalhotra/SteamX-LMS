@@ -1,11 +1,27 @@
-import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
-import { fetchAssignmentTemplates } from './api/api';
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import {
+  createAssignmentTemplate,
+  fetchAssignmentTemplate,
+  fetchAssignmentTemplates,
+  updateAssignmentTemplate,
+} from './api/api';
 import type { AssignmentTemplateListParams } from './model/types';
+import type {
+  CreateAssignmentTemplatePayload,
+  UpdateAssignmentTemplatePayload,
+} from './model/types';
 
 export const assignmentTemplateKeys = {
   all: ['assignment-templates'] as const,
   list: (params: AssignmentTemplateListParams) =>
     [...assignmentTemplateKeys.all, 'list', params] as const,
+  detail: (id: string) => [...assignmentTemplateKeys.all, 'detail', id] as const,
 };
 
 export function assignmentTemplatesQueryOptions(params: AssignmentTemplateListParams) {
@@ -18,4 +34,34 @@ export function assignmentTemplatesQueryOptions(params: AssignmentTemplateListPa
 
 export function useAssignmentTemplates(params: AssignmentTemplateListParams) {
   return useQuery(assignmentTemplatesQueryOptions(params));
+}
+
+export function useAssignmentTemplate(id: string) {
+  return useQuery({
+    queryKey: assignmentTemplateKeys.detail(id),
+    queryFn: () => fetchAssignmentTemplate(id),
+    enabled: id !== '',
+  });
+}
+
+function useInvalidateAssignmentTemplates() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: assignmentTemplateKeys.all });
+}
+
+export function useCreateAssignmentTemplate() {
+  const invalidate = useInvalidateAssignmentTemplates();
+  return useMutation({
+    mutationFn: (payload: CreateAssignmentTemplatePayload) => createAssignmentTemplate(payload),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateAssignmentTemplate() {
+  const invalidate = useInvalidateAssignmentTemplates();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateAssignmentTemplatePayload }) =>
+      updateAssignmentTemplate(id, body),
+    onSuccess: invalidate,
+  });
 }
