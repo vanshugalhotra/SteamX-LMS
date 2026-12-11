@@ -48,23 +48,25 @@ lesson release counts, a release nudge, and a subscription end date when it fall
 30 inclusive business days. An active enrollment requires both an active enrollment record and an
 active student account.
 
-Progress uses the same released student-lesson definition as teacher progress: released lessons with
-STUDENT audience and ACTIVE or ARCHIVED status. Each enrolled student's completed/total ratio is
-averaged, treating a student with no released lessons as 0%, then rounded once to the nearest whole
-percent. Release counts and nudge calculations use ACTIVE STUDENT lessons only. A `RUNNING_OUT`
-nudge requires at least 80% of enrolled-student/released-lesson pairs to be complete and at least
-one ACTIVE STUDENT lesson still unreleased; a `NOTHING_RELEASED` nudge requires enrolled students
+Progress, release counts, and nudge calculations use the shared released-student lesson rule:
+released lessons with STUDENT audience and ACTIVE or ARCHIVED status, whose module and course are
+also ACTIVE or ARCHIVED. The rule is defined by `releasedStudentLessonFilter()` in
+`apps/backend/src/learning/learning-visibility.ts` and is shared by student and teacher dashboard
+queries. Each enrolled student's completed/total ratio is averaged, treating a student with no
+released lessons as 0%, then rounded once to the nearest whole percent. A `RUNNING_OUT` nudge
+requires at least 80% of enrolled-student/released-lesson pairs to be complete and at least one
+eligible student lesson still unreleased; a `NOTHING_RELEASED` nudge requires enrolled students
 and no released lessons.
 
 ## Student courses
 
 `GET /api/v1/dashboard/student/courses` requires `dashboard.student` and returns a plain,
 course-title/delivery-label/delivery-ID-sorted array for the authenticated student's active
-enrollments in active deliveries at active schools. Progress counts released ACTIVE or ARCHIVED
-STUDENT lessons whose module and course are also ACTIVE or ARCHIVED. Completions are restricted to
-that released set, so progress cannot exceed 100% when a release is removed. Subscription access
-uses the database business date; ended access returns zero progress and no next lesson. The next
-lesson is the earliest incomplete released lesson by module position and then lesson position.
+enrollments in active deliveries at active schools. It uses the shared released-student lesson rule
+described above. Completions are restricted to that released set, so progress cannot exceed 100%
+when a release is removed. An incomplete course never displays 100% due to rounding. Subscription
+access uses the database business date; ended access returns zero progress and no next lesson. The
+next lesson is the earliest incomplete released lesson by module position and then lesson position.
 
 ## Teacher assignment overview
 
@@ -93,7 +95,7 @@ request timestamp. These teacher read lists do not require a current subscriptio
 and active school. Each student/delivery pair appears once. A row is `OVERDUE_NOT_SUBMITTED` when
 one or more published assignments have a due timestamp earlier than the request time, later than
 the enrollment timestamp, and no submission exists; any submission status counts as submitted.
-Otherwise, an `INACTIVE` row requires an incomplete ACTIVE STUDENT lesson released to that delivery
-and a last activity (enrollment or lesson completion) strictly older than 14 days. The full row
-count is returned as `total`; overdue rows are ordered by overdue count descending, followed by
-inactive rows ordered by oldest activity.
+Otherwise, an `INACTIVE` row requires an incomplete released student-visible lesson under the
+shared lesson rule above and a last activity (enrollment or lesson completion) strictly older than
+14 days. The full row count is returned as `total`; overdue rows are ordered by overdue count
+descending, followed by inactive rows ordered by oldest activity.

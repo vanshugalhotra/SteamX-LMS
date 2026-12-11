@@ -104,6 +104,7 @@ describe('Student dashboard courses (e2e)', () => {
         await tx.lessonCompletion.deleteMany({ where: { deliveryId: { in: deliveryIds } } });
         await tx.deliveryEnrollment.deleteMany({ where: { deliveryId: { in: deliveryIds } } });
         await tx.deliveryLessonRelease.deleteMany({ where: { deliveryId: { in: deliveryIds } } });
+        await tx.deliveryTeacher.deleteMany({ where: { deliveryId: { in: deliveryIds } } });
         await tx.delivery.deleteMany({ where: { id: { in: deliveryIds } } });
         await tx.subscription.deleteMany({
           where: {
@@ -167,6 +168,13 @@ describe('Student dashboard courses (e2e)', () => {
       ),
     );
     await enroll(deliveries.inProgress, fixture.schoolA.school.id, peer.id);
+    await prisma.deliveryTeacher.createMany({
+      data: [deliveries.inProgress, deliveries.complete].map((deliveryId) => ({
+        schoolId: fixture.schoolA.school.id,
+        deliveryId,
+        teacherId: fixture.schoolA.teacher.id,
+      })),
+    });
 
     const moduleOne = await createModule(courseB, 'Module 1', 1);
     const moduleTwo = await createModule(courseB, 'Module 2', 2);
@@ -189,6 +197,7 @@ describe('Student dashboard courses (e2e)', () => {
       where: { id: lessonFour.id },
       data: { status: ContentStatus.ARCHIVED },
     });
+    // The database trigger forbids creating a release for a DRAFT lesson.
     await expect(
       release(deliveries.inProgress, draftLesson.id, fixture.schoolA.school.id, courseB),
     ).rejects.toThrow();
@@ -302,6 +311,24 @@ describe('Student dashboard courses (e2e)', () => {
         nextLesson: null,
       }),
     ]);
+    const teacherResponse = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/teacher/deliveries')
+      .set('Cookie', teacherCookie)
+      .expect(200);
+    expect(teacherResponse.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          deliveryId: deliveries.complete,
+          releasedLessons: 2,
+          totalLessons: 2,
+        }),
+        expect.objectContaining({
+          deliveryId: deliveries.inProgress,
+          releasedLessons: 4,
+          totalLessons: 5,
+        }),
+      ]),
+    );
 
     await request(app.getHttpServer())
       .put(
@@ -376,6 +403,19 @@ describe('Student dashboard courses (e2e)', () => {
         ({ deliveryId }) => deliveryId === deliveries.complete,
       ),
     ).toMatchObject({ completedLessons: 1, releasedLessons: 1 });
+    const archivedTeacherResponse = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/teacher/deliveries')
+      .set('Cookie', teacherCookie)
+      .expect(200);
+    expect(archivedTeacherResponse.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          deliveryId: deliveries.complete,
+          releasedLessons: 1,
+          totalLessons: 2,
+        }),
+      ]),
+    );
 
     const emptyResponse = await request(app.getHttpServer())
       .get(url)
@@ -409,6 +449,55 @@ describe('Student dashboard courses (e2e)', () => {
       today,
     );
     expect(inactiveSchoolRows).toEqual([]);
+  });
+
+  it('does not round an incomplete course to 100 percent', async () => {
+    const courseId = await createCourse(fixture.schoolA.school.id, 'Rounding boundary');
+    const deliveryId = await createDelivery(fixture.schoolA.school.id, courseId, 'Almost complete');
+    await enroll(deliveryId, fixture.schoolA.school.id, fixture.schoolA.student.id);
+    const moduleId = await createModule(courseId, 'Boundary module', 1);
+    const lessons = await prisma.lesson.createManyAndReturn({
+      data: Array.from({ length: 200 }, (_, index) => ({
+        courseId,
+        moduleId,
+        title: `Boundary lesson ${index + 1}`,
+        position: index + 1,
+        status: ContentStatus.ACTIVE,
+        audience: LessonAudience.STUDENT,
+      })),
+      select: { id: true, position: true },
+    });
+    await prisma.deliveryLessonRelease.createMany({
+      data: lessons.map(({ id }) => ({
+        deliveryId,
+        lessonId: id,
+        schoolId: fixture.schoolA.school.id,
+        courseId,
+      })),
+    });
+    await prisma.lessonCompletion.createMany({
+      data: lessons.slice(0, 199).map(({ id }) => ({
+        deliveryId,
+        lessonId: id,
+        schoolId: fixture.schoolA.school.id,
+        studentId: fixture.schoolA.student.id,
+        courseId,
+      })),
+    });
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/student/courses')
+      .set('Cookie', studentCookie)
+      .expect(200);
+    const [card] = response.body as StudentCourseResponseDto[];
+    expect(card).toMatchObject({
+      state: 'IN_PROGRESS',
+      completedLessons: 199,
+      releasedLessons: 200,
+      progressPercent: 99,
+    });
+    expect(card?.progressPercent).toBeLessThan(100);
+    expect(card?.nextLesson?.lessonId).toBe(lessons.find(({ position }) => position === 200)?.id);
   });
 
   async function createCourse(schoolId: string, title: string): Promise<string> {

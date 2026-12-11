@@ -208,6 +208,12 @@ function toStudentCourseResponse(row: StudentCourseRow): StudentCourseResponseDt
         ? StudentCourseState.UP_TO_DATE
         : StudentCourseState.IN_PROGRESS;
   const canShowProgress = row.hasAccess;
+  const progressPercent =
+    state === StudentCourseState.UP_TO_DATE
+      ? 100
+      : state === StudentCourseState.IN_PROGRESS
+        ? Math.min(Math.round((completedLessons / releasedLessons) * 100), 99)
+        : 0;
   const nextLesson =
     state === StudentCourseState.IN_PROGRESS &&
     row.nextLessonId !== null &&
@@ -230,10 +236,7 @@ function toStudentCourseResponse(row: StudentCourseRow): StudentCourseResponseDt
     state,
     completedLessons: canShowProgress ? completedLessons : 0,
     releasedLessons: canShowProgress ? releasedLessons : 0,
-    progressPercent:
-      canShowProgress && releasedLessons > 0
-        ? Math.round((completedLessons / releasedLessons) * 100)
-        : 0,
+    progressPercent,
     nextLesson,
   });
 }

@@ -92,25 +92,23 @@ export class DashboardRepository {
         GROUP BY delivery_id
       ),
       total_lesson_counts AS (
-        SELECT td.delivery_id, COUNT(lesson.id) AS total_lessons
+        SELECT td.delivery_id, COUNT(l.id) AS total_lessons
         FROM teacher_deliveries td
-        LEFT JOIN lessons lesson
-          ON lesson.course_id = td.course_id
-         AND lesson.status = 'ACTIVE'::content_status
-         AND lesson.audience = 'STUDENT'::lesson_audience
+        LEFT JOIN lessons l
+          ON l.course_id = td.course_id
+         AND ${progressLessonFilter}
         GROUP BY td.delivery_id
       ),
       released_lesson_counts AS (
-        SELECT td.delivery_id, COUNT(lesson.id) AS released_lessons
+        SELECT td.delivery_id, COUNT(l.id) AS released_lessons
         FROM teacher_deliveries td
         LEFT JOIN delivery_lesson_releases release
           ON release.delivery_id = td.delivery_id
          AND release.course_id = td.course_id
-        LEFT JOIN lessons lesson
-          ON lesson.id = release.lesson_id
-         AND lesson.course_id = release.course_id
-         AND lesson.status = 'ACTIVE'::content_status
-         AND lesson.audience = 'STUDENT'::lesson_audience
+        LEFT JOIN lessons l
+          ON l.id = release.lesson_id
+         AND l.course_id = release.course_id
+         AND ${progressLessonFilter}
         GROUP BY td.delivery_id
       ),
       completed_released_lesson_counts AS (
@@ -120,15 +118,14 @@ export class DashboardRepository {
         JOIN delivery_lesson_releases release
           ON release.delivery_id = e.delivery_id
          AND release.course_id = td.course_id
-        JOIN lessons lesson
-          ON lesson.id = release.lesson_id
-         AND lesson.course_id = release.course_id
-         AND lesson.status = 'ACTIVE'::content_status
-         AND lesson.audience = 'STUDENT'::lesson_audience
+        JOIN lessons l
+          ON l.id = release.lesson_id
+         AND l.course_id = release.course_id
+         AND ${progressLessonFilter}
         JOIN lesson_completions completion
           ON completion.delivery_id = e.delivery_id
          AND completion.student_id = e.student_id
-         AND completion.lesson_id = lesson.id
+         AND completion.lesson_id = l.id
         GROUP BY e.delivery_id
       ),
       ungraded_submission_counts AS (
@@ -241,10 +238,7 @@ export class DashboardRepository {
         JOIN modules m
           ON m.id = l.module_id
          AND m.course_id = l.course_id
-         AND m.status IN ('ACTIVE'::content_status, 'ARCHIVED'::content_status)
-        JOIN courses c
-          ON c.id = l.course_id
-         AND c.status IN ('ACTIVE'::content_status, 'ARCHIVED'::content_status)
+        JOIN courses c ON c.id = l.course_id
       ),
       released_counts AS (
         SELECT delivery_id, COUNT(*)::bigint AS released_lessons
@@ -421,6 +415,7 @@ export class DashboardRepository {
     now: Date,
     inactivityCutoff: Date,
   ): Promise<TeacherStudentAttentionRow[]> {
+    const lessonFilter = releasedStudentLessonFilter();
     return this.prisma.$queryRaw<TeacherStudentAttentionRow[]>(Prisma.sql`
       WITH ${teacherDeliveriesCte(teacherId, schoolId)},
       active_enrollments AS (
@@ -434,16 +429,15 @@ export class DashboardRepository {
         WHERE e.status = 'ACTIVE'
       ),
       released_lessons AS (
-        SELECT td.delivery_id, lesson.id AS lesson_id
+        SELECT td.delivery_id, l.id AS lesson_id
         FROM teacher_deliveries td
         JOIN delivery_lesson_releases release
           ON release.delivery_id = td.delivery_id
          AND release.course_id = td.course_id
-        JOIN lessons lesson
-          ON lesson.id = release.lesson_id
-         AND lesson.course_id = release.course_id
-         AND lesson.status = 'ACTIVE'::content_status
-         AND lesson.audience = 'STUDENT'::lesson_audience
+        JOIN lessons l
+          ON l.id = release.lesson_id
+         AND l.course_id = release.course_id
+         AND ${lessonFilter}
       ),
       -- Local EXPLAIN showed avoiding a per-enrollment recount of released lessons.
       released_lesson_counts AS MATERIALIZED (
