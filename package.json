@@ -42,8 +42,7 @@
     "staging:destroy": "pnpm --dir infra staging:destroy",
     "staging:destroy-data": "pnpm --dir infra staging:destroy-data",
     "staging:destroy-all": "pnpm --dir infra staging:destroy-all",
-    "staging:create-admin": "pnpm --dir infra staging:create-admin",
-    "assets:smoke": "pnpm --dir apps/backend asset:smoke"
+    "staging:create-admin": "pnpm --dir infra staging:create-admin"
   },
   "devDependencies": {
     "prettier": "^3.9.9",
