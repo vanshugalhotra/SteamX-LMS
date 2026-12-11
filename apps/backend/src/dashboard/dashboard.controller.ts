@@ -9,6 +9,9 @@ import { API_ERROR } from '../common/errors/api-errors.js';
 import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
 import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
+import { TeacherAssignmentsResponseDto } from './dto/teacher-assignments-response.dto.js';
+import { TeacherToGradeResponseDto } from './dto/teacher-to-grade-response.dto.js';
+import { TeacherStudentsAttentionResponseDto } from './dto/teacher-students-attention-response.dto.js';
 import { DashboardService } from './dashboard.service.js';
 
 @ApiTags('Dashboard')
@@ -57,9 +60,62 @@ export class DashboardController {
     isArray: true,
   })
   getTeacherDeliveries(@CurrentAuth() auth: AuthContext): Promise<TeacherDeliveryResponseDto[]> {
+    const scope = this.teacherScope(auth);
+    return this.dashboard.getTeacherDeliveries(scope.teacherId, scope.schoolId);
+  }
+
+  // ─────────────────────────────────────────
+  // GET /dashboard/teacher/to-grade — Submissions awaiting grading
+  // ─────────────────────────────────────────
+  @RequirePermission(PERMISSION.DASHBOARD_TEACHER)
+  @Get('teacher/to-grade')
+  @ApiOperation({ summary: "Get the authenticated teacher's submissions awaiting grading" })
+  @ApiOkResponse({
+    description: "Submitted work from active students in the authenticated teacher's deliveries.",
+    type: TeacherToGradeResponseDto,
+  })
+  getTeacherToGrade(@CurrentAuth() auth: AuthContext): Promise<TeacherToGradeResponseDto> {
+    const scope = this.teacherScope(auth);
+    return this.dashboard.getTeacherToGrade(scope.teacherId, scope.schoolId);
+  }
+
+  // ─────────────────────────────────────────
+  // GET /dashboard/teacher/assignments — Assignment overview
+  // ─────────────────────────────────────────
+  @RequirePermission(PERMISSION.DASHBOARD_TEACHER)
+  @Get('teacher/assignments')
+  @ApiOperation({ summary: "Get the authenticated teacher's assignment overview" })
+  @ApiOkResponse({
+    description:
+      "Due soon, overdue, and draft assignments in the authenticated teacher's deliveries.",
+    type: TeacherAssignmentsResponseDto,
+  })
+  getTeacherAssignments(@CurrentAuth() auth: AuthContext): Promise<TeacherAssignmentsResponseDto> {
+    const scope = this.teacherScope(auth);
+    return this.dashboard.getTeacherAssignments(scope.teacherId, scope.schoolId);
+  }
+
+  // ─────────────────────────────────────────
+  // GET /dashboard/teacher/students-attention — Students needing attention
+  // ─────────────────────────────────────────
+  @RequirePermission(PERMISSION.DASHBOARD_TEACHER)
+  @Get('teacher/students-attention')
+  @ApiOperation({ summary: "Get the authenticated teacher's students needing attention" })
+  @ApiOkResponse({
+    description: 'Inactive students and students with overdue assignments in active deliveries.',
+    type: TeacherStudentsAttentionResponseDto,
+  })
+  getTeacherStudentsAttention(
+    @CurrentAuth() auth: AuthContext,
+  ): Promise<TeacherStudentsAttentionResponseDto> {
+    const scope = this.teacherScope(auth);
+    return this.dashboard.getTeacherStudentsAttention(scope.teacherId, scope.schoolId);
+  }
+
+  private teacherScope(auth: AuthContext): { teacherId: string; schoolId: string } {
     if (auth.schoolId === null) {
       throw new ForbiddenException(API_ERROR.FORBIDDEN);
     }
-    return this.dashboard.getTeacherDeliveries(auth.userId, auth.schoolId);
+    return { teacherId: auth.userId, schoolId: auth.schoolId };
   }
 }

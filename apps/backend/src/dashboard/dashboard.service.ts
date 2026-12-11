@@ -1,10 +1,31 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema.js';
+import { isLate } from '../learning/assignments/student-assignments/assignment-student-rules.js';
+import { DUE_SOON_DAYS, INACTIVITY_DAYS, OVERDUE_LOOKBACK_DAYS } from './dashboard.constants.js';
+import { DashboardRepository } from './dashboard.repository.js';
+import type { TeacherAssignmentRow } from './dashboard.types.js';
+import type { TeacherStudentAttentionRow } from './dashboard.types.js';
 import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
+import {
+  TeacherAssignmentItemDto,
+  TeacherAssignmentListDto,
+  TeacherAssignmentsResponseDto,
+  TeacherDraftItemDto,
+  TeacherDraftListDto,
+} from './dto/teacher-assignments-response.dto.js';
 import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
-import { DashboardRepository } from './dashboard.repository.js';
+import {
+  TeacherStudentAttentionItemDto,
+  TeacherStudentsAttentionResponseDto,
+} from './dto/teacher-students-attention-response.dto.js';
+import {
+  TeacherToGradeItemDto,
+  TeacherToGradeResponseDto,
+} from './dto/teacher-to-grade-response.dto.js';
+
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class DashboardService {
@@ -92,4 +113,121 @@ export class DashboardService {
       }),
     );
   }
+
+  async getTeacherToGrade(teacherId: string, schoolId: string): Promise<TeacherToGradeResponseDto> {
+    const now = new Date();
+    const rows = await this.dashboard.getTeacherToGrade(teacherId, schoolId);
+    return Object.assign(new TeacherToGradeResponseDto(), {
+      total: rows[0] ? Number(rows[0].total) : 0,
+      items: rows.map((row) =>
+        Object.assign(new TeacherToGradeItemDto(), {
+          submissionId: row.submissionId,
+          assignmentId: row.assignmentId,
+          assignmentTitle: row.assignmentTitle,
+          deliveryId: row.deliveryId,
+          deliveryLabel: row.deliveryLabel,
+          courseTitle: row.courseTitle,
+          studentId: row.studentId,
+          studentName: row.studentName,
+          submittedAt: row.submittedAt.toISOString(),
+          isLate: isSubmittedWorkLate(row.submittedAt, row.dueAtAtSubmission, now),
+        }),
+      ),
+    });
+  }
+
+  async getTeacherAssignments(
+    teacherId: string,
+    schoolId: string,
+  ): Promise<TeacherAssignmentsResponseDto> {
+    const now = new Date();
+    const dueSoonEnd = addDays(now, DUE_SOON_DAYS);
+    const overdueStart = addDays(now, -OVERDUE_LOOKBACK_DAYS);
+    const [dueSoonRows, overdueRows, draftRows] = await Promise.all([
+      this.dashboard.getTeacherDueSoon(teacherId, schoolId, now, dueSoonEnd),
+      this.dashboard.getTeacherOverdue(teacherId, schoolId, now, overdueStart),
+      this.dashboard.getTeacherDrafts(teacherId, schoolId),
+    ]);
+
+    return Object.assign(new TeacherAssignmentsResponseDto(), {
+      dueSoon: toTeacherAssignmentList(dueSoonRows),
+      overdue: toTeacherAssignmentList(overdueRows),
+      drafts: Object.assign(new TeacherDraftListDto(), {
+        total: draftRows[0] ? Number(draftRows[0].total) : 0,
+        items: draftRows.map((row) =>
+          Object.assign(new TeacherDraftItemDto(), {
+            assignmentId: row.assignmentId,
+            title: row.title,
+            deliveryId: row.deliveryId,
+            deliveryLabel: row.deliveryLabel,
+            courseTitle: row.courseTitle,
+            createdAt: row.createdAt.toISOString(),
+          }),
+        ),
+      }),
+    });
+  }
+
+  async getTeacherStudentsAttention(
+    teacherId: string,
+    schoolId: string,
+  ): Promise<TeacherStudentsAttentionResponseDto> {
+    const now = new Date();
+    const inactivityCutoff = addDays(now, -INACTIVITY_DAYS);
+    const rows = await this.dashboard.getTeacherStudentsAttention(
+      teacherId,
+      schoolId,
+      now,
+      inactivityCutoff,
+    );
+    return Object.assign(new TeacherStudentsAttentionResponseDto(), {
+      total: rows[0] ? Number(rows[0].total) : 0,
+      items: rows.map(toTeacherStudentAttentionItem),
+    });
+  }
+}
+
+function toTeacherAssignmentList(rows: TeacherAssignmentRow[]): TeacherAssignmentListDto {
+  return Object.assign(new TeacherAssignmentListDto(), {
+    total: rows[0] ? Number(rows[0].total) : 0,
+    items: rows.map((row) =>
+      Object.assign(new TeacherAssignmentItemDto(), {
+        assignmentId: row.assignmentId,
+        title: row.title,
+        deliveryId: row.deliveryId,
+        deliveryLabel: row.deliveryLabel,
+        courseTitle: row.courseTitle,
+        dueAt: row.dueAt.toISOString(),
+        submittedCount: Number(row.submittedCount),
+        enrolledCount: Number(row.enrolledCount),
+      }),
+    ),
+  });
+}
+
+function toTeacherStudentAttentionItem(
+  row: TeacherStudentAttentionRow,
+): TeacherStudentAttentionItemDto {
+  return Object.assign(new TeacherStudentAttentionItemDto(), {
+    studentId: row.studentId,
+    studentName: row.studentName,
+    deliveryId: row.deliveryId,
+    deliveryLabel: row.deliveryLabel,
+    courseTitle: row.courseTitle,
+    reason: row.reason,
+    lastActivityAt: row.lastActivityAt?.toISOString() ?? null,
+    overdueCount: row.overdueCount === null ? null : Number(row.overdueCount),
+  });
+}
+
+function isSubmittedWorkLate(
+  submittedAt: Date,
+  dueAtAtSubmission: Date | null,
+  now: Date,
+): boolean {
+  return isLate({ submittedAt, dueAtAtSubmission }, null, now);
+}
+
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * MILLISECONDS_PER_DAY);
 }
