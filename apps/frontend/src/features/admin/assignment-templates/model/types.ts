@@ -20,6 +20,29 @@ export interface AssignmentTemplateSummary {
   updatedAt: string;
 }
 
+export interface AssignmentTemplate extends AssignmentTemplateSummary {
+  description: string | null;
+  createdById: string | null;
+  blueprint: {
+    items: unknown[];
+    rubric: unknown;
+    allowResubmission: boolean;
+  };
+}
+
+export interface CreateAssignmentTemplatePayload {
+  courseId: string;
+  moduleId?: string;
+  lessonId?: string;
+  title: string;
+  description?: string | null;
+}
+
+export interface UpdateAssignmentTemplatePayload {
+  title?: string;
+  description?: string | null;
+}
+
 export interface AssignmentTemplateListParams {
   page: number;
   limit: number;

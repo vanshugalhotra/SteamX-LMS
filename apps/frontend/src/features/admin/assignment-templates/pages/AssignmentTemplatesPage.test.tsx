@@ -124,6 +124,14 @@ describe('AssignmentTemplatesPage', () => {
     expect(screen.queryByText(/answer key|blueprint/i)).not.toBeInTheDocument();
   });
 
+  it('links to the create template page', () => {
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Create assignment template' })).toHaveAttribute(
+      'href',
+      '/steamx/admin/assignment-templates/new',
+    );
+  });
+
   it('shows loading, filtered empty, and retry states', () => {
     useAssignmentTemplatesMock.mockReturnValueOnce({
       data: undefined,
