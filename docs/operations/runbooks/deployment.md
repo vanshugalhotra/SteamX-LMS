@@ -30,15 +30,21 @@ pnpm --dir infra staging:deploy all --local-dev
 
 The flag is off by default. It adds localhost bucket CORS origins and creates a scoped
 `steamx-<env>-local-dev` IAM user. CDK does not create access keys; create them manually in the AWS
-console. Configure the local backend `.env` with the Foundation outputs and those credentials:
+console. For backend operations against AWS, set the relevant Foundation bucket outputs and region
+in the local backend environment. Static access keys are optional; use the AWS SDK credential chain
+(for example, `AWS_PROFILE`) when possible:
 
 ```text
 S3_MEDIA_BUCKET=<MediaBucketName>
 S3_UPLOADS_BUCKET=<UploadsBucketName>
 AWS_REGION=ap-south-1
-AWS_ACCESS_KEY_ID=<manually-created local-dev key>
-AWS_SECRET_ACCESS_KEY=<manually-created local-dev secret>
 ```
+
+Without those values, the backend starts with local placeholder bucket names and does not have
+working access to deployed AWS resources. Set MediaConvert and CloudFront settings only when using
+those features locally. Production's ECS task definition supplies the AWS and playback settings, and
+the task role supplies AWS credentials; no static AWS keys are needed. The CloudFront private key is
+injected from Secrets Manager rather than stored in a plain-text `.env`.
 
 ## Deploy a backend code change
 

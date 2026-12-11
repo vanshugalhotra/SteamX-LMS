@@ -256,35 +256,41 @@ describe('validateEnv', () => {
     ).toBe(86_400);
   });
 
-  it('requires both S3 buckets and AWS region', () => {
-    expect(() =>
-      validateEnv({
-        ...MEDIA_CONFIG,
-        AUTH_JWT_SECRET: VALID_SECRET,
-        DATABASE_URL: 'postgresql://localhost/steamx_test',
-        AWS_REGION: 'ap-south-1',
-      }),
-    ).toThrow('- S3_MEDIA_BUCKET: is required');
+  it('defaults AWS and media settings for local development', () => {
+    const requiredConfig = {
+      AUTH_JWT_SECRET: VALID_SECRET,
+      DATABASE_URL: 'postgresql://localhost/steamx_test',
+    };
+    const env = validateEnv({
+      ...requiredConfig,
+      AWS_REGION: '',
+      S3_MEDIA_BUCKET: '',
+      S3_UPLOADS_BUCKET: '',
+      MEDIACONVERT_ROLE_ARN: '',
+      MEDIA_BASE_URL: '',
+      CLOUDFRONT_KEY_PAIR_ID: '',
+      CLOUDFRONT_PRIVATE_KEY: '',
+      AWS_ACCESS_KEY_ID: '',
+      AWS_SECRET_ACCESS_KEY: '',
+    });
+    const envWithoutAwsVariables = validateEnv(requiredConfig);
 
-    expect(() =>
-      validateEnv({
-        ...MEDIA_CONFIG,
-        AUTH_JWT_SECRET: VALID_SECRET,
-        DATABASE_URL: 'postgresql://localhost/steamx_test',
-        S3_MEDIA_BUCKET: 'media-test-bucket',
-        AWS_REGION: 'ap-south-1',
-      }),
-    ).toThrow('- S3_UPLOADS_BUCKET: is required');
-
-    expect(() =>
-      validateEnv({
-        ...MEDIA_CONFIG,
-        AUTH_JWT_SECRET: VALID_SECRET,
-        DATABASE_URL: 'postgresql://localhost/steamx_test',
-        S3_MEDIA_BUCKET: 'media-test-bucket',
-        S3_UPLOADS_BUCKET: 'uploads-test-bucket',
-      }),
-    ).toThrow('- AWS_REGION: is required');
+    expect(env.storage).toMatchObject({
+      region: 'ap-south-1',
+      mediaBucket: 'steamx-local-media',
+      uploadsBucket: 'steamx-local-uploads',
+      accessKeyId: undefined,
+      secretAccessKey: undefined,
+    });
+    expect(env.mediaConvert.roleArn).toBe('');
+    expect(env.mediaPlayback).toMatchObject({
+      baseUrl: 'https://media.example.test',
+      keyPairId: '',
+      privateKey: '',
+    });
+    expect(env.storage).toEqual(envWithoutAwsVariables.storage);
+    expect(env.mediaConvert).toEqual(envWithoutAwsVariables.mediaConvert);
+    expect(env.mediaPlayback).toEqual(envWithoutAwsVariables.mediaPlayback);
   });
 
   it('requires AWS credentials to be supplied together', () => {
@@ -376,21 +382,31 @@ describe('validateEnv', () => {
     ).toThrow(`- ${variable}:`);
   });
 
-  it('requires all media playback and MediaConvert values', () => {
+  it('requires all AWS and media settings in production', () => {
     for (const variable of [
+      'AWS_REGION',
+      'S3_MEDIA_BUCKET',
+      'S3_UPLOADS_BUCKET',
       'MEDIACONVERT_ROLE_ARN',
       'MEDIA_BASE_URL',
       'CLOUDFRONT_KEY_PAIR_ID',
       'CLOUDFRONT_PRIVATE_KEY',
     ] as const) {
-      const { [variable]: _omitted, ...remaining } = STORAGE_CONFIG;
+      const { [variable]: _omitted, ...remaining } = {
+        ...STORAGE_CONFIG,
+        AWS_REGION: 'ap-south-1',
+        S3_MEDIA_BUCKET: 'media-test-bucket',
+        S3_UPLOADS_BUCKET: 'uploads-test-bucket',
+      };
       expect(() =>
         validateEnv({
           ...remaining,
           AUTH_JWT_SECRET: VALID_SECRET,
           DATABASE_URL: 'postgresql://localhost/steamx_test',
+          NODE_ENV: 'production',
+          CORS_ORIGINS: 'https://steamx.example',
         }),
-      ).toThrow(`- ${variable}: is required`);
+      ).toThrow(`- ${variable}: is required in production`);
     }
   });
 });
