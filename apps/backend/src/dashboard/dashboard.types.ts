@@ -47,6 +47,31 @@ export type StudentCourseRow = {
   nextModuleTitle: string | null;
 };
 
+export type StudentAssignmentRow = {
+  total: bigint;
+  assignmentId: string;
+  title: string;
+  deliveryId: string;
+  deliveryLabel: string;
+  courseTitle: string;
+  dueAt: Date;
+  status: 'OVERDUE' | 'DUE_SOON' | 'PENDING';
+  moduleId: string | null;
+  lessonId: string | null;
+};
+
+export type StudentRecentGradeRow = {
+  submissionId: string;
+  assignmentId: string;
+  assignmentTitle: string;
+  deliveryId: string;
+  courseTitle: string;
+  gradePercent: number;
+  overallFeedback: string | null;
+  gradedAt: Date;
+  isAutoGraded: boolean;
+};
+
 export type TeacherToGradeRow = {
   total: bigint;
   submissionId: string;

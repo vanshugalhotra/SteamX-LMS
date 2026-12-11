@@ -14,6 +14,8 @@ import { TeacherAssignmentsResponseDto } from './dto/teacher-assignments-respons
 import { TeacherToGradeResponseDto } from './dto/teacher-to-grade-response.dto.js';
 import { TeacherStudentsAttentionResponseDto } from './dto/teacher-students-attention-response.dto.js';
 import { StudentCourseResponseDto } from './dto/student-course-response.dto.js';
+import { StudentAssignmentsResponseDto } from './dto/student-assignments-response.dto.js';
+import { StudentRecentGradesResponseDto } from './dto/student-recent-grades-response.dto.js';
 import { DashboardService } from './dashboard.service.js';
 
 @ApiTags('Dashboard')
@@ -80,6 +82,38 @@ export class DashboardController {
   getStudentCourses(@CurrentAuth() auth: AuthContext): Promise<StudentCourseResponseDto[]> {
     const scope = this.studentScope(auth);
     return this.dashboard.getStudentCourses(scope.studentId, scope.schoolId);
+  }
+
+  // ─────────────────────────────────────────
+  // GET /dashboard/student/assignments — Assignments not yet submitted
+  // ─────────────────────────────────────────
+  @RequirePermission(PERMISSION.DASHBOARD_STUDENT)
+  @Get('student/assignments')
+  @ApiOperation({ summary: "Get the authenticated student's assignments" })
+  @ApiOkResponse({
+    description: 'Published, unsubmitted assignments in deliveries with current course access.',
+    type: StudentAssignmentsResponseDto,
+  })
+  getStudentAssignments(@CurrentAuth() auth: AuthContext): Promise<StudentAssignmentsResponseDto> {
+    const scope = this.studentScope(auth);
+    return this.dashboard.getStudentAssignments(scope.studentId, scope.schoolId);
+  }
+
+  // ─────────────────────────────────────────
+  // GET /dashboard/student/recent-grades — Recent graded submissions
+  // ─────────────────────────────────────────
+  @RequirePermission(PERMISSION.DASHBOARD_STUDENT)
+  @Get('student/recent-grades')
+  @ApiOperation({ summary: "Get the authenticated student's recent grades" })
+  @ApiOkResponse({
+    description: 'Recent graded submissions from deliveries with current course access.',
+    type: StudentRecentGradesResponseDto,
+  })
+  getStudentRecentGrades(
+    @CurrentAuth() auth: AuthContext,
+  ): Promise<StudentRecentGradesResponseDto> {
+    const scope = this.studentScope(auth);
+    return this.dashboard.getStudentRecentGrades(scope.studentId, scope.schoolId);
   }
 
   // ─────────────────────────────────────────

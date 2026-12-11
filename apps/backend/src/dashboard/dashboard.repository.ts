@@ -6,6 +6,8 @@ import {
   ATTENTION_LIST_LIMIT,
   DRAFTS_LIMIT,
   TO_GRADE_LIMIT,
+  RECENT_GRADES_LIMIT,
+  STUDENT_ASSIGNMENTS_LIMIT,
   EXPIRING_WINDOW_DAYS,
   RELEASE_NUDGE_THRESHOLD,
   RECENTLY_EXPIRED_WINDOW_DAYS,
@@ -22,7 +24,9 @@ import type {
   ProblemAssetRow,
   RecentlyExpiredSubscriptionRow,
   SetupIncompleteRow,
+  StudentAssignmentRow,
   StudentCourseRow,
+  StudentRecentGradeRow,
   TeacherAssignmentRow,
   TeacherDeliveryRow,
   TeacherDraftRow,
@@ -193,29 +197,7 @@ export class DashboardRepository {
   findStudentCourses(studentId: string, schoolId: string): Promise<StudentCourseRow[]> {
     const lessonFilter = releasedStudentLessonFilter();
     return this.prisma.$queryRaw<StudentCourseRow[]>(Prisma.sql`
-      WITH eligible_deliveries AS (
-        SELECT
-          d.id AS delivery_id,
-          d.school_id,
-          d.course_id,
-          d.label AS delivery_label,
-          course.title AS course_title,
-          has_course_access(d.school_id, d.course_id, business_today()) AS has_access
-        FROM delivery_enrollments enrollment
-        JOIN deliveries d
-          ON d.id = enrollment.delivery_id
-         AND d.school_id = enrollment.school_id
-         AND d.status = 'ACTIVE'
-        JOIN schools school
-          ON school.id = d.school_id
-         AND school.status = 'ACTIVE'
-        JOIN courses course
-          ON course.id = d.course_id
-         AND course.status IN ('ACTIVE', 'ARCHIVED')
-        WHERE enrollment.student_id = ${studentId}::uuid
-          AND enrollment.school_id = ${schoolId}::uuid
-          AND enrollment.status = 'ACTIVE'
-      ),
+      WITH ${studentDeliveriesCte(studentId, schoolId)},
       released_lessons AS (
         SELECT
           release.delivery_id,
@@ -225,7 +207,7 @@ export class DashboardRepository {
           m.id AS module_id,
           m.title AS module_title,
           m.position AS module_position
-        FROM eligible_deliveries delivery
+        FROM student_deliveries delivery
         JOIN delivery_lesson_releases release
           ON release.delivery_id = delivery.delivery_id
          AND release.course_id = delivery.course_id
@@ -283,13 +265,85 @@ export class DashboardRepository {
         next_lesson.module_id::text AS "nextModuleId",
         next_lesson.lesson_title AS "nextLessonTitle",
         next_lesson.module_title AS "nextModuleTitle"
-      FROM eligible_deliveries delivery
+      FROM student_deliveries delivery
       LEFT JOIN released_counts ON released_counts.delivery_id = delivery.delivery_id
       LEFT JOIN completed_counts ON completed_counts.delivery_id = delivery.delivery_id
       LEFT JOIN next_lessons next_lesson
         ON next_lesson.delivery_id = delivery.delivery_id
        AND next_lesson.position = 1
       ORDER BY delivery.course_title ASC, delivery.delivery_label ASC, delivery.delivery_id ASC
+    `);
+  }
+
+  findStudentAssignments(
+    studentId: string,
+    schoolId: string,
+    now: Date,
+    dueSoonEnd: Date,
+  ): Promise<StudentAssignmentRow[]> {
+    return this.prisma.$queryRaw<StudentAssignmentRow[]>(Prisma.sql`
+      WITH ${studentDeliveriesCte(studentId, schoolId)}
+      SELECT
+        COUNT(*) OVER () AS total,
+        assignment.id::text AS "assignmentId",
+        assignment.title,
+        delivery.delivery_id::text AS "deliveryId",
+        delivery.delivery_label AS "deliveryLabel",
+        delivery.course_title AS "courseTitle",
+        assignment.due_at AS "dueAt",
+        CASE
+          WHEN assignment.due_at <= ${now}::timestamptz THEN 'OVERDUE'
+          WHEN assignment.due_at <= ${dueSoonEnd}::timestamptz THEN 'DUE_SOON'
+          ELSE 'PENDING'
+        END AS status,
+        assignment.module_id::text AS "moduleId",
+        assignment.lesson_id::text AS "lessonId"
+      FROM assignments assignment
+      JOIN student_deliveries delivery
+        ON delivery.delivery_id = assignment.delivery_id
+       AND delivery.has_access IS TRUE
+      LEFT JOIN submissions submission
+        ON submission.assignment_id = assignment.id
+       AND submission.delivery_id = assignment.delivery_id
+       AND submission.student_id = ${studentId}::uuid
+      WHERE assignment.status = 'PUBLISHED'::assignment_status
+        AND submission.id IS NULL
+      ORDER BY
+        CASE
+          WHEN assignment.due_at <= ${now}::timestamptz THEN 0
+          WHEN assignment.due_at <= ${dueSoonEnd}::timestamptz THEN 1
+          ELSE 2
+        END,
+        assignment.due_at ASC,
+        assignment.id ASC
+      LIMIT ${STUDENT_ASSIGNMENTS_LIMIT}
+    `);
+  }
+
+  findStudentRecentGrades(studentId: string, schoolId: string): Promise<StudentRecentGradeRow[]> {
+    return this.prisma.$queryRaw<StudentRecentGradeRow[]>(Prisma.sql`
+      WITH ${studentDeliveriesCte(studentId, schoolId)}
+      SELECT
+        submission.id::text AS "submissionId",
+        assignment.id::text AS "assignmentId",
+        assignment.title AS "assignmentTitle",
+        delivery.delivery_id::text AS "deliveryId",
+        delivery.course_title AS "courseTitle",
+        submission.grade_percent::float8 AS "gradePercent",
+        submission.overall_feedback AS "overallFeedback",
+        submission.graded_at AS "gradedAt",
+        submission.graded_by_id IS NULL AS "isAutoGraded"
+      FROM submissions submission
+      JOIN student_deliveries delivery
+        ON delivery.delivery_id = submission.delivery_id
+       AND delivery.has_access IS TRUE
+      JOIN assignments assignment
+        ON assignment.id = submission.assignment_id
+       AND assignment.delivery_id = submission.delivery_id
+      WHERE submission.student_id = ${studentId}::uuid
+        AND submission.status = 'GRADED'::submission_status
+      ORDER BY submission.graded_at DESC, submission.id ASC
+      LIMIT ${RECENT_GRADES_LIMIT}
     `);
   }
 
@@ -862,6 +916,34 @@ export class DashboardRepository {
 
 function dateValue(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
+}
+
+function studentDeliveriesCte(studentId: string, schoolId: string): Prisma.Sql {
+  return Prisma.sql`
+    student_deliveries AS (
+      SELECT
+        d.id AS delivery_id,
+        d.school_id,
+        d.course_id,
+        d.label AS delivery_label,
+        course.title AS course_title,
+        has_course_access(d.school_id, d.course_id, business_today()) AS has_access
+      FROM delivery_enrollments enrollment
+      JOIN deliveries d
+        ON d.id = enrollment.delivery_id
+       AND d.school_id = enrollment.school_id
+       AND d.status = 'ACTIVE'
+      JOIN schools school
+        ON school.id = d.school_id
+       AND school.status = 'ACTIVE'
+      JOIN courses course
+        ON course.id = d.course_id
+       AND course.status IN ('ACTIVE', 'ARCHIVED')
+      WHERE enrollment.student_id = ${studentId}::uuid
+        AND enrollment.school_id = ${schoolId}::uuid
+        AND enrollment.status = 'ACTIVE'
+    )
+  `;
 }
 
 function teacherDeliveriesCte(teacherId: string, schoolId: string): Prisma.Sql {
