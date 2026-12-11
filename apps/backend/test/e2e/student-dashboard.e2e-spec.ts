@@ -31,7 +31,10 @@ import { createTestApp } from '../support/create-test-app.js';
 import { loginAsCookie } from '../support/login.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';
 
-describe('Student dashboard courses (e2e)', () => {
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+describe('Student dashboard (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let fixture: TwoSchoolFixture;
@@ -167,419 +170,630 @@ describe('Student dashboard courses (e2e)', () => {
     }
   });
 
-  it('returns only unsubmitted published assignments in valid scoped deliveries', async () => {
-    const fixedNow = new Date();
-    const courseId = await createCourse(fixture.schoolA.school.id, 'Student assignments');
-    const deliveryId = await createDelivery(fixture.schoolA.school.id, courseId, 'Main');
-    await Promise.all([
-      enroll(deliveryId, fixture.schoolA.school.id, fixture.schoolA.student.id),
-      enroll(deliveryId, fixture.schoolA.school.id, peer.id),
-    ]);
+  describe('assignments', () => {
+    it('returns only unsubmitted published assignments in valid scoped deliveries', async () => {
+      const fixedNow = new Date();
+      const courseId = await createCourse(fixture.schoolA.school.id, 'Student assignments');
+      const deliveryId = await createDelivery(fixture.schoolA.school.id, courseId, 'Main');
+      await Promise.all([
+        enroll(deliveryId, fixture.schoolA.school.id, fixture.schoolA.student.id),
+        enroll(deliveryId, fixture.schoolA.school.id, peer.id),
+      ]);
 
-    const moduleId = await createModule(courseId, 'Anchored module', 1);
-    const lesson = await createLesson(courseId, moduleId, 'Anchored lesson', 1);
-    const hour = 60 * 60 * 1000;
-    const day = 24 * hour;
-    const dueOffsets = [
-      -hour,
-      -120 * day,
-      -10 * day,
-      -60 * day,
-      6 * day + 23 * hour,
-      4 * day,
-      3 * day,
-      day,
-      2 * day,
-      7 * day + hour,
-      8 * day,
-    ];
-    const assignments = await Promise.all(
-      dueOffsets.map((offset, index) =>
-        createDashboardAssignment(
-          deliveryId,
-          courseId,
-          `Assignment ${index}`,
-          new Date(fixedNow.getTime() + offset),
-          index === 4 ? { lessonId: lesson.id } : index === 9 ? { moduleId } : undefined,
-        ),
-      ),
-    );
-
-    await prisma.submission.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        deliveryId,
-        assignmentId: assignments[0]!,
-        studentId: peer.id,
-      },
-    });
-
-    const submittedAssignment = await createDashboardAssignment(
-      deliveryId,
-      courseId,
-      'Submitted',
-      new Date(fixedNow.getTime() - hour),
-    );
-    const resubmittedAssignment = await createDashboardAssignment(
-      deliveryId,
-      courseId,
-      'Resubmitted awaiting regrade',
-      new Date(fixedNow.getTime() + day),
-    );
-    await prisma.submission.createMany({
-      data: [submittedAssignment, resubmittedAssignment].map((assignmentId) => ({
-        schoolId: fixture.schoolA.school.id,
-        deliveryId,
-        assignmentId,
-        studentId: fixture.schoolA.student.id,
-        status: SubmissionStatus.SUBMITTED,
-      })),
-    });
-    await createDashboardAssignment(
-      deliveryId,
-      courseId,
-      'Draft',
-      new Date(fixedNow.getTime() + day),
-      undefined,
-      AssignmentStatus.DRAFT,
-    );
-    await createDashboardAssignment(
-      deliveryId,
-      courseId,
-      'Unpublished',
-      new Date(fixedNow.getTime() + day),
-      undefined,
-      AssignmentStatus.UNPUBLISHED,
-    );
-
-    const unassignedCourse = await createCourse(fixture.schoolA.school.id, 'Other delivery');
-    const unassignedDelivery = await createDelivery(
-      fixture.schoolA.school.id,
-      unassignedCourse,
-      'Not enrolled',
-    );
-    await createDashboardAssignment(
-      unassignedDelivery,
-      unassignedCourse,
-      'Other delivery assignment',
-      new Date(fixedNow.getTime() + day),
-    );
-
-    const endedCourse = await createCourse(fixture.schoolA.school.id, 'Ended enrollment');
-    const endedDelivery = await createDelivery(fixture.schoolA.school.id, endedCourse, 'Ended');
-    await enroll(endedDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id);
-    await prisma.deliveryEnrollment.update({
-      where: {
-        deliveryId_studentId: {
-          deliveryId: endedDelivery,
-          studentId: fixture.schoolA.student.id,
-        },
-      },
-      data: {
-        status: EnrollmentStatus.REMOVED,
-        endedAt: new Date(),
-        endedById: fixture.admin.id,
-      },
-    });
-    await createDashboardAssignment(
-      endedDelivery,
-      endedCourse,
-      'Ended enrollment assignment',
-      new Date(fixedNow.getTime() + day),
-    );
-
-    const inactiveCourse = await createCourse(fixture.schoolA.school.id, 'Inactive delivery');
-    const inactiveDelivery = await createDelivery(
-      fixture.schoolA.school.id,
-      inactiveCourse,
-      'Inactive',
-    );
-    await enroll(inactiveDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id);
-    await createDashboardAssignment(
-      inactiveDelivery,
-      inactiveCourse,
-      'Inactive delivery assignment',
-      new Date(fixedNow.getTime() + day),
-    );
-    await prisma.delivery.update({
-      where: { id: inactiveDelivery },
-      data: { status: DeliveryStatus.INACTIVE },
-    });
-
-    const expiredCourse = await createCourse(fixture.schoolA.school.id, 'Expired access');
-    const expiredDelivery = await createDelivery(
-      fixture.schoolA.school.id,
-      expiredCourse,
-      'Expired',
-    );
-    await enroll(expiredDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id);
-    await createDashboardAssignment(
-      expiredDelivery,
-      expiredCourse,
-      'Expired access assignment',
-      new Date(fixedNow.getTime() + day),
-    );
-    await prisma.subscription.updateMany({
-      where: { schoolId: fixture.schoolA.school.id, courseId: expiredCourse },
-      data: { endDate: dateValue('2000-01-01') },
-    });
-
-    const foreignCourse = await createCourse(fixture.schoolB.school.id, 'Other school');
-    const foreignDelivery = await createDelivery(
-      fixture.schoolB.school.id,
-      foreignCourse,
-      'Foreign',
-    );
-    await enroll(foreignDelivery, fixture.schoolB.school.id, fixture.schoolB.student.id);
-    await createDashboardAssignment(
-      foreignDelivery,
-      foreignCourse,
-      'Other school assignment',
-      new Date(fixedNow.getTime() + day),
-    );
-
-    const response = await request(app.getHttpServer())
-      .get('/api/v1/dashboard/student/assignments')
-      .set('Cookie', studentCookie)
-      .expect(200);
-    const body = response.body as { total: number; items: StudentAssignmentItemDto[] };
-    expect(body.total).toBe(11);
-    expect(body.items.map(({ assignmentId }) => assignmentId)).toEqual([
-      assignments[1],
-      assignments[3],
-      assignments[2],
-      assignments[0],
-      assignments[7],
-      assignments[8],
-      assignments[6],
-      assignments[5],
-      assignments[4],
-      assignments[9],
-    ]);
-    expect(body.items.map(({ status }) => status)).toEqual([
-      'OVERDUE',
-      'OVERDUE',
-      'OVERDUE',
-      'OVERDUE',
-      'DUE_SOON',
-      'DUE_SOON',
-      'DUE_SOON',
-      'DUE_SOON',
-      'DUE_SOON',
-      'PENDING',
-    ]);
-    expect(body.items[8]).toMatchObject({
-      moduleId: null,
-      lessonId: lesson.id,
-    });
-    expect(body.items[9]).toMatchObject({
-      moduleId,
-      lessonId: null,
-      dueAt: new Date(fixedNow.getTime() + 7 * day + hour).toISOString(),
-    });
-    expect(body.items.map(({ assignmentId }) => assignmentId)).not.toContain(submittedAssignment);
-    expect(body.items.map(({ assignmentId }) => assignmentId)).not.toContain(resubmittedAssignment);
-  });
-
-  it('returns only the caller recent graded submissions with safe previews', async () => {
-    const fixedNow = new Date();
-    const courseId = await createCourse(fixture.schoolA.school.id, 'Recent grades');
-    const deliveryId = await createDelivery(fixture.schoolA.school.id, courseId, 'Grades');
-    await Promise.all([
-      enroll(deliveryId, fixture.schoolA.school.id, fixture.schoolA.student.id),
-      enroll(deliveryId, fixture.schoolA.school.id, peer.id),
-    ]);
-    const hour = 60 * 60 * 1000;
-    const feedbacks = [
-      'a'.repeat(120),
-      'b'.repeat(121),
-      null,
-      'Teacher feedback',
-      'Older feedback',
-    ];
-    const gradedSubmissionIds: string[] = [];
-    const dayMilliseconds = 24 * hour;
-    for (const [index, feedback] of feedbacks.entries()) {
-      const assignmentId = await createDashboardAssignment(
-        deliveryId,
+      const moduleId = await createModule(courseId, 'Anchored module', 1);
+      const lesson = await createLesson(courseId, moduleId, 'Anchored lesson', 1);
+      const dueOffsets = [
+        -HOUR_MS,
+        -120 * DAY_MS,
+        -10 * DAY_MS,
+        -60 * DAY_MS,
+        6 * DAY_MS + 23 * HOUR_MS,
+        4 * DAY_MS,
+        3 * DAY_MS,
+        DAY_MS,
+        2 * DAY_MS,
+        7 * DAY_MS + HOUR_MS,
+        8 * DAY_MS,
+      ];
+      const hiddenModuleId = await createModule(courseId, 'Unreleased module', 2);
+      const teacherOnlyLesson = await createLesson(
         courseId,
-        `Grade ${index}`,
-        new Date(fixedNow.getTime() + dayMilliseconds),
+        hiddenModuleId,
+        'Teacher-only lesson',
+        1,
       );
-      const submission = await prisma.submission.create({
+      const draftLesson = await createLesson(
+        courseId,
+        hiddenModuleId,
+        'Draft lesson',
+        2,
+        ContentStatus.DRAFT,
+      );
+      await release(deliveryId, teacherOnlyLesson.id, fixture.schoolA.school.id, courseId);
+      await prisma.lesson.update({
+        where: { id: teacherOnlyLesson.id },
+        data: { audience: LessonAudience.TEACHER_ONLY },
+      });
+      await release(deliveryId, lesson.id, fixture.schoolA.school.id, courseId);
+      const assignments = await Promise.all(
+        dueOffsets.map((offset, index) =>
+          createDashboardAssignment(
+            deliveryId,
+            fixture.schoolA.school.id,
+            courseId,
+            `Assignment ${index}`,
+            new Date(fixedNow.getTime() + offset),
+            index === 4
+              ? { lessonId: lesson.id }
+              : index === 5
+                ? { moduleId: hiddenModuleId }
+                : index === 6
+                  ? { lessonId: teacherOnlyLesson.id }
+                  : index === 7
+                    ? { lessonId: draftLesson.id }
+                    : index === 9
+                      ? { moduleId }
+                      : undefined,
+          ),
+        ),
+      );
+
+      await prisma.submission.create({
         data: {
           schoolId: fixture.schoolA.school.id,
           deliveryId,
-          assignmentId,
+          assignmentId: assignments[0]!,
+          studentId: peer.id,
+        },
+      });
+
+      const submittedAssignment = await createDashboardAssignment(
+        deliveryId,
+        fixture.schoolA.school.id,
+        courseId,
+        'Submitted',
+        new Date(fixedNow.getTime() - HOUR_MS),
+      );
+      const gradedAssignment = await createDashboardAssignment(
+        deliveryId,
+        fixture.schoolA.school.id,
+        courseId,
+        'Already graded',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+      await prisma.submission.create({
+        data: {
+          schoolId: fixture.schoolA.school.id,
+          deliveryId,
+          assignmentId: submittedAssignment,
+          studentId: fixture.schoolA.student.id,
+          status: SubmissionStatus.SUBMITTED,
+        },
+      });
+      await prisma.submission.create({
+        data: {
+          schoolId: fixture.schoolA.school.id,
+          deliveryId,
+          assignmentId: gradedAssignment,
           studentId: fixture.schoolA.student.id,
           status: SubmissionStatus.GRADED,
-          gradePercent: 87.5,
-          gradedAt: new Date(fixedNow.getTime() - index * hour),
+          gradePercent: 84,
+          gradedAt: fixedNow,
           gradedById: fixture.schoolA.teacher.id,
-          overallFeedback: feedback,
+        },
+      });
+      await createDashboardAssignment(
+        deliveryId,
+        fixture.schoolA.school.id,
+        courseId,
+        'Draft',
+        new Date(fixedNow.getTime() + DAY_MS),
+        undefined,
+        AssignmentStatus.DRAFT,
+      );
+      await createDashboardAssignment(
+        deliveryId,
+        fixture.schoolA.school.id,
+        courseId,
+        'Unpublished',
+        new Date(fixedNow.getTime() + DAY_MS),
+        undefined,
+        AssignmentStatus.UNPUBLISHED,
+      );
+
+      const unassignedCourse = await createCourse(fixture.schoolA.school.id, 'Other delivery');
+      const unassignedDelivery = await createDelivery(
+        fixture.schoolA.school.id,
+        unassignedCourse,
+        'Not enrolled',
+      );
+      await createDashboardAssignment(
+        unassignedDelivery,
+        fixture.schoolA.school.id,
+        unassignedCourse,
+        'Other delivery assignment',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+
+      const endedCourse = await createCourse(fixture.schoolA.school.id, 'Ended enrollment');
+      const endedDelivery = await createDelivery(fixture.schoolA.school.id, endedCourse, 'Ended');
+      await enroll(endedDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id);
+      await prisma.deliveryEnrollment.update({
+        where: {
+          deliveryId_studentId: {
+            deliveryId: endedDelivery,
+            studentId: fixture.schoolA.student.id,
+          },
+        },
+        data: {
+          status: EnrollmentStatus.REMOVED,
+          endedAt: new Date(),
+          endedById: fixture.admin.id,
+        },
+      });
+      await createDashboardAssignment(
+        endedDelivery,
+        fixture.schoolA.school.id,
+        endedCourse,
+        'Ended enrollment assignment',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+
+      const inactiveCourse = await createCourse(fixture.schoolA.school.id, 'Inactive delivery');
+      const inactiveDelivery = await createDelivery(
+        fixture.schoolA.school.id,
+        inactiveCourse,
+        'Inactive',
+      );
+      await enroll(inactiveDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id);
+      await createDashboardAssignment(
+        inactiveDelivery,
+        fixture.schoolA.school.id,
+        inactiveCourse,
+        'Inactive delivery assignment',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+      await prisma.delivery.update({
+        where: { id: inactiveDelivery },
+        data: { status: DeliveryStatus.INACTIVE },
+      });
+
+      const expiredCourse = await createCourse(fixture.schoolA.school.id, 'Expired access');
+      const expiredDelivery = await createDelivery(
+        fixture.schoolA.school.id,
+        expiredCourse,
+        'Expired',
+      );
+      await enroll(expiredDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id);
+      await createDashboardAssignment(
+        expiredDelivery,
+        fixture.schoolA.school.id,
+        expiredCourse,
+        'Expired access assignment',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+      await prisma.subscription.updateMany({
+        where: { schoolId: fixture.schoolA.school.id, courseId: expiredCourse },
+        data: { endDate: dateValue('2000-01-01') },
+      });
+
+      const foreignCourse = await createCourse(fixture.schoolB.school.id, 'Other school');
+      const foreignDelivery = await createDelivery(
+        fixture.schoolB.school.id,
+        foreignCourse,
+        'Foreign',
+      );
+      await enroll(foreignDelivery, fixture.schoolB.school.id, fixture.schoolB.student.id);
+      const foreignAssignment = await createDashboardAssignment(
+        foreignDelivery,
+        fixture.schoolB.school.id,
+        foreignCourse,
+        'Other school assignment',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/dashboard/student/assignments')
+        .set('Cookie', studentCookie)
+        .expect(200);
+      const body = response.body as { total: number; items: StudentAssignmentItemDto[] };
+      expect(body.total).toBe(11);
+      expect(body.items.map(({ assignmentId }) => assignmentId)).toEqual([
+        assignments[1],
+        assignments[3],
+        assignments[2],
+        assignments[0],
+        assignments[7],
+        assignments[8],
+        assignments[6],
+        assignments[5],
+        assignments[4],
+        assignments[9],
+      ]);
+      expect(body.items.map(({ status }) => status)).toEqual([
+        'OVERDUE',
+        'OVERDUE',
+        'OVERDUE',
+        'OVERDUE',
+        'DUE_SOON',
+        'DUE_SOON',
+        'DUE_SOON',
+        'DUE_SOON',
+        'DUE_SOON',
+        'PENDING',
+      ]);
+      expect(body.items[5]).toMatchObject({
+        moduleId: null,
+        lessonId: null,
+      });
+      expect(body.items[6]).toMatchObject({
+        moduleId: null,
+        lessonId: null,
+      });
+      expect(body.items[7]).toMatchObject({
+        moduleId: null,
+        lessonId: null,
+      });
+      expect(body.items[8]).toMatchObject({
+        moduleId,
+        lessonId: lesson.id,
+      });
+      expect(body.items[9]).toMatchObject({
+        moduleId,
+        lessonId: null,
+        dueAt: new Date(fixedNow.getTime() + 7 * DAY_MS + HOUR_MS).toISOString(),
+      });
+      expect(body.items.map(({ assignmentId }) => assignmentId)).not.toContain(submittedAssignment);
+      expect(body.items.map(({ assignmentId }) => assignmentId)).not.toContain(gradedAssignment);
+
+      const foreignResponse = await request(app.getHttpServer())
+        .get('/api/v1/dashboard/student/assignments')
+        .set('Cookie', foreignStudentCookie)
+        .expect(200);
+      expect(
+        (foreignResponse.body as { items: StudentAssignmentItemDto[] }).items.map(
+          ({ assignmentId }) => assignmentId,
+        ),
+      ).toEqual([foreignAssignment]);
+    });
+  });
+
+  describe('recent grades', () => {
+    it('returns only the caller recent graded submissions with safe previews', async () => {
+      const fixedNow = new Date();
+      const courseId = await createCourse(fixture.schoolA.school.id, 'Recent grades');
+      const deliveryId = await createDelivery(fixture.schoolA.school.id, courseId, 'Grades');
+      await Promise.all([
+        enroll(deliveryId, fixture.schoolA.school.id, fixture.schoolA.student.id),
+        enroll(deliveryId, fixture.schoolA.school.id, peer.id),
+      ]);
+      const feedbacks = [
+        'a'.repeat(120),
+        'b'.repeat(121),
+        null,
+        'Teacher feedback',
+        'Older feedback',
+      ];
+      const gradedSubmissionIds: string[] = [];
+      for (const [index, feedback] of feedbacks.entries()) {
+        const assignmentId = await createDashboardAssignment(
+          deliveryId,
+          fixture.schoolA.school.id,
+          courseId,
+          `Grade ${index}`,
+          new Date(fixedNow.getTime() + DAY_MS),
+        );
+        const submission = await prisma.submission.create({
+          data: {
+            schoolId: fixture.schoolA.school.id,
+            deliveryId,
+            assignmentId,
+            studentId: fixture.schoolA.student.id,
+            status: SubmissionStatus.GRADED,
+            gradePercent: 87.5,
+            gradedAt: new Date(fixedNow.getTime() - index * HOUR_MS),
+            gradedById: fixture.schoolA.teacher.id,
+            overallFeedback: feedback,
+          },
+          select: { id: true },
+        });
+        gradedSubmissionIds.push(submission.id);
+      }
+
+      const mcqDraftId = await createDashboardAssignment(
+        deliveryId,
+        fixture.schoolA.school.id,
+        courseId,
+        'Auto-graded choice',
+        new Date(fixedNow.getTime() + DAY_MS),
+        undefined,
+        AssignmentStatus.DRAFT,
+      );
+      const item = await prisma.assignmentItem.create({
+        data: {
+          assignmentId: mcqDraftId,
+          position: 1,
+          type: ItemType.SINGLE_CHOICE,
+          prompt: 'Choose the correct option.',
         },
         select: { id: true },
       });
-      gradedSubmissionIds.push(submission.id);
-    }
-
-    const mcqDraftId = await createDashboardAssignment(
-      deliveryId,
-      courseId,
-      'Auto-graded choice',
-      new Date(fixedNow.getTime() + dayMilliseconds),
-      undefined,
-      AssignmentStatus.DRAFT,
-    );
-    const item = await prisma.assignmentItem.create({
-      data: {
-        assignmentId: mcqDraftId,
-        position: 1,
-        type: ItemType.SINGLE_CHOICE,
-        prompt: 'Choose the correct option.',
-      },
-      select: { id: true },
-    });
-    const options = await prisma.assignmentItemOption.createManyAndReturn({
-      data: [
-        { itemId: item.id, position: 1, text: 'Correct', isCorrect: true },
-        { itemId: item.id, position: 2, text: 'Incorrect', isCorrect: false },
-      ],
-      select: { id: true, isCorrect: true },
-    });
-    await prisma.assignment.update({
-      where: { id: mcqDraftId },
-      data: {
-        status: AssignmentStatus.PUBLISHED,
-        publishedAt: fixedNow,
-      },
-    });
-    await request(app.getHttpServer())
-      .put(`/api/v1/learning/deliveries/${deliveryId}/assignments/${mcqDraftId}/submission`)
-      .set('Origin', origin)
-      .set('Cookie', studentCookie)
-      .send({
-        answers: [
-          { itemId: item.id, selectedOptionId: options.find(({ isCorrect }) => isCorrect)?.id },
+      const options = await prisma.assignmentItemOption.createManyAndReturn({
+        data: [
+          { itemId: item.id, position: 1, text: 'Correct', isCorrect: true },
+          { itemId: item.id, position: 2, text: 'Incorrect', isCorrect: false },
         ],
-      })
-      .expect(200);
-    const mcqSubmission = await prisma.submission.findUniqueOrThrow({
-      where: {
-        assignmentId_studentId: {
-          assignmentId: mcqDraftId,
-          studentId: fixture.schoolA.student.id,
+        select: { id: true, isCorrect: true },
+      });
+      await prisma.assignment.update({
+        where: { id: mcqDraftId },
+        data: {
+          status: AssignmentStatus.PUBLISHED,
+          publishedAt: fixedNow,
         },
-      },
-      select: { id: true, status: true, gradedById: true },
-    });
-    expect(mcqSubmission.status).toBe(SubmissionStatus.GRADED);
-    expect(mcqSubmission.gradedById).toBeNull();
-    await prisma.submission.update({
-      where: { id: mcqSubmission.id },
-      data: { gradedAt: new Date(fixedNow.getTime() - 2.5 * hour) },
-    });
-    gradedSubmissionIds.splice(3, 0, mcqSubmission.id);
+      });
+      await request(app.getHttpServer())
+        .put(`/api/v1/learning/deliveries/${deliveryId}/assignments/${mcqDraftId}/submission`)
+        .set('Origin', origin)
+        .set('Cookie', studentCookie)
+        .send({
+          answers: [
+            { itemId: item.id, selectedOptionId: options.find(({ isCorrect }) => isCorrect)?.id },
+          ],
+        })
+        .expect(200);
+      const mcqSubmission = await prisma.submission.findUniqueOrThrow({
+        where: {
+          assignmentId_studentId: {
+            assignmentId: mcqDraftId,
+            studentId: fixture.schoolA.student.id,
+          },
+        },
+        select: { id: true, status: true, gradedById: true },
+      });
+      expect(mcqSubmission.status).toBe(SubmissionStatus.GRADED);
+      expect(mcqSubmission.gradedById).toBeNull();
+      await prisma.submission.update({
+        where: { id: mcqSubmission.id },
+        data: { gradedAt: new Date(fixedNow.getTime() - 2.5 * HOUR_MS) },
+      });
+      gradedSubmissionIds.splice(3, 0, mcqSubmission.id);
 
-    const submittedOnlyAssignment = await createDashboardAssignment(
-      deliveryId,
-      courseId,
-      'Not graded',
-      new Date(fixedNow.getTime() + dayMilliseconds),
-    );
-    await prisma.submission.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
+      const submittedOnlyAssignment = await createDashboardAssignment(
         deliveryId,
-        assignmentId: submittedOnlyAssignment,
-        studentId: fixture.schoolA.student.id,
-        status: SubmissionStatus.SUBMITTED,
-      },
-    });
+        fixture.schoolA.school.id,
+        courseId,
+        'Not graded',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+      await prisma.submission.create({
+        data: {
+          schoolId: fixture.schoolA.school.id,
+          deliveryId,
+          assignmentId: submittedOnlyAssignment,
+          studentId: fixture.schoolA.student.id,
+          status: SubmissionStatus.SUBMITTED,
+        },
+      });
 
-    const peerAssignment = await createDashboardAssignment(
-      deliveryId,
-      courseId,
-      'Peer grade',
-      new Date(fixedNow.getTime() + dayMilliseconds),
-    );
-    await prisma.submission.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
+      const peerAssignment = await createDashboardAssignment(
         deliveryId,
-        assignmentId: peerAssignment,
-        studentId: peer.id,
-        status: SubmissionStatus.GRADED,
-        gradePercent: 100,
-        gradedAt: new Date(fixedNow.getTime() + hour),
-        gradedById: fixture.schoolA.teacher.id,
-      },
-      select: { id: true },
-    });
+        fixture.schoolA.school.id,
+        courseId,
+        'Peer grade',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+      await prisma.submission.create({
+        data: {
+          schoolId: fixture.schoolA.school.id,
+          deliveryId,
+          assignmentId: peerAssignment,
+          studentId: peer.id,
+          status: SubmissionStatus.GRADED,
+          gradePercent: 100,
+          gradedAt: new Date(fixedNow.getTime() + HOUR_MS),
+          gradedById: fixture.schoolA.teacher.id,
+        },
+        select: { id: true },
+      });
 
-    const expiredCourse = await createCourse(fixture.schoolA.school.id, 'Expired grades');
-    const expiredDelivery = await createDelivery(
-      fixture.schoolA.school.id,
-      expiredCourse,
-      'Expired',
-    );
-    await enroll(expiredDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id);
-    const expiredAssignment = await createDashboardAssignment(
-      expiredDelivery,
-      expiredCourse,
-      'Expired grade',
-      new Date(fixedNow.getTime() + dayMilliseconds),
-    );
-    const expiredSubmission = await prisma.submission.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        deliveryId: expiredDelivery,
-        assignmentId: expiredAssignment,
-        studentId: fixture.schoolA.student.id,
-        status: SubmissionStatus.GRADED,
-        gradePercent: 100,
-        gradedAt: new Date(fixedNow.getTime() + hour),
-        gradedById: fixture.schoolA.teacher.id,
-      },
-      select: { id: true },
-    });
-    await prisma.subscription.updateMany({
-      where: { schoolId: fixture.schoolA.school.id, courseId: expiredCourse },
-      data: { endDate: dateValue('2000-01-01') },
-    });
+      const endedCourse = await createCourse(fixture.schoolA.school.id, 'Ended grade enrollment');
+      const endedDelivery = await createDelivery(
+        fixture.schoolA.school.id,
+        endedCourse,
+        'Ended grade enrollment',
+      );
+      await enroll(endedDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id);
+      const endedAssignment = await createDashboardAssignment(
+        endedDelivery,
+        fixture.schoolA.school.id,
+        endedCourse,
+        'Ended enrollment grade',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+      const endedSubmission = await prisma.submission.create({
+        data: {
+          schoolId: fixture.schoolA.school.id,
+          deliveryId: endedDelivery,
+          assignmentId: endedAssignment,
+          studentId: fixture.schoolA.student.id,
+          status: SubmissionStatus.GRADED,
+          gradePercent: 100,
+          gradedAt: new Date(fixedNow.getTime() + 2 * HOUR_MS),
+          gradedById: fixture.schoolA.teacher.id,
+        },
+        select: { id: true },
+      });
+      await prisma.deliveryEnrollment.update({
+        where: {
+          deliveryId_studentId: {
+            deliveryId: endedDelivery,
+            studentId: fixture.schoolA.student.id,
+          },
+        },
+        data: {
+          status: EnrollmentStatus.REMOVED,
+          endedAt: new Date(),
+          endedById: fixture.admin.id,
+        },
+      });
 
-    const response = await request(app.getHttpServer())
-      .get('/api/v1/dashboard/student/recent-grades')
-      .set('Cookie', studentCookie)
-      .expect(200);
-    const body = response.body as { items: StudentRecentGradeItemDto[] };
-    expect(body.items).toHaveLength(5);
-    expect(body.items.map(({ submissionId }) => submissionId)).toEqual(
-      gradedSubmissionIds.slice(0, 5),
-    );
-    expect(body.items[0]?.feedbackPreview).toBe('a'.repeat(120));
-    expect(body.items[1]?.feedbackPreview).toBe(`${'b'.repeat(120)}…`);
-    expect(body.items[2]?.feedbackPreview).toBeNull();
-    expect(body.items[3]).toMatchObject({
-      submissionId: mcqSubmission.id,
-      isAutoGraded: true,
+      const inactiveCourse = await createCourse(
+        fixture.schoolA.school.id,
+        'Inactive grade delivery',
+      );
+      const inactiveDelivery = await createDelivery(
+        fixture.schoolA.school.id,
+        inactiveCourse,
+        'Inactive grade delivery',
+      );
+      await enroll(inactiveDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id);
+      const inactiveAssignment = await createDashboardAssignment(
+        inactiveDelivery,
+        fixture.schoolA.school.id,
+        inactiveCourse,
+        'Inactive delivery grade',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+      const inactiveSubmission = await prisma.submission.create({
+        data: {
+          schoolId: fixture.schoolA.school.id,
+          deliveryId: inactiveDelivery,
+          assignmentId: inactiveAssignment,
+          studentId: fixture.schoolA.student.id,
+          status: SubmissionStatus.GRADED,
+          gradePercent: 100,
+          gradedAt: new Date(fixedNow.getTime() + 2 * HOUR_MS),
+          gradedById: fixture.schoolA.teacher.id,
+        },
+        select: { id: true },
+      });
+      await prisma.delivery.update({
+        where: { id: inactiveDelivery },
+        data: { status: DeliveryStatus.INACTIVE },
+      });
+
+      const expiredCourse = await createCourse(fixture.schoolA.school.id, 'Expired grades');
+      const expiredDelivery = await createDelivery(
+        fixture.schoolA.school.id,
+        expiredCourse,
+        'Expired',
+      );
+      await enroll(expiredDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id);
+      const expiredAssignment = await createDashboardAssignment(
+        expiredDelivery,
+        fixture.schoolA.school.id,
+        expiredCourse,
+        'Expired grade',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+      const expiredSubmission = await prisma.submission.create({
+        data: {
+          schoolId: fixture.schoolA.school.id,
+          deliveryId: expiredDelivery,
+          assignmentId: expiredAssignment,
+          studentId: fixture.schoolA.student.id,
+          status: SubmissionStatus.GRADED,
+          gradePercent: 100,
+          gradedAt: new Date(fixedNow.getTime() + HOUR_MS),
+          gradedById: fixture.schoolA.teacher.id,
+        },
+        select: { id: true },
+      });
+      await prisma.subscription.updateMany({
+        where: { schoolId: fixture.schoolA.school.id, courseId: expiredCourse },
+        data: { endDate: dateValue('2000-01-01') },
+      });
+
+      const foreignCourse = await createCourse(fixture.schoolB.school.id, 'Foreign grades');
+      const foreignDelivery = await createDelivery(
+        fixture.schoolB.school.id,
+        foreignCourse,
+        'Foreign grades',
+      );
+      await enroll(foreignDelivery, fixture.schoolB.school.id, fixture.schoolB.student.id);
+      const foreignAssignment = await createDashboardAssignment(
+        foreignDelivery,
+        fixture.schoolB.school.id,
+        foreignCourse,
+        'Foreign grade',
+        new Date(fixedNow.getTime() + DAY_MS),
+      );
+      const foreignSubmission = await prisma.submission.create({
+        data: {
+          schoolId: fixture.schoolB.school.id,
+          deliveryId: foreignDelivery,
+          assignmentId: foreignAssignment,
+          studentId: fixture.schoolB.student.id,
+          status: SubmissionStatus.GRADED,
+          gradePercent: 100,
+          gradedAt: new Date(fixedNow.getTime() + 3 * HOUR_MS),
+          gradedById: fixture.schoolB.teacher.id,
+        },
+        select: { id: true },
+      });
+
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/dashboard/student/recent-grades')
+        .set('Cookie', studentCookie)
+        .expect(200);
+      const body = response.body as { items: StudentRecentGradeItemDto[] };
+      expect(body.items).toHaveLength(5);
+      expect(body.items.map(({ submissionId }) => submissionId)).toEqual(
+        gradedSubmissionIds.slice(0, 5),
+      );
+      expect(body.items[0]?.feedbackPreview).toBe('a'.repeat(120));
+      expect(body.items[1]?.feedbackPreview).toBe(`${'b'.repeat(120)}…`);
+      expect(body.items[2]?.feedbackPreview).toBeNull();
+      expect(body.items[3]).toMatchObject({
+        submissionId: mcqSubmission.id,
+        isAutoGraded: true,
+      });
+      expect(body.items[0]?.level).toBe('4');
+      expect(Object.keys(body.items[0] ?? {}).sort()).toEqual(
+        [
+          'assignmentId',
+          'assignmentTitle',
+          'courseTitle',
+          'feedbackPreview',
+          'gradePercent',
+          'gradedAt',
+          'isAutoGraded',
+          'level',
+          'submissionId',
+          'deliveryId',
+        ].sort(),
+      );
+      expect(body.items.map(({ submissionId }) => submissionId)).not.toContain(
+        expiredSubmission.id,
+      );
+      expect(body.items.map(({ submissionId }) => submissionId)).not.toContain(endedSubmission.id);
+      expect(body.items.map(({ submissionId }) => submissionId)).not.toContain(
+        inactiveSubmission.id,
+      );
+      expect(body.items.map(({ submissionId }) => submissionId)).not.toContain(
+        foreignSubmission.id,
+      );
+
+      const foreignResponse = await request(app.getHttpServer())
+        .get('/api/v1/dashboard/student/recent-grades')
+        .set('Cookie', foreignStudentCookie)
+        .expect(200);
+      expect(
+        (foreignResponse.body as { items: StudentRecentGradeItemDto[] }).items.map(
+          ({ submissionId }) => submissionId,
+        ),
+      ).toEqual([foreignSubmission.id]);
+      await prisma.school.update({
+        where: { id: fixture.schoolB.school.id },
+        data: { status: SchoolStatus.INACTIVE },
+      });
+      expect(
+        await app
+          .get(DashboardRepository)
+          .findStudentRecentGrades(fixture.schoolB.student.id, fixture.schoolB.school.id),
+      ).toEqual([]);
     });
-    expect(body.items[0]?.level).toBe('4');
-    expect(Object.keys(body.items[0] ?? {}).sort()).toEqual(
-      [
-        'assignmentId',
-        'assignmentTitle',
-        'courseTitle',
-        'feedbackPreview',
-        'gradePercent',
-        'gradedAt',
-        'isAutoGraded',
-        'level',
-        'submissionId',
-        'deliveryId',
-      ].sort(),
-    );
-    expect(body.items.map(({ submissionId }) => submissionId)).not.toContain(expiredSubmission.id);
   });
 
   it('returns the caller progress for released student-visible lessons', async () => {
@@ -1022,19 +1236,16 @@ describe('Student dashboard courses (e2e)', () => {
 
   async function createDashboardAssignment(
     deliveryId: string,
+    schoolId: string,
     courseId: string,
     title: string,
     dueAt: Date,
     anchor?: { moduleId?: string; lessonId?: string },
     status: AssignmentStatus = AssignmentStatus.PUBLISHED,
   ): Promise<string> {
-    const delivery = await prisma.delivery.findUniqueOrThrow({
-      where: { id: deliveryId },
-      select: { schoolId: true },
-    });
     const assignment = await prisma.assignment.create({
       data: {
-        schoolId: delivery.schoolId,
+        schoolId,
         deliveryId,
         courseId,
         title,

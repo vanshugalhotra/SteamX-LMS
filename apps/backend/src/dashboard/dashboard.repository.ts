@@ -281,41 +281,80 @@ export class DashboardRepository {
     now: Date,
     dueSoonEnd: Date,
   ): Promise<StudentAssignmentRow[]> {
+    const lessonFilter = releasedStudentLessonFilter();
     return this.prisma.$queryRaw<StudentAssignmentRow[]>(Prisma.sql`
-      WITH ${studentDeliveriesCte(studentId, schoolId)}
+      WITH ${studentDeliveriesCte(studentId, schoolId)},
+      released_student_lessons AS (
+        SELECT
+          release.delivery_id,
+          release.course_id,
+          l.id AS lesson_id,
+          l.module_id
+        FROM student_deliveries delivery
+        JOIN delivery_lesson_releases release
+          ON release.delivery_id = delivery.delivery_id
+         AND release.course_id = delivery.course_id
+        JOIN lessons l
+          ON l.id = release.lesson_id
+         AND l.course_id = release.course_id
+        WHERE ${lessonFilter}
+      ),
+      released_student_modules AS (
+        SELECT delivery_id, course_id, module_id
+        FROM released_student_lessons
+        GROUP BY delivery_id, course_id, module_id
+      ),
+      assignment_candidates AS (
+        SELECT
+          assignment.id,
+          assignment.title,
+          delivery.delivery_id,
+          delivery.delivery_label,
+          delivery.course_title,
+          assignment.due_at,
+          CASE
+            WHEN assignment.due_at <= ${now}::timestamptz THEN 'OVERDUE'
+            WHEN assignment.due_at <= ${dueSoonEnd}::timestamptz THEN 'DUE_SOON'
+            ELSE 'PENDING'
+          END AS status,
+          COALESCE(released_lesson.module_id, released_module.module_id) AS module_id,
+          released_lesson.lesson_id
+        FROM assignments assignment
+        JOIN student_deliveries delivery
+          ON delivery.delivery_id = assignment.delivery_id
+         AND delivery.has_access IS TRUE
+        LEFT JOIN released_student_lessons released_lesson
+          ON released_lesson.delivery_id = delivery.delivery_id
+         AND released_lesson.course_id = assignment.course_id
+         AND released_lesson.lesson_id = assignment.lesson_id
+        LEFT JOIN released_student_modules released_module
+          ON released_module.delivery_id = delivery.delivery_id
+         AND released_module.course_id = assignment.course_id
+         AND released_module.module_id = assignment.module_id
+        LEFT JOIN submissions submission
+          ON submission.assignment_id = assignment.id
+         AND submission.delivery_id = assignment.delivery_id
+         AND submission.student_id = ${studentId}::uuid
+        WHERE assignment.status = 'PUBLISHED'::assignment_status
+          AND submission.id IS NULL
+      )
       SELECT
-        COUNT(*) OVER () AS total,
-        assignment.id::text AS "assignmentId",
-        assignment.title,
-        delivery.delivery_id::text AS "deliveryId",
-        delivery.delivery_label AS "deliveryLabel",
-        delivery.course_title AS "courseTitle",
-        assignment.due_at AS "dueAt",
-        CASE
-          WHEN assignment.due_at <= ${now}::timestamptz THEN 'OVERDUE'
-          WHEN assignment.due_at <= ${dueSoonEnd}::timestamptz THEN 'DUE_SOON'
-          ELSE 'PENDING'
-        END AS status,
-        assignment.module_id::text AS "moduleId",
-        assignment.lesson_id::text AS "lessonId"
-      FROM assignments assignment
-      JOIN student_deliveries delivery
-        ON delivery.delivery_id = assignment.delivery_id
-       AND delivery.has_access IS TRUE
-      LEFT JOIN submissions submission
-        ON submission.assignment_id = assignment.id
-       AND submission.delivery_id = assignment.delivery_id
-       AND submission.student_id = ${studentId}::uuid
-      WHERE assignment.status = 'PUBLISHED'::assignment_status
-        AND submission.id IS NULL
+        COUNT(*) OVER ()::bigint AS total,
+        id::text AS "assignmentId",
+        title,
+        delivery_id::text AS "deliveryId",
+        delivery_label AS "deliveryLabel",
+        course_title AS "courseTitle",
+        due_at AS "dueAt",
+        status,
+        module_id::text AS "moduleId",
+        lesson_id::text AS "lessonId"
+      FROM assignment_candidates
       ORDER BY
-        CASE
-          WHEN assignment.due_at <= ${now}::timestamptz THEN 0
-          WHEN assignment.due_at <= ${dueSoonEnd}::timestamptz THEN 1
-          ELSE 2
-        END,
-        assignment.due_at ASC,
-        assignment.id ASC
+        (status = 'OVERDUE') DESC,
+        (status = 'DUE_SOON') DESC,
+        due_at ASC,
+        id ASC
       LIMIT ${STUDENT_ASSIGNMENTS_LIMIT}
     `);
   }

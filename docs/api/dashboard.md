@@ -79,7 +79,10 @@ Assignments are limited to that student's active enrollments in active deliverie
 schools, and deliveries whose course access is not valid today are excluded. Results have no
 lookback window and are capped at 10; `total` is the full count. Items are ordered by `OVERDUE`,
 `DUE_SOON`, then `PENDING`, with due timestamp ascending within each group. `DUE_SOON` covers the
-next seven days, inclusive; an assignment due at the request time is `OVERDUE`.
+next seven days, inclusive; an assignment due at the request time is `OVERDUE`. A lesson anchor's
+lesson and parent module IDs are returned only when that lesson is released and student-visible.
+A module anchor ID is returned only when the module has a released, student-visible lesson;
+otherwise anchor IDs are `null`.
 
 ## Student recent grades
 
