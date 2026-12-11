@@ -37,6 +37,7 @@ describe('Student dashboard courses (e2e)', () => {
   let teacherCookie: string;
   let studentCookie: string;
   let emptyStudentCookie: string;
+  let foreignStudentCookie: string;
   let peer: TestUserFixture;
   let emptyStudent: TestUserFixture;
   const courseIds: string[] = [];
@@ -87,12 +88,14 @@ describe('Student dashboard courses (e2e)', () => {
     ]);
     createdStudentIds.push(peer.id, emptyStudent.id);
 
-    [adminCookie, teacherCookie, studentCookie, emptyStudentCookie] = await Promise.all([
-      loginAsCookie(app, fixture.admin),
-      loginAsCookie(app, fixture.schoolA.teacher),
-      loginAsCookie(app, fixture.schoolA.student),
-      loginAsCookie(app, emptyStudent),
-    ]);
+    [adminCookie, teacherCookie, studentCookie, emptyStudentCookie, foreignStudentCookie] =
+      await Promise.all([
+        loginAsCookie(app, fixture.admin),
+        loginAsCookie(app, fixture.schoolA.teacher),
+        loginAsCookie(app, fixture.schoolA.student),
+        loginAsCookie(app, emptyStudent),
+        loginAsCookie(app, fixture.schoolB.student),
+      ]);
   });
 
   afterEach(async () => {
@@ -171,23 +174,24 @@ describe('Student dashboard courses (e2e)', () => {
     const lessonTwo = await createLesson(moduleOne, 'Lesson 2', 2);
     const lessonThree = await createLesson(moduleOne, 'Lesson 3', 3);
     const lessonFour = await createLesson(moduleTwo, 'Lesson 1', 1);
-    await createLesson(
-      moduleOne,
-      'Teacher-only',
-      4,
-      ContentStatus.ACTIVE,
-      LessonAudience.TEACHER_ONLY,
-    );
-    await createLesson(moduleOne, 'Draft', 5, ContentStatus.DRAFT);
+    const teacherOnlyLesson = await createLesson(moduleOne, 'Teacher-only', 4);
+    const draftLesson = await createLesson(moduleOne, 'Draft', 5, ContentStatus.DRAFT);
     await createLesson(moduleOne, 'Unreleased', 6);
 
-    for (const lesson of [lessonOne, lessonTwo, lessonThree, lessonFour]) {
+    for (const lesson of [lessonOne, lessonTwo, lessonThree, lessonFour, teacherOnlyLesson]) {
       await release(deliveries.inProgress, lesson.id, fixture.schoolA.school.id, courseB);
     }
+    await prisma.lesson.update({
+      where: { id: teacherOnlyLesson.id },
+      data: { audience: LessonAudience.TEACHER_ONLY },
+    });
     await prisma.lesson.update({
       where: { id: lessonFour.id },
       data: { status: ContentStatus.ARCHIVED },
     });
+    await expect(
+      release(deliveries.inProgress, draftLesson.id, fixture.schoolA.school.id, courseB),
+    ).rejects.toThrow();
     await Promise.all(
       [lessonOne, lessonTwo].map((lesson) =>
         complete(
@@ -378,18 +382,32 @@ describe('Student dashboard courses (e2e)', () => {
       .set('Cookie', emptyStudentCookie)
       .expect(200);
     expect(emptyResponse.body).toEqual([]);
+    const foreignResponse = await request(app.getHttpServer())
+      .get(url)
+      .set('Cookie', foreignStudentCookie)
+      .expect(200);
     expect(
-      (response.body as StudentCourseResponseDto[]).some(
-        ({ deliveryId }) => deliveryId === deliveries.foreign,
-      ),
-    ).toBe(false);
+      (foreignResponse.body as StudentCourseResponseDto[]).map(({ deliveryId }) => deliveryId),
+    ).toEqual([deliveries.foreign]);
+
+    const dashboardRepository = app.get(DashboardRepository);
+    const activeSchoolRows = await dashboardRepository.findStudentCourses(
+      fixture.schoolB.student.id,
+      fixture.schoolB.school.id,
+      today,
+    );
+    expect(activeSchoolRows).toHaveLength(1);
+    expect(activeSchoolRows[0]?.deliveryId).toBe(deliveries.foreign);
     await prisma.school.update({
       where: { id: fixture.schoolB.school.id },
       data: { status: SchoolStatus.INACTIVE },
     });
-    const inactiveSchoolRows = await app
-      .get(DashboardRepository)
-      .findStudentCourses(fixture.schoolB.student.id, fixture.schoolB.school.id, today);
+    // The auth guard rejects inactive-school users, so query the repository to isolate this filter.
+    const inactiveSchoolRows = await dashboardRepository.findStudentCourses(
+      fixture.schoolB.student.id,
+      fixture.schoolB.school.id,
+      today,
+    );
     expect(inactiveSchoolRows).toEqual([]);
   });
 
