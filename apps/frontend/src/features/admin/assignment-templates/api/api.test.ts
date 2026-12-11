@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api-client';
-import { buildAssignmentTemplateListSearchParams, fetchAssignmentTemplates } from './api';
+import {
+  buildAssignmentTemplateListSearchParams,
+  createAssignmentTemplate,
+  fetchAssignmentTemplates,
+  updateAssignmentTemplate,
+} from './api';
 
 vi.mock('@/lib/api-client', () => ({ apiFetch: vi.fn() }));
 
@@ -25,5 +30,33 @@ describe('assignment template API', () => {
     await fetchAssignmentTemplates({ page: 1, limit: 10 });
     expect(apiFetch).toHaveBeenCalledWith('/assignment-templates?page=1&limit=10');
     expect(vi.mocked(apiFetch).mock.calls[0]?.[0]).not.toContain('blueprint');
+  });
+
+  it('sends the create payload without an empty anchor', async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ id: 'template-1' });
+    await createAssignmentTemplate({
+      courseId: 'course-1',
+      lessonId: 'lesson-1',
+      title: 'Reflection',
+      description: null,
+    });
+    expect(apiFetch).toHaveBeenCalledWith('/assignment-templates', {
+      method: 'POST',
+      body: JSON.stringify({
+        courseId: 'course-1',
+        lessonId: 'lesson-1',
+        title: 'Reflection',
+        description: null,
+      }),
+    });
+  });
+
+  it('sends only editable fields when saving a draft', async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ id: 'template-1' });
+    await updateAssignmentTemplate('template-1', { title: 'Updated', description: null });
+    expect(apiFetch).toHaveBeenCalledWith('/assignment-templates/template-1', {
+      method: 'PATCH',
+      body: JSON.stringify({ title: 'Updated', description: null }),
+    });
   });
 });

@@ -1,9 +1,6 @@
 import { Alert } from '@/components/ui/alert';
-import {
-  AsyncSelect,
-  type AsyncOption,
-  type AsyncSearchResult,
-} from '@/components/ui/async-select';
+import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
+import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { Button } from '@/components/ui/button';
 import { ListToolbar } from '@/components/list/ListToolbar';
 import { ASSIGNMENT_TEMPLATE_STATUS_FILTERS } from '../config/assignment-templates.config';
@@ -30,17 +27,6 @@ interface AssignmentTemplateFiltersProps {
   onClear: () => void;
   onRetryCourses: () => void;
   onRetryOutline: () => void;
-}
-
-function staticSearch(options: AsyncOption[], search: string): AsyncSearchResult {
-  const query = search.trim().toLowerCase();
-  return {
-    options: query
-      ? options.filter((option) => option.label.toLowerCase().includes(query))
-      : options,
-    isPending: false,
-    isError: false,
-  };
 }
 
 export function AssignmentTemplateFilters({
@@ -78,7 +64,7 @@ export function AssignmentTemplateFilters({
             aria-label="Filter by course"
             value={courseId}
             onChange={onCourseChange}
-            useSearch={(search) => staticSearch(courseOptions, search)}
+            useSearch={(search) => staticOptionSearch(courseOptions, search)}
             placeholder="All courses"
             disabled={coursesPending}
           />
@@ -91,7 +77,7 @@ export function AssignmentTemplateFilters({
             value={moduleId}
             disabled={!courseId || outlinePending}
             onChange={onModuleChange}
-            useSearch={(search) => staticSearch(moduleOptions, search)}
+            useSearch={(search) => staticOptionSearch(moduleOptions, search)}
             placeholder={courseId ? 'All modules' : 'Choose a course first'}
           />
         </label>
@@ -103,7 +89,7 @@ export function AssignmentTemplateFilters({
             value={lessonId}
             disabled={!moduleId || outlinePending}
             onChange={onLessonChange}
-            useSearch={(search) => staticSearch(lessonOptions, search)}
+            useSearch={(search) => staticOptionSearch(lessonOptions, search)}
             placeholder={moduleId ? 'All lessons' : 'Choose a module first'}
           />
         </label>

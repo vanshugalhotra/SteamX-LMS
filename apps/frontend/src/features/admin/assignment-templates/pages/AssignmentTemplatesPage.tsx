@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { HeaderSlot } from '@/features/admin/components/HeaderSlot';
 import { SearchBox } from '@/components/list/ListToolbar';
+import { PATHS } from '@/lib/paths';
 import { useCourses, useCourseOutline } from '@/features/admin/courses/queries';
 import { useListParams } from '@/lib/use-list-params';
 import { ASSIGNMENT_TEMPLATES_PAGE_SIZE } from '../config/assignment-templates.config';
@@ -112,9 +114,8 @@ export function AssignmentTemplatesPage() {
             </p>
             <Button
               variant="brand"
-              disabled
-              aria-label="Create assignment template (coming soon)"
-              title="Template creation is coming soon"
+              render={<Link to={PATHS.admin.assignmentTemplateNew} />}
+              aria-label="Create assignment template"
               className="mt-5 rounded-full disabled:opacity-100"
             >
               <Plus className="size-4" aria-hidden="true" />
