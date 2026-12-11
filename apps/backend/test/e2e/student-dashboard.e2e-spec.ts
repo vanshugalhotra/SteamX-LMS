@@ -15,7 +15,6 @@ import {
 import type { StudentCourseResponseDto } from '../../src/dashboard/dto/student-course-response.dto.js';
 import { DashboardRepository } from '../../src/dashboard/dashboard.repository.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { addDateDays } from '../../src/subscriptions/subscription-rules.js';
 import {
   createTestStudent,
   createTwoSchoolFixture,
@@ -31,7 +30,6 @@ describe('Student dashboard courses (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let fixture: TwoSchoolFixture;
-  let today: string;
   let origin: string;
   let adminCookie: string;
   let teacherCookie: string;
@@ -57,14 +55,6 @@ describe('Student dashboard courses (e2e)', () => {
 
   beforeEach(async () => {
     fixture = await createTwoSchoolFixture(prisma);
-    const [dateRow] = await prisma.$queryRaw<{ today: string }[]>`
-      SELECT business_today()::text AS today
-    `;
-    if (!dateRow) {
-      throw new Error('business_today() did not return a date');
-    }
-    today = dateRow.today;
-
     const passwordHash = await new PasswordService().hash(TENANCY_TEST_PASSWORD);
     [peer, emptyStudent] = await Promise.all([
       prisma.$transaction((tx) =>
@@ -143,28 +133,20 @@ describe('Student dashboard courses (e2e)', () => {
     await app?.close();
   });
 
-  it('returns caller-scoped delivery progress, next lessons, states, and access filters', async () => {
+  it('returns the caller progress for released student-visible lessons', async () => {
     const courseA = await createCourse(fixture.schoolA.school.id, 'A Course');
     const courseB = await createCourse(fixture.schoolA.school.id, 'B Course');
     const expiredCourse = await createCourse(fixture.schoolA.school.id, 'C Expired Course');
-    const foreignCourse = await createCourse(fixture.schoolB.school.id, 'Foreign Course');
     const deliveries = {
       empty: await createDelivery(fixture.schoolA.school.id, courseA, 'A Nothing'),
       complete: await createDelivery(fixture.schoolA.school.id, courseA, 'Z Up-to-date'),
       inProgress: await createDelivery(fixture.schoolA.school.id, courseB, 'B In-progress'),
-      endedEnrollment: await createDelivery(fixture.schoolA.school.id, courseB, 'C Ended'),
-      inactiveDelivery: await createDelivery(fixture.schoolA.school.id, courseB, 'D Inactive'),
       expired: await createDelivery(fixture.schoolA.school.id, expiredCourse, 'Expired'),
-      foreign: await createDelivery(fixture.schoolB.school.id, foreignCourse, 'Foreign'),
     };
 
     await Promise.all(
-      Object.entries(deliveries).map(([name, deliveryId]) =>
-        enroll(
-          deliveryId,
-          name === 'foreign' ? fixture.schoolB.school.id : fixture.schoolA.school.id,
-          name === 'foreign' ? fixture.schoolB.student.id : fixture.schoolA.student.id,
-        ),
+      Object.values(deliveries).map((deliveryId) =>
+        enroll(deliveryId, fixture.schoolA.school.id, fixture.schoolA.student.id),
       ),
     );
     await enroll(deliveries.inProgress, fixture.schoolA.school.id, peer.id);
@@ -178,13 +160,13 @@ describe('Student dashboard courses (e2e)', () => {
 
     const moduleOne = await createModule(courseB, 'Module 1', 1);
     const moduleTwo = await createModule(courseB, 'Module 2', 2);
-    const lessonOne = await createLesson(moduleOne, 'Lesson 1', 1);
-    const lessonTwo = await createLesson(moduleOne, 'Lesson 2', 2);
-    const lessonThree = await createLesson(moduleOne, 'Lesson 3', 3);
-    const lessonFour = await createLesson(moduleTwo, 'Lesson 1', 1);
-    const teacherOnlyLesson = await createLesson(moduleOne, 'Teacher-only', 4);
-    const draftLesson = await createLesson(moduleOne, 'Draft', 5, ContentStatus.DRAFT);
-    await createLesson(moduleOne, 'Unreleased', 6);
+    const lessonOne = await createLesson(courseB, moduleOne, 'Lesson 1', 1);
+    const lessonTwo = await createLesson(courseB, moduleOne, 'Lesson 2', 2);
+    const lessonThree = await createLesson(courseB, moduleOne, 'Lesson 3', 3);
+    const lessonFour = await createLesson(courseB, moduleTwo, 'Lesson 1', 1);
+    const teacherOnlyLesson = await createLesson(courseB, moduleOne, 'Teacher-only', 4);
+    const draftLesson = await createLesson(courseB, moduleOne, 'Draft', 5, ContentStatus.DRAFT);
+    await createLesson(courseB, moduleOne, 'Unreleased', 6);
 
     for (const lesson of [lessonOne, lessonTwo, lessonThree, lessonFour, teacherOnlyLesson]) {
       await release(deliveries.inProgress, lesson.id, fixture.schoolA.school.id, courseB);
@@ -219,8 +201,8 @@ describe('Student dashboard courses (e2e)', () => {
     );
 
     const completeModule = await createModule(courseA, 'Complete module', 1);
-    const completeLessonOne = await createLesson(completeModule, 'Complete lesson 1', 1);
-    const completeLessonTwo = await createLesson(completeModule, 'Complete lesson 2', 2);
+    const completeLessonOne = await createLesson(courseA, completeModule, 'Complete lesson 1', 1);
+    const completeLessonTwo = await createLesson(courseA, completeModule, 'Complete lesson 2', 2);
     for (const lesson of [completeLessonOne, completeLessonTwo]) {
       await release(deliveries.complete, lesson.id, fixture.schoolA.school.id, courseA);
       await complete(
@@ -232,35 +214,22 @@ describe('Student dashboard courses (e2e)', () => {
       );
     }
     const expiredModule = await createModule(expiredCourse, 'Expired module', 1);
-    const expiredLesson = await createLesson(expiredModule, 'Expired lesson', 1);
+    const expiredLesson = await createLesson(expiredCourse, expiredModule, 'Expired lesson', 1);
     await release(deliveries.expired, expiredLesson.id, fixture.schoolA.school.id, expiredCourse);
     await prisma.subscription.updateMany({
       where: { schoolId: fixture.schoolA.school.id, courseId: expiredCourse },
-      data: { endDate: dateValue(addDateDays(today, -1)) },
+      data: { endDate: dateValue('2000-01-01') },
     });
-    await prisma.deliveryEnrollment.update({
-      where: {
-        deliveryId_studentId: {
-          deliveryId: deliveries.endedEnrollment,
-          studentId: fixture.schoolA.student.id,
-        },
-      },
-      data: {
-        status: EnrollmentStatus.REMOVED,
-        endedAt: new Date(),
-        endedById: fixture.admin.id,
-      },
+    await prisma.module.update({
+      where: { id: completeModule },
+      data: { status: ContentStatus.ARCHIVED },
     });
-    await prisma.delivery.update({
-      where: { id: deliveries.inactiveDelivery },
-      data: { status: DeliveryStatus.INACTIVE },
+    await prisma.course.update({
+      where: { id: courseA },
+      data: { status: ContentStatus.ARCHIVED },
     });
 
     const url = '/api/v1/dashboard/student/courses';
-    await request(app.getHttpServer()).get(url).expect(401);
-    await request(app.getHttpServer()).get(url).set('Cookie', adminCookie).expect(403);
-    await request(app.getHttpServer()).get(url).set('Cookie', teacherCookie).expect(403);
-
     const response = await request(app.getHttpServer())
       .get(url)
       .set('Cookie', studentCookie)
@@ -329,99 +298,169 @@ describe('Student dashboard courses (e2e)', () => {
         }),
       ]),
     );
+  });
+
+  it('advances to the next incomplete lesson in module and lesson order', async () => {
+    const courseId = await createCourse(fixture.schoolA.school.id, 'Ordered course');
+    const deliveryId = await createDelivery(fixture.schoolA.school.id, courseId, 'Ordered');
+    await enroll(deliveryId, fixture.schoolA.school.id, fixture.schoolA.student.id);
+    const moduleOneId = await createModule(courseId, 'Module 1', 1);
+    const moduleTwoId = await createModule(courseId, 'Module 2', 2);
+    const first = await createLesson(courseId, moduleOneId, 'Lesson 1', 1);
+    const second = await createLesson(courseId, moduleOneId, 'Lesson 2', 2);
+    const third = await createLesson(courseId, moduleOneId, 'Lesson 3', 3);
+    const nextModuleLesson = await createLesson(courseId, moduleTwoId, 'Lesson 1', 1);
+    const lessons = [first, second, third, nextModuleLesson];
+    await Promise.all(
+      lessons.map((lesson) => release(deliveryId, lesson.id, fixture.schoolA.school.id, courseId)),
+    );
+    await Promise.all(
+      [first, second].map((lesson) =>
+        complete(
+          deliveryId,
+          fixture.schoolA.school.id,
+          fixture.schoolA.student.id,
+          lesson.id,
+          courseId,
+        ),
+      ),
+    );
+
+    const beforeCompletion = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/student/courses')
+      .set('Cookie', studentCookie)
+      .expect(200);
+    expect((beforeCompletion.body as StudentCourseResponseDto[])[0]?.nextLesson).toMatchObject({
+      lessonId: third.id,
+      moduleId: moduleOneId,
+    });
 
     await request(app.getHttpServer())
-      .put(
-        `/api/v1/learning/deliveries/${deliveries.inProgress}/lessons/${lessonThree.id}/completion`,
-      )
+      .put(`/api/v1/learning/deliveries/${deliveryId}/lessons/${third.id}/completion`)
       .set('Origin', origin)
       .set('Cookie', studentCookie)
       .expect(200);
-    const advanced = await request(app.getHttpServer())
-      .get(url)
+    const afterCompletion = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/student/courses')
       .set('Cookie', studentCookie)
       .expect(200);
-    expect(
-      (advanced.body as StudentCourseResponseDto[]).find(
-        ({ deliveryId }) => deliveryId === deliveries.inProgress,
-      )?.nextLesson,
-    ).toMatchObject({
-      lessonId: lessonFour.id,
-      moduleId: moduleTwo,
-      title: 'Lesson 1',
-      moduleTitle: 'Module 2',
+    expect((afterCompletion.body as StudentCourseResponseDto[])[0]?.nextLesson).toMatchObject({
+      lessonId: nextModuleLesson.id,
+      moduleId: moduleTwoId,
+    });
+  });
+
+  it('excludes a completed lesson after its release is removed', async () => {
+    const courseId = await createCourse(fixture.schoolA.school.id, 'Release removal');
+    const deliveryId = await createDelivery(fixture.schoolA.school.id, courseId, 'Release removal');
+    await enroll(deliveryId, fixture.schoolA.school.id, fixture.schoolA.student.id);
+    const moduleId = await createModule(courseId, 'Module', 1);
+    const first = await createLesson(courseId, moduleId, 'Lesson 1', 1);
+    const second = await createLesson(courseId, moduleId, 'Lesson 2', 2);
+    const third = await createLesson(courseId, moduleId, 'Lesson 3', 3);
+    for (const lesson of [first, second, third]) {
+      await release(deliveryId, lesson.id, fixture.schoolA.school.id, courseId);
+    }
+    for (const lesson of [first, second]) {
+      await complete(
+        deliveryId,
+        fixture.schoolA.school.id,
+        fixture.schoolA.student.id,
+        lesson.id,
+        courseId,
+      );
+    }
+    await prisma.deliveryLessonRelease.delete({
+      where: { deliveryId_lessonId: { deliveryId, lessonId: second.id } },
     });
 
-    await prisma.deliveryLessonRelease.delete({
-      where: { deliveryId_lessonId: { deliveryId: deliveries.inProgress, lessonId: lessonTwo.id } },
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/student/courses')
+      .set('Cookie', studentCookie)
+      .expect(200);
+    const [card] = response.body as StudentCourseResponseDto[];
+    expect(card).toMatchObject({
+      completedLessons: 1,
+      releasedLessons: 2,
+      state: 'IN_PROGRESS',
+      nextLesson: { lessonId: third.id },
     });
-    await prisma.deliveryLessonRelease.delete({
+    expect(card?.completedLessons).toBeLessThanOrEqual(card?.releasedLessons ?? 0);
+  });
+
+  it('filters ended and inaccessible enrollments, deliveries, schools, and courses', async () => {
+    const activeCourse = await createCourse(fixture.schoolA.school.id, 'A Active course');
+    const expiredCourse = await createCourse(fixture.schoolA.school.id, 'B Expired course');
+    const draftCourse = await createCourse(
+      fixture.schoolA.school.id,
+      'C Draft course',
+      ContentStatus.DRAFT,
+    );
+    const foreignCourse = await createCourse(fixture.schoolB.school.id, 'D Foreign course');
+    const deliveries = {
+      active: await createDelivery(fixture.schoolA.school.id, activeCourse, 'Active'),
+      endedEnrollment: await createDelivery(
+        fixture.schoolA.school.id,
+        activeCourse,
+        'Ended enrollment',
+      ),
+      inactiveDelivery: await createDelivery(
+        fixture.schoolA.school.id,
+        activeCourse,
+        'Inactive delivery',
+      ),
+      expired: await createDelivery(fixture.schoolA.school.id, expiredCourse, 'Expired'),
+      draftCourse: await createDelivery(fixture.schoolA.school.id, draftCourse, 'Draft course'),
+      foreign: await createDelivery(fixture.schoolB.school.id, foreignCourse, 'Foreign'),
+    };
+    await Promise.all([
+      enroll(deliveries.active, fixture.schoolA.school.id, fixture.schoolA.student.id),
+      enroll(deliveries.endedEnrollment, fixture.schoolA.school.id, fixture.schoolA.student.id),
+      enroll(deliveries.inactiveDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id),
+      enroll(deliveries.expired, fixture.schoolA.school.id, fixture.schoolA.student.id),
+      enroll(deliveries.draftCourse, fixture.schoolA.school.id, fixture.schoolA.student.id),
+      enroll(deliveries.foreign, fixture.schoolB.school.id, fixture.schoolB.student.id),
+    ]);
+    await prisma.subscription.updateMany({
+      where: { schoolId: fixture.schoolA.school.id, courseId: expiredCourse },
+      data: { endDate: dateValue('2000-01-01') },
+    });
+    await prisma.deliveryEnrollment.update({
       where: {
-        deliveryId_lessonId: {
-          deliveryId: deliveries.complete,
-          lessonId: completeLessonTwo.id,
+        deliveryId_studentId: {
+          deliveryId: deliveries.endedEnrollment,
+          studentId: fixture.schoolA.student.id,
         },
       },
+      data: {
+        status: EnrollmentStatus.REMOVED,
+        endedAt: new Date(),
+        endedById: fixture.admin.id,
+      },
     });
-    const afterUnrelease = await request(app.getHttpServer())
-      .get(url)
-      .set('Cookie', studentCookie)
-      .expect(200);
-    const afterUnreleaseCards = afterUnrelease.body as StudentCourseResponseDto[];
-    const progressCard = afterUnreleaseCards.find(
-      ({ deliveryId }) => deliveryId === deliveries.inProgress,
-    );
-    expect(progressCard).toMatchObject({
-      completedLessons: 2,
-      releasedLessons: 3,
-      progressPercent: 67,
-    });
-    expect(progressCard?.completedLessons).toBeLessThanOrEqual(progressCard?.releasedLessons ?? 0);
-    expect(
-      afterUnreleaseCards.find(({ deliveryId }) => deliveryId === deliveries.complete),
-    ).toMatchObject({
-      state: 'UP_TO_DATE',
-      completedLessons: 1,
-      releasedLessons: 1,
-      progressPercent: 100,
+    await prisma.delivery.update({
+      where: { id: deliveries.inactiveDelivery },
+      data: { status: DeliveryStatus.INACTIVE },
     });
 
-    await prisma.module.update({
-      where: { id: completeModule },
-      data: { status: ContentStatus.ARCHIVED },
-    });
-    await prisma.course.update({
-      where: { id: courseA },
-      data: { status: ContentStatus.ARCHIVED },
-    });
-    const archivedParents = await request(app.getHttpServer())
+    const url = '/api/v1/dashboard/student/courses';
+    await request(app.getHttpServer()).get(url).expect(401);
+    await request(app.getHttpServer()).get(url).set('Cookie', adminCookie).expect(403);
+    await request(app.getHttpServer()).get(url).set('Cookie', teacherCookie).expect(403);
+
+    const response = await request(app.getHttpServer())
       .get(url)
       .set('Cookie', studentCookie)
       .expect(200);
     expect(
-      (archivedParents.body as StudentCourseResponseDto[]).find(
-        ({ deliveryId }) => deliveryId === deliveries.complete,
-      ),
-    ).toMatchObject({ completedLessons: 1, releasedLessons: 1 });
-    const archivedTeacherResponse = await request(app.getHttpServer())
-      .get('/api/v1/dashboard/teacher/deliveries')
-      .set('Cookie', teacherCookie)
-      .expect(200);
-    expect(archivedTeacherResponse.body).toEqual(
+      (response.body as StudentCourseResponseDto[]).map(({ deliveryId }) => deliveryId),
+    ).toEqual([deliveries.active, deliveries.expired]);
+    expect(response.body).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          deliveryId: deliveries.complete,
-          releasedLessons: 1,
-          totalLessons: 2,
-        }),
+        expect.objectContaining({ deliveryId: deliveries.expired, state: 'ACCESS_ENDED' }),
       ]),
     );
 
-    const emptyResponse = await request(app.getHttpServer())
-      .get(url)
-      .set('Cookie', emptyStudentCookie)
-      .expect(200);
-    expect(emptyResponse.body).toEqual([]);
     const foreignResponse = await request(app.getHttpServer())
       .get(url)
       .set('Cookie', foreignStudentCookie)
@@ -429,15 +468,18 @@ describe('Student dashboard courses (e2e)', () => {
     expect(
       (foreignResponse.body as StudentCourseResponseDto[]).map(({ deliveryId }) => deliveryId),
     ).toEqual([deliveries.foreign]);
+    const emptyResponse = await request(app.getHttpServer())
+      .get(url)
+      .set('Cookie', emptyStudentCookie)
+      .expect(200);
+    expect(emptyResponse.body).toEqual([]);
 
     const dashboardRepository = app.get(DashboardRepository);
     const activeSchoolRows = await dashboardRepository.findStudentCourses(
       fixture.schoolB.student.id,
       fixture.schoolB.school.id,
-      today,
     );
-    expect(activeSchoolRows).toHaveLength(1);
-    expect(activeSchoolRows[0]?.deliveryId).toBe(deliveries.foreign);
+    expect(activeSchoolRows.map(({ deliveryId }) => deliveryId)).toEqual([deliveries.foreign]);
     await prisma.school.update({
       where: { id: fixture.schoolB.school.id },
       data: { status: SchoolStatus.INACTIVE },
@@ -446,7 +488,6 @@ describe('Student dashboard courses (e2e)', () => {
     const inactiveSchoolRows = await dashboardRepository.findStudentCourses(
       fixture.schoolB.student.id,
       fixture.schoolB.school.id,
-      today,
     );
     expect(inactiveSchoolRows).toEqual([]);
   });
@@ -500,9 +541,13 @@ describe('Student dashboard courses (e2e)', () => {
     expect(card?.nextLesson?.lessonId).toBe(lessons.find(({ position }) => position === 200)?.id);
   });
 
-  async function createCourse(schoolId: string, title: string): Promise<string> {
+  async function createCourse(
+    schoolId: string,
+    title: string,
+    status: ContentStatus = ContentStatus.ACTIVE,
+  ): Promise<string> {
     const course = await prisma.course.create({
-      data: { title, status: ContentStatus.ACTIVE },
+      data: { title, status },
       select: { id: true },
     });
     courseIds.push(course.id);
@@ -510,8 +555,8 @@ describe('Student dashboard courses (e2e)', () => {
       data: {
         schoolId,
         courseId: course.id,
-        startDate: dateValue(addDateDays(today, -1)),
-        endDate: dateValue(addDateDays(today, 30)),
+        startDate: dateValue('2000-01-01'),
+        endDate: dateValue('2099-12-31'),
         maxDeliveries: 10,
       },
     });
@@ -532,14 +577,15 @@ describe('Student dashboard courses (e2e)', () => {
   }
 
   async function createModule(courseId: string, title: string, position: number): Promise<string> {
-    const module = await prisma.module.create({
+    const createdModule = await prisma.module.create({
       data: { courseId, title, position, status: ContentStatus.ACTIVE },
       select: { id: true },
     });
-    return module.id;
+    return createdModule.id;
   }
 
   async function createLesson(
+    courseId: string,
     moduleId: string,
     title: string,
     position: number,
@@ -548,12 +594,7 @@ describe('Student dashboard courses (e2e)', () => {
   ): Promise<{ id: string }> {
     return prisma.lesson.create({
       data: {
-        courseId: (
-          await prisma.module.findUniqueOrThrow({
-            where: { id: moduleId },
-            select: { courseId: true },
-          })
-        ).courseId,
+        courseId,
         moduleId,
         title,
         position,

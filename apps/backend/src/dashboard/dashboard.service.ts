@@ -119,8 +119,7 @@ export class DashboardService {
     studentId: string,
     schoolId: string,
   ): Promise<StudentCourseResponseDto[]> {
-    const today = await this.dashboard.getBusinessToday();
-    const rows = await this.dashboard.findStudentCourses(studentId, schoolId, today);
+    const rows = await this.dashboard.findStudentCourses(studentId, schoolId);
     return rows.map(toStudentCourseResponse);
   }
 

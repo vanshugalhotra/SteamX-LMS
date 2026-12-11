@@ -190,11 +190,7 @@ export class DashboardRepository {
     `);
   }
 
-  findStudentCourses(
-    studentId: string,
-    schoolId: string,
-    today: string,
-  ): Promise<StudentCourseRow[]> {
+  findStudentCourses(studentId: string, schoolId: string): Promise<StudentCourseRow[]> {
     const lessonFilter = releasedStudentLessonFilter();
     return this.prisma.$queryRaw<StudentCourseRow[]>(Prisma.sql`
       WITH eligible_deliveries AS (
@@ -204,7 +200,7 @@ export class DashboardRepository {
           d.course_id,
           d.label AS delivery_label,
           course.title AS course_title,
-          has_course_access(d.school_id, d.course_id, ${today}::date) AS has_access
+          has_course_access(d.school_id, d.course_id, business_today()) AS has_access
         FROM delivery_enrollments enrollment
         JOIN deliveries d
           ON d.id = enrollment.delivery_id
@@ -213,7 +209,9 @@ export class DashboardRepository {
         JOIN schools school
           ON school.id = d.school_id
          AND school.status = 'ACTIVE'
-        JOIN courses course ON course.id = d.course_id
+        JOIN courses course
+          ON course.id = d.course_id
+         AND course.status IN ('ACTIVE', 'ARCHIVED')
         WHERE enrollment.student_id = ${studentId}::uuid
           AND enrollment.school_id = ${schoolId}::uuid
           AND enrollment.status = 'ACTIVE'

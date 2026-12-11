@@ -62,11 +62,13 @@ and no released lessons.
 
 `GET /api/v1/dashboard/student/courses` requires `dashboard.student` and returns a plain,
 course-title/delivery-label/delivery-ID-sorted array for the authenticated student's active
-enrollments in active deliveries at active schools. It uses the shared released-student lesson rule
-described above. Completions are restricted to that released set, so progress cannot exceed 100%
-when a release is removed. An incomplete course never displays 100% due to rounding. Subscription
-access uses the database business date; ended access returns zero progress and no next lesson. The
-next lesson is the earliest incomplete released lesson by module position and then lesson position.
+enrollments in active deliveries at active schools, for courses whose status is ACTIVE or ARCHIVED.
+DRAFT courses are omitted because their lessons are not available through learning endpoints. It
+uses the shared released-student lesson rule described above. Completions are restricted to that
+released set, so progress cannot exceed 100% when a release is removed. An incomplete course never
+displays 100% due to rounding. Subscription access is evaluated with the database `business_today()`
+date in the course query; ended access returns zero progress and no next lesson. The next lesson is
+the earliest incomplete released lesson by module position and then lesson position.
 
 ## Teacher assignment overview
 
