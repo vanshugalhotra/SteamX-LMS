@@ -56,6 +56,16 @@ nudge requires at least 80% of enrolled-student/released-lesson pairs to be comp
 one ACTIVE STUDENT lesson still unreleased; a `NOTHING_RELEASED` nudge requires enrolled students
 and no released lessons.
 
+## Student courses
+
+`GET /api/v1/dashboard/student/courses` requires `dashboard.student` and returns a plain,
+course-title/delivery-label/delivery-ID-sorted array for the authenticated student's active
+enrollments in active deliveries at active schools. Progress counts released ACTIVE or ARCHIVED
+STUDENT lessons whose module and course are also ACTIVE or ARCHIVED. Completions are restricted to
+that released set, so progress cannot exceed 100% when a release is removed. Subscription access
+uses the database business date; ended access returns zero progress and no next lesson. The next
+lesson is the earliest incomplete released lesson by module position and then lesson position.
+
 ## Teacher assignment overview
 
 `GET /api/v1/dashboard/teacher/to-grade` requires `dashboard.teacher` and returns submitted work

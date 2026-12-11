@@ -22,6 +22,7 @@ import type {
   ProblemAssetRow,
   RecentlyExpiredSubscriptionRow,
   SetupIncompleteRow,
+  StudentCourseRow,
   TeacherAssignmentRow,
   TeacherDeliveryRow,
   TeacherDraftRow,
@@ -189,6 +190,114 @@ export class DashboardRepository {
         ON completed_released_lesson_counts.delivery_id = td.delivery_id
       LEFT JOIN subscription_notice_dates ON subscription_notice_dates.delivery_id = td.delivery_id
       ORDER BY td.course_title ASC, td.label ASC, td.delivery_id ASC
+    `);
+  }
+
+  findStudentCourses(
+    studentId: string,
+    schoolId: string,
+    today: string,
+  ): Promise<StudentCourseRow[]> {
+    const lessonFilter = releasedStudentLessonFilter();
+    return this.prisma.$queryRaw<StudentCourseRow[]>(Prisma.sql`
+      WITH eligible_deliveries AS (
+        SELECT
+          d.id AS delivery_id,
+          d.school_id,
+          d.course_id,
+          d.label AS delivery_label,
+          course.title AS course_title,
+          has_course_access(d.school_id, d.course_id, ${today}::date) AS has_access
+        FROM delivery_enrollments enrollment
+        JOIN deliveries d
+          ON d.id = enrollment.delivery_id
+         AND d.school_id = enrollment.school_id
+         AND d.status = 'ACTIVE'
+        JOIN schools school
+          ON school.id = d.school_id
+         AND school.status = 'ACTIVE'
+        JOIN courses course ON course.id = d.course_id
+        WHERE enrollment.student_id = ${studentId}::uuid
+          AND enrollment.school_id = ${schoolId}::uuid
+          AND enrollment.status = 'ACTIVE'
+      ),
+      released_lessons AS (
+        SELECT
+          release.delivery_id,
+          l.id AS lesson_id,
+          l.title AS lesson_title,
+          l.position AS lesson_position,
+          m.id AS module_id,
+          m.title AS module_title,
+          m.position AS module_position
+        FROM eligible_deliveries delivery
+        JOIN delivery_lesson_releases release
+          ON release.delivery_id = delivery.delivery_id
+         AND release.course_id = delivery.course_id
+        JOIN lessons l
+          ON l.id = release.lesson_id
+         AND l.course_id = release.course_id
+         AND ${lessonFilter}
+        JOIN modules m
+          ON m.id = l.module_id
+         AND m.course_id = l.course_id
+         AND m.status IN ('ACTIVE'::content_status, 'ARCHIVED'::content_status)
+        JOIN courses c
+          ON c.id = l.course_id
+         AND c.status IN ('ACTIVE'::content_status, 'ARCHIVED'::content_status)
+      ),
+      released_counts AS (
+        SELECT delivery_id, COUNT(*)::bigint AS released_lessons
+        FROM released_lessons
+        GROUP BY delivery_id
+      ),
+      completed_counts AS (
+        SELECT released.delivery_id, COUNT(*)::bigint AS completed_lessons
+        FROM released_lessons released
+        JOIN lesson_completions completion
+          ON completion.delivery_id = released.delivery_id
+         AND completion.student_id = ${studentId}::uuid
+         AND completion.lesson_id = released.lesson_id
+        GROUP BY released.delivery_id
+      ),
+      next_lessons AS (
+        SELECT
+          released.delivery_id,
+          released.lesson_id,
+          released.module_id,
+          released.lesson_title,
+          released.module_title,
+          ROW_NUMBER() OVER (
+            PARTITION BY released.delivery_id
+            ORDER BY released.module_position, released.module_id,
+                     released.lesson_position, released.lesson_id
+          ) AS position
+        FROM released_lessons released
+        LEFT JOIN lesson_completions completion
+          ON completion.delivery_id = released.delivery_id
+         AND completion.student_id = ${studentId}::uuid
+         AND completion.lesson_id = released.lesson_id
+        WHERE completion.lesson_id IS NULL
+      )
+      SELECT
+        delivery.delivery_id::text AS "deliveryId",
+        delivery.delivery_label AS "deliveryLabel",
+        delivery.course_id::text AS "courseId",
+        delivery.course_title AS "courseTitle",
+        delivery.has_access AS "hasAccess",
+        COALESCE(completed_counts.completed_lessons, 0)::bigint AS "completedLessons",
+        COALESCE(released_counts.released_lessons, 0)::bigint AS "releasedLessons",
+        next_lesson.lesson_id::text AS "nextLessonId",
+        next_lesson.module_id::text AS "nextModuleId",
+        next_lesson.lesson_title AS "nextLessonTitle",
+        next_lesson.module_title AS "nextModuleTitle"
+      FROM eligible_deliveries delivery
+      LEFT JOIN released_counts ON released_counts.delivery_id = delivery.delivery_id
+      LEFT JOIN completed_counts ON completed_counts.delivery_id = delivery.delivery_id
+      LEFT JOIN next_lessons next_lesson
+        ON next_lesson.delivery_id = delivery.delivery_id
+       AND next_lesson.position = 1
+      ORDER BY delivery.course_title ASC, delivery.delivery_label ASC, delivery.delivery_id ASC
     `);
   }
 

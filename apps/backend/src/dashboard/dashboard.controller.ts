@@ -6,12 +6,14 @@ import { PERMISSION } from '../auth/permissions.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { ApiProtectedController } from '../common/decorators/api-protected-controller.decorator.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
+import { UserType } from '../generated/prisma/client.js';
 import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
 import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
 import { TeacherAssignmentsResponseDto } from './dto/teacher-assignments-response.dto.js';
 import { TeacherToGradeResponseDto } from './dto/teacher-to-grade-response.dto.js';
 import { TeacherStudentsAttentionResponseDto } from './dto/teacher-students-attention-response.dto.js';
+import { StudentCourseResponseDto } from './dto/student-course-response.dto.js';
 import { DashboardService } from './dashboard.service.js';
 
 @ApiTags('Dashboard')
@@ -62,6 +64,19 @@ export class DashboardController {
   getTeacherDeliveries(@CurrentAuth() auth: AuthContext): Promise<TeacherDeliveryResponseDto[]> {
     const scope = this.teacherScope(auth);
     return this.dashboard.getTeacherDeliveries(scope.teacherId, scope.schoolId);
+  }
+
+  @RequirePermission(PERMISSION.DASHBOARD_STUDENT)
+  @Get('student/courses')
+  @ApiOperation({ summary: "Get the authenticated student's courses" })
+  @ApiOkResponse({
+    description: 'Active delivery enrollments and their released lesson progress.',
+    type: StudentCourseResponseDto,
+    isArray: true,
+  })
+  getStudentCourses(@CurrentAuth() auth: AuthContext): Promise<StudentCourseResponseDto[]> {
+    const scope = this.studentScope(auth);
+    return this.dashboard.getStudentCourses(scope.studentId, scope.schoolId);
   }
 
   // ─────────────────────────────────────────
@@ -117,5 +132,12 @@ export class DashboardController {
       throw new ForbiddenException(API_ERROR.FORBIDDEN);
     }
     return { teacherId: auth.userId, schoolId: auth.schoolId };
+  }
+
+  private studentScope(auth: AuthContext): { studentId: string; schoolId: string } {
+    if (auth.userType !== UserType.STUDENT || auth.schoolId === null) {
+      throw new ForbiddenException(API_ERROR.FORBIDDEN);
+    }
+    return { studentId: auth.userId, schoolId: auth.schoolId };
   }
 }
