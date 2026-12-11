@@ -127,7 +127,12 @@ export const ADMIN_NAV: NavGroup[] = [
       { label: 'Asset Library', icon: FileImage, tone: 'yellow', to: PATHS.admin.assets },
       { label: 'Curriculum Access', icon: KeyRound, tone: 'purple' },
       { label: 'Deliveries', icon: UsersRound, tone: 'coral', to: PATHS.admin.deliveries },
-      { label: 'Assignments', icon: ClipboardList, tone: 'pink' },
+      {
+        label: 'Assignments',
+        icon: ClipboardList,
+        tone: 'pink',
+        to: PATHS.admin.assignmentTemplates,
+      },
     ],
   },
   {
