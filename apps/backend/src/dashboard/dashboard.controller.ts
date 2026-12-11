@@ -66,6 +66,9 @@ export class DashboardController {
     return this.dashboard.getTeacherDeliveries(scope.teacherId, scope.schoolId);
   }
 
+  // ─────────────────────────────────────────
+  // GET /dashboard/student/courses — Student's courses
+  // ─────────────────────────────────────────
   @RequirePermission(PERMISSION.DASHBOARD_STUDENT)
   @Get('student/courses')
   @ApiOperation({ summary: "Get the authenticated student's courses" })
