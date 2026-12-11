@@ -2,10 +2,21 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema.js';
 import { isLate } from '../learning/assignments/student-assignments/assignment-student-rules.js';
-import { DUE_SOON_DAYS, INACTIVITY_DAYS, OVERDUE_LOOKBACK_DAYS } from './dashboard.constants.js';
+import {
+  DUE_SOON_DAYS,
+  FEEDBACK_PREVIEW_CHARS,
+  INACTIVITY_DAYS,
+  OVERDUE_LOOKBACK_DAYS,
+} from './dashboard.constants.js';
 import { DashboardRepository } from './dashboard.repository.js';
-import type { StudentCourseRow, TeacherAssignmentRow } from './dashboard.types.js';
+import type {
+  StudentAssignmentRow,
+  StudentCourseRow,
+  StudentRecentGradeRow,
+  TeacherAssignmentRow,
+} from './dashboard.types.js';
 import type { TeacherStudentAttentionRow } from './dashboard.types.js';
+import { gradeFromPercent } from '../grading/grade-scale.js';
 import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
 import {
@@ -17,6 +28,14 @@ import {
 } from './dto/teacher-assignments-response.dto.js';
 import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
 import { StudentCourseResponseDto, StudentCourseState } from './dto/student-course-response.dto.js';
+import {
+  StudentAssignmentItemDto,
+  StudentAssignmentsResponseDto,
+} from './dto/student-assignments-response.dto.js';
+import {
+  StudentRecentGradeItemDto,
+  StudentRecentGradesResponseDto,
+} from './dto/student-recent-grades-response.dto.js';
 import {
   TeacherStudentAttentionItemDto,
   TeacherStudentsAttentionResponseDto,
@@ -121,6 +140,33 @@ export class DashboardService {
   ): Promise<StudentCourseResponseDto[]> {
     const rows = await this.dashboard.findStudentCourses(studentId, schoolId);
     return rows.map(toStudentCourseResponse);
+  }
+
+  async getStudentAssignments(
+    studentId: string,
+    schoolId: string,
+  ): Promise<StudentAssignmentsResponseDto> {
+    const now = new Date();
+    const rows = await this.dashboard.findStudentAssignments(
+      studentId,
+      schoolId,
+      now,
+      addDays(now, DUE_SOON_DAYS),
+    );
+    return Object.assign(new StudentAssignmentsResponseDto(), {
+      total: rows[0] ? Number(rows[0].total) : 0,
+      items: rows.map(toStudentAssignmentItem),
+    });
+  }
+
+  async getStudentRecentGrades(
+    studentId: string,
+    schoolId: string,
+  ): Promise<StudentRecentGradesResponseDto> {
+    const rows = await this.dashboard.findStudentRecentGrades(studentId, schoolId);
+    return Object.assign(new StudentRecentGradesResponseDto(), {
+      items: rows.map(toStudentRecentGradeItem),
+    });
   }
 
   async getTeacherToGrade(teacherId: string, schoolId: string): Promise<TeacherToGradeResponseDto> {
@@ -238,6 +284,46 @@ function toStudentCourseResponse(row: StudentCourseRow): StudentCourseResponseDt
     progressPercent,
     nextLesson,
   });
+}
+
+function toStudentAssignmentItem(row: StudentAssignmentRow): StudentAssignmentItemDto {
+  return Object.assign(new StudentAssignmentItemDto(), {
+    assignmentId: row.assignmentId,
+    title: row.title,
+    deliveryId: row.deliveryId,
+    deliveryLabel: row.deliveryLabel,
+    courseTitle: row.courseTitle,
+    dueAt: row.dueAt.toISOString(),
+    status: row.status,
+    moduleId: row.moduleId,
+    lessonId: row.lessonId,
+  });
+}
+
+function toStudentRecentGradeItem(row: StudentRecentGradeRow): StudentRecentGradeItemDto {
+  return Object.assign(new StudentRecentGradeItemDto(), {
+    submissionId: row.submissionId,
+    assignmentId: row.assignmentId,
+    assignmentTitle: row.assignmentTitle,
+    deliveryId: row.deliveryId,
+    courseTitle: row.courseTitle,
+    gradePercent: row.gradePercent,
+    level: gradeFromPercent(row.gradePercent).level,
+    feedbackPreview: feedbackPreview(row.overallFeedback),
+    gradedAt: row.gradedAt.toISOString(),
+    isAutoGraded: row.isAutoGraded,
+  });
+}
+
+export function feedbackPreview(feedback: string | null): string | null {
+  const trimmed = feedback?.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (trimmed.length <= FEEDBACK_PREVIEW_CHARS) {
+    return trimmed;
+  }
+  return `${trimmed.slice(0, FEEDBACK_PREVIEW_CHARS).trimEnd()}…`;
 }
 
 function toTeacherAssignmentList(rows: TeacherAssignmentRow[]): TeacherAssignmentListDto {

@@ -71,6 +71,28 @@ set, so progress cannot exceed 100% when a release is removed. An incomplete cou
 the course query; ended access returns zero progress and no next lesson. The next lesson is the
 earliest incomplete released lesson by module position and then lesson position.
 
+## Student assignments
+
+`GET /api/v1/dashboard/student/assignments` requires `dashboard.student` and returns `{ total,
+items }` for published assignments without any submission row from the authenticated student.
+Assignments are limited to that student's active enrollments in active deliveries at active
+schools, and deliveries whose course access is not valid today are excluded. Results have no
+lookback window and are capped at 10; `total` is the full count. Items are ordered by `OVERDUE`,
+`DUE_SOON`, then `PENDING`, with due timestamp ascending within each group. `DUE_SOON` covers the
+next seven days, inclusive; an assignment due at the request time is `OVERDUE`. A lesson anchor's
+lesson and parent module IDs are returned only when that lesson is released and student-visible.
+A module anchor ID is returned only when the module has a released, student-visible lesson;
+otherwise anchor IDs are `null`.
+
+## Student recent grades
+
+`GET /api/v1/dashboard/student/recent-grades` requires `dashboard.student` and returns the
+authenticated student's latest 5 `GRADED` submissions in active enrolled deliveries with valid
+course access today. Results are ordered by grading time descending, then submission ID ascending.
+Each item includes the percentage and its level derived by the shared grading scale, a trimmed
+feedback preview capped at 120 characters, and whether it was auto-graded. Rubric levels and
+answer-level data are not included.
+
 ## Teacher assignment overview
 
 `GET /api/v1/dashboard/teacher/to-grade` requires `dashboard.teacher` and returns submitted work
