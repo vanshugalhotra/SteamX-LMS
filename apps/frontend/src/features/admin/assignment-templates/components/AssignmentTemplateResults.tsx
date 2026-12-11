@@ -1,8 +1,10 @@
 import { FileText, Info, NotebookPen } from 'lucide-react';
+import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Pagination } from '@/components/ui/pagination';
 import type { Paginated } from '@/lib/pagination';
+import { PATHS } from '@/lib/paths';
 import type { AssignmentTemplateStatus, AssignmentTemplateSummary } from '../model/types';
 
 const itemTypeLabels: Record<string, string> = {
@@ -50,7 +52,15 @@ export function AssignmentTemplateResults({
       header: 'Template',
       width: 'minmax(12rem, 2fr)',
       mobileLabel: true,
-      cell: (template) => <span className="font-semibold text-brand-navy">{template.title}</span>,
+      cell: (template) => (
+        <Link
+          to={PATHS.admin.assignmentTemplateEdit(template.id)}
+          className="font-semibold text-brand-navy underline-offset-4 hover:text-coral-700 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
+          aria-label={`Edit ${template.title}`}
+        >
+          {template.title}
+        </Link>
+      ),
     },
     {
       key: 'course',
@@ -113,6 +123,22 @@ export function AssignmentTemplateResults({
       width: '8rem',
       mobileLabel: true,
       cell: (template) => formatUpdatedDate(template.updatedAt),
+    },
+    {
+      key: 'action',
+      header: '',
+      width: '5rem',
+      mobileLabel: false,
+      className: 'text-right',
+      cell: (template) => (
+        <Link
+          to={PATHS.admin.assignmentTemplateEdit(template.id)}
+          className="inline-flex min-h-9 items-center justify-center rounded-full border border-gray-200 px-3 text-xs font-semibold text-brand-navy outline-none hover:border-ring hover:bg-brand-tint focus-visible:ring-4 focus-visible:ring-ring/40"
+          aria-label={`Open ${template.title}`}
+        >
+          Edit
+        </Link>
+      ),
     },
   ];
 

@@ -132,6 +132,18 @@ describe('AssignmentTemplatesPage', () => {
     );
   });
 
+  it('provides edit navigation for existing template rows', () => {
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Edit Light sensor reflection' })).toHaveAttribute(
+      'href',
+      '/steamx/admin/assignment-templates/template-1/edit',
+    );
+    expect(screen.getByRole('link', { name: 'Open Light sensor reflection' })).toHaveAttribute(
+      'href',
+      '/steamx/admin/assignment-templates/template-1/edit',
+    );
+  });
+
   it('shows loading, filtered empty, and retry states', () => {
     useAssignmentTemplatesMock.mockReturnValueOnce({
       data: undefined,
