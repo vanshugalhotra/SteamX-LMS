@@ -391,11 +391,11 @@ describe('Student dashboard courses (e2e)', () => {
   it('filters ended and inaccessible enrollments, deliveries, schools, and courses', async () => {
     const activeCourse = await createCourse(fixture.schoolA.school.id, 'A Active course');
     const expiredCourse = await createCourse(fixture.schoolA.school.id, 'B Expired course');
-    const draftCourse = await createCourse(
-      fixture.schoolA.school.id,
-      'C Draft course',
-      ContentStatus.DRAFT,
-    );
+    const draftCourse = await prisma.course.create({
+      data: { title: 'C Draft course', status: ContentStatus.DRAFT },
+      select: { id: true },
+    });
+    courseIds.push(draftCourse.id);
     const foreignCourse = await createCourse(fixture.schoolB.school.id, 'D Foreign course');
     const deliveries = {
       active: await createDelivery(fixture.schoolA.school.id, activeCourse, 'Active'),
@@ -410,7 +410,6 @@ describe('Student dashboard courses (e2e)', () => {
         'Inactive delivery',
       ),
       expired: await createDelivery(fixture.schoolA.school.id, expiredCourse, 'Expired'),
-      draftCourse: await createDelivery(fixture.schoolA.school.id, draftCourse, 'Draft course'),
       foreign: await createDelivery(fixture.schoolB.school.id, foreignCourse, 'Foreign'),
     };
     await Promise.all([
@@ -418,9 +417,22 @@ describe('Student dashboard courses (e2e)', () => {
       enroll(deliveries.endedEnrollment, fixture.schoolA.school.id, fixture.schoolA.student.id),
       enroll(deliveries.inactiveDelivery, fixture.schoolA.school.id, fixture.schoolA.student.id),
       enroll(deliveries.expired, fixture.schoolA.school.id, fixture.schoolA.student.id),
-      enroll(deliveries.draftCourse, fixture.schoolA.school.id, fixture.schoolA.student.id),
       enroll(deliveries.foreign, fixture.schoolB.school.id, fixture.schoolB.student.id),
     ]);
+    await expect(
+      prisma.subscription.create({
+        data: {
+          schoolId: fixture.schoolA.school.id,
+          courseId: draftCourse.id,
+          startDate: dateValue('2000-01-01'),
+          endDate: dateValue('2099-12-31'),
+          maxDeliveries: 10,
+        },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      createDelivery(fixture.schoolA.school.id, draftCourse.id, 'Draft course'),
+    ).rejects.toThrow();
     await prisma.subscription.updateMany({
       where: { schoolId: fixture.schoolA.school.id, courseId: expiredCourse },
       data: { endDate: dateValue('2000-01-01') },
@@ -541,13 +553,9 @@ describe('Student dashboard courses (e2e)', () => {
     expect(card?.nextLesson?.lessonId).toBe(lessons.find(({ position }) => position === 200)?.id);
   });
 
-  async function createCourse(
-    schoolId: string,
-    title: string,
-    status: ContentStatus = ContentStatus.ACTIVE,
-  ): Promise<string> {
+  async function createCourse(schoolId: string, title: string): Promise<string> {
     const course = await prisma.course.create({
-      data: { title, status },
+      data: { title, status: ContentStatus.ACTIVE },
       select: { id: true },
     });
     courseIds.push(course.id);
