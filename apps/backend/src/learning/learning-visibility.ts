@@ -1,10 +1,19 @@
 import { AssignmentStatus, Prisma } from '../generated/prisma/client.js';
 
-/** Returns the shared SQL filter for student progress and lesson visibility. */
+/** Returns the shared SQL filter for released student-visible lessons and progress. */
 export function releasedStudentLessonFilter() {
   return Prisma.sql`
     l.status IN ('ACTIVE'::content_status, 'ARCHIVED'::content_status)
     AND l.audience = 'STUDENT'::lesson_audience
+    AND EXISTS (
+      SELECT 1
+      FROM modules visible_module
+      JOIN courses visible_course ON visible_course.id = visible_module.course_id
+      WHERE visible_module.id = l.module_id
+        AND visible_module.course_id = l.course_id
+        AND visible_module.status IN ('ACTIVE'::content_status, 'ARCHIVED'::content_status)
+        AND visible_course.status IN ('ACTIVE'::content_status, 'ARCHIVED'::content_status)
+    )
   `;
 }
 

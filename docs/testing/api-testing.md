@@ -22,6 +22,10 @@ dot-separated paths for nested inputs and plain-language messages for each inval
   an automated regression test exposes a current behavior mismatch; `[manual]` means add or run the
   case outside the current automated coverage.
 
+Released student lessons share one rule: the lesson is ACTIVE or ARCHIVED with STUDENT audience,
+and its module and course are ACTIVE or ARCHIVED. Use `releasedStudentLessonFilter()` from
+`apps/backend/src/learning/learning-visibility.ts` rather than hand-writing status predicates.
+
 ## Authentication
 
 ### `POST /auth/login`
@@ -339,8 +343,8 @@ delivery. The list defaults to ACTIVE enrollments.
   class/section, eligible lesson totals/completions, PUBLISHED assignment counts, average grade
   percent, and grade level.
 - [auto] Counts match the student's own learning progress for the same delivery; lessons include
-  only released STUDENT lessons with ACTIVE or ARCHIVED status. Zero completions and zero graded
-  submissions produce zero counts and a null average/level.
+  only released ACTIVE or ARCHIVED STUDENT lessons under ACTIVE or ARCHIVED modules and courses.
+  Zero completions and zero graded submissions produce zero counts and a null average/level.
 - [auto] Assignment counts include only PUBLISHED assignments; the latest resubmission counts once,
   and unpublished assignments do not contribute. Removed enrollments are omitted by default and
   appear only with `status=REMOVED`.
@@ -388,7 +392,8 @@ Caller: a student with `learning.read`; returns a paginated list of the student'
 enrollments in ACTIVE deliveries, ordered by course title and academic year.
 
 - [auto] Each item includes only delivery ID, course ID/title/description, delivery label, academic year, eligible lesson/completion counts, and `subscriptionActive`; it does not include class-section data.
-- [auto] Counts include only released STUDENT lessons with ACTIVE or ARCHIVED status; completed lessons are limited to that same set.
+- [auto] Counts include only lessons matching the shared released-student rule; completed lessons
+  are limited to that same set.
 - [auto] COMPLETED or REMOVED enrollments, INACTIVE deliveries, and another student's or another school's enrollments are omitted.
 - [auto] An expired subscription does not hide a course; it returns `subscriptionActive: false`.
 - [auto] When page and limit are supplied -> expect the correct page and total; non-integer, zero, negative, or out-of-range paging values and unknown query fields -> expect `400 VALIDATION_ERROR`.
@@ -399,7 +404,8 @@ enrollments in ACTIVE deliveries, ordered by course title and academic year.
 Caller: an enrolled student with `learning.read`; returns the delivery's released student lessons in
 module and lesson position order.
 
-- [auto] Only released STUDENT lessons with ACTIVE or ARCHIVED status are returned; DRAFT, unreleased, and TEACHER_ONLY lessons are omitted.
+- [auto] Only lessons matching the shared released-student rule are returned; DRAFT, unreleased,
+  TEACHER_ONLY, or lessons under DRAFT modules/courses are omitted.
 - [auto] Modules without an eligible lesson are omitted, regardless of module status; `completed` is true only when this student has a completion for that delivery and lesson.
 - [auto] Response contains only delivery ID, course ID/title, module ID/title/position, and lesson ID/title/position/completed; status, audience, release metadata, and teacher or storage fields are absent.
 - [auto] When an accessible delivery has no released student lessons -> expect `200` with an empty `modules` array.
@@ -419,7 +425,9 @@ Caller: an enrolled student with `lesson.complete`; records completion for one r
 
 Caller: an enrolled student with `learning.read`; returns progress for released lessons in the delivery.
 
-- [auto] Counts include only released STUDENT lessons with ACTIVE or ARCHIVED status, grouped by module position; completed counts include only this student, modules without eligible lessons are omitted, and completed never exceeds total.
+- [auto] Counts include only lessons matching the shared released-student rule, grouped by module
+  position; completed counts include only this student, modules without eligible lessons are
+  omitted, and completed never exceeds total.
 - [auto] Un-releasing a completed lesson preserves its completion row but removes it from both counts; re-releasing it restores both counts. Un-releasing an incomplete lesson reduces only the total.
 - [auto] Overall totals match the same student's course-list counts. Empty deliveries return zero totals and no modules.
 - [auto] Another school, inactive or missing delivery, or inactive enrollment -> expect `404 NOT_FOUND`; expired subscription -> expect `403 SUBSCRIPTION_EXPIRED`; teacher or platform staff -> expect `403 FORBIDDEN`; malformed delivery ID -> expect `400 BAD_REQUEST`; a valid unknown delivery ID -> expect `404 NOT_FOUND`; without a session cookie -> expect `401 UNAUTHORIZED`.
@@ -430,7 +438,8 @@ Caller: an enrolled student with `learning.read`; returns progress for released 
 Caller: an enrolled student with `learning.read`; returns published assignments visible in the
 delivery and submission state for that authenticated student only.
 
-- [auto] Course-level and module-anchored published assignments are visible. A lesson-anchored assignment is visible only when its lesson is ACTIVE or ARCHIVED, has STUDENT audience, and is released to this delivery.
+- [auto] Course-level and module-anchored published assignments are visible. A lesson-anchored
+  assignment is visible only when its lesson matches the shared released-student rule.
 - [auto] DRAFT or UNPUBLISHED assignments, another delivery's or school's assignment, assignments anchored to an unreleased lesson, and assignments anchored to a lesson whose release is removed or audience becomes TEACHER_ONLY -> expect the same `404 NOT_FOUND`.
 - [auto] Archived lessons remain eligible when they were released; module-anchored and course-level assignments do not require a lesson release.
 - [auto] `NOT_SUBMITTED`, `SUBMITTED`, and `GRADED` reflect only this student's submission. Another student's submission does not change the result. A grade includes percent, grade level, and letter.

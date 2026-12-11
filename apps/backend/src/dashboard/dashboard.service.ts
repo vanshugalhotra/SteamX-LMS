@@ -4,7 +4,7 @@ import type { Env } from '../config/env.schema.js';
 import { isLate } from '../learning/assignments/student-assignments/assignment-student-rules.js';
 import { DUE_SOON_DAYS, INACTIVITY_DAYS, OVERDUE_LOOKBACK_DAYS } from './dashboard.constants.js';
 import { DashboardRepository } from './dashboard.repository.js';
-import type { TeacherAssignmentRow } from './dashboard.types.js';
+import type { StudentCourseRow, TeacherAssignmentRow } from './dashboard.types.js';
 import type { TeacherStudentAttentionRow } from './dashboard.types.js';
 import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
@@ -16,6 +16,7 @@ import {
   TeacherDraftListDto,
 } from './dto/teacher-assignments-response.dto.js';
 import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
+import { StudentCourseResponseDto, StudentCourseState } from './dto/student-course-response.dto.js';
 import {
   TeacherStudentAttentionItemDto,
   TeacherStudentsAttentionResponseDto,
@@ -114,6 +115,14 @@ export class DashboardService {
     );
   }
 
+  async getStudentCourses(
+    studentId: string,
+    schoolId: string,
+  ): Promise<StudentCourseResponseDto[]> {
+    const rows = await this.dashboard.findStudentCourses(studentId, schoolId);
+    return rows.map(toStudentCourseResponse);
+  }
+
   async getTeacherToGrade(teacherId: string, schoolId: string): Promise<TeacherToGradeResponseDto> {
     const now = new Date();
     const rows = await this.dashboard.getTeacherToGrade(teacherId, schoolId);
@@ -185,6 +194,50 @@ export class DashboardService {
       items: rows.map(toTeacherStudentAttentionItem),
     });
   }
+}
+
+function toStudentCourseResponse(row: StudentCourseRow): StudentCourseResponseDto {
+  const completedLessons = Number(row.completedLessons);
+  const releasedLessons = Number(row.releasedLessons);
+  const state = !row.hasAccess
+    ? StudentCourseState.ACCESS_ENDED
+    : releasedLessons === 0
+      ? StudentCourseState.NOTHING_RELEASED
+      : completedLessons === releasedLessons
+        ? StudentCourseState.UP_TO_DATE
+        : StudentCourseState.IN_PROGRESS;
+  const canShowProgress = row.hasAccess;
+  const progressPercent =
+    state === StudentCourseState.UP_TO_DATE
+      ? 100
+      : state === StudentCourseState.IN_PROGRESS
+        ? Math.min(Math.round((completedLessons / releasedLessons) * 100), 99)
+        : 0;
+  const nextLesson =
+    state === StudentCourseState.IN_PROGRESS &&
+    row.nextLessonId !== null &&
+    row.nextModuleId !== null &&
+    row.nextLessonTitle !== null &&
+    row.nextModuleTitle !== null
+      ? {
+          lessonId: row.nextLessonId,
+          moduleId: row.nextModuleId,
+          title: row.nextLessonTitle,
+          moduleTitle: row.nextModuleTitle,
+        }
+      : null;
+
+  return Object.assign(new StudentCourseResponseDto(), {
+    deliveryId: row.deliveryId,
+    deliveryLabel: row.deliveryLabel,
+    courseId: row.courseId,
+    courseTitle: row.courseTitle,
+    state,
+    completedLessons: canShowProgress ? completedLessons : 0,
+    releasedLessons: canShowProgress ? releasedLessons : 0,
+    progressPercent,
+    nextLesson,
+  });
 }
 
 function toTeacherAssignmentList(rows: TeacherAssignmentRow[]): TeacherAssignmentListDto {
