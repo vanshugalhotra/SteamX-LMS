@@ -94,70 +94,18 @@ checkout. Migrations run automatically at container startup.
    aws cloudfront create-invalidation --distribution-id <DistributionId> --paths "/*"
    ```
 
-## Stop staging (save cost)
+## Stop staging
 
 ```powershell
 pnpm --dir infra staging:stop
 ```
 
-Scales ECS to 0 and stops RDS. This leaves the App stack and ALB running, so
-`staging:stop` does not eliminate all cost.
+Scales ECS to 0 and stops RDS. The ALB and its public IPv4 addresses keep billing while
+stopped, along with Secrets Manager secrets, ECR, WAF/CloudFront, RDS storage and backups,
+S3 and CloudWatch storage. RDS automatically restarts after 7 days.
 
-> [!NOTE]
-> AWS automatically restarts stopped RDS instances after 7 days. If staging stays unused
-> longer, re-run `staging:stop` or accept the brief cost.
-
-## Staging states and cost
-
-The staging configuration in [staging.ts](../../../infra/lib/environments/staging.ts) uses
-`ap-south-1`, one ECS task at minimum (`0.5` vCPU and `1` GB memory), RDS
-`db.t4g.micro` with 20 GB GP3 storage and 1-day automated backups, and no NAT gateway or
-VPC endpoints ([network.ts](../../../infra/lib/constructs/network.ts)). Public IPv4 charges apply
-to the ALB nodes and Fargate task public IPs; S3, ECR, CloudWatch, and usage-based services depend
-on actual stored or transferred bytes.
-
-| State                | ALB | Public IPv4                                             | Fargate                 | RDS compute                     | RDS storage/backups                  | Secrets Manager               | ECR           | CloudWatch logs       | WAF                                       | CloudFront         | S3         |
-| -------------------- | --- | ------------------------------------------------------- | ----------------------- | ------------------------------- | ------------------------------------ | ----------------------------- | ------------- | --------------------- | ----------------------------------------- | ------------------ | ---------- |
-| Running              | Yes | ALB nodes + 1 task public IP; scale-up may add task IPs | 1 task, 0.5 vCPU / 1 GB | db.t4g.micro, 730-hour estimate | 20 GB GP3; backups/usage variable    | Yes                           | Yes           | Yes                   | Yes                                       | Yes                | Yes        |
-| Stopped              | Yes | ALB node IP(s); no task IP                              | No running task         | None while stopped              | 20 GB GP3; backups/usage variable    | Yes                           | Yes           | Retained 1-month logs | Yes                                       | Yes                | Yes        |
-| App destroyed        | No  | None                                                    | No App resources        | None while stopped by destroy   | 20 GB GP3; backups/usage variable    | Foundation secrets remain     | Yes           | App log group removed | Yes                                       | Yes                | Yes        |
-| Foundation destroyed | No  | None                                                    | No App resources        | No RDS                          | No RDS; staging has no retained data | Signing/other secrets removed | No repository | No App log group      | EdgeProtection remains unless destroy-all | CloudFront removed | No buckets |
-
-### Estimated 730-hour prices
-
-All amounts below are estimates from AWS public on-demand pricing, looked up on
-2026-12-12. They are not account invoices. Use AWS Cost Explorer for actuals.
-
-| Item                          | Official on-demand price                                                    | 730-hour estimate                                     |
-| ----------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------- |
-| ALB hourly charge             | $0.0239/hour                                                                | $17.45/month; LCU processing is extra                 |
-| Public IPv4                   | $0.005/hour per in-use address                                              | $3.65/month per address                               |
-| Fargate ARM64 0.5 vCPU + 1 GB | $0.011915/hour CPU + $0.002610/hour memory                                  | $10.60/month for one steady task                      |
-| RDS db.t4g.micro              | $0.021/hour                                                                 | $15.33/month while running                            |
-| RDS GP3 storage               | $0.131/GB-month                                                             | $2.62/month at 20 GB                                  |
-| Secrets Manager               | $0.40/secret/month; API calls extra                                         | $1.60/month for four staged secrets                   |
-| ECR private storage           | $0.10/GB-month                                                              | image-size-dependent                                  |
-| CloudWatch Logs storage       | $0.03/GB-month                                                              | log-volume-dependent; 1-month API log retention       |
-| CloudWatch Logs ingestion     | $0.67/GB                                                                    | log-volume-dependent                                  |
-| WAF through 2027-01-31        | $5/ACL/month + $1/rule/month + $0.60/M requests                             | About $9/month before requests for this four-rule ACL |
-| S3 Standard storage           | $0.023-$0.025/GB-month in the Mumbai public list                            | stored-byte-dependent                                 |
-| CloudFront                    | Pay-as-you-go; 1 TB/month and 10M HTTP requests are in the Always Free Tier | usage/region-dependent                                |
-
-CloudFront request, transfer, WAF request, ALB LCU, S3 request/transfer, backup, and ECR image
-sizes are not fixed from repository configuration. Fargate scales to at most two tasks by
-`apiScaling.maxTasks`; the estimate above is for one task.
-
-Official pages:
-[ELB](https://aws.amazon.com/elasticloadbalancing/pricing/),
-[Fargate](https://aws.amazon.com/fargate/pricing/),
-[RDS PostgreSQL](https://aws.amazon.com/rds/postgresql/pricing/),
-[VPC/Public IPv4](https://aws.amazon.com/vpc/pricing/),
-[Secrets Manager](https://aws.amazon.com/secrets-manager/pricing/),
-[ECR](https://aws.amazon.com/ecr/pricing/),
-[CloudWatch](https://aws.amazon.com/cloudwatch/pricing/),
-[AWS WAF](https://aws.amazon.com/waf/pricing/),
-[CloudFront](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/),
-[S3](https://aws.amazon.com/s3/pricing/).
+Use `staging:destroy` for anything longer than a short pause. Check AWS Cost Explorer for
+actual costs.
 
 ## Restart staging
 
@@ -166,7 +114,6 @@ pnpm --dir infra staging:start
 ```
 
 Starts RDS, waits for available, restores ECS autoscaling, waits for service stable.
-Use `pnpm --dir infra staging:status` to inspect CloudFormation, ECS, RDS, and the deployed image tag.
 
 ## Tear down staging
 
@@ -184,33 +131,10 @@ pnpm --dir infra staging:destroy-all
 Each destructive step requires confirmation. `destroy-data` refuses if the App stack still exists
 or `protectData` is true.
 
-### Staging command mapping
+## Staging command mapping
 
-- **Up:** `pnpm staging:deploy app` (or `pnpm --dir infra staging:deploy app`). It starts RDS if
-  stopped and waits for it to become available before `cdk deploy`; migrations run at ECS task
-  startup. After App destruction, the Foundation RDS database is retained, so the admin and
-  migrations/reference data persist; no seed or `staging:create-admin` is needed.
-- **Down:** `pnpm staging:destroy`. It destroys App and initiates RDS stop.
-- **Stop:** `pnpm staging:stop`. It leaves App/ALB and Foundation resources present.
-- **Start:** `pnpm staging:start`. It starts RDS and restores ECS.
-- **Status:** `pnpm staging:status`. It prints stack status, ECS counts, RDS status, image tag, and
-  one derived state.
-- **Foundation destroyed:** run `staging:create-admin` only after Foundation/App have been recreated;
-  Foundation destruction removes the database and therefore the admin.
-
-Use `staging:stop` only for a short pause. It leaves the ALB and its public IPv4 address billing,
-and RDS automatically restarts after 7 days. Use `staging:destroy` for a longer pause.
-
-## Cold-start times
-
-Every lifecycle command prints its total elapsed time at the end.
-
-| command                                                    | What it waits for                                                         | measured         |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------- |
-| Down then up (`staging:destroy` then `staging:deploy app`) | App destruction, RDS stopped/started/available, image deploy, ECS rollout | not yet measured |
-| Stop then start (`staging:stop` then `staging:start`)      | ECS desired count zero, RDS stop/start/available, ECS stable              | not yet measured |
-| RDS start                                                  | RDS `db-instance-available` waiter                                        | not yet measured |
-| ECS stable                                                 | ECS `services-stable` waiter after desired count restore/deploy           | not yet measured |
+- **Up:** `pnpm staging:deploy app`
+- **Down:** `pnpm staging:destroy`
 
 ## Rollback a bad deploy
 

@@ -3,7 +3,7 @@ import {
   getConfig,
   getGitShortSha,
   ensureRdsAvailable,
-  getRdsStatus,
+  rdsExists,
   run,
   runCapture,
   stackPrefix,
@@ -63,10 +63,8 @@ async function main(): Promise<void> {
       }
       case 'foundation': {
         console.log('\n=== Deploying Foundation stack ===');
-        if (getRdsStatus(config) !== 'absent') {
+        if (rdsExists(config)) {
           await ensureRdsAvailable(config);
-        } else {
-          console.log('RDS is absent; Foundation deployment will create it.');
         }
         deployStack(`${prefix}EdgeProtection`);
         deployStack(`${prefix}Foundation`, `-c localDev=${localDev}`);
