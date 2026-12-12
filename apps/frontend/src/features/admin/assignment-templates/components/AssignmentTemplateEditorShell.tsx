@@ -8,9 +8,13 @@ import { PATHS } from '@/lib/paths';
 export function AssignmentTemplateEditorShell({
   title,
   children,
+  activeView = 'build',
+  onViewChange,
 }: {
   title: string;
   children: ReactNode;
+  activeView?: 'build' | 'preview';
+  onViewChange?: (view: 'build' | 'preview') => void;
 }) {
   return (
     <div className="mx-auto max-w-300 space-y-5 pb-24">
@@ -39,8 +43,11 @@ export function AssignmentTemplateEditorShell({
         <button
           type="button"
           role="tab"
-          aria-selected="true"
-          className="inline-flex min-h-10 items-center gap-2 rounded-full bg-brand-navy px-5 text-sm font-semibold text-white"
+          aria-selected={activeView === 'build'}
+          onClick={() => onViewChange?.('build')}
+          className={`inline-flex min-h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold ${
+            activeView === 'build' ? 'bg-brand-navy text-white' : 'text-gray-500'
+          }`}
         >
           <PencilLine className="size-4" aria-hidden="true" />
           Build
@@ -48,9 +55,11 @@ export function AssignmentTemplateEditorShell({
         <button
           type="button"
           role="tab"
-          aria-selected="false"
-          disabled
-          className="inline-flex min-h-10 cursor-not-allowed items-center gap-2 rounded-full px-5 text-sm font-semibold text-gray-500"
+          aria-selected={activeView === 'preview'}
+          onClick={() => onViewChange?.('preview')}
+          className={`inline-flex min-h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold ${
+            activeView === 'preview' ? 'bg-brand-navy text-white' : 'text-gray-500'
+          }`}
         >
           <Eye className="size-4" aria-hidden="true" />
           Student preview

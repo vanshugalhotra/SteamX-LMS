@@ -22,12 +22,22 @@ import {
   useUpdateAssignmentTemplate,
 } from '../queries';
 import { AssignmentTemplateBlueprintEditor } from './AssignmentTemplateBlueprintEditor';
-import { normalizeBlueprintItems, type ClientBlueprintItem } from '../model/blueprint';
+import {
+  normalizeBlueprintItems,
+  normalizeRubric,
+  type ClientBlueprintItem,
+} from '../model/blueprint';
+import { AssignmentTemplateRubricEditor } from './AssignmentTemplateRubricEditor';
+import {
+  AssignmentTemplateStudentPreview,
+  type StudentPreviewItem,
+} from './AssignmentTemplateStudentPreview';
 
 interface AssignmentTemplateFormProps {
   template?: AssignmentTemplate;
   onDone: (id?: string) => void;
   onCancel: () => void;
+  activeView?: 'build' | 'preview';
 }
 
 function ChecklistIcon({ complete }: { complete: boolean }) {
@@ -46,6 +56,7 @@ export function AssignmentTemplateForm({
   template,
   onDone,
   onCancel,
+  activeView = 'build',
 }: AssignmentTemplateFormProps) {
   const isEdit = Boolean(template);
   const archived = template?.status === 'ARCHIVED';
@@ -76,7 +87,10 @@ export function AssignmentTemplateForm({
       lessonId: template?.lessonId ?? '',
       title: template?.title ?? '',
       description: template?.description ?? '',
-      blueprint: { items: normalizeBlueprintItems(template?.blueprint.items) },
+      blueprint: {
+        items: normalizeBlueprintItems(template?.blueprint.items),
+        rubric: normalizeRubric(template?.blueprint.rubric),
+      },
     },
   });
   const courseId = useWatch({ control, name: 'courseId' });
@@ -84,6 +98,8 @@ export function AssignmentTemplateForm({
   const lessonId = useWatch({ control, name: 'lessonId' });
   const title = useWatch({ control, name: 'title' });
   const blueprintItems = useWatch({ control, name: 'blueprint.items' });
+  const blueprintRubric = useWatch({ control, name: 'blueprint.rubric' });
+  const description = useWatch({ control, name: 'description' });
   const outline = useCourseOutline(courseId);
   const blocker = useUnsavedChangesGuard(isDirty && !isSubmitting);
   const busy = isSubmitting || create.isPending || update.isPending;
@@ -117,7 +133,10 @@ export function AssignmentTemplateForm({
         lessonId: template.lessonId ?? '',
         title: template.title,
         description: template.description ?? '',
-        blueprint: { items: normalizeBlueprintItems(template.blueprint.items) },
+        blueprint: {
+          items: normalizeBlueprintItems(template.blueprint.items),
+          rubric: normalizeRubric(template.blueprint.rubric),
+        },
       });
   }, [reset, template]);
 
@@ -208,11 +227,46 @@ export function AssignmentTemplateForm({
     return Object.keys(nextErrors).length === 0;
   };
 
+  const validateRubric = (
+    items: AssignmentTemplateFormValues['blueprint']['items'],
+    rubric: AssignmentTemplateFormValues['blueprint']['rubric'],
+  ) => {
+    const limits = defaults.data?.limits.rubric;
+    if (!rubric) return true;
+    if (items.some((item) => item.type === 'SINGLE_CHOICE')) {
+      setBlueprintErrors((current) => ({
+        ...current,
+        rubric: 'A rubric is unavailable for all-Single-choice blueprints',
+      }));
+      return false;
+    }
+    if (!limits) return false;
+    const nextErrors: Record<string, string> = { ...blueprintErrors };
+    rubric.forEach((category, index) => {
+      if (!category.name.trim()) {
+        nextErrors[`rubric-${String(index)}-name`] = 'Enter a category name';
+      } else if (category.name.trim().length > limits.nameMaxLength) {
+        nextErrors[`rubric-${String(index)}-name`] =
+          `Use at most ${String(limits.nameMaxLength)} characters`;
+      }
+      if ((category.description ?? '').length > limits.descriptionMaxLength) {
+        nextErrors[`rubric-${String(index)}-description`] =
+          `Use at most ${String(limits.descriptionMaxLength)} characters`;
+      }
+    });
+    setBlueprintErrors(nextErrors);
+    return !Object.keys(nextErrors).some((key) => key.startsWith('rubric-') || key === 'rubric');
+  };
+
   const onSubmit = handleSubmit(async (values) => {
     if (busy || archived) return;
     setFormError(null);
     if (!validateBlueprint(values.blueprint.items)) {
       setFormError('Fix the blueprint errors before saving.');
+      return;
+    }
+    if (!validateRubric(values.blueprint.items, values.blueprint.rubric)) {
+      setFormError('Fix the rubric errors before saving.');
       return;
     }
     try {
@@ -247,12 +301,19 @@ export function AssignmentTemplateForm({
       });
       if (template) {
         const hasSingleChoice = items.some((item) => item.type === 'SINGLE_CHOICE');
+        const rubric = hasSingleChoice
+          ? null
+          : ((values.blueprint.rubric ?? null)?.map((category) => ({
+              name: category.name.trim(),
+              description:
+                category.description?.trim() === '' ? null : (category.description?.trim() ?? null),
+            })) ?? null);
         const body = {
           title: values.title.trim(),
           description: values.description.trim() === '' ? null : values.description.trim(),
           blueprint: {
             items,
-            rubric: hasSingleChoice ? null : template.blueprint.rubric,
+            rubric,
             allowResubmission: template.blueprint.allowResubmission,
           },
         };
@@ -261,6 +322,12 @@ export function AssignmentTemplateForm({
         toast.success('Template changes saved');
         onDone();
       } else {
+        const rubric =
+          values.blueprint.rubric?.map((category) => ({
+            name: category.name.trim(),
+            description:
+              category.description?.trim() === '' ? null : (category.description?.trim() ?? null),
+          })) ?? null;
         const body = {
           courseId: values.courseId,
           ...(values.moduleId ? { moduleId: values.moduleId } : {}),
@@ -269,7 +336,7 @@ export function AssignmentTemplateForm({
           description: values.description.trim() === '' ? null : values.description.trim(),
           blueprint: {
             items,
-            rubric: null,
+            rubric,
             allowResubmission: false,
           },
         };
@@ -296,194 +363,267 @@ export function AssignmentTemplateForm({
       <form noValidate onSubmit={submitForm} className="space-y-5">
         {archived && <Alert>This archived template is read-only.</Alert>}
         {formError && <Alert>{formError}</Alert>}
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="space-y-5">
-            <section className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6">
-              <div className="mb-5">
-                <h2 className="text-xl font-bold text-brand-navy">Details</h2>
-              </div>
-              <FormField label="Course *" error={errors.courseId?.message}>
-                {(aria) =>
-                  isEdit ? (
-                    <Input
-                      {...aria}
-                      value={selectedCourseName}
-                      disabled
-                      className="bg-brand-tint"
-                    />
-                  ) : (
-                    <AsyncSelect
-                      {...aria}
-                      value={courseId}
-                      onChange={(value) => {
-                        setValue('courseId', value, { shouldDirty: true });
-                        setValue('moduleId', '', { shouldDirty: true });
-                        setValue('lessonId', '', { shouldDirty: true });
-                      }}
-                      disabled={busy || courses.isPending || courses.isError}
-                      placeholder={courses.isPending ? 'Loading courses…' : 'Select a course'}
-                      useSearch={(search) => staticOptionSearch(courseOptions, search)}
-                    />
-                  )
-                }
-              </FormField>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Module (optional)" error={errors.moduleId?.message}>
+        {activeView === 'preview' ? (
+          <AssignmentTemplateStudentPreview
+            title={title}
+            description={description}
+            courseName={selectedCourseName}
+            items={(blueprintItems as ClientBlueprintItem[]).map((item): StudentPreviewItem => {
+              if (item.type === 'SINGLE_CHOICE') {
+                return {
+                  type: 'SINGLE_CHOICE',
+                  prompt: item.prompt,
+                  options: item.options.map((option) => ({ text: option.text })),
+                };
+              }
+              if (item.type === 'TEXT') {
+                return {
+                  type: 'TEXT',
+                  prompt: item.prompt,
+                  config: { maxLength: item.config?.maxLength ?? 20000 },
+                };
+              }
+              return {
+                type: 'FILE_UPLOAD',
+                prompt: item.prompt,
+                config: item.config,
+              };
+            })}
+            rubric={blueprintRubric ?? null}
+          />
+        ) : (
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="space-y-5">
+              <section className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6">
+                <div className="mb-5">
+                  <h2 className="text-xl font-bold text-brand-navy">Details</h2>
+                </div>
+                <FormField label="Course *" error={errors.courseId?.message}>
                   {(aria) =>
                     isEdit ? (
                       <Input
                         {...aria}
-                        value={selectedModuleName}
+                        value={selectedCourseName}
                         disabled
                         className="bg-brand-tint"
                       />
                     ) : (
                       <AsyncSelect
                         {...aria}
-                        value={moduleId}
+                        value={courseId}
                         onChange={(value) => {
-                          setValue('moduleId', value, { shouldDirty: true });
+                          setValue('courseId', value, { shouldDirty: true });
+                          setValue('moduleId', '', { shouldDirty: true });
                           setValue('lessonId', '', { shouldDirty: true });
                         }}
-                        disabled={busy || !courseId || outline.isPending || outline.isError}
-                        placeholder={courseId ? 'Whole course' : 'Choose a course first'}
-                        useSearch={(search) => staticOptionSearch(moduleOptions, search)}
+                        disabled={busy || courses.isPending || courses.isError}
+                        placeholder={courses.isPending ? 'Loading courses…' : 'Select a course'}
+                        useSearch={(search) => staticOptionSearch(courseOptions, search)}
                       />
                     )
                   }
                 </FormField>
-                <FormField label="Lesson (optional)" error={errors.lessonId?.message}>
-                  {(aria) =>
-                    isEdit ? (
-                      <Input
-                        {...aria}
-                        value={selectedLessonName}
-                        disabled
-                        className="bg-brand-tint"
-                      />
-                    ) : (
-                      <AsyncSelect
-                        {...aria}
-                        value={lessonId}
-                        onChange={(value) => {
-                          setValue('lessonId', value, { shouldDirty: true });
-                          setValue('moduleId', '', { shouldDirty: true });
-                        }}
-                        disabled={busy || !courseId || outline.isPending || outline.isError}
-                        placeholder={courseId ? 'No lesson anchor' : 'Choose a course first'}
-                        useSearch={(search) => staticOptionSearch(lessonOptions, search)}
-                      />
-                    )
-                  }
-                </FormField>
-              </div>
-              {outline.isError && !isEdit && (
-                <div className="space-y-2" role="alert">
-                  <Alert>We couldn&apos;t load the course outline.</Alert>
-                  <Button type="button" variant="secondary" onClick={() => void outline.refetch()}>
-                    Retry outline
-                  </Button>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField label="Module (optional)" error={errors.moduleId?.message}>
+                    {(aria) =>
+                      isEdit ? (
+                        <Input
+                          {...aria}
+                          value={selectedModuleName}
+                          disabled
+                          className="bg-brand-tint"
+                        />
+                      ) : (
+                        <AsyncSelect
+                          {...aria}
+                          value={moduleId}
+                          onChange={(value) => {
+                            setValue('moduleId', value, { shouldDirty: true });
+                            setValue('lessonId', '', { shouldDirty: true });
+                          }}
+                          disabled={busy || !courseId || outline.isPending || outline.isError}
+                          placeholder={courseId ? 'Whole course' : 'Choose a course first'}
+                          useSearch={(search) => staticOptionSearch(moduleOptions, search)}
+                        />
+                      )
+                    }
+                  </FormField>
+                  <FormField label="Lesson (optional)" error={errors.lessonId?.message}>
+                    {(aria) =>
+                      isEdit ? (
+                        <Input
+                          {...aria}
+                          value={selectedLessonName}
+                          disabled
+                          className="bg-brand-tint"
+                        />
+                      ) : (
+                        <AsyncSelect
+                          {...aria}
+                          value={lessonId}
+                          onChange={(value) => {
+                            setValue('lessonId', value, { shouldDirty: true });
+                            setValue('moduleId', '', { shouldDirty: true });
+                          }}
+                          disabled={busy || !courseId || outline.isPending || outline.isError}
+                          placeholder={courseId ? 'No lesson anchor' : 'Choose a course first'}
+                          useSearch={(search) => staticOptionSearch(lessonOptions, search)}
+                        />
+                      )
+                    }
+                  </FormField>
                 </div>
-              )}
-              <FormField label="Title *" error={errors.title?.message}>
-                {(aria) => (
-                  <Input
-                    {...aria}
-                    {...register('title')}
-                    maxLength={200}
-                    disabled={busy || archived}
-                    placeholder="e.g. Line-following bot build log"
-                  />
+                {outline.isError && !isEdit && (
+                  <div className="space-y-2" role="alert">
+                    <Alert>We couldn&apos;t load the course outline.</Alert>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => void outline.refetch()}
+                    >
+                      Retry outline
+                    </Button>
+                  </div>
                 )}
-              </FormField>
-              <FormField label="Instructions for students" error={errors.description?.message}>
-                {(aria) => (
-                  <Textarea
-                    {...aria}
-                    {...register('description')}
-                    maxLength={2000}
-                    rows={4}
-                    disabled={busy || archived}
-                    placeholder="Explain what students should do and how it will be reviewed."
-                  />
-                )}
-              </FormField>
-            </section>
-            {defaults.isPending && (
-              <div
-                role="status"
-                aria-label="Loading assignment defaults"
-                className="h-48 animate-pulse rounded-[20px] bg-gray-100"
-              />
-            )}
-            {defaults.isError && (
-              <section className="rounded-[20px] border border-gray-200 bg-white p-[22px]">
-                <Alert>We couldn&apos;t load assignment defaults.</Alert>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="mt-3"
-                  onClick={() => void defaults.refetch()}
-                >
-                  Retry defaults
-                </Button>
+                <FormField label="Title *" error={errors.title?.message}>
+                  {(aria) => (
+                    <Input
+                      {...aria}
+                      {...register('title')}
+                      maxLength={200}
+                      disabled={busy || archived}
+                      placeholder="e.g. Line-following bot build log"
+                    />
+                  )}
+                </FormField>
+                <FormField label="Instructions for students" error={errors.description?.message}>
+                  {(aria) => (
+                    <Textarea
+                      {...aria}
+                      {...register('description')}
+                      maxLength={2000}
+                      rows={4}
+                      disabled={busy || archived}
+                      placeholder="Explain what students should do and how it will be reviewed."
+                    />
+                  )}
+                </FormField>
               </section>
-            )}
-            {defaults.data && (
-              <AssignmentTemplateBlueprintEditor
-                items={blueprintItems as ClientBlueprintItem[]}
-                onChange={(items) => {
-                  setValue('blueprint.items', items, {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                  });
-                }}
-                defaults={defaults.data}
-                busy={busy}
-                archived={archived}
-                errors={blueprintErrors}
-              />
-            )}
+              {defaults.isPending && (
+                <div
+                  role="status"
+                  aria-label="Loading assignment defaults"
+                  className="h-48 animate-pulse rounded-[20px] bg-gray-100"
+                />
+              )}
+              {defaults.isError && (
+                <section className="rounded-[20px] border border-gray-200 bg-white p-[22px]">
+                  <Alert>We couldn&apos;t load assignment defaults.</Alert>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="mt-3"
+                    onClick={() => void defaults.refetch()}
+                  >
+                    Retry defaults
+                  </Button>
+                </section>
+              )}
+              {defaults.data && (
+                <>
+                  <AssignmentTemplateBlueprintEditor
+                    items={blueprintItems as ClientBlueprintItem[]}
+                    onChange={(items) => {
+                      setValue('blueprint.items', items, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                      if (items.some((item) => item.type === 'SINGLE_CHOICE')) {
+                        setValue('blueprint.rubric', null, { shouldDirty: true });
+                      }
+                    }}
+                    defaults={defaults.data}
+                    busy={busy}
+                    archived={archived}
+                    errors={blueprintErrors}
+                  />
+                  <AssignmentTemplateRubricEditor
+                    enabled={blueprintRubric !== null && blueprintRubric !== undefined}
+                    categories={
+                      blueprintRubric ??
+                      defaults.data.rubric.categories.map((category) => ({ ...category }))
+                    }
+                    onEnabledChange={(enabled) => {
+                      if (enabled) {
+                        setValue(
+                          'blueprint.rubric',
+                          defaults.data.rubric.categories.map((category) => ({ ...category })),
+                          { shouldDirty: true, shouldValidate: true },
+                        );
+                      } else {
+                        setValue('blueprint.rubric', null, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                      }
+                    }}
+                    onChange={(categories) => {
+                      setValue('blueprint.rubric', categories, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }}
+                    defaults={defaults.data}
+                    busy={busy}
+                    archived={archived}
+                    blockedByChoice={(blueprintItems as ClientBlueprintItem[]).some(
+                      (item) => item.type === 'SINGLE_CHOICE',
+                    )}
+                    errors={blueprintErrors}
+                  />
+                </>
+              )}
+            </div>
+            <aside className="space-y-5 lg:sticky lg:top-24">
+              <section className="rounded-3xl border border-gray-200 bg-white p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="font-bold text-brand-navy">Before you activate</h2>
+                  <span className="rounded-full bg-brand-draft px-3 py-1 text-xs font-semibold text-brand-draft-ink">
+                    Draft
+                  </span>
+                </div>
+                <ul className="mt-5 space-y-4 text-sm">
+                  <li className="flex items-start gap-3">
+                    <ChecklistIcon complete={Boolean(courseId)} />
+                    <span className="font-medium text-gray-700">
+                      Select a course for this template
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <ChecklistIcon complete={Boolean(title.trim())} />
+                    <span className="font-medium text-gray-700">Enter a title</span>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-brand-tint text-brand-navy">
+                      <AlertTriangle className="size-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="font-medium text-gray-700">
+                      Add at least one item to the blueprint
+                    </span>
+                  </li>
+                </ul>
+                <p className="mt-5 text-sm leading-relaxed text-gray-500">
+                  You can save a draft at any time.
+                </p>
+              </section>
+              <section className="rounded-3xl border border-gray-200 bg-white p-5 text-sm leading-relaxed text-gray-500">
+                <Info className="mb-3 size-5 text-brand-navy" aria-hidden="true" />
+                Activating makes this template available for Teachers to copy. It does not publish
+                an assignment to Students.
+              </section>
+            </aside>
           </div>
-          <aside className="space-y-5 lg:sticky lg:top-24">
-            <section className="rounded-3xl border border-gray-200 bg-white p-5">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-bold text-brand-navy">Before you activate</h2>
-                <span className="rounded-full bg-brand-draft px-3 py-1 text-xs font-semibold text-brand-draft-ink">
-                  Draft
-                </span>
-              </div>
-              <ul className="mt-5 space-y-4 text-sm">
-                <li className="flex items-start gap-3">
-                  <ChecklistIcon complete={Boolean(courseId)} />
-                  <span className="font-medium text-gray-700">
-                    Select a course for this template
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <ChecklistIcon complete={Boolean(title.trim())} />
-                  <span className="font-medium text-gray-700">Enter a title</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-brand-tint text-brand-navy">
-                    <AlertTriangle className="size-3.5" aria-hidden="true" />
-                  </span>
-                  <span className="font-medium text-gray-700">
-                    Add at least one item to the blueprint
-                  </span>
-                </li>
-              </ul>
-              <p className="mt-5 text-sm leading-relaxed text-gray-500">
-                You can save a draft at any time.
-              </p>
-            </section>
-            <section className="rounded-3xl border border-gray-200 bg-white p-5 text-sm leading-relaxed text-gray-500">
-              <Info className="mb-3 size-5 text-brand-navy" aria-hidden="true" />
-              Activating makes this template available for Teachers to copy. It does not publish an
-              assignment to Students.
-            </section>
-          </aside>
-        </div>
+        )}
         <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-gray-200 bg-white/95 p-3 pl-4 shadow-xl backdrop-blur">
           <p className="flex min-w-56 flex-1 items-start gap-2 text-xs leading-relaxed text-gray-500">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

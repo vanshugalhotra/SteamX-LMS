@@ -1,9 +1,28 @@
-import type { AssignmentAllowedFileType, AssignmentBlueprintItem } from './types';
+import type {
+  AssignmentAllowedFileType,
+  AssignmentBlueprintItem,
+  AssignmentRubricCategory,
+} from './types';
 
 export type ClientBlueprintItem = AssignmentBlueprintItem & { clientId: string };
 
 export function temporaryBlueprintId() {
   return `item-${crypto.randomUUID()}`;
+}
+
+export function normalizeRubric(rubric: unknown): AssignmentRubricCategory[] | null {
+  if (!Array.isArray(rubric) || rubric.length !== 4) return null;
+  const categories = rubric.flatMap((category): AssignmentRubricCategory[] => {
+    if (!category || typeof category !== 'object') return [];
+    const value = category as Record<string, unknown>;
+    return [
+      {
+        name: typeof value.name === 'string' ? value.name : '',
+        description: typeof value.description === 'string' ? value.description : null,
+      },
+    ];
+  });
+  return categories.length === 4 ? categories : null;
 }
 
 export function normalizeBlueprintItems(items: unknown[] = []): ClientBlueprintItem[] {

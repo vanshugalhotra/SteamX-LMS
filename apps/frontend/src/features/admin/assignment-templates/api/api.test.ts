@@ -78,7 +78,7 @@ describe('assignment template API', () => {
             config: { maxLength: 1000 },
           },
         ],
-        rubric: [{ name: 'Existing' }],
+        rubric: [{ name: 'Existing', description: null }],
         allowResubmission: true,
       },
     });
@@ -93,7 +93,7 @@ describe('assignment template API', () => {
               config: { maxLength: 1000 },
             },
           ],
-          rubric: [{ name: 'Existing' }],
+          rubric: [{ name: 'Existing', description: null }],
           allowResubmission: true,
         },
       }),
