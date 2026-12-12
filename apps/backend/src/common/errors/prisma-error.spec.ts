@@ -62,6 +62,19 @@ describe('Prisma error helpers', () => {
     expect(mapped?.getResponse()).toEqual(body);
   });
 
+  it('maps PostgreSQL statement cancellations to a stable service-unavailable error', () => {
+    const error = createPrismaError('P2010', {
+      driverAdapterError: { cause: { originalCode: '57014' } },
+    });
+    const mapped = mapPrismaError(error);
+
+    expect(mapped?.getStatus()).toBe(503);
+    expect(mapped?.getResponse()).toEqual({
+      code: 'DATABASE_QUERY_TIMEOUT',
+      message: 'Database query timed out',
+    });
+  });
+
   it.each([createPrismaError('P2010'), new Error('ordinary error')])(
     'does not map unknown errors',
     (error) => {

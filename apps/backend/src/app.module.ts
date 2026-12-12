@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
 import { AuthGuard } from './auth/guards/auth.guard.js';
 import { OriginGuard } from './auth/guards/origin.guard.js';
@@ -21,6 +22,7 @@ import { LearningModule } from './learning/learning.module.js';
 import { AssignmentsModule } from './assignments/assignments.module.js';
 import { ProgressModule } from './progress/progress.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
+import { ThrottlingModule } from './throttling/throttling.module.js';
 
 @Module({
   imports: [
@@ -30,6 +32,7 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
       validate: validateEnv,
     }),
     AuthModule,
+    ThrottlingModule,
     LoggingModule,
     HealthModule,
     SchoolsModule,
@@ -47,6 +50,7 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
   ],
   providers: [
     { provide: APP_GUARD, useClass: OriginGuard },
+    { provide: APP_GUARD, useExisting: ThrottlerGuard },
     { provide: APP_GUARD, useExisting: AuthGuard },
     { provide: APP_GUARD, useExisting: PermissionGuard },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },

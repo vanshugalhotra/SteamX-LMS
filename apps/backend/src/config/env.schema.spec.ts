@@ -33,6 +33,10 @@ describe('validateEnv', () => {
       DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
       DB_POOL_MAX: 10,
       DB_CONNECTION_TIMEOUT_MS: 5_000,
+      DB_STATEMENT_TIMEOUT_MS: 15_000,
+      THROTTLE_USER_PER_MIN: 120,
+      THROTTLE_IP_PER_MIN: 300,
+      THROTTLE_LOGIN_PER_MIN: 10,
       AUTH_JWT_SECRET: VALID_SECRET,
       AUTH_TOKEN_TTL_SECONDS: 86_400,
       CORS_ORIGINS: ['http://localhost:5173', 'https://steamx.example'],
@@ -85,9 +89,44 @@ describe('validateEnv', () => {
       DB_POOL_MAX: '25',
       DB_CONNECTION_TIMEOUT_MS: '8000',
     });
-
     expect(env.DB_POOL_MAX).toBe(25);
     expect(env.DB_CONNECTION_TIMEOUT_MS).toBe(8_000);
+  });
+
+  it('rejects a statement timeout below one second', () => {
+    expect(() =>
+      validateEnv({
+        AUTH_JWT_SECRET: VALID_SECRET,
+        DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
+        DB_STATEMENT_TIMEOUT_MS: '999',
+      }),
+    ).toThrow('- DB_STATEMENT_TIMEOUT_MS: must be at least 1000');
+  });
+
+  it('accepts a statement timeout of one second', () => {
+    const env = validateEnv({
+      AUTH_JWT_SECRET: VALID_SECRET,
+      DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
+      DB_STATEMENT_TIMEOUT_MS: '1000',
+    });
+
+    expect(env.DB_STATEMENT_TIMEOUT_MS).toBe(1_000);
+  });
+
+  it('rejects throttling values below one', () => {
+    for (const variable of [
+      'THROTTLE_USER_PER_MIN',
+      'THROTTLE_IP_PER_MIN',
+      'THROTTLE_LOGIN_PER_MIN',
+    ] as const) {
+      expect(() =>
+        validateEnv({
+          AUTH_JWT_SECRET: VALID_SECRET,
+          DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
+          [variable]: '0',
+        }),
+      ).toThrow(`- ${variable}:`);
+    }
   });
 
   it('uses the supplied Git SHA as the application version', () => {

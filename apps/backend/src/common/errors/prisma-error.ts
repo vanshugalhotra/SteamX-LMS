@@ -1,6 +1,18 @@
 /** Extracts safe Prisma error information and maps known constraint cases to API exceptions. */
-import { ConflictException, HttpException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  HttpException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { API_ERROR } from './api-errors.js';
+
+const PG_POOL_TIMEOUT_MESSAGE = 'timeout exceeded when trying to connect';
+
+/** Identifies pg-pool's connection-acquisition timeout without matching unrelated failures. */
+export function isPgPoolTimeoutError(error: unknown): error is Error {
+  return error instanceof Error && error.message === PG_POOL_TIMEOUT_MESSAGE;
+}
 
 type PrismaKnownError = {
   name: 'PrismaClientKnownRequestError';
@@ -108,6 +120,10 @@ export function throwNotFoundOnMissing(error: unknown): void {
 
 /** Maps common Prisma constraint failures to safe API exceptions. */
 export function mapPrismaError(error: unknown): HttpException | undefined {
+  if (getPostgresCode(error) === '57014') {
+    return new ServiceUnavailableException(API_ERROR.DATABASE_QUERY_TIMEOUT);
+  }
+
   if (!isPrismaKnownError(error)) {
     return undefined;
   }

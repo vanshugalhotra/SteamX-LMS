@@ -11,15 +11,26 @@ import type { ValidationError } from 'class-validator';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
+import type { Server } from 'node:http';
 import { AUTH_COOKIE_NAME } from './auth/auth.constants.js';
 import type { Env } from './config/env.schema.js';
 import { API_ERROR } from './common/errors/api-errors.js';
 import { getValidationDetails } from './common/validation/validation-details.js';
 
 export const JSON_BODY_LIMIT = '1mb';
+const TRUST_PROXY_HOPS = 2; // CloudFront -> ALB -> app.
+const KEEP_ALIVE_TIMEOUT_MS = 65_000;
+const HEADERS_TIMEOUT_MS = 66_000;
+const REQUEST_TIMEOUT_MS = 70_000;
 
 /** Configures the Nest application before it begins accepting requests. */
 export function configureApp(app: INestApplication): void {
+  const server = app.getHttpServer() as Server;
+  server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
+  server.headersTimeout = HEADERS_TIMEOUT_MS;
+  server.requestTimeout = REQUEST_TIMEOUT_MS;
+  app.getHttpAdapter().getInstance().set('trust proxy', TRUST_PROXY_HOPS);
+
   app.useLogger(app.get(Logger));
   app.flushLogs();
 
