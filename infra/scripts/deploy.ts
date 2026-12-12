@@ -2,11 +2,11 @@
 import {
   getConfig,
   getGitShortSha,
-  isRdsStopped,
+  ensureRdsAvailable,
+  getRdsStatus,
   run,
   runCapture,
   stackPrefix,
-  startRdsAndWait,
 } from './helpers.js';
 
 const VALID_TARGETS = ['all', 'cert', 'foundation', 'app'] as const;
@@ -63,8 +63,10 @@ async function main(): Promise<void> {
       }
       case 'foundation': {
         console.log('\n=== Deploying Foundation stack ===');
-        if (isRdsStopped(config)) {
-          startRdsAndWait(config);
+        if (getRdsStatus(config) !== 'absent') {
+          await ensureRdsAvailable(config);
+        } else {
+          console.log('RDS is absent; Foundation deployment will create it.');
         }
         deployStack(`${prefix}EdgeProtection`);
         deployStack(`${prefix}Foundation`, `-c localDev=${localDev}`);
@@ -72,9 +74,7 @@ async function main(): Promise<void> {
       }
       case 'app': {
         console.log('\n=== Deploying App stack ===');
-        if (isRdsStopped(config)) {
-          startRdsAndWait(config);
-        }
+        await ensureRdsAvailable(config);
 
         const sha = getGitShortSha();
         const repoUri = runCapture(

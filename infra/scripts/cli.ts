@@ -1,12 +1,17 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
 /** CLI entry point for lifecycle scripts. */
 const COMMANDS: Record<string, string> = {
-  deploy: './deploy.js',
-  stop: './stop.js',
-  start: './start.js',
-  destroy: './destroy.js',
-  'destroy-data': './destroy-data.js',
-  'destroy-all': './destroy-all.js',
-  'create-admin': './create-admin.js',
+  deploy: './deploy.ts',
+  stop: './stop.ts',
+  start: './start.ts',
+  destroy: './destroy.ts',
+  'destroy-data': './destroy-data.ts',
+  'destroy-all': './destroy-all.ts',
+  'create-admin': './create-admin.ts',
+  status: './status.ts',
+  'media-smoke': './media-smoke.ts',
 };
 
 const command = process.argv[2];
@@ -17,6 +22,20 @@ if (!command || !(command in COMMANDS)) {
   process.exit(1);
 }
 
-// Forward remaining args: strip 'node cli.ts <command>' → pass everything after the command
-process.argv = [process.argv[0]!, process.argv[1]!, ...process.argv.slice(3)];
-await import(COMMANDS[command]!);
+const startedAt = Date.now();
+const scriptPath = fileURLToPath(new URL(COMMANDS[command]!, import.meta.url));
+const result = spawnSync(
+  process.execPath,
+  ['--import', 'tsx', scriptPath, ...process.argv.slice(3)],
+  {
+    stdio: 'inherit',
+    windowsHide: true,
+  },
+);
+const elapsedSeconds = (Date.now() - startedAt) / 1000;
+const elapsedMinutes = Math.floor(elapsedSeconds / 60);
+const elapsedRemainder = elapsedSeconds - elapsedMinutes * 60;
+console.log(
+  `Elapsed time: ${elapsedSeconds.toFixed(1)}s (${elapsedMinutes}m ${elapsedRemainder.toFixed(1)}s)`,
+);
+process.exitCode = result.status ?? 1;

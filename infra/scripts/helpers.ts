@@ -85,6 +85,99 @@ export function getGitShortSha(): string {
   return runCapture('git rev-parse --short HEAD');
 }
 
+export type RdsStatusAction =
+  | { type: 'none' }
+  | { type: 'start-and-wait' }
+  | { type: 'wait-for-stopped' }
+  | { type: 'wait-for-available' };
+
+export function decideRdsStatusAction(status: string): RdsStatusAction {
+  const normalized = status.trim().toLowerCase();
+  if (normalized === 'available') {
+    return { type: 'none' };
+  }
+  if (normalized === 'stopped') {
+    return { type: 'start-and-wait' };
+  }
+  if (normalized === 'stopping') {
+    return { type: 'wait-for-stopped' };
+  }
+  if (
+    normalized === 'starting' ||
+    normalized === 'rebooting' ||
+    normalized === 'modifying' ||
+    normalized === 'backing-up' ||
+    normalized === 'creating' ||
+    normalized === 'maintenance' ||
+    normalized === 'storage-optimization' ||
+    normalized === 'renaming' ||
+    normalized === 'restoring' ||
+    normalized === 'configuring-enhanced-monitoring'
+  ) {
+    return { type: 'wait-for-available' };
+  }
+  throw new Error(`Unknown or failed RDS status: ${status}`);
+}
+
+export function getRdsStatus(config: EnvConfig): string {
+  try {
+    return runCapture(
+      `aws rds describe-db-instances --db-instance-identifier steamx --region ${config.region} --query "DBInstances[0].DBInstanceStatus" --output text`,
+    );
+  } catch (error: unknown) {
+    const stderr =
+      typeof error === 'object' && error !== null && 'stderr' in error
+        ? String(error.stderr ?? '')
+        : '';
+    if (stderr.includes('DBInstanceNotFound') || stderr.includes('does not exist')) {
+      return 'absent';
+    }
+    throw error;
+  }
+}
+
+export async function ensureRdsAvailable(config: EnvConfig): Promise<void> {
+  let status = getRdsStatus(config);
+  if (status === 'absent') {
+    throw new Error('RDS instance steamx is absent; deploy Foundation first.');
+  }
+
+  let action = decideRdsStatusAction(status);
+  if (action.type === 'wait-for-stopped') {
+    const deadline = Date.now() + 15 * 60 * 1000;
+    console.log('RDS is stopping; waiting up to 15 minutes for it to stop...');
+    while (true) {
+      if (Date.now() >= deadline) {
+        throw new Error(`Timed out waiting 15 minutes for RDS to stop (last status: ${status}).`);
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 15_000));
+      status = getRdsStatus(config);
+      action = decideRdsStatusAction(status);
+      if (action.type === 'start-and-wait') {
+        break;
+      }
+      if (action.type !== 'wait-for-stopped') {
+        throw new Error(`RDS entered unexpected status ${status} while stopping.`);
+      }
+    }
+  }
+
+  status = getRdsStatus(config);
+  action = decideRdsStatusAction(status);
+  if (action.type === 'start-and-wait') {
+    startRdsAndWait(config);
+  } else if (action.type === 'wait-for-available') {
+    console.log(`RDS is ${status}; waiting for it to become available...`);
+    run(
+      `aws rds wait db-instance-available --db-instance-identifier steamx --region ${config.region}`,
+    );
+  } else if (action.type === 'none') {
+    console.log('RDS is already available.');
+  } else {
+    throw new Error(`Unexpected RDS status action ${action.type} for status ${status}.`);
+  }
+}
+
 export function isRdsStopped(config: EnvConfig): boolean {
   try {
     const result = runCapture(
@@ -151,5 +244,22 @@ export function appStackExists(config: EnvConfig): boolean {
     return !status.includes('DELETE_COMPLETE');
   } catch {
     return false;
+  }
+}
+
+export function cloudFormationStatus(config: EnvConfig, stackName: string): 'absent' | string {
+  try {
+    return runCapture(
+      `aws cloudformation describe-stacks --stack-name ${stackName} --region ${config.region} --query "Stacks[0].StackStatus" --output text`,
+    );
+  } catch (error: unknown) {
+    const stderr =
+      typeof error === 'object' && error !== null && 'stderr' in error
+        ? String(error.stderr ?? '')
+        : '';
+    if (stderr.includes('does not exist') || stderr.includes('ValidationError')) {
+      return 'absent';
+    }
+    throw error;
   }
 }

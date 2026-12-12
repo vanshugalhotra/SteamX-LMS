@@ -121,6 +121,9 @@ before running the function. Staging uses CloudFront pay-as-you-go; see the
 `staging:destroy` keeps Foundation; data-destroy commands remove it and the separately managed
 signing secret.
 
+For four-state cost tables, 730-hour estimates, public IPv4, and cold-start guidance, see
+[Staging states and cost](./runbooks/deployment.md#staging-states-and-cost).
+
 ## Frontend deployment
 
 Staging frontend deploys on frontend-related changes merged to `main`; GitHub Actions also supports

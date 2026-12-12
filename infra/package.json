@@ -10,16 +10,18 @@
   },
   "scripts": {
     "build": "tsc --noEmit",
+    "lint": "tsc --noEmit",
     "test": "vitest run test",
     "synth": "cdk synth",
-    "staging:deploy": "tsx scripts/deploy.ts",
-    "staging:stop": "tsx scripts/stop.ts",
-    "staging:start": "tsx scripts/start.ts",
-    "staging:destroy": "tsx scripts/destroy.ts",
-    "staging:destroy-data": "tsx scripts/destroy-data.ts",
-    "staging:destroy-all": "tsx scripts/destroy-all.ts",
-    "staging:create-admin": "tsx scripts/create-admin.ts",
-    "staging:media:smoke": "tsx scripts/media-smoke.ts"
+    "staging:deploy": "tsx scripts/cli.ts deploy",
+    "staging:stop": "tsx scripts/cli.ts stop",
+    "staging:start": "tsx scripts/cli.ts start",
+    "staging:destroy": "tsx scripts/cli.ts destroy",
+    "staging:destroy-data": "tsx scripts/cli.ts destroy-data",
+    "staging:destroy-all": "tsx scripts/cli.ts destroy-all",
+    "staging:create-admin": "tsx scripts/cli.ts create-admin",
+    "staging:status": "tsx scripts/cli.ts status",
+    "staging:media:smoke": "tsx scripts/cli.ts media-smoke"
   },
   "dependencies": {
     "aws-cdk-lib": "2.274.0",
