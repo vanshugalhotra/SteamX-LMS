@@ -26,6 +26,10 @@ const DEFAULT_MEDIACONVERT_POLL_INTERVAL_SECONDS = 30;
 const DEFAULT_VIDEO_PROCESSING_TIMEOUT_MINUTES = 120;
 const DEFAULT_MEDIA_COOKIE_TTL_SECONDS = 7_200;
 const MAX_MEDIA_COOKIE_TTL_SECONDS = 86_400;
+const DEFAULT_AWS_REGION = 'ap-south-1';
+const DEFAULT_S3_MEDIA_BUCKET = 'steamx-local-media';
+const DEFAULT_S3_UPLOADS_BUCKET = 'steamx-local-uploads';
+const DEFAULT_MEDIA_BASE_URL = 'https://media.example.test';
 
 const videoRenditionsSchema = z
   .string()
@@ -55,6 +59,26 @@ const videoRenditionsSchema = z
 
     return [...new Set(parsed)].sort((left, right) => right - left);
   });
+
+const optionalEnvironmentString = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().min(1).optional(),
+);
+const mediaBaseUrlSchema = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z
+    .string()
+    .pipe(z.url({ error: 'must be a valid HTTPS origin' }))
+    .refine(
+      (value) => {
+        const url = new URL(value);
+        return url.protocol === 'https:' && url.pathname === '/' && !url.search && !url.hash;
+      },
+      { error: 'must be a valid HTTPS origin' },
+    )
+    .transform((value) => new URL(value).origin)
+    .optional(),
+);
 
 const envSchema = z
   .object({
@@ -91,24 +115,13 @@ const envSchema = z
       .enum(['true', 'false'])
       .transform((value) => value === 'true')
       .optional(),
-    AWS_REGION: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
-    S3_MEDIA_BUCKET: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
-    S3_UPLOADS_BUCKET: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
-    MEDIACONVERT_ROLE_ARN: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
-    MEDIA_BASE_URL: z
-      .string({ error: 'is required' })
-      .min(1, { error: 'is required' })
-      .pipe(z.url({ error: 'must be a valid HTTPS origin' }))
-      .refine(
-        (value) => {
-          const url = new URL(value);
-          return url.protocol === 'https:' && url.pathname === '/' && !url.search && !url.hash;
-        },
-        { error: 'must be a valid HTTPS origin' },
-      )
-      .transform((value) => new URL(value).origin),
-    CLOUDFRONT_KEY_PAIR_ID: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
-    CLOUDFRONT_PRIVATE_KEY: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
+    AWS_REGION: optionalEnvironmentString,
+    S3_MEDIA_BUCKET: optionalEnvironmentString,
+    S3_UPLOADS_BUCKET: optionalEnvironmentString,
+    MEDIACONVERT_ROLE_ARN: optionalEnvironmentString,
+    MEDIA_BASE_URL: mediaBaseUrlSchema,
+    CLOUDFRONT_KEY_PAIR_ID: optionalEnvironmentString,
+    CLOUDFRONT_PRIVATE_KEY: optionalEnvironmentString,
     AWS_ACCESS_KEY_ID: z.preprocess(
       (value) => (value === '' ? undefined : value),
       z.string().min(1).optional(),
@@ -220,6 +233,26 @@ const envSchema = z
         message: 'AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must both be set or both be omitted',
       });
     }
+
+    if (env.NODE_ENV === 'production') {
+      for (const variable of [
+        'AWS_REGION',
+        'S3_MEDIA_BUCKET',
+        'S3_UPLOADS_BUCKET',
+        'MEDIACONVERT_ROLE_ARN',
+        'MEDIA_BASE_URL',
+        'CLOUDFRONT_KEY_PAIR_ID',
+        'CLOUDFRONT_PRIVATE_KEY',
+      ] as const) {
+        if (!env[variable]) {
+          context.addIssue({
+            code: 'custom',
+            path: [variable],
+            message: 'is required in production',
+          });
+        }
+      }
+    }
   })
   .transform((env) => ({
     NODE_ENV: env.NODE_ENV,
@@ -234,15 +267,15 @@ const envSchema = z
     CORS_ORIGINS: env.CORS_ORIGINS,
     SWAGGER_ENABLED: env.SWAGGER_ENABLED ?? env.NODE_ENV === 'development',
     storage: {
-      region: env.AWS_REGION,
-      mediaBucket: env.S3_MEDIA_BUCKET,
-      uploadsBucket: env.S3_UPLOADS_BUCKET,
+      region: env.AWS_REGION ?? DEFAULT_AWS_REGION,
+      mediaBucket: env.S3_MEDIA_BUCKET ?? DEFAULT_S3_MEDIA_BUCKET,
+      uploadsBucket: env.S3_UPLOADS_BUCKET ?? DEFAULT_S3_UPLOADS_BUCKET,
       accessKeyId: env.AWS_ACCESS_KEY_ID,
       secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
       uploadUrlTtlSeconds: env.UPLOAD_URL_TTL_SECONDS,
     },
     mediaConvert: {
-      roleArn: env.MEDIACONVERT_ROLE_ARN,
+      roleArn: env.MEDIACONVERT_ROLE_ARN ?? '',
       hlsSegmentSeconds: env.VIDEO_HLS_SEGMENT_SECONDS,
       hlsRenditions: env.VIDEO_HLS_RENDITIONS,
       pollEnabled: env.MEDIACONVERT_POLL_ENABLED,
@@ -250,9 +283,9 @@ const envSchema = z
       processingTimeoutMinutes: env.VIDEO_PROCESSING_TIMEOUT_MINUTES,
     },
     mediaPlayback: {
-      baseUrl: env.MEDIA_BASE_URL,
-      keyPairId: env.CLOUDFRONT_KEY_PAIR_ID,
-      privateKey: env.CLOUDFRONT_PRIVATE_KEY,
+      baseUrl: env.MEDIA_BASE_URL ?? DEFAULT_MEDIA_BASE_URL,
+      keyPairId: env.CLOUDFRONT_KEY_PAIR_ID ?? '',
+      privateKey: env.CLOUDFRONT_PRIVATE_KEY ?? '',
       cookieTtlSeconds: env.MEDIA_COOKIE_TTL_SECONDS,
     },
     cleanup: {
