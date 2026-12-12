@@ -32,6 +32,7 @@ function createFoundationStack(
     stackName: 'SteamxStagingFoundation',
     env: { account, region: config.region },
     edgeCertificate,
+    edgeWebAclArn: `arn:aws:wafv2:us-east-1:${account}:global/webacl/steamx-staging-edge-protection/12345678-1234-1234-1234-123456789012`,
     localDev,
     crossRegionReferences: true,
   });
@@ -384,6 +385,7 @@ describe('FoundationStack', () => {
         ResponseHeadersPolicyId: string;
         ViewerProtocolPolicy: string;
       };
+      WebACLId: string;
       ViewerCertificate: {
         AcmCertificateArn: string;
         MinimumProtocolVersion: string;
@@ -403,6 +405,9 @@ describe('FoundationStack', () => {
       PriceClass?: string;
     };
     expect(distributionConfig.Aliases).toEqual(['learn.version26.in']);
+    expect(distributionConfig.WebACLId).toContain(
+      'arn:aws:wafv2:us-east-1:123456789012:global/webacl/steamx-staging-edge-protection/',
+    );
     expect(distributionConfig.ViewerCertificate).toMatchObject({
       AcmCertificateArn:
         'arn:aws:acm:us-east-1:123456789012:certificate/12345678-1234-1234-1234-123456789012',
@@ -443,25 +448,24 @@ describe('FoundationStack', () => {
 
     expect(distributionConfig.CacheBehaviors.map((behavior) => behavior.PathPattern)).toEqual([
       '/api/*',
-      '/health/*',
       '/media/*',
     ]);
-    const apiBehaviors = distributionConfig.CacheBehaviors.filter((behavior) =>
-      ['/api/*', '/health/*'].includes(behavior.PathPattern),
+    expect(
+      distributionConfig.CacheBehaviors.some((behavior) =>
+        behavior.PathPattern.startsWith('/health/'),
+      ),
+    ).toBe(false);
+    const apiBehavior = distributionConfig.CacheBehaviors.find(
+      (behavior) => behavior.PathPattern === '/api/*',
     );
-    expect(apiBehaviors[0]?.TargetOriginId).toBe(apiBehaviors[1]?.TargetOriginId);
-    for (const behavior of apiBehaviors) {
-      expect(behavior).toMatchObject({
-        CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad',
-        OriginRequestPolicyId: 'b689b0a8-53d0-40ab-baf2-68738e2966ac',
-        ViewerProtocolPolicy: 'https-only',
-      });
-      const expectedMethods =
-        behavior.PathPattern === '/api/*'
-          ? ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'PUT']
-          : ['GET', 'HEAD'];
-      expect([...behavior.AllowedMethods].sort()).toEqual(expectedMethods.sort());
-    }
+    expect(apiBehavior).toMatchObject({
+      CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad',
+      OriginRequestPolicyId: 'b689b0a8-53d0-40ab-baf2-68738e2966ac',
+      ViewerProtocolPolicy: 'https-only',
+    });
+    expect([...apiBehavior!.AllowedMethods].sort()).toEqual(
+      ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'PUT'].sort(),
+    );
 
     const apiOrigin = distributionConfig.Origins.find(
       (origin) => origin.DomainName === 'origin.version26.in',

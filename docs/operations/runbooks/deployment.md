@@ -94,17 +94,18 @@ checkout. Migrations run automatically at container startup.
    aws cloudfront create-invalidation --distribution-id <DistributionId> --paths "/*"
    ```
 
-## Stop staging (save cost)
+## Stop staging
 
 ```powershell
 pnpm --dir infra staging:stop
 ```
 
-Scales ECS to 0 and stops RDS. Remaining costs: stopped RDS storage, S3, CloudFront.
+Scales ECS to 0 and stops RDS. The ALB and its public IPv4 addresses keep billing while
+stopped, along with Secrets Manager secrets, ECR, WAF/CloudFront, RDS storage and backups,
+S3 and CloudWatch storage. RDS automatically restarts after 7 days.
 
-> [!NOTE]
-> AWS automatically restarts stopped RDS instances after 7 days. If staging stays unused
-> longer, re-run `staging:stop` or accept the brief cost.
+Use `staging:destroy` for anything longer than a short pause. Check AWS Cost Explorer for
+actual costs.
 
 ## Restart staging
 
@@ -129,6 +130,11 @@ pnpm --dir infra staging:destroy-all
 
 Each destructive step requires confirmation. `destroy-data` refuses if the App stack still exists
 or `protectData` is true.
+
+## Staging command mapping
+
+- **Up:** `pnpm staging:deploy app`
+- **Down:** `pnpm staging:destroy`
 
 ## Rollback a bad deploy
 

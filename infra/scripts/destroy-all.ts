@@ -1,4 +1,4 @@
-/** staging:destroy-all — Destroy everything: Foundation (data) + Cert. */
+/** staging:destroy-all — Destroy everything: Foundation (data), EdgeProtection, and Cert. */
 import {
   appStackExists,
   deleteLocalDevAccessKeys,
@@ -25,6 +25,7 @@ async function main(): Promise<void> {
 
   console.log('⚠️  This will PERMANENTLY DELETE ALL INFRASTRUCTURE:');
   console.log('  - Database, buckets, secrets, ECR, VPC (Foundation)');
+  console.log('  - CloudFront WAF web ACL (EdgeProtection)');
   console.log('  - CloudFront certificate (Cert)\n');
 
   await promptConfirmation('destroy staging data');
@@ -32,6 +33,7 @@ async function main(): Promise<void> {
   deleteLocalDevAccessKeys(config);
   run(`pnpm exec cdk destroy ${prefix}Foundation --exclusively --force`);
   deleteMediaSigningPrivateKeySecret(config);
+  run(`pnpm exec cdk destroy ${prefix}EdgeProtection --exclusively --force`);
   run(`pnpm exec cdk destroy ${prefix}Cert --exclusively --force`);
 
   console.log('\n✓ All stacks destroyed.');

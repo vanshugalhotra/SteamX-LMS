@@ -37,6 +37,7 @@ function createTemplates(imageTag?: string) {
       stackName: 'SteamxStagingFoundation',
       env,
       edgeCertificate,
+      edgeWebAclArn: `arn:aws:wafv2:us-east-1:${account}:global/webacl/steamx-staging-edge-protection/12345678-1234-1234-1234-123456789012`,
       localDev: false,
       crossRegionReferences: true,
     },
@@ -101,6 +102,7 @@ describe('AppStack', () => {
       PortMappings: [{ ContainerPort: API_PORT }],
       Environment: expect.arrayContaining([
         { Name: 'NODE_ENV', Value: 'production' },
+        { Name: 'SWAGGER_ENABLED', Value: 'false' },
         { Name: 'PORT', Value: String(API_PORT) },
         { Name: 'AWS_REGION', Value: stagingConfig.region },
         { Name: 'S3_MEDIA_BUCKET', Value: expect.anything() },
