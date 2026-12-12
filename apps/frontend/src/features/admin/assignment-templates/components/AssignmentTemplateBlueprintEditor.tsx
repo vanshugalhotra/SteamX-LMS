@@ -7,10 +7,7 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import type { AssignmentAllowedFileType, AssignmentDefaults } from '../model/types';
-import {
-  temporaryBlueprintId,
-  type ClientBlueprintItem,
-} from '../model/blueprint';
+import { temporaryBlueprintId, type ClientBlueprintItem } from '../model/blueprint';
 
 function fileTypeSelectionKey(types: AssignmentAllowedFileType[]) {
   const ordered = ['PDF', 'IMAGE', 'PRESENTATION'].filter((type) =>
@@ -119,9 +116,7 @@ export function AssignmentTemplateBlueprintEditor({
           Single-choice items cannot be mixed with text or file-upload items.
         </Alert>
       )}
-      {errors.blueprint && (
-        <p className="mt-3 text-xs text-danger">{errors.blueprint}</p>
-      )}
+      {errors.blueprint && <p className="mt-3 text-xs text-danger">{errors.blueprint}</p>}
       {items.length === 0 ? (
         <div className="px-5 py-7 text-center">
           <div className="relative mx-auto h-18 w-24" aria-hidden="true">
@@ -132,8 +127,8 @@ export function AssignmentTemplateBlueprintEditor({
           </div>
           <h3 className="mt-2 text-[19px] font-bold text-brand-navy">Start your blueprint</h3>
           <p className="mx-auto mt-2 max-w-md text-[14px] leading-relaxed text-gray-500">
-            Add a Single choice, Text or File upload item. A blueprint is either all
-            Single choice or all Text and File upload.
+            Add a Single choice, Text or File upload item. A blueprint is either all Single choice
+            or all Text and File upload.
           </p>
         </div>
       ) : (
@@ -203,7 +198,9 @@ export function AssignmentTemplateBlueprintEditor({
                     variant="outline"
                     className="size-9.5 p-0"
                     aria-label={`Remove item ${String(index + 1)}`}
-                    onClick={() => { onChange(items.filter((_, itemIndex) => itemIndex !== index)); }}
+                    onClick={() => {
+                      onChange(items.filter((_, itemIndex) => itemIndex !== index));
+                    }}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -213,14 +210,16 @@ export function AssignmentTemplateBlueprintEditor({
                 label={`${item.type === 'SINGLE_CHOICE' ? 'Question' : 'Prompt'} (required)`}
                 error={errors[`item-${String(index)}-prompt`]}
               >
-                {(aria) => (
+                {(aria) =>
                   item.type === 'SINGLE_CHOICE' ? (
                     <Input
                       {...aria}
                       value={item.prompt}
                       maxLength={limits.promptMaxLength}
                       placeholder="e.g. Which part of a robot senses its surroundings?"
-                      onChange={(event) => { updateItem(index, { ...item, prompt: event.target.value }); }}
+                      onChange={(event) => {
+                        updateItem(index, { ...item, prompt: event.target.value });
+                      }}
                     />
                   ) : (
                     <Textarea
@@ -228,11 +227,17 @@ export function AssignmentTemplateBlueprintEditor({
                       value={item.prompt}
                       maxLength={limits.promptMaxLength}
                       rows={2}
-                      placeholder={item.type === 'TEXT' ? 'What should students write about?' : 'What should students upload?'}
-                      onChange={(event) => { updateItem(index, { ...item, prompt: event.target.value }); }}
+                      placeholder={
+                        item.type === 'TEXT'
+                          ? 'What should students write about?'
+                          : 'What should students upload?'
+                      }
+                      onChange={(event) => {
+                        updateItem(index, { ...item, prompt: event.target.value });
+                      }}
                     />
                   )
-                )}
+                }
               </FormField>
               {item.type === 'SINGLE_CHOICE' && (
                 <div className="grid gap-2.5">
@@ -294,14 +299,10 @@ export function AssignmentTemplateBlueprintEditor({
                     </div>
                   ))}
                   {errors[`item-${String(index)}-options`] && (
-                    <p className="text-xs text-danger">
-                      {errors[`item-${String(index)}-options`]}
-                    </p>
+                    <p className="text-xs text-danger">{errors[`item-${String(index)}-options`]}</p>
                   )}
                   {errors[`item-${String(index)}-correct`] && (
-                    <p className="text-xs text-danger">
-                      {errors[`item-${String(index)}-correct`]}
-                    </p>
+                    <p className="text-xs text-danger">{errors[`item-${String(index)}-correct`]}</p>
                   )}
                   {item.options.length < limits.options.max && (
                     <Button
@@ -309,10 +310,7 @@ export function AssignmentTemplateBlueprintEditor({
                       variant="outline"
                       className="w-fit rounded-full"
                       onClick={() => {
-                        const options = [
-                          ...item.options,
-                          { text: '', isCorrect: false },
-                        ];
+                        const options = [...item.options, { text: '', isCorrect: false }];
                         updateItem(index, { ...item, options });
                       }}
                     >
@@ -322,10 +320,7 @@ export function AssignmentTemplateBlueprintEditor({
                 </div>
               )}
               {item.type === 'TEXT' && (
-                <FormField
-                  label="Response size"
-                  error={errors[`item-${String(index)}-config`]}
-                >
+                <FormField label="Response size" error={errors[`item-${String(index)}-config`]}>
                   {(aria) => (
                     <AsyncSelect
                       {...aria}
@@ -333,7 +328,8 @@ export function AssignmentTemplateBlueprintEditor({
                       initialLabel={
                         (item.config?.maxLength ?? limits.text.maxLength) === 500
                           ? 'Short answer'
-                          : (item.config?.maxLength ?? limits.text.maxLength) === limits.text.maxLength
+                          : (item.config?.maxLength ?? limits.text.maxLength) ===
+                              limits.text.maxLength
                             ? 'Paragraph'
                             : `Custom (${String(item.config?.maxLength ?? limits.text.maxLength)} characters)`
                       }
@@ -344,33 +340,35 @@ export function AssignmentTemplateBlueprintEditor({
                           config: { maxLength: Number(value) },
                         });
                       }}
-                      useSearch={(search) => staticOptionSearch(
-                        [
-                          { value: '500', label: 'Short answer' },
-                          {
-                            value: String(limits.text.maxLength),
-                            label: 'Paragraph',
-                          },
-                          ...((item.config?.maxLength ?? limits.text.maxLength) !== 500 &&
-                            (item.config?.maxLength ?? limits.text.maxLength) !== limits.text.maxLength
-                            ? [{
-                                value: String(item.config?.maxLength ?? limits.text.maxLength),
-                                label: `Custom (${String(item.config?.maxLength ?? limits.text.maxLength)} characters)`,
-                              }]
-                            : []),
-                        ] satisfies AsyncOption[],
-                        search,
-                      )}
+                      useSearch={(search) =>
+                        staticOptionSearch(
+                          [
+                            { value: '500', label: 'Short answer' },
+                            {
+                              value: String(limits.text.maxLength),
+                              label: 'Paragraph',
+                            },
+                            ...((item.config?.maxLength ?? limits.text.maxLength) !== 500 &&
+                            (item.config?.maxLength ?? limits.text.maxLength) !==
+                              limits.text.maxLength
+                              ? [
+                                  {
+                                    value: String(item.config?.maxLength ?? limits.text.maxLength),
+                                    label: `Custom (${String(item.config?.maxLength ?? limits.text.maxLength)} characters)`,
+                                  },
+                                ]
+                              : []),
+                          ] satisfies AsyncOption[],
+                          search,
+                        )
+                      }
                     />
                   )}
                 </FormField>
               )}
               {item.type === 'FILE_UPLOAD' && (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <FormField
-                    label="Maximum files"
-                    error={errors[`item-${String(index)}-files`]}
-                  >
+                  <FormField label="Maximum files" error={errors[`item-${String(index)}-files`]}>
                     {(aria) => (
                       <Input
                         {...aria}
@@ -378,13 +376,15 @@ export function AssignmentTemplateBlueprintEditor({
                         min={limits.fileUpload.minFiles}
                         max={limits.fileUpload.maxFiles}
                         value={item.config.maxFiles}
-                        onChange={(event) => { updateItem(index, {
-                          ...item,
-                          config: {
-                            ...item.config,
-                            maxFiles: Number(event.target.value),
-                          },
-                        }); }}
+                        onChange={(event) => {
+                          updateItem(index, {
+                            ...item,
+                            config: {
+                              ...item.config,
+                              maxFiles: Number(event.target.value),
+                            },
+                          });
+                        }}
                       />
                     )}
                   </FormField>
@@ -399,25 +399,22 @@ export function AssignmentTemplateBlueprintEditor({
                         min={limits.fileUpload.minSizeMb}
                         max={limits.fileUpload.maxSizeMb}
                         value={item.config.maxSizeMb}
-                        onChange={(event) => { updateItem(index, {
-                          ...item,
-                          config: {
-                            ...item.config,
-                            maxSizeMb: Number(event.target.value),
-                          },
-                        }); }}
+                        onChange={(event) => {
+                          updateItem(index, {
+                            ...item,
+                            config: {
+                              ...item.config,
+                              maxSizeMb: Number(event.target.value),
+                            },
+                          });
+                        }}
                       />
                     )}
                   </FormField>
                   <div className="sm:col-span-2">
-                    <FormField
-                      label="Accepted files"
-                      error={errors[`item-${String(index)}-types`]}
-                    >
+                    <FormField label="Accepted files" error={errors[`item-${String(index)}-types`]}>
                       {(aria) => {
-                        const selectionKey = fileTypeSelectionKey(
-                          item.config.allowedTypes,
-                        );
+                        const selectionKey = fileTypeSelectionKey(item.config.allowedTypes);
                         const selectedOption = FILE_TYPE_OPTIONS.find(
                           (option) => option.value === selectionKey,
                         );
@@ -478,7 +475,9 @@ export function AssignmentTemplateBlueprintEditor({
                 (type === 'SINGLE_CHOICE' && hasOther) ||
                 (type !== 'SINGLE_CHOICE' && hasChoice)
               }
-              onClick={() => { addItem(type); }}
+              onClick={() => {
+                addItem(type);
+              }}
             >
               <Plus className="size-4" />
               {type === 'SINGLE_CHOICE'

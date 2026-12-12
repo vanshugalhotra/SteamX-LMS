@@ -21,13 +21,8 @@ import {
   useCreateAssignmentTemplate,
   useUpdateAssignmentTemplate,
 } from '../queries';
-import {
-  AssignmentTemplateBlueprintEditor,
-} from './AssignmentTemplateBlueprintEditor';
-import {
-  normalizeBlueprintItems,
-  type ClientBlueprintItem,
-} from '../model/blueprint';
+import { AssignmentTemplateBlueprintEditor } from './AssignmentTemplateBlueprintEditor';
+import { normalizeBlueprintItems, type ClientBlueprintItem } from '../model/blueprint';
 
 interface AssignmentTemplateFormProps {
   template?: AssignmentTemplate;
@@ -138,9 +133,7 @@ export function AssignmentTemplateForm({
     if (!mapped) setFormError(getErrorMessage(error));
   };
 
-  const validateBlueprint = (
-    items: AssignmentTemplateFormValues['blueprint']['items'],
-  ) => {
+  const validateBlueprint = (items: AssignmentTemplateFormValues['blueprint']['items']) => {
     const limits = defaults.data?.limits;
     const nextErrors: Record<string, string> = {};
     if (!limits) return false;
@@ -149,8 +142,7 @@ export function AssignmentTemplateForm({
     }
     const types = new Set(items.map((item) => item.type));
     if (types.has('SINGLE_CHOICE') && (types.has('TEXT') || types.has('FILE_UPLOAD'))) {
-      nextErrors.blueprint =
-        'Single-choice items cannot be mixed with text or file-upload items';
+      nextErrors.blueprint = 'Single-choice items cannot be mixed with text or file-upload items';
     }
     if (template?.status === 'ACTIVE' && items.length === 0) {
       nextErrors.blueprint = 'Active templates require at least one blueprint item';
@@ -166,11 +158,9 @@ export function AssignmentTemplateForm({
       if (item.type === 'SINGLE_CHOICE') {
         const options = item.options ?? [];
         if (options.length < limits.options.min) {
-          nextErrors[`${itemKey}-options`] =
-            `Add at least ${String(limits.options.min)} options`;
+          nextErrors[`${itemKey}-options`] = `Add at least ${String(limits.options.min)} options`;
         } else if (options.length > limits.options.max) {
-          nextErrors[`${itemKey}-options`] =
-            `Use at most ${String(limits.options.max)} options`;
+          nextErrors[`${itemKey}-options`] = `Use at most ${String(limits.options.max)} options`;
         }
         if (options.filter((option) => option.isCorrect).length !== 1) {
           nextErrors[`${itemKey}-correct`] = 'Select exactly one correct answer';
@@ -179,8 +169,7 @@ export function AssignmentTemplateForm({
           const key = `${itemKey}-option-${String(optionIndex)}`;
           if (!option.text.trim()) nextErrors[key] = 'Enter option text';
           else if (option.text.length > limits.options.textMaxLength) {
-            nextErrors[key] =
-              `Use at most ${String(limits.options.textMaxLength)} characters`;
+            nextErrors[key] = `Use at most ${String(limits.options.textMaxLength)} characters`;
           }
         });
       }

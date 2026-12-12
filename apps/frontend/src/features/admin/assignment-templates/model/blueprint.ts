@@ -1,7 +1,4 @@
-import type {
-  AssignmentAllowedFileType,
-  AssignmentBlueprintItem,
-} from './types';
+import type { AssignmentAllowedFileType, AssignmentBlueprintItem } from './types';
 
 export type ClientBlueprintItem = AssignmentBlueprintItem & { clientId: string };
 
@@ -19,10 +16,12 @@ export function normalizeBlueprintItems(items: unknown[] = []): ClientBlueprintI
         ? value.options.flatMap((option): { text: string; isCorrect: boolean }[] => {
             if (!option || typeof option !== 'object') return [];
             const data = option as Record<string, unknown>;
-            return [{
-              text: typeof data.text === 'string' ? data.text : '',
-              isCorrect: Boolean(data.isCorrect),
-            }];
+            return [
+              {
+                text: typeof data.text === 'string' ? data.text : '',
+                isCorrect: Boolean(data.isCorrect),
+              },
+            ];
           })
         : [];
       normalized.push({
@@ -32,9 +31,10 @@ export function normalizeBlueprintItems(items: unknown[] = []): ClientBlueprintI
         options,
       });
     } else if (value.type === 'TEXT') {
-      const config = value.config && typeof value.config === 'object'
-        ? value.config as Record<string, unknown>
-        : {};
+      const config =
+        value.config && typeof value.config === 'object'
+          ? (value.config as Record<string, unknown>)
+          : {};
       normalized.push({
         clientId: temporaryBlueprintId(),
         type: 'TEXT',
@@ -42,9 +42,10 @@ export function normalizeBlueprintItems(items: unknown[] = []): ClientBlueprintI
         config: { maxLength: typeof config.maxLength === 'number' ? config.maxLength : 20000 },
       });
     } else if (value.type === 'FILE_UPLOAD') {
-      const config = value.config && typeof value.config === 'object'
-        ? value.config as Record<string, unknown>
-        : {};
+      const config =
+        value.config && typeof value.config === 'object'
+          ? (value.config as Record<string, unknown>)
+          : {};
       normalized.push({
         clientId: temporaryBlueprintId(),
         type: 'FILE_UPLOAD',
@@ -53,8 +54,10 @@ export function normalizeBlueprintItems(items: unknown[] = []): ClientBlueprintI
           maxFiles: typeof config.maxFiles === 'number' ? config.maxFiles : 1,
           maxSizeMb: typeof config.maxSizeMb === 'number' ? config.maxSizeMb : 1,
           allowedTypes: Array.isArray(config.allowedTypes)
-            ? config.allowedTypes.filter((type): type is AssignmentAllowedFileType =>
-                type === 'PDF' || type === 'IMAGE' || type === 'PRESENTATION')
+            ? config.allowedTypes.filter(
+                (type): type is AssignmentAllowedFileType =>
+                  type === 'PDF' || type === 'IMAGE' || type === 'PRESENTATION',
+              )
             : [],
         },
       });

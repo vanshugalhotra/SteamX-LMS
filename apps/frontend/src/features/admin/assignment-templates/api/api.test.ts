@@ -71,11 +71,13 @@ describe('assignment template API', () => {
     vi.mocked(apiFetch).mockResolvedValue({ id: 'template-1' });
     await updateAssignmentTemplate('template-1', {
       blueprint: {
-        items: [{
-          type: 'TEXT',
-          prompt: 'Describe the result',
-          config: { maxLength: 1000 },
-        }],
+        items: [
+          {
+            type: 'TEXT',
+            prompt: 'Describe the result',
+            config: { maxLength: 1000 },
+          },
+        ],
         rubric: [{ name: 'Existing' }],
         allowResubmission: true,
       },
@@ -84,11 +86,13 @@ describe('assignment template API', () => {
       method: 'PATCH',
       body: JSON.stringify({
         blueprint: {
-          items: [{
-            type: 'TEXT',
-            prompt: 'Describe the result',
-            config: { maxLength: 1000 },
-          }],
+          items: [
+            {
+              type: 'TEXT',
+              prompt: 'Describe the result',
+              config: { maxLength: 1000 },
+            },
+          ],
           rubric: [{ name: 'Existing' }],
           allowResubmission: true,
         },

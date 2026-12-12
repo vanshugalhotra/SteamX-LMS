@@ -181,14 +181,16 @@ describe('AssignmentTemplateForm', () => {
       title: 'Blueprint draft',
       description: null,
       blueprint: {
-        items: [{
-          type: 'TEXT',
-          prompt: 'Describe the robot',
-          config: { maxLength: 20000 },
-        }],
+        items: [
+          {
+            type: 'TEXT',
+            prompt: 'Describe the robot',
+            config: { maxLength: 20000 },
+          },
+        ],
         rubric: null,
         allowResubmission: false,
-        },
+      },
     });
     expect(mocks.update).not.toHaveBeenCalled();
   });
@@ -197,7 +199,10 @@ describe('AssignmentTemplateForm', () => {
     const user = userEvent.setup();
     let resolveCreate: ((value: { id: string }) => void) | undefined;
     mocks.create.mockImplementationOnce(
-      () => new Promise<{ id: string }>((resolve) => { resolveCreate = resolve; }),
+      () =>
+        new Promise<{ id: string }>((resolve) => {
+          resolveCreate = resolve;
+        }),
     );
     renderForm();
     await user.click(screen.getByRole('combobox', { name: 'Course *' }));
