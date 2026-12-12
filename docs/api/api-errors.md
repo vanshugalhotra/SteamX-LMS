@@ -39,6 +39,7 @@ fallback mapping.
 | `CLASS_SECTION_EXISTS`                   |         409 | A class section conflicts with an existing section.                          | None                                    |
 | `CONFLICT`                               |         409 | Generic conflict, including an unmapped unique constraint.                   | None                                    |
 | `COURSE_NOT_ACTIVE`                      |         409 | A subscription operation requires an active course.                          | None                                    |
+| `DATABASE_UNAVAILABLE`                   |         503 | The runtime pool cannot acquire a database connection before its timeout.    | None                                    |
 | `DELIVERY_ALREADY_EXISTS`                |         409 | A delivery already exists for this school, course, label, and academic year. | None                                    |
 | `DELIVERY_CAP_BELOW_ACTIVE`              |         409 | A delivery cap would fall below active deliveries.                           | None                                    |
 | `DELIVERY_LIMIT_REACHED`                 |         409 | The active delivery limit has been reached.                                  | None                                    |
@@ -91,7 +92,7 @@ fallback mapping.
 | `TEACHER_NOT_ACTIVE`                     |         409 | An inactive teacher is assigned to a delivery.                               | None                                    |
 | `TEACHER_NOT_ASSIGNED`                   |         404 | The teacher has no active delivery assignment.                               | None                                    |
 | `TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY` |         409 | The template already has a copy in this delivery.                            | None                                    |
-| `TOO_MANY_REQUESTS`                      |         429 | A handler reports too many requests.                                         | None                                    |
+| `TOO_MANY_REQUESTS`                      |         429 | The user, IP, or login identifier exceeded its 60-second rate limit.         | None                                    |
 | `UNAUTHORIZED`                           |         401 | Framework unauthorized error without a more specific code.                   | None                                    |
 | `USER_NOT_MANAGEABLE`                    |         400 | A platform staff account is managed through a school flow.                   | None                                    |
 | `VALIDATION_ERROR`                       |         400 | DTO validation fails.                                                        | `{ field: string, errors: string[] }[]` |
@@ -99,4 +100,5 @@ fallback mapping.
 
 Other `HTTP_ERROR_CODES` entries map `400` to `BAD_REQUEST`, `401` to `UNAUTHORIZED`, `403` to
 `FORBIDDEN`, `404` to `NOT_FOUND`, `409` to `CONFLICT`, `413` to `PAYLOAD_TOO_LARGE`, `429` to
-`TOO_MANY_REQUESTS`, and `500` to `INTERNAL_ERROR`. A more specific exception code takes precedence.
+`TOO_MANY_REQUESTS`, `500` to `INTERNAL_ERROR`, and `503` to `DATABASE_UNAVAILABLE`. A more
+specific exception code takes precedence.

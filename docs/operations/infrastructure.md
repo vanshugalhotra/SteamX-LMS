@@ -150,6 +150,18 @@ roles matching the App stack name prefix to ECS tasks, and describe the Foundati
 It cannot access S3 or CloudFront, or assume CDK bootstrap roles. The frontend's separate role uses
 `AWS_FRONTEND_ROLE_ARN`.
 
+## Runtime overload settings
+
+The staging CDK database class is `db.t4g.micro`. Production has no database class defined in
+`infra/`; `db.t4g.small` is only the existing architecture proposal. Do not infer PostgreSQL
+`max_connections` from either class. Run `SHOW max_connections;` in a staging database session and
+provide the observed value before setting any connection budget.
+
+The runtime Prisma pool defaults to a 15-second `statement_timeout`, configurable with
+`DB_STATEMENT_TIMEOUT_MS`. This applies only to the API's runtime pool, not entrypoint migrations.
+Long admin operations must issue their own `SET LOCAL statement_timeout` within the transaction.
+In-memory rate counters are per task and reset when a task restarts or deploys.
+
 ## Migrations
 
 Migrations run automatically at container startup (`docker-entrypoint.sh` → `prisma migrate

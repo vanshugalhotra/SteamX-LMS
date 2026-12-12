@@ -73,16 +73,32 @@ Use an ACM certificate in `us-east-1` for CloudFront and a separate ACM certific
 - Background jobs run in-process on every API task. They must be idempotent and use conditional
   updates (for example WHERE status = 'PROCESSING' or WHERE done_at IS NULL) so a duplicate run is
   harmless. Add row locking only if a job has a costly side effect that cannot be made idempotent.
-- Set NestJS trusted proxy hops to 2 (CloudFront → ALB → task). Use ECS Exec for database debugging;
-  no bastion.
+- Set Express trusted proxy hops to 2 (CloudFront → ALB → task). This is safe only while the ALB
+  security group accepts traffic from CloudFront's origin-facing prefix list; otherwise a direct
+  caller could spoof `X-Forwarded-For`. Use ECS Exec for database debugging; no bastion.
 
 ## Database
 
-- RDS PostgreSQL, `db.t4g.small`, single-AZ, encrypted, and private.
+- Staging CDK uses `db.t4g.micro` (`infra/lib/environments/staging.ts`).
+- No production DB class is defined in `infra/`; this document's proposal is `db.t4g.small` only.
+- RDS PostgreSQL is planned single-AZ, encrypted, and private.
 - gp3 storage with storage autoscaling; 14-day automated backups with PITR; deletion protection;
   removal policy `RETAIN`.
 - Take a snapshot before each migration deploy. Schedule maintenance off-hours IST.
-- Prisma connection pool: about 10 connections per task. No RDS Proxy.
+- Prisma connection pool: about 10 connections per task. No RDS Proxy. Runtime connections use a
+  15-second `statement_timeout` by default (`DB_STATEMENT_TIMEOUT_MS`); long admin operations must
+  `SET LOCAL statement_timeout` to their explicit operation limit. Migrations use their own
+  connection and are unaffected.
+- Do not infer the staging `max_connections` value from the instance class; run `SHOW max_connections;`
+  in a staging database session and record the observed value.
+
+## Request limits and Node timeouts
+
+- In-memory rate counters are per task and reset when a task restarts or deploys. User limits use
+  the verified session user ID; anonymous requests use IP, and login requests additionally use a
+  normalized SteamX ID/IP pair.
+- The HTTP server uses a 65-second keep-alive timeout, 66-second headers timeout, and 70-second
+  request timeout. The request timeout is no shorter than the headers timeout.
 
 ## Storage
 

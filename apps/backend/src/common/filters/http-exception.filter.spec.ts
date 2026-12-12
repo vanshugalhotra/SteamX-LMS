@@ -1,4 +1,4 @@
-import { ArgumentsHost, BadRequestException } from '@nestjs/common';
+import { ArgumentsHost, BadRequestException, HttpException } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import { Prisma } from '../../generated/prisma/client.js';
 import { HttpExceptionFilter } from './http-exception.filter.js';
@@ -98,19 +98,102 @@ describe('HttpExceptionFilter', () => {
     });
     expect(JSON.stringify(json.mock.calls)).not.toContain('private database detail');
   });
+
+  it('maps pool acquisition timeouts to a stable 503 and warns', () => {
+    const { filter, json, status, warn } = createFilter();
+
+    filter.catch(new Error('timeout exceeded when trying to connect'), createHost(json, status));
+
+    expect(status).toHaveBeenCalledWith(503);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 503,
+      code: 'DATABASE_UNAVAILABLE',
+      message: 'Database temporarily unavailable',
+      requestId: 'request-id',
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId: 'request-id' }),
+      'Database connection pool exhausted',
+    );
+  });
+
+  it('copies a named throttler Retry-After value to the standard header', () => {
+    const { filter, json, status } = createFilter();
+    const headers = new Map<string, string>([['Retry-After-login', '17']]);
+    const response = {
+      headersSent: false,
+      getHeader: (name: string) => headers.get(name),
+      setHeader: (name: string, value: string) => headers.set(name, value),
+      status,
+      json,
+    };
+    const host = {
+      switchToHttp: () => ({
+        getRequest: () => ({ id: 'request-id' }),
+        getResponse: () => response,
+      }),
+    } as unknown as ArgumentsHost;
+
+    filter.catch(
+      new HttpException({ code: 'TOO_MANY_REQUESTS', message: 'Too many requests' }, 429),
+      host,
+    );
+
+    expect(headers.get('Retry-After')).toBe('17');
+    expect(status).toHaveBeenCalledWith(429);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 429,
+        code: 'TOO_MANY_REQUESTS',
+        requestId: 'request-id',
+      }),
+    );
+  });
+
+  it('preserves an existing standard Retry-After header', () => {
+    const { filter, json, status } = createFilter();
+    const headers = new Map<string, string>([['Retry-After', '9']]);
+    const response = {
+      headersSent: false,
+      getHeader: (name: string) => headers.get(name),
+      setHeader: (name: string, value: string) => headers.set(name, value),
+      status,
+      json,
+    };
+    const host = {
+      switchToHttp: () => ({
+        getRequest: () => ({ id: 'request-id' }),
+        getResponse: () => response,
+      }),
+    } as unknown as ArgumentsHost;
+
+    filter.catch(
+      new HttpException({ code: 'TOO_MANY_REQUESTS', message: 'Too many requests' }, 429),
+      host,
+    );
+
+    expect(headers.get('Retry-After')).toBe('9');
+  });
 });
 
 function createFilter() {
   const logError = vi.fn();
-  const filter = new HttpExceptionFilter({ error: logError } as unknown as Logger);
+  const warn = vi.fn();
+  const filter = new HttpExceptionFilter({ error: logError, warn } as unknown as Logger);
   const status = vi.fn().mockReturnThis();
   const json = vi.fn();
 
-  return { filter, status, json };
+  return { filter, status, json, warn };
 }
 
 function createHost(json: ReturnType<typeof vi.fn>, status: ReturnType<typeof vi.fn>) {
-  const response = { headersSent: false, status, json };
+  const response = {
+    headersSent: false,
+    getHeader: vi.fn(),
+    setHeader: vi.fn(),
+    status,
+    json,
+  };
 
   return {
     switchToHttp: () => ({

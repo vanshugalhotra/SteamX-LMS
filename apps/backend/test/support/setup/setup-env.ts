@@ -19,6 +19,9 @@ process.env.CLOUDFRONT_PRIVATE_KEY = testSigningKey
   .toString();
 process.env.MEDIACONVERT_POLL_ENABLED = 'false';
 process.env.CLEANUP_ENABLED = 'false';
+process.env.THROTTLE_USER_PER_MIN ??= '1000000';
+process.env.THROTTLE_IP_PER_MIN ??= '1000000';
+process.env.THROTTLE_LOGIN_PER_MIN ??= '1000000';
 
 export function getTestDatabaseUrl(): string {
   const databaseUrl = process.env.DATABASE_URL;

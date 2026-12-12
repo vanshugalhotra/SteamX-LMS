@@ -21,10 +21,11 @@ import { LoginDto } from './dto/login.dto.js';
 import type { AuthContext } from './types/auth-context.js';
 import { AuthProfile, toAuthProfile } from './types/auth-profile.js';
 import { TokenService } from './services/token.service.js';
+import { AUTH_CONTROLLER_PATH, AUTH_LOGIN_PATH } from './auth.constants.js';
 
 /** Exposes session endpoints and translates AuthService results into cookie-based HTTP responses. */
 @ApiTags('Authentication')
-@Controller({ path: 'auth' })
+@Controller({ path: AUTH_CONTROLLER_PATH })
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
@@ -37,7 +38,7 @@ export class AuthController {
 
   /** Authenticates the submitted credentials; returns a profile and sets a no-store session cookie. */
   @Public()
-  @Post('login')
+  @Post(AUTH_LOGIN_PATH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Log in with a SteamX ID and password' })
   @ApiOkResponse({

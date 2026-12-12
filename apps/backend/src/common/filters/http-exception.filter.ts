@@ -1,9 +1,16 @@
 /** Normalizes framework, middleware, and persistence errors into the API response envelope. */
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Injectable } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { Logger } from 'nestjs-pino';
-import { mapPrismaError } from '../errors/prisma-error.js';
+import { isPgPoolTimeoutError, mapPrismaError } from '../errors/prisma-error.js';
 import { API_ERROR, HTTP_ERROR_CODES } from '../errors/api-errors.js';
 
 type ExceptionResponse = {
@@ -53,7 +60,7 @@ function getMessage(
   exceptionResponse: ExceptionResponse | undefined,
   statusCode: number,
 ): string {
-  if (statusCode >= 500) {
+  if (statusCode >= 500 && exceptionResponse?.code !== API_ERROR.DATABASE_UNAVAILABLE.code) {
     return API_ERROR.INTERNAL_ERROR.message;
   }
   if (typeof exceptionResponse?.message === 'string') {
@@ -70,7 +77,7 @@ function getMessage(
 }
 
 function getCode(exceptionResponse: ExceptionResponse | undefined, statusCode: number): string {
-  if (statusCode >= 500) {
+  if (statusCode >= 500 && exceptionResponse?.code !== API_ERROR.DATABASE_UNAVAILABLE.code) {
     return API_ERROR.INTERNAL_ERROR.code;
   }
   if (typeof exceptionResponse?.code === 'string') {
@@ -96,18 +103,37 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     const requestId = request.id ?? randomUUID();
-    const error = mapPrismaError(exception) ?? exception;
+    const isPoolTimeout = isPgPoolTimeoutError(exception);
+    if (isPoolTimeout) {
+      this.logger.warn({ err: exception, requestId }, 'Database connection pool exhausted');
+    }
+    const error = isPoolTimeout
+      ? new ServiceUnavailableException(API_ERROR.DATABASE_UNAVAILABLE)
+      : (mapPrismaError(exception) ?? exception);
     const statusCode = getStatusCode(error);
     const exceptionResponse = getExceptionResponse(error);
     const isServerError = statusCode >= 500;
 
-    if (isServerError) {
+    if (isServerError && !isPoolTimeout) {
       const originalError = exception instanceof Error ? exception : new Error(String(exception));
       this.logger.error({
         err: originalError,
         requestId,
         msg: 'Unhandled request error',
       });
+    }
+
+    if (statusCode === 429 && response.getHeader('Retry-After') === undefined) {
+      const retryAfter = ['Retry-After-user', 'Retry-After-ip', 'Retry-After-login']
+        .map((header) => response.getHeader(header))
+        .find((value) => value !== undefined);
+      const retryAfterSeconds = Number(retryAfter);
+      response.setHeader(
+        'Retry-After',
+        Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+          ? Math.ceil(retryAfterSeconds).toString()
+          : '60',
+      );
     }
 
     response.status(statusCode).json({

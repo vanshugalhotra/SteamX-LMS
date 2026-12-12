@@ -24,10 +24,11 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
             level: config.get('LOG_LEVEL', { infer: true }),
             serializers: {
               err: serializeError,
-              req: (req: IncomingMessage) => ({
+              req: (req: IncomingMessage & { ip?: string }) => ({
                 id: req.id,
                 method: req.method,
                 url: req.url?.split('?')[0],
+                ip: req.ip,
               }),
               res: (res: ServerResponse) => ({
                 statusCode: res.statusCode,

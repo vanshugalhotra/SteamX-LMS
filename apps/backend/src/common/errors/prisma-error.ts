@@ -2,6 +2,13 @@
 import { ConflictException, HttpException, NotFoundException } from '@nestjs/common';
 import { API_ERROR } from './api-errors.js';
 
+const PG_POOL_TIMEOUT_MESSAGE = 'timeout exceeded when trying to connect';
+
+/** Identifies pg-pool's connection-acquisition timeout without matching unrelated failures. */
+export function isPgPoolTimeoutError(error: unknown): error is Error {
+  return error instanceof Error && error.message === PG_POOL_TIMEOUT_MESSAGE;
+}
+
 type PrismaKnownError = {
   name: 'PrismaClientKnownRequestError';
   code: string;

@@ -1,5 +1,6 @@
 import { Controller, Get, Res, VERSION_NEUTRAL } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { SkipThrottle } from '@nestjs/throttler';
 import { ApiOkResponse, ApiServiceUnavailableResponse } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Public } from '../auth/decorators/public.decorator.js';
@@ -8,6 +9,7 @@ import { HealthLiveResponseDto } from './dto/health-live-response.dto.js';
 import { HealthService } from './health.service.js';
 
 @Public()
+@SkipThrottle({ user: true, ip: true, login: true })
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
 export class HealthController {
   constructor(

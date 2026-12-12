@@ -91,6 +91,10 @@ const envSchema = z
     DATABASE_URL: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
     DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).default(5000),
+    DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(1).default(15_000),
+    THROTTLE_USER_PER_MIN: z.coerce.number().int().min(1).default(120),
+    THROTTLE_IP_PER_MIN: z.coerce.number().int().min(1).default(300),
+    THROTTLE_LOGIN_PER_MIN: z.coerce.number().int().min(1).default(10),
     AUTH_JWT_SECRET: z
       .string({ error: 'is required' })
       .min(32, { error: 'must be at least 32 characters' }),
@@ -262,6 +266,10 @@ const envSchema = z
     DATABASE_URL: env.DATABASE_URL,
     DB_POOL_MAX: env.DB_POOL_MAX,
     DB_CONNECTION_TIMEOUT_MS: env.DB_CONNECTION_TIMEOUT_MS,
+    DB_STATEMENT_TIMEOUT_MS: env.DB_STATEMENT_TIMEOUT_MS,
+    THROTTLE_USER_PER_MIN: env.THROTTLE_USER_PER_MIN,
+    THROTTLE_IP_PER_MIN: env.THROTTLE_IP_PER_MIN,
+    THROTTLE_LOGIN_PER_MIN: env.THROTTLE_LOGIN_PER_MIN,
     AUTH_JWT_SECRET: env.AUTH_JWT_SECRET,
     AUTH_TOKEN_TTL_SECONDS: env.AUTH_TOKEN_TTL_SECONDS,
     CORS_ORIGINS: env.CORS_ORIGINS,
