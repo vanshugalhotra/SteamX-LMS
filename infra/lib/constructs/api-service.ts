@@ -136,6 +136,7 @@ export class ApiService extends Construct {
       image: ecs.ContainerImage.fromEcrRepository(props.repository, imageTag),
       environment: {
         NODE_ENV: 'production',
+        SWAGGER_ENABLED: 'false',
         PORT: String(API_PORT),
         AWS_REGION: props.config.region,
         S3_MEDIA_BUCKET: props.mediaBucket.bucketName,

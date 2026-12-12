@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   deleteMediaSigningPrivateKeySecret(config);
 
   console.log(
-    '\n✓ Foundation stack and its external media signing secret destroyed. Only the Cert stack remains.',
+    '\n✓ Foundation stack and its external media signing secret destroyed. Cert and EdgeProtection remain.',
   );
 }
 

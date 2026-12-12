@@ -22,6 +22,7 @@ export interface WebDistributionProps {
   certificate: acm.ICertificate;
   originVerifySecret: secretsmanager.ISecret;
   mediaSigningPublicKeyPem: string;
+  webAclArn: string;
 }
 
 class OacS3Origin extends cloudfront.OriginBase {
@@ -89,6 +90,7 @@ export class WebDistribution extends cloudfront.Distribution {
     super(scope, id, {
       domainNames: [hostname],
       certificate: props.certificate,
+      webAclId: props.webAclArn,
       minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
       defaultBehavior: {
         origin: new OacS3Origin(props.mediaBucket, mediaOriginAccessControl, '/spa'),
@@ -107,13 +109,6 @@ export class WebDistribution extends cloudfront.Distribution {
         '/api/*': {
           origin: apiOrigin,
           allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
-          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
-          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
-          originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-        },
-        '/health/*': {
-          origin: apiOrigin,
-          allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
           viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
           cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,

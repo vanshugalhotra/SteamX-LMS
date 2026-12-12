@@ -15,6 +15,13 @@ export interface EnvConfig {
     maxTasks: number;
     cpuTargetPercent: number;
   };
+  edge: {
+    rateLimitsPer5Min: {
+      login: number;
+      api: number;
+      all: number | null;
+    };
+  };
   dbInstanceType: string;
   dbBackupRetentionDays: number;
   dbMaxAllocatedStorageGb: number;

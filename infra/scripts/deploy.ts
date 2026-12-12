@@ -66,6 +66,7 @@ async function main(): Promise<void> {
         if (isRdsStopped(config)) {
           startRdsAndWait(config);
         }
+        deployStack(`${prefix}EdgeProtection`);
         deployStack(`${prefix}Foundation`, `-c localDev=${localDev}`);
         break;
       }

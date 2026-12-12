@@ -6,6 +6,7 @@ import { loadInfraEnv } from '../lib/load-env.js';
 import { AppStack } from '../lib/app-stack.js';
 import { FoundationStack } from '../lib/foundation-stack.js';
 import { EdgeCertificateStack } from '../lib/edge-certificate-stack.js';
+import { EdgeProtectionStack } from '../lib/edge-protection-stack.js';
 import { parseLocalDevContext } from '../lib/local-dev.js';
 import { stackPrefix } from '../lib/naming.js';
 
@@ -30,6 +31,12 @@ const certStack = new EdgeCertificateStack(app, `${prefix}Cert`, config, {
   crossRegionReferences: true,
 });
 
+const edgeProtectionStack = new EdgeProtectionStack(app, `${prefix}EdgeProtection`, config, {
+  stackName: `${prefix}EdgeProtection`,
+  env: { account: config.account, region: 'us-east-1' },
+  crossRegionReferences: true,
+});
+
 const foundationStack = new FoundationStack(
   app,
   `${prefix}Foundation`,
@@ -39,11 +46,13 @@ const foundationStack = new FoundationStack(
     stackName: `${prefix}Foundation`,
     env: { account: config.account, region: config.region },
     edgeCertificate: certStack.certificate,
+    edgeWebAclArn: edgeProtectionStack.webAclArn,
     localDev,
     crossRegionReferences: true,
   },
 );
 foundationStack.addStackDependency(certStack);
+foundationStack.addStackDependency(edgeProtectionStack);
 
 const appStack = new AppStack(app, `${prefix}App`, config, {
   vpc: foundationStack.network.vpc,
