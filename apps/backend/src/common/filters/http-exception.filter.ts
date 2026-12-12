@@ -13,6 +13,8 @@ import { Logger } from 'nestjs-pino';
 import { isPgPoolTimeoutError, mapPrismaError } from '../errors/prisma-error.js';
 import { API_ERROR, HTTP_ERROR_CODES } from '../errors/api-errors.js';
 
+const POOL_TIMEOUT_WARNING_INTERVAL_MS = 60_000;
+
 type ExceptionResponse = {
   code?: unknown;
   message?: unknown;
@@ -55,12 +57,18 @@ function getExceptionResponse(exception: unknown): ExceptionResponse | undefined
   return exceptionResponse as ExceptionResponse;
 }
 
+function isKnownDatabaseErrorCode(code: unknown): boolean {
+  return (
+    code === API_ERROR.DATABASE_UNAVAILABLE.code || code === API_ERROR.DATABASE_QUERY_TIMEOUT.code
+  );
+}
+
 function getMessage(
   exception: unknown,
   exceptionResponse: ExceptionResponse | undefined,
   statusCode: number,
 ): string {
-  if (statusCode >= 500 && exceptionResponse?.code !== API_ERROR.DATABASE_UNAVAILABLE.code) {
+  if (statusCode >= 500 && !isKnownDatabaseErrorCode(exceptionResponse?.code)) {
     return API_ERROR.INTERNAL_ERROR.message;
   }
   if (typeof exceptionResponse?.message === 'string') {
@@ -77,7 +85,7 @@ function getMessage(
 }
 
 function getCode(exceptionResponse: ExceptionResponse | undefined, statusCode: number): string {
-  if (statusCode >= 500 && exceptionResponse?.code !== API_ERROR.DATABASE_UNAVAILABLE.code) {
+  if (statusCode >= 500 && !isKnownDatabaseErrorCode(exceptionResponse?.code)) {
     return API_ERROR.INTERNAL_ERROR.code;
   }
   if (typeof exceptionResponse?.code === 'string') {
@@ -91,6 +99,9 @@ function getCode(exceptionResponse: ExceptionResponse | undefined, statusCode: n
 @Injectable()
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
+  private lastPoolTimeoutWarningAt: number | undefined;
+  private suppressedPoolTimeoutWarnings = 0;
+
   constructor(private readonly logger: Logger) {}
 
   /** Logs unexpected server errors internally while withholding details from clients. */
@@ -105,7 +116,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const requestId = request.id ?? randomUUID();
     const isPoolTimeout = isPgPoolTimeoutError(exception);
     if (isPoolTimeout) {
-      this.logger.warn({ err: exception, requestId }, 'Database connection pool exhausted');
+      this.logPoolTimeoutWarning(exception, requestId);
     }
     const error = isPoolTimeout
       ? new ServiceUnavailableException(API_ERROR.DATABASE_UNAVAILABLE)
@@ -144,5 +155,23 @@ export class HttpExceptionFilter implements ExceptionFilter {
         exceptionResponse?.details !== undefined && { details: exceptionResponse.details }),
       requestId,
     });
+  }
+
+  private logPoolTimeoutWarning(error: Error, requestId: unknown): void {
+    const now = Date.now();
+    if (
+      this.lastPoolTimeoutWarningAt !== undefined &&
+      now - this.lastPoolTimeoutWarningAt < POOL_TIMEOUT_WARNING_INTERVAL_MS
+    ) {
+      this.suppressedPoolTimeoutWarnings += 1;
+      return;
+    }
+
+    this.logger.warn(
+      { err: error, requestId, suppressedCount: this.suppressedPoolTimeoutWarnings },
+      'Database connection pool exhausted',
+    );
+    this.lastPoolTimeoutWarningAt = now;
+    this.suppressedPoolTimeoutWarnings = 0;
   }
 }

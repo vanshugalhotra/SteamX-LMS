@@ -43,6 +43,7 @@ export const API_ERROR = {
     RESOURCE_IN_USE: 'Resource has dependent records and cannot be deleted',
     INTERNAL_ERROR: 'Internal server error',
     DATABASE_UNAVAILABLE: 'Database temporarily unavailable',
+    DATABASE_QUERY_TIMEOUT: 'Database query timed out',
     HTTP_ERROR: 'Request failed',
   }),
 
@@ -183,7 +184,6 @@ export const HTTP_ERROR_CODES: Partial<Record<number, string>> = {
   413: 'PAYLOAD_TOO_LARGE',
   429: 'TOO_MANY_REQUESTS',
   500: 'INTERNAL_ERROR',
-  503: 'DATABASE_UNAVAILABLE',
 };
 
 export function permissionRequiredError(permission: string) {

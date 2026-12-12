@@ -5,6 +5,7 @@ import type { VideoRenditionHeight } from './video-presets.js';
 
 const AUTH_TOKEN_TTL_MIN_SECONDS = 60;
 const AUTH_TOKEN_TTL_DEFAULT_SECONDS = 86_400;
+const MIN_DB_STATEMENT_TIMEOUT_MS = 1_000;
 // Upload links expire after this time; cleanup waits this long plus a five-minute grace period.
 const DEFAULT_UPLOAD_URL_TTL_SECONDS = 900;
 const MAX_UPLOAD_URL_TTL_SECONDS = 3600;
@@ -91,7 +92,13 @@ const envSchema = z
     DATABASE_URL: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
     DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).default(5000),
-    DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(1).default(15_000),
+    DB_STATEMENT_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(MIN_DB_STATEMENT_TIMEOUT_MS, {
+        error: `must be at least ${MIN_DB_STATEMENT_TIMEOUT_MS}`,
+      })
+      .default(15_000),
     THROTTLE_USER_PER_MIN: z.coerce.number().int().min(1).default(120),
     THROTTLE_IP_PER_MIN: z.coerce.number().int().min(1).default(300),
     THROTTLE_LOGIN_PER_MIN: z.coerce.number().int().min(1).default(10),

@@ -32,7 +32,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       application_name: 'steamx-api',
     });
 
-    super({ adapter: new PrismaPg(pool), log: [{ emit: 'event', level: 'query' }] });
+    super({ adapter: new PrismaPg(pool) });
     this.pool = pool;
     this.logger.setContext(PrismaService.name);
 

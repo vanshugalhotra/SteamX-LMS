@@ -93,9 +93,28 @@ describe('validateEnv', () => {
     expect(env.DB_CONNECTION_TIMEOUT_MS).toBe(8_000);
   });
 
-  it('rejects throttling and statement timeout values below one', () => {
+  it('rejects a statement timeout below one second', () => {
+    expect(() =>
+      validateEnv({
+        AUTH_JWT_SECRET: VALID_SECRET,
+        DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
+        DB_STATEMENT_TIMEOUT_MS: '999',
+      }),
+    ).toThrow('- DB_STATEMENT_TIMEOUT_MS: must be at least 1000');
+  });
+
+  it('accepts a statement timeout of one second', () => {
+    const env = validateEnv({
+      AUTH_JWT_SECRET: VALID_SECRET,
+      DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
+      DB_STATEMENT_TIMEOUT_MS: '1000',
+    });
+
+    expect(env.DB_STATEMENT_TIMEOUT_MS).toBe(1_000);
+  });
+
+  it('rejects throttling values below one', () => {
     for (const variable of [
-      'DB_STATEMENT_TIMEOUT_MS',
       'THROTTLE_USER_PER_MIN',
       'THROTTLE_IP_PER_MIN',
       'THROTTLE_LOGIN_PER_MIN',

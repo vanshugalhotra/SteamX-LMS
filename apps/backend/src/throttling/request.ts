@@ -1,6 +1,7 @@
 import type { ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
-import { AUTH_COOKIE_NAME, AUTH_LOGIN_ROUTE_PATH } from '../auth/auth.constants.js';
+import { AuthController } from '../auth/auth.controller.js';
+import { AUTH_COOKIE_NAME } from '../auth/auth.constants.js';
 import type { TokenService } from '../auth/services/token.service.js';
 import { isValidSteamxId, normalizeSteamxId } from '../common/validators/steamx-id.js';
 
@@ -11,7 +12,9 @@ export function getHttpRequest(context: ExecutionContext): Request {
 }
 
 export function isLoginRequest(context: ExecutionContext): boolean {
-  return getHttpRequest(context).path === AUTH_LOGIN_ROUTE_PATH;
+  return (
+    context.getClass() === AuthController && context.getHandler() === AuthController.prototype.login
+  );
 }
 
 export function getClientIp(request: Request): string {

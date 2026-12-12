@@ -3,8 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { randomUUID } from 'node:crypto';
+import { Pool } from 'pg';
 import { UserType } from '../../src/generated/prisma/client.js';
-import type { PrismaClient as PrismaClientWithQueryEvents } from '../../src/generated/prisma/client.js';
 import { AUTH_COOKIE_NAME, AUTH_LOGIN_ROUTE_PATH } from '../../src/auth/auth.constants.js';
 import { PasswordService } from '../../src/auth/services/password.service.js';
 import { TokenService } from '../../src/auth/services/token.service.js';
@@ -86,6 +86,23 @@ describe('request rate limiting (e2e)', () => {
     await login(sameId, '198.51.100.12').expect(401);
     await login('RATEUSER2', sharedIp).expect(401);
   });
+
+  it.each(['/api/v1/auth/login/', '/API/V1/AUTH/LOGIN'])(
+    'applies the login limit to route variant %s',
+    async (path) => {
+      const ip = path.endsWith('/') ? '198.51.100.15' : '198.51.100.16';
+      await login('VARIANT1', ip).expect(401);
+      await login('VARIANT1', ip).expect(401);
+      const blocked = await setClientIp(
+        request(app.getHttpServer()).post(path).set('Origin', origin),
+        ip,
+      )
+        .send({ steamxId: 'VARIANT1', password: TEST_PASSWORD })
+        .expect(429);
+
+      expect(blocked.body.code).toBe('TOO_MANY_REQUESTS');
+    },
+  );
 
   it('stops login spraying at the per-IP limit and never throttles health checks', async () => {
     const ip = '198.51.100.21';
@@ -184,25 +201,27 @@ describe('request rate limiting (e2e)', () => {
   });
 
   it('does no database work or password verification after the login limit is reached', async () => {
-    let queryCount = 0;
-    (prisma as PrismaClientWithQueryEvents<'query'>).$on('query', () => {
-      queryCount += 1;
-    });
+    const poolQuery = vi.spyOn(Pool.prototype, 'query');
+    const poolConnect = vi.spyOn(Pool.prototype, 'connect');
     const verify = vi.spyOn(passwords, 'verify');
     const ip = '198.51.100.71';
 
     try {
       await login('NOQUERY1', ip).expect(401);
       await login('NOQUERY1', ip).expect(401);
-      queryCount = 0;
+      poolQuery.mockClear();
+      poolConnect.mockClear();
       verify.mockClear();
 
       const blocked = await login('NOQUERY1', ip).expect(429);
 
       expect(blocked.body.code).toBe('TOO_MANY_REQUESTS');
-      expect(queryCount).toBe(0);
+      expect(poolQuery).not.toHaveBeenCalled();
+      expect(poolConnect).not.toHaveBeenCalled();
       expect(verify).not.toHaveBeenCalled();
     } finally {
+      poolQuery.mockRestore();
+      poolConnect.mockRestore();
       verify.mockRestore();
     }
   });
