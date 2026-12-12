@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import {
   createAssignmentTemplate,
+  fetchAssignmentDefaults,
   fetchAssignmentTemplate,
   fetchAssignmentTemplates,
   updateAssignmentTemplate,
@@ -23,6 +24,13 @@ export const assignmentTemplateKeys = {
     [...assignmentTemplateKeys.all, 'list', params] as const,
   detail: (id: string) => [...assignmentTemplateKeys.all, 'detail', id] as const,
 };
+
+export function useAssignmentDefaults() {
+  return useQuery({
+    queryKey: ['assignments', 'defaults'] as const,
+    queryFn: fetchAssignmentDefaults,
+  });
+}
 
 export function assignmentTemplatesQueryOptions(params: AssignmentTemplateListParams) {
   return queryOptions({

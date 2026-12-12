@@ -3,6 +3,7 @@ import { apiFetch } from '@/lib/api-client';
 import {
   buildAssignmentTemplateListSearchParams,
   createAssignmentTemplate,
+  fetchAssignmentDefaults,
   fetchAssignmentTemplates,
   updateAssignmentTemplate,
 } from './api';
@@ -57,6 +58,45 @@ describe('assignment template API', () => {
     expect(apiFetch).toHaveBeenCalledWith('/assignment-templates/template-1', {
       method: 'PATCH',
       body: JSON.stringify({ title: 'Updated', description: null }),
+    });
+  });
+
+  it('fetches server-owned assignment defaults', async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ limits: { maxItems: 50 } });
+    await fetchAssignmentDefaults();
+    expect(apiFetch).toHaveBeenCalledWith('/assignments/defaults');
+  });
+
+  it('preserves rubric and resubmission while patching a blueprint', async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ id: 'template-1' });
+    await updateAssignmentTemplate('template-1', {
+      blueprint: {
+        items: [
+          {
+            type: 'TEXT',
+            prompt: 'Describe the result',
+            config: { maxLength: 1000 },
+          },
+        ],
+        rubric: [{ name: 'Existing' }],
+        allowResubmission: true,
+      },
+    });
+    expect(apiFetch).toHaveBeenCalledWith('/assignment-templates/template-1', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        blueprint: {
+          items: [
+            {
+              type: 'TEXT',
+              prompt: 'Describe the result',
+              config: { maxLength: 1000 },
+            },
+          ],
+          rubric: [{ name: 'Existing' }],
+          allowResubmission: true,
+        },
+      }),
     });
   });
 });
