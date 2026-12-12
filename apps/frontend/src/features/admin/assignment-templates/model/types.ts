@@ -24,10 +24,60 @@ export interface AssignmentTemplate extends AssignmentTemplateSummary {
   description: string | null;
   createdById: string | null;
   blueprint: {
-    items: unknown[];
+    items: AssignmentBlueprintItem[];
     rubric: unknown;
     allowResubmission: boolean;
   };
+}
+
+export type AssignmentAllowedFileType = 'PDF' | 'IMAGE' | 'PRESENTATION';
+
+export interface AssignmentBlueprintOption {
+  text: string;
+  isCorrect: boolean;
+}
+
+export type AssignmentBlueprintItem =
+  | {
+      type: 'SINGLE_CHOICE';
+      prompt: string;
+      options: AssignmentBlueprintOption[];
+    }
+  | {
+      type: 'TEXT';
+      prompt: string;
+      config?: { maxLength: number };
+    }
+  | {
+      type: 'FILE_UPLOAD';
+      prompt: string;
+      config: {
+        maxFiles: number;
+        maxSizeMb: number;
+        allowedTypes: AssignmentAllowedFileType[];
+      };
+    };
+
+export interface AssignmentDefaults {
+  limits: {
+    maxItems: number;
+    promptMaxLength: number;
+    options: { min: number; max: number; textMaxLength: number };
+    text: { maxLength: number };
+    fileUpload: {
+      minFiles: number;
+      maxFiles: number;
+      minSizeMb: number;
+      maxSizeMb: number;
+      allowedTypes: AssignmentAllowedFileType[];
+    };
+  };
+}
+
+export interface AssignmentBlueprint {
+  items: AssignmentBlueprintItem[];
+  rubric: unknown;
+  allowResubmission: boolean;
 }
 
 export interface CreateAssignmentTemplatePayload {
@@ -36,11 +86,13 @@ export interface CreateAssignmentTemplatePayload {
   lessonId?: string;
   title: string;
   description?: string | null;
+  blueprint?: AssignmentBlueprint;
 }
 
 export interface UpdateAssignmentTemplatePayload {
   title?: string;
   description?: string | null;
+  blueprint?: AssignmentBlueprint;
 }
 
 export interface AssignmentTemplateListParams {

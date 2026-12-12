@@ -1,6 +1,7 @@
 import { apiFetch } from '@/lib/api-client';
 import { ASSIGNMENT_TEMPLATE_ENDPOINTS } from './endpoints';
 import type {
+  AssignmentDefaults,
   AssignmentTemplateListParams,
   AssignmentTemplateListResponse,
   AssignmentTemplateSummary,
@@ -50,4 +51,9 @@ export function updateAssignmentTemplate(id: string, payload: UpdateAssignmentTe
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+}
+
+/** GET /assignments/defaults */
+export function fetchAssignmentDefaults() {
+  return apiFetch<AssignmentDefaults>('/assignments/defaults');
 }

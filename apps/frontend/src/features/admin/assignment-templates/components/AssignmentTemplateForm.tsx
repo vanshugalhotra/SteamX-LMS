@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertTriangle, Check, Info, Shapes } from 'lucide-react';
+import { AlertTriangle, Check, Info } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Alert } from '@/components/ui/alert';
@@ -16,7 +16,18 @@ import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
 import { useUnsavedChangesGuard } from '@/features/admin/modules/lessons/hooks/useUnsavedChangesGuard';
 import type { AssignmentTemplate } from '../model/types';
 import { assignmentTemplateFormSchema, type AssignmentTemplateFormValues } from '../model/schemas';
-import { useCreateAssignmentTemplate, useUpdateAssignmentTemplate } from '../queries';
+import {
+  useAssignmentDefaults,
+  useCreateAssignmentTemplate,
+  useUpdateAssignmentTemplate,
+} from '../queries';
+import {
+  AssignmentTemplateBlueprintEditor,
+} from './AssignmentTemplateBlueprintEditor';
+import {
+  normalizeBlueprintItems,
+  type ClientBlueprintItem,
+} from '../model/blueprint';
 
 interface AssignmentTemplateFormProps {
   template?: AssignmentTemplate;
@@ -50,7 +61,10 @@ export function AssignmentTemplateForm({
   const course = useCourse(template?.courseId ?? '');
   const create = useCreateAssignmentTemplate();
   const update = useUpdateAssignmentTemplate();
+  const defaults = useAssignmentDefaults();
   const [formError, setFormError] = useState<string | null>(null);
+  const [blueprintErrors, setBlueprintErrors] = useState<Record<string, string>>({});
+  const submissionLock = useRef(false);
   const {
     control,
     register,
@@ -67,12 +81,14 @@ export function AssignmentTemplateForm({
       lessonId: template?.lessonId ?? '',
       title: template?.title ?? '',
       description: template?.description ?? '',
+      blueprint: { items: normalizeBlueprintItems(template?.blueprint.items) },
     },
   });
   const courseId = useWatch({ control, name: 'courseId' });
   const moduleId = useWatch({ control, name: 'moduleId' });
   const lessonId = useWatch({ control, name: 'lessonId' });
   const title = useWatch({ control, name: 'title' });
+  const blueprintItems = useWatch({ control, name: 'blueprint.items' });
   const outline = useCourseOutline(courseId);
   const blocker = useUnsavedChangesGuard(isDirty && !isSubmitting);
   const busy = isSubmitting || create.isPending || update.isPending;
@@ -106,6 +122,7 @@ export function AssignmentTemplateForm({
         lessonId: template.lessonId ?? '',
         title: template.title,
         description: template.description ?? '',
+        blueprint: { items: normalizeBlueprintItems(template.blueprint.items) },
       });
   }, [reset, template]);
 
@@ -121,14 +138,134 @@ export function AssignmentTemplateForm({
     if (!mapped) setFormError(getErrorMessage(error));
   };
 
+  const validateBlueprint = (
+    items: AssignmentTemplateFormValues['blueprint']['items'],
+  ) => {
+    const limits = defaults.data?.limits;
+    const nextErrors: Record<string, string> = {};
+    if (!limits) return false;
+    if (items.length > limits.maxItems) {
+      nextErrors.blueprint = `Use at most ${String(limits.maxItems)} blueprint items`;
+    }
+    const types = new Set(items.map((item) => item.type));
+    if (types.has('SINGLE_CHOICE') && (types.has('TEXT') || types.has('FILE_UPLOAD'))) {
+      nextErrors.blueprint =
+        'Single-choice items cannot be mixed with text or file-upload items';
+    }
+    if (template?.status === 'ACTIVE' && items.length === 0) {
+      nextErrors.blueprint = 'Active templates require at least one blueprint item';
+    }
+    items.forEach((item, index) => {
+      const itemKey = `item-${String(index)}`;
+      if (!item.prompt.trim()) {
+        nextErrors[`${itemKey}-prompt`] = 'Enter a prompt';
+      } else if (item.prompt.length > limits.promptMaxLength) {
+        nextErrors[`${itemKey}-prompt`] =
+          `Use at most ${String(limits.promptMaxLength)} characters`;
+      }
+      if (item.type === 'SINGLE_CHOICE') {
+        const options = item.options ?? [];
+        if (options.length < limits.options.min) {
+          nextErrors[`${itemKey}-options`] =
+            `Add at least ${String(limits.options.min)} options`;
+        } else if (options.length > limits.options.max) {
+          nextErrors[`${itemKey}-options`] =
+            `Use at most ${String(limits.options.max)} options`;
+        }
+        if (options.filter((option) => option.isCorrect).length !== 1) {
+          nextErrors[`${itemKey}-correct`] = 'Select exactly one correct answer';
+        }
+        options.forEach((option, optionIndex) => {
+          const key = `${itemKey}-option-${String(optionIndex)}`;
+          if (!option.text.trim()) nextErrors[key] = 'Enter option text';
+          else if (option.text.length > limits.options.textMaxLength) {
+            nextErrors[key] =
+              `Use at most ${String(limits.options.textMaxLength)} characters`;
+          }
+        });
+      }
+      if (item.type === 'TEXT') {
+        const maxLength = item.config?.maxLength ?? 0;
+        if (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > limits.text.maxLength) {
+          nextErrors[`${itemKey}-config`] =
+            `Use a text limit from 1 to ${String(limits.text.maxLength)} characters`;
+        }
+      }
+      if (item.type === 'FILE_UPLOAD') {
+        const maxFiles = item.config?.maxFiles ?? 0;
+        const maxSizeMb = item.config?.maxSizeMb ?? 0;
+        if (
+          !Number.isInteger(maxFiles) ||
+          maxFiles < limits.fileUpload.minFiles ||
+          maxFiles > limits.fileUpload.maxFiles
+        ) {
+          nextErrors[`${itemKey}-files`] =
+            `Use ${String(limits.fileUpload.minFiles)}–${String(limits.fileUpload.maxFiles)} files`;
+        }
+        if (
+          !Number.isInteger(maxSizeMb) ||
+          maxSizeMb < limits.fileUpload.minSizeMb ||
+          maxSizeMb > limits.fileUpload.maxSizeMb
+        ) {
+          nextErrors[`${itemKey}-size`] =
+            `Use ${String(limits.fileUpload.minSizeMb)}–${String(limits.fileUpload.maxSizeMb)} MiB`;
+        }
+        if (!item.config?.allowedTypes?.length) {
+          nextErrors[`${itemKey}-types`] = 'Select at least one allowed file type';
+        }
+      }
+    });
+    setBlueprintErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
   const onSubmit = handleSubmit(async (values) => {
     if (busy || archived) return;
     setFormError(null);
+    if (!validateBlueprint(values.blueprint.items)) {
+      setFormError('Fix the blueprint errors before saving.');
+      return;
+    }
     try {
+      const textMaxLength = defaults.data?.limits.text.maxLength ?? 20000;
+      const items = values.blueprint.items.map((item) => {
+        if (item.type === 'SINGLE_CHOICE') {
+          return {
+            type: 'SINGLE_CHOICE' as const,
+            prompt: item.prompt.trim(),
+            options: (item.options ?? []).map((option) => ({
+              text: option.text.trim(),
+              isCorrect: option.isCorrect,
+            })),
+          };
+        }
+        if (item.type === 'TEXT') {
+          return {
+            type: 'TEXT' as const,
+            prompt: item.prompt.trim(),
+            config: { maxLength: item.config?.maxLength ?? textMaxLength },
+          };
+        }
+        return {
+          type: 'FILE_UPLOAD' as const,
+          prompt: item.prompt.trim(),
+          config: {
+            maxFiles: item.config?.maxFiles ?? 1,
+            maxSizeMb: item.config?.maxSizeMb ?? 1,
+            allowedTypes: item.config?.allowedTypes ?? [],
+          },
+        };
+      });
       if (template) {
+        const hasSingleChoice = items.some((item) => item.type === 'SINGLE_CHOICE');
         const body = {
           title: values.title.trim(),
           description: values.description.trim() === '' ? null : values.description.trim(),
+          blueprint: {
+            items,
+            rubric: hasSingleChoice ? null : template.blueprint.rubric,
+            allowResubmission: template.blueprint.allowResubmission,
+          },
         };
         await update.mutateAsync({ id: template.id, body });
         reset(values);
@@ -141,6 +278,11 @@ export function AssignmentTemplateForm({
           ...(values.lessonId ? { lessonId: values.lessonId } : {}),
           title: values.title.trim(),
           description: values.description.trim() === '' ? null : values.description.trim(),
+          blueprint: {
+            items,
+            rubric: null,
+            allowResubmission: false,
+          },
         };
         const created = await create.mutateAsync(body);
         toast.success('Template created as a draft');
@@ -151,9 +293,18 @@ export function AssignmentTemplateForm({
     }
   });
 
+  const submitForm = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submissionLock.current) return;
+    submissionLock.current = true;
+    void onSubmit(event).finally(() => {
+      submissionLock.current = false;
+    });
+  };
+
   return (
     <>
-      <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
+      <form noValidate onSubmit={submitForm} className="space-y-5">
         {archived && <Alert>This archived template is read-only.</Alert>}
         {formError && <Alert>{formError}</Alert>}
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -269,19 +420,41 @@ export function AssignmentTemplateForm({
                 )}
               </FormField>
             </section>
-            <section className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6">
-              <h2 className="text-xl font-bold text-brand-navy">Blueprint</h2>
-              <p className="mt-1 text-sm text-gray-500">
-                Items appear to students in this order. Blueprint editing will be added next.
-              </p>
-              <div className="mt-5 rounded-2xl bg-brand-tint px-5 py-10 text-center">
-                <Shapes className="mx-auto size-12 text-brand-coral" aria-hidden="true" />
-                <h3 className="mt-3 text-lg font-bold text-brand-navy">Start your blueprint</h3>
-                <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-gray-500">
-                  Add assignment items after the template draft has been created.
-                </p>
-              </div>
-            </section>
+            {defaults.isPending && (
+              <div
+                role="status"
+                aria-label="Loading assignment defaults"
+                className="h-48 animate-pulse rounded-[20px] bg-gray-100"
+              />
+            )}
+            {defaults.isError && (
+              <section className="rounded-[20px] border border-gray-200 bg-white p-[22px]">
+                <Alert>We couldn&apos;t load assignment defaults.</Alert>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="mt-3"
+                  onClick={() => void defaults.refetch()}
+                >
+                  Retry defaults
+                </Button>
+              </section>
+            )}
+            {defaults.data && (
+              <AssignmentTemplateBlueprintEditor
+                items={blueprintItems as ClientBlueprintItem[]}
+                onChange={(items) => {
+                  setValue('blueprint.items', items, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                }}
+                defaults={defaults.data}
+                busy={busy}
+                archived={archived}
+                errors={blueprintErrors}
+              />
+            )}
           </div>
           <aside className="space-y-5 lg:sticky lg:top-24">
             <section className="rounded-3xl border border-gray-200 bg-white p-5">
@@ -334,7 +507,12 @@ export function AssignmentTemplateForm({
             {!archived && (
               <Button
                 type="submit"
-                disabled={busy || (!isEdit && (courses.isPending || courses.isError))}
+                disabled={
+                  busy ||
+                  defaults.isPending ||
+                  defaults.isError ||
+                  (!isEdit && (courses.isPending || courses.isError))
+                }
                 className="min-w-32 rounded-full"
               >
                 {busy ? (isEdit ? 'Saving…' : 'Creating…') : isEdit ? 'Save changes' : 'Save draft'}
