@@ -1,17 +1,18 @@
-import { FileText, Info, NotebookPen } from 'lucide-react';
+import { Archive, Check, FileText, Info, Pencil, RotateCcw } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Pagination } from '@/components/ui/pagination';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Alert } from '@/components/ui/alert';
+import { getErrorMessage } from '@/lib/api-errors';
 import type { Paginated } from '@/lib/pagination';
 import { PATHS } from '@/lib/paths';
 import type { AssignmentTemplateStatus, AssignmentTemplateSummary } from '../model/types';
-
-const itemTypeLabels: Record<string, string> = {
-  SINGLE_CHOICE: 'Choice',
-  TEXT: 'Text',
-  FILE_UPLOAD: 'File',
-};
+import { useUpdateAssignmentTemplateStatus } from '../queries';
 
 const statusVariants: Record<AssignmentTemplateStatus, 'warning' | 'success' | 'danger'> = {
   DRAFT: 'warning',
@@ -46,6 +47,29 @@ export function AssignmentTemplateResults({
   onRetry,
   onPageChange,
 }: AssignmentTemplateResultsProps) {
+  const updateStatus = useUpdateAssignmentTemplateStatus();
+  const [selected, setSelected] = useState<{
+    template: AssignmentTemplateSummary;
+    status: AssignmentTemplateStatus;
+  } | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+
+  const confirmStatusChange = async () => {
+    if (!selected) return;
+    setStatusError(null);
+    try {
+      await updateStatus.mutateAsync({
+        id: selected.template.id,
+        status: selected.status,
+      });
+      toast.success(selected.status === 'ACTIVE' ? 'Template activated' : 'Template archived');
+      setSelected(null);
+    } catch (error) {
+      setStatusError(getErrorMessage(error));
+      setSelected(null);
+    }
+  };
+
   const columns: DataTableColumn<AssignmentTemplateSummary>[] = [
     {
       key: 'title',
@@ -53,13 +77,23 @@ export function AssignmentTemplateResults({
       width: 'minmax(12rem, 2fr)',
       mobileLabel: true,
       cell: (template) => (
-        <Link
-          to={PATHS.admin.assignmentTemplateEdit(template.id)}
-          className="font-semibold text-brand-navy underline-offset-4 hover:text-coral-700 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
-          aria-label={`Edit ${template.title}`}
-        >
-          {template.title}
-        </Link>
+        <div>
+          <Link
+            to={PATHS.admin.assignmentTemplateEdit(template.id)}
+            className="font-semibold text-brand-navy underline-offset-4 hover:text-coral-700 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
+            aria-label={`Edit ${template.title}`}
+          >
+            {template.title}
+          </Link>
+          {(template.moduleId !== null || template.lessonId !== null) && (
+            <p className="mt-0.5 text-[11.5px] text-gray-500">
+              {template.moduleId !== null
+                ? (moduleNames.get(template.moduleId) ?? 'Module')
+                : 'Whole course'}
+              {template.lessonId && ` · ${lessonNames.get(template.lessonId) ?? 'Lesson'}`}
+            </p>
+          )}
+        </div>
       ),
     },
     {
@@ -68,18 +102,6 @@ export function AssignmentTemplateResults({
       width: 'minmax(9rem, 1.4fr)',
       mobileLabel: true,
       cell: (template) => courseNames.get(template.courseId) ?? 'Course unavailable',
-    },
-    {
-      key: 'anchor',
-      header: 'Anchor',
-      width: 'minmax(8rem, 1.2fr)',
-      mobileLabel: true,
-      cell: (template) =>
-        template.lessonId
-          ? (lessonNames.get(template.lessonId) ?? 'Lesson')
-          : template.moduleId
-            ? (moduleNames.get(template.moduleId) ?? 'Module')
-            : 'Whole course',
     },
     {
       key: 'status',
@@ -91,33 +113,6 @@ export function AssignmentTemplateResults({
       ),
     },
     {
-      key: 'items',
-      header: 'Items',
-      width: 'minmax(8rem, 1.1fr)',
-      mobileLabel: true,
-      cell: (template) => (
-        <span>
-          {template.itemCount} ·{' '}
-          {template.itemTypes.map((type) => itemTypeLabels[type] ?? type).join(', ') || 'No items'}
-        </span>
-      ),
-    },
-    {
-      key: 'rubric',
-      header: 'Rubric',
-      width: '6rem',
-      mobileLabel: true,
-      cell: (template) =>
-        template.hasRubric ? (
-          <span className="inline-flex items-center gap-1 text-teal-800">
-            <NotebookPen className="size-4" aria-hidden="true" />
-            Yes
-          </span>
-        ) : (
-          'None'
-        ),
-    },
-    {
       key: 'updated',
       header: 'Last updated',
       width: '8rem',
@@ -127,23 +122,87 @@ export function AssignmentTemplateResults({
     {
       key: 'action',
       header: '',
-      width: '5rem',
+      width: '15rem',
       mobileLabel: false,
       className: 'text-right',
-      cell: (template) => (
-        <Link
-          to={PATHS.admin.assignmentTemplateEdit(template.id)}
-          className="inline-flex min-h-9 items-center justify-center rounded-full border border-gray-200 px-3 text-xs font-semibold text-brand-navy outline-none hover:border-ring hover:bg-brand-tint focus-visible:ring-4 focus-visible:ring-ring/40"
-          aria-label={`Open ${template.title}`}
-        >
-          Edit
-        </Link>
-      ),
+      cell: (template) => {
+        const primary =
+          template.status === 'DRAFT'
+            ? { status: 'ACTIVE' as const, label: 'Activate', Icon: Check }
+            : template.status === 'ACTIVE'
+              ? null
+              : { status: 'ACTIVE' as const, label: 'Reactivate', Icon: RotateCcw };
+        const PrimaryIcon = primary?.Icon;
+        return (
+          <div className="grid justify-end gap-1.5 md:grid-cols-[auto_auto]">
+            <Link
+              to={PATHS.admin.assignmentTemplateEdit(template.id)}
+              className="inline-flex min-h-8 items-center justify-center rounded-full border border-gray-200 px-3 text-xs font-semibold text-brand-navy outline-none hover:border-ring hover:bg-brand-tint focus-visible:ring-4 focus-visible:ring-ring/40"
+              aria-label={`Open ${template.title}`}
+            >
+              <Pencil className="size-3 mr-2" aria-hidden="true" />
+              Edit
+            </Link>
+            {primary && (
+              <Button
+                key={primary.status}
+                type="button"
+                variant="outline"
+                className="min-h-8 rounded-full px-3 text-xs"
+                disabled={updateStatus.isPending || template.itemCount === 0}
+                title={
+                  template.itemCount === 0
+                    ? 'Add at least one complete blueprint item before changing status'
+                    : undefined
+                }
+                onClick={() => {
+                  setStatusError(null);
+                  setSelected({ template, status: primary.status });
+                }}
+              >
+                {PrimaryIcon && <PrimaryIcon className="size-3.5" aria-hidden="true" />}
+                {primary.label}
+              </Button>
+            )}
+            {template.status === 'ACTIVE' && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-8 rounded-full px-3 text-xs"
+                disabled={updateStatus.isPending}
+                onClick={() => {
+                  setStatusError(null);
+                  setSelected({ template, status: 'ARCHIVED' });
+                }}
+              >
+                <Archive className="size-3.5" aria-hidden="true" />
+                Archive
+              </Button>
+            )}
+            {template.status === 'DRAFT' && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-8 rounded-full px-3 text-xs md:col-start-2"
+                disabled={updateStatus.isPending}
+                onClick={() => {
+                  setStatusError(null);
+                  setSelected({ template, status: 'ARCHIVED' });
+                }}
+              >
+                <Archive className="size-3.5" aria-hidden="true" />
+                Archive
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
   return (
     <section aria-label="Assignment template results" className="space-y-3">
+      {statusError && <Alert>{statusError}</Alert>}
       <div className="flex items-center gap-2 text-sm font-semibold text-brand-navy">
         <FileText className="size-4" aria-hidden="true" />
         Templates
@@ -180,6 +239,32 @@ export function AssignmentTemplateResults({
           Showing {data.items.length} assignment templates.
         </p>
       ) : null}
+      <ConfirmDialog
+        open={selected !== null}
+        title={selected?.status === 'ACTIVE' ? 'Activate this template?' : 'Archive this template?'}
+        description={
+          selected?.status === 'ACTIVE'
+            ? `“${selected.template.title}” will become available for Teachers to copy. Activating does not publish an assignment to Students.`
+            : selected
+              ? `“${selected.template.title}” will be archived and become read-only.`
+              : ''
+        }
+        confirmLabel={
+          selected?.status === 'ACTIVE'
+            ? selected.template.status === 'ARCHIVED'
+              ? 'Confirm Reactivate'
+              : 'Confirm Activate'
+            : 'Confirm Archive'
+        }
+        pending={updateStatus.isPending}
+        pendingLabel="Updating…"
+        onConfirm={() => {
+          void confirmStatusChange();
+        }}
+        onCancel={() => {
+          if (!updateStatus.isPending) setSelected(null);
+        }}
+      />
     </section>
   );
 }

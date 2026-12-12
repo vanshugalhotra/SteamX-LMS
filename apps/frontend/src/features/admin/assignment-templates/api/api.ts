@@ -4,6 +4,7 @@ import type {
   AssignmentDefaults,
   AssignmentTemplateListParams,
   AssignmentTemplateListResponse,
+  AssignmentTemplateStatus,
   AssignmentTemplateSummary,
 } from '../model/types';
 import type {
@@ -50,6 +51,14 @@ export function updateAssignmentTemplate(id: string, payload: UpdateAssignmentTe
   return apiFetch<AssignmentTemplateSummary>(ASSIGNMENT_TEMPLATE_ENDPOINTS.byId(id), {
     method: 'PATCH',
     body: JSON.stringify(payload),
+  });
+}
+
+/** PATCH /assignment-templates/:id/status */
+export function updateAssignmentTemplateStatus(id: string, status: AssignmentTemplateStatus) {
+  return apiFetch<AssignmentTemplateSummary>(ASSIGNMENT_TEMPLATE_ENDPOINTS.status(id), {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
   });
 }
 

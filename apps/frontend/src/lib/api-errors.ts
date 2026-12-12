@@ -55,6 +55,10 @@ export const API_ERROR_CODE = {
   DELIVERY_NOT_ACTIVE: 'DELIVERY_NOT_ACTIVE',
   STUDENT_NOT_ACTIVE: 'STUDENT_NOT_ACTIVE',
   TEACHER_ALREADY_ASSIGNED: 'TEACHER_ALREADY_ASSIGNED',
+  ASSIGNMENT_BLUEPRINT_INVALID: 'ASSIGNMENT_BLUEPRINT_INVALID',
+  ASSIGNMENT_TEMPLATE_ARCHIVED: 'ASSIGNMENT_TEMPLATE_ARCHIVED',
+  ASSIGNMENT_TEMPLATE_COURSE_ARCHIVED: 'ASSIGNMENT_TEMPLATE_COURSE_ARCHIVED',
+  ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION: 'ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION',
 } as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODE)[keyof typeof API_ERROR_CODE];
@@ -113,6 +117,13 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   DELIVERY_NOT_ACTIVE: 'This delivery is inactive.',
   STUDENT_NOT_ACTIVE: 'This student is inactive.',
   TEACHER_ALREADY_ASSIGNED: 'This teacher is already assigned to this delivery.',
+  ASSIGNMENT_BLUEPRINT_INVALID:
+    'Assignment blueprint cannot be activated. Complete the title and blueprint items first.',
+  ASSIGNMENT_TEMPLATE_ARCHIVED: 'Archived assignment templates are read-only.',
+  ASSIGNMENT_TEMPLATE_COURSE_ARCHIVED:
+    'Assignment templates cannot be created for archived courses.',
+  ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION:
+    'This assignment template status change is not allowed.',
 };
 
 // Mirrors PASSWORD_POLICY_VIOLATION in apps/backend/src/auth/validators/password-policy.ts.

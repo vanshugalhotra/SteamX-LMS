@@ -4,13 +4,21 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssignmentTemplateSummary } from '../model/types';
 
-const { useAssignmentTemplatesMock, useCoursesMock, useCourseOutlineMock } = vi.hoisted(() => ({
-  useAssignmentTemplatesMock: vi.fn(),
-  useCoursesMock: vi.fn(),
-  useCourseOutlineMock: vi.fn(),
-}));
+const { useAssignmentTemplatesMock, useCoursesMock, useCourseOutlineMock, updateStatusMock } =
+  vi.hoisted(() => ({
+    useAssignmentTemplatesMock: vi.fn(),
+    useCoursesMock: vi.fn(),
+    useCourseOutlineMock: vi.fn(),
+    updateStatusMock: vi.fn(),
+  }));
 
-vi.mock('../queries', () => ({ useAssignmentTemplates: useAssignmentTemplatesMock }));
+vi.mock('../queries', () => ({
+  useAssignmentTemplates: useAssignmentTemplatesMock,
+  useUpdateAssignmentTemplateStatus: () => ({
+    mutateAsync: updateStatusMock,
+    isPending: false,
+  }),
+}));
 vi.mock('@/features/admin/courses/queries', () => ({
   useCourses: useCoursesMock,
   useCourseOutline: useCourseOutlineMock,
@@ -119,8 +127,7 @@ describe('AssignmentTemplatesPage', () => {
   it('shows results without blueprint or answer-key fields', () => {
     renderPage();
     expect(screen.getByText('Light sensor reflection')).toBeInTheDocument();
-    expect(screen.getByText('Light')).toBeInTheDocument();
-    expect(screen.getByText('Rubric')).toBeInTheDocument();
+    expect(screen.getByText(/Sensors.*Light/)).toBeInTheDocument();
     expect(screen.queryByText(/answer key|blueprint/i)).not.toBeInTheDocument();
   });
 
@@ -130,6 +137,22 @@ describe('AssignmentTemplatesPage', () => {
       'href',
       '/steamx/admin/assignment-templates/new',
     );
+  });
+
+  it('disables activation and reactivation when no blueprint items exist', () => {
+    useAssignmentTemplatesMock.mockReturnValue({
+      data: {
+        items: [{ ...template, status: 'DRAFT' as const, itemCount: 0 }],
+        page: 1,
+        limit: 10,
+        total: 1,
+      },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Activate' })).toBeDisabled();
   });
 
   it('provides edit navigation for existing template rows', () => {
