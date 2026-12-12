@@ -368,29 +368,27 @@ export function AssignmentTemplateForm({
             title={title}
             description={description}
             courseName={selectedCourseName}
-            items={(blueprintItems as ClientBlueprintItem[]).map(
-              (item): StudentPreviewItem => {
-                if (item.type === 'SINGLE_CHOICE') {
-                  return {
-                    type: 'SINGLE_CHOICE',
-                    prompt: item.prompt,
-                    options: item.options.map((option) => ({ text: option.text })),
-                  };
-                }
-                if (item.type === 'TEXT') {
-                  return {
-                    type: 'TEXT',
-                    prompt: item.prompt,
-                    config: { maxLength: item.config?.maxLength ?? 20000 },
-                  };
-                }
+            items={(blueprintItems as ClientBlueprintItem[]).map((item): StudentPreviewItem => {
+              if (item.type === 'SINGLE_CHOICE') {
                 return {
-                  type: 'FILE_UPLOAD',
+                  type: 'SINGLE_CHOICE',
                   prompt: item.prompt,
-                  config: item.config,
+                  options: item.options.map((option) => ({ text: option.text })),
                 };
-              },
-            )}
+              }
+              if (item.type === 'TEXT') {
+                return {
+                  type: 'TEXT',
+                  prompt: item.prompt,
+                  config: { maxLength: item.config?.maxLength ?? 20000 },
+                };
+              }
+              return {
+                type: 'FILE_UPLOAD',
+                prompt: item.prompt,
+                config: item.config,
+              };
+            })}
             rubric={blueprintRubric ?? null}
           />
         ) : (
