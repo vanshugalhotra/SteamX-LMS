@@ -41,9 +41,10 @@ no separate migration task is needed.
 The CloudFront edge layer has a WAFv2 ACL in `us-east-1`, attached to the distribution. It blocks
 AWS-managed IP reputation matches, login requests above 600 per IP per five minutes, API requests
 above 10,000 per IP per five minutes, and all requests above 30,000 per IP per five minutes.
-Login and API path matching is case-insensitive. Staging uses the Free CloudFront plan; production
-is planned to use Pro. See the [edge protection runbook](../operations/edge-protection.md) for
-subscription steps, response procedures, and production checklist.
+Login and API path matching is case-insensitive. Staging uses CloudFront pay-as-you-go because the
+Free plan does not support the ACL's byte-match rules; production is planned to use Pro. See the
+[edge protection runbook](../operations/edge-protection.md) for plan details, response procedures,
+and production checklist.
 Do not configure distribution-level custom error responses; they could turn API or media errors
 into `index.html`.
 

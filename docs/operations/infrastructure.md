@@ -52,9 +52,10 @@ manually created access keys before deploying with the flag off; deployment does
 | `/api/*`   | ALB `origin.<domain>`            | All methods, uncached, `X-Origin-Verify` header               |
 
 The distribution's WAF ACL blocks AWS IP-reputation matches and per-IP rate excesses for login,
-API, and optionally the entire distribution. Staging currently uses the Free CloudFront plan;
-production Pro is planned. See the [edge protection runbook](./edge-protection.md) for thresholds,
-subscription steps, and production hardening.
+API, and optionally the entire distribution. Staging remains on CloudFront pay-as-you-go because
+the Free plan does not support this ACL's byte-match rules; production Pro is planned. See the
+[edge protection runbook](./edge-protection.md) for thresholds, plan details, and production
+hardening.
 
 The `/media/*` behavior uses a trusted key group and a cookie-free cache key. Its viewer-request
 function allows only HLS paths and strips `/media`; OAC grants this distribution access to
@@ -114,8 +115,8 @@ The recorded staging smoke result confirms the signed-cookie policy Resource
 `https://<host>/media/<assetId>/<fileId>/hls/*`, matching the original viewer URL.
 `infra/scripts/media-smoke.ts` probes this form first and falls back to the rewritten URI only if
 that probe fails; its printed result reports which form passed. CloudFront validates the cookie
-before running the function. Staging uses the CloudFront Free plan; see the
-[edge protection runbook](./edge-protection.md) for the first subscription and verification.
+before running the function. Staging uses CloudFront pay-as-you-go; see the
+[edge protection runbook](./edge-protection.md) for plan details and verification.
 
 `staging:destroy` keeps Foundation; data-destroy commands remove it and the separately managed
 signing secret.

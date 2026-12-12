@@ -1,8 +1,8 @@
 # Edge protection runbook
 
 CloudFront uses a WAFv2 web ACL in `us-east-1` with `CLOUDFRONT` scope. The ACL defaults to
-Allow; each listed rule blocks requests when its condition is met. Staging uses the Free plan.
-Production is not deployed; Pro is planned.
+Allow; each listed rule blocks requests when its condition is met. Staging remains on
+pay-as-you-go. Production is not deployed; Pro is planned.
 
 ## Rules and thresholds
 
@@ -19,16 +19,19 @@ The limits are intentionally generous because multiple students and teachers at 
 share a public IP. They are starting thresholds, not a substitute for reviewing real traffic.
 `AllRequestsPer5Min` is omitted if its `EnvConfig` value is `null`.
 
-## Staging plan subscription
+## Staging plan choice
 
-1. While staging is still on pay-as-you-go, run `pnpm staging:deploy foundation`. This deploys
-   `SteamxStagingEdgeProtection` first, then the Foundation distribution with the ACL attached.
-2. Subscribe to the CloudFront plan in the AWS console.
-3. Record what the console did below before making further ACL changes.
+1. Deploy with `pnpm staging:deploy foundation`. This deploys `SteamxStagingEdgeProtection` first,
+   then the Foundation distribution with the ACL attached.
+2. Keep staging on pay-as-you-go. The console rejected the Free plan because this ACL uses
+   byte-match scope-down statements for the login and API rate rules. Pro supports those rules,
+   but staging does not need the flat-rate plan.
+3. Confirm the ACL remains attached to the distribution and use the WAF metrics below to monitor it.
 
 ### Subscription result
 
-To be recorded after the first staging subscription:
+No flat-rate CloudFront plan was selected for staging. The Free plan rejected the byte-match
+statements; Pro was available but not selected. If a plan subscription is evaluated later, record:
 
 - Did the console accept the existing ACL?
 - Did the console replace the existing ACL?
@@ -44,8 +47,8 @@ as the source of truth.
   the console first, then back-port the final value to config and deploy.
 - To temporarily observe a rule without blocking, change only that rule's action from `Block` to
   `Count` in CDK and deploy. Restore `Block` after diagnosing the traffic.
-- On the Free plan, inspect WAF sampled requests and the rule's `BlockedRequests` CloudWatch metric.
-  Use the rule metric name to distinguish login, API, all-request, and IP-reputation matches.
+- On pay-as-you-go, inspect WAF sampled requests and the rule's `BlockedRequests` CloudWatch
+  metric. Use the rule metric name to distinguish login, API, all-request, and IP-reputation matches.
 
 Review thresholds against these metrics after the first real schools use the platform.
 

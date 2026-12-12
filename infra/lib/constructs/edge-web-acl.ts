@@ -23,7 +23,7 @@ export class EdgeWebAcl extends Construct {
             vendorName: 'AWS',
           },
         },
-        action: { block: {} },
+        overrideAction: { none: {} },
         visibilityConfig: visibilityConfig('SteamxAmazonIpReputationList'),
       },
       {

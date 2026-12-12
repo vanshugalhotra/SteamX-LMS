@@ -41,10 +41,15 @@ describe('EdgeProtectionStack', () => {
       'AllRequestsPer5Min',
     ]);
     expect(rules.map((rule) => rule.Priority)).toEqual([0, 1, 2, 3]);
+    expect(rules[0]).toMatchObject({ OverrideAction: { None: {} } });
+    expect(rules[0]).not.toHaveProperty('Action');
     expect(
-      rules.every(
-        (rule) => typeof rule.Action === 'object' && rule.Action !== null && 'Block' in rule.Action,
-      ),
+      rules
+        .slice(1)
+        .every(
+          (rule) =>
+            typeof rule.Action === 'object' && rule.Action !== null && 'Block' in rule.Action,
+        ),
     ).toBe(true);
     expect(
       rules.every((rule) => {
