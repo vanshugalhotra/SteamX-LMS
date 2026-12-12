@@ -5,6 +5,7 @@ import type { VideoRenditionHeight } from './video-presets.js';
 
 const AUTH_TOKEN_TTL_MIN_SECONDS = 60;
 const AUTH_TOKEN_TTL_DEFAULT_SECONDS = 86_400;
+const MIN_DB_STATEMENT_TIMEOUT_MS = 1_000;
 // Upload links expire after this time; cleanup waits this long plus a five-minute grace period.
 const DEFAULT_UPLOAD_URL_TTL_SECONDS = 900;
 const MAX_UPLOAD_URL_TTL_SECONDS = 3600;
@@ -91,6 +92,16 @@ const envSchema = z
     DATABASE_URL: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
     DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).default(5000),
+    DB_STATEMENT_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(MIN_DB_STATEMENT_TIMEOUT_MS, {
+        error: `must be at least ${MIN_DB_STATEMENT_TIMEOUT_MS}`,
+      })
+      .default(15_000),
+    THROTTLE_USER_PER_MIN: z.coerce.number().int().min(1).default(120),
+    THROTTLE_IP_PER_MIN: z.coerce.number().int().min(1).default(300),
+    THROTTLE_LOGIN_PER_MIN: z.coerce.number().int().min(1).default(10),
     AUTH_JWT_SECRET: z
       .string({ error: 'is required' })
       .min(32, { error: 'must be at least 32 characters' }),
@@ -262,6 +273,10 @@ const envSchema = z
     DATABASE_URL: env.DATABASE_URL,
     DB_POOL_MAX: env.DB_POOL_MAX,
     DB_CONNECTION_TIMEOUT_MS: env.DB_CONNECTION_TIMEOUT_MS,
+    DB_STATEMENT_TIMEOUT_MS: env.DB_STATEMENT_TIMEOUT_MS,
+    THROTTLE_USER_PER_MIN: env.THROTTLE_USER_PER_MIN,
+    THROTTLE_IP_PER_MIN: env.THROTTLE_IP_PER_MIN,
+    THROTTLE_LOGIN_PER_MIN: env.THROTTLE_LOGIN_PER_MIN,
     AUTH_JWT_SECRET: env.AUTH_JWT_SECRET,
     AUTH_TOKEN_TTL_SECONDS: env.AUTH_TOKEN_TTL_SECONDS,
     CORS_ORIGINS: env.CORS_ORIGINS,

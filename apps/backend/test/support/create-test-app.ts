@@ -1,19 +1,25 @@
 import type { INestApplication, Type } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { MediaConvertClient } from '@aws-sdk/client-mediaconvert';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/configure-app.js';
+import type { Env } from '../../src/config/env.schema.js';
 import { StorageService } from '../../src/storage/storage.service.js';
 import { InMemoryStorageService } from './in-memory-storage.service.js';
 
 export async function createTestApp(
   rootModule: Type<unknown> = AppModule,
   mediaConvertClient?: MediaConvertClient,
+  environment?: Env,
 ): Promise<INestApplication> {
   const storage = new InMemoryStorageService();
   const builder = Test.createTestingModule({ imports: [rootModule] })
     .overrideProvider(StorageService)
     .useValue(storage);
+  if (environment) {
+    builder.overrideProvider(ConfigService).useValue(new ConfigService<Env, true>(environment));
+  }
   if (mediaConvertClient) {
     builder.overrideProvider(MediaConvertClient).useValue(mediaConvertClient);
   }

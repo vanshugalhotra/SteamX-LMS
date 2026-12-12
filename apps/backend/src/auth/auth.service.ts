@@ -7,6 +7,7 @@ import { AuthContextRepository } from './auth-context.repository.js';
 import { PasswordService } from './services/password.service.js';
 import { TokenService } from './services/token.service.js';
 import { getPasswordPolicyViolations } from '../common/validators/password-policy.js';
+import { normalizeSteamxId } from '../common/validators/steamx-id.js';
 import type { AuthContext } from './types/auth-context.js';
 import { type AuthProfile, toAuthProfile } from './types/auth-profile.js';
 
@@ -36,7 +37,7 @@ export class AuthService {
    * Returns a token and public profile; failed credentials or inactive accounts throw 401.
    */
   async login(rawSteamxId: string, password: string): Promise<LoginResult> {
-    const steamxId = rawSteamxId.trim().toUpperCase();
+    const steamxId = normalizeSteamxId(rawSteamxId);
     const user = await this.users.findLoginUser(steamxId);
     const passwordMatches = await this.passwords.verify(user?.passwordHash ?? null, password);
 

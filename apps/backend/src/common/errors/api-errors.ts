@@ -42,6 +42,8 @@ export const API_ERROR = {
     RELATED_DATA_CONFLICT: 'Operation conflicts with related data',
     RESOURCE_IN_USE: 'Resource has dependent records and cannot be deleted',
     INTERNAL_ERROR: 'Internal server error',
+    DATABASE_UNAVAILABLE: 'Database temporarily unavailable',
+    DATABASE_QUERY_TIMEOUT: 'Database query timed out',
     HTTP_ERROR: 'Request failed',
   }),
 

@@ -9,7 +9,6 @@ import type { Env } from '../config/env.schema.js';
 
 const IDLE_TIMEOUT_MS = 30_000;
 const MAX_LIFETIME_SECONDS = 1_800;
-const STATEMENT_TIMEOUT_MS = 30_000;
 const IDLE_IN_TRANSACTION_TIMEOUT_MS = 30_000;
 
 /** Owns the PostgreSQL pool and Prisma client for the lifetime of the Nest application. */
@@ -27,7 +26,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       connectionTimeoutMillis: config.get('DB_CONNECTION_TIMEOUT_MS', { infer: true }),
       idleTimeoutMillis: IDLE_TIMEOUT_MS,
       maxLifetimeSeconds: MAX_LIFETIME_SECONDS,
-      statement_timeout: STATEMENT_TIMEOUT_MS,
+      statement_timeout: config.get('DB_STATEMENT_TIMEOUT_MS', { infer: true }),
       idle_in_transaction_session_timeout: IDLE_IN_TRANSACTION_TIMEOUT_MS,
       keepAlive: true,
       application_name: 'steamx-api',
