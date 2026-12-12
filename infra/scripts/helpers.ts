@@ -85,6 +85,54 @@ export function getGitShortSha(): string {
   return runCapture('git rev-parse --short HEAD');
 }
 
+export async function ensureRdsAvailable(config: EnvConfig): Promise<void> {
+  let status = runCapture(
+    `aws rds describe-db-instances --db-instance-identifier steamx --region ${config.region} --query "DBInstances[0].DBInstanceStatus" --output text`,
+  );
+
+  if (status === 'available') {
+    return;
+  }
+  if (status === 'stopping') {
+    const deadline = Date.now() + 15 * 60 * 1000;
+    while (status === 'stopping') {
+      if (Date.now() >= deadline) {
+        throw new Error(`Timed out waiting 15 minutes for RDS to stop (last status: ${status}).`);
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 15_000));
+      status = runCapture(
+        `aws rds describe-db-instances --db-instance-identifier steamx --region ${config.region} --query "DBInstances[0].DBInstanceStatus" --output text`,
+      );
+    }
+  }
+  if (status === 'stopped') {
+    startRdsAndWait(config);
+    return;
+  }
+  if (
+    [
+      'starting',
+      'upgrading',
+      'resetting-master-credentials',
+      'rebooting',
+      'modifying',
+      'backing-up',
+      'creating',
+      'maintenance',
+      'storage-optimization',
+      'renaming',
+      'restoring',
+      'configuring-enhanced-monitoring',
+    ].includes(status)
+  ) {
+    run(
+      `aws rds wait db-instance-available --db-instance-identifier steamx --region ${config.region}`,
+    );
+    return;
+  }
+  throw new Error(`Unknown or failed RDS status: ${status}`);
+}
+
 export function isRdsStopped(config: EnvConfig): boolean {
   try {
     const result = runCapture(

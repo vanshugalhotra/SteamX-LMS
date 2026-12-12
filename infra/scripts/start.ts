@@ -1,5 +1,5 @@
 /** staging:start — Start RDS and restore ECS service. */
-import { getConfig, isRdsStopped, run, startRdsAndWait } from './helpers.js';
+import { ensureRdsAvailable, getConfig, run } from './helpers.js';
 
 async function main(): Promise<void> {
   const config = getConfig();
@@ -15,11 +15,7 @@ async function main(): Promise<void> {
   console.log(`  Region: ${config.region}, Cluster: steamx-${config.envName}\n`);
 
   // Start RDS
-  if (isRdsStopped(config)) {
-    startRdsAndWait(config);
-  } else {
-    console.log('RDS is already running.');
-  }
+  await ensureRdsAvailable(config);
 
   const cluster = `steamx-${config.envName}`;
   const resourceId = `service/${cluster}/api`;

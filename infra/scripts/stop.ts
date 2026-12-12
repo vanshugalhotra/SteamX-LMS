@@ -11,20 +11,17 @@ async function main(): Promise<void> {
 
   const cluster = `steamx-${config.envName}`;
 
-  // Update autoscaling to 0/0
   const resourceId = `service/${cluster}/api`;
   console.log('Setting autoscaling min/max to 0...');
   run(
     `aws application-autoscaling register-scalable-target --service-namespace ecs --scalable-dimension ecs:service:DesiredCount --resource-id ${resourceId} --min-capacity 0 --max-capacity 0 --region ${config.region}`,
   );
 
-  // Set desired count to 0
   console.log('Setting ECS desired count to 0...');
   run(
     `aws ecs update-service --cluster ${cluster} --service api --desired-count 0 --region ${config.region} --no-cli-pager`,
   );
 
-  // Stop RDS
   stopRds(config);
 
   console.log('\n✓ Environment stopped. Ongoing costs: RDS stopped storage, S3, CloudFront.');

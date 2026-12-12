@@ -256,23 +256,22 @@ jobs:
             exit 1
           fi
 
-      - name: Verify deployed version
-        if: steps.app_state.outputs.state == 'up'
-        shell: bash
-        run: |
-          set -euo pipefail
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error --max-time 5 "$APP_URL/health/live" \
-              | jq -e --arg version "$IMAGE_TAG" '.version == $version' >/dev/null; then
-              echo "Health endpoint reports version $IMAGE_TAG."
-              exit 0
-            fi
-            if [[ "$attempt" -lt 30 ]]; then
-              sleep 10
-            fi
-          done
-          echo "::error::Timed out waiting for '$APP_URL/health/live' to report version '$IMAGE_TAG'."
-          exit 1
+          running_task_definition="$(jq -r '.taskDefinition // empty' <<< "$service")"
+          if [[ "$running_task_definition" != "$DEPLOYED_TASK_DEFINITION" ]]; then
+            echo "::error::Running task definition '$running_task_definition' does not match deployed task definition '$DEPLOYED_TASK_DEFINITION'."
+            exit 1
+          fi
+
+          deployed_image="$(aws ecs describe-task-definition \
+            --task-definition "$running_task_definition" \
+            --query "taskDefinition.containerDefinitions[?name=='api'] | [0].image" \
+            --output text)"
+          deployed_tag="${deployed_image##*:}"
+          if [[ "$deployed_tag" != "$IMAGE_TAG" ]]; then
+            echo "::error::Running api image tag '$deployed_tag' does not match expected '$IMAGE_TAG'."
+            exit 1
+          fi
+          echo "Running api image tag matches $IMAGE_TAG."
 
       - name: Show recent ECS service events
         if: failure() && steps.app_state.outputs.state == 'up'
