@@ -4,14 +4,16 @@ CDK app in `infra/`. Region: `ap-south-1`.
 
 ## Stacks
 
-| Stack             | Region       | Contains                                                                          |
-| ----------------- | ------------ | --------------------------------------------------------------------------------- |
-| `<Env>Cert`       | `us-east-1`  | ACM certificate for `learn.<domain>` (CloudFront requires us-east-1)              |
-| `<Env>Foundation` | `ap-south-1` | VPC, RDS, secrets, S3 buckets, ECR, CloudFront, budget; optional local-dev access |
-| `<Env>App`        | `ap-south-1` | ECS cluster, Fargate service, ALB, Route53 `origin` record, log group             |
+| Stack                 | Region       | Contains                                                                          |
+| --------------------- | ------------ | --------------------------------------------------------------------------------- |
+| `<Env>Cert`           | `us-east-1`  | ACM certificate for `learn.<domain>` (CloudFront requires us-east-1)              |
+| `<Env>EdgeProtection` | `us-east-1`  | CloudFront-scope WAF web ACL                                                      |
+| `<Env>Foundation`     | `ap-south-1` | VPC, RDS, secrets, S3 buckets, ECR, CloudFront, budget; optional local-dev access |
+| `<Env>App`            | `ap-south-1` | ECS cluster, Fargate service, ALB, Route53 `origin` record, log group             |
 
-App depends on Foundation. Foundation never references App. Destroying App leaves the SPA
-working but API calls return 502. Destroying Foundation deletes all data.
+Foundation depends on Cert and EdgeProtection. App depends on Foundation. Foundation never
+references App. Destroying App leaves the SPA working but API calls return 502. Destroying
+Foundation deletes all data.
 
 ## protectData flag
 
@@ -43,12 +45,17 @@ manually created access keys before deploying with the flag off; deployment does
 
 ## Web delivery
 
-| Path        | Origin                           | Notes                                                         |
-| ----------- | -------------------------------- | ------------------------------------------------------------- |
-| Default     | `media` bucket `spa/` via OAC    | Extension-less paths rewrite to `/index.html`                 |
-| `/media/*`  | `media` bucket `assets/` via OAC | Signed cookies; function only allows lowercase UUID HLS paths |
-| `/api/*`    | ALB `origin.<domain>`            | All methods, uncached, `X-Origin-Verify` header               |
-| `/health/*` | ALB `origin.<domain>`            | GET/HEAD, uncached                                            |
+| Path       | Origin                           | Notes                                                         |
+| ---------- | -------------------------------- | ------------------------------------------------------------- |
+| Default    | `media` bucket `spa/` via OAC    | Extension-less paths rewrite to `/index.html`                 |
+| `/media/*` | `media` bucket `assets/` via OAC | Signed cookies; function only allows lowercase UUID HLS paths |
+| `/api/*`   | ALB `origin.<domain>`            | All methods, uncached, `X-Origin-Verify` header               |
+
+The distribution's WAF ACL blocks AWS IP-reputation matches and per-IP rate excesses for login,
+API, and optionally the entire distribution. Staging remains on CloudFront pay-as-you-go because
+the Free plan does not support this ACL's byte-match rules; production Pro is planned. See the
+[edge protection runbook](./edge-protection.md) for thresholds, plan details, and production
+hardening.
 
 The `/media/*` behavior uses a trusted key group and a cookie-free cache key. Its viewer-request
 function allows only HLS paths and strips `/media`; OAC grants this distribution access to
@@ -108,7 +115,8 @@ The recorded staging smoke result confirms the signed-cookie policy Resource
 `https://<host>/media/<assetId>/<fileId>/hls/*`, matching the original viewer URL.
 `infra/scripts/media-smoke.ts` probes this form first and falls back to the rewritten URI only if
 that probe fails; its printed result reports which form passed. CloudFront validates the cookie
-before running the function. Staging uses pay-as-you-go CloudFront pricing.
+before running the function. Staging uses CloudFront pay-as-you-go; see the
+[edge protection runbook](./edge-protection.md) for plan details and verification.
 
 `staging:destroy` keeps Foundation; data-destroy commands remove it and the separately managed
 signing secret.
@@ -185,13 +193,13 @@ recovery at production go-live (INFRA-16).
 
 All in `infra/scripts/`, exposed via `pnpm` scripts. TypeScript + tsx, works on Windows.
 
-| Command                                       | What it does                                                                                                                                                                                       |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staging:deploy [all\|cert\|foundation\|app]` | Deploy the requested stack(s). App: builds ARM64 image → pushes to ECR → `cdk deploy`. Starts RDS if stopped. Use for infra changes and manual deploys; CI is the normal backend code deploy path. |
-| `staging:start`                               | Start RDS, restore ECS autoscaling, wait for stable.                                                                                                                                               |
-| `staging:stop`                                | Scale ECS to 0, stop RDS.                                                                                                                                                                          |
-| `staging:destroy`                             | Destroy App stack, stop RDS. Requires confirmation.                                                                                                                                                |
-| `staging:destroy-data`                        | Destroy Foundation (all data). Requires `protectData: false`, App already destroyed, and confirmation phrase.                                                                                      |
-| `staging:destroy-all`                         | Destroy Foundation + Cert. Same guards as destroy-data.                                                                                                                                            |
-| `staging:media:smoke`                         | Upload temporary test objects and verify protected media access; deletes the exact object versions it created.                                                                                     |
-| `staging:create-admin [--reset]`              | Run admin-create as a one-off ECS task using credentials from `apps/backend/.env`.                                                                                                                 |
+| Command                                       | What it does                                                                                                                                                                                                                                                         |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staging:deploy [all\|cert\|foundation\|app]` | Deploy the requested stack(s). Foundation deploys EdgeProtection before associating the WAF ACL. App: builds ARM64 image → pushes to ECR → `cdk deploy`. Starts RDS if stopped. Use for infra changes and manual deploys; CI is the normal backend code deploy path. |
+| `staging:start`                               | Start RDS, restore ECS autoscaling, wait for stable.                                                                                                                                                                                                                 |
+| `staging:stop`                                | Scale ECS to 0, stop RDS.                                                                                                                                                                                                                                            |
+| `staging:destroy`                             | Destroy App stack, stop RDS. Requires confirmation.                                                                                                                                                                                                                  |
+| `staging:destroy-data`                        | Destroy Foundation (all data). Requires `protectData: false`, App already destroyed, and confirmation phrase.                                                                                                                                                        |
+| `staging:destroy-all`                         | Destroy Foundation, EdgeProtection, and Cert. Same guards as destroy-data.                                                                                                                                                                                           |
+| `staging:media:smoke`                         | Upload temporary test objects and verify protected media access; deletes the exact object versions it created.                                                                                                                                                       |
+| `staging:create-admin [--reset]`              | Run admin-create as a one-off ECS task using credentials from `apps/backend/.env`.                                                                                                                                                                                   |

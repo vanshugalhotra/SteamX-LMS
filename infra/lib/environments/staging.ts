@@ -27,6 +27,13 @@ aQIDAQAB
     maxTasks: 2,
     cpuTargetPercent: 60,
   },
+  edge: {
+    rateLimitsPer5Min: {
+      login: 600,
+      api: 10000,
+      all: 30000,
+    },
+  },
   dbInstanceType: 't4g.micro',
   dbBackupRetentionDays: 1,
   dbMaxAllocatedStorageGb: 25,

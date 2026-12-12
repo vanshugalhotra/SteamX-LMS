@@ -15,10 +15,12 @@ Use [infrastructure operations](../operations/infrastructure.md) for the current
 | Origin host           | `origin.thesteamx.com`, used only by CloudFront |
 | Browser origins       | One host; no app/API CORS and no subdomains     |
 
-The current CDK stack deploys three stacks per environment: `<Env>Cert` (us-east-1 ACM
-certificate for CloudFront), `<Env>Foundation` (VPC, RDS, secrets, buckets, ECR, CloudFront,
-budget), and `<Env>App` (ECS cluster, task definition, service, ALB, Route53 origin record,
-log group). App depends on Foundation; Foundation never references App.
+The current CDK app deploys four stacks per environment: `<Env>Cert` (us-east-1 ACM certificate
+for CloudFront), `<Env>EdgeProtection` (us-east-1 CloudFront-scope WAF web ACL),
+`<Env>Foundation` (VPC, RDS, secrets, buckets, ECR, CloudFront, budget), and `<Env>App` (ECS
+cluster, task definition, service, ALB, Route53 origin record, log group). Foundation depends on
+the certificate and edge-protection stacks; App depends on Foundation. Foundation never references
+App.
 
 Database migrations run automatically at container startup via `docker-entrypoint.sh` (calls
 `prisma migrate deploy` before `node dist/main.js`). A single `cdk deploy` of App is sufficient;
@@ -36,8 +38,13 @@ no separate migration task is needed.
 | `/media/*` | `media` S3 bucket through OAC | Trusted key group and signed cookies; viewer-request function allows only HLS paths, then strips `/media` before resolving the `assets/` object key. |
 | Default    | `media` S3 bucket through OAC | Maps to `spa/`. Default-behavior function rewrites extension-less paths to `/index.html` for SPA navigation.                                         |
 
-Staging uses pay-as-you-go. Production is planned to use a flat-rate CloudFront plan; the account
-console verification confirms the chosen plan supports trusted key groups and signed cookies.
+The CloudFront edge layer has a WAFv2 ACL in `us-east-1`, attached to the distribution. It blocks
+AWS-managed IP reputation matches, login requests above 600 per IP per five minutes, API requests
+above 10,000 per IP per five minutes, and all requests above 30,000 per IP per five minutes.
+Login and API path matching is case-insensitive. Staging uses CloudFront pay-as-you-go because the
+Free plan does not support the ACL's byte-match rules; production is planned to use Pro. See the
+[edge protection runbook](../operations/edge-protection.md) for plan details, response procedures,
+and production checklist.
 Do not configure distribution-level custom error responses; they could turn API or media errors
 into `index.html`.
 
@@ -144,7 +151,7 @@ for up to 14 days.
   tasks below 1, RDS CPU, RDS free storage, RDS connections, and CloudFront requests at about 70%
   of the request cap.
 - Also use an AWS Budget alert, Sentry free tier, and an external uptime check on `/health/ready`.
-- Add throttling for login and reset-password in the production-hardening milestone.
+- The edge ACL applies the configured login and API rate limits before requests reach the ALB.
 
 ## CI/CD
 

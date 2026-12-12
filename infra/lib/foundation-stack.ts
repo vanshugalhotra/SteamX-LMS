@@ -24,6 +24,7 @@ import { LOCAL_DEV_CORS_ORIGINS } from './local-dev.js';
 
 export interface FoundationStackProps extends StackProps {
   edgeCertificate: acm.ICertificate;
+  edgeWebAclArn: string;
   localDev: boolean;
 }
 
@@ -48,7 +49,7 @@ export class FoundationStack extends Stack {
     budgetEmail: string,
     props: FoundationStackProps,
   ) {
-    const { edgeCertificate, localDev, ...stackProps } = props;
+    const { edgeCertificate, edgeWebAclArn, localDev, ...stackProps } = props;
     super(scope, id, stackProps);
 
     Tags.of(this).add('project', 'steamx');
@@ -144,6 +145,7 @@ export class FoundationStack extends Stack {
       certificate: edgeCertificate,
       originVerifySecret: this.originVerifySecret,
       mediaSigningPublicKeyPem: config.mediaSigningPublicKeyPem,
+      webAclArn: edgeWebAclArn,
     });
     this.mediaSigningPublicKeyId = webDistribution.mediaSigningPublicKeyId;
 
