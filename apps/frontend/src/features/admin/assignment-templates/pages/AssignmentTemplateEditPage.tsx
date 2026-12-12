@@ -1,4 +1,5 @@
 import { useNavigate, useParams } from 'react-router';
+import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
@@ -11,6 +12,7 @@ import { useAssignmentTemplate } from '../queries';
 export function AssignmentTemplateEditPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const [activeView, setActiveView] = useState<'build' | 'preview'>('build');
   const template = useAssignmentTemplate(id);
   const back = () => void navigate(PATHS.admin.assignmentTemplates);
   let content;
@@ -37,9 +39,22 @@ export function AssignmentTemplateEditPage() {
       </div>
     );
   } else {
-    content = <AssignmentTemplateForm template={template.data} onDone={back} onCancel={back} />;
+    content = (
+      <AssignmentTemplateForm
+        template={template.data}
+        activeView={activeView}
+        onDone={back}
+        onCancel={back}
+      />
+    );
   }
   return (
-    <AssignmentTemplateEditorShell title="Edit template">{content}</AssignmentTemplateEditorShell>
+    <AssignmentTemplateEditorShell
+      title="Edit template"
+      activeView={activeView}
+      onViewChange={setActiveView}
+    >
+      {content}
+    </AssignmentTemplateEditorShell>
   );
 }

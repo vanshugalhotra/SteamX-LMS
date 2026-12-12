@@ -23,10 +23,20 @@ vi.mock('../queries', () => ({
   useUpdateAssignmentTemplate: () => ({ isPending: false, mutateAsync: mocks.update }),
   useAssignmentDefaults: () => ({
     data: {
+      rubric: {
+        size: 4,
+        categories: [
+          { name: 'Knowledge', description: null },
+          { name: 'Thinking', description: null },
+          { name: 'Application', description: null },
+          { name: 'Communication', description: null },
+        ],
+      },
       limits: {
         maxItems: 50,
         promptMaxLength: 5000,
         options: { min: 2, max: 6, textMaxLength: 500 },
+        rubric: { nameMaxLength: 60, descriptionMaxLength: 500 },
         text: { maxLength: 20000 },
         fileUpload: {
           minFiles: 1,
@@ -63,10 +73,15 @@ const outline = {
   refetch: vi.fn(),
 };
 
-function renderForm(template?: AssignmentTemplate) {
+function renderForm(template?: AssignmentTemplate, activeView: 'build' | 'preview' = 'build') {
   return render(
     <MemoryRouter>
-      <AssignmentTemplateForm template={template} onDone={vi.fn()} onCancel={vi.fn()} />
+      <AssignmentTemplateForm
+        template={template}
+        activeView={activeView}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />
     </MemoryRouter>,
   );
 }
@@ -142,6 +157,38 @@ describe('AssignmentTemplateForm', () => {
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Title *' })).toBeDisabled();
     expect(screen.getByRole('textbox', { name: 'Module (optional)' })).toBeDisabled();
+  });
+
+  it('keeps rubric categories read-only for archived templates', () => {
+    renderForm({
+      id: 'template-1',
+      courseId: 'course-1',
+      moduleId: null,
+      lessonId: null,
+      title: 'Archived rubric',
+      description: null,
+      status: 'ARCHIVED',
+      itemCount: 1,
+      itemTypes: ['TEXT'],
+      hasRubric: true,
+      allowResubmission: false,
+      createdAt: '',
+      updatedAt: '',
+      createdById: null,
+      blueprint: {
+        items: [{ type: 'TEXT', prompt: 'Explain', config: { maxLength: 500 } }],
+        rubric: [
+          { name: 'Knowledge', description: null },
+          { name: 'Thinking', description: null },
+          { name: 'Application', description: null },
+          { name: 'Communication', description: null },
+        ],
+        allowResubmission: false,
+      },
+    });
+    expect(screen.getByRole('switch', { name: 'Include rubric' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Category 1' })).toBeDisabled();
+    expect(screen.getAllByRole('textbox', { name: 'What it looks for' })[0]).toBeDisabled();
   });
 
   it('adds, reorders, and removes blueprint items', async () => {
@@ -220,5 +267,150 @@ describe('AssignmentTemplateForm', () => {
     renderForm();
     await user.click(screen.getByRole('button', { name: 'Single choice' }));
     expect(screen.getByRole('button', { name: 'Text' })).toBeDisabled();
+  });
+
+  it('renders four rubric categories and validates names', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole('switch', { name: 'Include rubric' }));
+    expect(screen.getAllByText(/Category \d/)).toHaveLength(4);
+    const names = [
+      screen.getByRole('textbox', { name: 'Category 1' }),
+      screen.getByRole('textbox', { name: 'Category 2' }),
+      screen.getByRole('textbox', { name: 'Category 3' }),
+      screen.getByRole('textbox', { name: 'Category 4' }),
+    ];
+    await user.clear(names[0]);
+    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Rubric draft');
+    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
+    await user.click(await screen.findByRole('option', { name: 'Robotics' }));
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Enter a category name')).toBeInTheDocument();
+  });
+
+  it('preserves update fields when saving a rubric', async () => {
+    const user = userEvent.setup();
+    renderForm({
+      id: 'template-1',
+      courseId: 'course-1',
+      moduleId: null,
+      lessonId: null,
+      title: 'Existing',
+      description: 'Instructions',
+      status: 'ACTIVE',
+      itemCount: 1,
+      itemTypes: ['TEXT'],
+      hasRubric: false,
+      allowResubmission: true,
+      createdAt: '',
+      updatedAt: '',
+      createdById: null,
+      blueprint: {
+        items: [{ type: 'TEXT', prompt: 'Explain', config: { maxLength: 500 } }],
+        rubric: null,
+        allowResubmission: true,
+      },
+    });
+    await user.click(screen.getByRole('switch', { name: 'Include rubric' }));
+    await user.click(screen.getByRole('textbox', { name: 'Title *' }));
+    await user.keyboard('{Control>}a{/Control}Updated');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables rubrics for single-choice blueprints', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole('button', { name: 'Single choice' }));
+    expect(screen.getByRole('switch', { name: 'Include rubric' })).toBeDisabled();
+  });
+
+  it('renders a student preview without answer correctness keys', () => {
+    renderForm(
+      {
+        id: 'template-1',
+        courseId: 'course-1',
+        moduleId: null,
+        lessonId: null,
+        title: 'Preview title',
+        description: 'Preview instructions',
+        status: 'DRAFT',
+        itemCount: 3,
+        itemTypes: ['TEXT', 'FILE_UPLOAD'],
+        hasRubric: true,
+        allowResubmission: false,
+        createdAt: '',
+        updatedAt: '',
+        createdById: null,
+        blueprint: {
+          items: [
+            { type: 'TEXT', prompt: 'Write a response', config: { maxLength: 500 } },
+            {
+              type: 'FILE_UPLOAD',
+              prompt: 'Upload work',
+              config: {
+                maxFiles: 2,
+                maxSizeMb: 10,
+                allowedTypes: ['PDF', 'IMAGE'],
+              },
+            },
+          ],
+          rubric: [
+            { name: 'Knowledge', description: 'Facts' },
+            { name: 'Thinking', description: null },
+            { name: 'Application', description: null },
+            { name: 'Communication', description: null },
+          ],
+          allowResubmission: false,
+        },
+      },
+      'preview',
+    );
+    expect(screen.getByText('Preview title')).toBeInTheDocument();
+    expect(screen.getByText('Preview instructions')).toBeInTheDocument();
+    expect(screen.getByText(/Write a response/)).toBeInTheDocument();
+    expect(screen.getByText(/Upload work/)).toBeInTheDocument();
+    expect(screen.getByText('Knowledge')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/isCorrect|answer key/i);
+  });
+
+  it('renders single-choice preview options without correctness markers', () => {
+    renderForm(
+      {
+        id: 'template-1',
+        courseId: 'course-1',
+        moduleId: null,
+        lessonId: null,
+        title: 'Choice preview',
+        description: null,
+        status: 'DRAFT',
+        itemCount: 1,
+        itemTypes: ['SINGLE_CHOICE'],
+        hasRubric: false,
+        allowResubmission: false,
+        createdAt: '',
+        updatedAt: '',
+        createdById: null,
+        blueprint: {
+          items: [
+            {
+              type: 'SINGLE_CHOICE',
+              prompt: 'Which sensor detects light?',
+              options: [
+                { text: 'Photoresistor', isCorrect: true },
+                { text: 'Microphone', isCorrect: false },
+              ],
+            },
+          ],
+          rubric: null,
+          allowResubmission: false,
+        },
+      },
+      'preview',
+    );
+    expect(screen.getByText('Photoresistor')).toBeInTheDocument();
+    expect(screen.getByText('Microphone')).toBeInTheDocument();
+    expect(document.querySelector('[aria-label*="correct" i]')).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/isCorrect|answer key/i);
   });
 });

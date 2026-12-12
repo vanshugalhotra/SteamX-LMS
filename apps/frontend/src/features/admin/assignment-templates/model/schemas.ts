@@ -28,6 +28,11 @@ export const assignmentTemplateFormSchema = z
             .optional(),
         }),
       ),
+      rubric: z
+        .array(z.object({ name: z.string(), description: z.string().nullable() }))
+        .length(4)
+        .nullable()
+        .optional(),
     }),
   })
   .refine((values) => !(values.moduleId && values.lessonId), {

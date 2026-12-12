@@ -25,9 +25,14 @@ export interface AssignmentTemplate extends AssignmentTemplateSummary {
   createdById: string | null;
   blueprint: {
     items: AssignmentBlueprintItem[];
-    rubric: unknown;
+    rubric: AssignmentRubricCategory[] | null;
     allowResubmission: boolean;
   };
+}
+
+export interface AssignmentRubricCategory {
+  name: string;
+  description: string | null;
 }
 
 export type AssignmentAllowedFileType = 'PDF' | 'IMAGE' | 'PRESENTATION';
@@ -59,10 +64,15 @@ export type AssignmentBlueprintItem =
     };
 
 export interface AssignmentDefaults {
+  rubric: {
+    size: number;
+    categories: AssignmentRubricCategory[];
+  };
   limits: {
     maxItems: number;
     promptMaxLength: number;
     options: { min: number; max: number; textMaxLength: number };
+    rubric: { nameMaxLength: number; descriptionMaxLength: number };
     text: { maxLength: number };
     fileUpload: {
       minFiles: number;
@@ -76,7 +86,7 @@ export interface AssignmentDefaults {
 
 export interface AssignmentBlueprint {
   items: AssignmentBlueprintItem[];
-  rubric: unknown;
+  rubric: AssignmentRubricCategory[] | null;
   allowResubmission: boolean;
 }
 
