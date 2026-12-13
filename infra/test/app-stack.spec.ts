@@ -102,6 +102,7 @@ describe('AppStack', () => {
       PortMappings: [{ ContainerPort: API_PORT }],
       Environment: expect.arrayContaining([
         { Name: 'NODE_ENV', Value: 'production' },
+        { Name: 'LOG_LEVEL', Value: stagingConfig.logLevel },
         { Name: 'SWAGGER_ENABLED', Value: 'false' },
         { Name: 'PORT', Value: String(API_PORT) },
         { Name: 'AWS_REGION', Value: stagingConfig.region },

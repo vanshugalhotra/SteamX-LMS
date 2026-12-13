@@ -42,7 +42,7 @@ async function bootstrap(): Promise<void> {
   configureApp(app);
 
   const config = app.get<ConfigService<Env, true>>(ConfigService);
-  const logger = app.get(PinoLogger);
+  const logger = await app.resolve(PinoLogger);
   const port = config.get('PORT', { infer: true });
 
   registerProcessErrorHandlers(logger);

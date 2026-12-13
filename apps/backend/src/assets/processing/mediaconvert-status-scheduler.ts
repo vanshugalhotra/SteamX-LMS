@@ -1,6 +1,7 @@
 import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
+import { randomUUID } from 'node:crypto';
 import type { Env } from '../../config/env.schema.js';
 import { MediaConvertStatusService } from './mediaconvert-status.service.js';
 
@@ -49,12 +50,11 @@ export class MediaConvertStatusScheduler implements OnApplicationBootstrap, OnAp
     }
   }
 
-  async runOnce(): Promise<boolean> {
-    if (!this.enabled || this.running) return false;
+  async runOnce(): Promise<Awaited<ReturnType<MediaConvertStatusService['run']>> | undefined> {
+    if (!this.enabled || this.running) return undefined;
     this.running = true;
     try {
-      await this.status.run();
-      return true;
+      return await this.status.run();
     } finally {
       this.running = false;
     }
@@ -67,14 +67,61 @@ export class MediaConvertStatusScheduler implements OnApplicationBootstrap, OnAp
   }
 
   private async tick(): Promise<void> {
-    try {
-      await this.runOnce();
-    } catch {
-      this.logger.error('MediaConvert status poll run failed');
-    } finally {
-      this.timer = undefined;
-      if (!this.stopped) this.scheduleNext();
-      else this.started = false;
-    }
+    const runId = randomUUID().slice(0, 8);
+    const startedAt = Date.now();
+    await this.logger.runInContext(
+      async () => {
+        try {
+          const result = await this.runOnce();
+          const durationMs = Date.now() - startedAt;
+          if (!result) {
+            this.logger.debug(
+              { job: 'mediaconvert-status-poller', runId, durationMs },
+              'MediaConvert status poll idle',
+            );
+          } else if (result.completed > 0 || result.failed > 0 || result.errors > 0) {
+            this.logger.info(
+              {
+                job: 'mediaconvert-status-poller',
+                runId,
+                durationMs,
+                checked: result.checked,
+                completed: result.completed,
+                failed: result.failed,
+                unchanged: result.unchanged,
+                errors: result.errors,
+              },
+              'MediaConvert status poll completed',
+            );
+          } else {
+            this.logger.debug(
+              {
+                job: 'mediaconvert-status-poller',
+                runId,
+                durationMs,
+                checked: result.checked,
+                unchanged: result.unchanged,
+              },
+              'MediaConvert status poll idle',
+            );
+          }
+        } catch (error) {
+          this.logger.error(
+            {
+              err: error,
+              job: 'mediaconvert-status-poller',
+              runId,
+              durationMs: Date.now() - startedAt,
+            },
+            'MediaConvert status poll run failed',
+          );
+        } finally {
+          this.timer = undefined;
+          if (!this.stopped) this.scheduleNext();
+          else this.started = false;
+        }
+      },
+      { bindings: { job: 'mediaconvert-status-poller', runId } },
+    );
   }
 }

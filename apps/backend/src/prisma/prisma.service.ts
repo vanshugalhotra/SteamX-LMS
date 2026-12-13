@@ -10,6 +10,14 @@ import type { Env } from '../config/env.schema.js';
 const IDLE_TIMEOUT_MS = 30_000;
 const MAX_LIFETIME_SECONDS = 1_800;
 const IDLE_IN_TRANSACTION_TIMEOUT_MS = 30_000;
+const SLOW_QUERY_MS = 1_000;
+
+type PrismaEventClient = {
+  $on(
+    event: 'warn' | 'error' | 'query',
+    callback: (event: { target?: string; query?: string; duration?: number }) => void,
+  ): void;
+};
 
 /** Owns the PostgreSQL pool and Prisma client for the lifetime of the Nest application. */
 @Injectable()
@@ -32,9 +40,42 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       application_name: 'steamx-api',
     });
 
-    super({ adapter: new PrismaPg(pool) });
+    super({
+      adapter: new PrismaPg(pool),
+      log: [
+        { emit: 'event', level: 'warn' },
+        { emit: 'event', level: 'error' },
+        { emit: 'event', level: 'query' },
+      ],
+    });
     this.pool = pool;
     this.logger.setContext(PrismaService.name);
+
+    const eventClient = this as unknown as PrismaEventClient;
+
+    eventClient.$on('warn', (event) => {
+      this.logger.warn({ target: event.target }, 'Prisma warning');
+    });
+    eventClient.$on('error', (event) => {
+      this.logger.error({ target: event.target }, 'Prisma error');
+    });
+    eventClient.$on('query', (event) => {
+      if (typeof event.duration !== 'number' || event.duration <= SLOW_QUERY_MS) return;
+      if (typeof event.query !== 'string') return;
+      const operation = event.query
+        .match(/^\s*(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i)?.[1]
+        ?.toUpperCase();
+      const sql = event.query.replace(/\s+/g, ' ').trim();
+      this.logger.warn(
+        {
+          durationMs: event.duration,
+          ...(operation ? { operation } : {}),
+          target: event.target,
+          sql,
+        },
+        'Slow Prisma query',
+      );
+    });
 
     // Without this listener, a dropped idle connection crashes the process.
     this.pool.on('error', (err) => {

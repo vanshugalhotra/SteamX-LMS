@@ -38,4 +38,6 @@ aQIDAQAB
   dbBackupRetentionDays: 1,
   dbMaxAllocatedStorageGb: 25,
   protectData: false,
+  logLevel: 'info',
+  cloudWatchRetentionDays: 30,
 };

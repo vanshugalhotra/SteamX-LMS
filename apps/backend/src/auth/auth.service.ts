@@ -47,7 +47,10 @@ export class AuthService {
       user.status !== UserStatus.ACTIVE ||
       (user.schoolId !== null && user.school?.status !== SchoolStatus.ACTIVE)
     ) {
-      this.logger.warn({ steamxId: steamxId.slice(0, 64) }, 'Login failed');
+      this.logger.warn(
+        { steamxId: steamxId.slice(0, 64), reason: 'invalid_credentials' },
+        'Login failed',
+      );
       throw new UnauthorizedException(API_ERROR.AUTHENTICATION_FAILED);
     }
 
@@ -103,6 +106,7 @@ export class AuthService {
     this.validateNewPassword(newPassword, credentials.steamxId);
     const passwordHash = await this.passwords.hash(newPassword);
     await this.users.updatePassword(auth.userId, passwordHash, false);
+    this.logger.info({ userId: auth.userId }, 'Password change successful');
 
     const profile = toAuthProfile({ ...auth, mustChangePassword: false });
     return { token: await this.tokens.sign(auth.userId), profile };

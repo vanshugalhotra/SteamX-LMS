@@ -437,7 +437,12 @@ export class AssetsService {
         return this.getCurrentFileState(file.id);
       }
       this.logger.info(
-        { actorId: actor.userId, assetId: normalizedAssetId, fileId: file.id },
+        {
+          actorId: actor.userId,
+          assetId: normalizedAssetId,
+          fileId: file.id,
+          jobId: result.jobId,
+        },
         'Asset processing job submitted',
       );
       return this.getCurrentFileState(file.id);

@@ -112,8 +112,9 @@ export class StorageCleanupQueueService {
       } catch (error) {
         failed += 1;
         // Leave the row pending so the next scheduled drain can retry it.
+        const prefix = entry.objectKey.split('/').slice(0, 2).join('/');
         this.logger.error(
-          { entryId: entry.id, objectKey: entry.objectKey, error: safeError(error) },
+          { entryId: entry.id, prefix, err: safeError(error) },
           'Storage cleanup entry failed and will be retried',
         );
       }

@@ -267,6 +267,40 @@ describe('Request logging (e2e)', () => {
       },
       'Login successful',
     );
+    directLogger.info(
+      { requestId: ids.loginSuccess, userId: fixture.admin.id },
+      'Password change successful',
+    );
+    directLogger.info(
+      {
+        requestId: '20000000-0000-4000-8000-000000000001',
+        assignmentId: '30000000-0000-4000-8000-000000000001',
+        deliveryId: '40000000-0000-4000-8000-000000000001',
+        submissionId: '50000000-0000-4000-8000-000000000001',
+        fileCount: 2,
+      },
+      'Submission created',
+    );
+    directLogger.info(
+      {
+        requestId: '20000000-0000-4000-8000-000000000003',
+        assignmentId: '30000000-0000-4000-8000-000000000003',
+        deliveryId: '40000000-0000-4000-8000-000000000003',
+        submissionId: '50000000-0000-4000-8000-000000000003',
+        fileCount: 1,
+      },
+      'Submission resubmitted',
+    );
+    directLogger.info(
+      {
+        requestId: '20000000-0000-4000-8000-000000000002',
+        submissionId: '50000000-0000-4000-8000-000000000002',
+        assignmentId: '30000000-0000-4000-8000-000000000002',
+        deliveryId: '40000000-0000-4000-8000-000000000002',
+        actorId: fixture.schoolA.teacher.id,
+      },
+      'Submission graded',
+    );
 
     await new Promise((resolve) => setTimeout(resolve, 25));
     const directLines = directChunks
@@ -276,7 +310,7 @@ describe('Request logging (e2e)', () => {
       .filter((line) => line.length > 0)
       .map((line) => JSON.parse(line) as Record<string, unknown>);
 
-    expect(directLines).toHaveLength(3);
+    expect(directLines).toHaveLength(7);
     expect(directLines.every((line) => typeof line.requestId === 'string')).toBe(true);
     expect(directLines.find((line) => line.statusCode === 404)).toMatchObject({
       level: 'warn',
@@ -296,6 +330,32 @@ describe('Request logging (e2e)', () => {
       role: 'admin',
       schoolId: null,
     });
+    expect(directLines.find((line) => line.msg === 'Password change successful')).toMatchObject({
+      requestId: ids.loginSuccess,
+      userId: fixture.admin.id,
+    });
+    expect(directLines.find((line) => line.msg === 'Submission created')).toMatchObject({
+      assignmentId: '30000000-0000-4000-8000-000000000001',
+      deliveryId: '40000000-0000-4000-8000-000000000001',
+      submissionId: '50000000-0000-4000-8000-000000000001',
+      fileCount: 2,
+    });
+    expect(directLines.find((line) => line.msg === 'Submission resubmitted')).toMatchObject({
+      assignmentId: '30000000-0000-4000-8000-000000000003',
+      deliveryId: '40000000-0000-4000-8000-000000000003',
+      submissionId: '50000000-0000-4000-8000-000000000003',
+      fileCount: 1,
+    });
+    expect(directLines.find((line) => line.msg === 'Submission graded')).toMatchObject({
+      submissionId: '50000000-0000-4000-8000-000000000002',
+      assignmentId: '30000000-0000-4000-8000-000000000002',
+      deliveryId: '40000000-0000-4000-8000-000000000002',
+      actorId: fixture.schoolA.teacher.id,
+    });
+    const directSerialized = JSON.stringify(directLines);
+    expect(directSerialized).not.toMatch(
+      /answerText|overallFeedback|filename|gradePercent|rubricLevels|feedback/i,
+    );
   });
 
   afterAll(async () => {
