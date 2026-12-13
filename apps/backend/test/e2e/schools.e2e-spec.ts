@@ -128,6 +128,14 @@ describe('Schools endpoints (e2e)', () => {
       .send({ status });
   }
 
+  function purgeSchool(cookie: string, id: string, confirmSchoolCode: string) {
+    return request(app.getHttpServer())
+      .post(`/api/v1/schools/${id}/purge`)
+      .set('Origin', origin)
+      .set('Cookie', cookie)
+      .send({ confirmSchoolCode });
+  }
+
   async function createAndTrack(
     cookie: string,
     code: string,
@@ -454,7 +462,6 @@ describe('Schools endpoints (e2e)', () => {
     }).expect(200);
     expect(ownUpdate.body.name).toBe('Teacher Managed School');
     await changeStatus(teacherCookie, fixture.schoolA.school.id, SchoolStatus.INACTIVE).expect(200);
-    await changeStatus(adminCookie, fixture.schoolA.school.id, SchoolStatus.ACTIVE).expect(200);
 
     await request(app.getHttpServer())
       .get(`/api/v1/schools/${fixture.schoolB.school.id}`)
@@ -693,5 +700,29 @@ describe('Schools endpoints (e2e)', () => {
     }).expect(400);
 
     expectError(response, 400, 'VALIDATION_ERROR');
+  });
+
+  it('enforces purge confirmation, permission, and not-found responses', async () => {
+    const adminCookie = await loginAs(app, fixture.admin);
+    const teacherCookie = await loginAs(app, fixture.schoolA.teacher);
+    const studentCookie = await loginAs(app, fixture.schoolA.student);
+
+    await purgeSchool(adminCookie, fixture.schoolA.school.id, 'wrong-code')
+      .expect(400)
+      .then(({ body }) => expect(body.code).toBe('SCHOOL_CONFIRMATION_MISMATCH'));
+    await purgeSchool(adminCookie, randomUUID(), 'ANY-CODE')
+      .expect(404)
+      .then(({ body }) => expect(body.code).toBe('NOT_FOUND'));
+    await purgeSchool(teacherCookie, fixture.schoolA.school.id, fixture.schoolA.school.code).expect(
+      403,
+    );
+    await purgeSchool(studentCookie, fixture.schoolA.school.id, fixture.schoolA.school.code).expect(
+      403,
+    );
+
+    await changeStatus(adminCookie, fixture.schoolA.school.id, SchoolStatus.ACTIVE).expect(200);
+    await purgeSchool(adminCookie, fixture.schoolA.school.id, fixture.schoolA.school.code)
+      .expect(409)
+      .then(({ body }) => expect(body.code).toBe('SCHOOL_NOT_INACTIVE'));
   });
 });

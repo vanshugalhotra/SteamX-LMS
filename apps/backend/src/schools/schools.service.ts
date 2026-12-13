@@ -17,6 +17,7 @@ import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { resolveSchoolScope } from '../common/tenancy/school-scope.js';
 import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
+import { getPostgresCode, getPrismaReason } from '../common/errors/prisma-error.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { CreateSchoolDto } from './dto/create-school.dto.js';
 import type { SchoolListQueryDto } from './dto/school-list-query.dto.js';
@@ -150,6 +151,49 @@ export class SchoolsService {
 
     this.logger.info({ actorId: actor.userId, schoolId: school.id }, 'School status changed');
     return toSchoolResponse(school);
+  }
+
+  /** Permanently purges an inactive school after exact code confirmation. */
+  async purge(
+    actor: AuthContext,
+    id: string,
+    confirmSchoolCode: string,
+  ): Promise<Record<string, number>> {
+    assertPlatformStaff(actor);
+    const school = await this.schools.findById(id, undefined);
+    if (!school) {
+      throw new NotFoundException(API_ERROR.NOT_FOUND);
+    }
+    if (confirmSchoolCode !== school.code) {
+      throw new BadRequestException(API_ERROR.SCHOOL_CONFIRMATION_MISMATCH);
+    }
+
+    try {
+      const counts = await this.schools.purge(id);
+      this.logger.info(
+        {
+          actorId: actor.userId,
+          schoolId: id,
+          schoolCode: school.code,
+          counts,
+        },
+        'School purged',
+      );
+      return counts;
+    } catch (error) {
+      const postgresCode = getPostgresCode(error);
+      const reason = getPrismaReason(error);
+      if (postgresCode === 'P0002' || reason.includes('SCHOOL_NOT_FOUND')) {
+        throw new NotFoundException(API_ERROR.NOT_FOUND);
+      }
+      if (postgresCode === 'P0003' || reason.includes('SCHOOL_NOT_INACTIVE')) {
+        throw new ConflictException(API_ERROR.SCHOOL_NOT_INACTIVE);
+      }
+      if (postgresCode === 'P0004' || reason.includes('SCHOOL_HAS_ACTIVE_SUBSCRIPTION')) {
+        throw new ConflictException(API_ERROR.SCHOOL_HAS_ACTIVE_SUBSCRIPTION);
+      }
+      throw error;
+    }
   }
 
   // ─────────────────────────────────────────

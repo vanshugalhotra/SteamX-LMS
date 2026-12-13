@@ -33,6 +33,7 @@ import { SchoolListResponseDto } from './dto/school-list-response.dto.js';
 import { SchoolResponseDto } from './dto/school-response.dto.js';
 import { UpdateSchoolDto } from './dto/update-school.dto.js';
 import { UpdateSchoolStatusDto } from './dto/update-school-status.dto.js';
+import { PurgeSchoolDto } from './dto/purge-school.dto.js';
 import { SchoolsService } from './schools.service.js';
 
 /** Declares school-management routes and delegates authorization-sensitive behavior to SchoolsService. */
@@ -143,6 +144,29 @@ export class SchoolsController {
     @Body() body: UpdateSchoolStatusDto,
   ): Promise<SchoolResponseDto> {
     return this.schools.updateStatus(actor, id, body.status);
+  }
+
+  // ─────────────────────────────────────────
+  // POST /schools/:id/purge — Permanently purge an inactive school
+  // ─────────────────────────────────────────
+
+  /** Permanently removes a school's operational data after exact code confirmation. */
+  @RequirePermission(PERMISSION.SCHOOL_PURGE)
+  @Post(':id/purge')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Permanently purge an inactive school' })
+  @ApiOkResponse({ description: 'School purge counts.' })
+  @ApiBadRequestResponse({ description: 'The confirmation code is invalid or mismatched.' })
+  @ApiNotFoundResponse({ description: 'School not found.' })
+  @ApiConflictResponse({
+    description: 'The school is active or has a subscription that has not expired.',
+  })
+  purge(
+    @CurrentAuth() actor: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: PurgeSchoolDto,
+  ): Promise<Record<string, number>> {
+    return this.schools.purge(actor, id, body.confirmSchoolCode);
   }
 
   // ─────────────────────────────────────────

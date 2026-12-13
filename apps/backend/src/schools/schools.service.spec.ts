@@ -91,6 +91,35 @@ describe('SchoolsService', () => {
       ConflictException,
     );
   });
+
+  it('requires exact school code confirmation and maps purge refusals', async () => {
+    const { service, repository } = createService();
+    await expect(
+      service.purge(actor(UserType.PLATFORM_STAFF), 'school-1', 'wrong'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    repository.purge.mockRejectedValue(
+      Object.assign(new Error('SCHOOL_NOT_INACTIVE'), {
+        name: 'PrismaClientKnownRequestError',
+        code: 'P2010',
+        meta: { driverAdapterError: { cause: { originalCode: 'P0003' } } },
+      }),
+    );
+    await expect(
+      service.purge(actor(UserType.PLATFORM_STAFF), 'school-1', 'GVS'),
+    ).rejects.toMatchObject({ response: API_ERROR.SCHOOL_NOT_INACTIVE });
+
+    repository.purge.mockRejectedValue(
+      Object.assign(new Error('SCHOOL_HAS_ACTIVE_SUBSCRIPTION'), {
+        name: 'PrismaClientKnownRequestError',
+        code: 'P2010',
+        meta: { driverAdapterError: { cause: { originalCode: 'P0004' } } },
+      }),
+    );
+    await expect(
+      service.purge(actor(UserType.PLATFORM_STAFF), 'school-1', 'GVS'),
+    ).rejects.toMatchObject({ response: API_ERROR.SCHOOL_HAS_ACTIVE_SUBSCRIPTION });
+  });
 });
 
 const schoolInput = {
@@ -120,6 +149,7 @@ function createService() {
     findById: vi.fn().mockResolvedValue(schoolRecord),
     update: vi.fn(),
     delete: vi.fn(),
+    purge: vi.fn(),
   };
   const logger = { setContext: vi.fn(), info: vi.fn() };
 

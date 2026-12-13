@@ -9,6 +9,7 @@ export const PERMISSION = {
   USER_DEACTIVATE: 'user.deactivate',
   SCHOOL_READ: 'school.read',
   SCHOOL_MANAGE: 'school.manage',
+  SCHOOL_PURGE: 'school.purge',
   CURRICULUM_READ: 'curriculum.read',
   CURRICULUM_WRITE: 'curriculum.write',
   ASSET_READ: 'asset.read',

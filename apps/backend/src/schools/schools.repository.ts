@@ -92,6 +92,14 @@ export class SchoolsRepository {
     return result.count === 0 ? null : this.findById(id, scope);
   }
 
+  /** Calls the database purge function for a locked, validated school. */
+  async purge(id: string): Promise<Record<string, number>> {
+    const rows = await this.prisma.$queryRaw<Array<{ counts: Record<string, number> }>>(Prisma.sql`
+      SELECT purge_school(${id}::uuid) AS counts
+    `);
+    return rows[0]?.counts ?? {};
+  }
+
   /** Locks and deletes an unused school, including its setup-only class sections. */
   delete(id: string): Promise<{ id: string; blockers: string[] } | null> {
     return this.prisma.$transaction(async (tx) => {
