@@ -98,7 +98,11 @@ export class AuthGuard implements CanActivate {
       mustChangePassword: user.mustChangePassword,
     };
     request.authContext = authContext;
-    this.logger.assign({ userId: user.id, schoolId: user.schoolId });
+    this.logger.assign({
+      userId: user.id,
+      role: user.role.key,
+      schoolId: user.schoolId,
+    });
 
     // Initial or reset passwords may access only routes explicitly allowed for password changes.
     const passwordChangeAllowed = this.reflector.getAllAndOverride<boolean>(
