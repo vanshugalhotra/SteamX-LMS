@@ -19,9 +19,18 @@ import { ClassSectionsService } from '../class-sections/class-sections.service.j
 import { SchoolsService } from '../schools/schools.service.js';
 import { getPasswordPolicyViolations } from '../common/validators/password-policy.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
-import { isPrimaryKeyConflict, throwConflictOnDuplicate } from '../common/errors/prisma-error.js';
+import {
+  isPrimaryKeyConflict,
+  isPrismaKnownError,
+  throwConflictOnDuplicate,
+} from '../common/errors/prisma-error.js';
+import {
+  isValidSteamxId as isValidAdminSteamxId,
+  normalizeSteamxId,
+} from '../common/validators/steamx-id.js';
 import type { CreateStudentDto } from './dto/create-student.dto.js';
 import type { CreateTeacherDto } from './dto/create-teacher.dto.js';
+import type { CreateAdminDto } from './dto/create-admin.dto.js';
 import type { UserListQueryDto } from './dto/user-list-query.dto.js';
 import type { UserListItemResponseDto } from './dto/user-list-item-response.dto.js';
 import type { UserResponseDto } from './dto/user-response.dto.js';
@@ -33,7 +42,7 @@ import { toUserListItem, toUserResponse } from './users.mapper.js';
 import { UsersRepository } from './users.repository.js';
 import type { UserDetailRecord } from './users.types.js';
 import { SteamxIdService } from './steamx-id/steamx-id.service.js';
-import { isValidSteamxId } from './steamx-id/steamx-id.js';
+import { isValidSteamxId as isValidSchoolSteamxId } from './steamx-id/steamx-id.js';
 import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 import { isForeignKeyViolation, throwNotFoundOnMissing } from '../common/errors/prisma-error.js';
 
@@ -97,6 +106,53 @@ export class UsersService {
     } catch (error) {
       if (isPrimaryKeyConflict(error)) {
         throw new ConflictException(API_ERROR.DUPLICATE_REQUEST);
+      }
+      throw error;
+    }
+  }
+
+  /** Creates a platform admin without a school or profile row. */
+  async createAdmin(_actor: AuthContext, body: CreateAdminDto): Promise<UserResponseDto> {
+    const steamxId = normalizeSteamxId(body.steamxId);
+    if (!isValidAdminSteamxId(steamxId)) {
+      throw new BadRequestException(API_ERROR.INVALID_STEAMX_ID);
+    }
+
+    const role = await this.resolveRole(USER_ROLE_KEY.ADMIN, UserType.PLATFORM_STAFF);
+    this.validatePassword(body.password, steamxId);
+    const passwordHash = await this.passwords.hash(body.password);
+
+    try {
+      const user = await this.users.createAdmin({
+        id: body.id,
+        steamxId,
+        name: body.name,
+        email: body.email ?? null,
+        passwordHash,
+        roleId: role.id,
+      });
+      this.logger.info({ actorId: _actor.userId, userId: user.id }, 'Platform admin created');
+      return toUserResponse(user);
+    } catch (error) {
+      if (isPrimaryKeyConflict(error)) {
+        throw new ConflictException(API_ERROR.DUPLICATE_REQUEST);
+      }
+      if (isPrismaKnownError(error) && error.code === 'P2002') {
+        const meta =
+          typeof error.meta === 'object' && error.meta !== null
+            ? (error.meta as Record<string, unknown>)
+            : {};
+        const target = meta.target;
+        const targets = Array.isArray(target) ? target : [target];
+        const metaText = JSON.stringify(error.meta).toLowerCase();
+        if (
+          targets.some((value) => typeof value === 'string' && /steamx.?id/i.test(value)) ||
+          metaText.includes('steamx_id') ||
+          metaText.includes('steamxid')
+        ) {
+          throw new ConflictException(API_ERROR.STEAMX_ID_TAKEN);
+        }
+        throw new ConflictException(API_ERROR.CONFLICT);
       }
       throw error;
     }
@@ -237,20 +293,28 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
-    if (user.schoolId === null) {
-      throw new BadRequestException(API_ERROR.STEAMX_ID_NOT_RENAMABLE);
+    let steamxId: string;
+    if (user.userType === UserType.PLATFORM_STAFF) {
+      steamxId = normalizeSteamxId(body.steamxId);
+      if (!isValidAdminSteamxId(steamxId)) {
+        throw new BadRequestException(API_ERROR.INVALID_STEAMX_ID);
+      }
+    } else {
+      if (user.schoolId === null) {
+        throw new BadRequestException(API_ERROR.USER_NOT_MANAGEABLE);
+      }
+      const school = await this.schools.findCodeById(user.schoolId);
+      steamxId = normalizeSteamxId(body.steamxId);
+      if (!school || !isValidSchoolSteamxId(steamxId, school.code)) {
+        throw new BadRequestException(API_ERROR.INVALID_STEAMX_ID);
+      }
     }
-
-    const school = await this.schools.findCodeById(user.schoolId);
-    if (!school || !isValidSteamxId(body.steamxId, school.code)) {
-      throw new BadRequestException(API_ERROR.INVALID_STEAMX_ID);
-    }
-    if (body.steamxId === user.steamxId) {
+    if (steamxId === user.steamxId) {
       return toUserResponse(user);
     }
 
     try {
-      const renamed = await this.users.renameSteamxId(where, body.steamxId);
+      const renamed = await this.users.renameSteamxId(where, steamxId);
       if (!renamed) {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }
@@ -283,13 +347,16 @@ export class UsersService {
    */
   async update(actor: AuthContext, id: string, body: UpdateUserDto): Promise<UserResponseDto> {
     const { user, where } = await this.findVisibleTarget(actor, id);
-    this.assertSchoolUser(user);
 
     if (Object.values(body).every((value) => value === undefined)) {
       throw new BadRequestException(API_ERROR.EMPTY_UPDATE);
     }
 
     if (
+      (user.userType === UserType.PLATFORM_STAFF &&
+        (body.primaryAssignment !== undefined ||
+          body.guardianName !== undefined ||
+          body.classSectionId !== undefined)) ||
       (user.userType === UserType.STUDENT &&
         (body.email !== undefined || body.primaryAssignment !== undefined)) ||
       (user.userType === UserType.SCHOOL_STAFF &&
@@ -319,6 +386,9 @@ export class UsersService {
         body.classSectionId !== undefined &&
         body.classSectionId !== user.studentProfile?.classSectionId
       ) {
+        if (user.schoolId === null) {
+          throw new NotFoundException(API_ERROR.NOT_FOUND);
+        }
         await this.sections.assertInSchool(body.classSectionId, user.schoolId);
         studentData.classSectionId = body.classSectionId;
       }
@@ -352,12 +422,12 @@ export class UsersService {
   }
 
   /**
-   * Changes a visible school user's status; rejects self-changes and platform-staff targets.
+   * Changes a visible user's status; rejects self-changes.
    * @param actor Authenticated actor defining school and record visibility.
    * @param id User UUID.
    * @param body Target status.
    * @returns The updated user's public response.
-   * @throws BadRequestException when the actor targets themself or a platform-staff account.
+   * @throws BadRequestException when the actor targets themself.
    * @throws NotFoundException when the user is missing or invisible.
    */
   async updateStatus(
@@ -369,7 +439,6 @@ export class UsersService {
     if (user.id === actor.userId) {
       throw new BadRequestException(API_ERROR.CANNOT_DEACTIVATE_SELF);
     }
-    this.assertSchoolUser(user);
     if (user.status === body.status) {
       return toUserResponse(user);
     }
@@ -403,8 +472,6 @@ export class UsersService {
     if (user.id === actor.userId) {
       throw new BadRequestException(API_ERROR.CANNOT_RESET_OWN_PASSWORD);
     }
-    this.assertSchoolUser(user);
-
     this.validatePassword(newPassword, user.steamxId);
     const passwordHash = await this.passwords.hash(newPassword);
     const updated = await this.users.resetPassword(where, passwordHash);
@@ -418,19 +485,19 @@ export class UsersService {
   // DELETE /users/:id — Delete a user with no history
   // ─────────────────────────────────────────
   /**
-   * Deletes a teacher or student account with no history after admin-only access checks.
+   * Deletes a teacher, student, or admin account with no history after admin-only access checks.
    * Profile deletion is followed by user deletion in one transaction.
    * @param actor Authenticated platform-staff actor.
-   * @param id Teacher or student UUID.
-   * @throws ConflictException for platform staff or FK history.
+   * @param id User UUID.
+   * @throws ConflictException for self-delete, last-active-admin, or FK history.
    * @throws NotFoundException when the user is missing or outside scope.
    */
   async delete(actor: AuthContext, id: string): Promise<void> {
     assertPlatformStaff(actor);
     const scope = resolveSchoolScope(actor);
     const { user } = await this.findVisibleTarget(actor, id);
-    if (user.userType === UserType.PLATFORM_STAFF) {
-      throw new BadRequestException(API_ERROR.USER_NOT_MANAGEABLE);
+    if (user.id === actor.userId) {
+      throw new BadRequestException(API_ERROR.CANNOT_DELETE_SELF);
     }
 
     try {
@@ -479,19 +546,6 @@ export class UsersService {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
     return { user, where };
-  }
-
-  /**
-   * Prevents this management API from mutating platform-staff accounts.
-   * @param user User record to check.
-   * @throws BadRequestException when the user has no school scope.
-   */
-  private assertSchoolUser(
-    user: UserDetailRecord,
-  ): asserts user is UserDetailRecord & { schoolId: string } {
-    if (user.schoolId === null) {
-      throw new BadRequestException(API_ERROR.USER_NOT_MANAGEABLE);
-    }
   }
 
   /**

@@ -42,6 +42,7 @@ VALUES
   -- Subscriptions
   ('subscription.manage',    'Grant and manage school course subscriptions'),
   -- Users
+  ('user.manage.admin',      'Create and manage platform admin users'),
   ('user.create.student',    'Create student users'),
   ('user.create.teacher',    'Create teacher users'),
   ('user.deactivate',        'Change school user status'),
@@ -75,6 +76,7 @@ WHERE roles.key = 'admin'
     'school.purge',
     'school.read',
     'subscription.manage',
+    'user.manage.admin',
     'user.create.student',
     'user.create.teacher',
     'user.deactivate',

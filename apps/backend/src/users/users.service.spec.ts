@@ -69,6 +69,25 @@ describe('UsersService', () => {
     ).rejects.toMatchObject({ response: API_ERROR.ROLE_CONFIGURATION_ERROR });
   });
 
+  it('creates a platform admin without a school or profile', async () => {
+    const { service, users } = createService();
+
+    const created = await service.createAdmin(platformActor, {
+      steamxId: ' admin.one ',
+      name: 'Platform Admin',
+      password: 'Strong-Password-987!',
+    });
+
+    expect(created.userType).toBe(UserType.PLATFORM_STAFF);
+    expect(created.schoolId).toBeNull();
+    expect(created.profile).toBeNull();
+    expect(users.createAdmin).toHaveBeenCalledWith(
+      expect.objectContaining({
+        steamxId: 'ADMIN.ONE',
+      }),
+    );
+  });
+
   // Student creation verifies section ownership before creating the account.
   it('rejects a student section that is not in the selected school', async () => {
     const { service } = createService();
@@ -126,15 +145,25 @@ describe('UsersService', () => {
     ).rejects.toMatchObject({ response: API_ERROR.CANNOT_DEACTIVATE_SELF });
   });
 
-  // School management endpoints cannot mutate a platform account.
-  it('rejects updates to a platform-staff account', async () => {
+  // Platform-staff account updates allow name and email but reject profile fields.
+  it('allows updates to a platform-staff account', async () => {
     const { service } = createService({
       target: userRecord({ schoolId: null, userType: UserType.PLATFORM_STAFF }),
     });
 
     await expect(
       service.update(platformActor, 'target-1', { name: 'Changed Name' }),
-    ).rejects.toMatchObject({ response: API_ERROR.USER_NOT_MANAGEABLE });
+    ).resolves.toMatchObject({ name: 'Ada Lovelace' });
+  });
+
+  it('rejects school-profile fields on a platform-staff account', async () => {
+    const { service } = createService({
+      target: userRecord({ schoolId: null, userType: UserType.PLATFORM_STAFF }),
+    });
+
+    await expect(
+      service.update(platformActor, 'target-1', { primaryAssignment: 'Dean' }),
+    ).rejects.toMatchObject({ response: API_ERROR.FIELD_NOT_APPLICABLE });
   });
 
   // Duplicate email failures map to a safe domain conflict instead of a raw Prisma error.
@@ -175,7 +204,24 @@ const schoolActor: AuthContext = {
 function createService(options: { target?: UserDetailRecord } = {}) {
   const users = {
     findById: vi.fn().mockResolvedValue(options.target ?? userRecord()),
-    findRole: vi.fn().mockResolvedValue({ id: 2, userType: UserType.SCHOOL_STAFF }),
+    findRole: vi
+      .fn()
+      .mockImplementation((key: string) =>
+        key === 'admin'
+          ? { id: 1, userType: UserType.PLATFORM_STAFF }
+          : { id: 2, userType: UserType.SCHOOL_STAFF },
+      ),
+    createAdmin: vi.fn().mockImplementation(async (input: Partial<UserDetailRecord>) =>
+      userRecord({
+        steamxId: typeof input.steamxId === 'string' ? input.steamxId : 'ADMIN001',
+        name: typeof input.name === 'string' ? input.name : 'Platform Admin',
+        schoolId: null,
+        userType: UserType.PLATFORM_STAFF,
+        role: { key: 'admin', name: 'Admin' },
+        teacherProfile: null,
+        studentProfile: null,
+      }),
+    ),
     createTeacher: vi
       .fn()
       .mockImplementation(async (input: Partial<UserDetailRecord>) => userRecord(input)),

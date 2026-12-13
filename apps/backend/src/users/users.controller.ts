@@ -30,6 +30,7 @@ import type { AuthContext } from '../auth/types/auth-context.js';
 import { ApiProtectedController } from '../common/decorators/api-protected-controller.decorator.js';
 import { CreateStudentDto } from './dto/create-student.dto.js';
 import { CreateTeacherDto } from './dto/create-teacher.dto.js';
+import { CreateAdminDto } from './dto/create-admin.dto.js';
 import { UserListQueryDto } from './dto/user-list-query.dto.js';
 import { UserListResponseDto } from './dto/user-list-response.dto.js';
 import { UserResponseDto } from './dto/user-response.dto.js';
@@ -49,17 +50,38 @@ export class UsersController {
   constructor(private readonly users: UsersService) {}
 
   // ─────────────────────────────────────────
+  // POST /users/admins — Create a platform admin
+  // ─────────────────────────────────────────
+
+  /** Creates a platform admin with no school or profile. */
+  @RequirePermission(PERMISSION.USER_MANAGE_ADMIN)
+  @Post('admins')
+  @ApiOperation({ summary: 'Create a platform admin' })
+  @ApiCreatedResponse({ description: 'Admin created.', type: UserResponseDto })
+  @ApiBadRequestResponse({ description: 'Admin details or SteamX ID are invalid.' })
+  @ApiConflictResponse({
+    description: 'DUPLICATE_REQUEST for a repeated id; otherwise a SteamX ID or email conflict.',
+  })
+  createAdmin(
+    @CurrentAuth() actor: AuthContext,
+    @Body() body: CreateAdminDto,
+  ): Promise<UserResponseDto> {
+    return this.users.createAdmin(actor, body);
+  }
+
+  // ─────────────────────────────────────────
   // DELETE /users/:id — Delete a user with no history
   // ─────────────────────────────────────────
-  /** Deletes a teacher or student only when profile and history foreign keys allow it. */
+  /** Deletes a manageable user only when profile and history foreign keys allow it. */
   @RequirePermission(PERMISSION.USER_DEACTIVATE)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete a teacher or student with no history' })
-  @ApiNoContentResponse({ description: 'User and profile deleted.' })
+  @ApiOperation({ summary: 'Delete a user with no history' })
+  @ApiNoContentResponse({ description: 'User and any profile deleted.' })
   @ApiBadRequestResponse({ description: 'The user ID is not a UUID.' })
   @ApiConflictResponse({
-    description: 'Platform staff or a user with history cannot be deleted.',
+    description:
+      'CANNOT_DELETE_SELF, LAST_ADMIN_CANNOT_BE_DELETED, or USER_HAS_HISTORY prevents deletion.',
   })
   @ApiNotFoundResponse({ description: 'User not found or not visible.' })
   delete(@CurrentAuth() actor: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
@@ -176,7 +198,7 @@ export class UsersController {
   // PATCH /users/:id/status — Change user status
   // ─────────────────────────────────────────
 
-  /** Changes a visible school user's status and returns the profile; self-deactivation is rejected. */
+  /** Changes a visible user's status and returns the profile; self-deactivation is rejected. */
   @RequirePermission(PERMISSION.USER_DEACTIVATE)
   @Patch(':id/status')
   @ApiOperation({ summary: 'Change a user status' })
@@ -195,7 +217,7 @@ export class UsersController {
   // PATCH /users/:id/steamx-id — Rename a user's SteamX ID
   // ─────────────────────────────────────────
 
-  /** Renames a visible school user's login ID and returns the profile; invalid or duplicate IDs are rejected. */
+  /** Renames a visible user's login ID and returns the profile; invalid or duplicate IDs are rejected. */
   @RequirePermission(PERMISSION.USER_STEAMX_ID_UPDATE)
   @Patch(':id/steamx-id')
   @ApiOperation({ summary: "Rename a user's SteamX ID" })
@@ -215,7 +237,7 @@ export class UsersController {
   // POST /users/:id/reset-password — Reset a user password
   // ─────────────────────────────────────────
 
-  /** Resets a manageable user's password; rejects self-reset and platform-staff targets. */
+  /** Resets another visible user's password; rejects self-reset. */
   @RequirePermission(PERMISSION.USER_PASSWORD_RESET)
   @Post(':id/reset-password')
   @HttpCode(HttpStatus.NO_CONTENT)

@@ -19,6 +19,76 @@ describe('User creation endpoints (e2e)', () => {
   });
   afterAll(async () => ctx?.close());
 
+  it('creates admins and denies teacher or student callers', async () => {
+    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
+    const suffix = randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase();
+    const steamxId = `ADMIN_${suffix}`;
+    const email = `admin-${suffix.toLowerCase()}@example.test`;
+    const body = {
+      steamxId,
+      name: 'New Platform Admin',
+      email,
+      password: 'New admin password 2026!',
+    };
+
+    const created = await ctx.createAdmin(adminCookie, body).expect(201);
+    ctx.trackUser(created.body);
+    expect(created.body.userType).toBe(UserType.PLATFORM_STAFF);
+    expect(created.body.schoolId).toBeNull();
+    expect(created.body.profile).toBeNull();
+    expect(created.body.mustChangePassword).toBe(true);
+
+    expectError(
+      await ctx.createAdmin(adminCookie, { ...body, steamxId: `OTHER_${suffix}` }),
+      409,
+      'CONFLICT',
+    );
+    expectError(
+      await ctx.createAdmin(adminCookie, {
+        id: randomUUID(),
+        steamxId,
+        name: 'Duplicate SteamX',
+        password: body.password,
+      }),
+      409,
+      'STEAMX_ID_TAKEN',
+    );
+    expectError(
+      await ctx.createAdmin(adminCookie, {
+        id: randomUUID(),
+        steamxId: `EMAIL_${suffix}`,
+        name: 'Duplicate Email',
+        email,
+        password: body.password,
+      }),
+      409,
+      'CONFLICT',
+    );
+    expectError(
+      await ctx.createAdmin(adminCookie, { ...body, id: created.body.id }),
+      409,
+      'DUPLICATE_REQUEST',
+    );
+
+    const login = await request(ctx.app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('Origin', ctx.origin)
+      .send({ steamxId, password: body.password })
+      .expect(200);
+    expect(login.body.mustChangePassword).toBe(true);
+
+    const teacherCookie = await loginAs(ctx.app, ctx.fixture.schoolA.teacher);
+    expectError(
+      await ctx.createAdmin(teacherCookie, {
+        steamxId: `DENY_T_${suffix}`,
+        name: 'Denied Admin',
+        password: body.password,
+      }),
+      403,
+      'PERMISSION_REQUIRED',
+    );
+  });
+
   it('creates users and matching profiles in one response without exposing password hashes', async () => {
     const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
     const teacher = await ctx

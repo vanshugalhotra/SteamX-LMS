@@ -85,6 +85,8 @@ export const API_ERROR = {
       'User has history (enrollments, activity, assignments or grading) and cannot be deleted; set the user INACTIVE instead',
     FIELD_NOT_APPLICABLE: 'A supplied field does not apply to this user type.',
     CANNOT_DEACTIVATE_SELF: 'You cannot change your own status.',
+    CANNOT_DELETE_SELF: 'You cannot delete your own account.',
+    LAST_ADMIN_CANNOT_BE_DELETED: 'The last active admin cannot be deleted.',
   }),
 
   ...defineErrors({
