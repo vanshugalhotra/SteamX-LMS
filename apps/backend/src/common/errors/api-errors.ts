@@ -75,6 +75,8 @@ export const API_ERROR = {
     INVALID_STEAMX_ID: 'SteamX ID does not match the target school format.',
     STEAMX_ID_TAKEN: alreadyExists('SteamX ID'),
     USER_NOT_MANAGEABLE: 'Platform staff accounts cannot be managed here.',
+    USER_HAS_HISTORY:
+      'User has history (enrollments, activity, assignments or grading) and cannot be deleted; set the user INACTIVE instead',
     FIELD_NOT_APPLICABLE: 'A supplied field does not apply to this user type.',
     CANNOT_DEACTIVATE_SELF: 'You cannot change your own status.',
   }),

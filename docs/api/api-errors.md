@@ -96,6 +96,7 @@ fallback mapping.
 | `TOO_MANY_REQUESTS`                      |         429 | The user, IP, or login identifier exceeded its 60-second rate limit.         | None                                    |
 | `UNAUTHORIZED`                           |         401 | Framework unauthorized error without a more specific code.                   | None                                    |
 | `USER_NOT_MANAGEABLE`                    |         400 | A platform staff account is managed through a school flow.                   | None                                    |
+| `USER_HAS_HISTORY`                       |         409 | A teacher or student with history cannot be deleted.                         | None                                    |
 | `VALIDATION_ERROR`                       |         400 | DTO validation fails.                                                        | `{ field: string, errors: string[] }[]` |
 | `VERSION_CONFLICT`                       |         409 | Lesson content changed since it was read.                                    | `{ currentVersion: number }`            |
 

@@ -1,10 +1,23 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -32,6 +45,24 @@ import { DeliveriesService } from './deliveries.service.js';
 @Controller({ path: 'deliveries' })
 export class DeliveriesController {
   constructor(private readonly deliveries: DeliveriesService) {}
+
+  // ─────────────────────────────────────────
+  // DELETE /deliveries/:id — Delete an unused delivery
+  // ─────────────────────────────────────────
+  /** Deletes an unused delivery; missing, foreign, or out-of-scope IDs return 404. */
+  @RequirePermission(PERMISSION.DELIVERY_MANAGE)
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete an unused delivery' })
+  @ApiNoContentResponse({ description: 'Delivery deleted.' })
+  @ApiBadRequestResponse({ description: 'The delivery ID is not a UUID.' })
+  @ApiConflictResponse({
+    description: 'Delivery has enrollments or assignments and cannot be deleted.',
+  })
+  @ApiNotFoundResponse({ description: 'Delivery not found.' })
+  delete(@CurrentAuth() actor: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.deliveries.delete(actor, id);
+  }
 
   // ─────────────────────────────────────────
   // POST /deliveries — Create a delivery

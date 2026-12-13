@@ -9,8 +9,10 @@ import { PinoLogger } from 'nestjs-pino';
 import {
   getPostgresCode,
   getPrismaReason,
+  isForeignKeyViolation,
   isPrismaKnownError,
   throwConflictOnDuplicate,
+  throwNotFoundOnMissing,
 } from '../common/errors/prisma-error.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
@@ -26,6 +28,7 @@ import type { UpdateDeliveryLabelDto } from './dto/update-delivery-label.dto.js'
 import type { UpdateDeliveryStatusDto } from './dto/update-delivery-status.dto.js';
 import { toDeliveryResponse } from './deliveries.mapper.js';
 import { DeliveriesRepository } from './deliveries.repository.js';
+import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 
 /**
  * Applies school, subscription, and delivery lifecycle rules before repository writes.
@@ -245,6 +248,57 @@ export class DeliveriesService {
       return this.toResponse(delivery);
     } catch (error) {
       await this.mapDeliveryWriteError(error, current.schoolId, current.courseId);
+      throw error;
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // DELETE /deliveries/:id — Delete an unused delivery
+  // ─────────────────────────────────────────
+  /**
+   * Deletes an unused delivery under admin-only access and the selected school scope.
+   * @param actor Authenticated platform-staff actor.
+   * @param id Delivery UUID.
+   * @throws NotFoundException when missing or outside scope.
+   * @throws ConflictException when enrollments or assignments still reference the delivery.
+   */
+  async delete(actor: AuthContext, id: string): Promise<void> {
+    assertPlatformStaff(actor);
+    const scope = resolveSchoolScope(actor);
+    try {
+      const result = await this.deliveries.delete(id, scope);
+      if (!result) {
+        throw new NotFoundException(API_ERROR.NOT_FOUND);
+      }
+      if (result.enrollments > 0 || result.assignments > 0) {
+        throw new ConflictException({
+          ...API_ERROR.RESOURCE_IN_USE,
+          message: `Delivery cannot be deleted because it has ${result.enrollments} enrollment(s) and ${result.assignments} assignment(s); set the delivery INACTIVE instead.`,
+          details: {
+            enrollments: result.enrollments,
+            assignments: result.assignments,
+          },
+        });
+      }
+      this.logger.info(
+        {
+          actorId: actor.userId,
+          action: 'delete',
+          deliveryId: id,
+          timestamp: new Date().toISOString(),
+        },
+        'Delivery deleted',
+      );
+    } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        throw new ConflictException({
+          ...API_ERROR.RESOURCE_IN_USE,
+          message:
+            'Delivery cannot be deleted because it has dependent records; set the delivery INACTIVE instead.',
+          details: { blockers: ['dependent records'] },
+        });
+      }
+      throwNotFoundOnMissing(error);
       throw error;
     }
   }

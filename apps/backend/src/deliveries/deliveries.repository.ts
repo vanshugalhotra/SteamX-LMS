@@ -176,4 +176,42 @@ export class DeliveriesRepository {
     });
     return result.count === 0 ? null : this.findById(id, scope);
   }
+
+  /**
+   * Locks and deletes an unused delivery, plus its teacher stints and lesson releases.
+   * Enrollment and assignment counts are reported before the FK backstop rejects a concurrent write.
+   */
+  delete(
+    id: string,
+    scope: string | undefined,
+  ): Promise<{ id: string; enrollments: number; assignments: number } | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const scopeRows =
+        scope === undefined
+          ? await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+              SELECT "id" FROM "deliveries" WHERE "id" = ${id}::uuid FOR UPDATE
+            `)
+          : await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+              SELECT "id" FROM "deliveries"
+              WHERE "id" = ${id}::uuid AND "school_id" = ${scope}::uuid
+              FOR UPDATE
+            `);
+      if (scopeRows.length === 0) {
+        return null;
+      }
+
+      const [enrollments, assignments] = await Promise.all([
+        tx.deliveryEnrollment.count({ where: { deliveryId: id } }),
+        tx.assignment.count({ where: { deliveryId: id } }),
+      ]);
+      if (enrollments > 0 || assignments > 0) {
+        return { id, enrollments, assignments };
+      }
+
+      await tx.deliveryTeacher.deleteMany({ where: { deliveryId: id } });
+      await tx.deliveryLessonRelease.deleteMany({ where: { deliveryId: id } });
+      await tx.delivery.delete({ where: { id }, select: { id: true } });
+      return { id, enrollments: 0, assignments: 0 };
+    });
+  }
 }
