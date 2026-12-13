@@ -35,6 +35,12 @@ describe('Prisma error helpers', () => {
     expect(isPrimaryKeyConflict(createPrismaError('P2002', { target: ['email'] }))).toBe(false);
     expect(isPrimaryKeyConflict(createPrismaError('P2002', { target: ['steamx_id'] }))).toBe(false);
   });
+
+  it('does not identify unrelated errors as primary-key conflicts', () => {
+    expect(isPrimaryKeyConflict(new Error('ordinary error'))).toBe(false);
+    expect(isPrimaryKeyConflict(createPrismaError('P2025', { target: ['id'] }))).toBe(false);
+    expect(isPrimaryKeyConflict(createPrismaError('P2002'))).toBe(false);
+  });
   it('throws the configured conflict response for duplicate errors', () => {
     expect(() =>
       throwConflictOnDuplicate(createPrismaError('P2002'), {

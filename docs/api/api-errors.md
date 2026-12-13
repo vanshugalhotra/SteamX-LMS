@@ -38,7 +38,6 @@ fallback mapping.
 | `CANNOT_RESET_OWN_PASSWORD`              |         400 | A user tries to reset their own password through the admin flow.             | None                                    |
 | `CLASS_SECTION_EXISTS`                   |         409 | A class section conflicts with an existing section.                          | None                                    |
 | `CONFLICT`                               |         409 | Generic conflict, including an unmapped unique constraint.                   | None                                    |
-| `DUPLICATE_REQUEST`                      |         409 | A retry supplied an ID that already identifies a processed request.          | None                                    |
 | `COURSE_NOT_ACTIVE`                      |         409 | A subscription operation requires an active course.                          | None                                    |
 | `DATABASE_QUERY_TIMEOUT`                 |         503 | A database statement exceeded the configured statement timeout.              | None                                    |
 | `DATABASE_UNAVAILABLE`                   |         503 | The runtime pool cannot acquire a database connection before its timeout.    | None                                    |
@@ -46,6 +45,7 @@ fallback mapping.
 | `DELIVERY_CAP_BELOW_ACTIVE`              |         409 | A delivery cap would fall below active deliveries.                           | None                                    |
 | `DELIVERY_LIMIT_REACHED`                 |         409 | The active delivery limit has been reached.                                  | None                                    |
 | `DELIVERY_NOT_ACTIVE`                    |         409 | An operation requires an active delivery.                                    | None                                    |
+| `DUPLICATE_REQUEST`                      |         409 | A retry supplied an ID that is already associated with a processed request.  | None                                    |
 | `EMPTY_UPDATE`                           |         400 | An update request contains no fields.                                        | `{ field: "body", errors: string[] }[]` |
 | `ENROLLMENT_NOT_ACTIVE`                  |         409 | A completed enrollment is removed.                                           | None                                    |
 | `ENROLLMENT_NOT_FOUND`                   |         404 | An enrollment does not exist in scope.                                       | None                                    |

@@ -98,8 +98,8 @@ describe('User creation endpoints (e2e)', () => {
       where: { key: 'teacher' },
       select: { id: true },
     });
-    try {
-      await ctx.prisma.user.create({
+    await expect(
+      ctx.prisma.user.create({
         data: {
           id: teacherId,
           steamxId: `${ctx.fixture.schoolA.school.code}-PROBE000`,
@@ -109,20 +109,17 @@ describe('User creation endpoints (e2e)', () => {
           roleId: role.id,
           userType: UserType.SCHOOL_STAFF,
         },
-      });
-      throw new Error('Expected direct primary-key duplicate');
-    } catch (error) {
-      expect(error).toMatchObject({
-        code: 'P2002',
-        meta: expect.objectContaining({
-          driverAdapterError: expect.objectContaining({
-            cause: expect.objectContaining({
-              constraint: expect.objectContaining({ index: 'users_pkey' }),
-            }),
+      }),
+    ).rejects.toMatchObject({
+      code: 'P2002',
+      meta: expect.objectContaining({
+        driverAdapterError: expect.objectContaining({
+          cause: expect.objectContaining({
+            constraint: expect.objectContaining({ index: 'users_pkey' }),
           }),
         }),
-      });
-    }
+      }),
+    });
 
     const studentId = randomUUID();
     const student = await ctx
@@ -162,12 +159,14 @@ describe('User creation endpoints (e2e)', () => {
     ]);
     expect(parallel.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 409]);
     const successes = parallel.filter((response) => response.status === 201);
-    if (successes[0]) ctx.trackUser(successes[0].body);
+    expect(successes).toHaveLength(1);
+    ctx.trackUser(successes[0]!.body);
     const failures = parallel.filter((response) => response.status === 409);
-    if (failures[0]) expect(failures[0].body.code).toBe('DUPLICATE_REQUEST');
+    expect(failures).toHaveLength(1);
+    expect(failures[0]!.body.code).toBe('DUPLICATE_REQUEST');
   });
 
-  it('keeps failed user IDs reusable and hides cross-school ID ownership', async () => {
+  it('keeps failed user IDs reusable and rejects IDs across school scopes', async () => {
     const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
 
     const duplicateEmailId = randomUUID();

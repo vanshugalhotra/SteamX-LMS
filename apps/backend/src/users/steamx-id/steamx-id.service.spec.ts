@@ -41,6 +41,16 @@ describe('SteamxIdService.withUniqueSteamxId', () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
+  it('rethrows a primary-key conflict without retrying', async () => {
+    const error = Object.assign(uniqueViolation('id'), {
+      meta: { target: ['users_pkey'] },
+    });
+    const run = vi.fn().mockRejectedValue(error);
+
+    await expect(service().withUniqueSteamxId(identity, run)).rejects.toBe(error);
+    expect(run).toHaveBeenCalledOnce();
+  });
+
   // Non-unique database errors propagate unchanged and are never retried.
   it('rethrows unrelated failures without retrying', async () => {
     const error = new Error('database unavailable');

@@ -355,9 +355,11 @@ describe('Delivery assignment endpoints (e2e)', () => {
     const parallel = await Promise.all([postAssignment(body), postAssignment(body)]);
     expect(parallel.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 409]);
     const success = parallel.find((response) => response.status === 201);
-    if (success) assignmentIds.push(success.body.id);
+    expect(success).toBeDefined();
+    assignmentIds.push(success!.body.id);
     const failure = parallel.find((response) => response.status === 409);
-    if (failure) expect(failure.body.code).toBe('DUPLICATE_REQUEST');
+    expect(failure).toBeDefined();
+    expect(failure!.body.code).toBe('DUPLICATE_REQUEST');
 
     expectError(
       await postAssignment({ id: 'not-a-uuid', title: 'Invalid client ID' }),
@@ -388,14 +390,25 @@ describe('Delivery assignment endpoints (e2e)', () => {
   });
 
   it('serializes parallel assignment item replacements', async () => {
-    const draft = await postAssignment({ title: 'Parallel save draft' }).expect(201);
-    assignmentIds.push(draft.body.id);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const draft = await postAssignment({ title: `Parallel save draft ${attempt}` }).expect(201);
+      assignmentIds.push(draft.body.id);
 
-    const saves = await Promise.all([
-      patchAssignment(draft.body.id, { items: textBlueprint.items }),
-      patchAssignment(draft.body.id, { items: choiceBlueprint.items }),
-    ]);
-    expect(saves.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 200]);
+      const saves = await Promise.all([
+        patchAssignment(draft.body.id, { items: textBlueprint.items }),
+        patchAssignment(draft.body.id, { items: choiceBlueprint.items }),
+      ]);
+      expect(saves.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 200]);
+
+      const saved = await request(app.getHttpServer())
+        .get(`/api/v1/deliveries/${deliveryId}/assignments/${draft.body.id}`)
+        .set('Cookie', teacherCookie)
+        .expect(200);
+      const prompts = (saved.body.items as Array<{ prompt: string }>).map((item) => item.prompt);
+      expect(prompts).toHaveLength(1);
+      expect(['Explain your answer.', 'Choose the answer.']).toContain(prompts[0]);
+      expect(new Set(prompts).size).toBe(1);
+    }
   });
 
   it('creates drafts with course-scoped module and lesson anchors', async () => {
