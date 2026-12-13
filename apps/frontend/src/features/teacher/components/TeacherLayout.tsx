@@ -32,10 +32,15 @@ export function TeacherLayout() {
         <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur lg:px-8">
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
             <CalendarDate />
-            <div ref={setHeaderSlot} className="flex w-full min-w-0 max-w-130 justify-self-center *:w-full">
+            <div
+              ref={setHeaderSlot}
+              className="flex w-full min-w-0 max-w-130 justify-self-center *:w-full"
+            >
               {!headerSlotActive && (
                 <PortalSearch
-                  items={[{ label: 'My Deliveries', to: PATHS.teacher.deliveries, group: 'Teaching' }]}
+                  items={[
+                    { label: 'My Deliveries', to: PATHS.teacher.deliveries, group: 'Teaching' },
+                  ]}
                   placeholder="Search pages"
                 />
               )}
@@ -58,7 +63,12 @@ export function TeacherLayout() {
             </div>
           </div>
         </header>
-        <main ref={mainRef} tabIndex={-1} aria-label="Teacher portal" className="space-y-6 p-5 lg:p-8">
+        <main
+          ref={mainRef}
+          tabIndex={-1}
+          aria-label="Teacher portal"
+          className="space-y-6 p-5 lg:p-8"
+        >
           <Outlet context={{ headerSlot, setHeaderSlotActive } satisfies TeacherOutletContext} />
         </main>
       </div>

@@ -17,11 +17,18 @@ export function TeacherSidebar() {
           </Link>
           <LogoutButton className="lg:hidden" />
         </div>
-        <nav aria-label="Teacher" className="flex gap-1 overflow-x-auto pb-1 lg:mt-2 lg:flex-col lg:overflow-visible">
+        <nav
+          aria-label="Teacher"
+          className="flex gap-1 overflow-x-auto pb-1 lg:mt-2 lg:flex-col lg:overflow-visible"
+        >
           <NavLink
             to={PATHS.teacher.deliveries}
             className={({ isActive }) =>
-              cn(navItemClass, 'shrink-0 whitespace-nowrap', isActive ? navActiveClass : navIdleClass)
+              cn(
+                navItemClass,
+                'shrink-0 whitespace-nowrap',
+                isActive ? navActiveClass : navIdleClass,
+              )
             }
           >
             <PortalIcon name="deliveries" />

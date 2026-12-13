@@ -153,8 +153,7 @@ function SidebarItem({
                     className={cn(
                       'absolute -left-4 top-1/2 z-10 size-2 -translate-y-1/2 rounded-full border-2 border-gray-200 bg-white transition-colors group-hover:border-gray-500',
                       compact && 'lg:hidden',
-                      isCurrent &&
-                        'size-3 border-0 bg-spectrum-y shadow-[0_0_0_1px_white]',
+                      isCurrent && 'size-3 border-0 bg-spectrum-y shadow-[0_0_0_1px_white]',
                     )}
                   />
                   <span className={cn('min-w-0 flex-1', compact && 'lg:sr-only')}>

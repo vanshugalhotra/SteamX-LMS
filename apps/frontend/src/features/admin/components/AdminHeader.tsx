@@ -77,11 +77,7 @@ export function AdminHeader({
           className="flex w-full min-w-0 max-w-130 justify-self-center *:w-full [&>label]:max-w-none"
         >
           {!hasHeaderSlot && (
-            <PortalSearch
-              items={searchItems}
-              placeholder="Search pages"
-              className="max-w-130"
-            />
+            <PortalSearch items={searchItems} placeholder="Search pages" className="max-w-130" />
           )}
         </div>
         <div

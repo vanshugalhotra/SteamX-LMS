@@ -96,9 +96,7 @@ export function AdminLayout() {
           aria-label="Admin portal"
           className="space-y-6 p-5 lg:p-8"
         >
-          <Outlet
-            context={{ headerSlot, setHeaderSlotActive } satisfies AdminOutletContext}
-          />
+          <Outlet context={{ headerSlot, setHeaderSlotActive } satisfies AdminOutletContext} />
         </main>
       </div>
     </div>

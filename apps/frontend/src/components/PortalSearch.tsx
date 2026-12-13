@@ -30,11 +30,12 @@ export function PortalSearch({
   const [selected, setSelected] = useState(-1);
 
   const normalized = query.trim().toLowerCase();
-  const results = (normalized
-    ? items.filter((item) =>
-        `${item.label} ${item.group ?? ''}`.toLowerCase().includes(normalized),
-      )
-    : items
+  const results = (
+    normalized
+      ? items.filter((item) =>
+          `${item.label} ${item.group ?? ''}`.toLowerCase().includes(normalized),
+        )
+      : items
   ).slice(0, 7);
 
   useEffect(() => {
@@ -83,7 +84,11 @@ export function PortalSearch({
       event.preventDefault();
       setOpen(true);
       setSelected((current) =>
-        results.length ? (current < 0 ? results.length - 1 : (current - 1 + results.length) % results.length) : -1,
+        results.length
+          ? current < 0
+            ? results.length - 1
+            : (current - 1 + results.length) % results.length
+          : -1,
       );
     } else if (event.key === 'Enter' && open && results[selected >= 0 ? selected : 0]) {
       event.preventDefault();

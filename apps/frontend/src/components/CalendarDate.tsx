@@ -24,7 +24,11 @@ export function CalendarDate() {
   ].join('-');
 
   return (
-    <time dateTime={isoDate} aria-label={`${weekday}, ${longDate}`} className="flex min-w-0 items-center gap-3">
+    <time
+      dateTime={isoDate}
+      aria-label={`${weekday}, ${longDate}`}
+      className="flex min-w-0 items-center gap-3"
+    >
       <span
         aria-hidden="true"
         className="grid h-12 w-11 shrink-0 grid-rows-[16px_3px_1fr] overflow-hidden rounded-xl border border-gray-200 bg-white text-center shadow-sm"

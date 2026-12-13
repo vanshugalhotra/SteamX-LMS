@@ -70,24 +70,24 @@ export function TeacherDeliveriesPage() {
 
   return (
     <section className="space-y-6" aria-labelledby="teacher-deliveries-title">
-      {headerSlot
-        ? createPortal(
-            <SearchBox
-              value={search}
-              onChange={setSearch}
-              placeholder="Search my deliveries"
-              label="Search my deliveries"
-            />,
-            headerSlot,
-          )
-        : (
-            <SearchBox
-              value={search}
-              onChange={setSearch}
-              placeholder="Search my deliveries"
-              label="Search my deliveries"
-            />
-          )}
+      {headerSlot ? (
+        createPortal(
+          <SearchBox
+            value={search}
+            onChange={setSearch}
+            placeholder="Search my deliveries"
+            label="Search my deliveries"
+          />,
+          headerSlot,
+        )
+      ) : (
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          placeholder="Search my deliveries"
+          label="Search my deliveries"
+        />
+      )}
 
       <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative max-w-2xl">
