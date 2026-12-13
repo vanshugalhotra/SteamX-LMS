@@ -21,7 +21,9 @@ describe('User delete endpoints (e2e)', () => {
   afterAll(async () => {
     if (ctx) {
       if (historyDeliveryId) {
-        await ctx.prisma.deliveryEnrollment.deleteMany({ where: { deliveryId: historyDeliveryId } });
+        await ctx.prisma.deliveryEnrollment.deleteMany({
+          where: { deliveryId: historyDeliveryId },
+        });
         await ctx.prisma.deliveryTeacher.deleteMany({ where: { deliveryId: historyDeliveryId } });
       }
       if (historyDeliveryId) {
@@ -50,13 +52,11 @@ describe('User delete endpoints (e2e)', () => {
     });
 
     await ctx.deleteUser(adminCookie, teacher.body.id).expect(204);
-    expect(await ctx.prisma.teacherProfile.findUnique({ where: { userId: teacher.body.id } })).toBeNull();
+    expect(
+      await ctx.prisma.teacherProfile.findUnique({ where: { userId: teacher.body.id } }),
+    ).toBeNull();
     expect(await ctx.prisma.user.findUnique({ where: { id: teacher.body.id } })).toBeNull();
-    expectError(
-      await ctx.getUser(teacherCookie, teacher.body.id),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
+    expectError(await ctx.getUser(teacherCookie, teacher.body.id), 401, 'AUTHENTICATION_FAILED');
 
     const student = await ctx
       .createStudent(
@@ -70,7 +70,9 @@ describe('User delete endpoints (e2e)', () => {
       .expect(201);
     ctx.trackUser(student.body);
     await ctx.deleteUser(adminCookie, student.body.id).expect(204);
-    expect(await ctx.prisma.studentProfile.findUnique({ where: { userId: student.body.id } })).toBeNull();
+    expect(
+      await ctx.prisma.studentProfile.findUnique({ where: { userId: student.body.id } }),
+    ).toBeNull();
     expect(await ctx.prisma.user.findUnique({ where: { id: student.body.id } })).toBeNull();
   });
 
@@ -106,10 +108,7 @@ describe('User delete endpoints (e2e)', () => {
         studentId: ctx.fixture.schoolA.student.id,
       },
     });
-    const enrollmentConflict = await ctx.deleteUser(
-      adminCookie,
-      ctx.fixture.schoolA.student.id,
-    );
+    const enrollmentConflict = await ctx.deleteUser(adminCookie, ctx.fixture.schoolA.student.id);
     expectError(enrollmentConflict, 409, 'USER_HAS_HISTORY');
 
     await ctx.prisma.deliveryEnrollment.updateMany({
