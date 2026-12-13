@@ -33,11 +33,11 @@ export function CalendarDate() {
         aria-hidden="true"
         className="grid h-12 w-11 shrink-0 grid-rows-[16px_3px_1fr] overflow-hidden rounded-xl border border-gray-200 bg-white text-center shadow-sm"
       >
-        <span className="bg-brand-navy text-[10px] leading-4 font-semibold text-white uppercase">
+        <span className="bg-[#1B1840] text-[10px] leading-4 font-semibold text-white uppercase">
           {format(today, { month: 'short' })}
         </span>
         <span className="h-0.75 shrink-0 bg-spectrum-x" />
-        <span className="grid flex-1 place-items-center text-[19px] leading-none font-bold text-brand-navy">
+        <span className="grid flex-1 place-items-center text-[19px] leading-none font-bold text-[#1B1840]">
           {today.getDate()}
         </span>
       </span>

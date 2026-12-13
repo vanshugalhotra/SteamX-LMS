@@ -1,5 +1,6 @@
 import { Search } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { ReactNode } from 'react';
 import { useNavigate, useLocation } from 'react-router';
 import { cn } from '@/lib/utils';
 
@@ -7,20 +8,25 @@ export interface PortalSearchItem {
   label: string;
   to: string;
   group?: string;
+  icon?: ReactNode;
 }
 
 interface PortalSearchProps {
   items: PortalSearchItem[];
   placeholder?: string;
+  ariaLabel?: string;
   className?: string;
   onSearch?: (query: string) => void;
+  quickActions?: PortalSearchItem[];
 }
 
 export function PortalSearch({
   items,
   placeholder = 'Search pages...',
+  ariaLabel = 'Search pages',
   className,
   onSearch,
+  quickActions,
 }: PortalSearchProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -35,7 +41,7 @@ export function PortalSearch({
       ? items.filter((item) =>
           `${item.label} ${item.group ?? ''}`.toLowerCase().includes(normalized),
         )
-      : items
+      : (quickActions ?? items)
   ).slice(0, 7);
 
   useEffect(() => {
@@ -103,8 +109,9 @@ export function PortalSearch({
     <div className={cn('relative w-full max-w-130', className)}>
       <label
         className={cn(
-          'flex h-11 items-center gap-2 rounded-full border border-transparent bg-gray-100 px-4 text-gray-600',
-          'focus-within:border-brand-secondary focus-within:bg-white focus-within:shadow-[0_8px_22px_-10px_rgba(35,29,84,.35)]',
+          'portal-search-control flex h-11 items-center gap-2 rounded-full border border-transparent bg-gray-100 px-4 text-gray-600',
+          'hover:bg-[#efeef9]',
+          'focus-within:text-brand-navy focus-within:shadow-[0_8px_22px_-10px_rgba(27,24,64,.35)]',
         )}
       >
         <Search className="size-4 shrink-0" aria-hidden="true" />
@@ -114,7 +121,7 @@ export function PortalSearch({
           role="combobox"
           aria-expanded={open}
           aria-controls="portal-search-results"
-          aria-label="Search pages"
+          aria-label={ariaLabel}
           value={query}
           onChange={(event) => {
             const next = event.target.value;
@@ -145,6 +152,13 @@ export function PortalSearch({
           role="listbox"
           className="absolute top-[calc(100%+8px)] left-0 z-50 w-full rounded-2xl border border-gray-200 bg-white p-2 shadow-2xl"
         >
+          <p className="px-3 py-1.5 text-xs font-semibold text-gray-600">
+            {normalized
+              ? results.length
+                ? 'Pages'
+                : `No pages match "${query.trim()}"`
+              : 'Quick actions'}
+          </p>
           {results.length ? (
             results.map((item, index) => (
               <button
@@ -160,10 +174,17 @@ export function PortalSearch({
                 }}
                 className={cn(
                   'flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold',
-                  selected === index ? 'bg-brand-chip text-brand-navy' : 'hover:bg-gray-50',
+                  selected === index ? 'bg-brand-chip text-brand-navy' : 'hover:bg-[#f5f4fa]',
                 )}
               >
-                <span>{item.label}</span>
+                <span className="flex items-center gap-3">
+                  {item.icon && (
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-gray-200 bg-white">
+                      {item.icon}
+                    </span>
+                  )}
+                  <span>{item.label}</span>
+                </span>
                 <span className="text-[11px] font-normal text-gray-600">
                   {item.to === pathname ? 'Search this page' : (item.group ?? 'Navigate')}
                 </span>

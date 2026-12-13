@@ -6,6 +6,7 @@ import { StudentSidebar } from './StudentSidebar';
 import { PortalSearch } from '@/components/PortalSearch';
 import { CalendarDate } from '@/components/CalendarDate';
 import { PATHS } from '@/lib/paths';
+import { PortalIcon } from '@/components/PortalIcon';
 
 function initials(name: string | undefined) {
   if (!name?.trim()) return 'S';
@@ -130,16 +131,17 @@ export function StudentLayout() {
           <CalendarDate />
           <PortalSearch
             items={[
-              { label: 'Dashboard', to: PATHS.student.dashboard, group: 'Student' },
-              { label: 'Courses', to: PATHS.student.courses, group: 'Student' },
+              { label: 'Dashboard', to: PATHS.student.dashboard, group: 'Student', icon: <PortalIcon name="dashboard" /> },
+              { label: 'Courses', to: PATHS.student.courses, group: 'Student', icon: <PortalIcon name="courses" /> },
             ]}
-            placeholder="Search pages"
+            placeholder="Search or jump to a page"
+            ariaLabel="Search or jump to a page"
             className="mx-auto max-sm:min-w-0"
           />
-          <div className="flex min-w-0 items-center gap-2 rounded-full bg-white p-1 shadow-md sm:pr-3">
+          <div className="flex min-w-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 shadow-md sm:pr-3">
             <span
               aria-hidden="true"
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-tertiary text-sm font-semibold text-brand-navy"
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-coral-500 text-sm font-semibold text-brand-navy"
             >
               {initials(profile?.name)}
             </span>

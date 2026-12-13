@@ -4,6 +4,7 @@ import { CalendarDate } from '@/components/CalendarDate';
 import { PortalSearch } from '@/components/PortalSearch';
 import { useSession } from '@/features/auth/queries';
 import { PATHS } from '@/lib/paths';
+import { PortalIcon } from '@/components/PortalIcon';
 import { TeacherSidebar } from './TeacherSidebar';
 
 export interface TeacherOutletContext {
@@ -25,6 +26,22 @@ export function TeacherLayout() {
     mainRef.current?.focus();
   }, [location.pathname]);
 
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        const search = document.querySelector<HTMLInputElement>(
+          '[data-teacher-header-slot] input[type="search"], input[aria-label="Search my deliveries"]',
+        );
+        search?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => {
+      window.removeEventListener('keydown', handleShortcut);
+    };
+  }, []);
+
   return (
     <div className="flex min-h-svh flex-col bg-white lg:flex-row">
       <TeacherSidebar />
@@ -34,25 +51,27 @@ export function TeacherLayout() {
             <CalendarDate />
             <div
               ref={setHeaderSlot}
+              data-teacher-header-slot
               className="flex w-full min-w-0 max-w-130 justify-self-center *:w-full"
             >
               {!headerSlotActive && (
                 <PortalSearch
                   items={[
-                    { label: 'My Deliveries', to: PATHS.teacher.deliveries, group: 'Teaching' },
+                    { label: 'My Deliveries', to: PATHS.teacher.deliveries, group: 'Teaching', icon: <PortalIcon name="deliveries" /> },
                   ]}
-                  placeholder="Search pages"
+                  placeholder="Search or jump to a page"
+                  ariaLabel="Search or jump to a page"
                 />
               )}
             </div>
             <div
               role="group"
               aria-label={`${profile?.name ?? 'Teacher'}, teacher`}
-              className="flex min-w-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 shadow-sm sm:pr-3"
+              className="flex min-w-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 text-brand-navy shadow-sm sm:pr-3"
             >
               <span
                 aria-hidden="true"
-                className="grid size-9 shrink-0 place-items-center rounded-full bg-linear-to-br from-coral-500 to-magenta-500 text-xs font-semibold text-white"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-coral-500 text-xs font-semibold text-brand-navy"
               >
                 {profile?.name.trim().charAt(0).toUpperCase() ?? 'T'}
               </span>

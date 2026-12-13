@@ -77,6 +77,8 @@ export function TeacherDeliveriesPage() {
             onChange={setSearch}
             placeholder="Search my deliveries"
             label="Search my deliveries"
+            shortcut
+            iconPosition="start"
           />,
           headerSlot,
         )
@@ -86,6 +88,8 @@ export function TeacherDeliveriesPage() {
           onChange={setSearch}
           placeholder="Search my deliveries"
           label="Search my deliveries"
+          shortcut
+          iconPosition="start"
         />
       )}
 

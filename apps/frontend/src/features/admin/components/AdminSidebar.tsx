@@ -67,7 +67,7 @@ function SidebarItem({
         className={cn(
           navItemClass,
           'cursor-default opacity-50',
-          compact && 'lg:min-h-14 lg:justify-center lg:gap-0 lg:px-1 lg:py-1',
+          compact && 'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0',
         )}
       >
         {icon}
@@ -88,7 +88,7 @@ function SidebarItem({
           className={cn(
             navItemClass,
             'flex-1',
-            compact && 'lg:min-h-14 lg:justify-center lg:gap-0 lg:px-1 lg:py-1 lg:before:hidden',
+            compact && 'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
             active ? navActiveClass : navIdleClass,
           )}
           aria-current={active && !current ? 'page' : undefined}
@@ -162,7 +162,7 @@ function SidebarItem({
                   {child.action === 'create' && (
                     <span
                       aria-hidden="true"
-                      className="grid size-5 shrink-0 place-items-center rounded-md border border-dashed border-gray-300 text-xs leading-none text-gray-500 transition-colors group-hover:border-coral-500 group-hover:text-coral-700"
+                      className="grid size-5 shrink-0 place-items-center rounded-md border border-dashed border-gray-300 text-xs leading-none text-gray-500 transition-colors group-hover:border-solid group-hover:border-[#D94720] group-hover:text-[#D94720]"
                     >
                       +
                     </span>
@@ -255,7 +255,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
       >
         <div
           className={cn(
-            'flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto scrollbar-thin [scrollbar-color:var(--color-gray-400)_transparent] p-3 lg:p-4',
+            'flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto [scrollbar-color:var(--color-gray-400)_transparent] scrollbar-thin p-3 lg:p-4',
             compact && 'lg:px-0',
           )}
         >
@@ -266,13 +266,18 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
             )}
           >
             <Logo
+              key={`admin-logo-${compact ? 'compact' : 'expanded'}`}
               accent="teal"
               variant="compact"
-              markClassName="transition-transform duration-300 ease-out motion-safe:group-hover:rotate-12 motion-reduce:transition-none"
+              markClassName={cn(
+                'transition-transform duration-300 ease-out',
+                compact && 'portal-logo-collapse',
+                'motion-safe:group-hover:rotate-12 motion-safe:group-hover:scale-110 motion-reduce:transition-none',
+              )}
               className={cn(
                 'group min-w-0 overflow-hidden',
                 compact &&
-                  'lg:w-11 lg:justify-center lg:[&>img:first-child]:size-11 lg:[&>img+img]:hidden',
+                  'lg:w-16 lg:justify-center lg:[&>img:first-child]:size-16 lg:[&>img+img]:hidden',
                 'lg:[&>img+img]:w-44',
               )}
             />
@@ -377,7 +382,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
           onClick={() => {
             setCompact((value) => !value);
           }}
-          className="absolute top-9 right-0 z-40 hidden size-7 translate-x-1/2 place-items-center rounded-full border border-gray-200 bg-white text-brand-navy shadow-md outline-none transition-colors hover:border-brand-coral hover:text-brand-coral focus-visible:ring-4 focus-visible:ring-ring/40 lg:grid"
+          className="absolute top-9 -right-3.5 z-50 hidden size-7 place-items-center rounded-full border border-gray-200 bg-white text-brand-navy shadow-md outline-none transition-colors hover:border-brand-coral hover:text-brand-coral focus-visible:ring-4 focus-visible:ring-ring/40 lg:grid"
         >
           <ChevronLeft
             className={cn('size-3.5 transition-transform', compact && 'rotate-180')}

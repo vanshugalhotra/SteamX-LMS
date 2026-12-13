@@ -100,19 +100,61 @@
 @utility bg-spectrum-x {
   background-image: linear-gradient(
     to right,
-    var(--color-brand-sun),
-    var(--color-brand-coral),
-    var(--color-brand-tertiary),
-    var(--color-brand-teal)
+    #FF9A1F,
+    #F2336E,
+    #B02BD8,
+    #2F6BFF,
+    #19D3F3
   );
 }
 
 @utility bg-spectrum-y {
   background-image: linear-gradient(
     to bottom,
-    var(--color-brand-sun),
-    var(--color-brand-coral),
-    var(--color-brand-tertiary),
-    var(--color-brand-teal)
+    #FF9A1F,
+    #F2336E,
+    #B02BD8,
+    #2F6BFF,
+    #19D3F3
   );
+}
+
+.portal-search-control:focus-within {
+  background: linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(90deg, #ff9a1f, #f2336e, #b02bd8, #2f6bff, #19d3f3) border-box;
+  border: 1.5px solid transparent;
+}
+
+.portal-logo-collapse {
+  animation: portal-logo-collapse 560ms cubic-bezier(.3, 1.25, .5, 1) both;
+  transform-origin: center;
+}
+
+@keyframes portal-logo-collapse {
+  0% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+  18% {
+    opacity: 0;
+    transform: rotate(90deg) scale(.55);
+  }
+  42% {
+    opacity: 0;
+    transform: rotate(180deg) scale(.55);
+  }
+  72% {
+    opacity: 1;
+    transform: rotate(330deg) scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-logo-collapse {
+    animation: none;
+  }
 }

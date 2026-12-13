@@ -26,7 +26,7 @@ const box = (x: number, y: number, width: number, height: number, rx: number) =>
 
 const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNode }> = {
   dashboard: {
-    fill: 'fill-brand-sun',
+    fill: 'fill-[#FF9A1F]',
     accent: box(3, 3, 8, 10, 2),
     lines: (
       <>
@@ -38,7 +38,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   schools: {
-    fill: 'fill-brand-teal',
+    fill: 'fill-[#2F6BFF]',
     accent: box(5, 10, 14, 10, 1),
     lines: (
       <>
@@ -49,7 +49,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   teachers: {
-    fill: 'fill-brand-coral',
+    fill: 'fill-[#F2336E]',
     accent: <path d={CAP} />,
     lines: (
       <>
@@ -59,7 +59,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   students: {
-    fill: 'fill-brand-teal',
+    fill: 'fill-[#19D3F3]',
     accent: <circle cx="12" cy="8" r="3.6" />,
     lines: (
       <>
@@ -69,7 +69,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   admins: {
-    fill: 'fill-brand-tertiary',
+    fill: 'fill-[#B02BD8]',
     accent: <path d={SHIELD} />,
     lines: (
       <>
@@ -79,7 +79,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   resets: {
-    fill: 'fill-brand-sun',
+    fill: 'fill-[#FF9A1F]',
     accent: box(5, 11, 14, 10, 3),
     lines: (
       <>
@@ -89,7 +89,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   courses: {
-    fill: 'fill-brand-teal',
+    fill: 'fill-[#2F6BFF]',
     accent: <path d={BOOK} />,
     lines: (
       <>
@@ -99,7 +99,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   assets: {
-    fill: 'fill-brand-sun',
+    fill: 'fill-[#F2D91C]',
     accent: <circle cx="8.5" cy="9.5" r="3.4" />,
     lines: (
       <>
@@ -110,7 +110,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   curriculum: {
-    fill: 'fill-brand-coral',
+    fill: 'fill-[#F2336E]',
     accent: <circle cx="8" cy="15" r="4" />,
     lines: (
       <>
@@ -120,7 +120,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   deliveries: {
-    fill: 'fill-brand-coral',
+    fill: 'fill-[#FF9A1F]',
     accent: <path d="M3 8l9 5 9-5-9-5z" />,
     lines: (
       <>
@@ -130,7 +130,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   assignments: {
-    fill: 'fill-brand-tertiary',
+    fill: 'fill-[#19D3F3]',
     accent: box(5, 4, 14, 17, 3),
     lines: (
       <>
@@ -141,7 +141,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   subscriptions: {
-    fill: 'fill-brand-tertiary',
+    fill: 'fill-[#B02BD8]',
     accent: box(2.5, 9.5, 19, 4.5, 0),
     lines: (
       <>
@@ -151,7 +151,7 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
     ),
   },
   grades: {
-    fill: 'fill-brand-sun',
+    fill: 'fill-[#F2D91C]',
     accent: <circle cx="12" cy="9" r="6" />,
     lines: (
       <>
@@ -173,7 +173,7 @@ export function PortalIcon({ name, className }: { name: IconName; className?: st
         strokeWidth={1.6}
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="size-5.5 stroke-brand-navy transition-transform motion-safe:group-hover:-rotate-6 motion-safe:group-hover:scale-110"
+        className="size-5.5 stroke-[#1B1840] transition-transform motion-safe:group-hover:-rotate-6 motion-safe:group-hover:scale-110"
       >
         <g className={cn('stroke-none', fill)} transform="translate(1.8 1.8)">
           {accent}
