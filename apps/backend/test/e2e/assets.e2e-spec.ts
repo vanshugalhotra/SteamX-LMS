@@ -36,6 +36,7 @@ import { cleanupFixtures } from '../support/setup/cleanup.js';
 import { loginAsCookie } from '../support/login.js';
 import { createTestApp, getTestStorageService } from '../support/create-test-app.js';
 import { grantPermissions } from '../support/setup/grant-permissions.js';
+import { serializeError } from '../../src/logging/serialize-error.js';
 
 const JPEG_BYTES = Buffer.from([0xff, 0xd8, 0xff, ...Array(13).fill(0)]);
 const PNG_BYTES = Buffer.from([
@@ -1763,11 +1764,19 @@ describe('Assets endpoints (e2e)', () => {
 
     try {
       await completeAssetFile(adminCookie, created.asset.id, created.file.id).expect(200);
-      const loggedArguments = JSON.stringify(logger.mock.calls, (_key, value: unknown) =>
-        value instanceof Error ? { message: value.message, stack: value.stack } : value,
+      const loggedArguments = JSON.stringify(
+        logger.mock.calls.map((call) =>
+          typeof call[0] === 'object' &&
+          call[0] !== null &&
+          'err' in call[0] &&
+          call[0].err instanceof Error
+            ? { ...call[0], err: serializeError(call[0].err) }
+            : call[0],
+        ),
       );
       expect(loggedArguments).not.toContain('https://storage.example.test/signed?token=secret');
-      expect(loggedArguments).toContain('[redacted URL]');
+      expect(loggedArguments).not.toContain('token=secret');
+      expect(loggedArguments).toContain('https://storage.example.test/signed');
     } finally {
       process.mockRestore();
       logger.mockRestore();

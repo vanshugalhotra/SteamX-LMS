@@ -16,9 +16,7 @@ export function registerProcessErrorHandlers(
       logger.logger.flush(() => process.exit(1));
       return;
     }
-    process.stderr.write(
-      `Fatal process error ${error.name}: ${scrubErrorText(error.message)}\n`,
-    );
+    process.stderr.write(`Fatal process error ${error.name}: ${scrubErrorText(error.message)}\n`);
     process.exit(1);
   };
 
