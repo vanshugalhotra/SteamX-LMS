@@ -1,4 +1,5 @@
 import { Alert } from '@/components/ui/alert';
+import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { Pagination } from '@/components/ui/pagination';
@@ -11,10 +12,24 @@ import {
 import { useListParams } from '@/lib/use-list-params';
 import { TeacherDeliveryCard } from '../deliveries/components/TeacherDeliveryCard';
 import { useTeacherDeliveries, useTeacherDeliverySearch } from '../deliveries/queries';
+import { createPortal } from 'react-dom';
+import { useOutletContext } from 'react-router';
+import type { TeacherOutletContext } from '../components/TeacherLayout';
 
 export function TeacherDeliveriesPage() {
   const { search, setSearch, q, filter, setFilter, page, setPage } =
     useListParams<DeliveryStatusFilter>('ALL');
+  const outletContext = useOutletContext<TeacherOutletContext | null>();
+  const headerSlot = outletContext?.headerSlot ?? null;
+  const setHeaderSlotActive = outletContext?.setHeaderSlotActive;
+
+  useEffect(() => {
+    if (!setHeaderSlotActive) return;
+    setHeaderSlotActive(true);
+    return () => {
+      setHeaderSlotActive(false);
+    };
+  }, [setHeaderSlotActive]);
   const status = filter === 'ALL' ? undefined : filter;
   const deliveries = useTeacherDeliveries(
     {
@@ -55,12 +70,28 @@ export function TeacherDeliveriesPage() {
 
   return (
     <section className="space-y-6" aria-labelledby="teacher-deliveries-title">
-      <SearchBox
-        value={search}
-        onChange={setSearch}
-        placeholder="Search my deliveries"
-        label="Search my deliveries"
-      />
+      {headerSlot ? (
+        createPortal(
+          <SearchBox
+            value={search}
+            onChange={setSearch}
+            placeholder="Search my deliveries"
+            label="Search my deliveries"
+            shortcut
+            iconPosition="start"
+          />,
+          headerSlot,
+        )
+      ) : (
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          placeholder="Search my deliveries"
+          label="Search my deliveries"
+          shortcut
+          iconPosition="start"
+        />
+      )}
 
       <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative max-w-2xl">

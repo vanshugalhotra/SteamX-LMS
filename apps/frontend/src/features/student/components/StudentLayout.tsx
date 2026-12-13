@@ -3,6 +3,10 @@ import { Menu } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 import { useSession } from '@/features/auth/queries';
 import { StudentSidebar } from './StudentSidebar';
+import { PortalSearch } from '@/components/PortalSearch';
+import { CalendarDate } from '@/components/CalendarDate';
+import { PATHS } from '@/lib/paths';
+import { PortalIcon } from '@/components/PortalIcon';
 
 function initials(name: string | undefined) {
   if (!name?.trim()) return 'S';
@@ -12,24 +16,6 @@ function initials(name: string | undefined) {
     .slice(0, 2)
     .map((part) => part[0].toUpperCase())
     .join('');
-}
-
-function formatDateTime(date: Date) {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${String(date.getFullYear())}-${month}-${day}`;
-}
-
-function formatMonth(date: Date) {
-  return date.toLocaleDateString('en-GB', { month: 'short' });
-}
-
-function formatWeekday(date: Date) {
-  return date.toLocaleDateString('en-GB', { weekday: 'long' });
-}
-
-function formatLongDate(date: Date) {
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 export function StudentLayout() {
@@ -42,7 +28,6 @@ export function StudentLayout() {
   const location = useLocation();
   const previousPathname = useRef(location.pathname);
   const profile = useSession();
-  const today = new Date();
 
   function focusRouteContent() {
     const heading = mainRef.current?.querySelector<HTMLElement>('h1[tabindex="-1"]');
@@ -143,36 +128,30 @@ export function StudentLayout() {
           >
             <Menu className="size-5" aria-hidden="true" />
           </button>
-          <time
-            dateTime={formatDateTime(today)}
-            className="inline-flex min-w-0 items-center gap-2.5"
-          >
+          <CalendarDate />
+          <PortalSearch
+            items={[
+              {
+                label: 'Dashboard',
+                to: PATHS.student.dashboard,
+                group: 'Student',
+                icon: <PortalIcon name="dashboard" />,
+              },
+              {
+                label: 'Courses',
+                to: PATHS.student.courses,
+                group: 'Student',
+                icon: <PortalIcon name="courses" />,
+              },
+            ]}
+            placeholder="Search or jump to a page"
+            ariaLabel="Search or jump to a page"
+            className="mx-auto max-sm:min-w-0"
+          />
+          <div className="flex min-w-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 shadow-md sm:pr-3">
             <span
               aria-hidden="true"
-              className="grid size-11 shrink-0 grid-rows-[1fr_2px_1.2fr] overflow-hidden rounded-xl border border-gray-200 bg-white text-center shadow-sm"
-            >
-              <span className="grid place-items-center bg-brand-navy px-1 text-[9px] leading-none font-semibold tracking-wide text-white uppercase">
-                {formatMonth(today)}
-              </span>
-              <span className="bg-linear-to-r from-brand-coral via-brand-tertiary to-brand-teal" />
-              <span className="grid place-items-center text-lg leading-none font-bold text-brand-navy">
-                {today.getDate()}
-              </span>
-            </span>
-            <span className="min-w-0 leading-tight">
-              <span className="block text-xs font-semibold text-brand-navy">
-                {formatWeekday(today)}
-              </span>
-              <span className="block text-[11px] whitespace-nowrap text-gray-600">
-                {formatLongDate(today)}
-              </span>
-            </span>
-          </time>
-          <span className="flex-1" />
-          <div className="flex min-w-0 items-center gap-2 rounded-full bg-white p-1 shadow-md sm:pr-3">
-            <span
-              aria-hidden="true"
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-tertiary text-sm font-semibold text-brand-navy"
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-coral-500 text-sm font-semibold text-brand-navy"
             >
               {initials(profile?.name)}
             </span>

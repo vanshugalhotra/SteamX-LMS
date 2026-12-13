@@ -60,12 +60,9 @@ describe('AdminLayout navigation', () => {
     const activeSchoolLink = screen.getByRole('link', { name: 'View schools' });
     expect(activeSchoolLink).toHaveAttribute('aria-current', 'page');
     expect(activeSchoolLink.querySelector('span[aria-hidden="true"]')).toHaveClass(
-      'z-10',
       'size-3',
-      'bg-linear-to-r',
-      'from-cyan-400',
-      'via-purple-500',
-      'to-coral-500',
+      'border-0',
+      'bg-spectrum-y',
     );
     expect(screen.getByRole('link', { name: 'Schools' })).not.toHaveAttribute('aria-current');
 
@@ -152,11 +149,10 @@ describe('AdminLayout navigation', () => {
       'false',
     );
     const activeSchool = screen.getByRole('link', { name: 'Schools' });
-    expect(activeSchool).toHaveClass('lg:bg-purple-50', 'lg:rounded-2xl');
+    expect(activeSchool).toHaveClass('lg:min-h-14');
     expect(activeSchool.querySelector('span[aria-hidden="true"]')).toHaveClass(
       'lg:size-12',
-      'lg:bg-transparent',
-      'lg:ring-0',
+      'lg:[&>svg]:size-6',
     );
     expect(screen.getByRole('link', { name: 'Add school' }).closest('ul')).toHaveClass('lg:hidden');
     expect(screen.getByRole('button', { name: 'Collapse Schools' })).toHaveClass('lg:hidden');

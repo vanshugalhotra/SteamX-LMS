@@ -4,7 +4,6 @@ import {
   CreditCard,
   FileImage,
   GraduationCap,
-  KeyRound,
   LayoutGrid,
   Lock,
   Plus,
@@ -125,7 +124,6 @@ export const ADMIN_NAV: NavGroup[] = [
         to: PATHS.admin.courses,
       },
       { label: 'Asset Library', icon: FileImage, tone: 'yellow', to: PATHS.admin.assets },
-      { label: 'Curriculum Access', icon: KeyRound, tone: 'purple' },
       { label: 'Deliveries', icon: UsersRound, tone: 'coral', to: PATHS.admin.deliveries },
       {
         label: 'Assignments',

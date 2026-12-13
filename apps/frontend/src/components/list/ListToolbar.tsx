@@ -15,6 +15,7 @@ interface SearchBoxProps {
   maxLength?: number;
   className?: string;
   iconPosition?: 'start' | 'end';
+  shortcut?: boolean;
 }
 
 export function SearchBox({
@@ -25,11 +26,13 @@ export function SearchBox({
   maxLength,
   className,
   iconPosition = 'end',
+  shortcut = true,
 }: SearchBoxProps) {
   return (
     <label
       className={cn(
-        'flex max-w-xs min-w-0 flex-1 items-center gap-2 rounded-full bg-gray-100 px-5 py-3 text-gray-600 focus-within:ring-4 focus-within:ring-ring/40',
+        'portal-search-control flex max-w-xs min-w-0 flex-1 items-center gap-2 rounded-full bg-gray-100 px-5 py-3 text-gray-600',
+        'focus-within:portal-search-control focus-within:bg-white focus-within:text-brand-navy focus-within:shadow-[0_8px_22px_-10px_rgba(27,24,64,.35)]',
         className,
       )}
     >
@@ -49,6 +52,11 @@ export function SearchBox({
         )}
       />
       {iconPosition === 'end' && <Search className="size-4 shrink-0" aria-hidden="true" />}
+      {shortcut && (
+        <kbd className="shrink-0 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-semibold text-gray-600 max-sm:hidden">
+          Ctrl K
+        </kbd>
+      )}
     </label>
   );
 }

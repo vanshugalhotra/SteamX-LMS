@@ -22,7 +22,7 @@ cp apps/frontend/.env.example apps/frontend/.env
 
 | Variable       | Example                 | Notes                                                                                                                              |
 | -------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_API_URL` | `http://localhost:3000` | Backend origin only, **without** `/api/v1` (the prefix is added in `lib/api-client.ts`). Restart the dev server after changing it. |
+| `VITE_API_URL` | `http://localhost:3333` | Backend origin only, **without** `/api/v1` (the prefix is added in `lib/api-client.ts`). Restart the dev server after changing it. |
 
 ## Run
 

@@ -5,70 +5,24 @@ import { Logo } from '@/components/Logo';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
 import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
 import { cn } from '@/lib/utils';
-import { ADMIN_NAV, type NavChild, type NavItem, type NavTone } from '../nav';
+import { ADMIN_NAV, type NavChild, type NavItem } from '../nav';
+import { PortalIcon, type IconName } from '@/components/PortalIcon';
+import { navActiveClass, navIdleClass, navItemClass } from '@/components/portalNavStyles';
 
-const itemClass =
-  'flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-medium outline-none transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-4 focus-visible:ring-ring/40';
-
-const iconToneClasses: Record<NavTone, string> = {
-  yellow: 'bg-yellow-100 text-yellow-900',
-  teal: 'bg-teal-100 text-brand-active-ink',
-  coral: 'bg-coral-100 text-coral-700',
-  magenta: 'bg-magenta-100 text-magenta-800',
-  gray: 'bg-gray-100 text-gray-700',
-  purple: 'bg-purple-100 text-purple-800',
-  pink: 'bg-pink-100 text-pink-800',
+const ADMIN_ICONS: Partial<Record<string, IconName>> = {
+  Dashboard: 'dashboard',
+  Schools: 'schools',
+  Teachers: 'teachers',
+  Students: 'students',
+  Admins: 'admins',
+  'Credential Resets': 'resets',
+  'Courses & Lessons': 'courses',
+  'Asset Library': 'assets',
+  'Curriculum Access': 'curriculum',
+  Deliveries: 'deliveries',
+  Assignments: 'assignments',
+  Subscriptions: 'subscriptions',
 };
-
-const compactIconShadows: Record<NavTone, string> = {
-  yellow: 'lg:drop-shadow-[1px_1px_0_#facc15]',
-  teal: 'lg:drop-shadow-[1px_1px_0_#2dd4bf]',
-  coral: 'lg:drop-shadow-[1px_1px_0_#fb7185]',
-  magenta: 'lg:drop-shadow-[1px_1px_0_#d946ef]',
-  gray: 'lg:drop-shadow-[1px_1px_0_#9ca3af]',
-  purple: 'lg:drop-shadow-[1px_1px_0_#a78bfa]',
-  pink: 'lg:drop-shadow-[1px_1px_0_#f472b6]',
-};
-
-function NavigationIcon({
-  icon: Icon,
-  tone,
-  size = 'regular',
-  compact = false,
-  className,
-  iconClassName,
-}: {
-  icon: NavItem['icon'];
-  tone: NavTone;
-  size?: 'regular' | 'compact';
-  compact?: boolean;
-  className?: string;
-  iconClassName?: string;
-}) {
-  const childIcon = size === 'compact';
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'grid shrink-0 place-items-center ring-1 ring-inset ring-black/5',
-        childIcon ? 'size-6 rounded-lg' : 'size-8 rounded-xl',
-        iconToneClasses[tone],
-        compact &&
-          !childIcon &&
-          'lg:size-12 lg:rounded-2xl lg:bg-transparent lg:text-brand-navy lg:ring-0',
-        className,
-      )}
-    >
-      <Icon
-        className={cn(
-          childIcon ? 'size-3.5' : 'size-4',
-          compact && !childIcon && ['lg:size-6 lg:text-brand-navy', compactIconShadows[tone]],
-          iconClassName,
-        )}
-      />
-    </span>
-  );
-}
 
 function matches(pathname: string, to?: string) {
   return to !== undefined && (pathname === to || pathname.startsWith(`${to}/`));
@@ -97,10 +51,13 @@ function SidebarItem({
   pathname: string;
   compact: boolean;
 }) {
-  const Icon = item.icon;
   const active = isItemActive(pathname, item);
   const [open, setOpen] = useState(false);
   const expanded = active || open;
+  const iconName = ADMIN_ICONS[item.label];
+  const icon = iconName && (
+    <PortalIcon name={iconName} className={compact ? 'lg:size-12 lg:[&>svg]:size-6' : undefined} />
+  );
 
   if (!item.to) {
     return (
@@ -108,12 +65,13 @@ function SidebarItem({
         aria-disabled="true"
         title={compact ? item.label : undefined}
         className={cn(
-          itemClass,
-          'cursor-default text-gray-900',
-          compact && 'lg:min-h-14 lg:justify-center lg:gap-0 lg:px-1 lg:py-1',
+          navItemClass,
+          'cursor-default opacity-50',
+          compact &&
+            'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0',
         )}
       >
-        <NavigationIcon icon={Icon} tone={item.tone} compact={compact} />
+        {icon}
         <span className={cn(compact && 'lg:sr-only')}>{item.label}</span>
       </span>
     );
@@ -129,25 +87,15 @@ function SidebarItem({
           to={item.to}
           title={compact ? item.label : undefined}
           className={cn(
-            itemClass,
+            navItemClass,
             'flex-1',
-            'group relative',
             compact &&
-              'lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-2xl lg:px-1 lg:py-1 lg:before:hidden',
-            active
-              ? 'bg-brand-chip font-semibold text-brand-navy shadow-sm before:absolute before:inset-y-2 before:-left-4 before:w-1 before:rounded-r-full before:bg-linear-to-b before:from-amber-400 before:via-pink-500 before:to-cyan-400'
-              : 'text-gray-600 hover:bg-teal-100 hover:text-teal-900',
-            compact && active && 'lg:bg-purple-50',
+              'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
+            active ? navActiveClass : navIdleClass,
           )}
           aria-current={active && !current ? 'page' : undefined}
         >
-          <NavigationIcon
-            icon={Icon}
-            tone={item.tone}
-            compact={compact}
-            className={cn(active && !compact && 'shadow-inner')}
-            iconClassName="transition-transform motion-safe:group-hover:-rotate-6 motion-safe:group-hover:scale-110"
-          />
+          {icon}
           <span className={cn(compact && 'lg:sr-only')}>{item.label}</span>
         </Link>
         {item.children && (
@@ -207,25 +155,16 @@ function SidebarItem({
                     className={cn(
                       'absolute -left-4 top-1/2 z-10 size-2 -translate-y-1/2 rounded-full border-2 border-gray-200 bg-white transition-colors group-hover:border-gray-500',
                       compact && 'lg:hidden',
-                      isCurrent &&
-                        'size-3 border-0 bg-linear-to-r from-cyan-400 via-purple-500 to-coral-500 shadow-[0_0_0_1px_white]',
+                      isCurrent && 'size-3 border-0 bg-spectrum-y shadow-[0_0_0_1px_white]',
                     )}
                   />
-                  {compact && (
-                    <NavigationIcon
-                      icon={child.icon}
-                      tone={child.tone}
-                      size="compact"
-                      className="hidden lg:grid"
-                    />
-                  )}
                   <span className={cn('min-w-0 flex-1', compact && 'lg:sr-only')}>
                     {child.label}
                   </span>
                   {child.action === 'create' && (
                     <span
                       aria-hidden="true"
-                      className="grid size-5 shrink-0 place-items-center rounded-md border border-dashed border-gray-300 text-xs leading-none text-gray-500 transition-colors group-hover:border-coral-500 group-hover:text-coral-700"
+                      className="grid size-5 shrink-0 place-items-center rounded-md border border-dashed border-gray-300 text-xs leading-none text-gray-500 transition-colors group-hover:border-solid group-hover:border-[#D94720] group-hover:text-[#D94720]"
                     >
                       +
                     </span>
@@ -318,7 +257,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
       >
         <div
           className={cn(
-            'flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto scrollbar-thin [scrollbar-color:#9ca3af_transparent] p-3 lg:p-4',
+            'flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto [scrollbar-color:var(--color-gray-400)_transparent] scrollbar-thin p-3 lg:p-4',
             compact && 'lg:px-0',
           )}
         >
@@ -329,13 +268,18 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
             )}
           >
             <Logo
+              key={`admin-logo-${compact ? 'compact' : 'expanded'}`}
               accent="teal"
               variant="compact"
-              markClassName="transition-transform duration-300 ease-out motion-safe:group-hover:rotate-12 motion-reduce:transition-none"
+              markClassName={cn(
+                'transition-transform duration-300 ease-out',
+                compact && 'portal-logo-collapse',
+                'motion-safe:group-hover:rotate-12 motion-safe:group-hover:scale-110 motion-reduce:transition-none',
+              )}
               className={cn(
                 'group min-w-0 overflow-hidden',
                 compact &&
-                  'lg:w-11 lg:justify-center lg:[&>img:first-child]:size-11 lg:[&>img+img]:hidden',
+                  'lg:w-16 lg:justify-center lg:[&>img:first-child]:size-16 lg:[&>img+img]:hidden',
                 'lg:[&>img+img]:w-44',
               )}
             />
@@ -372,7 +316,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
                 >
                   {group.label && (
                     <>
-                      <p className="px-3 pt-2.5 pb-1 text-xs font-bold text-brand-navy lg:hidden">
+                      <p className="px-3 pt-2.5 pb-1 text-[15px] font-bold text-brand-navy lg:hidden">
                         {group.label}
                       </p>
                       <button
@@ -384,7 +328,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
                           toggle(group.id);
                         }}
                         className={cn(
-                          'hidden w-full items-center justify-between rounded-lg px-3 pt-2.5 pb-1 text-xs font-bold text-brand-navy outline-none focus-visible:ring-4 focus-visible:ring-ring/40 lg:flex',
+                          'hidden w-full items-center justify-between rounded-lg px-3 pt-2.5 pb-1 text-[15px] font-bold text-brand-navy outline-none focus-visible:ring-4 focus-visible:ring-ring/40 lg:flex',
                           compact && 'lg:justify-center lg:px-1',
                         )}
                       >
@@ -440,7 +384,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
           onClick={() => {
             setCompact((value) => !value);
           }}
-          className="absolute top-9 right-0 z-40 hidden size-7 translate-x-1/2 place-items-center rounded-full border border-gray-200 bg-white text-brand-navy shadow-md outline-none transition-colors hover:border-brand-coral hover:text-brand-coral focus-visible:ring-4 focus-visible:ring-ring/40 lg:grid"
+          className="absolute top-9 -right-3.5 z-50 hidden size-7 place-items-center rounded-full border border-gray-200 bg-white text-brand-navy shadow-md outline-none transition-colors hover:border-brand-coral hover:text-brand-coral focus-visible:ring-4 focus-visible:ring-ring/40 lg:grid"
         >
           <ChevronLeft
             className={cn('size-3.5 transition-transform', compact && 'rotate-180')}
