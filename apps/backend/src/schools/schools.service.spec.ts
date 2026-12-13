@@ -120,6 +120,23 @@ describe('SchoolsService', () => {
       service.purge(actor(UserType.PLATFORM_STAFF), 'school-1', 'GVS'),
     ).rejects.toMatchObject({ response: API_ERROR.SCHOOL_HAS_ACTIVE_SUBSCRIPTION });
   });
+
+  it('maps missing purge execute permission to a distinct forbidden error', async () => {
+    const { service, repository } = createService();
+    repository.purge.mockRejectedValue(
+      Object.assign(new Error('permission denied for function purge_school'), {
+        name: 'PrismaClientKnownRequestError',
+        code: 'P2010',
+        meta: { driverAdapterError: { cause: { originalCode: '42501' } } },
+      }),
+    );
+
+    await expect(
+      service.purge(actor(UserType.PLATFORM_STAFF), 'school-1', 'GVS'),
+    ).rejects.toMatchObject({
+      response: API_ERROR.SCHOOL_PURGE_PERMISSION_REQUIRED,
+    });
+  });
 });
 
 const schoolInput = {

@@ -71,6 +71,19 @@ already exists), then runs `cdk deploy`. CI-deployed task definitions are outsid
 the next `staging:deploy app` replaces the CI task definition with the image tag from that local
 checkout. Migrations run automatically at container startup.
 
+### Release checklist: school purge
+
+For a release that adds or updates `purge_school(uuid)`, verify the production app database role
+has execute permission before serving traffic:
+
+```sql
+GRANT EXECUTE ON FUNCTION public.purge_school(uuid) TO <prod_app_role>;
+```
+
+The application fails startup if the connected role cannot execute `purge_school`. If a purge
+request returns `SCHOOL_PURGE_PERMISSION_REQUIRED`, stop traffic and apply the grant with the
+database administrator role, then restart or redeploy.
+
 ## Deploy frontend
 
 1. Check for the account-wide GitHub OIDC provider:

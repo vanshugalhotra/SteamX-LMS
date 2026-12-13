@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SchoolStatus, UserType } from '../generated/prisma/client.js';
@@ -28,13 +29,24 @@ import { SchoolsRepository } from './schools.repository.js';
 
 /** Enforces school access rules, applies school lifecycle behavior, and maps results to API responses. */
 @Injectable()
-export class SchoolsService {
+export class SchoolsService implements OnModuleInit {
   /** Injects school persistence and the structured logger. */
   constructor(
     private readonly schools: SchoolsRepository,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(SchoolsService.name);
+  }
+
+  /** Fails startup clearly when the connected database role cannot execute the purge function. */
+  async onModuleInit(): Promise<void> {
+    if (!(await this.schools.canExecutePurge())) {
+      throw new Error(
+        'Database role cannot execute public.purge_school(uuid). ' +
+          'Run GRANT EXECUTE ON FUNCTION public.purge_school(uuid) TO <prod_app_role>; ' +
+          'See docs/operations/runbooks/school-purge.md.',
+      );
+    }
   }
 
   /** Loads a school's code for collaborating modules; returns null when the ID does not exist. */
@@ -183,6 +195,9 @@ export class SchoolsService {
     } catch (error) {
       const postgresCode = getPostgresCode(error);
       const reason = getPrismaReason(error);
+      if (postgresCode === '42501') {
+        throw new ForbiddenException(API_ERROR.SCHOOL_PURGE_PERMISSION_REQUIRED);
+      }
       if (postgresCode === 'P0002' || reason.includes('SCHOOL_NOT_FOUND')) {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }

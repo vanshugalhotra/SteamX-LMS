@@ -22,6 +22,18 @@ export class SchoolsRepository {
   /** Injects Prisma for school queries and writes. */
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Checks whether the connected database role can execute purge_school. */
+  async canExecutePurge(): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<Array<{ allowed: boolean }>>(Prisma.sql`
+      SELECT has_function_privilege(
+        current_user,
+        'public.purge_school(uuid)',
+        'EXECUTE'
+      ) AS allowed
+    `);
+    return rows[0]?.allowed === true;
+  }
+
   /** Inserts the validated school fields; duplicate codes propagate for SchoolsService translation. */
   create(data: CreateSchoolDto) {
     return this.prisma.school.create({ data });
