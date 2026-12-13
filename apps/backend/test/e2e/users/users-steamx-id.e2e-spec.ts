@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
+import { UserType } from '../../../src/generated/prisma/client.js';
 import { loginAsCookie as loginAs } from '../../support/login.js';
 import { expectError } from '../../support/expect-error.js';
 import { createTeacherBody, startUsersE2e, type UsersE2eContext } from '../../support/users-e2e.js';
-import { TENANCY_TEST_PASSWORD } from '../../support/factories/fixtures.js';
+import { createTestUser, TENANCY_TEST_PASSWORD } from '../../support/factories/fixtures.js';
 
 describe('User SteamX ID rename endpoint (e2e)', () => {
   let ctx: UsersE2eContext;
@@ -136,21 +137,25 @@ describe('User SteamX ID rename endpoint (e2e)', () => {
     );
   });
 
-  it('rejects platform-staff targets and malformed or missing target IDs', async () => {
+  it('renames platform-staff targets and rejects malformed or missing target IDs', async () => {
     const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const prefix = ctx.fixture.schoolA.school.code;
-    expectError(
-      await ctx.renameSteamxId(adminCookie, ctx.fixture.admin.id, `${prefix}-ADMIN001`),
-      400,
-      'STEAMX_ID_NOT_RENAMABLE',
+    const platformStaff = await ctx.prisma.$transaction((tx) =>
+      createTestUser(tx, {
+        userType: UserType.PLATFORM_STAFF,
+        name: 'Rename Platform User',
+        passwordHash: 'test-only-password-hash',
+      }),
     );
+    ctx.trackUser(platformStaff);
+    const renamed = 'ADMIN_RENAMED_2026';
+    await ctx.renameSteamxId(adminCookie, platformStaff.id, renamed).expect(200);
     expectError(
-      await ctx.renameSteamxId(adminCookie, 'invalid-id', `${prefix}-MISSING001`),
+      await ctx.renameSteamxId(adminCookie, 'invalid-id', 'MISSING001'),
       400,
       'BAD_REQUEST',
     );
     expectError(
-      await ctx.renameSteamxId(adminCookie, randomUUID(), `${prefix}-MISSING001`),
+      await ctx.renameSteamxId(adminCookie, randomUUID(), 'MISSING001'),
       404,
       'NOT_FOUND',
     );

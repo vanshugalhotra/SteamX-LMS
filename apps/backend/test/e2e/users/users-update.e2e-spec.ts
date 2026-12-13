@@ -314,7 +314,7 @@ describe('User update endpoint (e2e)', () => {
     );
   });
 
-  it('rejects platform-staff targets and malformed or missing IDs', async () => {
+  it('updates platform-staff targets and rejects malformed or missing IDs', async () => {
     const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
     const platformStaff = await ctx.prisma.$transaction((tx) =>
       createTestUser(tx, {
@@ -326,10 +326,13 @@ describe('User update endpoint (e2e)', () => {
     ctx.trackUser(platformStaff);
 
     expectError(
-      await ctx.updateUser(adminCookie, platformStaff.id, { name: 'No update' }),
+      await ctx.updateUser(adminCookie, platformStaff.id, { primaryAssignment: 'Dean' }),
       400,
-      'USER_NOT_MANAGEABLE',
+      'FIELD_NOT_APPLICABLE',
     );
+    await ctx
+      .updateUser(adminCookie, platformStaff.id, { name: 'Updated Platform User' })
+      .expect(200);
     expectError(
       await ctx.updateUser(adminCookie, 'not-a-uuid', { name: 'Invalid ID' }),
       400,

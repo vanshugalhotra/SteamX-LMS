@@ -27,6 +27,7 @@ export type UsersE2eContext = {
   createdUserIds: string[];
   createdClassSectionIds: string[];
   close: () => Promise<void>;
+  createAdmin: (cookie: string, body: object) => request.Test;
   createTeacher: (cookie: string, body: object) => request.Test;
   createStudent: (cookie: string, body: object) => request.Test;
   listUsers: (cookie: string, query?: Record<string, string | number>) => request.Test;
@@ -85,6 +86,12 @@ export async function startUsersE2e(): Promise<UsersE2eContext> {
       createdUserIds.push(user.id);
       return user;
     },
+    createAdmin: (cookie, body) =>
+      request(app.getHttpServer())
+        .post('/api/v1/users/admins')
+        .set('Origin', origin)
+        .set('Cookie', cookie)
+        .send(body),
     createTeacher: (cookie, body) =>
       request(app.getHttpServer())
         .post('/api/v1/users/teachers')
