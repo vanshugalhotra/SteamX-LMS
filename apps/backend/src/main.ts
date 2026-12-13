@@ -16,7 +16,9 @@ export function registerProcessErrorHandlers(
       logger.logger.flush(() => process.exit(1));
       return;
     }
-    console.error('Fatal process error', error.name, scrubErrorText(error.message));
+    process.stderr.write(
+      `Fatal process error ${error.name}: ${scrubErrorText(error.message)}\n`,
+    );
     process.exit(1);
   };
 
@@ -73,6 +75,8 @@ bootstrap().catch((error: unknown) => {
     logger.logger.flush(() => process.exit(1));
     return;
   }
-  console.error('Fatal process error', normalized.name, scrubErrorText(normalized.message));
+  process.stderr.write(
+    `Fatal process error ${normalized.name}: ${scrubErrorText(normalized.message)}\n`,
+  );
   process.exit(1);
 });
