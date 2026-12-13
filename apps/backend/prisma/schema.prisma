@@ -246,7 +246,7 @@ model User {
   // [CHECK] length(btrim(name)) > 0
   // [TRG]   user_type and school_id immutable after insert. steamx_id changes only through the controlled admin rename API.
   // [TRG]   DEFERRED constraint trigger: STUDENT must have student_profiles row; role.key='teacher' must have teacher_profiles row.
-  // [RULE]  Accounts are never deleted (steamx_id never reused). Purge of a student = purge_student(), G1.
+  // [RULE]  Accounts with no history can be deleted; steamx_id is then reusable. Accounts with history stay on deletion instead of purge workflows.
   // [RULE]  password_hash is selected only by the auth module (never by generic user queries).
   // [RULE]  Tokens issued before password_changed_at are invalid (revocation without session table).
 

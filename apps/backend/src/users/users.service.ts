@@ -1,6 +1,7 @@
 /** Applies user-management rules across tenancy, schools, class sections, and persistence. */
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -33,6 +34,8 @@ import { UsersRepository } from './users.repository.js';
 import type { UserDetailRecord } from './users.types.js';
 import { SteamxIdService } from './steamx-id/steamx-id.service.js';
 import { isValidSteamxId } from './steamx-id/steamx-id.js';
+import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
+import { isForeignKeyViolation, throwNotFoundOnMissing } from '../common/errors/prisma-error.js';
 
 /** Orchestrates user lifecycle rules across auth, tenancy, school, and profile modules. */
 @Injectable()
@@ -393,6 +396,50 @@ export class UsersService {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
     this.logger.info({ actorId: actor.userId, targetId: user.id }, 'Password reset');
+  }
+
+  // ─────────────────────────────────────────
+  // DELETE /users/:id — Delete a user with no history
+  // ─────────────────────────────────────────
+  /**
+   * Deletes a teacher or student account with no history after admin-only access checks.
+   * Profile deletion is followed by user deletion in one transaction.
+   * @param actor Authenticated platform-staff actor.
+   * @param id Teacher or student UUID.
+   * @throws ConflictException for platform staff or FK history.
+   * @throws NotFoundException when the user is missing or outside scope.
+   */
+  async delete(actor: AuthContext, id: string): Promise<void> {
+    assertPlatformStaff(actor);
+    const scope = resolveSchoolScope(actor);
+    const { user } = await this.findVisibleTarget(actor, id);
+    if (user.userType === UserType.PLATFORM_STAFF) {
+      throw new BadRequestException(API_ERROR.USER_NOT_MANAGEABLE);
+    }
+
+    try {
+      const deleted = await this.users.delete(id, scope);
+      if (!deleted) {
+        throw new NotFoundException(API_ERROR.NOT_FOUND);
+      }
+      this.logger.info(
+        {
+          actorId: actor.userId,
+          deletedUserId: user.id,
+          timestamp: new Date().toISOString(),
+        },
+        'User deleted',
+      );
+    } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        throw new ConflictException({
+          ...API_ERROR.USER_HAS_HISTORY,
+          details: { blockers: ['history'] },
+        });
+      }
+      throwNotFoundOnMissing(error);
+      throw error;
+    }
   }
 
   /**

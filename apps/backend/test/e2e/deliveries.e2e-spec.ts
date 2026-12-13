@@ -8,8 +8,11 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import type { Env } from '../../src/config/env.schema.js';
 import {
+  AssignmentStatus,
   ContentStatus,
   DeliveryStatus,
+  EnrollmentStatus,
+  LessonAudience,
   PrismaClient,
   SchoolStatus,
 } from '../../src/generated/prisma/client.js';
@@ -66,9 +69,14 @@ describe('Deliveries endpoints (e2e)', () => {
     if (fixture) {
       const schoolIds = [fixture.schoolA.school.id, fixture.schoolB.school.id];
       await prisma.$transaction(async (tx) => {
+        await tx.deliveryEnrollment.deleteMany({ where: { schoolId: { in: schoolIds } } });
+        await tx.assignment.deleteMany({ where: { schoolId: { in: schoolIds } } });
+        await tx.deliveryLessonRelease.deleteMany({ where: { schoolId: { in: schoolIds } } });
         await tx.deliveryTeacher.deleteMany({ where: { schoolId: { in: schoolIds } } });
         await tx.delivery.deleteMany({ where: { schoolId: { in: schoolIds } } });
         await tx.subscription.deleteMany({ where: { schoolId: { in: schoolIds } } });
+        await tx.lesson.deleteMany({ where: { courseId: { in: createdCourseIds } } });
+        await tx.module.deleteMany({ where: { courseId: { in: createdCourseIds } } });
         await tx.course.deleteMany({ where: { id: { in: createdCourseIds } } });
       });
       await cleanupFixtures(
@@ -173,14 +181,22 @@ describe('Deliveries endpoints (e2e)', () => {
       .send({ label });
   }
 
+  function deleteDelivery(cookie: string, id: string) {
+    return request(app.getHttpServer())
+      .delete(`/api/v1/deliveries/${id}`)
+      .set('Origin', origin)
+      .set('Cookie', cookie);
+  }
+
   async function createDirectDelivery(
     schoolId: string,
     courseId: string,
     label: string,
     academicYear: string,
+    status: DeliveryStatus = DeliveryStatus.ACTIVE,
   ): Promise<{ id: string }> {
     return prisma.delivery.create({
-      data: { schoolId, courseId, label, academicYear },
+      data: { schoolId, courseId, label, academicYear, status },
       select: { id: true },
     });
   }
@@ -693,6 +709,137 @@ describe('Deliveries endpoints (e2e)', () => {
       .set('Origin', origin)
       .send({ status: DeliveryStatus.INACTIVE });
     expectError(anonymousPatch, 401, 'AUTHENTICATION_FAILED');
+  });
+
+  it('deletes empty deliveries and reports enrollment or assignment blockers', async () => {
+    const courseId = await createCourse();
+    const subscriptionId = await createSubscription(fixture.schoolA.school.id, courseId, {
+      maxDeliveries: 1,
+    });
+    const empty = await createDelivery(adminCookie, {
+      courseId,
+      academicYear: '2040-41',
+      label: 'Empty',
+    }).expect(201);
+    await prisma.deliveryTeacher.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: empty.body.id,
+        teacherId: fixture.schoolA.teacher.id,
+      },
+    });
+    const module = await prisma.module.create({
+      data: {
+        courseId,
+        title: 'Delete module',
+        position: 1,
+        status: ContentStatus.ACTIVE,
+      },
+    });
+    const lesson = await prisma.lesson.create({
+      data: {
+        moduleId: module.id,
+        courseId,
+        title: 'Delete lesson release',
+        position: 1,
+        status: ContentStatus.ACTIVE,
+        audience: LessonAudience.STUDENT,
+      },
+    });
+    await prisma.deliveryLessonRelease.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: empty.body.id,
+        lessonId: lesson.id,
+        courseId,
+        releasedById: fixture.admin.id,
+      },
+    });
+    await deleteDelivery(adminCookie, empty.body.id).expect(204);
+    expect(await prisma.delivery.findUnique({ where: { id: empty.body.id } })).toBeNull();
+    expect(await prisma.deliveryTeacher.count({ where: { deliveryId: empty.body.id } })).toBe(0);
+    expect(await prisma.deliveryLessonRelease.count({ where: { deliveryId: empty.body.id } })).toBe(
+      0,
+    );
+
+    const replacement = await createDelivery(adminCookie, {
+      courseId,
+      academicYear: '2041-42',
+      label: 'Replacement',
+    }).expect(201);
+    await deleteDelivery(adminCookie, replacement.body.id).expect(204);
+    await prisma.subscription.update({
+      where: { id: subscriptionId },
+      data: { maxDeliveries: 5 },
+    });
+
+    const active = await createDirectDelivery(
+      fixture.schoolA.school.id,
+      courseId,
+      'Active enrollment',
+      '2042-43',
+    );
+    await prisma.deliveryEnrollment.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: active.id,
+        studentId: fixture.schoolA.student.id,
+      },
+    });
+    const activeConflict = await deleteDelivery(adminCookie, active.id).expect(409);
+    expect(activeConflict.body.code).toBe('RESOURCE_IN_USE');
+    expect(activeConflict.body.details).toEqual({ enrollments: 1, assignments: 0 });
+    expect(activeConflict.body.message).not.toContain('assignment(s)');
+
+    const removed = await createDirectDelivery(
+      fixture.schoolA.school.id,
+      courseId,
+      'Removed enrollment',
+      '2043-44',
+    );
+    const removedEnrollment = await prisma.deliveryEnrollment.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: removed.id,
+        studentId: fixture.schoolA.student.id,
+      },
+    });
+    await prisma.deliveryEnrollment.update({
+      where: { id: removedEnrollment.id },
+      data: {
+        status: EnrollmentStatus.REMOVED,
+        endedAt: new Date(),
+        endedById: fixture.admin.id,
+      },
+    });
+    const removedConflict = await deleteDelivery(adminCookie, removed.id).expect(409);
+    expect(removedConflict.body.details).toEqual({ enrollments: 1, assignments: 0 });
+
+    const draft = await createDirectDelivery(
+      fixture.schoolA.school.id,
+      courseId,
+      'Draft assignment',
+      '2044-45',
+      DeliveryStatus.INACTIVE,
+    );
+    await prisma.assignment.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: draft.id,
+        courseId,
+        title: 'Draft blocker',
+        status: AssignmentStatus.DRAFT,
+        createdById: fixture.admin.id,
+      },
+    });
+    const draftConflict = await deleteDelivery(adminCookie, draft.id).expect(409);
+    expect(draftConflict.body.details).toEqual({ enrollments: 0, assignments: 1 });
+    expect(draftConflict.body.message).not.toContain('enrollment(s)');
+
+    expectError(await deleteDelivery(adminCookie, randomUUID()), 404, 'NOT_FOUND');
+    expectError(await deleteDelivery(adminCookie, active.id), 409, 'RESOURCE_IN_USE');
+    expectError(await deleteDelivery(teacherACookie, active.id), 403, 'PERMISSION_REQUIRED');
+    expectError(await deleteDelivery(studentCookie, active.id), 403, 'PERMISSION_REQUIRED');
   });
 
   it('serializes competing creates for the last available delivery slot', async () => {

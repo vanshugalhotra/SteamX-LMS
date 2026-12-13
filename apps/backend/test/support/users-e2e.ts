@@ -35,6 +35,7 @@ export type UsersE2eContext = {
   updateUserStatus: (cookie: string, id: string, status: UserStatus) => request.Test;
   renameSteamxId: (cookie: string, id: string, steamxId: string) => request.Test;
   resetUserPassword: (cookie: string, id: string, newPassword: string) => request.Test;
+  deleteUser: (cookie: string, id: string) => request.Test;
   trackUser: <T extends { id: string }>(user: T) => T;
 };
 
@@ -109,6 +110,11 @@ export async function startUsersE2e(): Promise<UsersE2eContext> {
         .set('Origin', origin)
         .set('Cookie', cookie)
         .send({ newPassword }),
+    deleteUser: (cookie: string, id: string) =>
+      request(app.getHttpServer())
+        .delete(`/api/v1/users/${id}`)
+        .set('Origin', origin)
+        .set('Cookie', cookie),
     async close() {
       await cleanupFixtures(
         prisma,

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -46,6 +47,24 @@ import { UpdateUserStatusDto } from './dto/update-user-status.dto.js';
 @Controller({ path: 'users' })
 export class UsersController {
   constructor(private readonly users: UsersService) {}
+
+  // ─────────────────────────────────────────
+  // DELETE /users/:id — Delete a user with no history
+  // ─────────────────────────────────────────
+  /** Deletes a teacher or student only when profile and history foreign keys allow it. */
+  @RequirePermission(PERMISSION.USER_DEACTIVATE)
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a teacher or student with no history' })
+  @ApiNoContentResponse({ description: 'User and profile deleted.' })
+  @ApiBadRequestResponse({ description: 'The user ID is not a UUID.' })
+  @ApiConflictResponse({
+    description: 'Platform staff or a user with history cannot be deleted.',
+  })
+  @ApiNotFoundResponse({ description: 'User not found or not visible.' })
+  delete(@CurrentAuth() actor: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.users.delete(actor, id);
+  }
 
   // ─────────────────────────────────────────
   // POST /users/teachers — Create a teacher

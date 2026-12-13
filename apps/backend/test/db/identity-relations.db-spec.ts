@@ -207,6 +207,37 @@ describe('identity foreign keys and indexes', () => {
     );
   });
 
+  it('allows only RESTRICT or NO ACTION for every FK that references users', async () => {
+    const foreignKeys = await client.query<{
+      constraint_name: string;
+      child_table: string;
+      on_delete: string;
+    }>(
+      `SELECT con.conname AS constraint_name,
+              child.relname AS child_table,
+              con.confdeltype::text AS on_delete
+       FROM pg_constraint con
+       JOIN pg_class child ON child.oid = con.conrelid
+       JOIN pg_class parent ON parent.oid = con.confrelid
+       WHERE con.contype = 'f'
+         AND parent.relname = 'users'
+         AND child.relname NOT IN ('student_profiles', 'teacher_profiles')`,
+    );
+
+    expect(
+      foreignKeys.rows,
+      `User history FKs must use RESTRICT or NO ACTION:\n${foreignKeys.rows
+        .map(
+          (foreignKey) =>
+            `${foreignKey.child_table}.${foreignKey.constraint_name}=${foreignKey.on_delete}`,
+        )
+        .join('\n')}`,
+    ).not.toEqual([]);
+    expect(foreignKeys.rows.every(({ on_delete }) => on_delete === 'r' || on_delete === 'a')).toBe(
+      true,
+    );
+  });
+
   it('keeps every installed foreign key RESTRICT and every unique index valid', async () => {
     const foreignKeys = await client.query<{
       constraint_name: string;

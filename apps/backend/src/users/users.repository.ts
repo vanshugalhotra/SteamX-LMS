@@ -2,7 +2,7 @@
  * Runs Prisma queries for users and creates each account with its profile atomically.
  */
 import { Injectable } from '@nestjs/common';
-import { Prisma, type UserStatus, type UserType } from '../generated/prisma/client.js';
+import { Prisma, UserType, type UserStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import { USER_DETAIL_SELECT, USER_LIST_SELECT } from './users.types.js';
@@ -250,5 +250,40 @@ export class UsersRepository {
       },
     });
     return result.count > 0;
+  }
+
+  /**
+   * Deletes a matching school user's profile, then account, in one transaction.
+   * FK RESTRICT on history tables is the backstop; no in-app history scan is performed.
+   */
+  delete(id: string, scope: string | undefined): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const locked =
+        scope === undefined
+          ? await tx.$queryRaw<Array<{ id: string; userType: UserType }>>(Prisma.sql`
+              SELECT "id", "user_type" AS "userType"
+              FROM "users"
+              WHERE "id" = ${id}::uuid
+              FOR UPDATE
+            `)
+          : await tx.$queryRaw<Array<{ id: string; userType: UserType }>>(Prisma.sql`
+              SELECT "id", "user_type" AS "userType"
+              FROM "users"
+              WHERE "id" = ${id}::uuid AND "school_id" = ${scope}::uuid
+              FOR UPDATE
+            `);
+      if (locked.length === 0) {
+        return false;
+      }
+
+      const userType = locked[0]?.userType;
+      if (userType === UserType.STUDENT) {
+        await tx.studentProfile.deleteMany({ where: { userId: id } });
+      } else if (userType === UserType.SCHOOL_STAFF) {
+        await tx.teacherProfile.deleteMany({ where: { userId: id } });
+      }
+      await tx.user.delete({ where: { id }, select: { id: true } });
+      return true;
+    });
   }
 }
