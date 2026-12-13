@@ -4,11 +4,20 @@ import { PinoLogger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { configureApp } from './configure-app.js';
 import type { Env } from './config/env.schema.js';
+import { scrubErrorText } from './logging/serialize-error.js';
 
-export function registerProcessErrorHandlers(logger: PinoLogger<string>): void {
+export function registerProcessErrorHandlers(
+  getLogger: () => PinoLogger<string> | undefined,
+): void {
   const exitAfterFlush = (error: Error): void => {
-    logger.fatal({ err: error }, 'Fatal process error');
-    logger.logger.flush(() => process.exit(1));
+    const logger = getLogger();
+    if (logger) {
+      logger.fatal({ err: error }, 'Fatal process error');
+      logger.logger.flush(() => process.exit(1));
+      return;
+    }
+    console.error('Fatal process error', error.name, scrubErrorText(error.message));
+    process.exit(1);
   };
 
   process.on('uncaughtException', (error) => exitAfterFlush(error));
@@ -43,11 +52,27 @@ async function bootstrap(): Promise<void> {
 
   const config = app.get<ConfigService<Env, true>>(ConfigService);
   const logger = await app.resolve(PinoLogger);
+  activeLogger = logger;
   const port = config.get('PORT', { infer: true });
-
-  registerProcessErrorHandlers(logger);
 
   await app.listen(port);
   logStartup(logger, config, port);
 }
-await bootstrap();
+
+let activeLogger: PinoLogger<string> | undefined;
+registerProcessErrorHandlers(() => activeLogger);
+
+bootstrap().catch((error: unknown) => {
+  const normalized =
+    error instanceof Error
+      ? error
+      : new Error(typeof error === 'string' ? error : 'Bootstrap failed');
+  const logger = activeLogger;
+  if (logger) {
+    logger.fatal({ err: normalized }, 'Fatal process error');
+    logger.logger.flush(() => process.exit(1));
+    return;
+  }
+  console.error('Fatal process error', normalized.name, scrubErrorText(normalized.message));
+  process.exit(1);
+});

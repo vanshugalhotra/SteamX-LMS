@@ -4,7 +4,6 @@ import { PinoLogger } from 'nestjs-pino';
 import type { Env } from '../config/env.schema.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from './storage.service.js';
-import { safeError } from '../common/errors/safe-error.js';
 
 const UPLOAD_URL_LATE_PUT_GRACE_SECONDS = 300;
 // Cap queue pages per run so a large backlog cannot keep one cleanup run busy indefinitely.
@@ -114,7 +113,7 @@ export class StorageCleanupQueueService {
         // Leave the row pending so the next scheduled drain can retry it.
         const prefix = entry.objectKey.split('/').slice(0, 2).join('/');
         this.logger.error(
-          { entryId: entry.id, prefix, err: safeError(error) },
+          { entryId: entry.id, prefix, err: error },
           'Storage cleanup entry failed and will be retried',
         );
       }

@@ -110,14 +110,6 @@ class RequestContextMiddleware {
   use(req: Request, res: Response, next: NextFunction): void {
     res.locals.requestStartAt = Date.now();
     this.logger.assign({ requestId: req.id });
-    const auth = req.authContext;
-    if (auth) {
-      this.logger.assign({
-        userId: auth.userId,
-        role: auth.roleKey,
-        schoolId: auth.schoolId,
-      });
-    }
     next();
   }
 }

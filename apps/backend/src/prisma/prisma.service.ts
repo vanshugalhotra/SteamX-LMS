@@ -11,6 +11,7 @@ const IDLE_TIMEOUT_MS = 30_000;
 const MAX_LIFETIME_SECONDS = 1_800;
 const IDLE_IN_TRANSACTION_TIMEOUT_MS = 30_000;
 const SLOW_QUERY_MS = 1_000;
+const MAX_LOGGED_SQL_LENGTH = 500;
 
 type PrismaEventClient = {
   $on(
@@ -18,6 +19,22 @@ type PrismaEventClient = {
     callback: (event: { target?: string; query?: string; duration?: number }) => void,
   ): void;
 };
+
+export function buildSlowQueryLog(
+  query: string,
+  duration: number,
+  target?: string,
+): { durationMs: number; operation?: string; target?: string; sql: string } | undefined {
+  if (duration <= SLOW_QUERY_MS) return undefined;
+  const operation = query.match(/^\s*(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i)?.[1]?.toUpperCase();
+  const sql = query.replace(/\s+/g, ' ').trim().slice(0, MAX_LOGGED_SQL_LENGTH);
+  return {
+    durationMs: duration,
+    ...(operation ? { operation } : {}),
+    ...(target ? { target } : {}),
+    sql,
+  };
+}
 
 /** Owns the PostgreSQL pool and Prisma client for the lifetime of the Nest application. */
 @Injectable()
@@ -28,6 +45,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     config: ConfigService<Env, true>,
     private readonly logger: PinoLogger,
   ) {
+    const logLevel = config.get('LOG_LEVEL', { infer: true });
     const pool = new Pool({
       connectionString: config.get('DATABASE_URL', { infer: true }),
       max: config.get('DB_POOL_MAX', { infer: true }),
@@ -45,7 +63,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       log: [
         { emit: 'event', level: 'warn' },
         { emit: 'event', level: 'error' },
-        { emit: 'event', level: 'query' },
+        ...(['debug', 'trace'].includes(logLevel)
+          ? [{ emit: 'event' as const, level: 'query' as const }]
+          : []),
       ],
     });
     this.pool = pool;
@@ -62,19 +82,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     eventClient.$on('query', (event) => {
       if (typeof event.duration !== 'number' || event.duration <= SLOW_QUERY_MS) return;
       if (typeof event.query !== 'string') return;
-      const operation = event.query
-        .match(/^\s*(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i)?.[1]
-        ?.toUpperCase();
-      const sql = event.query.replace(/\s+/g, ' ').trim();
-      this.logger.warn(
-        {
-          durationMs: event.duration,
-          ...(operation ? { operation } : {}),
-          target: event.target,
-          sql,
-        },
-        'Slow Prisma query',
-      );
+      const fields = buildSlowQueryLog(event.query, event.duration, event.target);
+      if (!fields) return;
+      this.logger.warn(fields, 'Slow Prisma query');
     });
 
     // Without this listener, a dropped idle connection crashes the process.
