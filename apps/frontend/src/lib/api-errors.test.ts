@@ -64,6 +64,15 @@ describe('getErrorMessage', () => {
     );
   });
 
+  it('maps assignment lifecycle errors to specific messages', () => {
+    expect(getErrorMessage(apiError(409, API_ERROR_CODE.ASSIGNMENT_BLUEPRINT_INVALID))).toBe(
+      'Assignment blueprint cannot be activated. Complete the title and blueprint items first.',
+    );
+    expect(
+      getErrorMessage(apiError(409, API_ERROR_CODE.ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION)),
+    ).toBe('This assignment template status change is not allowed.');
+  });
+
   it('prefers a feature-specific override for the code', () => {
     const error = apiError(401, 'UNAUTHORIZED');
     expect(getErrorMessage(error, { UNAUTHORIZED: 'Wrong SteamX ID or password.' })).toBe(

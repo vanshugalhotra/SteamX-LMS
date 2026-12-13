@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   useCourseOutline: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
+  updateStatus: vi.fn(),
   defaults: vi.fn(),
 }));
 
@@ -21,6 +22,10 @@ vi.mock('@/features/admin/courses/queries', () => ({
 vi.mock('../queries', () => ({
   useCreateAssignmentTemplate: () => ({ isPending: false, mutateAsync: mocks.create }),
   useUpdateAssignmentTemplate: () => ({ isPending: false, mutateAsync: mocks.update }),
+  useUpdateAssignmentTemplateStatus: () => ({
+    isPending: false,
+    mutateAsync: mocks.updateStatus,
+  }),
   useAssignmentDefaults: () => ({
     data: {
       rubric: {
@@ -98,6 +103,7 @@ describe('AssignmentTemplateForm', () => {
     mocks.useCourseOutline.mockReturnValue(outline);
     mocks.create.mockResolvedValue({ id: 'template-1' });
     mocks.update.mockResolvedValue({ id: 'template-1' });
+    mocks.updateStatus.mockResolvedValue({ id: 'template-1', status: 'ACTIVE' });
   });
 
   it('renders required validation and prevents an empty create', async () => {
@@ -323,6 +329,100 @@ describe('AssignmentTemplateForm', () => {
     renderForm();
     await user.click(screen.getByRole('button', { name: 'Single choice' }));
     expect(screen.getByRole('switch', { name: 'Include rubric' })).toBeDisabled();
+  });
+
+  it('activates a publishable draft after saving its current blueprint', async () => {
+    const user = userEvent.setup();
+    renderForm({
+      id: 'template-1',
+      courseId: 'course-1',
+      moduleId: null,
+      lessonId: null,
+      title: 'Draft template',
+      description: null,
+      status: 'DRAFT',
+      itemCount: 1,
+      itemTypes: ['TEXT'],
+      hasRubric: false,
+      allowResubmission: false,
+      createdAt: '',
+      updatedAt: '',
+      createdById: null,
+      blueprint: {
+        items: [{ type: 'TEXT', prompt: 'Explain', config: { maxLength: 500 } }],
+        rubric: null,
+        allowResubmission: false,
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Activate template' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Activate' }));
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+    expect(mocks.updateStatus).toHaveBeenCalledWith({
+      id: 'template-1',
+      status: 'ACTIVE',
+    });
+  });
+
+  it('archives an active template through the lifecycle confirmation', async () => {
+    const user = userEvent.setup();
+    renderForm({
+      id: 'template-1',
+      courseId: 'course-1',
+      moduleId: null,
+      lessonId: null,
+      title: 'Active template',
+      description: null,
+      status: 'ACTIVE',
+      itemCount: 1,
+      itemTypes: ['TEXT'],
+      hasRubric: false,
+      allowResubmission: false,
+      createdAt: '',
+      updatedAt: '',
+      createdById: null,
+      blueprint: {
+        items: [{ type: 'TEXT', prompt: 'Explain', config: { maxLength: 500 } }],
+        rubric: null,
+        allowResubmission: false,
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Archive' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Archive' }));
+    expect(mocks.updateStatus).toHaveBeenCalledWith({
+      id: 'template-1',
+      status: 'ARCHIVED',
+    });
+  });
+
+  it('reactivates an archived template through confirmation', async () => {
+    const user = userEvent.setup();
+    renderForm({
+      id: 'template-1',
+      courseId: 'course-1',
+      moduleId: null,
+      lessonId: null,
+      title: 'Archived template',
+      description: null,
+      status: 'ARCHIVED',
+      itemCount: 1,
+      itemTypes: ['TEXT'],
+      hasRubric: false,
+      allowResubmission: false,
+      createdAt: '',
+      updatedAt: '',
+      createdById: null,
+      blueprint: {
+        items: [{ type: 'TEXT', prompt: 'Explain', config: { maxLength: 500 } }],
+        rubric: null,
+        allowResubmission: false,
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Reactivate template' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Reactivate' }));
+    expect(mocks.updateStatus).toHaveBeenCalledWith({
+      id: 'template-1',
+      status: 'ACTIVE',
+    });
   });
 
   it('renders a student preview without answer correctness keys', () => {

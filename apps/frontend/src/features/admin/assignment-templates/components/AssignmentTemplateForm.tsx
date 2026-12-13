@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertTriangle, Check, Info } from 'lucide-react';
+import { AlertTriangle, Archive, Check, Info, RotateCcw } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Alert } from '@/components/ui/alert';
@@ -20,6 +20,7 @@ import {
   useAssignmentDefaults,
   useCreateAssignmentTemplate,
   useUpdateAssignmentTemplate,
+  useUpdateAssignmentTemplateStatus,
 } from '../queries';
 import { AssignmentTemplateBlueprintEditor } from './AssignmentTemplateBlueprintEditor';
 import {
@@ -67,9 +68,12 @@ export function AssignmentTemplateForm({
   const course = useCourse(template?.courseId ?? '');
   const create = useCreateAssignmentTemplate();
   const update = useUpdateAssignmentTemplate();
+  const updateStatus = useUpdateAssignmentTemplateStatus();
   const defaults = useAssignmentDefaults();
   const [formError, setFormError] = useState<string | null>(null);
   const [blueprintErrors, setBlueprintErrors] = useState<Record<string, string>>({});
+  const [nextStatus, setNextStatus] = useState<'ACTIVE' | 'ARCHIVED' | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const submissionLock = useRef(false);
   const {
     control,
@@ -358,11 +362,161 @@ export function AssignmentTemplateForm({
     });
   };
 
+  const confirmStatusWithoutSave = async () => {
+    if (!template || !nextStatus) return;
+    setStatusError(null);
+    setFormError(null);
+    try {
+      await updateStatus.mutateAsync({ id: template.id, status: nextStatus });
+      setNextStatus(null);
+      toast.success(
+        nextStatus === 'ACTIVE'
+          ? template.status === 'ARCHIVED'
+            ? 'Template reactivated'
+            : 'Template activated'
+          : 'Template archived',
+      );
+      onDone(template.id);
+    } catch (error) {
+      setNextStatus(null);
+      setStatusError(getErrorMessage(error));
+    }
+  };
+
+  const confirmStatusChange = handleSubmit(async (values) => {
+    if (!nextStatus) return;
+    setStatusError(null);
+    setFormError(null);
+    if (nextStatus === 'ARCHIVED') {
+      if (!template) {
+        setNextStatus(null);
+        setStatusError('Save the template draft before archiving it.');
+        return;
+      }
+      if (template.status === 'ARCHIVED') {
+        try {
+          await updateStatus.mutateAsync({ id: template.id, status: 'ACTIVE' });
+          setNextStatus(null);
+          toast.success('Template reactivated');
+          onDone(template.id);
+        } catch (error) {
+          setNextStatus(null);
+          setStatusError(getErrorMessage(error));
+        }
+        return;
+      }
+      try {
+        await updateStatus.mutateAsync({ id: template.id, status: 'ARCHIVED' });
+        setNextStatus(null);
+        toast.success('Template archived');
+        onDone(template.id);
+      } catch (error) {
+        setNextStatus(null);
+        setStatusError(getErrorMessage(error));
+      }
+      return;
+    }
+    if (!validateBlueprint(values.blueprint.items)) {
+      setFormError('Fix the blueprint errors before activating.');
+      setNextStatus(null);
+      return;
+    }
+    if (!validateRubric(values.blueprint.items, values.blueprint.rubric)) {
+      setFormError('Fix the rubric errors before activating.');
+      setNextStatus(null);
+      return;
+    }
+    if (!values.title.trim()) {
+      setFormError('Enter a title before activating.');
+      setNextStatus(null);
+      return;
+    }
+    if (!isEdit && !values.courseId) {
+      setFormError('Select a course before activating.');
+      setNextStatus(null);
+      return;
+    }
+    try {
+      const textMaxLength = defaults.data?.limits.text.maxLength ?? 20000;
+      const items = values.blueprint.items.map((item) => {
+        if (item.type === 'SINGLE_CHOICE') {
+          return {
+            type: 'SINGLE_CHOICE' as const,
+            prompt: item.prompt.trim(),
+            options: (item.options ?? []).map((option) => ({
+              text: option.text.trim(),
+              isCorrect: option.isCorrect,
+            })),
+          };
+        }
+        if (item.type === 'TEXT') {
+          return {
+            type: 'TEXT' as const,
+            prompt: item.prompt.trim(),
+            config: { maxLength: item.config?.maxLength ?? textMaxLength },
+          };
+        }
+        return {
+          type: 'FILE_UPLOAD' as const,
+          prompt: item.prompt.trim(),
+          config: {
+            maxFiles: item.config?.maxFiles ?? 1,
+            maxSizeMb: item.config?.maxSizeMb ?? 1,
+            allowedTypes: item.config?.allowedTypes ?? [],
+          },
+        };
+      });
+      const hasSingleChoice = items.some((item) => item.type === 'SINGLE_CHOICE');
+      const rubric = hasSingleChoice
+        ? null
+        : (values.blueprint.rubric?.map((category) => ({
+            name: category.name.trim(),
+            description:
+              category.description?.trim() === '' ? null : (category.description?.trim() ?? null),
+          })) ?? null);
+      let savedId = template?.id;
+      if (template) {
+        await update.mutateAsync({
+          id: template.id,
+          body: {
+            title: values.title.trim(),
+            description: values.description.trim() === '' ? null : values.description.trim(),
+            blueprint: {
+              items,
+              rubric,
+              allowResubmission: template.blueprint.allowResubmission,
+            },
+          },
+        });
+        await updateStatus.mutateAsync({ id: template.id, status: nextStatus });
+      } else {
+        const created = await create.mutateAsync({
+          courseId: values.courseId,
+          ...(values.moduleId ? { moduleId: values.moduleId } : {}),
+          ...(values.lessonId ? { lessonId: values.lessonId } : {}),
+          title: values.title.trim(),
+          description: values.description.trim() === '' ? null : values.description.trim(),
+          blueprint: { items, rubric, allowResubmission: false },
+        });
+        await updateStatus.mutateAsync({ id: created.id, status: nextStatus });
+        savedId = created.id;
+      }
+      reset(values);
+      setNextStatus(null);
+      toast.success('Template activated');
+      onDone(savedId);
+    } catch (error) {
+      setNextStatus(null);
+      setStatusError(getErrorMessage(error));
+    }
+  });
+
   return (
     <>
       <form noValidate onSubmit={submitForm} className="space-y-5">
         {archived && <Alert>This archived template is read-only.</Alert>}
         {formError && <Alert>{formError}</Alert>}
+        {statusError && <Alert>{statusError}</Alert>}
         {activeView === 'preview' ? (
           <AssignmentTemplateStudentPreview
             title={title}
@@ -633,7 +787,20 @@ export function AssignmentTemplateForm({
             <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
               Cancel
             </Button>
-            {!archived && (
+            {archived ? (
+              <Button
+                type="button"
+                disabled={busy || updateStatus.isPending}
+                className="min-w-32 rounded-full"
+                onClick={() => {
+                  setStatusError(null);
+                  setNextStatus('ACTIVE');
+                }}
+              >
+                <RotateCcw className="size-4" aria-hidden="true" />
+                Reactivate template
+              </Button>
+            ) : (
               <Button
                 type="submit"
                 disabled={
@@ -647,9 +814,88 @@ export function AssignmentTemplateForm({
                 {busy ? (isEdit ? 'Saving…' : 'Creating…') : isEdit ? 'Save changes' : 'Save draft'}
               </Button>
             )}
+            {!archived && template?.status === 'DRAFT' && (
+              <Button
+                type="button"
+                disabled={busy || updateStatus.isPending || defaults.isPending || defaults.isError}
+                className="min-w-32 rounded-full"
+                onClick={() => {
+                  setStatusError(null);
+                  setNextStatus('ACTIVE');
+                }}
+              >
+                <Check className="size-4" aria-hidden="true" />
+                Activate template
+              </Button>
+            )}
+            {!isEdit && (
+              <Button
+                type="button"
+                disabled={busy || updateStatus.isPending || defaults.isPending || defaults.isError}
+                className="min-w-32 rounded-full"
+                onClick={() => {
+                  setStatusError(null);
+                  setNextStatus('ACTIVE');
+                }}
+              >
+                <Check className="size-4" aria-hidden="true" />
+                Activate template
+              </Button>
+            )}
+            {!archived && template && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || updateStatus.isPending}
+                className="rounded-full"
+                onClick={() => {
+                  setStatusError(null);
+                  setNextStatus('ARCHIVED');
+                }}
+              >
+                <Archive className="size-4" aria-hidden="true" />
+                Archive
+              </Button>
+            )}
           </div>
         </div>
       </form>
+      <ConfirmDialog
+        open={nextStatus !== null}
+        title={
+          nextStatus === 'ACTIVE'
+            ? template?.status === 'ARCHIVED'
+              ? 'Reactivate this template?'
+              : 'Activate this template?'
+            : 'Archive this template?'
+        }
+        description={
+          nextStatus === 'ACTIVE'
+            ? template?.status === 'ARCHIVED'
+              ? 'This template will become active again and available for Teachers to copy.'
+              : 'Teachers will be able to copy this template. Activating does not publish an assignment to Students.'
+            : 'This template will become read-only and unavailable for new Teacher copies.'
+        }
+        confirmLabel={
+          nextStatus === 'ACTIVE'
+            ? template?.status === 'ARCHIVED'
+              ? 'Confirm Reactivate'
+              : 'Confirm Activate'
+            : 'Confirm Archive'
+        }
+        pending={updateStatus.isPending}
+        pendingLabel="Updating…"
+        onConfirm={() => {
+          if (nextStatus === 'ARCHIVED' || template?.status === 'ARCHIVED') {
+            void confirmStatusWithoutSave();
+          } else {
+            void confirmStatusChange();
+          }
+        }}
+        onCancel={() => {
+          if (!updateStatus.isPending) setNextStatus(null);
+        }}
+      />
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         title="Leave without saving?"

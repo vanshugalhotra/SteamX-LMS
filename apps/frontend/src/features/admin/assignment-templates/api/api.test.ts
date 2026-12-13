@@ -6,6 +6,7 @@ import {
   fetchAssignmentDefaults,
   fetchAssignmentTemplates,
   updateAssignmentTemplate,
+  updateAssignmentTemplateStatus,
 } from './api';
 
 vi.mock('@/lib/api-client', () => ({ apiFetch: vi.fn() }));
@@ -65,6 +66,15 @@ describe('assignment template API', () => {
     vi.mocked(apiFetch).mockResolvedValue({ limits: { maxItems: 50 } });
     await fetchAssignmentDefaults();
     expect(apiFetch).toHaveBeenCalledWith('/assignments/defaults');
+  });
+
+  it('changes assignment template lifecycle status', async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ id: 'template-1', status: 'ACTIVE' });
+    await updateAssignmentTemplateStatus('template-1', 'ACTIVE');
+    expect(apiFetch).toHaveBeenCalledWith('/assignment-templates/template-1/status', {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'ACTIVE' }),
+    });
   });
 
   it('preserves rubric and resubmission while patching a blueprint', async () => {

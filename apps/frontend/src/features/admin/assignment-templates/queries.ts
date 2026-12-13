@@ -11,6 +11,7 @@ import {
   fetchAssignmentTemplate,
   fetchAssignmentTemplates,
   updateAssignmentTemplate,
+  updateAssignmentTemplateStatus,
 } from './api/api';
 import type { AssignmentTemplateListParams } from './model/types';
 import type {
@@ -70,6 +71,15 @@ export function useUpdateAssignmentTemplate() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateAssignmentTemplatePayload }) =>
       updateAssignmentTemplate(id, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateAssignmentTemplateStatus() {
+  const invalidate = useInvalidateAssignmentTemplates();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED' }) =>
+      updateAssignmentTemplateStatus(id, status),
     onSuccess: invalidate,
   });
 }
