@@ -1,16 +1,22 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SchoolStatus, UserType } from '../generated/prisma/client.js';
-import { throwConflictOnDuplicate } from '../common/errors/prisma-error.js';
+import {
+  isForeignKeyViolation,
+  throwConflictOnDuplicate,
+  throwNotFoundOnMissing,
+} from '../common/errors/prisma-error.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { resolveSchoolScope } from '../common/tenancy/school-scope.js';
+import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { CreateSchoolDto } from './dto/create-school.dto.js';
 import type { SchoolListQueryDto } from './dto/school-list-query.dto.js';
@@ -144,5 +150,39 @@ export class SchoolsService {
 
     this.logger.info({ actorId: actor.userId, schoolId: school.id }, 'School status changed');
     return toSchoolResponse(school);
+  }
+
+  // ─────────────────────────────────────────
+  // DELETE /schools/:id — Delete an unused school
+  // ─────────────────────────────────────────
+
+  /** Deletes an unused school; users, subscriptions, deliveries, and FK backstops conflict. */
+  async delete(actor: AuthContext, id: string): Promise<void> {
+    assertPlatformStaff(actor);
+    try {
+      const result = await this.schools.delete(id);
+      if (!result) {
+        throw new NotFoundException(API_ERROR.NOT_FOUND);
+      }
+      if (result.blockers.length > 0) {
+        const names = result.blockers.join(', ');
+        throw new ConflictException({
+          ...API_ERROR.RESOURCE_IN_USE,
+          message: `School cannot be deleted because it has ${names}.`,
+          details: { blockers: result.blockers },
+        });
+      }
+      this.logger.info({ actorId: actor.userId, schoolId: id }, 'School deleted');
+    } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        throw new ConflictException({
+          ...API_ERROR.RESOURCE_IN_USE,
+          message: 'School cannot be deleted because it has dependent records.',
+          details: { blockers: ['dependent records'] },
+        });
+      }
+      throwNotFoundOnMissing(error);
+      throw error;
+    }
   }
 }

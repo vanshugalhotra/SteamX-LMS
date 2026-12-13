@@ -185,6 +185,13 @@ export class SubscriptionsRepository {
     decision: { action: 'DELETE' } | { action: 'END'; endDate: string },
   ): Promise<SubscriptionRecord | null> {
     return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT "id" FROM "subscriptions" WHERE "id" = ${id}::uuid FOR UPDATE
+      `);
+      if (locked.length === 0) {
+        return null;
+      }
+
       const current = await tx.subscription.findUnique({
         where: { id },
         select: { schoolId: true, courseId: true },

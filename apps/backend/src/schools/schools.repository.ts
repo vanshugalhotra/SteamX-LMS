@@ -91,4 +91,34 @@ export class SchoolsRepository {
     });
     return result.count === 0 ? null : this.findById(id, scope);
   }
+
+  /** Locks and deletes an unused school, including its setup-only class sections. */
+  delete(id: string): Promise<{ id: string; blockers: string[] } | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT "id" FROM "schools" WHERE "id" = ${id}::uuid FOR UPDATE
+      `);
+      if (locked.length === 0) {
+        return null;
+      }
+
+      const [users, subscriptions, deliveries] = await Promise.all([
+        tx.user.count({ where: { schoolId: id } }),
+        tx.subscription.count({ where: { schoolId: id } }),
+        tx.delivery.count({ where: { schoolId: id } }),
+      ]);
+      const blockers = [
+        ...(users > 0 ? ['users'] : []),
+        ...(subscriptions > 0 ? ['subscriptions'] : []),
+        ...(deliveries > 0 ? ['deliveries'] : []),
+      ];
+      if (blockers.length > 0) {
+        return { id, blockers };
+      }
+
+      await tx.classSection.deleteMany({ where: { schoolId: id } });
+      await tx.school.delete({ where: { id }, select: { id: true } });
+      return { id, blockers: [] };
+    });
+  }
 }

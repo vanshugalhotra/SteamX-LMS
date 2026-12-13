@@ -1,10 +1,23 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -130,5 +143,22 @@ export class SchoolsController {
     @Body() body: UpdateSchoolStatusDto,
   ): Promise<SchoolResponseDto> {
     return this.schools.updateStatus(actor, id, body.status);
+  }
+
+  // ─────────────────────────────────────────
+  // DELETE /schools/:id — Delete an unused school
+  // ─────────────────────────────────────────
+
+  /** Deletes an unused school; users, subscriptions, or deliveries produce a conflict. */
+  @RequirePermission(PERMISSION.SCHOOL_MANAGE)
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete an unused school' })
+  @ApiNoContentResponse({ description: 'School deleted.' })
+  @ApiBadRequestResponse({ description: 'The school ID is not a UUID.' })
+  @ApiNotFoundResponse({ description: 'School not found.' })
+  @ApiConflictResponse({ description: 'School still has dependent records.' })
+  delete(@CurrentAuth() actor: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.schools.delete(actor, id);
   }
 }
