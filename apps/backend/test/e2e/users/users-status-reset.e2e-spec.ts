@@ -62,7 +62,7 @@ describe('User status and password reset endpoints (e2e)', () => {
     );
   });
 
-  it('rejects self-deactivation, platform-staff targets, and malformed status requests', async () => {
+  it('rejects self-deactivation, permits platform-staff status, and rejects malformed status requests', async () => {
     const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
     const platformStaff = await ctx.prisma.$transaction((tx) =>
       createTestUser(tx, {
@@ -77,11 +77,8 @@ describe('User status and password reset endpoints (e2e)', () => {
       400,
       'CANNOT_DEACTIVATE_SELF',
     );
-    expectError(
-      await ctx.updateUserStatus(adminCookie, platformStaff.id, UserStatus.INACTIVE),
-      400,
-      'USER_NOT_MANAGEABLE',
-    );
+    await ctx.updateUserStatus(adminCookie, platformStaff.id, UserStatus.INACTIVE).expect(200);
+    await ctx.updateUserStatus(adminCookie, platformStaff.id, UserStatus.ACTIVE).expect(200);
 
     for (const body of [{}, { status: null }, { status: 'BAD' }, { status: 2 }, { extra: true }]) {
       const response = await request(ctx.app.getHttpServer())
@@ -237,7 +234,7 @@ describe('User status and password reset endpoints (e2e)', () => {
     );
   });
 
-  it('rejects resetting a visible platform-staff target', async () => {
+  it('resets a visible platform-staff target', async () => {
     const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
     const platformStaff = await ctx.prisma.$transaction((tx) =>
       createTestUser(tx, {
@@ -247,10 +244,8 @@ describe('User status and password reset endpoints (e2e)', () => {
       }),
     );
     ctx.trackUser(platformStaff);
-    expectError(
-      await ctx.resetUserPassword(adminCookie, platformStaff.id, 'New platform password 2026!'),
-      400,
-      'USER_NOT_MANAGEABLE',
-    );
+    await ctx
+      .resetUserPassword(adminCookie, platformStaff.id, 'New platform password 2026!')
+      .expect(204);
   });
 });

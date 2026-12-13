@@ -1,12 +1,13 @@
 /**
  * Runs Prisma queries for users and creates each account with its profile atomically.
  */
-import { Injectable } from '@nestjs/common';
-import { Prisma, UserType, type UserStatus } from '../generated/prisma/client.js';
+import { ConflictException, Injectable } from '@nestjs/common';
+import { Prisma, UserStatus, UserType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import { USER_DETAIL_SELECT, USER_LIST_SELECT } from './users.types.js';
 import type { UserDetailRecord, UserListRecord } from './users.types.js';
+import { API_ERROR } from '../common/errors/api-errors.js';
 
 export type { UserDetailRecord, UserListRecord } from './users.types.js';
 
@@ -20,6 +21,35 @@ export class UsersRepository {
     return this.prisma.role.findUnique({
       where: { key },
       select: { id: true, userType: true },
+    });
+  }
+
+  /** Creates a platform-admin user in a single insert; admins have no profile row. */
+  async createAdmin(input: {
+    id?: string;
+    steamxId: string;
+    name: string;
+    email: string | null;
+    passwordHash: string;
+    roleId: number;
+  }): Promise<UserDetailRecord> {
+    const user = await this.prisma.user.create({
+      data: {
+        ...(input.id === undefined ? {} : { id: input.id }),
+        steamxId: input.steamxId,
+        name: input.name,
+        email: input.email,
+        passwordHash: input.passwordHash,
+        schoolId: null,
+        roleId: input.roleId,
+        userType: UserType.PLATFORM_STAFF,
+        mustChangePassword: true,
+      },
+      select: { id: true },
+    });
+    return this.prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: USER_DETAIL_SELECT,
     });
   }
 
@@ -186,7 +216,7 @@ export class UsersRepository {
     userId: string,
     where: Prisma.UserWhereInput,
     userData: Prisma.UserUpdateManyMutationInput,
-    schoolId: string,
+    schoolId: string | null,
     profileData?:
       | { teacher: Prisma.TeacherProfileUncheckedUpdateManyInput }
       | { student: Prisma.StudentProfileUncheckedUpdateManyInput },
@@ -206,6 +236,9 @@ export class UsersRepository {
       }
 
       if (profileData) {
+        if (schoolId === null) {
+          throw new Error('School profile update requires a school ID');
+        }
         if ('teacher' in profileData) {
           const result = await tx.teacherProfile.updateMany({
             where: { userId, schoolId },
@@ -264,23 +297,53 @@ export class UsersRepository {
     return this.prisma.$transaction(async (tx) => {
       const locked =
         scope === undefined
-          ? await tx.$queryRaw<Array<{ id: string; userType: UserType }>>(Prisma.sql`
-              SELECT "id", "user_type" AS "userType"
-              FROM "users"
-              WHERE "id" = ${id}::uuid
-              FOR UPDATE
+          ? await tx.$queryRaw<
+              Array<{ id: string; userType: UserType; status: UserStatus; roleKey: string }>
+            >(Prisma.sql`
+              SELECT u."id", u."user_type" AS "userType", u."status", r."key" AS "roleKey"
+              FROM "users" u
+              JOIN "roles" r ON r."id" = u."role_id"
+              WHERE u."id" = ${id}::uuid
+              FOR UPDATE OF u
             `)
-          : await tx.$queryRaw<Array<{ id: string; userType: UserType }>>(Prisma.sql`
-              SELECT "id", "user_type" AS "userType"
-              FROM "users"
-              WHERE "id" = ${id}::uuid AND "school_id" = ${scope}::uuid
-              FOR UPDATE
+          : await tx.$queryRaw<
+              Array<{ id: string; userType: UserType; status: UserStatus; roleKey: string }>
+            >(Prisma.sql`
+              SELECT u."id", u."user_type" AS "userType", u."status", r."key" AS "roleKey"
+              FROM "users" u
+              JOIN "roles" r ON r."id" = u."role_id"
+              WHERE u."id" = ${id}::uuid AND u."school_id" = ${scope}::uuid
+              FOR UPDATE OF u
             `);
       if (locked.length === 0) {
         return false;
       }
 
-      const userType = locked[0]?.userType;
+      const target = locked[0];
+      if (!target) {
+        return false;
+      }
+
+      if (
+        target.userType === UserType.PLATFORM_STAFF &&
+        target.roleKey === 'admin' &&
+        target.status === UserStatus.ACTIVE
+      ) {
+        const activeAdmins = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+          SELECT u."id"
+          FROM "users" u
+          JOIN "roles" r ON r."id" = u."role_id"
+          WHERE r."key" = 'admin'
+            AND u."user_type" = 'PLATFORM_STAFF'
+            AND u."status" = 'ACTIVE'
+          FOR UPDATE OF u
+        `);
+        if (activeAdmins.length <= 1) {
+          throw new ConflictException(API_ERROR.LAST_ADMIN_CANNOT_BE_DELETED);
+        }
+      }
+
+      const userType = target.userType;
       if (userType === UserType.STUDENT) {
         await tx.studentProfile.deleteMany({ where: { userId: id } });
       } else if (userType === UserType.SCHOOL_STAFF) {

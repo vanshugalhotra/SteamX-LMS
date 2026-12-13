@@ -1,5 +1,6 @@
 /** Defines the permission keys and role keys used by route policy and the permission guard. */
 export const PERMISSION = {
+  USER_MANAGE_ADMIN: 'user.manage.admin',
   USER_PASSWORD_RESET: 'user.password.reset',
   USER_READ: 'user.read',
   USER_CREATE_TEACHER: 'user.create.teacher',

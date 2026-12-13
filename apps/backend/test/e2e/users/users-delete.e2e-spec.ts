@@ -6,7 +6,12 @@ import {
   EnrollmentStatus,
   LessonAudience,
   SubmissionStatus,
+  UserStatus,
+  UserType,
 } from '../../../src/generated/prisma/client.js';
+import { createTestUser } from '../../support/factories/fixtures.js';
+import { UsersRepository } from '../../../src/users/users.repository.js';
+import { API_ERROR } from '../../../src/common/errors/api-errors.js';
 import { loginAsCookie } from '../../support/login.js';
 import { expectError } from '../../support/expect-error.js';
 import {
@@ -267,13 +272,35 @@ describe('User delete endpoints (e2e)', () => {
     );
   });
 
-  it('rejects platform staff and denies school staff and students', async () => {
+  it('rejects self and last active admin deletion but allows another admin', async () => {
     const adminCookie = await loginAsCookie(ctx.app, ctx.fixture.admin);
-    expectError(
-      await ctx.deleteUser(adminCookie, ctx.fixture.admin.id),
-      400,
-      'USER_NOT_MANAGEABLE',
+    expectError(await ctx.deleteUser(adminCookie, ctx.fixture.admin.id), 400, 'CANNOT_DELETE_SELF');
+
+    const otherAdmin = await ctx.prisma.$transaction((tx) =>
+      createTestUser(tx, {
+        userType: UserType.PLATFORM_STAFF,
+        name: 'Other Admin',
+        passwordHash: 'test-only-password-hash',
+      }),
     );
+    ctx.trackUser(otherAdmin);
+    await ctx.deleteUser(adminCookie, otherAdmin.id).expect(204);
+
+    const inactiveAdmin = await ctx.prisma.$transaction((tx) =>
+      createTestUser(tx, {
+        userType: UserType.PLATFORM_STAFF,
+        name: 'Inactive Admin',
+        passwordHash: 'test-only-password-hash',
+        status: UserStatus.INACTIVE,
+      }),
+    );
+    ctx.trackUser(inactiveAdmin);
+    await ctx.deleteUser(adminCookie, inactiveAdmin.id).expect(204);
+
+    const users = ctx.app.get(UsersRepository);
+    await expect(users.delete(ctx.fixture.admin.id, undefined)).rejects.toMatchObject({
+      response: API_ERROR.LAST_ADMIN_CANNOT_BE_DELETED,
+    });
 
     const teacherCookie = await loginAsCookie(ctx.app, ctx.fixture.schoolA.teacher);
     expectError(

@@ -45,6 +45,13 @@ the same 404 as missing resources.
 | Teacher submission review and grading | Denied by default.                                 | Review and grade with `submission.grade`. | Denied.                                                              | Teacher must have an active assignment to the delivery. Reads are scoped to that delivery and do not require a current subscription. Grading requires an active delivery and current subscription; teacher file downloads require a current subscription. |
 | Teacher delivery progress             | Read with `delivery.read`.                         | Read with `delivery.read`.                | Denied.                                                              | Teacher must have an active assignment to the delivery. Admin access follows platform school scope. The requested student must have an enrollment record in that delivery. Progress reads do not require a current subscription.                          |
 
+Admin account management uses `user.manage.admin` for `POST /api/v1/users/admins`. Existing
+admin-target routes use `user.read`, `user.update`, `user.deactivate`,
+`user.password.reset`, and `user.steamx-id.update` as applicable. Admin targets have no school and
+no profile row. The caller may not deactivate or reset its own password, and may not delete itself.
+Deleting the last active admin is rejected; inactive admins may be deleted while another active
+admin remains.
+
 School-owned workflows that require an active school use `ActiveSchoolService`. Authentication
 rejects school users while their school is inactive; it does not change their stored user status.
 School users are scoped to their authenticated school and generally see only their own user record;
