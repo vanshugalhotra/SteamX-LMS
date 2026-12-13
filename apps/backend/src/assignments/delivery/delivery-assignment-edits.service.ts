@@ -74,7 +74,14 @@ export class DeliveryAssignmentEditsService {
     }
 
     try {
-      const updated = await this.assignments.update(deliveryId, assignmentId, body, items, rubric);
+      const updated = await this.assignments.update(
+        deliveryId,
+        assignmentId,
+        current.status,
+        body,
+        items,
+        rubric,
+      );
       if (!updated) {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }

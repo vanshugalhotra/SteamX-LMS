@@ -45,6 +45,7 @@ fallback mapping.
 | `DELIVERY_CAP_BELOW_ACTIVE`              |         409 | A delivery cap would fall below active deliveries.                           | None                                    |
 | `DELIVERY_LIMIT_REACHED`                 |         409 | The active delivery limit has been reached.                                  | None                                    |
 | `DELIVERY_NOT_ACTIVE`                    |         409 | An operation requires an active delivery.                                    | None                                    |
+| `DUPLICATE_REQUEST`                      |         409 | A retry supplied an ID that is already associated with a processed request.  | None                                    |
 | `EMPTY_UPDATE`                           |         400 | An update request contains no fields.                                        | `{ field: "body", errors: string[] }[]` |
 | `ENROLLMENT_NOT_ACTIVE`                  |         409 | A completed enrollment is removed.                                           | None                                    |
 | `ENROLLMENT_NOT_FOUND`                   |         404 | An enrollment does not exist in scope.                                       | None                                    |

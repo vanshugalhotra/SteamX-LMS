@@ -8,6 +8,11 @@ import {
 } from '../../common/validators/password-policy.js';
 
 export class CreateStudentDto {
+  @ApiPropertyOptional({ format: 'uuid', description: 'Optional client-supplied primary key.' })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
   @ApiProperty({ maxLength: 120 })
   @Trim()
   @IsString()

@@ -19,7 +19,7 @@ import { ClassSectionsService } from '../class-sections/class-sections.service.j
 import { SchoolsService } from '../schools/schools.service.js';
 import { getPasswordPolicyViolations } from '../common/validators/password-policy.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
-import { throwConflictOnDuplicate } from '../common/errors/prisma-error.js';
+import { isPrimaryKeyConflict, throwConflictOnDuplicate } from '../common/errors/prisma-error.js';
 import type { CreateStudentDto } from './dto/create-student.dto.js';
 import type { CreateTeacherDto } from './dto/create-teacher.dto.js';
 import type { UserListQueryDto } from './dto/user-list-query.dto.js';
@@ -70,28 +70,36 @@ export class UsersService {
     const school = await this.activeSchool.resolveSchool(actor, body.schoolId);
     const role = await this.resolveRole(USER_ROLE_KEY.TEACHER, UserType.SCHOOL_STAFF);
 
-    return this.steamxIds.withUniqueSteamxId(
-      { schoolCode: school.code, name: body.name },
-      async (steamxId) => {
-        this.validatePassword(body.password, steamxId);
-        const passwordHash = await this.passwords.hash(body.password);
-        const user = await this.users.createTeacher({
-          steamxId,
-          name: body.name,
-          email: body.email ?? null,
-          passwordHash,
-          schoolId: school.id,
-          roleId: role.id,
-          userType: UserType.SCHOOL_STAFF,
-          primaryAssignment: body.primaryAssignment ?? null,
-        });
-        this.logger.info(
-          { actorId: actor.userId, userId: user.id, schoolId: school.id },
-          'Teacher user created',
-        );
-        return toUserResponse(user);
-      },
-    );
+    try {
+      return await this.steamxIds.withUniqueSteamxId(
+        { schoolCode: school.code, name: body.name },
+        async (steamxId) => {
+          this.validatePassword(body.password, steamxId);
+          const passwordHash = await this.passwords.hash(body.password);
+          const user = await this.users.createTeacher({
+            id: body.id,
+            steamxId,
+            name: body.name,
+            email: body.email ?? null,
+            passwordHash,
+            schoolId: school.id,
+            roleId: role.id,
+            userType: UserType.SCHOOL_STAFF,
+            primaryAssignment: body.primaryAssignment ?? null,
+          });
+          this.logger.info(
+            { actorId: actor.userId, userId: user.id, schoolId: school.id },
+            'Teacher user created',
+          );
+          return toUserResponse(user);
+        },
+      );
+    } catch (error) {
+      if (isPrimaryKeyConflict(error)) {
+        throw new ConflictException(API_ERROR.DUPLICATE_REQUEST);
+      }
+      throw error;
+    }
   }
 
   // ─────────────────────────────────────────
@@ -113,28 +121,36 @@ export class UsersService {
     await this.sections.assertInSchool(body.classSectionId, school.id);
     const role = await this.resolveRole(USER_ROLE_KEY.STUDENT, UserType.STUDENT);
 
-    return this.steamxIds.withUniqueSteamxId(
-      { schoolCode: school.code, name: body.name },
-      async (steamxId) => {
-        this.validatePassword(body.password, steamxId);
-        const passwordHash = await this.passwords.hash(body.password);
-        const user = await this.users.createStudent({
-          steamxId,
-          name: body.name,
-          passwordHash,
-          schoolId: school.id,
-          roleId: role.id,
-          userType: UserType.STUDENT,
-          classSectionId: body.classSectionId,
-          guardianName: body.guardianName ?? null,
-        });
-        this.logger.info(
-          { actorId: actor.userId, userId: user.id, schoolId: school.id },
-          'Student user created',
-        );
-        return toUserResponse(user);
-      },
-    );
+    try {
+      return await this.steamxIds.withUniqueSteamxId(
+        { schoolCode: school.code, name: body.name },
+        async (steamxId) => {
+          this.validatePassword(body.password, steamxId);
+          const passwordHash = await this.passwords.hash(body.password);
+          const user = await this.users.createStudent({
+            id: body.id,
+            steamxId,
+            name: body.name,
+            passwordHash,
+            schoolId: school.id,
+            roleId: role.id,
+            userType: UserType.STUDENT,
+            classSectionId: body.classSectionId,
+            guardianName: body.guardianName ?? null,
+          });
+          this.logger.info(
+            { actorId: actor.userId, userId: user.id, schoolId: school.id },
+            'Student user created',
+          );
+          return toUserResponse(user);
+        },
+      );
+    } catch (error) {
+      if (isPrimaryKeyConflict(error)) {
+        throw new ConflictException(API_ERROR.DUPLICATE_REQUEST);
+      }
+      throw error;
+    }
   }
 
   // ─────────────────────────────────────────

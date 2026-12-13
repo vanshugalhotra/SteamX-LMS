@@ -40,6 +40,7 @@ export class DeliveryAssignmentsRepository {
 
   /** Creates an assignment and its complete nested item content in one transaction. */
   create(data: {
+    id?: string;
     schoolId: string;
     deliveryId: string;
     courseId: string;
@@ -55,6 +56,7 @@ export class DeliveryAssignmentsRepository {
     return this.prisma.$transaction(async (tx) => {
       const assignment = await tx.assignment.create({
         data: {
+          ...(data.id === undefined ? {} : { id: data.id }),
           schoolId: data.schoolId,
           deliveryId: data.deliveryId,
           courseId: data.courseId,
@@ -157,11 +159,23 @@ export class DeliveryAssignmentsRepository {
   async update(
     deliveryId: string,
     id: string,
+    currentStatus: AssignmentStatus,
     body: UpdateDeliveryAssignmentDto,
     items: AssignmentBlueprint['items'] | undefined,
     rubric: AssignmentBlueprint['rubric'] | undefined,
   ): Promise<AssignmentDetailRecord | null> {
     return this.prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id"
+        FROM "assignments"
+        WHERE "id" = ${id}::uuid
+          AND "delivery_id" = ${deliveryId}::uuid
+          AND "status" = ${currentStatus}::"assignment_status"
+        FOR NO KEY UPDATE
+      `;
+      if (!locked) {
+        return null;
+      }
       if (items !== undefined) {
         await tx.assignmentItemOption.deleteMany({
           where: { item: { is: { assignmentId: id } } },
@@ -197,11 +211,22 @@ export class DeliveryAssignmentsRepository {
     currentStatus: AssignmentStatus,
     publishedAt: Date,
   ): Promise<AssignmentDetailRecord | null> {
-    const changed = await this.prisma.assignment.updateMany({
-      where: { id, deliveryId, status: currentStatus },
-      data: { status: AssignmentStatus.PUBLISHED, publishedAt },
+    return this.prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id"
+        FROM "assignments"
+        WHERE "id" = ${id}::uuid
+          AND "delivery_id" = ${deliveryId}::uuid
+          AND "status" = ${currentStatus}::"assignment_status"
+        FOR NO KEY UPDATE
+      `;
+      if (!locked) return null;
+      const changed = await tx.assignment.updateMany({
+        where: { id, deliveryId, status: currentStatus },
+        data: { status: AssignmentStatus.PUBLISHED, publishedAt },
+      });
+      return changed.count === 0 ? null : this.requireDetail(tx, id, deliveryId);
     });
-    return changed.count === 0 ? null : this.findByIdOrThrow(deliveryId, id);
   }
 
   /** Changes a PUBLISHED assignment to UNPUBLISHED without clearing its first publish time. */
@@ -210,16 +235,35 @@ export class DeliveryAssignmentsRepository {
     id: string,
     currentStatus: AssignmentStatus,
   ): Promise<AssignmentDetailRecord | null> {
-    const changed = await this.prisma.assignment.updateMany({
-      where: { id, deliveryId, status: currentStatus },
-      data: { status: AssignmentStatus.UNPUBLISHED },
+    return this.prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id"
+        FROM "assignments"
+        WHERE "id" = ${id}::uuid
+          AND "delivery_id" = ${deliveryId}::uuid
+          AND "status" = ${currentStatus}::"assignment_status"
+        FOR NO KEY UPDATE
+      `;
+      if (!locked) return null;
+      const changed = await tx.assignment.updateMany({
+        where: { id, deliveryId, status: currentStatus },
+        data: { status: AssignmentStatus.UNPUBLISHED },
+      });
+      return changed.count === 0 ? null : this.requireDetail(tx, id, deliveryId);
     });
-    return changed.count === 0 ? null : this.findByIdOrThrow(deliveryId, id);
   }
 
   /** Deletes options, items, and an assignment in one transaction when it has no submissions. */
   deleteIfUnused(deliveryId: string, id: string): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id"
+        FROM "assignments"
+        WHERE "id" = ${id}::uuid
+          AND "delivery_id" = ${deliveryId}::uuid
+        FOR NO KEY UPDATE
+      `;
+      if (!locked) return false;
       if ((await tx.submission.count({ where: { assignmentId: id } })) > 0) {
         return false;
       }

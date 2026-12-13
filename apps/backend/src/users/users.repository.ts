@@ -29,6 +29,7 @@ export class UsersRepository {
    * @returns The created user with its selected profile details.
    */
   async createTeacher(input: {
+    id?: string;
     steamxId: string;
     name: string;
     email: string | null;
@@ -42,6 +43,7 @@ export class UsersRepository {
     return this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
+          ...(input.id === undefined ? {} : { id: input.id }),
           steamxId: input.steamxId,
           name: input.name,
           email: input.email,
@@ -73,6 +75,7 @@ export class UsersRepository {
    * @returns The created user with its selected profile details.
    */
   async createStudent(input: {
+    id?: string;
     steamxId: string;
     name: string;
     passwordHash: string;
@@ -86,6 +89,7 @@ export class UsersRepository {
     return this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
+          ...(input.id === undefined ? {} : { id: input.id }),
           steamxId: input.steamxId,
           name: input.name,
           passwordHash: input.passwordHash,
