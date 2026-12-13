@@ -49,14 +49,25 @@ export function TeacherDeliveryCard({ delivery }: { delivery: TeacherDelivery })
         ) : (
           <DeliveryStudentLessonProgress outline={outline.data} compact />
         )}
-        <ButtonLink
-          to={PATHS.teacher.delivery(delivery.id)}
-          variant="default"
-          size="default"
-          className="w-full rounded-full bg-brand-coral text-sm font-semibold text-brand-navy hover:bg-brand-coral hover:brightness-95"
-        >
-          Release lessons
-        </ButtonLink>
+        <div className="grid grid-cols-2 gap-2">
+          <ButtonLink
+            to={PATHS.teacher.delivery(delivery.id)}
+            variant="default"
+            size="sm"
+            className="rounded-full bg-brand-coral text-sm font-semibold text-brand-navy hover:bg-brand-coral hover:brightness-95"
+          >
+            Lessons
+          </ButtonLink>
+          <ButtonLink
+            to={PATHS.teacher.deliveryAssignments(delivery.id)}
+            variant="outline"
+            size="sm"
+            className="rounded-full"
+            aria-label={`View assignments for ${delivery.displayName}`}
+          >
+            Assignments
+          </ButtonLink>
+        </div>
       </div>
     </article>
   );

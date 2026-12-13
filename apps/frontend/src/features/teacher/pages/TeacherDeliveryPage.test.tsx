@@ -127,6 +127,7 @@ describe('TeacherDeliveryPage', () => {
     expect(
       screen.getByRole('button', { name: 'Lessons in Plants and Energy' }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Assignments' })).not.toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(screen.getByRole('link', { name: 'Back to my deliveries' }));

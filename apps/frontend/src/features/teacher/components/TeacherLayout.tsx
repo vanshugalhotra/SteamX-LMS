@@ -31,7 +31,7 @@ export function TeacherLayout() {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         const search = document.querySelector<HTMLInputElement>(
-          '[data-teacher-header-slot] input[type="search"], input[aria-label="Search my deliveries"]',
+          '[data-teacher-header-slot] input[type="search"], input[aria-label="Search my deliveries"], input[aria-label="Search classes and assignments"]',
         );
         search?.focus();
       }
