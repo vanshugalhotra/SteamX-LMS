@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { SchoolStatus, UserType, type School } from '../generated/prisma/client.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
@@ -52,6 +52,45 @@ describe('SchoolsService', () => {
     expect(result.status).toBe(SchoolStatus.ACTIVE);
     expect(result.status).toBe(SchoolStatus.ACTIVE);
   });
+
+  it('names every school deletion blocker', async () => {
+    const { service, repository } = createService();
+    repository.delete.mockResolvedValue({
+      id: 'school-1',
+      blockers: ['users', 'subscriptions', 'deliveries'],
+    });
+
+    await expect(service.delete(actor(UserType.PLATFORM_STAFF), 'school-1')).rejects.toMatchObject({
+      response: {
+        code: 'RESOURCE_IN_USE',
+        message: 'School cannot be deleted because it has users, subscriptions, deliveries.',
+        details: { blockers: ['users', 'subscriptions', 'deliveries'] },
+      },
+    } satisfies { response: unknown });
+  });
+
+  it('maps a repeat school delete to not found', async () => {
+    const { service, repository } = createService();
+    repository.delete.mockResolvedValue(null);
+
+    await expect(service.delete(actor(UserType.PLATFORM_STAFF), 'school-1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('maps a school foreign-key violation to conflict', async () => {
+    const { service, repository } = createService();
+    repository.delete.mockRejectedValue(
+      Object.assign(new Error('private FK detail'), {
+        name: 'PrismaClientKnownRequestError',
+        code: 'P2003',
+      }),
+    );
+
+    await expect(service.delete(actor(UserType.PLATFORM_STAFF), 'school-1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
 });
 
 const schoolInput = {
@@ -80,6 +119,7 @@ function createService() {
     create: vi.fn(),
     findById: vi.fn().mockResolvedValue(schoolRecord),
     update: vi.fn(),
+    delete: vi.fn(),
   };
   const logger = { setContext: vi.fn(), info: vi.fn() };
 
