@@ -63,6 +63,15 @@ describe('Schools endpoints (e2e)', () => {
     fixture = await createTwoSchoolFixture(prisma);
   });
 
+  afterEach(async () => {
+    if (fixture) {
+      await prisma.school.updateMany({
+        where: { id: { in: [fixture.schoolA.school.id, fixture.schoolB.school.id] } },
+        data: { status: SchoolStatus.ACTIVE },
+      });
+    }
+  });
+
   afterAll(async () => {
     if (fixture) {
       const userIds = [
@@ -462,6 +471,7 @@ describe('Schools endpoints (e2e)', () => {
     }).expect(200);
     expect(ownUpdate.body.name).toBe('Teacher Managed School');
     await changeStatus(teacherCookie, fixture.schoolA.school.id, SchoolStatus.INACTIVE).expect(200);
+    await changeStatus(adminCookie, fixture.schoolA.school.id, SchoolStatus.ACTIVE).expect(200);
 
     await request(app.getHttpServer())
       .get(`/api/v1/schools/${fixture.schoolB.school.id}`)
