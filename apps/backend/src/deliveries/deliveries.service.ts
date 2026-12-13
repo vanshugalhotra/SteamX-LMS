@@ -271,9 +271,16 @@ export class DeliveriesService {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }
       if (result.enrollments > 0 || result.assignments > 0) {
+        const blockers: string[] = [];
+        if (result.enrollments > 0) {
+          blockers.push(`${result.enrollments} enrollment(s)`);
+        }
+        if (result.assignments > 0) {
+          blockers.push(`${result.assignments} assignment(s)`);
+        }
         throw new ConflictException({
           ...API_ERROR.RESOURCE_IN_USE,
-          message: `Delivery cannot be deleted because it has ${result.enrollments} enrollment(s) and ${result.assignments} assignment(s); set the delivery INACTIVE instead.`,
+          message: `Delivery cannot be deleted because it has ${blockers.join(' and ')}; set the delivery INACTIVE instead.`,
           details: {
             enrollments: result.enrollments,
             assignments: result.assignments,

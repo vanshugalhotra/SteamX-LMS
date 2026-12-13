@@ -71,7 +71,7 @@ fallback mapping.
 | `PERMISSION_REQUIRED`                    |         403 | The account lacks the required permission.                                   | None                                    |
 | `RELATED_DATA_CONFLICT`                  |         409 | A database operation conflicts with related records.                         | None                                    |
 | `REPLACEMENT_IN_PROGRESS`                |         409 | An asset file is already being processed.                                    | None                                    |
-| `RESOURCE_IN_USE`                        |         409 | A resource has dependent records or usages.                                  | None                                    |
+| `RESOURCE_IN_USE`                        |         409 | A resource has dependent records or usages.                                  | `{ blockers: string[] }` when available |
 | `ROLE_CONFIGURATION_ERROR`               |         500 | A user's role configuration is invalid.                                      | None                                    |
 | `SCHOOL_CODE_EXISTS`                     |         409 | The school code is already assigned.                                         | None                                    |
 | `SCHOOL_FORBIDDEN`                       |         403 | A caller who is not platform staff tries to create a school.                 | None                                    |
@@ -95,8 +95,8 @@ fallback mapping.
 | `TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY` |         409 | The template already has a copy in this delivery.                            | None                                    |
 | `TOO_MANY_REQUESTS`                      |         429 | The user, IP, or login identifier exceeded its 60-second rate limit.         | None                                    |
 | `UNAUTHORIZED`                           |         401 | Framework unauthorized error without a more specific code.                   | None                                    |
+| `USER_HAS_HISTORY`                       |         409 | A teacher or student with history cannot be deleted.                         | `{ blockers: ["history"] }`             |
 | `USER_NOT_MANAGEABLE`                    |         400 | A platform staff account is managed through a school flow.                   | None                                    |
-| `USER_HAS_HISTORY`                       |         409 | A teacher or student with history cannot be deleted.                         | None                                    |
 | `VALIDATION_ERROR`                       |         400 | DTO validation fails.                                                        | `{ field: string, errors: string[] }[]` |
 | `VERSION_CONFLICT`                       |         409 | Lesson content changed since it was read.                                    | `{ currentVersion: number }`            |
 

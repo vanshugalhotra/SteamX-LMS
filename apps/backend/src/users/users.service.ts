@@ -414,10 +414,7 @@ export class UsersService {
     const scope = resolveSchoolScope(actor);
     const { user } = await this.findVisibleTarget(actor, id);
     if (user.userType === UserType.PLATFORM_STAFF) {
-      throw new ConflictException(API_ERROR.USER_NOT_MANAGEABLE);
-    }
-    if (user.userType !== UserType.SCHOOL_STAFF && user.userType !== UserType.STUDENT) {
-      throw new ConflictException(API_ERROR.USER_NOT_MANAGEABLE);
+      throw new BadRequestException(API_ERROR.USER_NOT_MANAGEABLE);
     }
 
     try {
@@ -437,8 +434,7 @@ export class UsersService {
       if (isForeignKeyViolation(error)) {
         throw new ConflictException({
           ...API_ERROR.USER_HAS_HISTORY,
-          message:
-            'User has history (enrollments, activity, assignments or grading) and cannot be deleted; set the user INACTIVE instead',
+          details: { blockers: ['history'] },
         });
       }
       throwNotFoundOnMissing(error);

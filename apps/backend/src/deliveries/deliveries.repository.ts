@@ -179,7 +179,7 @@ export class DeliveriesRepository {
 
   /**
    * Locks and deletes an unused delivery, plus its teacher stints and lesson releases.
-   * Enrollment and assignment counts are reported before the FK backstop rejects a concurrent write.
+   * Counts identify friendly blockers; RESTRICT FKs remain the concurrency backstop.
    */
   delete(
     id: string,
@@ -200,10 +200,8 @@ export class DeliveriesRepository {
         return null;
       }
 
-      const [enrollments, assignments] = await Promise.all([
-        tx.deliveryEnrollment.count({ where: { deliveryId: id } }),
-        tx.assignment.count({ where: { deliveryId: id } }),
-      ]);
+      const enrollments = await tx.deliveryEnrollment.count({ where: { deliveryId: id } });
+      const assignments = await tx.assignment.count({ where: { deliveryId: id } });
       if (enrollments > 0 || assignments > 0) {
         return { id, enrollments, assignments };
       }

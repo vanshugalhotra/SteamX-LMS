@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { EnrollmentStatus } from '../../../src/generated/prisma/client.js';
+import {
+  AssignmentStatus,
+  ContentStatus,
+  EnrollmentStatus,
+  LessonAudience,
+  SubmissionStatus,
+} from '../../../src/generated/prisma/client.js';
 import { loginAsCookie } from '../../support/login.js';
 import { expectError } from '../../support/expect-error.js';
 import {
@@ -21,16 +27,24 @@ describe('User delete endpoints (e2e)', () => {
   afterAll(async () => {
     if (ctx) {
       if (historyDeliveryId) {
+        await ctx.prisma.submission.deleteMany({ where: { deliveryId: historyDeliveryId } });
+        await ctx.prisma.lessonCompletion.deleteMany({
+          where: { deliveryId: historyDeliveryId },
+        });
+        await ctx.prisma.deliveryLessonRelease.deleteMany({
+          where: { deliveryId: historyDeliveryId },
+        });
+        await ctx.prisma.assignment.deleteMany({ where: { deliveryId: historyDeliveryId } });
         await ctx.prisma.deliveryEnrollment.deleteMany({
           where: { deliveryId: historyDeliveryId },
         });
         await ctx.prisma.deliveryTeacher.deleteMany({ where: { deliveryId: historyDeliveryId } });
-      }
-      if (historyDeliveryId) {
         await ctx.prisma.delivery.deleteMany({ where: { id: historyDeliveryId } });
       }
       if (historyCourseId) {
         await ctx.prisma.subscription.deleteMany({ where: { courseId: historyCourseId } });
+        await ctx.prisma.lesson.deleteMany({ where: { courseId: historyCourseId } });
+        await ctx.prisma.module.deleteMany({ where: { courseId: historyCourseId } });
         await ctx.prisma.course.deleteMany({ where: { id: historyCourseId } });
       }
     }
@@ -110,6 +124,13 @@ describe('User delete endpoints (e2e)', () => {
     });
     const enrollmentConflict = await ctx.deleteUser(adminCookie, ctx.fixture.schoolA.student.id);
     expectError(enrollmentConflict, 409, 'USER_HAS_HISTORY');
+    expect(enrollmentConflict.body.details).toEqual({ blockers: ['history'] });
+    expect(
+      await ctx.prisma.studentProfile.findUnique({
+        where: { userId: ctx.fixture.schoolA.student.id },
+      }),
+    ).not.toBeNull();
+    await loginAsCookie(ctx.app, ctx.fixture.schoolA.student);
 
     await ctx.prisma.deliveryEnrollment.updateMany({
       where: {
@@ -127,6 +148,11 @@ describe('User delete endpoints (e2e)', () => {
       409,
       'USER_HAS_HISTORY',
     );
+    expect(
+      await ctx.prisma.studentProfile.findUnique({
+        where: { userId: ctx.fixture.schoolA.student.id },
+      }),
+    ).not.toBeNull();
 
     await ctx.prisma.deliveryTeacher.create({
       data: {
@@ -141,13 +167,111 @@ describe('User delete endpoints (e2e)', () => {
       409,
       'USER_HAS_HISTORY',
     );
+    expect(
+      await ctx.prisma.teacherProfile.findUnique({
+        where: { userId: ctx.fixture.schoolA.teacher.id },
+      }),
+    ).not.toBeNull();
+    const teacherCookie = await loginAsCookie(ctx.app, ctx.fixture.schoolA.teacher);
+    await ctx.getUser(teacherCookie, ctx.fixture.schoolA.teacher.id).expect(200);
+
+    const assignment = await ctx.prisma.assignment.create({
+      data: {
+        schoolId: ctx.fixture.schoolA.school.id,
+        deliveryId: delivery.id,
+        courseId: course.id,
+        title: 'Teacher history',
+        status: AssignmentStatus.PUBLISHED,
+        publishedAt: new Date(),
+        dueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        createdById: ctx.fixture.schoolA.teacher.id,
+      },
+    });
+    expectError(
+      await ctx.deleteUser(adminCookie, ctx.fixture.schoolA.teacher.id),
+      409,
+      'USER_HAS_HISTORY',
+    );
+
+    await ctx.prisma.deliveryEnrollment.update({
+      where: {
+        deliveryId_studentId: {
+          deliveryId: delivery.id,
+          studentId: ctx.fixture.schoolA.student.id,
+        },
+      },
+      data: {
+        status: EnrollmentStatus.ACTIVE,
+        endedAt: null,
+        endedById: null,
+      },
+    });
+    await ctx.prisma.submission.create({
+      data: {
+        schoolId: ctx.fixture.schoolA.school.id,
+        assignmentId: assignment.id,
+        deliveryId: delivery.id,
+        studentId: ctx.fixture.schoolA.student.id,
+        status: SubmissionStatus.GRADED,
+        gradePercent: 100,
+        gradedById: ctx.fixture.schoolA.teacher.id,
+        gradedAt: new Date(),
+      },
+    });
+    expectError(
+      await ctx.deleteUser(adminCookie, ctx.fixture.schoolA.teacher.id),
+      409,
+      'USER_HAS_HISTORY',
+    );
+
+    const module = await ctx.prisma.module.create({
+      data: {
+        courseId: course.id,
+        title: 'Completion history',
+        position: 1,
+        status: ContentStatus.ACTIVE,
+      },
+    });
+    const lesson = await ctx.prisma.lesson.create({
+      data: {
+        moduleId: module.id,
+        courseId: course.id,
+        title: 'Completed lesson',
+        position: 1,
+        status: ContentStatus.ACTIVE,
+        audience: LessonAudience.STUDENT,
+      },
+    });
+    await ctx.prisma.deliveryLessonRelease.create({
+      data: {
+        schoolId: ctx.fixture.schoolA.school.id,
+        deliveryId: delivery.id,
+        courseId: course.id,
+        lessonId: lesson.id,
+        releasedById: ctx.fixture.admin.id,
+      },
+    });
+    await ctx.prisma.lessonCompletion.create({
+      data: {
+        schoolId: ctx.fixture.schoolA.school.id,
+        deliveryId: delivery.id,
+        studentId: ctx.fixture.schoolA.student.id,
+        lessonId: lesson.id,
+        courseId: course.id,
+      },
+    });
+    expectError(
+      await ctx.deleteUser(adminCookie, ctx.fixture.schoolA.student.id),
+      409,
+      'USER_HAS_HISTORY',
+    );
   });
 
   it('rejects platform staff and denies school staff and students', async () => {
     const adminCookie = await loginAsCookie(ctx.app, ctx.fixture.admin);
     expectError(
       await ctx.deleteUser(adminCookie, ctx.fixture.admin.id),
-      409,
+      400,
       'USER_NOT_MANAGEABLE',
     );
 
