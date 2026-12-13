@@ -37,6 +37,7 @@ VALUES
   ('release.manage',         'Release and un-release lessons for deliveries'),
   -- Schools
   ('school.manage',          'Create and manage schools'),
+  ('school.purge',           'Permanently purge inactive schools'),
   ('school.read',            'View schools'),
   -- Subscriptions
   ('subscription.manage',    'Grant and manage school course subscriptions'),
@@ -71,6 +72,7 @@ WHERE roles.key = 'admin'
     'enrollment.manage',
     'release.manage',
     'school.manage',
+    'school.purge',
     'school.read',
     'subscription.manage',
     'user.create.student',

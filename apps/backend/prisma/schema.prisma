@@ -4,13 +4,14 @@
 // ============================================================================
 // GLOBAL RULES (raw SQL migrations)
 // ============================================================================
-// G1. Purge path: only via SECURITY DEFINER procs purge_delivery(id) / purge_student(id).
-//     Immutability triggers allow DELETE only when current_setting('steamx.purge', true) = 'on' (SET LOCAL inside the proc).
+// G1. School purge path: purge_school(school_id) is the SECURITY DEFINER procedure for complete inactive-school purge.
+//     It sets current_setting('steamx.purge', true) = 'on' transaction-locally so purge deletes are allowed.
 // G2. actor_in_scope(actor_id, school_id): actor is PLATFORM_STAFF or belongs to that school.
 //     Used by triggers on every *_by_id column (assigned/ended/released/graded/created by).
 // G3. STABLE SQL functions: has_course_access(school_id, course_id, at_date), can_purge(school_id, course_id).
 //     "Expired" and "Retained" are DERIVED from subscription dates, never stored (renewal restores access automatically).
-// G4. AFTER DELETE triggers on asset_files enqueue their private object prefix; submission_files enqueue storage keys.
+// G4. AFTER DELETE triggers on asset_files enqueue their private object prefix; normal submission_file deletes enqueue storage keys.
+//     purge_school suppresses per-file enqueueing and adds one submissions/<school_id>/ prefix row instead.
 // G5. [NULLSET]: composite FKs with nullable columns are MATCH SIMPLE (any NULL = FK skipped).
 //     Every nullable composite FK gets CHECK (all columns NULL or all NOT NULL).
 // G6. Access queries for students re-check live state (released lesson status ACTIVE or ARCHIVED, STUDENT audience,

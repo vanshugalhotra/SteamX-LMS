@@ -67,6 +67,11 @@ export const API_ERROR = {
     SCHOOL_INACTIVE: notActive('School'),
     SCHOOL_CODE_EXISTS: alreadyExists('School code'),
     SCHOOL_FORBIDDEN: 'Only platform staff can create schools.',
+    SCHOOL_CONFIRMATION_MISMATCH: 'The supplied school code does not match.',
+    SCHOOL_NOT_INACTIVE: 'School must be inactive before it can be purged.',
+    SCHOOL_HAS_ACTIVE_SUBSCRIPTION: 'School has a subscription that has not expired.',
+    SCHOOL_PURGE_PERMISSION_REQUIRED:
+      'The application database role lacks EXECUTE permission for school purge.',
   }),
 
   ...defineErrors({
