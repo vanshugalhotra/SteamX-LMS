@@ -26,4 +26,6 @@ export interface EnvConfig {
   dbBackupRetentionDays: number;
   dbMaxAllocatedStorageGb: number;
   protectData: boolean;
+  logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
+  cloudWatchRetentionDays: 30 | 90;
 }

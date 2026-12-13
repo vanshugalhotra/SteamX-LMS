@@ -193,7 +193,10 @@ export class LearningService {
     }
 
     const issuedAt = new Date();
-    const signedAccess = await this.assetAccess.issueForFile(asset.file, asset.type);
+    const signedAccess = await this.assetAccess.issueForFile(asset.file, asset.type, {
+      userId: auth.userId,
+      deliveryId,
+    });
     return {
       response: toLearningAssetAccess(signedAccess.response, {
         name: auth.name,

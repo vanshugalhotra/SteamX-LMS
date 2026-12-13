@@ -10,6 +10,31 @@ import type { Env } from '../config/env.schema.js';
 const IDLE_TIMEOUT_MS = 30_000;
 const MAX_LIFETIME_SECONDS = 1_800;
 const IDLE_IN_TRANSACTION_TIMEOUT_MS = 30_000;
+const SLOW_QUERY_MS = 1_000;
+const MAX_LOGGED_SQL_LENGTH = 500;
+
+type PrismaEventClient = {
+  $on(
+    event: 'warn' | 'error' | 'query',
+    callback: (event: { target?: string; query?: string; duration?: number }) => void,
+  ): void;
+};
+
+export function buildSlowQueryLog(
+  query: string,
+  duration: number,
+  target?: string,
+): { durationMs: number; operation?: string; target?: string; sql: string } | undefined {
+  if (duration <= SLOW_QUERY_MS) return undefined;
+  const operation = query.match(/^\s*(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i)?.[1]?.toUpperCase();
+  const sql = query.replace(/\s+/g, ' ').trim().slice(0, MAX_LOGGED_SQL_LENGTH);
+  return {
+    durationMs: duration,
+    ...(operation ? { operation } : {}),
+    ...(target ? { target } : {}),
+    sql,
+  };
+}
 
 /** Owns the PostgreSQL pool and Prisma client for the lifetime of the Nest application. */
 @Injectable()
@@ -20,6 +45,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     config: ConfigService<Env, true>,
     private readonly logger: PinoLogger,
   ) {
+    const logLevel = config.get('LOG_LEVEL', { infer: true });
     const pool = new Pool({
       connectionString: config.get('DATABASE_URL', { infer: true }),
       max: config.get('DB_POOL_MAX', { infer: true }),
@@ -32,9 +58,34 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       application_name: 'steamx-api',
     });
 
-    super({ adapter: new PrismaPg(pool) });
+    super({
+      adapter: new PrismaPg(pool),
+      log: [
+        { emit: 'event', level: 'warn' },
+        { emit: 'event', level: 'error' },
+        ...(['debug', 'trace'].includes(logLevel)
+          ? [{ emit: 'event' as const, level: 'query' as const }]
+          : []),
+      ],
+    });
     this.pool = pool;
     this.logger.setContext(PrismaService.name);
+
+    const eventClient = this as unknown as PrismaEventClient;
+
+    eventClient.$on('warn', (event) => {
+      this.logger.warn({ target: event.target }, 'Prisma warning');
+    });
+    eventClient.$on('error', (event) => {
+      this.logger.error({ target: event.target }, 'Prisma error');
+    });
+    eventClient.$on('query', (event) => {
+      if (typeof event.duration !== 'number' || event.duration <= SLOW_QUERY_MS) return;
+      if (typeof event.query !== 'string') return;
+      const fields = buildSlowQueryLog(event.query, event.duration, event.target);
+      if (!fields) return;
+      this.logger.warn(fields, 'Slow Prisma query');
+    });
 
     // Without this listener, a dropped idle connection crashes the process.
     this.pool.on('error', (err) => {

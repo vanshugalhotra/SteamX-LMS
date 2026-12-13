@@ -6,6 +6,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { randomUUID } from 'node:crypto';
 import { ItemType } from '../../../generated/prisma/client.js';
 import type { AuthContext } from '../../../auth/types/auth-context.js';
@@ -59,7 +60,10 @@ export class StudentSubmissionsService {
     private readonly submissions: StudentSubmissionsRepository,
     private readonly storage: StorageService,
     private readonly cleanup: StorageCleanupQueueService,
-  ) {}
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(StudentSubmissionsService.name);
+  }
 
   /** Returns a short-lived direct-to-storage PUT URL without creating a database row. */
   async createUpload(
@@ -202,6 +206,16 @@ export class StudentSubmissionsService {
 
       if (result.unchanged) {
         await this.cleanup.enqueueObjects(copiedKeys);
+      } else {
+        this.logger.info(
+          {
+            assignmentId,
+            deliveryId: access.deliveryId,
+            submissionId,
+            fileCount: files.length,
+          },
+          current?.id ? 'Submission resubmitted' : 'Submission created',
+        );
       }
       return toStudentSubmission(result.submission, assignment.dueAt, new Date());
     }

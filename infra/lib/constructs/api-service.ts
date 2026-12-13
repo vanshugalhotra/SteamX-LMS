@@ -127,7 +127,10 @@ export class ApiService extends Construct {
     const removalPolicy = props.config.protectData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
     this.logGroup = new logs.LogGroup(this, 'ApiLogGroup', {
       logGroupName: `/steamx/${props.config.envName}/api`,
-      retention: logs.RetentionDays.ONE_MONTH,
+      retention:
+        props.config.cloudWatchRetentionDays === 90
+          ? logs.RetentionDays.THREE_MONTHS
+          : logs.RetentionDays.ONE_MONTH,
       removalPolicy,
     });
     const imageTag = resolveImageTag(this);
@@ -136,6 +139,7 @@ export class ApiService extends Construct {
       image: ecs.ContainerImage.fromEcrRepository(props.repository, imageTag),
       environment: {
         NODE_ENV: 'production',
+        LOG_LEVEL: props.config.logLevel,
         SWAGGER_ENABLED: 'false',
         PORT: String(API_PORT),
         AWS_REGION: props.config.region,

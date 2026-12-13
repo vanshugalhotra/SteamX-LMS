@@ -77,11 +77,50 @@ describe('CleanupScheduler', () => {
     scheduler.start();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(logger.error).toHaveBeenCalledOnce();
+    expect(logger.error.mock.calls[0]?.[0]).toMatchObject({
+      job: 'storage-cleanup',
+      runId: expect.stringMatching(/^[0-9a-f]{8}$/i),
+      err: expect.anything(),
+      durationMs: expect.any(Number),
+    });
     expect(queue.drain).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(1_000);
     expect(queue.drain).toHaveBeenCalledTimes(2);
     scheduler.stop();
+  });
+
+  it('uses runId and only logs info when cleanup does work', async () => {
+    vi.useFakeTimers();
+    const idle = await createScheduler(true);
+    idle.scheduler.start();
+    await vi.advanceTimersByTimeAsync(1_000);
+    idle.logger.info.mockClear();
+    expect(idle.logger.debug).toHaveBeenCalledWith(
+      expect.objectContaining({
+        job: 'storage-cleanup',
+        runId: expect.stringMatching(/^[0-9a-f]{8}$/i),
+        durationMs: expect.any(Number),
+      }),
+      'Cleanup run completed with no changes',
+    );
+    idle.scheduler.stop();
+
+    const work = await createScheduler(true, {
+      drain: vi.fn().mockResolvedValue({ done: 1, failed: 0, skipped: 0 }),
+    });
+    work.scheduler.start();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(work.logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        job: 'storage-cleanup',
+        runId: expect.stringMatching(/^[0-9a-f]{8}$/i),
+        queueDone: 1,
+        durationMs: expect.any(Number),
+      }),
+      'Cleanup run completed',
+    );
+    work.scheduler.stop();
   });
 
   it('does not reschedule a tick that is still running when stopped', async () => {
@@ -131,6 +170,7 @@ describe('CleanupScheduler', () => {
       debug: vi.fn(),
       info: vi.fn(),
       error: vi.fn(),
+      runInContext: vi.fn(async (fn: () => unknown) => await fn()),
     };
     const module = await Test.createTestingModule({
       providers: [

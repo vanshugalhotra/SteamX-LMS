@@ -322,8 +322,6 @@ export class UsersService {
         {
           actorId: actor.userId,
           userId: renamed.id,
-          oldSteamxId: user.steamxId,
-          newSteamxId: renamed.steamxId,
         },
         'User SteamX ID renamed',
       );

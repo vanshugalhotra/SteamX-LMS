@@ -80,7 +80,11 @@ export class AssetAccessService {
    * @returns The temporary URL, expiry, asset type, and MIME type.
    * @throws Error when the file has no MIME type or its asset type cannot be served.
    */
-  async issueForFile(file: AssetFileForSigning, assetType: AssetType): Promise<AssetAccessResult> {
+  async issueForFile(
+    file: AssetFileForSigning,
+    assetType: AssetType,
+    context?: { userId: string; deliveryId: string },
+  ): Promise<AssetAccessResult> {
     if (!file.mimeType) {
       throw new Error('READY asset file is missing its MIME type.');
     }
@@ -91,6 +95,13 @@ export class AssetAccessService {
 
       const { cookies, expiresAt } = this.mediaCookieSigner.sign(file.assetId, file.id);
       const mediaBaseUrl = this.config.get('mediaPlayback', { infer: true }).baseUrl;
+      this.logger.debug(
+        {
+          assetId: file.assetId,
+          ...(context ? { userId: context.userId, deliveryId: context.deliveryId } : {}),
+        },
+        'Signed asset access cookie issued',
+      );
       return {
         response: {
           url: `${mediaBaseUrl}/media/${file.assetId}/${file.id}/hls/index.m3u8`,
@@ -109,6 +120,13 @@ export class AssetAccessService {
       contentType: file.mimeType,
       filename: file.originalFilename ?? undefined,
     });
+    this.logger.debug(
+      {
+        assetId: file.assetId,
+        ...(context ? { userId: context.userId, deliveryId: context.deliveryId } : {}),
+      },
+      'Signed asset access URL issued',
+    );
     return {
       response: { url, expiresAt, type: assetType, mimeType: file.mimeType },
       cookies: [],

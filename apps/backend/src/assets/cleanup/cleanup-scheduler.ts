@@ -1,10 +1,10 @@
 import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
+import { randomUUID } from 'node:crypto';
 import type { Env } from '../../config/env.schema.js';
 import { StorageCleanupQueueService } from '../../storage/storage-cleanup-queue.service.js';
 import { AssetCleanupService } from './asset-cleanup.service.js';
-import { safeError } from '../../common/errors/safe-error.js';
 
 /** Schedules non-overlapping storage-queue and stale-asset cleanup runs in the API process. */
 @Injectable()
@@ -85,35 +85,54 @@ export class CleanupScheduler implements OnApplicationBootstrap, OnApplicationSh
 
   /** Runs cleanup, logs its outcome, and schedules the next run after completion. */
   private async tick(): Promise<void> {
-    try {
-      const result = await this.runOnce();
-      const counts = {
-        queueDone: result.queue.done,
-        queueFailed: result.queue.failed,
-        queueSkipped: result.queue.skipped,
-        staleFilesDeleted: result.assets.staleFilesDeleted,
-        ghostAssetsDeleted: result.assets.ghostAssetsDeleted,
-      };
-      if (
-        result.queue.done > 0 ||
-        result.assets.staleFilesDeleted > 0 ||
-        result.assets.ghostAssetsDeleted > 0
-      ) {
-        this.logger.info(counts, 'Cleanup run completed');
-      } else {
-        this.logger.debug(counts, 'Cleanup run completed with no changes');
-      }
-    } catch (error) {
-      // Keep the scheduler alive after transient failures; the next run can retry pending work.
-      this.logger.error({ error: safeError(error) }, 'Cleanup run failed');
-    } finally {
-      this.timer = undefined;
-      // Schedule after the run finishes so a slow cleanup cannot overlap its next tick.
-      if (!this.stopped) {
-        this.scheduleNext();
-      } else {
-        this.started = false;
-      }
-    }
+    const runId = randomUUID().slice(0, 8);
+    const startedAt = Date.now();
+    await this.logger.runInContext(
+      async () => {
+        try {
+          const result = await this.runOnce();
+          const durationMs = Date.now() - startedAt;
+          const counts = {
+            queueDone: result.queue.done,
+            queueFailed: result.queue.failed,
+            queueSkipped: result.queue.skipped,
+            staleFilesDeleted: result.assets.staleFilesDeleted,
+            ghostAssetsDeleted: result.assets.ghostAssetsDeleted,
+            durationMs,
+            job: 'storage-cleanup',
+            runId,
+          };
+          if (
+            result.queue.done > 0 ||
+            result.assets.staleFilesDeleted > 0 ||
+            result.assets.ghostAssetsDeleted > 0
+          ) {
+            this.logger.info(counts, 'Cleanup run completed');
+          } else {
+            this.logger.debug(counts, 'Cleanup run completed with no changes');
+          }
+        } catch (error) {
+          // Keep the scheduler alive after transient failures; the next run can retry pending work.
+          this.logger.error(
+            {
+              err: error,
+              job: 'storage-cleanup',
+              runId,
+              durationMs: Date.now() - startedAt,
+            },
+            'Cleanup run failed',
+          );
+        } finally {
+          this.timer = undefined;
+          // Schedule after the run finishes so a slow cleanup cannot overlap its next tick.
+          if (!this.stopped) {
+            this.scheduleNext();
+          } else {
+            this.started = false;
+          }
+        }
+      },
+      { bindings: { job: 'storage-cleanup', runId } },
+    );
   }
 }

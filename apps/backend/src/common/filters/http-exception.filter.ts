@@ -124,12 +124,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const statusCode = getStatusCode(error);
     const exceptionResponse = getExceptionResponse(error);
     const isServerError = statusCode >= 500;
+    const code = getCode(exceptionResponse, statusCode);
+    response.locals ??= {};
+    response.locals.errorCode = code;
+    response.locals.statusCode = statusCode;
 
     if (isServerError && !isPoolTimeout) {
       const originalError = exception instanceof Error ? exception : new Error(String(exception));
       this.logger.error({
         err: originalError,
         requestId,
+        code,
+        statusCode,
         msg: 'Unhandled request error',
       });
     }
@@ -149,7 +155,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     response.status(statusCode).json({
       statusCode,
-      code: getCode(exceptionResponse, statusCode),
+      code,
       message: getMessage(error, exceptionResponse, statusCode),
       ...(statusCode < 500 &&
         exceptionResponse?.details !== undefined && { details: exceptionResponse.details }),
