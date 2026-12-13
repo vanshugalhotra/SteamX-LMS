@@ -96,3 +96,11 @@
     @apply bg-background font-sans text-foreground antialiased;
   }
 }
+
+@utility bg-spectrum-x {
+  background-image: linear-gradient(to right, var(--color-brand-sun), var(--color-brand-coral), var(--color-brand-tertiary), var(--color-brand-teal));
+}
+
+@utility bg-spectrum-y {
+  background-image: linear-gradient(to bottom, var(--color-brand-sun), var(--color-brand-coral), var(--color-brand-tertiary), var(--color-brand-teal));
+}
