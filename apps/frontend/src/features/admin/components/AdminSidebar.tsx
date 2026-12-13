@@ -67,7 +67,8 @@ function SidebarItem({
         className={cn(
           navItemClass,
           'cursor-default opacity-50',
-          compact && 'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0',
+          compact &&
+            'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0',
         )}
       >
         {icon}
@@ -88,7 +89,8 @@ function SidebarItem({
           className={cn(
             navItemClass,
             'flex-1',
-            compact && 'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
+            compact &&
+              'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
             active ? navActiveClass : navIdleClass,
           )}
           aria-current={active && !current ? 'page' : undefined}

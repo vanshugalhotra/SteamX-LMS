@@ -42,7 +42,8 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
   const navClass = ({ isActive }: { isActive: boolean }) =>
     cn(
       navItemClass,
-      compact && 'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
+      compact &&
+        'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
       isActive ? navActiveClass : navIdleClass,
     );
 
@@ -85,7 +86,9 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
                 compact && 'portal-logo-collapse',
                 'motion-safe:group-hover:rotate-12 motion-safe:group-hover:scale-110 motion-reduce:transition-none',
               )}
-              className={compact ? 'lg:[&>img:first-child]:size-16 lg:[&>img+img]:hidden' : undefined}
+              className={
+                compact ? 'lg:[&>img:first-child]:size-16 lg:[&>img+img]:hidden' : undefined
+              }
             />
           </Link>
           <button
@@ -142,7 +145,10 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
           }}
           className="absolute top-9 -right-3.5 z-50 hidden size-7 place-items-center rounded-full border border-gray-200 bg-white text-brand-navy shadow-md outline-none transition-colors hover:border-coral-500 hover:text-coral-700 focus-visible:ring-4 focus-visible:ring-ring/40 lg:grid"
         >
-          <ChevronLeft className={cn('size-3.5 transition-transform', compact && 'rotate-180')} aria-hidden="true" />
+          <ChevronLeft
+            className={cn('size-3.5 transition-transform', compact && 'rotate-180')}
+            aria-hidden="true"
+          />
         </button>
       </aside>
     </>

@@ -131,8 +131,18 @@ export function StudentLayout() {
           <CalendarDate />
           <PortalSearch
             items={[
-              { label: 'Dashboard', to: PATHS.student.dashboard, group: 'Student', icon: <PortalIcon name="dashboard" /> },
-              { label: 'Courses', to: PATHS.student.courses, group: 'Student', icon: <PortalIcon name="courses" /> },
+              {
+                label: 'Dashboard',
+                to: PATHS.student.dashboard,
+                group: 'Student',
+                icon: <PortalIcon name="dashboard" />,
+              },
+              {
+                label: 'Courses',
+                to: PATHS.student.courses,
+                group: 'Student',
+                icon: <PortalIcon name="courses" />,
+              },
             ]}
             placeholder="Search or jump to a page"
             ariaLabel="Search or jump to a page"

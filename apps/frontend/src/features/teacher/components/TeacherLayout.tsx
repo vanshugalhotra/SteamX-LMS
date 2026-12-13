@@ -57,7 +57,12 @@ export function TeacherLayout() {
               {!headerSlotActive && (
                 <PortalSearch
                   items={[
-                    { label: 'My Deliveries', to: PATHS.teacher.deliveries, group: 'Teaching', icon: <PortalIcon name="deliveries" /> },
+                    {
+                      label: 'My Deliveries',
+                      to: PATHS.teacher.deliveries,
+                      group: 'Teaching',
+                      icon: <PortalIcon name="deliveries" />,
+                    },
                   ]}
                   placeholder="Search or jump to a page"
                   ariaLabel="Search or jump to a page"

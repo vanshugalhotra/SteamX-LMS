@@ -98,35 +98,22 @@
 }
 
 @utility bg-spectrum-x {
-  background-image: linear-gradient(
-    to right,
-    #FF9A1F,
-    #F2336E,
-    #B02BD8,
-    #2F6BFF,
-    #19D3F3
-  );
+  background-image: linear-gradient(to right, #ff9a1f, #f2336e, #b02bd8, #2f6bff, #19d3f3);
 }
 
 @utility bg-spectrum-y {
-  background-image: linear-gradient(
-    to bottom,
-    #FF9A1F,
-    #F2336E,
-    #B02BD8,
-    #2F6BFF,
-    #19D3F3
-  );
+  background-image: linear-gradient(to bottom, #ff9a1f, #f2336e, #b02bd8, #2f6bff, #19d3f3);
 }
 
 .portal-search-control:focus-within {
-  background: linear-gradient(#fff, #fff) padding-box,
+  background:
+    linear-gradient(#fff, #fff) padding-box,
     linear-gradient(90deg, #ff9a1f, #f2336e, #b02bd8, #2f6bff, #19d3f3) border-box;
   border: 1.5px solid transparent;
 }
 
 .portal-logo-collapse {
-  animation: portal-logo-collapse 560ms cubic-bezier(.3, 1.25, .5, 1) both;
+  animation: portal-logo-collapse 560ms cubic-bezier(0.3, 1.25, 0.5, 1) both;
   transform-origin: center;
 }
 
@@ -137,11 +124,11 @@
   }
   18% {
     opacity: 0;
-    transform: rotate(90deg) scale(.55);
+    transform: rotate(90deg) scale(0.55);
   }
   42% {
     opacity: 0;
-    transform: rotate(180deg) scale(.55);
+    transform: rotate(180deg) scale(0.55);
   }
   72% {
     opacity: 1;
