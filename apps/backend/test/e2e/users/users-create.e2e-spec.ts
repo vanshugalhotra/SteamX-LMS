@@ -74,6 +74,163 @@ describe('User creation endpoints (e2e)', () => {
     ).resolves.toMatchObject({ schoolId: ctx.fixture.schoolA.school.id });
   });
 
+  it('protects teacher and student creates with an optional client id', async () => {
+    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
+
+    const teacherId = randomUUID();
+    const teacher = await ctx
+      .createTeacher(
+        adminCookie,
+        createTeacherBody(ctx.fixture.schoolA.school.id, 'Client ID Teacher', { id: teacherId }),
+      )
+      .expect(201);
+    ctx.trackUser(teacher.body);
+    expect(teacher.body.id).toBe(teacherId);
+    expectError(
+      await ctx.createTeacher(
+        adminCookie,
+        createTeacherBody(ctx.fixture.schoolA.school.id, 'Repeated Teacher', { id: teacherId }),
+      ),
+      409,
+      'DUPLICATE_REQUEST',
+    );
+    const role = await ctx.prisma.role.findUniqueOrThrow({
+      where: { key: 'teacher' },
+      select: { id: true },
+    });
+    try {
+      await ctx.prisma.user.create({
+        data: {
+          id: teacherId,
+          steamxId: `${ctx.fixture.schoolA.school.code}-PROBE000`,
+          name: 'Primary key probe',
+          passwordHash: 'probe',
+          schoolId: ctx.fixture.schoolA.school.id,
+          roleId: role.id,
+          userType: UserType.SCHOOL_STAFF,
+        },
+      });
+      throw new Error('Expected direct primary-key duplicate');
+    } catch (error) {
+      expect(error).toMatchObject({
+        code: 'P2002',
+        meta: expect.objectContaining({
+          driverAdapterError: expect.objectContaining({
+            cause: expect.objectContaining({
+              constraint: expect.objectContaining({ index: 'users_pkey' }),
+            }),
+          }),
+        }),
+      });
+    }
+
+    const studentId = randomUUID();
+    const student = await ctx
+      .createStudent(
+        adminCookie,
+        createStudentBody(
+          ctx.fixture.schoolA.school.id,
+          ctx.fixture.schoolA.section.id,
+          'Client ID Student',
+          { id: studentId },
+        ),
+      )
+      .expect(201);
+    ctx.trackUser(student.body);
+    expect(student.body.id).toBe(studentId);
+    expectError(
+      await ctx.createStudent(
+        adminCookie,
+        createStudentBody(
+          ctx.fixture.schoolA.school.id,
+          ctx.fixture.schoolA.section.id,
+          'Repeated Student',
+          { id: studentId },
+        ),
+      ),
+      409,
+      'DUPLICATE_REQUEST',
+    );
+
+    const parallelId = randomUUID();
+    const parallelBody = createTeacherBody(ctx.fixture.schoolA.school.id, 'Parallel Client ID', {
+      id: parallelId,
+    });
+    const parallel = await Promise.all([
+      ctx.createTeacher(adminCookie, parallelBody),
+      ctx.createTeacher(adminCookie, parallelBody),
+    ]);
+    expect(parallel.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 409]);
+    const successes = parallel.filter((response) => response.status === 201);
+    if (successes[0]) ctx.trackUser(successes[0].body);
+    const failures = parallel.filter((response) => response.status === 409);
+    if (failures[0]) expect(failures[0].body.code).toBe('DUPLICATE_REQUEST');
+  });
+
+  it('keeps failed user IDs reusable and hides cross-school ID ownership', async () => {
+    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
+
+    const duplicateEmailId = randomUUID();
+    const existingEmail = `existing-${randomUUID()}@example.com`;
+    const existing = await ctx
+      .createTeacher(
+        adminCookie,
+        createTeacherBody(ctx.fixture.schoolA.school.id, 'Existing Email', {
+          email: existingEmail,
+        }),
+      )
+      .expect(201);
+    ctx.trackUser(existing.body);
+    expectError(
+      await ctx.createTeacher(
+        adminCookie,
+        createTeacherBody(ctx.fixture.schoolA.school.id, 'Duplicate Email', {
+          id: duplicateEmailId,
+          email: existingEmail,
+        }),
+      ),
+      409,
+      'CONFLICT',
+    );
+    const reusable = await ctx
+      .createTeacher(
+        adminCookie,
+        createTeacherBody(ctx.fixture.schoolA.school.id, 'Reusable ID', {
+          id: duplicateEmailId,
+          email: `fixed-${randomUUID()}@example.com`,
+        }),
+      )
+      .expect(201);
+    ctx.trackUser(reusable.body);
+    expect(reusable.body.id).toBe(duplicateEmailId);
+
+    const foreignId = randomUUID();
+    const first = await ctx
+      .createTeacher(
+        adminCookie,
+        createTeacherBody(ctx.fixture.schoolA.school.id, 'School A ID', { id: foreignId }),
+      )
+      .expect(201);
+    ctx.trackUser(first.body);
+    expectError(
+      await ctx.createTeacher(
+        adminCookie,
+        createTeacherBody(ctx.fixture.schoolB.school.id, 'School B ID', { id: foreignId }),
+      ),
+      409,
+      'DUPLICATE_REQUEST',
+    );
+
+    expectError(
+      await ctx.createTeacher(
+        adminCookie,
+        createTeacherBody(ctx.fixture.schoolA.school.id, 'Invalid ID', { id: 'not-a-uuid' }),
+      ),
+      400,
+      'VALIDATION_ERROR',
+    );
+  });
+
   it.each([
     ['short name', 'Li', /^LI[A-Z]{2}[0-9]{3}$/],
     ['single name', 'Madonna', /^MADONNA[0-9]{3}$/],

@@ -338,6 +338,66 @@ describe('Delivery assignment endpoints (e2e)', () => {
     return template.id;
   }
 
+  it('protects assignment creates with an optional client id', async () => {
+    const id = randomUUID();
+    const created = await postAssignment({ id, title: 'Client ID assignment' }).expect(201);
+    assignmentIds.push(created.body.id);
+    expect(created.body.id).toBe(id);
+
+    expectError(
+      await postAssignment({ id, title: 'Repeated client ID assignment' }),
+      409,
+      'DUPLICATE_REQUEST',
+    );
+
+    const parallelId = randomUUID();
+    const body = { id: parallelId, title: 'Parallel client ID assignment' };
+    const parallel = await Promise.all([postAssignment(body), postAssignment(body)]);
+    expect(parallel.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 409]);
+    const success = parallel.find((response) => response.status === 201);
+    if (success) assignmentIds.push(success.body.id);
+    const failure = parallel.find((response) => response.status === 409);
+    if (failure) expect(failure.body.code).toBe('DUPLICATE_REQUEST');
+
+    expectError(
+      await postAssignment({ id: 'not-a-uuid', title: 'Invalid client ID' }),
+      400,
+      'VALIDATION_ERROR',
+    );
+
+    const reusableId = randomUUID();
+    expectError(await postAssignment({ id: reusableId, title: '' }), 400, 'VALIDATION_ERROR');
+    const reusable = await postAssignment({
+      id: reusableId,
+      title: 'Reusable assignment ID',
+    }).expect(201);
+    assignmentIds.push(reusable.body.id);
+    expect(reusable.body.id).toBe(reusableId);
+
+    const foreignId = randomUUID();
+    const inFirstDelivery = await postAssignment(
+      { id: foreignId, title: 'First delivery assignment' },
+      deliveryId,
+    ).expect(201);
+    assignmentIds.push(inFirstDelivery.body.id);
+    expectError(
+      await postAssignment({ id: foreignId, title: 'Other delivery assignment' }, secondDeliveryId),
+      409,
+      'DUPLICATE_REQUEST',
+    );
+  });
+
+  it('serializes parallel assignment item replacements', async () => {
+    const draft = await postAssignment({ title: 'Parallel save draft' }).expect(201);
+    assignmentIds.push(draft.body.id);
+
+    const saves = await Promise.all([
+      patchAssignment(draft.body.id, { items: textBlueprint.items }),
+      patchAssignment(draft.body.id, { items: choiceBlueprint.items }),
+    ]);
+    expect(saves.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 200]);
+  });
+
   it('creates drafts with course-scoped module and lesson anchors', async () => {
     const draft = await postAssignment({ title: '  Incomplete draft  ' }).expect(201);
     assignmentIds.push(draft.body.id);

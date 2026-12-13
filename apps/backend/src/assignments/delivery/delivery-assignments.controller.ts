@@ -67,7 +67,9 @@ export class DeliveryAssignmentsController {
   @ApiCreatedResponse({ type: DeliveryAssignmentResponseDto })
   @ApiBadRequestResponse({ description: 'The request shape or UUID is invalid.' })
   @ApiNotFoundResponse({ description: 'Delivery or anchor is not visible in the delivery course.' })
-  @ApiConflictResponse({ description: 'DELIVERY_NOT_ACTIVE.' })
+  @ApiConflictResponse({
+    description: 'DUPLICATE_REQUEST for a repeated client id, or DELIVERY_NOT_ACTIVE.',
+  })
   @ApiForbiddenResponse({ description: 'Permission denied or SUBSCRIPTION_EXPIRED.' })
   create(
     @CurrentAuth() actor: AuthContext,

@@ -38,6 +38,7 @@ fallback mapping.
 | `CANNOT_RESET_OWN_PASSWORD`              |         400 | A user tries to reset their own password through the admin flow.             | None                                    |
 | `CLASS_SECTION_EXISTS`                   |         409 | A class section conflicts with an existing section.                          | None                                    |
 | `CONFLICT`                               |         409 | Generic conflict, including an unmapped unique constraint.                   | None                                    |
+| `DUPLICATE_REQUEST`                      |         409 | A retry supplied an ID that already identifies a processed request.          | None                                    |
 | `COURSE_NOT_ACTIVE`                      |         409 | A subscription operation requires an active course.                          | None                                    |
 | `DATABASE_QUERY_TIMEOUT`                 |         503 | A database statement exceeded the configured statement timeout.              | None                                    |
 | `DATABASE_UNAVAILABLE`                   |         503 | The runtime pool cannot acquire a database connection before its timeout.    | None                                    |

@@ -82,6 +82,50 @@ export function isForeignKeyViolation(error: unknown): boolean {
   );
 }
 
+/** Identifies a primary-key uniqueness conflict without matching email or SteamX ID constraints. */
+export function isPrimaryKeyConflict(error: unknown): boolean {
+  if (!isPrismaKnownError(error) || error.code !== 'P2002') {
+    return false;
+  }
+
+  if (typeof error.meta === 'object' && error.meta !== null) {
+    const meta = error.meta as Record<string, unknown>;
+    const target = meta.target;
+    const targets = Array.isArray(target) ? target : [target];
+    if (targets.some((value) => typeof value === 'string' && /(?:^|_)pkey$/i.test(value))) {
+      return true;
+    }
+    if (
+      targets.length === 1 &&
+      typeof targets[0] === 'string' &&
+      targets[0].toLowerCase() === 'id'
+    ) {
+      return true;
+    }
+
+    if ('driverAdapterError' in meta) {
+      const adapterError = meta.driverAdapterError;
+      if (typeof adapterError === 'object' && adapterError !== null && 'cause' in adapterError) {
+        const cause = adapterError.cause;
+        if (typeof cause === 'object' && cause !== null && 'constraint' in cause) {
+          const constraint = cause.constraint;
+          if (
+            typeof constraint === 'object' &&
+            constraint !== null &&
+            'index' in constraint &&
+            typeof constraint.index === 'string' &&
+            /(?:^|_)pkey$/i.test(constraint.index)
+          ) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
 /** Returns the final non-empty line from a Prisma or adapter error message. */
 export function getPrismaReason(error: unknown): string {
   if (typeof error !== 'object' || error === null || !('message' in error)) {

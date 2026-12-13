@@ -40,6 +40,7 @@ export class DeliveryAssignmentsRepository {
 
   /** Creates an assignment and its complete nested item content in one transaction. */
   create(data: {
+    id?: string;
     schoolId: string;
     deliveryId: string;
     courseId: string;
@@ -55,6 +56,7 @@ export class DeliveryAssignmentsRepository {
     return this.prisma.$transaction(async (tx) => {
       const assignment = await tx.assignment.create({
         data: {
+          ...(data.id === undefined ? {} : { id: data.id }),
           schoolId: data.schoolId,
           deliveryId: data.deliveryId,
           courseId: data.courseId,
@@ -162,6 +164,16 @@ export class DeliveryAssignmentsRepository {
     rubric: AssignmentBlueprint['rubric'] | undefined,
   ): Promise<AssignmentDetailRecord | null> {
     return this.prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id"
+        FROM "assignments"
+        WHERE "id" = ${id}::uuid
+          AND "delivery_id" = ${deliveryId}::uuid
+        FOR UPDATE
+      `;
+      if (!locked) {
+        return null;
+      }
       if (items !== undefined) {
         await tx.assignmentItemOption.deleteMany({
           where: { item: { is: { assignmentId: id } } },

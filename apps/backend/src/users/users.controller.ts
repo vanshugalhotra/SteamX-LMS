@@ -78,7 +78,7 @@ export class UsersController {
   @ApiBadRequestResponse({ description: 'Teacher details are invalid.' })
   @ApiConflictResponse({
     description:
-      'School is inactive, a unique user value conflicts, or a SteamX ID could not be allocated.',
+      'DUPLICATE_REQUEST for a repeated client id; otherwise a school, unique user, or SteamX ID conflict.',
   })
   @ApiNotFoundResponse({ description: 'School not found.' })
   createTeacher(
@@ -100,7 +100,7 @@ export class UsersController {
   @ApiBadRequestResponse({ description: 'Student details are invalid.' })
   @ApiConflictResponse({
     description:
-      'School is inactive, a unique user value conflicts, or a SteamX ID could not be allocated.',
+      'DUPLICATE_REQUEST for a repeated client id; otherwise a school, unique user, or SteamX ID conflict.',
   })
   @ApiNotFoundResponse({
     description: 'School or class section not found.',

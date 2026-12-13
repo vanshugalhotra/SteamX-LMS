@@ -351,6 +351,17 @@ describe('Assignment template endpoints (e2e)', () => {
     }).expect(400);
   });
 
+  it('serializes parallel template blueprint saves', async () => {
+    const courseId = await createCourse('Parallel template saves');
+    const template = await createTemplate(courseId, validTextBlueprint);
+
+    const saves = await Promise.all([
+      patchTemplate(adminCookie, template.id, { blueprint: validTextBlueprint }),
+      patchTemplate(adminCookie, template.id, { blueprint: validChoiceBlueprint }),
+    ]);
+    expect(saves.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 200]);
+  });
+
   it('allows incomplete drafts, checks activation and active edits, and enforces lifecycle transitions', async () => {
     const courseId = await createCourse('Template lifecycle course');
     const incomplete = await createTemplate(courseId, {

@@ -1,8 +1,9 @@
 /** Applies assignment creation and read rules for visible deliveries. */
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
+import { isPrimaryKeyConflict } from '../../common/errors/prisma-error.js';
 import { paginate } from '../../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
 import { CourseModulesService } from '../../curriculum/course-modules/course-modules.service.js';
@@ -16,7 +17,7 @@ import type {
   DeliveryAssignmentResponseDto,
   DeliveryAssignmentSummaryDto,
 } from '../dto/delivery-assignment-response.dto.js';
-import type {} from './delivery-assignments.repository.js';
+import type { AssignmentDetailRecord } from './delivery-assignments.repository.js';
 import { DeliveryAssignmentAccessService } from './delivery-assignment-access.service.js';
 import { toDeliveryAssignmentDetailResponse } from './delivery-assignment-response.js';
 import { toDeliveryAssignmentSummary } from './delivery-assignments.mapper.js';
@@ -46,18 +47,27 @@ export class DeliveryAssignmentsService {
     const blueprint = parseAssignmentBlueprint(
       body.blueprint ?? { items: [], rubric: null, allowResubmission: false },
     );
-    const assignment = await this.assignments.create({
-      schoolId: delivery.schoolId,
-      deliveryId: delivery.id,
-      courseId: delivery.courseId,
-      moduleId: body.moduleId ?? null,
-      lessonId: body.lessonId ?? null,
-      title: body.title,
-      description: body.description ?? null,
-      dueAt: body.dueAt ? new Date(body.dueAt) : null,
-      createdById: actor.userId,
-      blueprint,
-    });
+    let assignment: AssignmentDetailRecord;
+    try {
+      assignment = await this.assignments.create({
+        id: body.id,
+        schoolId: delivery.schoolId,
+        deliveryId: delivery.id,
+        courseId: delivery.courseId,
+        moduleId: body.moduleId ?? null,
+        lessonId: body.lessonId ?? null,
+        title: body.title,
+        description: body.description ?? null,
+        dueAt: body.dueAt ? new Date(body.dueAt) : null,
+        createdById: actor.userId,
+        blueprint,
+      });
+    } catch (error) {
+      if (isPrimaryKeyConflict(error)) {
+        throw new ConflictException(API_ERROR.DUPLICATE_REQUEST);
+      }
+      throw error;
+    }
     this.logger.info(
       { actorId: actor.userId, deliveryId, assignmentId: assignment.id },
       'Delivery assignment created',

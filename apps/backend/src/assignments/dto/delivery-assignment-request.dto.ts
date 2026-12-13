@@ -10,6 +10,7 @@ import {
   IsDateString,
   IsEnum,
   IsNotEmpty,
+  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
@@ -43,6 +44,11 @@ export class AssignmentRubricOverrideDto implements AssignmentRubricItem {
 }
 
 export class CreateDeliveryAssignmentDto {
+  @ApiPropertyOptional({ format: 'uuid', description: 'Optional client-supplied primary key.' })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
   @ApiProperty({ minLength: 1, maxLength: ASSIGNMENT_LIMITS.titleMaxLength })
   @Trim()
   @IsString()

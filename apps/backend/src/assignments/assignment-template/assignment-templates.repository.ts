@@ -72,15 +72,26 @@ export class AssignmentTemplatesRepository {
     body: UpdateAssignmentTemplateDto,
     blueprint?: AssignmentBlueprint,
   ): Promise<AssignmentTemplate | null> {
-    const result = await this.prisma.assignmentTemplate.updateMany({
-      where: { id, status },
-      data: {
-        ...(body.title === undefined ? {} : { title: body.title }),
-        ...(body.description === undefined ? {} : { description: body.description }),
-        ...(blueprint === undefined ? {} : { blueprint: toJsonInput(blueprint) }),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id"
+        FROM "assignment_templates"
+        WHERE "id" = ${id}::uuid
+        FOR UPDATE
+      `;
+      if (!locked) {
+        return null;
+      }
+      const result = await tx.assignmentTemplate.updateMany({
+        where: { id, status },
+        data: {
+          ...(body.title === undefined ? {} : { title: body.title }),
+          ...(body.description === undefined ? {} : { description: body.description }),
+          ...(blueprint === undefined ? {} : { blueprint: toJsonInput(blueprint) }),
+        },
+      });
+      return result.count === 0 ? null : tx.assignmentTemplate.findUnique({ where: { id } });
     });
-    return result.count === 0 ? null : this.findById(id);
   }
 
   /** Updates status only if it still matches the value read by the service. */

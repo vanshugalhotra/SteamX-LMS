@@ -40,6 +40,7 @@ export const API_ERROR = {
     FORBIDDEN: 'Forbidden',
     CONFLICT: 'Resource already exists',
     RELATED_DATA_CONFLICT: 'Operation conflicts with related data',
+    DUPLICATE_REQUEST: 'This request was already processed. Refresh and check the list.',
     RESOURCE_IN_USE: 'Resource has dependent records and cannot be deleted',
     INTERNAL_ERROR: 'Internal server error',
     DATABASE_UNAVAILABLE: 'Database temporarily unavailable',
