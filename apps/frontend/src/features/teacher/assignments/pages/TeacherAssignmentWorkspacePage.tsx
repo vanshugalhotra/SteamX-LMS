@@ -18,6 +18,7 @@ import { PATHS } from '@/lib/paths';
 import { useListParams } from '@/lib/use-list-params';
 import { TEACHER_ASSIGNMENT_PAGE_SIZE, TEACHER_ASSIGNMENT_STATUS_FILTERS } from '../config';
 import type { DeliveryAssignmentStatusFilter, DeliveryAssignmentSummary } from '../model/types';
+import { AssignmentLifecycleActions } from '../components/AssignmentLifecycleActions';
 
 interface WorkspaceAssignment {
   deliveryId: string;
@@ -79,6 +80,11 @@ export function TeacherAssignmentWorkspacePage() {
     (page - 1) * TEACHER_ASSIGNMENT_PAGE_SIZE,
     page * TEACHER_ASSIGNMENT_PAGE_SIZE,
   );
+
+  useEffect(() => {
+    const maxPage = Math.max(1, Math.ceil(visibleRows.length / TEACHER_ASSIGNMENT_PAGE_SIZE));
+    if (page > maxPage) setPage(maxPage);
+  }, [visibleRows.length, page, setPage]);
   const retry = () => {
     void Promise.all([deliveries.refetch(), ...assignmentQueries.map((query) => query.refetch())]);
   };
@@ -192,6 +198,14 @@ export function TeacherAssignmentWorkspacePage() {
                     >
                       Edit
                     </Link>
+                    <AssignmentLifecycleActions
+                      deliveryId={deliveryId}
+                      assignmentId={assignment.id}
+                      title={assignment.title}
+                      status={assignment.status}
+                      submissionCount={assignment.submissionCount}
+                      className="mt-2"
+                    />
                   </div>
                 </div>
               </div>

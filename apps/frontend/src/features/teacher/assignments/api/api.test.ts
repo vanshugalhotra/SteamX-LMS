@@ -3,9 +3,12 @@ import { apiFetch } from '@/lib/api-client';
 import {
   buildDeliveryAssignmentListSearchParams,
   createDeliveryAssignment,
+  deleteDeliveryAssignment,
   fetchAllDeliveryAssignments,
   fetchDeliveryAssignment,
   fetchDeliveryAssignments,
+  publishDeliveryAssignment,
+  unpublishDeliveryAssignment,
   updateDeliveryAssignment,
 } from './api';
 
@@ -87,6 +90,28 @@ describe('delivery assignment API', () => {
         dueAt: null,
         allowResubmission: false,
       }),
+    });
+  });
+  it('publishes an assignment at the lifecycle endpoint', async () => {
+    await publishDeliveryAssignment('delivery-1', 'assignment-1');
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/deliveries/delivery-1/assignments/assignment-1/publish',
+      { method: 'POST' },
+    );
+  });
+
+  it('unpublishes an assignment at the lifecycle endpoint', async () => {
+    await unpublishDeliveryAssignment('delivery-1', 'assignment-1');
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/deliveries/delivery-1/assignments/assignment-1/unpublish',
+      { method: 'POST' },
+    );
+  });
+
+  it('deletes an unused assignment at the assignment endpoint', async () => {
+    await deleteDeliveryAssignment('delivery-1', 'assignment-1');
+    expect(mockedApiFetch).toHaveBeenCalledWith('/deliveries/delivery-1/assignments/assignment-1', {
+      method: 'DELETE',
     });
   });
 });

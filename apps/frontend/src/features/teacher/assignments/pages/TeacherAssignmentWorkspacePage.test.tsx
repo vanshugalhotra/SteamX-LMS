@@ -16,6 +16,9 @@ vi.mock('@/features/teacher/deliveries/api/api', () => ({
 vi.mock('../api/api', () => ({
   fetchDeliveryAssignments: vi.fn(),
   fetchAllDeliveryAssignments: vi.fn(),
+  publishDeliveryAssignment: vi.fn(),
+  unpublishDeliveryAssignment: vi.fn(),
+  deleteDeliveryAssignment: vi.fn(),
 }));
 vi.mock('@/features/teacher/deliveries/queries', () => ({
   useTeacherDeliverySearch: vi.fn(),

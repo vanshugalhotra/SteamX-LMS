@@ -1,12 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import { fetchDelivery, fetchDeliveryReleaseOutline } from '@/features/deliveries/api/api';
-import { fetchDeliveryAssignments, fetchDeliveryAssignment } from '../api/api';
+import {
+  deleteDeliveryAssignment,
+  fetchDeliveryAssignments,
+  fetchDeliveryAssignment,
+  publishDeliveryAssignment,
+  unpublishDeliveryAssignment,
+} from '../api/api';
 import type { DeliveryAssignmentDetail, DeliveryAssignmentSummary } from '../model/types';
 import { TeacherAssignmentsPage } from './TeacherAssignmentsPage';
 import { TeacherAssignmentDetailPage } from './TeacherAssignmentDetailPage';
@@ -15,15 +22,27 @@ vi.mock('@/features/deliveries/api/api', () => ({
   fetchDelivery: vi.fn(),
   fetchDeliveryReleaseOutline: vi.fn(),
 }));
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
 vi.mock('../api/api', () => ({
   fetchDeliveryAssignments: vi.fn(),
   fetchDeliveryAssignment: vi.fn(),
+  publishDeliveryAssignment: vi.fn(),
+  unpublishDeliveryAssignment: vi.fn(),
+  deleteDeliveryAssignment: vi.fn(),
 }));
 
 const mockedFetchDelivery = vi.mocked(fetchDelivery);
 const mockedFetchReleaseOutline = vi.mocked(fetchDeliveryReleaseOutline);
 const mockedFetchAssignments = vi.mocked(fetchDeliveryAssignments);
 const mockedFetchAssignment = vi.mocked(fetchDeliveryAssignment);
+const mockedPublishAssignment = vi.mocked(publishDeliveryAssignment);
+const mockedUnpublishAssignment = vi.mocked(unpublishDeliveryAssignment);
+const mockedDeleteAssignment = vi.mocked(deleteDeliveryAssignment);
 
 const delivery = {
   id: 'delivery-1',
@@ -106,6 +125,8 @@ function renderAt(path: string, detailRoute = false, state?: { from: string }) {
 }
 
 beforeEach(() => {
+  vi.mocked(toast.success).mockReset();
+  vi.mocked(toast.error).mockReset();
   mockedFetchDelivery.mockReset();
   mockedFetchDelivery.mockResolvedValue(delivery);
   mockedFetchReleaseOutline.mockReset();
@@ -114,6 +135,12 @@ beforeEach(() => {
   mockedFetchAssignments.mockResolvedValue({ items: [summary], page: 1, limit: 20, total: 1 });
   mockedFetchAssignment.mockReset();
   mockedFetchAssignment.mockResolvedValue(detail);
+  mockedPublishAssignment.mockReset();
+  mockedPublishAssignment.mockResolvedValue(detail);
+  mockedUnpublishAssignment.mockReset();
+  mockedUnpublishAssignment.mockResolvedValue(detail);
+  mockedDeleteAssignment.mockReset();
+  mockedDeleteAssignment.mockResolvedValue(null);
 });
 
 describe('TeacherAssignmentsPage', () => {
@@ -202,14 +229,13 @@ describe('TeacherAssignmentsPage', () => {
 });
 
 describe('TeacherAssignmentDetailPage', () => {
-  it('renders ordered items and no lifecycle controls', async () => {
+  it('renders ordered items and dedicated lifecycle controls', async () => {
     renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
     expect(await screen.findByText('Choose the best approach.')).toBeInTheDocument();
     const items = screen.getAllByRole('article');
     expect(items[0]).toHaveTextContent('Choose the best approach.');
-    expect(
-      screen.queryByRole('button', { name: /publish|edit|delete|save/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unpublish' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
   });
 
   it('shows back navigation and handles 404 and forbidden detail states', async () => {
@@ -239,6 +265,147 @@ describe('TeacherAssignmentDetailPage', () => {
       'href',
       PATHS.teacher.assignments,
     );
+  });
+
+  it('requires publish confirmation and shows missing due-date conflicts', async () => {
+    const user = userEvent.setup();
+    const draftDetail = {
+      ...detail,
+      status: 'DRAFT' as const,
+      dueAt: null,
+      submissionCount: 0,
+    };
+    mockedFetchAssignment.mockResolvedValue(draftDetail);
+    mockedPublishAssignment.mockRejectedValueOnce(
+      new ApiError(409, 'Conflict', { code: 'ASSIGNMENT_DUE_DATE_REQUIRED' }),
+    );
+    renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
+
+    await user.click(await screen.findByRole('button', { name: 'Publish' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Publish assignment?')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        'A due date is required before publishing this assignment.',
+        { id: 'assignment-publish-failed', duration: 6000 },
+      );
+    });
+  });
+
+  it('confirms unpublish and updates through the lifecycle mutation', async () => {
+    const user = userEvent.setup();
+    mockedUnpublishAssignment.mockResolvedValue({ ...detail, status: 'UNPUBLISHED' });
+    renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
+
+    await user.click(await screen.findByRole('button', { name: 'Unpublish' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Unpublish' }));
+    expect(toast.success).toHaveBeenCalledWith('Assignment unpublished successfully.', {
+      duration: 5000,
+    });
+    expect(mockedUnpublishAssignment).toHaveBeenCalledWith(delivery.id, summary.id);
+  });
+
+  it('publishes successfully and refreshes the assignment detail query', async () => {
+    const user = userEvent.setup();
+    const draftDetail = {
+      ...detail,
+      status: 'DRAFT' as const,
+      dueAt: '2026-12-20T10:00:00.000Z',
+    };
+    mockedFetchAssignment.mockResolvedValue(draftDetail);
+    mockedPublishAssignment.mockResolvedValue({ ...draftDetail, status: 'PUBLISHED' });
+    renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
+
+    await user.click(await screen.findByRole('button', { name: 'Publish' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
+    expect(toast.success).toHaveBeenCalledWith('Assignment published successfully.', {
+      duration: 5000,
+    });
+    await waitFor(() => {
+      expect(mockedFetchAssignment.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  it('deletes only an assignment with no submissions and navigates back', async () => {
+    const user = userEvent.setup();
+    mockedFetchAssignment.mockResolvedValue({ ...detail, submissionCount: 0 });
+    mockedFetchAssignments.mockResolvedValue({ items: [], page: 1, limit: 20, total: 0 });
+    renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Delete "Design challenge"/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(mockedDeleteAssignment).toHaveBeenCalledWith(delivery.id, summary.id);
+    });
+    expect(toast.success).toHaveBeenCalledWith('Assignment deleted successfully.', {
+      duration: 5000,
+    });
+    expect(await screen.findByText('No assignments for this class yet')).toBeInTheDocument();
+  });
+
+  it('blocks delete eligibility for assignments with submissions', async () => {
+    renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
+    await screen.findByText('Choose the best approach.');
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+
+  it('shows submission-lock and concurrent delete conflicts', async () => {
+    const user = userEvent.setup();
+    mockedFetchAssignment.mockResolvedValue({ ...detail, submissionCount: 0 });
+    mockedDeleteAssignment.mockRejectedValueOnce(
+      new ApiError(409, 'Conflict', { code: 'ASSIGNMENT_HAS_SUBMISSIONS' }),
+    );
+    const submissionLock = renderAt(
+      PATHS.teacher.deliveryAssignment(delivery.id, summary.id),
+      true,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(toast.error).toHaveBeenCalledWith('Assignments with submissions cannot be deleted.', {
+      id: 'assignment-delete-failed',
+      duration: 6000,
+    });
+    submissionLock.unmount();
+
+    mockedDeleteAssignment.mockRejectedValueOnce(
+      new ApiError(409, 'Conflict', { code: 'CONFLICT' }),
+    );
+    renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    expect(toast.error).toHaveBeenCalledWith(
+      'The assignment changed concurrently. Refresh and try again.',
+      { id: 'assignment-delete-failed', duration: 6000 },
+    );
+  });
+
+  it.each([
+    ['ASSIGNMENT_BLUEPRINT_INVALID', 'The assignment blueprint is invalid or incomplete.'],
+    ['ASSIGNMENT_LESSON_NOT_STUDENT_FACING', 'This assignment uses a teacher-only lesson anchor.'],
+    ['DELIVERY_NOT_ACTIVE', 'This delivery is inactive and cannot change assignment status.'],
+    ['SUBSCRIPTION_EXPIRED', 'This delivery subscription is expired.'],
+  ])('shows readable publish conflict %s', async (code, message) => {
+    const user = userEvent.setup();
+    mockedFetchAssignment.mockResolvedValue({
+      ...detail,
+      status: 'UNPUBLISHED',
+      submissionCount: 0,
+    });
+    mockedPublishAssignment.mockRejectedValueOnce(new ApiError(409, 'Conflict', { code }));
+    renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
+
+    await user.click(await screen.findByRole('button', { name: 'Publish' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    expect(toast.error).toHaveBeenCalledWith(message, {
+      id: 'assignment-publish-failed',
+      duration: 6000,
+    });
   });
 
   it('handles missing route parameters', async () => {

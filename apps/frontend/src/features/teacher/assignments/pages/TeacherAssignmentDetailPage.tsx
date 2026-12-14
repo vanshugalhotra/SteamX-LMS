@@ -10,6 +10,7 @@ import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import type { DeliveryAssignmentItem } from '../model/types';
 import { useDeliveryAssignment } from '../queries';
+import { AssignmentLifecycleActions } from '../components/AssignmentLifecycleActions';
 
 function formatDate(value: string | null) {
   return value
@@ -121,6 +122,14 @@ export function TeacherAssignmentDetailPage() {
               Edit assignment
             </ButtonLink>
           </div>
+          <AssignmentLifecycleActions
+            deliveryId={id}
+            assignmentId={detail.id}
+            title={detail.title}
+            status={detail.status}
+            submissionCount={detail.submissionCount}
+            className="mb-4"
+          />
           <p className="text-sm text-gray-700">
             {detail.description ?? 'No description provided.'}
           </p>
