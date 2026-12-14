@@ -38,11 +38,12 @@ subscription, curriculum, and storage services. Repositories stay private to the
 
 1. Request logging assigns a request ID.
 2. `OriginGuard` checks the Origin on state-changing requests.
-3. `AuthGuard` validates the session and reloads current account and school state.
-4. `PermissionGuard` checks explicit route policy. Routes without policy are denied.
-5. DTO validation transforms input and rejects unknown fields.
-6. The controller calls a service, which applies business rules and uses repositories.
-7. The global exception filter normalizes failures; see [API error codes](../api/error-codes.md).
+3. `ThrottlerGuard` enforces per-user, per-IP, and credential-attempt rate limits (health routes skip throttling).
+4. `AuthGuard` validates the session and reloads current account and school state.
+5. `PermissionGuard` checks explicit route policy. Routes without policy are denied.
+6. DTO validation transforms input and rejects unknown fields.
+7. The controller calls a service, which applies business rules and uses repositories.
+8. The global exception filter normalizes failures; see [API error codes](../api/error-codes.md).
 
 School scope comes from the authenticated actor and is applied in repository queries. Learning
 content also checks enrollment, release, and subscription access. Private files are reached through
@@ -53,7 +54,6 @@ API routes use `/api/v1`; health routes are `/health/live` and `/health/ready`. 
 
 ## Not built yet
 
-- Rate limiting on authentication routes.
 - Idempotency keys for critical writes.
 - A persistent audit log for admin actions.
 - HLS video processing and streaming.

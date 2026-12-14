@@ -1,4 +1,5 @@
 import type { ExecutionContext } from '@nestjs/common';
+import { DEFAULT_IPV6_SUBNET_PREFIX, normalizeIp } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { AuthController } from '../auth/auth.controller.js';
 import { AUTH_COOKIE_NAME } from '../auth/auth.constants.js';
@@ -27,7 +28,8 @@ export function isChangePasswordRequest(context: ExecutionContext): boolean {
 }
 
 export function getClientIp(request: Request): string {
-  return request.ip ?? request.socket.remoteAddress ?? 'unknown';
+  const rawIp = request.ip ?? request.socket?.remoteAddress;
+  return rawIp ? normalizeIp(rawIp, DEFAULT_IPV6_SUBNET_PREFIX) : 'unknown';
 }
 
 export function getSessionUserId(

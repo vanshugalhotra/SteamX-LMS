@@ -32,6 +32,7 @@ describe('request rate limiting (e2e)', () => {
     const environment = validateEnv({
       ...process.env,
       NODE_ENV: 'test',
+      SWAGGER_ENABLED: 'true',
       THROTTLE_USER_PER_MIN: String(USER_LIMIT),
       THROTTLE_IP_PER_MIN: String(IP_LIMIT),
       THROTTLE_LOGIN_PER_MIN: String(LOGIN_LIMIT),
@@ -77,6 +78,8 @@ describe('request rate limiting (e2e)', () => {
     await login(sameId, sharedIp).expect(401);
     const blocked = await login(sameId, sharedIp).expect(429);
     expect(blocked.headers['retry-after']).toMatch(/^\d+$/);
+    expect(blocked.headers['access-control-expose-headers']).toContain('X-Request-Id');
+    expect(blocked.headers['access-control-expose-headers']).toContain('Retry-After');
     expect(blocked.body).toMatchObject({
       statusCode: 429,
       code: 'TOO_MANY_REQUESTS',
@@ -224,6 +227,34 @@ describe('request rate limiting (e2e)', () => {
       poolConnect.mockRestore();
       verify.mockRestore();
     }
+  });
+
+  it('groups rotating IPv6 addresses within the same /64 subnet for login and IP limits', async () => {
+    await login('IPV6USER1', '2001:db8:1:2::1').expect(401);
+    await login('IPV6USER1', '2001:db8:1:2::2').expect(401);
+    const blockedLogin = await login('IPV6USER1', '2001:db8:1:2:dead:beef::3').expect(429);
+    expect(blockedLogin.body.code).toBe('TOO_MANY_REQUESTS');
+
+    await login('IPV6USER1', '2001:db8:1:99::1').expect(401);
+
+    for (let attempt = 0; attempt < IP_LIMIT; attempt += 1) {
+      await login(`IPV6SPRAY${attempt}`, `2001:db8:3:4::${attempt + 1}`).expect(401);
+    }
+    const blockedIp = await login('IPV6SPRAYLAST', '2001:db8:3:4:abcd::99').expect(429);
+    expect(blockedIp.body.code).toBe('TOO_MANY_REQUESTS');
+  });
+
+  it('publishes Swagger 429 responses for throttled API endpoints and excludes health checks', async () => {
+    const docs = await request(app.getHttpServer()).get('/api/docs-json').expect(200);
+    const paths = docs.body.paths as Record<
+      string,
+      Record<string, { responses?: Record<string, unknown> }>
+    >;
+
+    expect(paths['/api/v1/auth/login']?.post?.responses?.['429']).toBeDefined();
+    expect(paths['/api/v1/auth/change-password']?.post?.responses?.['429']).toBeDefined();
+    expect(paths['/api/v1/users']?.get?.responses?.['429']).toBeDefined();
+    expect(paths['/health/live']?.get?.responses?.['429']).toBeUndefined();
   });
 });
 

@@ -8,6 +8,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -25,6 +26,7 @@ import { AUTH_CONTROLLER_PATH, AUTH_LOGIN_PATH } from './auth.constants.js';
 
 /** Exposes session endpoints and translates AuthService results into cookie-based HTTP responses. */
 @ApiTags('Authentication')
+@ApiTooManyRequestsResponse({ description: 'Too many requests.' })
 @Controller({ path: AUTH_CONTROLLER_PATH })
 export class AuthController {
   constructor(
