@@ -16,6 +16,7 @@ import type { PaginationResponseDto } from '../common/pagination/pagination-resp
 import { paginate } from '../common/pagination/paginate.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { Env } from '../config/env.schema.js';
+import { ASSET_LIMITS_BYTES } from '../config/app-constants.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { isForeignKeyViolation } from '../common/errors/prisma-error.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -369,7 +370,7 @@ export class AssetsService {
       });
     }
 
-    const limits = this.config.get('assetLimits', { infer: true });
+    const limits = ASSET_LIMITS_BYTES;
     const headFailure = verifyUploadHead({
       assetType: file.asset.type,
       declaredSizeBytes: Number(file.sizeBytes),
@@ -496,12 +497,7 @@ export class AssetsService {
   /** Applies configured type, MIME, and size rules, translating known rule failures to HTTP 400. */
   private validateUpload(type: string, mimeType: string, sizeBytes: number): SupportedAssetType {
     try {
-      return validateAssetUpload(
-        type,
-        mimeType,
-        sizeBytes,
-        this.config.get('assetLimits', { infer: true }),
-      );
+      return validateAssetUpload(type, mimeType, sizeBytes, ASSET_LIMITS_BYTES);
     } catch (error) {
       if (error instanceof AssetRuleError) {
         throw new BadRequestException({ code: error.code, message: error.message });

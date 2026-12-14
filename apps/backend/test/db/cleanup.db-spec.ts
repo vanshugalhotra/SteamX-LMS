@@ -8,12 +8,15 @@ import { AssetFileStatus, AssetType, BlockType } from '../../src/generated/prism
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { StorageCleanupQueueService } from '../../src/storage/storage-cleanup-queue.service.js';
 import type { Env } from '../../src/config/env.schema.js';
+import {
+  CLEANUP_BATCH_SIZE,
+  UPLOAD_URL_TTL_SECONDS,
+  UPLOAD_URL_LATE_PUT_GRACE_SECONDS,
+} from '../../src/config/app-constants.js';
 import { createTestApp, getTestStorageService } from '../support/create-test-app.js';
 import { InMemoryStorageService } from '../support/in-memory-storage.service.js';
 
-const UPLOAD_URL_TTL_SECONDS = 900;
-const LATE_PUT_GRACE_SECONDS = 300;
-const QUEUE_DELAY_MS = (UPLOAD_URL_TTL_SECONDS + LATE_PUT_GRACE_SECONDS) * 1_000;
+const QUEUE_DELAY_MS = (UPLOAD_URL_TTL_SECONDS + UPLOAD_URL_LATE_PUT_GRACE_SECONDS) * 1_000;
 
 describe('cleanup services (database)', () => {
   let app: INestApplication;
@@ -35,9 +38,7 @@ describe('cleanup services (database)', () => {
     storage = getTestStorageService(app);
     queue = app.get(StorageCleanupQueueService);
     assets = app.get(AssetCleanupService);
-    cleanupBatchSize = app
-      .get<ConfigService<Env, true>>(ConfigService)
-      .get('cleanup.batchSize', { infer: true });
+    cleanupBatchSize = CLEANUP_BATCH_SIZE;
   });
 
   afterAll(async () => {

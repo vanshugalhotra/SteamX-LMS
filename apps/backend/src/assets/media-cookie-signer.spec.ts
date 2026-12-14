@@ -31,7 +31,6 @@ describe('MediaCookieSigner', () => {
         MEDIA_BASE_URL: 'https://media.example.test',
         CLOUDFRONT_KEY_PAIR_ID: 'test-key-pair-id',
         CLOUDFRONT_PRIVATE_KEY: privateKey,
-        MEDIA_COOKIE_TTL_SECONDS: '3600',
       }),
     );
     const signer = new MediaCookieSigner(config);
@@ -56,7 +55,7 @@ describe('MediaCookieSigner', () => {
         path: `/media/${assetId}/${fileId}/hls/`,
       })),
     );
-    expect(result.expiresAt.getTime()).toBe((before + 3600) * 1_000);
+    expect(result.expiresAt.getTime()).toBe((before + 7200) * 1_000);
     expect(policyCookie).toBeDefined();
     expect(signatureCookie).toBeDefined();
     expect(keyPairCookie?.value).toBe('test-key-pair-id');
@@ -65,7 +64,7 @@ describe('MediaCookieSigner', () => {
     const policy = JSON.parse(policyJson) as CookiePolicy;
     const statement = policy.Statement[0];
     expect(statement?.Resource).toBe(`https://media.example.test/media/${assetId}/${fileId}/hls/*`);
-    expect(statement?.Condition.DateLessThan['AWS:EpochTime']).toBe(before + 3600);
+    expect(statement?.Condition.DateLessThan['AWS:EpochTime']).toBe(before + 7200);
     expect(
       verifySignature(
         'RSA-SHA1',

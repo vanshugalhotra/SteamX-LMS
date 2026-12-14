@@ -93,7 +93,7 @@ Use an ACM certificate in `us-east-1` for CloudFront and a separate ACM certific
   removal policy `RETAIN`.
 - Take a snapshot before each migration deploy. Schedule maintenance off-hours IST.
 - Prisma connection pool: about 10 connections per task. No RDS Proxy. Runtime connections use a
-  15-second `statement_timeout` by default (`DB_STATEMENT_TIMEOUT_MS`); long admin operations must
+  fixed 15-second `statement_timeout`; long admin operations must
   `SET LOCAL statement_timeout` to their explicit operation limit. Migrations use their own
   connection and are unaffected.
 - Do not infer the staging `max_connections` value from the instance class; run `SHOW max_connections;`

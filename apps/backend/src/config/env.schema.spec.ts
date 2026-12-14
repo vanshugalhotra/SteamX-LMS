@@ -32,51 +32,31 @@ describe('validateEnv', () => {
       LOG_LEVEL: 'info',
       DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
       DB_POOL_MAX: 10,
-      DB_CONNECTION_TIMEOUT_MS: 5_000,
-      DB_STATEMENT_TIMEOUT_MS: 15_000,
       THROTTLE_USER_PER_MIN: 120,
       THROTTLE_IP_PER_MIN: 300,
       THROTTLE_LOGIN_PER_MIN: 10,
       AUTH_JWT_SECRET: VALID_SECRET,
       AUTH_TOKEN_TTL_SECONDS: 86_400,
       CORS_ORIGINS: ['http://localhost:5173', 'https://steamx.example'],
-      SWAGGER_ENABLED: true,
+      SWAGGER_ENABLED: false,
       storage: {
         region: 'ap-south-1',
         mediaBucket: 'media-test-bucket',
         uploadsBucket: 'uploads-test-bucket',
         accessKeyId: undefined,
         secretAccessKey: undefined,
-        uploadUrlTtlSeconds: 900,
       },
       mediaConvert: {
         roleArn: STORAGE_CONFIG.MEDIACONVERT_ROLE_ARN,
-        hlsSegmentSeconds: 6,
-        hlsRenditions: [720, 480],
         pollEnabled: true,
-        pollIntervalSeconds: 30,
-        processingTimeoutMinutes: 120,
       },
       mediaPlayback: {
         baseUrl: 'https://media.example.test',
         keyPairId: STORAGE_CONFIG.CLOUDFRONT_KEY_PAIR_ID,
         privateKey: STORAGE_CONFIG.CLOUDFRONT_PRIVATE_KEY,
-        cookieTtlSeconds: 7_200,
       },
       cleanup: {
         enabled: true,
-        intervalSeconds: 300,
-        batchSize: 50,
-        assetStaleFileAfterHours: 24,
-      },
-      assetLimits: {
-        image: 10 * 1024 * 1024,
-        pdf: 50 * 1024 * 1024,
-        video: 1024 * 1024 * 1024,
-      },
-      assetAccess: {
-        imageTtlSeconds: 600,
-        pdfTtlSeconds: 1800,
       },
     });
   });
@@ -87,30 +67,8 @@ describe('validateEnv', () => {
       AUTH_JWT_SECRET: VALID_SECRET,
       DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
       DB_POOL_MAX: '25',
-      DB_CONNECTION_TIMEOUT_MS: '8000',
     });
     expect(env.DB_POOL_MAX).toBe(25);
-    expect(env.DB_CONNECTION_TIMEOUT_MS).toBe(8_000);
-  });
-
-  it('rejects a statement timeout below one second', () => {
-    expect(() =>
-      validateEnv({
-        AUTH_JWT_SECRET: VALID_SECRET,
-        DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
-        DB_STATEMENT_TIMEOUT_MS: '999',
-      }),
-    ).toThrow('- DB_STATEMENT_TIMEOUT_MS: must be at least 1000');
-  });
-
-  it('accepts a statement timeout of one second', () => {
-    const env = validateEnv({
-      AUTH_JWT_SECRET: VALID_SECRET,
-      DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
-      DB_STATEMENT_TIMEOUT_MS: '1000',
-    });
-
-    expect(env.DB_STATEMENT_TIMEOUT_MS).toBe(1_000);
   });
 
   it('rejects throttling values below one', () => {
@@ -140,38 +98,17 @@ describe('validateEnv', () => {
     expect(env.GIT_SHA).toBe('abc1234');
   });
 
-  it('parses cleanup settings and rejects values below their minimums', () => {
+  it('parses cleanup enabled', () => {
     const env = validateEnv({
       ...STORAGE_CONFIG,
       AUTH_JWT_SECRET: VALID_SECRET,
-      DATABASE_URL: '******localhost:5432/steamx_lms',
+      DATABASE_URL: 'postgresql://localhost:5432/steamx_lms',
       CLEANUP_ENABLED: 'false',
-      CLEANUP_INTERVAL_SECONDS: '10',
-      CLEANUP_BATCH_SIZE: '1',
-      ASSET_STALE_FILE_AFTER_HOURS: '1',
     });
 
     expect(env.cleanup).toEqual({
       enabled: false,
-      intervalSeconds: 10,
-      batchSize: 1,
-      assetStaleFileAfterHours: 1,
     });
-
-    for (const invalid of [
-      { CLEANUP_INTERVAL_SECONDS: '9' },
-      { CLEANUP_BATCH_SIZE: '0' },
-      { ASSET_STALE_FILE_AFTER_HOURS: '0' },
-    ]) {
-      expect(() =>
-        validateEnv({
-          ...STORAGE_CONFIG,
-          AUTH_JWT_SECRET: VALID_SECRET,
-          DATABASE_URL: '******localhost:5432/steamx_lms',
-          ...invalid,
-        }),
-      ).toThrow('Invalid environment configuration');
-    }
   });
 
   it('parses false as false and disables Swagger outside development', () => {
@@ -183,6 +120,7 @@ describe('validateEnv', () => {
         DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_lms',
         CORS_ORIGINS: 'https://steamx.example',
         SWAGGER_ENABLED: 'false',
+        MEDIA_BASE_URL: 'https://media.staging.example',
       }).SWAGGER_ENABLED,
     ).toBe(false);
 
@@ -203,8 +141,9 @@ describe('validateEnv', () => {
         AUTH_JWT_SECRET: VALID_SECRET,
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://localhost/steamx_lms',
+        MEDIA_BASE_URL: 'https://media.staging.example',
       }),
-    ).toThrow('- CORS_ORIGINS: must contain at least one allowed origin in production');
+    ).toThrow('- CORS_ORIGINS: is required in production');
 
     expect(
       validateEnv({
@@ -220,7 +159,7 @@ describe('validateEnv', () => {
       validateEnv({
         ...STORAGE_CONFIG,
         AUTH_JWT_SECRET: VALID_SECRET,
-        DATABASE_URL: '******localhost:5432/steamx_lms',
+        DATABASE_URL: 'postgresql://localhost:5432/steamx_lms',
         LOG_LEVEL: 'silent',
       }).LOG_LEVEL,
     ).toBe('silent');
@@ -239,7 +178,6 @@ describe('validateEnv', () => {
         CORS_ORIGINS: sensitiveValue,
         SWAGGER_ENABLED: 'yes',
         DB_POOL_MAX: '51',
-        DB_CONNECTION_TIMEOUT_MS: '999',
       });
     } catch (error) {
       message = error instanceof Error ? error.message : '';
@@ -253,7 +191,6 @@ describe('validateEnv', () => {
     expect(message).toContain('CORS_ORIGINS');
     expect(message).toContain('SWAGGER_ENABLED');
     expect(message).toContain('DB_POOL_MAX');
-    expect(message).toContain('DB_CONNECTION_TIMEOUT_MS');
     expect(message).toContain('AUTH_JWT_SECRET');
     expect(message).not.toContain(sensitiveValue);
   });
@@ -293,6 +230,27 @@ describe('validateEnv', () => {
         DATABASE_URL: 'postgresql://localhost/steamx_test',
       }).AUTH_TOKEN_TTL_SECONDS,
     ).toBe(86_400);
+  });
+
+  it('rejects auth token lifetimes above seven days', () => {
+    expect(() =>
+      validateEnv({
+        ...STORAGE_CONFIG,
+        AUTH_JWT_SECRET: VALID_SECRET,
+        DATABASE_URL: 'postgresql://localhost/steamx_test',
+        AUTH_TOKEN_TTL_SECONDS: '604801',
+      }),
+    ).toThrow('- AUTH_TOKEN_TTL_SECONDS:');
+  });
+
+  it('requires a PostgreSQL URL', () => {
+    expect(() =>
+      validateEnv({
+        ...STORAGE_CONFIG,
+        AUTH_JWT_SECRET: VALID_SECRET,
+        DATABASE_URL: 'mysql://localhost/steamx',
+      }),
+    ).toThrow('- DATABASE_URL:');
   });
 
   it('defaults AWS and media settings for local development', () => {
@@ -346,79 +304,6 @@ describe('validateEnv', () => {
         }),
       ).toThrow('AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must both be set or both be omitted');
     }
-  });
-
-  it.each([
-    ['ASSET_ACCESS_TTL_IMAGE_SECONDS', '0'],
-    ['ASSET_ACCESS_TTL_IMAGE_SECONDS', '-1'],
-    ['ASSET_ACCESS_TTL_IMAGE_SECONDS', '1.5'],
-    ['ASSET_ACCESS_TTL_IMAGE_SECONDS', '43201'],
-    ['ASSET_ACCESS_TTL_PDF_SECONDS', '0'],
-    ['ASSET_ACCESS_TTL_PDF_SECONDS', '-1'],
-    ['ASSET_ACCESS_TTL_PDF_SECONDS', '1.5'],
-    ['ASSET_ACCESS_TTL_PDF_SECONDS', '43201'],
-    ['MEDIA_COOKIE_TTL_SECONDS', '0'],
-    ['MEDIA_COOKIE_TTL_SECONDS', '-1'],
-    ['MEDIA_COOKIE_TTL_SECONDS', '1.5'],
-    ['MEDIA_COOKIE_TTL_SECONDS', '86401'],
-  ])('rejects invalid %s value %s', (variable, value) => {
-    expect(() =>
-      validateEnv({
-        ...STORAGE_CONFIG,
-        AUTH_JWT_SECRET: VALID_SECRET,
-        DATABASE_URL: 'postgresql://localhost/steamx_test',
-        [variable]: value,
-      }),
-    ).toThrow(`- ${variable}:`);
-  });
-
-  it('accepts the maximum media cookie TTL', () => {
-    const env = validateEnv({
-      ...STORAGE_CONFIG,
-      AUTH_JWT_SECRET: VALID_SECRET,
-      DATABASE_URL: 'postgresql://localhost/steamx_test',
-      MEDIA_COOKIE_TTL_SECONDS: '86400',
-    });
-
-    expect(env.mediaPlayback.cookieTtlSeconds).toBe(86_400);
-  });
-
-  it('parses, de-duplicates, and sorts video renditions', () => {
-    const env = validateEnv({
-      ...STORAGE_CONFIG,
-      AUTH_JWT_SECRET: VALID_SECRET,
-      DATABASE_URL: 'postgresql://localhost/steamx_test',
-      VIDEO_HLS_RENDITIONS: '480, 1080,720,480',
-    });
-
-    expect(env.mediaConvert.hlsRenditions).toEqual([1080, 720, 480]);
-  });
-
-  it.each(['', '480,', '240', '720,abc'])('rejects invalid video renditions %s', (value) => {
-    expect(() =>
-      validateEnv({
-        ...STORAGE_CONFIG,
-        AUTH_JWT_SECRET: VALID_SECRET,
-        DATABASE_URL: 'postgresql://localhost/steamx_test',
-        VIDEO_HLS_RENDITIONS: value,
-      }),
-    ).toThrow('- VIDEO_HLS_RENDITIONS:');
-  });
-
-  it.each([
-    ['VIDEO_HLS_SEGMENT_SECONDS', '1'],
-    ['VIDEO_HLS_SEGMENT_SECONDS', '11'],
-    ['MEDIACONVERT_POLL_INTERVAL_SECONDS', '4'],
-    ['VIDEO_PROCESSING_TIMEOUT_MINUTES', '0'],
-  ])('rejects invalid video-processing setting %s=%s', (variable, value) => {
-    expect(() =>
-      validateEnv({
-        ...STORAGE_CONFIG,
-        AUTH_JWT_SECRET: VALID_SECRET,
-        DATABASE_URL: 'postgresql://localhost/steamx_test',
-        [variable]: value,
-      }),
-    ).toThrow(`- ${variable}:`);
   });
 
   it('requires all AWS and media settings in production', () => {

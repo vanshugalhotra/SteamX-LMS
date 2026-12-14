@@ -31,8 +31,7 @@ up to 20 items per list, with `total` reflecting the full result count:
 - `setupIncomplete`: valid subscriptions started more than 7 days ago that have no active delivery,
   an active delivery without an active teacher, or an active delivery without active students.
 - `deliveryCapReached`: valid subscriptions with their active delivery limit reached.
-- `problemAssets`: assets whose latest file failed or has been processing past the configured
-  `VIDEO_PROCESSING_TIMEOUT_MINUTES`.
+- `problemAssets`: assets whose latest file failed or has been processing past the fixed processing timeout.
 - `storageCleanup`: pending cleanup queue count and the oldest pending queue timestamp.
 
 School-scoped lists exclude inactive schools. Asset and storage cleanup lists are platform-wide.

@@ -17,7 +17,8 @@ function createTokenService(nodeEnv: Env['NODE_ENV'] = 'test', secret = JWT_SECR
     S3_MEDIA_BUCKET: 'media-test-bucket',
     S3_UPLOADS_BUCKET: 'uploads-test-bucket',
     MEDIACONVERT_ROLE_ARN: 'arn:aws:iam::000000000000:role/mediaconvert-test',
-    MEDIA_BASE_URL: 'https://media.example.test',
+    MEDIA_BASE_URL:
+      nodeEnv === 'production' ? 'https://media.staging.example' : 'https://media.example.test',
     CLOUDFRONT_KEY_PAIR_ID: 'test-key-pair-id',
     CLOUDFRONT_PRIVATE_KEY: 'test-private-key',
     NODE_ENV: nodeEnv,

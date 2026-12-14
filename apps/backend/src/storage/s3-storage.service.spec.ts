@@ -59,7 +59,6 @@ function createService(send = vi.fn()) {
       CLOUDFRONT_PRIVATE_KEY: 'test-private-key',
       AWS_ACCESS_KEY_ID: 'dummy-access-key',
       AWS_SECRET_ACCESS_KEY: 'dummy-secret-key',
-      UPLOAD_URL_TTL_SECONDS: 321,
     }),
   );
   const client = { send } as unknown as S3Client;
@@ -79,7 +78,6 @@ function createPresigningService() {
       MEDIA_BASE_URL: 'https://media.example.test',
       CLOUDFRONT_KEY_PAIR_ID: 'test-key-pair-id',
       CLOUDFRONT_PRIVATE_KEY: 'test-private-key',
-      UPLOAD_URL_TTL_SECONDS: 321,
     }),
   );
   const client = createS3Client({
@@ -123,7 +121,7 @@ describe('S3StorageService presigned URLs', () => {
       'If-None-Match': '*',
     });
     expect(url.pathname).toContain(KEY);
-    expect(url.searchParams.get('X-Amz-Expires')).toBe('321');
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('900');
     expect(url.searchParams.get('X-Amz-SignedHeaders')).toContain('content-type');
     expect(url.searchParams.get('X-Amz-SignedHeaders')).toContain('content-length');
     expect(url.searchParams.get('X-Amz-SignedHeaders')).toContain('if-none-match');

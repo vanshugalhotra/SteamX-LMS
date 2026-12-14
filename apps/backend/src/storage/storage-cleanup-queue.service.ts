@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
-import type { Env } from '../config/env.schema.js';
+import {
+  CLEANUP_BATCH_SIZE,
+  UPLOAD_URL_LATE_PUT_GRACE_SECONDS,
+  UPLOAD_URL_TTL_SECONDS,
+} from '../config/app-constants.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from './storage.service.js';
 
-const UPLOAD_URL_LATE_PUT_GRACE_SECONDS = 300;
 // Cap queue pages per run so a large backlog cannot keep one cleanup run busy indefinitely.
 const DEFAULT_MAX_BATCHES = 20;
 
@@ -33,12 +35,11 @@ export class StorageCleanupQueueService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
-    config: ConfigService<Env, true>,
     private readonly logger: PinoLogger,
   ) {
     // Use the same upload URL lifetime as asset creation so queued prefixes remain safe to delete.
-    this.uploadUrlTtlSeconds = config.get('storage.uploadUrlTtlSeconds', { infer: true });
-    this.defaultBatchSize = config.get('cleanup.batchSize', { infer: true });
+    this.uploadUrlTtlSeconds = UPLOAD_URL_TTL_SECONDS;
+    this.defaultBatchSize = CLEANUP_BATCH_SIZE;
     this.logger.setContext(StorageCleanupQueueService.name);
   }
 

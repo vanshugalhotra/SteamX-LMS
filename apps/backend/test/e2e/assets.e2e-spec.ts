@@ -15,6 +15,11 @@ import {
 import { AppModule } from '../../src/app.module.js';
 import type { Env } from '../../src/config/env.schema.js';
 import {
+  ASSET_ACCESS_TTL_SECONDS,
+  ASSET_LIMITS_BYTES,
+  MEDIA_COOKIE_TTL_SECONDS,
+} from '../../src/config/app-constants.js';
+import {
   AssetFileStatus,
   AssetType,
   BlockType,
@@ -102,8 +107,8 @@ describe('Assets endpoints (e2e)', () => {
   let teacherCookie: string;
   let studentCookie: string;
   let schoolStaffCookie: string;
-  let limits: Env['assetLimits'];
-  let accessTtls: Env['assetAccess'];
+  let limits: typeof ASSET_LIMITS_BYTES;
+  let accessTtls: typeof ASSET_ACCESS_TTL_SECONDS;
   let mediaPlayback: Env['mediaPlayback'];
   let revokeTeacherAssetRead: (() => Promise<void>) | undefined;
   const createdAssetIds: string[] = [];
@@ -128,8 +133,8 @@ describe('Assets endpoints (e2e)', () => {
     prisma = app.get(PrismaService);
     const config = app.get<ConfigService<Env, true>>(ConfigService);
     origin = config.get('CORS_ORIGINS', { infer: true })[0] ?? '';
-    limits = config.get('assetLimits', { infer: true });
-    accessTtls = config.get('assetAccess', { infer: true });
+    limits = ASSET_LIMITS_BYTES;
+    accessTtls = ASSET_ACCESS_TTL_SECONDS;
     mediaPlayback = config.get('mediaPlayback', { infer: true });
     if (!origin) {
       throw new Error('Assets e2e tests require a configured CORS_ORIGINS entry.');
@@ -365,8 +370,8 @@ describe('Assets endpoints (e2e)', () => {
   }
 
   it.each([
-    [AssetType.IMAGE, 'image/png', 'image.png', 'imageTtlSeconds'],
-    [AssetType.PDF, 'application/pdf', 'notes.pdf', 'pdfTtlSeconds'],
+    [AssetType.IMAGE, 'image/png', 'image.png', 'image'],
+    [AssetType.PDF, 'application/pdf', 'notes.pdf', 'pdf'],
   ] as const)(
     'issues a no-store access URL for a READY %s asset',
     async (type, mimeType, filename, ttlKey) => {
@@ -415,7 +420,7 @@ describe('Assets endpoints (e2e)', () => {
       mimeType: 'application/vnd.apple.mpegurl',
     });
     expect(Date.parse(response.body.expiresAt)).toBeGreaterThanOrEqual(
-      Math.floor(before / 1_000) * 1_000 + mediaPlayback.cookieTtlSeconds * 1_000,
+      Math.floor(before / 1_000) * 1_000 + MEDIA_COOKIE_TTL_SECONDS * 1_000,
     );
     const cookies = response.headers['set-cookie'];
     if (!Array.isArray(cookies)) {

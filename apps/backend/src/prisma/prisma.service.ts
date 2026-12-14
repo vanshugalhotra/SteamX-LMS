@@ -6,6 +6,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { Pool } from 'pg';
 import { PrismaClient } from '../generated/prisma/client.js';
 import type { Env } from '../config/env.schema.js';
+import { DB_CONNECTION_TIMEOUT_MS, DB_STATEMENT_TIMEOUT_MS } from '../config/app-constants.js';
 
 const IDLE_TIMEOUT_MS = 30_000;
 const MAX_LIFETIME_SECONDS = 1_800;
@@ -49,10 +50,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     const pool = new Pool({
       connectionString: config.get('DATABASE_URL', { infer: true }),
       max: config.get('DB_POOL_MAX', { infer: true }),
-      connectionTimeoutMillis: config.get('DB_CONNECTION_TIMEOUT_MS', { infer: true }),
+      connectionTimeoutMillis: DB_CONNECTION_TIMEOUT_MS,
       idleTimeoutMillis: IDLE_TIMEOUT_MS,
       maxLifetimeSeconds: MAX_LIFETIME_SECONDS,
-      statement_timeout: config.get('DB_STATEMENT_TIMEOUT_MS', { infer: true }),
+      statement_timeout: DB_STATEMENT_TIMEOUT_MS,
       idle_in_transaction_session_timeout: IDLE_IN_TRANSACTION_TIMEOUT_MS,
       keepAlive: true,
       application_name: 'steamx-api',

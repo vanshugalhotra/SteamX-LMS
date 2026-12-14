@@ -38,7 +38,6 @@ function actor(userType: UserType): AuthContext {
 function createService(
   storage: InMemoryStorageService,
   signer: Pick<MediaCookieSigner, 'sign'> = { sign: vi.fn() },
-  access: Env['assetAccess'] = { imageTtlSeconds: 600, pdfTtlSeconds: 1800 },
   repository: AssetsRepository = {} as AssetsRepository,
 ) {
   const config = new ConfigService<Env, true>(
@@ -53,8 +52,6 @@ function createService(
       MEDIA_BASE_URL: 'https://media.example.test',
       CLOUDFRONT_KEY_PAIR_ID: 'test-key-pair-id',
       CLOUDFRONT_PRIVATE_KEY: 'test-private-key',
-      ASSET_ACCESS_TTL_IMAGE_SECONDS: access.imageTtlSeconds,
-      ASSET_ACCESS_TTL_PDF_SECONDS: access.pdfTtlSeconds,
     }),
   );
   const logger = { setContext: vi.fn(), debug: vi.fn() } as unknown as PinoLogger;
@@ -63,14 +60,11 @@ function createService(
 
 describe('AssetAccessService', () => {
   it.each([
-    [AssetType.IMAGE, 'image/png', 601],
-    [AssetType.PDF, 'application/pdf', 1801],
-  ] as const)('uses configured storage URL TTL for %s', async (type, mimeType, ttl) => {
+    [AssetType.IMAGE, 'image/png', 600],
+    [AssetType.PDF, 'application/pdf', 1800],
+  ] as const)('uses storage URL TTL for %s', async (type, mimeType, ttl) => {
     const storage = new InMemoryStorageService();
-    const service = createService(storage, undefined, {
-      imageTtlSeconds: 601,
-      pdfTtlSeconds: 1801,
-    });
+    const service = createService(storage, undefined, {} as AssetsRepository);
     const now = Date.now();
 
     const result = await service.issueForFile({ ...file, mimeType }, type);
@@ -145,7 +139,7 @@ describe('AssetAccessService', () => {
       files: [],
     });
     const repository = { findAssetForAccess } as unknown as AssetsRepository;
-    const service = createService(storage, undefined, undefined, repository);
+    const service = createService(storage, undefined, repository);
 
     await expect(
       service.issueForAuthor(file.assetId, actor(UserType.PLATFORM_STAFF)),
@@ -162,7 +156,7 @@ describe('AssetAccessService', () => {
       const storage = new InMemoryStorageService();
       const findAssetForAccess = vi.fn();
       const repository = { findAssetForAccess } as unknown as AssetsRepository;
-      const service = createService(storage, undefined, undefined, repository);
+      const service = createService(storage, undefined, repository);
 
       await expect(service.issueForAuthor(file.assetId, actor(userType))).rejects.toBeInstanceOf(
         ForbiddenException,
