@@ -17,8 +17,8 @@ import {
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
-import { ActiveSchoolService } from '../common/tenancy/active-school.service.js';
-import { resolveSchoolScope } from '../common/tenancy/school-scope.js';
+import { SchoolsService } from '../schools/schools.service.js';
+import { resolveSchoolScope } from '../auth/school-scope.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { CourseAccessService } from '../subscriptions/course-access.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
@@ -38,7 +38,7 @@ import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 export class DeliveriesService {
   constructor(
     private readonly deliveries: DeliveriesRepository,
-    private readonly activeSchool: ActiveSchoolService,
+    private readonly schools: SchoolsService,
     private readonly courseAccess: CourseAccessService,
     private readonly logger: PinoLogger,
   ) {
@@ -56,7 +56,7 @@ export class DeliveriesService {
    * @throws NotFoundException for missing or out-of-scope records; ConflictException for invalid course, duplicate, or cap; ForbiddenException without current access.
    */
   async create(actor: AuthContext, body: CreateDeliveryDto): Promise<DeliveryResponseDto> {
-    const school = await this.activeSchool.resolveSchool(actor, body.schoolId);
+    const school = await this.schools.resolveActiveSchool(actor, body.schoolId);
     const scope = school.id;
 
     const course = await this.deliveries.findCourse(body.courseId);

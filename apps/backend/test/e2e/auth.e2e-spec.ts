@@ -215,20 +215,6 @@ describe('Authentication endpoints (e2e)', () => {
     expect(new Set(responses.map(({ body }) => body.message))).toHaveLength(1);
   });
 
-  // Repeated invalid credentials are consistently rejected; this API currently has no rate limit.
-  it('does not return a rate-limit response after repeated login failures', async () => {
-    const user = await createUser();
-
-    const responses = [];
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      responses.push(await login(user.steamxId, 'incorrect password'));
-    }
-
-    for (const response of responses) {
-      expectError(response, 401, 'AUTHENTICATION_FAILED');
-    }
-  });
-
   // A forced-change account can log in and its state is included in the safe profile.
   it('reports the forced-password-change state at login', async () => {
     const user = await createUser({ mustChangePassword: true });

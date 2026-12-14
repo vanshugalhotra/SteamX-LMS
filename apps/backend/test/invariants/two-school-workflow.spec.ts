@@ -15,6 +15,7 @@ describe('Two-school isolation workflow', () => {
       teacherPermissions: [
         PERMISSION.SCHOOL_READ,
         PERMISSION.CLASSSECTION_READ,
+        PERMISSION.CLASSSECTION_MANAGE,
         PERMISSION.USER_READ,
       ],
     });
@@ -70,6 +71,27 @@ describe('Two-school isolation workflow', () => {
     });
     assertStatus(foreignSection, 404, 'NOT_FOUND');
     assertStatus(missingSection, 404, 'NOT_FOUND');
+    assertStatus(
+      await api.send('PATCH', `/api/v1/class-sections/${sectionA.id}`, {
+        cookie: sessionA.cookie,
+        body: { className: 'A Class Updated' },
+      }),
+      200,
+    );
+    assertStatus(
+      await api.send('PATCH', `/api/v1/class-sections/${sectionB.id}`, {
+        cookie: sessionA.cookie,
+        body: { className: 'Unauthorized Rename' },
+      }),
+      404,
+      'NOT_FOUND',
+    );
+    await expect(
+      api.prisma.classSection.findUniqueOrThrow({
+        where: { id: sectionB.id },
+        select: { className: true },
+      }),
+    ).resolves.toEqual({ className: 'B Class' });
 
     assertStatus(
       await api.send('GET', `/api/v1/schools/${schoolB.id}`, { cookie: sessionB.cookie }),

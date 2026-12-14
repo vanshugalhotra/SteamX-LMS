@@ -28,6 +28,7 @@ export class OriginGuard implements CanActivate {
     }
 
     const origin = request.headers.origin;
+    // Browsers send Origin: "null" from sandboxed iframes or local file:// pages.
     if (typeof origin !== 'string' || origin.length === 0 || origin === 'null') {
       this.rejectOrigin();
     }

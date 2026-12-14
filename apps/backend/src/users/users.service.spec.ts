@@ -2,12 +2,12 @@ import { BadRequestException } from '@nestjs/common';
 import { SchoolStatus, UserStatus, UserType } from '../generated/prisma/client.js';
 import { describe, expect, it, vi } from 'vitest';
 import { API_ERROR } from '../common/errors/api-errors.js';
-import { ActiveSchoolService } from '../common/tenancy/active-school.service.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { PasswordService } from '../auth/services/password.service.js';
 import { ClassSectionsService } from '../class-sections/class-sections.service.js';
 import { ClassSectionsRepository } from '../class-sections/class-sections.repository.js';
 import { SchoolsService } from '../schools/schools.service.js';
+import type { SchoolsRepository } from '../schools/schools.repository.js';
 import { SteamxIdService } from './steamx-id/steamx-id.service.js';
 import { UsersRepository, type UserDetailRecord } from './users.repository.js';
 import { UsersService } from './users.service.js';
@@ -39,8 +39,8 @@ describe('UsersService', () => {
 
   // Inactive schools cannot receive new managed accounts.
   it('rejects account creation in an inactive school', async () => {
-    const { service, prisma } = createService();
-    prisma.school.findUnique.mockResolvedValue({
+    const { service, schoolRepository } = createService();
+    schoolRepository.findById.mockResolvedValue({
       id: 'school-1',
       code: 'GVS',
       status: SchoolStatus.INACTIVE,
@@ -231,25 +231,26 @@ function createService(options: { target?: UserDetailRecord } = {}) {
     update: vi.fn().mockResolvedValue(userRecord()),
     updateStatus: vi.fn().mockResolvedValue(userRecord()),
   };
-  const prisma = {
-    school: {
-      findUnique: vi.fn().mockResolvedValue({
-        id: 'school-1',
-        code: 'GVS',
-        status: SchoolStatus.ACTIVE,
-      }),
-    },
+  const schoolRepository = {
+    findById: vi.fn().mockResolvedValue({
+      id: 'school-1',
+      code: 'GVS',
+      status: SchoolStatus.ACTIVE,
+    }),
   };
   const passwords = { hash: vi.fn().mockResolvedValue('hashed-password') };
   const steamxIds = new SteamxIdService();
   const logger = { setContext: vi.fn(), info: vi.fn() };
   const sectionRepository = { findById: vi.fn().mockResolvedValue(null) };
-  const sections = new ClassSectionsService(
-    sectionRepository as unknown as ClassSectionsRepository,
-    new ActiveSchoolService(prisma as never),
+  const schools = new SchoolsService(
+    schoolRepository as unknown as SchoolsRepository,
     logger as never,
   );
-  const schools = {};
+  const sections = new ClassSectionsService(
+    sectionRepository as unknown as ClassSectionsRepository,
+    schools,
+    logger as never,
+  );
 
   return {
     service: new UsersService(
@@ -257,12 +258,11 @@ function createService(options: { target?: UserDetailRecord } = {}) {
       passwords as unknown as PasswordService,
       steamxIds,
       sections,
-      schools as SchoolsService,
-      new ActiveSchoolService(prisma as never),
+      schools,
       logger as never,
     ),
     users,
-    prisma,
+    schoolRepository,
   };
 }
 

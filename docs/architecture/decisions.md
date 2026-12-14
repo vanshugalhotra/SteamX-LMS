@@ -56,5 +56,5 @@ related schema or workflow.
 - **Protected media:** Use signed cookies and a viewer-request HLS allowlist; INFRA-13 signs the
   staging-verified `/media/<assetId>/<fileId>/hls/*` resource.
 
-For enforced details, see [database constraints](./database.md), [access control](./access-control.md),
+For enforced details, see [database constraints](./database.md), [auth & tenancy](../auth-tenancy.md),
 and [lesson content](./lesson-content.md).

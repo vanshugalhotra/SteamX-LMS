@@ -1,10 +1,10 @@
 /** Handles one-time platform-admin provisioning and explicit password recovery. */
 import { Injectable } from '@nestjs/common';
 import { Prisma, UserType } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../prisma/prisma.service.js';
 import { isPrismaKnownError } from '../../common/errors/prisma-error.js';
 import { AuthContextRepository } from '../auth-context.repository.js';
 import { PasswordService } from './password.service.js';
+import { USER_ROLE_KEY } from '../permissions.js';
 import { validatePasswordPolicy } from '../../common/validators/password-policy.js';
 import { isValidSteamxId, normalizeSteamxId } from '../../common/validators/steamx-id.js';
 import {
@@ -13,7 +13,6 @@ import {
   type FirstAdminResult,
 } from '../types/first-admin.js';
 
-const ADMIN_ROLE_KEY = 'admin';
 const DEFAULT_ADMIN_NAME = 'Platform Admin';
 
 type NormalizedFirstAdminInput = {
@@ -26,7 +25,6 @@ type NormalizedFirstAdminInput = {
 @Injectable()
 export class FirstAdminService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly passwords: PasswordService,
     private readonly users: AuthContextRepository,
   ) {}
@@ -40,7 +38,7 @@ export class FirstAdminService {
       if (!user) {
         throw new FirstAdminError(`No account found for SteamX ID ${steamxId}.`);
       }
-      if (user.role.key !== ADMIN_ROLE_KEY) {
+      if (user.role.key !== USER_ROLE_KEY.ADMIN) {
         throw new FirstAdminError(`SteamX ID ${steamxId} does not belong to an admin.`);
       }
 
@@ -83,9 +81,8 @@ export class FirstAdminService {
         return await this.createInTransaction(transaction, normalized, passwordHash);
       }
 
-      return await this.prisma.$transaction(
-        (tx) => this.createInTransaction(tx, normalized, passwordHash),
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      return await this.users.runSerializable((tx) =>
+        this.createInTransaction(tx, normalized, passwordHash),
       );
     } catch (error) {
       if (isPrismaKnownError(error) && error.code === 'P2021') {
@@ -131,10 +128,7 @@ export class FirstAdminService {
     input: NormalizedFirstAdminInput,
     passwordHash: string,
   ): Promise<FirstAdminResult> {
-    const adminRole = await tx.role.findUnique({
-      where: { key: ADMIN_ROLE_KEY },
-      select: { id: true, userType: true },
-    });
+    const adminRole = await this.users.findRoleByKey(USER_ROLE_KEY.ADMIN, tx);
 
     if (!adminRole || adminRole.userType !== UserType.PLATFORM_STAFF) {
       throw new FirstAdminError(
@@ -142,26 +136,21 @@ export class FirstAdminService {
       );
     }
 
-    const existingAdmin = await tx.user.findFirst({
-      where: { roleId: adminRole.id, userType: UserType.PLATFORM_STAFF },
-      select: { steamxId: true },
-    });
+    const existingAdmin = await this.users.findFirstPlatformAdmin(adminRole.id, tx);
 
     if (existingAdmin) {
       return { created: false, steamxId: existingAdmin.steamxId };
     }
 
-    await tx.user.create({
-      data: {
+    await this.users.createPlatformAdmin(
+      {
         steamxId: input.steamxId,
         name: input.name,
         passwordHash,
         roleId: adminRole.id,
-        userType: UserType.PLATFORM_STAFF,
-        schoolId: null,
-        mustChangePassword: true,
       },
-    });
+      tx,
+    );
 
     return { created: true, steamxId: input.steamxId };
   }

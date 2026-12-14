@@ -22,25 +22,25 @@ validation messages. Fixed application behavior lives in
 
 ## Optional
 
-| variable                    | default       | what it does                                                       | set in production                |
-| --------------------------- | ------------- | ------------------------------------------------------------------ | -------------------------------- |
-| `NODE_ENV`                  | `development` | Runtime mode; production enables secure auth cookies               | CDK plain ECS environment        |
-| `GIT_SHA`                   | `dev`         | Startup version label                                              | Docker build argument            |
-| `PORT`                      | `3333`        | HTTP listen port                                                   | CDK plain ECS environment        |
-| `LOG_LEVEL`                 | `info`        | Pino log threshold                                                 | CDK plain ECS environment        |
-| `DB_POOL_MAX`               | `10`          | Maximum Prisma PostgreSQL pool size                                | Not set                          |
-| `THROTTLE_USER_PER_MIN`     | `120`         | Per-user request limit                                             | Not set                          |
-| `THROTTLE_IP_PER_MIN`       | `300`         | Per-IP request limit                                               | Not set                          |
-| `THROTTLE_LOGIN_PER_MIN`    | `10`          | Per-login identifier limit                                         | Not set                          |
-| `AUTH_TOKEN_TTL_SECONDS`    | `86400`       | Session JWT and cookie lifetime, maximum seven days                | Not set                          |
-| `SWAGGER_ENABLED`           | `false`       | Enables the Swagger page                                           | CDK plain ECS environment        |
-| `CLEANUP_ENABLED`           | `true`        | Enables the storage cleanup worker                                 | Not set                          |
-| `MEDIACONVERT_POLL_ENABLED` | `true`        | Enables MediaConvert status polling                                | Not set                          |
-| `AWS_ACCESS_KEY_ID`         | none          | Local-only static AWS access key; rejected in production           | Not set on ECS                   |
-| `AWS_SECRET_ACCESS_KEY`     | none          | Local-only static AWS secret; rejected in production               | Not set on ECS                   |
-| `ADMIN_STEAMX_ID`           | none          | One-time platform-admin identifier used by the admin setup command | ECS task override only for setup |
-| `ADMIN_PASSWORD`            | none          | One-time platform-admin password used by the admin setup command   | ECS task override only for setup |
-| `ADMIN_NAME`                | none          | Optional display name for the initial platform admin               | ECS task override only for setup |
+| variable                    | default       | what it does                                                                                   | set in production                |
+| --------------------------- | ------------- | ---------------------------------------------------------------------------------------------- | -------------------------------- |
+| `NODE_ENV`                  | `development` | Runtime mode; production enables secure auth cookies                                           | CDK plain ECS environment        |
+| `GIT_SHA`                   | `dev`         | Startup version label                                                                          | Docker build argument            |
+| `PORT`                      | `3333`        | HTTP listen port                                                                               | CDK plain ECS environment        |
+| `LOG_LEVEL`                 | `info`        | Pino log threshold                                                                             | CDK plain ECS environment        |
+| `DB_POOL_MAX`               | `10`          | Maximum Prisma PostgreSQL pool size                                                            | Not set                          |
+| `THROTTLE_USER_PER_MIN`     | `120`         | Per-user request limit ([rate-limiting strategy](../architecture/rate-limiting-strategy.md))   | Not set                          |
+| `THROTTLE_IP_PER_MIN`       | `300`         | Per-IP request limit ([rate-limiting strategy](../architecture/rate-limiting-strategy.md))     | Not set                          |
+| `THROTTLE_LOGIN_PER_MIN`    | `10`          | Credential-attempt limit ([rate-limiting strategy](../architecture/rate-limiting-strategy.md)) | Not set                          |
+| `AUTH_TOKEN_TTL_SECONDS`    | `86400`       | Session JWT and cookie lifetime, maximum seven days                                            | Not set                          |
+| `SWAGGER_ENABLED`           | `false`       | Enables the Swagger page                                                                       | CDK plain ECS environment        |
+| `CLEANUP_ENABLED`           | `true`        | Enables the storage cleanup worker                                                             | Not set                          |
+| `MEDIACONVERT_POLL_ENABLED` | `true`        | Enables MediaConvert status polling                                                            | Not set                          |
+| `AWS_ACCESS_KEY_ID`         | none          | Local-only static AWS access key; rejected in production                                       | Not set on ECS                   |
+| `AWS_SECRET_ACCESS_KEY`     | none          | Local-only static AWS secret; rejected in production                                           | Not set on ECS                   |
+| `ADMIN_STEAMX_ID`           | none          | One-time platform-admin identifier used by the admin setup command                             | ECS task override only for setup |
+| `ADMIN_PASSWORD`            | none          | One-time platform-admin password used by the admin setup command                               | ECS task override only for setup |
+| `ADMIN_NAME`                | none          | Optional display name for the initial platform admin                                           | ECS task override only for setup |
 
 ## Constants, not environment
 

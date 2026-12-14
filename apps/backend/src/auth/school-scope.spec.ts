@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
-import { UserType } from '../../generated/prisma/client.js';
-import type { AuthContext } from '../../auth/types/auth-context.js';
+import { UserType } from '../generated/prisma/client.js';
+import type { AuthContext } from './types/auth-context.js';
 import { resolveSchoolScope, schoolFilter } from './school-scope.js';
 
 const PLATFORM_AUTH: AuthContext = {

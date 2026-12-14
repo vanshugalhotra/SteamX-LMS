@@ -10,7 +10,7 @@ import {
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
-import { resolveSchoolScope } from '../common/tenancy/school-scope.js';
+import { resolveSchoolScope } from '../auth/school-scope.js';
 import { CourseAccessService } from '../subscriptions/course-access.service.js';
 import { LessonContentService } from '../curriculum/lesson-content/lesson-content.service.js';
 import { LearningAccessService } from './learning-access.service.js';
