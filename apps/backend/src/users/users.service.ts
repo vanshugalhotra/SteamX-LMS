@@ -42,7 +42,7 @@ import { UsersRepository } from './users.repository.js';
 import type { UserDetailRecord } from './users.types.js';
 import { SteamxIdService } from './steamx-id/steamx-id.service.js';
 import { isValidSteamxId as isValidSchoolSteamxId } from './steamx-id/steamx-id.js';
-import { assertPlatformStaff } from '../access/assert-platform-staff.js';
+import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 import { isForeignKeyViolation, throwNotFoundOnMissing } from '../common/errors/prisma-error.js';
 
 /** Orchestrates user lifecycle rules across auth, tenancy, school, and profile modules. */

@@ -29,7 +29,7 @@ import type { UpdateDeliveryLabelDto } from './dto/update-delivery-label.dto.js'
 import type { UpdateDeliveryStatusDto } from './dto/update-delivery-status.dto.js';
 import { toDeliveryResponse } from './deliveries.mapper.js';
 import { DeliveriesRepository } from './deliveries.repository.js';
-import { assertPlatformStaff } from '../access/assert-platform-staff.js';
+import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 
 /**
  * Applies school, subscription, and delivery lifecycle rules before repository writes.

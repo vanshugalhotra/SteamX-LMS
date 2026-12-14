@@ -8,7 +8,7 @@ import {
 import { isDeepStrictEqual } from 'node:util';
 import { PinoLogger } from 'nestjs-pino';
 import { AssetsService } from '../../assets/assets.service.js';
-import { assertPlatformStaff } from '../../access/assert-platform-staff.js';
+import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import type { LessonContentResponseDto } from './dto/lesson-content-response.dto.js';

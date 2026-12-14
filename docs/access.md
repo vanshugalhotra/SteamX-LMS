@@ -7,6 +7,8 @@ Reviewers can audit every scope decision by reading this folder.
 
 - **Permission** (route guard, `@RequirePermission(...)`): may this role perform this action?
   Coarse, carries no record. Lives in `auth/`; see [Auth & tenancy](./auth-tenancy.md).
+  `assertPlatformStaff(actor)` (`auth/assert-platform-staff.ts`) is a permission check too: a
+  role test with no record, used inside services that are platform-only.
 - **Scope** (`src/access/`): may this actor touch this record? Services and repositories ask
   `access/` and never re-derive the answer.
 
@@ -27,7 +29,6 @@ the actor part.
 | Rule                         | File                         | Shape                                                        |
 | ---------------------------- | ---------------------------- | ------------------------------------------------------------ |
 | School scope                 | `school-scope.ts`            | `resolveSchoolScope` (404) + `schoolFilter`                  |
-| Platform-staff-only          | `assert-platform-staff.ts`   | `assertPlatformStaff` (403)                                  |
 | User visibility              | `user-visibility.ts`         | `userVisibility(actor)` Prisma predicate                     |
 | Active delivery assignment   | `delivery-visibility.ts`     | `activeDeliveryAssignment`, `deliveryVisibility(actor)`      |
 | Delivery loader (staff)      | `delivery-access.service.ts` | `DeliveryAccessService.load` (403 student, 404 out of scope) |

@@ -17,7 +17,7 @@ import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { resolveSchoolScope } from '../access/school-scope.js';
-import { assertPlatformStaff } from '../access/assert-platform-staff.js';
+import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 import { getPostgresCode, getPrismaReason } from '../common/errors/prisma-error.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { CreateSchoolDto } from './dto/create-school.dto.js';

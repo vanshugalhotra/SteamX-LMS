@@ -13,7 +13,7 @@ import {
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
-import { assertPlatformStaff } from '../access/assert-platform-staff.js';
+import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { CreateSubscriptionDto } from './dto/create-subscription.dto.js';
 import type { RenewSubscriptionDto } from './dto/renew-subscription.dto.js';
