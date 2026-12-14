@@ -1,5 +1,6 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { generateKeyPairSync } from 'node:crypto';
 import { SignJWT } from 'jose';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '../../config/env.schema.js';
@@ -9,6 +10,9 @@ import { TokenService } from './token.service.js';
 const DATABASE_URL = 'postgresql://localhost/steamx_test';
 const JWT_SECRET = 'test-auth-secret-with-at-least-thirty-two-characters';
 const TOKEN_TTL_SECONDS = 300;
+const PRIVATE_KEY = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  .privateKey.export({ type: 'pkcs8', format: 'pem' })
+  .toString();
 
 function createTokenService(nodeEnv: Env['NODE_ENV'] = 'test', secret = JWT_SECRET): TokenService {
   const env = validateEnv({
@@ -20,7 +24,7 @@ function createTokenService(nodeEnv: Env['NODE_ENV'] = 'test', secret = JWT_SECR
     MEDIA_BASE_URL:
       nodeEnv === 'production' ? 'https://media.staging.example' : 'https://media.example.test',
     CLOUDFRONT_KEY_PAIR_ID: 'test-key-pair-id',
-    CLOUDFRONT_PRIVATE_KEY: 'test-private-key',
+    CLOUDFRONT_PRIVATE_KEY: PRIVATE_KEY,
     NODE_ENV: nodeEnv,
     AUTH_JWT_SECRET: secret,
     AUTH_TOKEN_TTL_SECONDS: TOKEN_TTL_SECONDS,

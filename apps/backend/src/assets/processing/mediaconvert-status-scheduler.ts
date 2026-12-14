@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { randomUUID } from 'node:crypto';
 import type { Env } from '../../config/env.schema.js';
-import { MEDIACONVERT_POLL_INTERVAL } from '../../config/app-constants.js';
+import { MEDIACONVERT_POLL_INTERVAL_SECONDS } from '../../config/app-constants.js';
 import { MediaConvertStatusService } from './mediaconvert-status.service.js';
 
 /** Schedules non-overlapping MediaConvert status polls in the API process. */
@@ -23,7 +23,7 @@ export class MediaConvertStatusScheduler implements OnApplicationBootstrap, OnAp
   ) {
     const mediaConvert = config.get('mediaConvert', { infer: true });
     this.enabled = mediaConvert.pollEnabled;
-    this.intervalMs = MEDIACONVERT_POLL_INTERVAL * 1_000;
+    this.intervalMs = MEDIACONVERT_POLL_INTERVAL_SECONDS * 1_000;
     this.logger.setContext(MediaConvertStatusScheduler.name);
   }
 

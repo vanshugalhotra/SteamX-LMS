@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { randomUUID } from 'node:crypto';
 import type { Env } from '../../config/env.schema.js';
-import { CLEANUP_INTERVAL } from '../../config/app-constants.js';
+import { CLEANUP_INTERVAL_SECONDS } from '../../config/app-constants.js';
 import { StorageCleanupQueueService } from '../../storage/storage-cleanup-queue.service.js';
 import { AssetCleanupService } from './asset-cleanup.service.js';
 
@@ -26,7 +26,7 @@ export class CleanupScheduler implements OnApplicationBootstrap, OnApplicationSh
   ) {
     const cleanup = config.get('cleanup', { infer: true });
     this.enabled = cleanup.enabled;
-    this.intervalMs = CLEANUP_INTERVAL * 1_000;
+    this.intervalMs = CLEANUP_INTERVAL_SECONDS * 1_000;
     this.logger.setContext(CleanupScheduler.name);
   }
 

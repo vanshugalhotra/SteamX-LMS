@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { generateKeyPairSync } from 'node:crypto';
 import { ENV_VARIABLE_NAMES, validateEnv } from './env.schema.js';
 
 const VALID_SECRET = 'test-auth-secret-with-at-least-thirty-two-characters';
+const VALID_PRIVATE_KEY = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  .privateKey.export({ type: 'pkcs8', format: 'pem' })
+  .toString();
 
 function validProductionEnv() {
   return {
@@ -15,7 +19,7 @@ function validProductionEnv() {
     MEDIACONVERT_ROLE_ARN: 'arn:aws:iam::111111111111:role/MediaConvert',
     MEDIA_BASE_URL: 'https://media.example.com',
     CLOUDFRONT_KEY_PAIR_ID: 'key-pair-id',
-    CLOUDFRONT_PRIVATE_KEY: '-----BEGIN PRIVATE KEY-----test-key',
+    CLOUDFRONT_PRIVATE_KEY: VALID_PRIVATE_KEY,
   };
 }
 
@@ -92,6 +96,30 @@ describe('validateEnv production behavior', () => {
       );
     },
   );
+
+  it('normalizes a trailing slash in a production CORS origin', () => {
+    expect(
+      validateEnv({
+        ...validProductionEnv(),
+        CORS_ORIGINS: 'https://learn.example.com/',
+      }).CORS_ORIGINS,
+    ).toEqual(['https://learn.example.com']);
+  });
+
+  it.each(['https://learn.example.com/app', 'https://learn.example.com?x=1'])(
+    'rejects production CORS URL with a path or suffix %s',
+    (origin) => {
+      expect(() => validateEnv({ ...validProductionEnv(), CORS_ORIGINS: origin })).toThrow(
+        '- CORS_ORIGINS:',
+      );
+    },
+  );
+
+  it('rejects a malformed production CloudFront private key', () => {
+    expect(() =>
+      validateEnv({ ...validProductionEnv(), CLOUDFRONT_PRIVATE_KEY: 'not-a-pem-key' }),
+    ).toThrow('- CLOUDFRONT_PRIVATE_KEY:');
+  });
 
   it('rejects placeholder media origins in production', () => {
     expect(() =>

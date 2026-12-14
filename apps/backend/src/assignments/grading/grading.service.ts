@@ -6,6 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { DOWNLOAD_URL_TTL_SECONDS } from '../../config/app-constants.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { CourseAccessService } from '../../subscriptions/course-access.service.js';
@@ -100,7 +101,7 @@ export class GradingService {
     }
     return this.storage.createDownloadUrl({
       key: file.storageKey,
-      expiresInSeconds: 300,
+      expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS,
       contentType: file.mimeType,
       filename: file.filename,
       disposition: 'attachment',

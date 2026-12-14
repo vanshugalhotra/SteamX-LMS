@@ -1,5 +1,6 @@
 /** Defines and validates the typed environment configuration used by the backend. */
 import { z } from 'zod';
+import { createPrivateKey } from 'node:crypto';
 
 const AUTH_TOKEN_TTL_MIN_SECONDS = 60;
 const AUTH_TOKEN_TTL_MAX_SECONDS = 7 * 24 * 60 * 60;
@@ -40,6 +41,39 @@ const mediaBaseUrlSchema = z.preprocess(
     .optional(),
 );
 
+const corsOriginsSchema = z.preprocess(
+  (value) => (typeof value === 'string' ? value.trim() : value),
+  z
+    .string()
+    .default('')
+    .transform((origins) =>
+      origins
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter((origin) => origin.length > 0),
+    )
+    .pipe(
+      z.array(
+        z
+          .string()
+          .pipe(z.url({ error: 'must be a valid origin' }))
+          .refine(
+            (value) => {
+              const url = new URL(value);
+              return url.protocol === 'https:' && url.pathname === '/' && !url.search && !url.hash;
+            },
+            { error: 'must be an HTTPS origin without a path, query, or hash' },
+          )
+          .transform((value) => new URL(value).origin),
+      ),
+    ),
+);
+
+const privateKeySchema = z.preprocess(
+  (value) => (typeof value === 'string' ? value.trim().replace(/\\n/g, '\n') : value),
+  z.string().min(1).optional(),
+);
+
 // ── App ──────────────────────────────────────────────────────────────────────
 const appSchema = {
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -49,19 +83,7 @@ const appSchema = {
   ),
   PORT: z.coerce.number().int().min(1).max(65535).default(3333),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  CORS_ORIGINS: z.preprocess(
-    (value) => (typeof value === 'string' ? value.trim() : value),
-    z
-      .string()
-      .default('')
-      .transform((origins) =>
-        origins
-          .split(',')
-          .map((origin) => origin.trim())
-          .filter((origin) => origin.length > 0),
-      )
-      .pipe(z.array(z.url({ error: 'must be a valid URL' }))),
-  ),
+  CORS_ORIGINS: corsOriginsSchema,
   SWAGGER_ENABLED: z
     .enum(['true', 'false'])
     .transform((value) => value === 'true')
@@ -139,7 +161,7 @@ const mediaConvertSchema = {
 const cloudFrontSchema = {
   MEDIA_BASE_URL: mediaBaseUrlSchema,
   CLOUDFRONT_KEY_PAIR_ID: optionalEnvironmentString,
-  CLOUDFRONT_PRIVATE_KEY: optionalEnvironmentString,
+  CLOUDFRONT_PRIVATE_KEY: privateKeySchema,
 };
 
 // ── Cleanup ──────────────────────────────────────────────────────────────────
@@ -217,6 +239,21 @@ const envSchema = z
           path: ['MEDIA_BASE_URL'],
           message: 'must not use an example.test or .test hostname in production',
         });
+      }
+
+      if (env.CLOUDFRONT_PRIVATE_KEY) {
+        try {
+          createPrivateKey({
+            key: env.CLOUDFRONT_PRIVATE_KEY,
+            format: 'pem',
+          });
+        } catch {
+          context.addIssue({
+            code: 'custom',
+            path: ['CLOUDFRONT_PRIVATE_KEY'],
+            message: 'must be a valid PEM private key in production',
+          });
+        }
       }
 
       if (env.AWS_ACCESS_KEY_ID || env.AWS_SECRET_ACCESS_KEY) {

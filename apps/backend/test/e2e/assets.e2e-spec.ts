@@ -17,7 +17,7 @@ import type { Env } from '../../src/config/env.schema.js';
 import {
   ASSET_ACCESS_TTL_SECONDS,
   ASSET_LIMITS_BYTES,
-  MEDIA_COOKIE_TTL,
+  MEDIA_COOKIE_TTL_SECONDS,
 } from '../../src/config/app-constants.js';
 import {
   AssetFileStatus,
@@ -420,7 +420,7 @@ describe('Assets endpoints (e2e)', () => {
       mimeType: 'application/vnd.apple.mpegurl',
     });
     expect(Date.parse(response.body.expiresAt)).toBeGreaterThanOrEqual(
-      Math.floor(before / 1_000) * 1_000 + MEDIA_COOKIE_TTL * 1_000,
+      Math.floor(before / 1_000) * 1_000 + MEDIA_COOKIE_TTL_SECONDS * 1_000,
     );
     const cookies = response.headers['set-cookie'];
     if (!Array.isArray(cookies)) {

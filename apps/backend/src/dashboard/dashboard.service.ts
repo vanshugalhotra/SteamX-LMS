@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { VIDEO_PROCESSING_TIMEOUT } from '../config/app-constants.js';
+import { VIDEO_PROCESSING_TIMEOUT_MINUTES } from '../config/app-constants.js';
 import { isLate } from '../learning/assignments/student-assignments/assignment-student-rules.js';
 import {
   DUE_SOON_DAYS,
@@ -57,7 +57,7 @@ export class DashboardService {
 
   async getAdminAttention(): Promise<AdminAttentionResponseDto> {
     const today = await this.dashboard.getBusinessToday();
-    const videoProcessingTimeoutMinutes = VIDEO_PROCESSING_TIMEOUT;
+    const videoProcessingTimeoutMinutes = VIDEO_PROCESSING_TIMEOUT_MINUTES;
     const [
       expiringSubscriptions,
       recentlyExpired,

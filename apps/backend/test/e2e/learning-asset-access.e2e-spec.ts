@@ -8,7 +8,10 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import { PasswordService } from '../../src/auth/services/password.service.js';
 import type { Env } from '../../src/config/env.schema.js';
-import { ASSET_ACCESS_TTL_SECONDS, MEDIA_COOKIE_TTL } from '../../src/config/app-constants.js';
+import {
+  ASSET_ACCESS_TTL_SECONDS,
+  MEDIA_COOKIE_TTL_SECONDS,
+} from '../../src/config/app-constants.js';
 import {
   AssetFileStatus,
   AssetType,
@@ -527,7 +530,7 @@ describe('Learning asset access endpoint (e2e)', () => {
       },
     });
     expect(Date.parse(response.body.expiresAt)).toBeGreaterThanOrEqual(
-      Math.floor(before / 1_000) * 1_000 + MEDIA_COOKIE_TTL * 1_000,
+      Math.floor(before / 1_000) * 1_000 + MEDIA_COOKIE_TTL_SECONDS * 1_000,
     );
     const cookies = response.headers['set-cookie'];
     if (!Array.isArray(cookies)) {
