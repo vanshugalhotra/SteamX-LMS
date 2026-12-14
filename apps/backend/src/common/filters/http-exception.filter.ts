@@ -27,16 +27,28 @@ function getStatusCode(exception: unknown): number {
     return exception.getStatus();
   }
 
-  // Express middleware errors (e.g. body-parser 413) are marked `expose: true` for 4xx.
-  if (typeof exception === 'object' && exception !== null && 'expose' in exception) {
-    const { expose } = exception;
+  // Body-parser errors are Error instances with an exposed 4xx status or a known parser type.
+  if (exception instanceof Error) {
+    const middlewareError = exception as Error & {
+      expose?: unknown;
+      status?: unknown;
+      statusCode?: unknown;
+      type?: unknown;
+    };
     const status =
-      'status' in exception
-        ? exception.status
-        : 'statusCode' in exception
-          ? exception.statusCode
+      typeof middlewareError.status === 'number'
+        ? middlewareError.status
+        : typeof middlewareError.statusCode === 'number'
+          ? middlewareError.statusCode
           : undefined;
-    if (expose === true && typeof status === 'number' && status >= 400 && status < 500) {
+    const knownParserType =
+      middlewareError.type === 'entity.parse.failed' || middlewareError.type === 'entity.too.large';
+    if (
+      typeof status === 'number' &&
+      status >= 400 &&
+      status < 500 &&
+      (middlewareError.expose === true || knownParserType)
+    ) {
       return status;
     }
   }
@@ -68,6 +80,16 @@ function getMessage(
   exceptionResponse: ExceptionResponse | undefined,
   statusCode: number,
 ): string {
+  if (statusCode === 429) {
+    return 'Too many requests. Please try again later.';
+  }
+  if (
+    exception instanceof HttpException &&
+    statusCode === 400 &&
+    exceptionResponse?.message === 'Validation failed (uuid is expected)'
+  ) {
+    return 'Invalid identifier in request';
+  }
   if (statusCode >= 500 && !isKnownDatabaseErrorCode(exceptionResponse?.code)) {
     return API_ERROR.INTERNAL_ERROR.message;
   }
@@ -123,6 +145,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
       : (mapPrismaError(exception) ?? exception);
     const statusCode = getStatusCode(error);
     const exceptionResponse = getExceptionResponse(error);
+    const isMalformedUuid =
+      error instanceof HttpException &&
+      statusCode === 400 &&
+      exceptionResponse?.message === 'Validation failed (uuid is expected)';
     const isServerError = statusCode >= 500;
     const code = getCode(exceptionResponse, statusCode);
     response.locals ??= {};
@@ -130,7 +156,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.locals.statusCode = statusCode;
 
     if (isServerError && !isPoolTimeout) {
-      const originalError = exception instanceof Error ? exception : new Error(String(exception));
+      const originalError =
+        exception instanceof Error ? exception : new Error('A non-Error value was thrown');
       this.logger.error({
         err: originalError,
         requestId,
@@ -158,6 +185,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       code,
       message: getMessage(error, exceptionResponse, statusCode),
       ...(statusCode < 500 &&
+        !isMalformedUuid &&
         exceptionResponse?.details !== undefined && { details: exceptionResponse.details }),
       requestId,
     });

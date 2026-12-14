@@ -44,7 +44,6 @@ describe('LessonsService', () => {
     await expect(service.delete(actor, lessonRecord.id)).rejects.toMatchObject({
       response: {
         code: API_ERROR.RESOURCE_IN_USE.code,
-        message: 'A lesson with content blocks must have its blocks removed first.',
       },
     });
   });

@@ -2,13 +2,10 @@
 
 This checklist records endpoint-level API cases and expected outcomes. Start with the section for
 the route you changed; use [workflow testing](./workflows-testing.md) for multi-request scenarios
-and [API errors](../api/api-errors.md) for the error-code contract.
+and [API error codes](../api/error-codes.md) for shared error codes, statuses, and response details.
 
 Use Swagger at `/api/docs` for the API contract. Routes below use the `/api/v1` prefix, except
-health checks. A `400` from DTO validation uses `VALIDATION_ERROR`; malformed path UUIDs rejected
-by `ParseUUIDPipe` use `BAD_REQUEST`, while valid but unknown IDs return `404 NOT_FOUND`. Error
-responses include a request ID. DTO validation details use `{ field, errors }` entries with
-dot-separated paths for nested inputs and plain-language messages for each invalid field.
+health checks.
 
 ## Before testing
 
@@ -655,7 +652,7 @@ and `blocks` is an array. A valid unknown lesson returns `404`; a malformed UUID
 - [auto] When a referenced asset is missing, has the wrong type, is archived for a new reference, or has no READY file for a new reference -> expect `400 INVALID_LESSON_CONTENT` with the matching issue code and path.
 - [auto] When an asset was already referenced by this lesson before it becomes ARCHIVED or loses its READY file -> it may remain in the saved tree; new references still require an ACTIVE asset, matching type, and READY file.
 - [auto] When two changed saves race with the same expected version -> expect one `200` and one `409`; when identical requests race -> expect both `200` with one version increment.
-- [auto] When a JSON body below 1 MB is valid -> expect `200`; when the body exceeds the 1 MB JSON parser limit -> expect `413 PAYLOAD_TOO_LARGE` in the standard error envelope.
+- [auto] A valid JSON body below 1 MB returns `200`. The oversized-body response contract is in [API error codes](../api/error-codes.md).
 - [auto] When a save fails during child insertion -> expect the old blocks and version to remain intact. An asset referenced by saved content cannot be deleted (`409 RESOURCE_IN_USE`) until a later save removes that reference.
 - [auto] When validation or persistence fails -> expect the transaction to leave both block rows and `content_version` unchanged; errors use `{ statusCode, code, message, requestId }` with optional `details`, and responses never expose storage keys, playback keys, upload/processing IDs, or password hashes.
 - [auto] When lesson status or audience is DRAFT, ACTIVE, ARCHIVED, TEACHER_ONLY, or STUDENT -> expect save to work without changing lesson metadata. Teacher, school staff, and student callers receive `403` even with the route permission; unauthenticated callers receive `401`.

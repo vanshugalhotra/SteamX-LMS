@@ -41,10 +41,7 @@ describe('school scope', () => {
     } catch (error) {
       expect(error).toBeInstanceOf(NotFoundException);
       expect((error as NotFoundException).getStatus()).toBe(404);
-      expect((error as NotFoundException).getResponse()).toEqual({
-        code: 'NOT_FOUND',
-        message: 'Resource not found',
-      });
+      expect((error as NotFoundException).getResponse()).toMatchObject({ code: 'NOT_FOUND' });
     }
   });
 

@@ -55,8 +55,7 @@ Review thresholds against these metrics after the first real schools use the pla
 ## Production checklist
 
 - Subscribe to CloudFront Pro.
-- Add a custom 429 block response whose JSON body matches the API error envelope:
-  `statusCode`, `code: "TOO_MANY_REQUESTS"`, and `message`; include a `Retry-After` header.
+- For the custom 429 response contract, see [API error codes](../api/error-codes.md); include a `Retry-After` header.
 - Enable WAF logging to an `aws-waf-logs-*` log group. Redact cookie and authorization fields and
   set 30-day retention.
 - Use the same `EnvConfig.edge.rateLimitsPer5Min` shape for production configuration.
