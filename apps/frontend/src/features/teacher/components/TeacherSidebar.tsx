@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { Link, NavLink } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Logo } from '@/components/Logo';
 import { PortalIcon } from '@/components/PortalIcon';
 import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
@@ -11,6 +11,15 @@ import { cn } from '@/lib/utils';
 
 export function TeacherSidebar() {
   const [compact, setCompact] = useState(false);
+  const { pathname } = useLocation();
+  const assignmentsPath = PATHS.teacher.assignments;
+  const isAssignmentsPath =
+    pathname === PATHS.teacher.assignments ||
+    /^\/steamx\/teacher\/deliveries\/[^/]+\/assignments(?:\/|$)/.test(pathname);
+  const isDeliveriesPath =
+    pathname === PATHS.teacher.deliveries ||
+    /^\/steamx\/teacher\/deliveries\/[^/]+\/?$/.test(pathname);
+
   return (
     <aside
       className={cn(
@@ -45,21 +54,34 @@ export function TeacherSidebar() {
           aria-label="Teacher"
           className="flex gap-1 overflow-x-auto pb-1 lg:mt-2 lg:flex-col lg:overflow-visible"
         >
-          <NavLink
+          <Link
             to={PATHS.teacher.deliveries}
-            className={({ isActive }) =>
-              cn(
-                navItemClass,
-                'shrink-0 whitespace-nowrap',
-                compact &&
-                  'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
-                isActive ? navActiveClass : navIdleClass,
-              )
-            }
+            aria-current={isDeliveriesPath ? 'page' : undefined}
+            className={cn(
+              navItemClass,
+              'shrink-0 whitespace-nowrap',
+              compact &&
+                'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
+              isDeliveriesPath ? navActiveClass : navIdleClass,
+            )}
           >
             <PortalIcon name="deliveries" />
             <span className={cn(compact && 'lg:sr-only')}>My Deliveries</span>
-          </NavLink>
+          </Link>
+          <Link
+            to={assignmentsPath}
+            aria-current={isAssignmentsPath ? 'page' : undefined}
+            className={cn(
+              navItemClass,
+              'shrink-0 whitespace-nowrap',
+              compact &&
+                'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
+              isAssignmentsPath ? navActiveClass : navIdleClass,
+            )}
+          >
+            <PortalIcon name="assignments" />
+            <span className={cn(compact && 'lg:sr-only')}>My Assignments</span>
+          </Link>
         </nav>
         <PortalSidebarAccount compact={compact} className="hidden lg:block" />
         <button

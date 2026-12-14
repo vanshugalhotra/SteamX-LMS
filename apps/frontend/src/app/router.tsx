@@ -334,11 +334,35 @@ export const router = createBrowserRouter([
             },
           },
           {
+            path: PATHS.teacher.assignments,
+            lazy: async () => {
+              const { TeacherAssignmentWorkspacePage } =
+                await import('@/features/teacher/assignments/pages/TeacherAssignmentWorkspacePage');
+              return { Component: TeacherAssignmentWorkspacePage };
+            },
+          },
+          {
             path: `${PATHS.teacher.deliveries}/:id`,
             lazy: async () => {
               const { TeacherDeliveryPage } =
                 await import('@/features/teacher/pages/TeacherDeliveryPage');
               return { Component: TeacherDeliveryPage };
+            },
+          },
+          {
+            path: `${PATHS.teacher.deliveries}/:id/assignments`,
+            lazy: async () => {
+              const { TeacherAssignmentsPage } =
+                await import('@/features/teacher/assignments/pages/TeacherAssignmentsPage');
+              return { Component: TeacherAssignmentsPage };
+            },
+          },
+          {
+            path: `${PATHS.teacher.deliveries}/:id/assignments/:assignmentId`,
+            lazy: async () => {
+              const { TeacherAssignmentDetailPage } =
+                await import('@/features/teacher/assignments/pages/TeacherAssignmentDetailPage');
+              return { Component: TeacherAssignmentDetailPage };
             },
           },
           { path: PATHS.teacher.base, loader: () => redirect(PATHS.teacher.deliveries) },

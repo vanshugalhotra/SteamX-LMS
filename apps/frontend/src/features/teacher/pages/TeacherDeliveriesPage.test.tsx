@@ -154,10 +154,13 @@ describe('TeacherDeliveriesPage', () => {
     expect(cardLink).toHaveTextContent('Inactive');
     expect(cardLink).toHaveTextContent('Subscription inactive');
     expect(await screen.findByText('1 of 2 lessons released')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Release lessons' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Lessons' })).toHaveAttribute(
       'href',
       PATHS.teacher.delivery(delivery.id),
     );
+    expect(
+      screen.getByRole('link', { name: `View assignments for ${delivery.displayName}` }),
+    ).toHaveAttribute('href', PATHS.teacher.deliveryAssignments(delivery.id));
   });
 
   it('can retry loading a delivery card release outline', async () => {
