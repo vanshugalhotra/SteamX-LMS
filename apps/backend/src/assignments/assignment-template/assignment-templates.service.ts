@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus } from '../../generated/prisma/client.js';
-import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
+import { assertPlatformStaff } from '../../access/assert-platform-staff.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { isForeignKeyViolation, throwNotFoundOnMissing } from '../../common/errors/prisma-error.js';

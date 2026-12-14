@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { ContentStatus, DeliveryStatus, Prisma, UserType } from '../generated/prisma/client.js';
+import { ContentStatus, DeliveryStatus, Prisma } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
-import { schoolFilter } from '../auth/school-scope.js';
+import { schoolFilter } from '../access/school-scope.js';
+import { deliveryVisibility } from '../access/delivery-visibility.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
@@ -46,7 +47,7 @@ export class DeliveriesRepository {
 
   // -------------------- Reads --------------------
   /**
-   * Finds a paginated, school-scoped delivery list and filters school staff to their active assignments.
+   * Finds a paginated, school-scoped delivery list limited to deliveries the actor may see.
    * @param scope Resolved school UUID, or undefined for platform-wide access.
    * @param actor Authenticated actor used to apply teacher visibility.
    * @param query Delivery filters and pagination.
@@ -62,9 +63,7 @@ export class DeliveriesRepository {
       ...(query.courseId === undefined ? {} : { courseId: query.courseId }),
       ...(query.academicYear === undefined ? {} : { academicYear: query.academicYear }),
       ...(query.status === undefined ? {} : { status: query.status }),
-      ...(actor.userType === UserType.SCHOOL_STAFF
-        ? { teachers: { some: { teacherId: actor.userId, removedAt: null } } }
-        : {}),
+      ...deliveryVisibility(actor),
     };
     const orderBy = [
       { createdAt: 'desc' },
@@ -81,23 +80,19 @@ export class DeliveriesRepository {
   }
 
   /**
-   * Finds one delivery under school scope and optional active-teacher visibility.
+   * Finds one delivery under school scope and optional actor visibility.
    * @param id Delivery UUID.
    * @param scope Resolved school UUID, or undefined for platform-wide access.
-   * @param teacherId Optional teacher UUID requiring an active assignment.
-   * @returns The delivery, or null when missing, out of scope, or not assigned.
+   * @param visibility Predicate from deliveryVisibility(actor); omitted only for reloads after a scoped write.
+   * @returns The delivery, or null when missing, out of scope, or not visible.
    */
   findById(
     id: string,
     scope: string | undefined,
-    teacherId?: string,
+    visibility: Prisma.DeliveryWhereInput = {},
   ): Promise<DeliveryRecord | null> {
     return this.prisma.delivery.findFirst({
-      where: {
-        id,
-        ...schoolFilter(scope),
-        ...(teacherId === undefined ? {} : { teachers: { some: { teacherId, removedAt: null } } }),
-      },
+      where: { id, ...schoolFilter(scope), ...visibility },
       select: DELIVERY_SELECT,
     });
   }

@@ -1,7 +1,7 @@
 /** Shared rules for deciding which school-owned records a caller may access. */
 import { NotFoundException } from '@nestjs/common';
 import { UserType } from '../generated/prisma/client.js';
-import type { AuthContext } from './types/auth-context.js';
+import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 
 /**

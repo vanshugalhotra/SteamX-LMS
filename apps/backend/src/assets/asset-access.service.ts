@@ -4,7 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { AssetType } from '../generated/prisma/client.js';
 import type { AssetFile } from '../generated/prisma/client.js';
 import type { Env } from '../config/env.schema.js';
-import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
+import { assertPlatformStaff } from '../access/assert-platform-staff.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { StorageService } from '../storage/storage.service.js';

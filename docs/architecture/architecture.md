@@ -19,10 +19,11 @@ Feature code lives in `apps/backend/src/<feature>/`. Shared, domain-free helpers
 
 | Feature                                 | Responsibility                                                                      |
 | --------------------------------------- | ----------------------------------------------------------------------------------- |
+| `access`                                | Actor-vs-record scope rules shared by every feature ([Access layer](../access.md)). |
 | `auth`, `users`                         | Cookie sessions, permission checks, accounts, profiles, and passwords.              |
 | `schools`, `class-sections`             | School records and school-owned class/section records.                              |
 | `curriculum`                            | Global courses, modules, lessons, and versioned lesson content.                     |
-| `subscriptions`                         | School/course access terms and shared course-access checks.                         |
+| `subscriptions`                         | School/course access terms (subscription CRUD).                                     |
 | `deliveries`                            | School course groups, teacher assignments, enrollments, and lesson releases.        |
 | `assignments`                           | Global templates, delivery assignments, student submissions and files, and grading. |
 | `learning`                              | Student learning views, assignment visibility, submissions, and lesson access.      |
@@ -30,9 +31,9 @@ Feature code lives in `apps/backend/src/<feature>/`. Shared, domain-free helpers
 | `assets`, `storage`                     | Private asset and submission-file storage, signed access, and cleanup queue.        |
 | `health`, `logging`, `config`, `prisma` | Health routes, request logging, validated settings, and database access.            |
 
-Features communicate through services exported by their Nest modules. For example, learning uses
-the exported assignment and delivery-access services; assignment workflows use exported delivery,
-subscription, curriculum, and storage services. Repositories stay private to their feature.
+Features communicate through services exported by their Nest modules. Scope checks (school,
+delivery, subscription access) come from the shared `access` module, which imports no feature;
+see [Access layer](../access.md). Repositories stay private to their feature.
 
 ## Request flow
 
@@ -44,7 +45,7 @@ subscription, curriculum, and storage services. Repositories stay private to the
 6. The controller calls a service, which applies business rules and uses repositories.
 7. The global exception filter normalizes failures; see [API error codes](../api/error-codes.md).
 
-School scope comes from the authenticated actor (`resolveSchoolScope`, `schoolFilter`) and is applied in repository queries. Learning content also checks enrollment, release, and subscription access; private files use authorized routes for short-lived signed URLs.
+School scope comes from the authenticated actor (`resolveSchoolScope`, `schoolFilter` in `src/access/`) and is applied in repository queries. Learning content also checks enrollment, release, and subscription access; private files use authorized routes for short-lived signed URLs.
 
 API routes use `/api/v1`; health routes are `/health/live` and `/health/ready`. Swagger is at
 `/api/docs` when enabled.

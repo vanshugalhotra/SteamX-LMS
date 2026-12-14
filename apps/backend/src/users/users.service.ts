@@ -11,7 +11,7 @@ import { UserType, type Prisma } from '../generated/prisma/client.js';
 import { PasswordService } from '../auth/services/password.service.js';
 import { USER_ROLE_KEY, type UserRoleKey } from '../auth/permissions.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
-import { resolveSchoolScope, schoolFilter } from '../auth/school-scope.js';
+import { resolveSchoolScope, schoolFilter } from '../access/school-scope.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { ClassSectionsService } from '../class-sections/class-sections.service.js';
@@ -36,13 +36,13 @@ import type { UserResponseDto } from './dto/user-response.dto.js';
 import type { RenameSteamxIdDto } from './dto/rename-steamx-id.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
 import type { UpdateUserStatusDto } from './dto/update-user-status.dto.js';
-import { userVisibility } from './user-visibility.js';
+import { userVisibility } from '../access/user-visibility.js';
 import { toUserListItem, toUserResponse } from './users.mapper.js';
 import { UsersRepository } from './users.repository.js';
 import type { UserDetailRecord } from './users.types.js';
 import { SteamxIdService } from './steamx-id/steamx-id.service.js';
 import { isValidSteamxId as isValidSchoolSteamxId } from './steamx-id/steamx-id.js';
-import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
+import { assertPlatformStaff } from '../access/assert-platform-staff.js';
 import { isForeignKeyViolation, throwNotFoundOnMissing } from '../common/errors/prisma-error.js';
 
 /** Orchestrates user lifecycle rules across auth, tenancy, school, and profile modules. */

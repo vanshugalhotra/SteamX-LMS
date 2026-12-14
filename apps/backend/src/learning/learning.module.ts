@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
+import { AccessModule } from '../access/access.module.js';
 import { AssetsModule } from '../assets/assets.module.js';
 import { CurriculumModule } from '../curriculum/curriculum.module.js';
-import { DeliveriesModule } from '../deliveries/deliveries.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
-import { SubscriptionsModule } from '../subscriptions/subscriptions.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { LearningAccessRepository } from './learning-access.repository.js';
 import { LearningAccessService } from './learning-access.service.js';
@@ -18,14 +17,7 @@ import { StudentSubmissionsRepository } from './assignments/submissions/student-
 import { StudentSubmissionsService } from './assignments/submissions/student-submissions.service.js';
 
 @Module({
-  imports: [
-    PrismaModule,
-    SubscriptionsModule,
-    DeliveriesModule,
-    CurriculumModule,
-    AssetsModule,
-    StorageModule,
-  ],
+  imports: [PrismaModule, AccessModule, CurriculumModule, AssetsModule, StorageModule],
   controllers: [
     LearningController,
     StudentAssignmentsController,

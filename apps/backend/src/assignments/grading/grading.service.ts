@@ -9,7 +9,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { DOWNLOAD_URL_TTL_SECONDS } from '../../config/app-constants.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
-import { CourseAccessService } from '../../subscriptions/course-access.service.js';
+import { CourseAccessService } from '../../access/course-access.service.js';
 import { StorageService } from '../../storage/storage.service.js';
 import { paginate } from '../../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';

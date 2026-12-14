@@ -4,8 +4,8 @@ import { NotFoundException } from '@nestjs/common';
 import { DeliveryStatus } from '../../generated/prisma/client.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
-import { CourseAccessService } from '../../subscriptions/course-access.service.js';
-import { DeliveryAccessService } from '../../deliveries/delivery-access.service.js';
+import { CourseAccessService } from '../../access/course-access.service.js';
+import { DeliveryAccessService } from '../../access/delivery-access.service.js';
 import type { AssignmentDetailRecord } from './delivery-assignments.repository.js';
 import { DeliveryAssignmentsRepository } from './delivery-assignments.repository.js';
 

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ContentStatus, DeliveryStatus, UserType } from '../generated/prisma/client.js';
+import { ContentStatus, DeliveryStatus } from '../generated/prisma/client.js';
 import { PinoLogger } from 'nestjs-pino';
 import {
   getPostgresCode,
@@ -18,9 +18,10 @@ import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { SchoolsService } from '../schools/schools.service.js';
-import { resolveSchoolScope } from '../auth/school-scope.js';
+import { resolveSchoolScope } from '../access/school-scope.js';
+import { deliveryVisibility } from '../access/delivery-visibility.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
-import { CourseAccessService } from '../subscriptions/course-access.service.js';
+import { CourseAccessService } from '../access/course-access.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import type { DeliveryListQueryDto } from './dto/delivery-list-query.dto.js';
 import type { DeliveryResponseDto } from './dto/delivery-response.dto.js';
@@ -28,7 +29,7 @@ import type { UpdateDeliveryLabelDto } from './dto/update-delivery-label.dto.js'
 import type { UpdateDeliveryStatusDto } from './dto/update-delivery-status.dto.js';
 import { toDeliveryResponse } from './deliveries.mapper.js';
 import { DeliveriesRepository } from './deliveries.repository.js';
-import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
+import { assertPlatformStaff } from '../access/assert-platform-staff.js';
 
 /**
  * Applies school, subscription, and delivery lifecycle rules before repository writes.
@@ -180,8 +181,7 @@ export class DeliveriesService {
    */
   async findById(actor: AuthContext, id: string): Promise<DeliveryResponseDto> {
     const scope = resolveSchoolScope(actor);
-    const teacherId = actor.userType === UserType.SCHOOL_STAFF ? actor.userId : undefined;
-    const delivery = await this.deliveries.findById(id, scope, teacherId);
+    const delivery = await this.deliveries.findById(id, scope, deliveryVisibility(actor));
     if (!delivery) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }

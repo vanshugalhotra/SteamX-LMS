@@ -13,8 +13,8 @@ import {
   getPrismaReason,
   isPrismaKnownError,
 } from '../../common/errors/prisma-error.js';
-import { CourseAccessService } from '../../subscriptions/course-access.service.js';
-import { DeliveryAccessService } from '../delivery-access.service.js';
+import { CourseAccessService } from '../../access/course-access.service.js';
+import { DeliveryAccessService } from '../../access/delivery-access.service.js';
 import { getLessonReleaseIneligibilityReason } from './delivery-release-eligibility.js';
 import { DeliveryReleasesRepository } from './delivery-releases.repository.js';
 import type {
