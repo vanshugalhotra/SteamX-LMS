@@ -60,7 +60,7 @@ export function DirectoryList<T>({
             key={i}
             className={cn(
               'animate-pulse rounded-2xl bg-gray-100',
-              cardLayout === 'featured' ? 'h-80' : 'h-18',
+              cardLayout === 'featured' ? 'h-72' : 'h-18',
             )}
           />
         ))}
@@ -94,9 +94,7 @@ export function DirectoryList<T>({
               className={cn(
                 'outline-none focus-visible:ring-4 focus-visible:ring-ring/40',
                 card.content
-                  ? cn(
-                      'group block h-full overflow-hidden rounded-3xl bg-white shadow-sm transition-[transform,box-shadow] duration-300 ease-out hover:shadow-md motion-safe:hover:-translate-y-1 motion-safe:hover:rotate-[0.4deg] motion-reduce:transition-none',
-                    )
+                  ? 'group block h-full overflow-hidden rounded-3xl bg-white shadow-sm transition-shadow duration-200 hover:shadow-md motion-reduce:transition-none'
                   : 'flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 hover:shadow-md',
                 current && 'ring-2 ring-coral-500',
               )}
