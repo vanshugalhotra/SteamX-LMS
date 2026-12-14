@@ -10,7 +10,7 @@ import type { AuthContext } from '../../src/auth/types/auth-context.js';
 import { AppModule } from '../../src/app.module.js';
 import { createTestSchool } from '../support/factories/fixtures.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { CourseAccessService } from '../../src/subscriptions/course-access.service.js';
+import { CourseAccessService } from '../../src/access/course-access.service.js';
 import { SubscriptionsService } from '../../src/subscriptions/subscriptions.service.js';
 
 describe('Course access service (database)', () => {

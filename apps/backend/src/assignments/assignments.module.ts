@@ -1,8 +1,7 @@
 import { Module } from '@nestjs/common';
+import { AccessModule } from '../access/access.module.js';
 import { CurriculumModule } from '../curriculum/curriculum.module.js';
-import { DeliveriesModule } from '../deliveries/deliveries.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
-import { SubscriptionsModule } from '../subscriptions/subscriptions.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { AssignmentPublishingService } from './delivery/assignment-publishing.service.js';
 import { AssignmentTemplateCopyService } from './delivery/assignment-template-copy.service.js';
@@ -21,7 +20,7 @@ import { GradingRepository } from './grading/grading.repository.js';
 import { GradingService } from './grading/grading.service.js';
 
 @Module({
-  imports: [PrismaModule, CurriculumModule, DeliveriesModule, SubscriptionsModule, StorageModule],
+  imports: [PrismaModule, AccessModule, CurriculumModule, StorageModule],
   controllers: [
     AssignmentsController,
     AssignmentTemplatesController,

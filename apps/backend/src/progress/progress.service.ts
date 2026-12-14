@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
-import { DeliveryAccessService } from '../deliveries/delivery-access.service.js';
+import { DeliveryAccessService } from '../access/delivery-access.service.js';
 import { EnrollmentStatus } from '../generated/prisma/client.js';
 import type { ProgressQueryDto } from './dto/progress-query.dto.js';
 import type {

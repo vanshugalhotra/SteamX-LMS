@@ -2,7 +2,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import type { ClassSection } from '../generated/prisma/client.js';
-import { schoolFilter } from '../auth/school-scope.js';
+import { schoolFilter } from '../access/school-scope.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateClassSectionDto } from './dto/create-class-section.dto.js';
 import type { UpdateClassSectionDto } from './dto/update-class-section.dto.js';

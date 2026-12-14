@@ -792,6 +792,7 @@ export class DashboardRepository {
             FROM delivery_teachers dt
             JOIN users teacher ON teacher.id = dt.teacher_id
             WHERE dt.delivery_id = delivery.id
+              -- Active delivery assignment; canonical rule: access/delivery-visibility.ts
               AND dt.removed_at IS NULL
               AND teacher.status = 'ACTIVE'
           ) AS has_active_teacher,
@@ -1001,6 +1002,7 @@ function teacherDeliveriesCte(teacherId: string, schoolId: string): Prisma.Sql {
         ON dt.delivery_id = d.id
        AND dt.school_id = d.school_id
        AND dt.teacher_id = ${teacherId}::uuid
+       -- Active delivery assignment; canonical rule: access/delivery-visibility.ts
        AND dt.removed_at IS NULL
       JOIN schools school
         ON school.id = d.school_id

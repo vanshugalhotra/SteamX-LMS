@@ -15,7 +15,7 @@ import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { SchoolsService } from '../schools/schools.service.js';
-import { resolveSchoolScope } from '../auth/school-scope.js';
+import { resolveSchoolScope } from '../access/school-scope.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { ClassSectionListQueryDto } from './dto/class-section-list-query.dto.js';
 import type { ClassSectionResponseDto } from './dto/class-section-response.dto.js';
