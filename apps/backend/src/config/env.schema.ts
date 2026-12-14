@@ -60,9 +60,14 @@ const corsOriginsSchema = z.preprocess(
           .refine(
             (value) => {
               const url = new URL(value);
-              return url.protocol === 'https:' && url.pathname === '/' && !url.search && !url.hash;
+              return (
+                ['http:', 'https:'].includes(url.protocol) &&
+                url.pathname === '/' &&
+                !url.search &&
+                !url.hash
+              );
             },
-            { error: 'must be an HTTPS origin without a path, query, or hash' },
+            { error: 'must be an HTTP or HTTPS origin without a path, query, or hash' },
           )
           .transform((value) => new URL(value).origin),
       ),

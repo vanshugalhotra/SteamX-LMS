@@ -97,6 +97,17 @@ describe('validateEnv production behavior', () => {
     },
   );
 
+  it('allows an HTTP localhost origin outside production', () => {
+    expect(
+      validateEnv({
+        NODE_ENV: 'test',
+        DATABASE_URL: 'postgresql://user:password@localhost:5432/steamx_test',
+        AUTH_JWT_SECRET: VALID_SECRET,
+        CORS_ORIGINS: 'http://localhost:5173',
+      }).CORS_ORIGINS,
+    ).toEqual(['http://localhost:5173']);
+  });
+
   it('normalizes a trailing slash in a production CORS origin', () => {
     expect(
       validateEnv({
