@@ -2,6 +2,7 @@ import { useLocation, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonLink } from '@/components/ui/button-link';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { useDelivery } from '@/features/deliveries/queries';
@@ -104,6 +105,22 @@ export function TeacherAssignmentDetailPage() {
           </div>
         </BrandBackdrop>
         <section aria-label="Assignment metadata">
+          {!detail.contentEditable && (
+            <Alert>
+              Content editing is locked for this assignment. Open the edit page to change permitted
+              title, description, due date, and resubmission settings.
+            </Alert>
+          )}
+          <div className="mb-4 flex justify-end">
+            <ButtonLink
+              to={PATHS.teacher.deliveryAssignmentEdit(id, detail.id)}
+              variant="brand"
+              size="sm"
+              className="rounded-full"
+            >
+              Edit assignment
+            </ButtonLink>
+          </div>
           <p className="text-sm text-gray-700">
             {detail.description ?? 'No description provided.'}
           </p>

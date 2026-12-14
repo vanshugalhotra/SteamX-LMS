@@ -59,6 +59,14 @@ export const API_ERROR_CODE = {
   ASSIGNMENT_TEMPLATE_ARCHIVED: 'ASSIGNMENT_TEMPLATE_ARCHIVED',
   ASSIGNMENT_TEMPLATE_COURSE_ARCHIVED: 'ASSIGNMENT_TEMPLATE_COURSE_ARCHIVED',
   ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION: 'ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION',
+  ASSIGNMENT_CONTENT_LOCKED: 'ASSIGNMENT_CONTENT_LOCKED',
+  ASSIGNMENT_DUE_DATE_REQUIRED: 'ASSIGNMENT_DUE_DATE_REQUIRED',
+  ASSIGNMENT_LESSON_NOT_STUDENT_FACING: 'ASSIGNMENT_LESSON_NOT_STUDENT_FACING',
+  ASSIGNMENT_HAS_SUBMISSIONS: 'ASSIGNMENT_HAS_SUBMISSIONS',
+  ASSIGNMENT_UNPUBLISHED_FROM_DRAFT: 'ASSIGNMENT_UNPUBLISHED_FROM_DRAFT',
+  TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY: 'TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY',
+  DUPLICATE_REQUEST: 'DUPLICATE_REQUEST',
+  EMPTY_UPDATE: 'EMPTY_UPDATE',
 } as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODE)[keyof typeof API_ERROR_CODE];
@@ -124,6 +132,14 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
     'Assignment templates cannot be created for archived courses.',
   ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION:
     'This assignment template status change is not allowed.',
+  ASSIGNMENT_CONTENT_LOCKED: 'This assignment content is locked and cannot be changed.',
+  ASSIGNMENT_DUE_DATE_REQUIRED: 'A due date is required before publishing this assignment.',
+  ASSIGNMENT_LESSON_NOT_STUDENT_FACING: 'Assignments cannot use a teacher-only lesson anchor.',
+  ASSIGNMENT_HAS_SUBMISSIONS: 'Assignments with submissions cannot be deleted.',
+  ASSIGNMENT_UNPUBLISHED_FROM_DRAFT: 'A draft assignment cannot be unpublished.',
+  TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY: 'This template has already been copied to this delivery.',
+  DUPLICATE_REQUEST: 'This request was already processed. Refresh and check the assignment list.',
+  EMPTY_UPDATE: 'At least one assignment field must be provided.',
 };
 
 // Mirrors PASSWORD_POLICY_VIOLATION in apps/backend/src/auth/validators/password-policy.ts.

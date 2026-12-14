@@ -5,7 +5,7 @@ export const TEACHER_ASSIGNMENT_PAGE_SIZE = 20;
 
 export const TEACHER_ASSIGNMENT_STATUS_FILTERS: FilterOption<DeliveryAssignmentStatusFilter>[] = [
   { value: 'ALL', label: 'All' },
+  { value: 'PUBLISHED', label: 'Open' },
   { value: 'DRAFT', label: 'Draft' },
-  { value: 'UNPUBLISHED', label: 'Unpublished' },
-  { value: 'PUBLISHED', label: 'Published' },
+  { value: 'UNPUBLISHED', label: 'Closed' },
 ];
