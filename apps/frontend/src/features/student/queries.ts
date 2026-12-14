@@ -6,7 +6,15 @@ import {
   fetchStudentDeliveryProgress,
   fetchStudentLessonAssetAccess,
   fetchStudentLessonContent,
+  fetchAllStudentAssignments,
+  fetchAllStudentCourses,
+  fetchStudentAssignment,
 } from './api/api';
+import type {
+  StudentAssignmentStatusFilter,
+  StudentAssignmentSummary,
+  StudentLearningCourse,
+} from './model/types';
 
 export const studentCourseKeys = {
   all: ['student-learning-courses'] as const,
@@ -30,6 +38,38 @@ export const studentDeliveryKeys = {
       'access',
     ] as const,
 };
+
+export const studentAssignmentKeys = {
+  all: ['student-assignments'] as const,
+  list: (status: StudentAssignmentStatusFilter) =>
+    [...studentAssignmentKeys.all, 'list', status] as const,
+  detail: (deliveryId: string, assignmentId: string) =>
+    [...studentAssignmentKeys.all, 'detail', deliveryId, assignmentId] as const,
+};
+
+export interface StudentAssignmentListContext {
+  deliveryId: string;
+  courseTitle: string;
+  sectionLabel: string;
+  academicYear: string;
+  moduleTitle: string | null;
+  lessonTitle: string | null;
+}
+
+export type StudentAssignmentListItem = StudentAssignmentSummary &
+  StudentAssignmentListContext;
+
+export interface StudentAssignmentListResult {
+  items: StudentAssignmentListItem[];
+  counts: {
+    all: number;
+    todo: number;
+    submitted: number;
+    graded: number;
+    closed: number;
+  };
+  inactive: StudentLearningCourse[];
+}
 
 export function useStudentCourses(page = 1) {
   return useQuery({
@@ -90,4 +130,120 @@ export function useStudentLessonAssetAccess(deliveryId: string, lessonId: string
     refetchOnReconnect: false,
     retry: false,
   });
+}
+
+export function useStudentAssignmentList(status: StudentAssignmentStatusFilter) {
+  return useQuery({
+    queryKey: studentAssignmentKeys.list(status),
+    queryFn: async (): Promise<StudentAssignmentListResult> => {
+      const courses = await fetchAllStudentCourses();
+      const activeCourses = courses.filter((course) => course.subscriptionActive);
+      const inactive = courses.filter((course) => !course.subscriptionActive);
+
+      const [allByCourse, visibleByCourse] = await Promise.all([
+        Promise.all(
+          activeCourses.map(async (course) => ({
+            course,
+            outline: await fetchStudentDeliveryOutline(course.deliveryId),
+            items: await fetchAllStudentAssignments(course.deliveryId),
+          })),
+        ),
+        status === 'ALL' || status === 'CLOSED'
+          ? Promise.resolve(null)
+          : Promise.all(
+              activeCourses.map(async (course) => ({
+                course,
+                outline: await fetchStudentDeliveryOutline(course.deliveryId),
+                items: await fetchAllStudentAssignments(
+                  course.deliveryId,
+                  status === 'TO_DO'
+                    ? 'NOT_SUBMITTED'
+                    : status,
+                ),
+              })),
+            ),
+      ]);
+
+      const contextsByCourse = visibleByCourse ?? allByCourse;
+      const visibleContexts = contextsByCourse.flatMap(({ course, outline, items }) => {
+        const moduleTitles = new Map(
+          outline.modules.map((module) => [module.id, module.title]),
+        );
+        const lessonTitles = new Map(
+          outline.modules.flatMap((module) =>
+            module.lessons.map((lesson) => [lesson.id, lesson.title]),
+          ),
+        );
+        return items.map((item) => ({
+          ...item,
+          deliveryId: course.deliveryId,
+          courseTitle: course.course.title,
+          sectionLabel: course.label,
+          academicYear: course.academicYear,
+          moduleTitle: item.moduleId ? (moduleTitles.get(item.moduleId) ?? null) : null,
+          lessonTitle: item.lessonId ? (lessonTitles.get(item.lessonId) ?? null) : null,
+        }));
+      }).filter((item) =>
+        status !== 'CLOSED'
+          ? true
+          : item.submissionState === 'NOT_SUBMITTED' &&
+            item.dueAt !== null &&
+            new Date(item.dueAt).getTime() < Date.now() &&
+            !item.canSubmit,
+      );
+
+      const allItems = allByCourse.flatMap(({ course, outline, items }) => {
+        const moduleTitles = new Map(
+          outline.modules.map((module) => [module.id, module.title]),
+        );
+        const lessonTitles = new Map(
+          outline.modules.flatMap((module) =>
+            module.lessons.map((lesson) => [lesson.id, lesson.title]),
+          ),
+        );
+        return items.map((item) => ({
+          ...item,
+          deliveryId: course.deliveryId,
+          courseTitle: course.course.title,
+          sectionLabel: course.label,
+          academicYear: course.academicYear,
+          moduleTitle: item.moduleId ? (moduleTitles.get(item.moduleId) ?? null) : null,
+          lessonTitle: item.lessonId ? (lessonTitles.get(item.lessonId) ?? null) : null,
+        }));
+      });
+      const now = Date.now();
+      return {
+        items: visibleContexts,
+        counts: {
+          all: allItems.length,
+          todo: allItems.filter((item) => item.submissionState === 'NOT_SUBMITTED').length,
+          submitted: allItems.filter((item) => item.submissionState === 'SUBMITTED').length,
+          graded: allItems.filter((item) => item.submissionState === 'GRADED').length,
+          closed: allItems.filter(
+            (item) =>
+              item.submissionState === 'NOT_SUBMITTED' &&
+              item.dueAt !== null &&
+              new Date(item.dueAt).getTime() < now &&
+              !item.canSubmit,
+          ).length,
+        },
+        inactive,
+      };
+    },
+  });
+}
+
+export function useStudentAssignmentDetail(deliveryId: string, assignmentId: string) {
+  return useQuery({
+    queryKey: studentAssignmentKeys.detail(deliveryId, assignmentId),
+    queryFn: () => fetchStudentAssignment(deliveryId, assignmentId),
+    enabled: Boolean(deliveryId && assignmentId),
+    retry: false,
+  });
+}
+
+export function useInvalidateStudentAssignments() {
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.invalidateQueries({ queryKey: studentAssignmentKeys.all });
 }

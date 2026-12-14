@@ -416,6 +416,22 @@ export const router = createBrowserRouter([
             },
           },
           {
+            path: PATHS.student.assignments,
+            lazy: async () => {
+              const { StudentAssignmentsPage } =
+                await import('@/features/student/pages/StudentAssignmentsPage');
+              return { Component: StudentAssignmentsPage };
+            },
+          },
+          {
+            path: `${PATHS.student.assignments}/:deliveryId/:assignmentId`,
+            lazy: async () => {
+              const { StudentAssignmentDetailPage } =
+                await import('@/features/student/pages/StudentAssignmentDetailPage');
+              return { Component: StudentAssignmentDetailPage };
+            },
+          },
+          {
             path: PATHS.student.lesson(':deliveryId', ':lessonId'),
             lazy: async () => {
               const { StudentLessonPage } =

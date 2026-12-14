@@ -31,6 +31,14 @@ function renderLayout() {
 }
 
 describe('StudentLayout navigation', () => {
+  it('uses a bounded responsive mobile header grid', () => {
+    renderLayout();
+
+    const header = screen.getByRole('combobox', { name: 'Search or jump to a page' }).closest('header');
+    expect(header).toHaveClass('grid-cols-[2.75rem_2.75rem_minmax(0,1fr)_2.75rem]');
+    expect(header).toHaveClass('lg:grid-cols-[minmax(0,1fr)_minmax(20rem,32.5rem)_minmax(0,1fr)]');
+  });
+
   it('shows a colorful calendar badge while keeping the full date available to assistive tech', () => {
     renderLayout();
 

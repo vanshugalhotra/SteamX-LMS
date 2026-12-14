@@ -94,3 +94,95 @@ export interface StudentLearningLessonCompletion {
   completed: boolean;
   completedAt: string;
 }
+
+export type StudentAssignmentSubmissionState =
+  | 'NOT_SUBMITTED'
+  | 'SUBMITTED'
+  | 'GRADED'
+  | 'CLOSED';
+
+export type StudentAssignmentStatusFilter =
+  | 'ALL'
+  | 'TO_DO'
+  | 'SUBMITTED'
+  | 'GRADED'
+  | 'CLOSED';
+
+export interface StudentAssignmentListParams {
+  page: number;
+  limit: number;
+  state?: 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
+  lessonId?: string;
+  moduleId?: string;
+}
+
+export interface StudentAssignmentGrade {
+  percent: number;
+  level: string;
+  letter: string;
+}
+
+export interface StudentAssignmentSummary {
+  id: string;
+  title: string;
+  dueAt: string | null;
+  moduleId: string | null;
+  lessonId: string | null;
+  allowResubmission: boolean;
+  canSubmit: boolean;
+  submissionState: Exclude<StudentAssignmentSubmissionState, 'CLOSED'>;
+  submittedAt: string | null;
+  isLate: boolean;
+  grade: StudentAssignmentGrade | null;
+}
+
+export interface StudentAssignmentItem {
+  id: string;
+  position: number;
+  type: 'SINGLE_CHOICE' | 'TEXT' | 'FILE_UPLOAD';
+  prompt: string;
+  config: unknown;
+  options: { id: string; position: number; text: string }[];
+}
+
+export interface StudentAssignmentSubmission {
+  state: 'SUBMITTED' | 'GRADED';
+  submittedAt: string;
+  isLate: boolean;
+  answers: {
+    itemId: string;
+    answerText: string | null;
+    selectedOptionId: string | null;
+  }[];
+  files: {
+    id: string;
+    itemId: string;
+    filename: string;
+    mimeType: string;
+    sizeBytes: number;
+  }[];
+  grade: (StudentAssignmentGrade & {
+    rubricLevels: string[] | null;
+    feedback: string | null;
+    gradedAt: string | null;
+  }) | null;
+}
+
+export interface StudentAssignmentDetail {
+  id: string;
+  title: string;
+  description: string | null;
+  dueAt: string | null;
+  moduleId: string | null;
+  lessonId: string | null;
+  allowResubmission: boolean;
+  canSubmit: boolean;
+  isLate: boolean;
+  rubric: { name: string; description: string | null }[] | null;
+  items: StudentAssignmentItem[];
+  submission: (StudentAssignmentSubmission & {
+    answers: (StudentAssignmentSubmission['answers'][number] & {
+      isCorrect: boolean | null;
+    })[];
+  }) | null;
+}

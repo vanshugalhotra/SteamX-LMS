@@ -9,6 +9,11 @@ import type {
   StudentLearningOutline,
   StudentLearningProgress,
 } from '../model/types';
+import type {
+  StudentAssignmentDetail,
+  StudentAssignmentListParams,
+  StudentAssignmentSummary,
+} from '../model/types';
 
 export const STUDENT_COURSES_PAGE_SIZE = 20;
 
@@ -56,5 +61,67 @@ export function fetchStudentLessonAssetAccess(
 ) {
   return apiFetch<StudentLearningLessonAssetAccess>(
     LEARNING_ENDPOINTS.lessonAssetAccess(deliveryId, lessonId, assetId),
+  );
+}
+
+export function buildStudentAssignmentListSearchParams(params: StudentAssignmentListParams) {
+  const search = new URLSearchParams({
+    page: String(params.page),
+    limit: String(params.limit),
+  });
+  if (params.state) search.set('state', params.state);
+  if (params.lessonId) search.set('lessonId', params.lessonId);
+  if (params.moduleId) search.set('moduleId', params.moduleId);
+  return search;
+}
+
+export function fetchStudentAssignments(
+  deliveryId: string,
+  params: StudentAssignmentListParams,
+) {
+  const search = buildStudentAssignmentListSearchParams(params);
+  return apiFetch<Paginated<StudentAssignmentSummary>>(
+    `${LEARNING_ENDPOINTS.deliveryAssignments(deliveryId)}?${search.toString()}`,
+  );
+}
+
+export async function fetchAllStudentCourses() {
+  const pageSize = STUDENT_COURSES_PAGE_SIZE;
+  const firstPage = await fetchStudentCourses(1);
+  const courses = [...firstPage.items];
+  const pageCount = Math.ceil(firstPage.total / pageSize);
+  for (let page = 2; page <= pageCount; page += 1) {
+    const nextPage = await fetchStudentCourses(page);
+    courses.push(...nextPage.items);
+  }
+  return courses;
+}
+
+export async function fetchAllStudentAssignments(
+  deliveryId: string,
+  state?: StudentAssignmentListParams['state'],
+) {
+  const pageSize = 100;
+  const firstPage = await fetchStudentAssignments(deliveryId, {
+    page: 1,
+    limit: pageSize,
+    ...(state ? { state } : {}),
+  });
+  const assignments = [...firstPage.items];
+  const pageCount = Math.ceil(firstPage.total / firstPage.limit);
+  for (let page = 2; page <= pageCount; page += 1) {
+    const nextPage = await fetchStudentAssignments(deliveryId, {
+      page,
+      limit: pageSize,
+      ...(state ? { state } : {}),
+    });
+    assignments.push(...nextPage.items);
+  }
+  return assignments;
+}
+
+export function fetchStudentAssignment(deliveryId: string, assignmentId: string) {
+  return apiFetch<StudentAssignmentDetail>(
+    LEARNING_ENDPOINTS.deliveryAssignmentDetail(deliveryId, assignmentId),
   );
 }
