@@ -15,11 +15,17 @@ there is no structured detail.
 [{ "field": "profile.email", "errors": ["Email must be valid."] }]
 ```
 
-`PASSWORD_POLICY` details are an array of policy messages:
+`PASSWORD_POLICY` details are strings identifying password policy violations:
 
 ```json
-["Password must be at least 12 characters."]
+["PASSWORD_LENGTH"]
 ```
+
+Other code-specific details are module-owned: `ASSIGNMENT_BLUEPRINT_INVALID` uses
+`BlueprintProblem[]` (`path`, `rule`, `message`); `INVALID_LESSON_CONTENT` and `SUBMISSION_INVALID`
+use issue arrays; `LESSON_NOT_RELEASABLE` uses `{ reason }`; `RESOURCE_IN_USE` and `USER_HAS_HISTORY`
+may use `{ blockers }`; `STUDENT_NOT_FOUND` and `STUDENT_NOT_ACTIVE` use `{ studentIds }`;
+`SUBMISSION_GRADE_INVALID` uses grading issues; and `VERSION_CONFLICT` uses `{ currentVersion }`.
 
 ## Status convention
 

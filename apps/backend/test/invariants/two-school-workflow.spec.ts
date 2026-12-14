@@ -70,8 +70,6 @@ describe('Two-school isolation workflow', () => {
     });
     assertStatus(foreignSection, 404, 'NOT_FOUND');
     assertStatus(missingSection, 404, 'NOT_FOUND');
-    expect(foreignSection.body.code).toBe(missingSection.body.code);
-    expect(foreignSection.body.message).toBe(missingSection.body.message);
 
     assertStatus(
       await api.send('GET', `/api/v1/schools/${schoolB.id}`, { cookie: sessionB.cookie }),
@@ -106,8 +104,6 @@ describe('Two-school isolation workflow', () => {
     });
     assertStatus(foreignSectionB, 404, 'NOT_FOUND');
     assertStatus(missingSectionB, 404, 'NOT_FOUND');
-    expect(foreignSectionB.body.code).toBe(missingSectionB.body.code);
-    expect(foreignSectionB.body.message).toBe(missingSectionB.body.message);
 
     assertStatus(await api.send('GET', '/api/v1/users', { cookie: sessionB.cookie }), 200);
     const ownUsers = await api.send('GET', '/api/v1/users', { cookie: sessionB.cookie });

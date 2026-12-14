@@ -151,8 +151,7 @@ references may remain after archival or loss of the READY file; type mismatches 
 Assets may be shared by blocks and lessons.
 
 The JSON request body limit is 1 MB. All failed saves leave the blocks and version unchanged.
-Errors use `{ statusCode, code, message, requestId }` with optional `details`; an oversized body
-returns `413 PAYLOAD_TOO_LARGE`.
+See [API error codes](../api/error-codes.md) for the oversized-body response contract.
 
 ## Rich-text whitelist
 
