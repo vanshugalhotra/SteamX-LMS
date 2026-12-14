@@ -107,7 +107,7 @@ export class DeliveriesService {
     body: UpdateDeliveryLabelDto,
   ): Promise<DeliveryResponseDto> {
     const scope = resolveSchoolScope(actor);
-    if (!(await this.deliveries.findById(id, scope))) {
+    if (!(await this.deliveries.findById(id, scope, deliveryVisibility(actor)))) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
 
@@ -211,7 +211,7 @@ export class DeliveriesService {
     body: UpdateDeliveryStatusDto,
   ): Promise<DeliveryResponseDto> {
     const scope = resolveSchoolScope(actor);
-    const current = await this.deliveries.findById(id, scope);
+    const current = await this.deliveries.findById(id, scope, deliveryVisibility(actor));
     if (!current) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }

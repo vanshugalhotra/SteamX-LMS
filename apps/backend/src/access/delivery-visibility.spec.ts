@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { UserType } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
@@ -14,6 +15,13 @@ describe('deliveryVisibility', () => {
   // Platform staff are limited only by school scope, which is applied separately.
   it('adds no predicate for platform staff', () => {
     expect(deliveryVisibility(auth(UserType.PLATFORM_STAFF, 'admin-1'))).toEqual({});
+  });
+
+  // Fails closed: students must never get the unrestricted platform predicate.
+  it('rejects students with 403', () => {
+    expect(() => deliveryVisibility(auth(UserType.STUDENT, 'student-1'))).toThrow(
+      ForbiddenException,
+    );
   });
 });
 

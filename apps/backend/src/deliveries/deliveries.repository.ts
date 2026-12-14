@@ -83,13 +83,13 @@ export class DeliveriesRepository {
    * Finds one delivery under school scope and optional actor visibility.
    * @param id Delivery UUID.
    * @param scope Resolved school UUID, or undefined for platform-wide access.
-   * @param visibility Predicate from deliveryVisibility(actor); omitted only for reloads after a scoped write.
+   * @param visibility Predicate from deliveryVisibility(actor); required so no caller skips teacher scoping.
    * @returns The delivery, or null when missing, out of scope, or not visible.
    */
   findById(
     id: string,
     scope: string | undefined,
-    visibility: Prisma.DeliveryWhereInput = {},
+    visibility: Prisma.DeliveryWhereInput,
   ): Promise<DeliveryRecord | null> {
     return this.prisma.delivery.findFirst({
       where: { id, ...schoolFilter(scope), ...visibility },
@@ -149,7 +149,7 @@ export class DeliveriesRepository {
       where: { id, ...schoolFilter(scope) },
       data: { label },
     });
-    return result.count === 0 ? null : this.findById(id, scope);
+    return result.count === 0 ? null : this.reloadAfterWrite(id);
   }
 
   /**
@@ -169,7 +169,12 @@ export class DeliveriesRepository {
       where: { id, ...schoolFilter(scope) },
       data: { status },
     });
-    return result.count === 0 ? null : this.findById(id, scope);
+    return result.count === 0 ? null : this.reloadAfterWrite(id);
+  }
+
+  /** Reloads by primary key; only for rows the same call just matched under school scope. */
+  private reloadAfterWrite(id: string): Promise<DeliveryRecord | null> {
+    return this.prisma.delivery.findUnique({ where: { id }, select: DELIVERY_SELECT });
   }
 
   /**

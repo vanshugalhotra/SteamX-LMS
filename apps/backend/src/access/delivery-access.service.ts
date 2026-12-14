@@ -1,5 +1,5 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { UserType, type DeliveryStatus } from '../generated/prisma/client.js';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { DeliveryStatus } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -29,13 +29,11 @@ export class DeliveryAccessService {
    * @throws NotFoundException when missing, outside school scope, or not assigned to the teacher.
    */
   async load(actor: AuthContext, deliveryId: string): Promise<AccessibleDelivery> {
-    if (actor.userType === UserType.STUDENT) {
-      throw new ForbiddenException(API_ERROR.FORBIDDEN);
-    }
-
+    // Visibility first: a wrong role is 403 before school scope can answer 404.
+    const visibility = deliveryVisibility(actor);
     const scope = resolveSchoolScope(actor);
     const delivery = await this.prisma.delivery.findFirst({
-      where: { id: deliveryId, ...schoolFilter(scope), ...deliveryVisibility(actor) },
+      where: { id: deliveryId, ...schoolFilter(scope), ...visibility },
       select: { id: true, schoolId: true, courseId: true, status: true },
     });
     if (!delivery) {

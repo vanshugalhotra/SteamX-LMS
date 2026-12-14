@@ -37,6 +37,8 @@ the actor part.
 Query filters (`schoolFilter`, `userVisibility`, `deliveryVisibility`) return Prisma `where`
 fragments to spread into repository queries. Assertions and loaders throw the typed 403/404
 themselves, so callers never choose the status code.
+Rules fail closed: each user type is handled explicitly (`deliveryVisibility` throws 403 for
+students), and repository methods take the visibility predicate as a required argument.
 
 The dashboard's raw SQL cannot use a Prisma predicate; it restates the active-delivery-assignment
 rule with a comment pointing back to `delivery-visibility.ts`. Change both together.
