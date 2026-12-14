@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { isForeignKeyViolation, isPrismaKnownError } from '../../common/errors/prisma-error.js';
-import type { Env } from '../../config/env.schema.js';
+import { ASSET_STALE_FILE_AFTER_HOURS, CLEANUP_BATCH_SIZE } from '../../config/app-constants.js';
 import { AssetFileStatus } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -21,11 +20,10 @@ export class AssetCleanupService {
 
   constructor(
     private readonly prisma: PrismaService,
-    config: ConfigService<Env, true>,
     private readonly logger: PinoLogger,
   ) {
-    this.batchSize = config.get('cleanup.batchSize', { infer: true });
-    this.staleAfterHours = config.get('cleanup.assetStaleFileAfterHours', { infer: true });
+    this.batchSize = CLEANUP_BATCH_SIZE;
+    this.staleAfterHours = ASSET_STALE_FILE_AFTER_HOURS;
     this.logger.setContext(AssetCleanupService.name);
   }
 

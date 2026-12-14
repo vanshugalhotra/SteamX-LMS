@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { StorageCleanupQueueService } from '../../storage/storage-cleanup-queue.service.js';
 import { AssetCleanupService } from './asset-cleanup.service.js';
 import { CleanupScheduler } from './cleanup-scheduler.js';
+import { CLEANUP_INTERVAL_SECONDS } from '../../config/app-constants.js';
 
 describe('CleanupScheduler', () => {
   afterEach(() => {
@@ -50,17 +51,17 @@ describe('CleanupScheduler', () => {
     });
 
     scheduler.start();
-    await vi.advanceTimersByTimeAsync(999);
+    await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000 - 1);
     expect(queue.drain).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(queue.drain).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
     expect(queue.drain).toHaveBeenCalledTimes(1);
 
     resolveFirstRun({ done: 0, failed: 0, skipped: 0 });
     await vi.advanceTimersByTimeAsync(0);
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
     expect(queue.drain).toHaveBeenCalledTimes(2);
     scheduler.stop();
   });
@@ -75,7 +76,7 @@ describe('CleanupScheduler', () => {
     });
 
     scheduler.start();
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
     expect(logger.error).toHaveBeenCalledOnce();
     expect(logger.error.mock.calls[0]?.[0]).toMatchObject({
       job: 'storage-cleanup',
@@ -85,7 +86,7 @@ describe('CleanupScheduler', () => {
     });
     expect(queue.drain).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
     expect(queue.drain).toHaveBeenCalledTimes(2);
     scheduler.stop();
   });
@@ -94,7 +95,7 @@ describe('CleanupScheduler', () => {
     vi.useFakeTimers();
     const idle = await createScheduler(true);
     idle.scheduler.start();
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
     idle.logger.info.mockClear();
     expect(idle.logger.debug).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -110,7 +111,7 @@ describe('CleanupScheduler', () => {
       drain: vi.fn().mockResolvedValue({ done: 1, failed: 0, skipped: 0 }),
     });
     work.scheduler.start();
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
     expect(work.logger.info).toHaveBeenCalledWith(
       expect.objectContaining({
         job: 'storage-cleanup',
@@ -134,11 +135,11 @@ describe('CleanupScheduler', () => {
     });
 
     scheduler.start();
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
     scheduler.stop();
     resolveFirstRun({ done: 0, failed: 0, skipped: 0 });
     await vi.advanceTimersByTimeAsync(0);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
 
     expect(queue.drain).toHaveBeenCalledOnce();
   });
@@ -180,10 +181,7 @@ describe('CleanupScheduler', () => {
         {
           provide: ConfigService,
           useValue: {
-            get: (key: string) =>
-              key === 'cleanup'
-                ? { enabled, intervalSeconds: 1, batchSize: 50, assetStaleFileAfterHours: 24 }
-                : undefined,
+            get: (key: string) => (key === 'cleanup' ? { enabled } : undefined),
           },
         },
         { provide: PinoLogger, useValue: logger },

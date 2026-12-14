@@ -16,7 +16,6 @@ describe('database pool exhaustion (e2e)', () => {
       ...process.env,
       NODE_ENV: 'test',
       DB_POOL_MAX: '1',
-      DB_CONNECTION_TIMEOUT_MS: '5000',
     });
     app = await createTestApp(undefined, undefined, environment);
   });

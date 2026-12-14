@@ -12,6 +12,7 @@ import type { AssetAccessResponseDto } from './dto/asset-access-response.dto.js'
 import { AssetsRepository } from './assets.repository.js';
 import { MediaCookieSigner } from './media-cookie-signer.js';
 import type { SignedMediaCookie } from './media-cookie-signer.js';
+import { ASSET_ACCESS_TTL_SECONDS } from '../config/app-constants.js';
 
 type AssetFileForSigning = Pick<
   AssetFile,
@@ -23,12 +24,12 @@ export interface AssetAccessResult {
   cookies: SignedMediaCookie[];
 }
 
-function ttlFor(type: AssetType, access: Env['assetAccess']): number {
+function ttlFor(type: AssetType): number {
   switch (type) {
     case AssetType.IMAGE:
-      return access.imageTtlSeconds;
+      return ASSET_ACCESS_TTL_SECONDS.image;
     case AssetType.PDF:
-      return access.pdfTtlSeconds;
+      return ASSET_ACCESS_TTL_SECONDS.pdf;
     default:
       throw new Error(`Asset type "${type}" cannot be served.`);
   }
@@ -116,7 +117,7 @@ export class AssetAccessService {
     const key = file.playbackKey ?? file.storageKey;
     const { url, expiresAt } = await this.storage.createDownloadUrl({
       key,
-      expiresInSeconds: ttlFor(assetType, this.config.get('assetAccess', { infer: true })),
+      expiresInSeconds: ttlFor(assetType),
       contentType: file.mimeType,
       filename: file.originalFilename ?? undefined,
     });

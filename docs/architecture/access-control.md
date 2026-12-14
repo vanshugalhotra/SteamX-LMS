@@ -18,7 +18,7 @@ authentication. Health routes are public.
 ## Sessions and account state
 
 - Login sets the `steamx_session` JWT cookie. It is `httpOnly`, `SameSite=Lax`, and `Secure` in
-  production; its lifetime is `AUTH_TOKEN_TTL_SECONDS` (default 86,400).
+  production.
 - Every protected request loads current account and school status. Deactivation applies on the next
   request.
 - Password changes invalidate tokens issued before `passwordChangedAt`. Token timestamps use

@@ -8,8 +8,8 @@ pnpm --filter @steamx/backend exec prisma migrate reset
 pnpm db:test:seed
 ```
 
-Confirm `apps/backend/.env` has the development `DATABASE_URL` before resetting. The seed does not
-wipe or upsert data; it refuses `NODE_ENV=production`, database names containing a `test` segment,
+Copy `apps/backend/.env.example` to `apps/backend/.env` before resetting. The seed does not
+wipe or upsert data; it refuses production mode, database names containing a `test` segment,
 and databases that already contain application records. It creates database rows only; it does not
 upload objects to S3.
 

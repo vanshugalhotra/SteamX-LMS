@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { AssetType } from '../../generated/prisma/client.js';
 import type { AssetFile } from '../../generated/prisma/client.js';
 import type { Env } from '../../config/env.schema.js';
+import { HLS_RENDITIONS, HLS_SEGMENT_SECONDS } from '../../config/app-constants.js';
 import type { AssetProcessor } from './asset-processor.js';
 import { buildHlsJobSettings } from './hls-job-settings.js';
 
@@ -31,8 +32,8 @@ export class MediaConvertVideoProcessor implements AssetProcessor {
         Settings: buildHlsJobSettings({
           inputUri,
           outputUri,
-          segmentSeconds: mediaConvert.hlsSegmentSeconds,
-          renditions: mediaConvert.hlsRenditions,
+          segmentSeconds: HLS_SEGMENT_SECONDS,
+          renditions: HLS_RENDITIONS,
         }),
       }),
     );

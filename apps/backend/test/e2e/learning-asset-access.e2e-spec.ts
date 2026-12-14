@@ -9,6 +9,10 @@ import { AppModule } from '../../src/app.module.js';
 import { PasswordService } from '../../src/auth/services/password.service.js';
 import type { Env } from '../../src/config/env.schema.js';
 import {
+  ASSET_ACCESS_TTL_SECONDS,
+  MEDIA_COOKIE_TTL_SECONDS,
+} from '../../src/config/app-constants.js';
+import {
   AssetFileStatus,
   AssetType,
   BlockType,
@@ -48,7 +52,7 @@ describe('Learning asset access endpoint (e2e)', () => {
   let unenrolledStudentCookie: string;
   let peerTeacherCookie: string;
   let studentName: string;
-  let assetAccessTtls: Env['assetAccess'];
+  let assetAccessTtls: typeof ASSET_ACCESS_TTL_SECONDS;
   let mediaPlayback: Env['mediaPlayback'];
   let deliveryId: string;
   let removedEnrollmentDeliveryId: string;
@@ -93,7 +97,7 @@ describe('Learning asset access endpoint (e2e)', () => {
     prisma = app.get(PrismaService);
     const config = app.get<ConfigService<Env, true>>(ConfigService);
     origin = config.get('CORS_ORIGINS', { infer: true })[0] ?? '';
-    assetAccessTtls = config.get('assetAccess', { infer: true });
+    assetAccessTtls = ASSET_ACCESS_TTL_SECONDS;
     mediaPlayback = config.get('mediaPlayback', { infer: true });
     if (!origin) {
       throw new Error('Learning asset access e2e tests require a configured CORS_ORIGINS entry.');
@@ -463,8 +467,8 @@ describe('Learning asset access endpoint (e2e)', () => {
   }
 
   it.each([
-    ['PDF', 'pdf', 'pdfTtlSeconds'],
-    ['image', 'image', 'imageTtlSeconds'],
+    ['PDF', 'pdf', 'pdf'],
+    ['image', 'image', 'image'],
   ] as const)(
     'returns signed %s access and viewer watermark data',
     async (_label, assetKey, ttlKey) => {
@@ -526,7 +530,7 @@ describe('Learning asset access endpoint (e2e)', () => {
       },
     });
     expect(Date.parse(response.body.expiresAt)).toBeGreaterThanOrEqual(
-      Math.floor(before / 1_000) * 1_000 + mediaPlayback.cookieTtlSeconds * 1_000,
+      Math.floor(before / 1_000) * 1_000 + MEDIA_COOKIE_TTL_SECONDS * 1_000,
     );
     const cookies = response.headers['set-cookie'];
     if (!Array.isArray(cookies)) {

@@ -17,10 +17,8 @@ export type {
 
 export const MAX_SNIFF_BYTES = 4096; // Enough for magic-byte checks.
 
-// Keep a download link valid for no more than 12 hours.
+// Keep download limits local to the storage abstraction.
 export const MAX_DOWNLOAD_URL_TTL_SECONDS = 12 * 60 * 60;
-
-/** Storage-only ceiling for submitted files; assignment config may set a lower limit. */
 export const MAX_SUBMISSION_FILE_BYTES = 25 * 1024 * 1024;
 
 /** Raised when an expected storage object does not exist. */

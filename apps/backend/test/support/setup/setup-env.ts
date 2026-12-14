@@ -6,8 +6,6 @@ if (testEnv.error || !testEnv.parsed) {
   throw new Error('Could not load the required .env.test file.');
 }
 
-process.env.ASSET_ACCESS_TTL_IMAGE_SECONDS ??= '600';
-process.env.ASSET_ACCESS_TTL_PDF_SECONDS ??= '1800';
 process.env.S3_MEDIA_BUCKET ??= 'media-test-bucket';
 process.env.S3_UPLOADS_BUCKET ??= 'uploads-test-bucket';
 process.env.MEDIACONVERT_ROLE_ARN = 'arn:aws:iam::000000000000:role/mediaconvert-test';

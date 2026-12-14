@@ -48,8 +48,7 @@ import {
   SubmissionFileConfigError,
   type SubmissionFileCandidate,
 } from './submission-files.js';
-
-const DOWNLOAD_URL_TTL_SECONDS = 300;
+import { DOWNLOAD_URL_TTL_SECONDS } from '../../../config/app-constants.js';
 
 /** Submits and replaces complete answer and file sets within the student's delivery scope. */
 @Injectable()

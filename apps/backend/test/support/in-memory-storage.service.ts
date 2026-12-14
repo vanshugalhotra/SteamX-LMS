@@ -7,8 +7,8 @@ import type {
 } from '../../src/storage/storage.types.js';
 import {
   assertPositiveInteger,
-  MAX_DOWNLOAD_URL_TTL_SECONDS,
   MAX_SNIFF_BYTES,
+  MAX_DOWNLOAD_URL_TTL_SECONDS,
   StorageObjectNotFoundError,
   StorageService,
 } from '../../src/storage/storage.service.js';

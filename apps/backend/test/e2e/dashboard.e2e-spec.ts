@@ -1,10 +1,9 @@
 import { INestApplication } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
-import type { Env } from '../../src/config/env.schema.js';
+import { VIDEO_PROCESSING_TIMEOUT_MINUTES } from '../../src/config/app-constants.js';
 import {
   AssetFileStatus,
   AssetType,
@@ -444,9 +443,7 @@ describe('Dashboard endpoints (e2e)', () => {
       'video/mp4',
     );
     await createTestAssetFile(prisma, readyAssetId, AssetFileStatus.READY);
-    const timeoutMinutes = app
-      .get<ConfigService<Env, true>>(ConfigService)
-      .get('mediaConvert.processingTimeoutMinutes', { infer: true });
+    const timeoutMinutes = VIDEO_PROCESSING_TIMEOUT_MINUTES;
     await prisma.$executeRaw`
       UPDATE asset_files
       SET updated_at = now() - (${timeoutMinutes + 1} * interval '1 minute')

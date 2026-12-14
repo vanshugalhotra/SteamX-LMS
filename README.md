@@ -39,15 +39,15 @@ pnpm --filter @steamx/backend migrate:dev
 After pulling a change that edits the existing migrations, reset your local database with
 `pnpm --filter @steamx/backend exec prisma migrate reset`.
 
-Set `DATABASE_URL` and `AUTH_JWT_SECRET` in `apps/backend/.env`. To create the initial platform
-admin, also set `ADMIN_STEAMX_ID` and `ADMIN_PASSWORD`, then run:
+For backend environment variables and defaults, see
+[Backend environment](./docs/operations/environment.md). To create the initial platform admin,
+set the admin values in `apps/backend/.env`, then run:
 
 ```powershell
 pnpm --filter @steamx/backend admin:create
 ```
 
-Keep real secrets out of source control. The backend environment template documents the available
-variables and their example values.
+Keep real secrets out of source control.
 
 ## Run
 
@@ -96,6 +96,6 @@ script across workspace packages.
 ## Documentation
 
 - [Documentation index](./docs/README.md)
-- [Backend environment variables](./apps/backend/.env.example)
+- [Backend environment variables](./docs/operations/environment.md)
 - [Frontend setup and structure](./apps/frontend/README.md)
 - [Backend setup reference](./apps/backend/README.md)

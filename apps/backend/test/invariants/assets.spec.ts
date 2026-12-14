@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { ConfigService } from '@nestjs/config';
-import type { Env } from '../../src/config/env.schema.js';
+import {
+  ASSET_STALE_FILE_AFTER_HOURS,
+  UPLOAD_URL_LATE_PUT_GRACE_SECONDS,
+  UPLOAD_URL_TTL_SECONDS,
+} from '../../src/config/app-constants.js';
 import { AssetFileStatus, AssetType, ContentStatus } from '../../src/generated/prisma/client.js';
 import { AssetProcessorRegistry } from '../../src/assets/processing/asset-processor.registry.js';
 import { MediaConvertStatusService } from '../../src/assets/processing/mediaconvert-status.service.js';
@@ -313,11 +316,7 @@ describe('Asset library invariants', () => {
     const abandonedAsset = abandoned.body as UploadResponse;
     assetIds.add(abandonedAsset.asset.id);
 
-    const config = api.app.get<ConfigService<Env, true>>(ConfigService);
-    const staleAt = new Date(
-      Date.now() -
-        (config.get('cleanup.assetStaleFileAfterHours', { infer: true }) + 1) * 3_600_000,
-    );
+    const staleAt = new Date(Date.now() - (ASSET_STALE_FILE_AFTER_HOURS + 1) * 3_600_000);
     await api.prisma.assetFile.update({
       where: { id: abandonedAsset.file.id },
       data: { updatedAt: staleAt },
@@ -341,7 +340,7 @@ describe('Asset library invariants', () => {
     ).resolves.toBeGreaterThan(0);
 
     const oldEnough = new Date(
-      Date.now() - (config.get('storage.uploadUrlTtlSeconds', { infer: true }) + 301) * 1_000,
+      Date.now() - (UPLOAD_URL_TTL_SECONDS + UPLOAD_URL_LATE_PUT_GRACE_SECONDS) * 1_000,
     );
     const scheduler = api.app.get(CleanupScheduler);
     let completed = false;

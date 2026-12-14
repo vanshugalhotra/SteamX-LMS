@@ -79,22 +79,6 @@ playback. The private key remains a Secrets Manager secret and is injected as a 
 Deploy Foundation and App infrastructure before deploying the backend version that requires these
 settings.
 
-| Backend setting                      | Value                                                                                        |
-| ------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `AWS_REGION`                         | Required in production; defaults to `ap-south-1` locally                                     |
-| `S3_MEDIA_BUCKET`                    | Required in production; defaults to `steamx-local-media` locally                             |
-| `S3_UPLOADS_BUCKET`                  | Required in production; defaults to `steamx-local-uploads` locally                           |
-| `MEDIACONVERT_ROLE_ARN`              | Required in production; local video processing needs Foundation `MediaConvertRoleArn` output |
-| `MEDIA_BASE_URL`                     | Required in production; playback needs Foundation `AppUrl`, the deployed CloudFront origin   |
-| `CLOUDFRONT_KEY_PAIR_ID`             | Required in production; playback needs Foundation `MediaSigningPublicKeyId` output           |
-| `CLOUDFRONT_PRIVATE_KEY`             | Required in production; injected into ECS from Secrets Manager                               |
-| `VIDEO_HLS_SEGMENT_SECONDS`          | `6` seconds; allowed range 2–10                                                              |
-| `VIDEO_HLS_RENDITIONS`               | `720,480`; supported heights are 1080, 720, 480, and 360                                     |
-| `MEDIACONVERT_POLL_ENABLED`          | `true`                                                                                       |
-| `MEDIACONVERT_POLL_INTERVAL_SECONDS` | `30`; minimum 5                                                                              |
-| `VIDEO_PROCESSING_TIMEOUT_MINUTES`   | `120`                                                                                        |
-| `MEDIA_COOKIE_TTL_SECONDS`           | `7200`; maximum 86400                                                                        |
-
 Local development can start without AWS settings; the defaults are placeholders and AWS-backed
 operations need real bucket names and credentials from the AWS SDK credential chain. Set applicable
 values from Foundation outputs when using S3, MediaConvert, or CloudFront locally. Production
@@ -165,8 +149,8 @@ The staging CDK database class is `db.t4g.micro`. Production has no database cla
 `max_connections` from either class. Run `SHOW max_connections;` in a staging database session and
 provide the observed value before setting any connection budget.
 
-The runtime Prisma pool defaults to a 15-second `statement_timeout`, configurable with
-`DB_STATEMENT_TIMEOUT_MS`. This applies only to the API's runtime pool, not entrypoint migrations.
+The runtime Prisma pool defaults to a 15-second `statement_timeout`. This applies only to the API's
+runtime pool, not entrypoint migrations.
 Long admin operations must issue their own `SET LOCAL statement_timeout` within the transaction.
 In-memory rate counters are per task and reset when a task restarts or deploys.
 
