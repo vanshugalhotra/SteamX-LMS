@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { Env } from '../config/env.schema.js';
-import { VIDEO_PROCESSING_TIMEOUT_MINUTES } from '../config/app-constants.js';
+import { VIDEO_PROCESSING_TIMEOUT } from '../config/app-constants.js';
 import { isLate } from '../learning/assignments/student-assignments/assignment-student-rules.js';
 import {
   DUE_SOON_DAYS,
@@ -50,10 +48,7 @@ const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class DashboardService {
-  constructor(
-    private readonly dashboard: DashboardRepository,
-    private readonly config: ConfigService<Env, true>,
-  ) {}
+  constructor(private readonly dashboard: DashboardRepository) {}
 
   async getAdminSummary(): Promise<AdminSummaryResponseDto> {
     const summary = await this.dashboard.getAdminSummary();
@@ -62,7 +57,7 @@ export class DashboardService {
 
   async getAdminAttention(): Promise<AdminAttentionResponseDto> {
     const today = await this.dashboard.getBusinessToday();
-    const videoProcessingTimeoutMinutes = VIDEO_PROCESSING_TIMEOUT_MINUTES;
+    const videoProcessingTimeoutMinutes = VIDEO_PROCESSING_TIMEOUT;
     const [
       expiringSubscriptions,
       recentlyExpired,

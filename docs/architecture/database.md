@@ -74,8 +74,7 @@ All foreign keys use `ON DELETE RESTRICT` / `ON UPDATE RESTRICT`.
 - **Seeded permission keys:** `assignment.manage`, `assignment.template.manage`, `submission.submit`, `submission.grade`, `subscription.manage`, `delivery.manage`, `delivery.read`, `enrollment.manage`, and `release.manage`; `submission.submit` is granted to students only and `submission.grade` to teachers only.
 - **Service-derived state:** subscription `status`/expired state and `retainedUntil` are calculated from dates and are never stored as subscription columns.
 
-`business_today()` currently uses the hard-coded `Asia/Kolkata` timezone. The migration comment says
-it should match a `BUSINESS_TIMEZONE` default, but the backend does not define that setting.
+`business_today()` currently uses the hard-coded `Asia/Kolkata` timezone.
 
 For route-level behavior, see the [API testing guide](../testing/api-testing.md).
 

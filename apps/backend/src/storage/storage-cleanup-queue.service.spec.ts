@@ -1,5 +1,4 @@
 import { Test } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -28,13 +27,6 @@ describe('StorageCleanupQueueService', () => {
         StorageCleanupQueueService,
         { provide: PrismaService, useValue: prisma },
         { provide: StorageService, useValue: storage },
-        {
-          provide: ConfigService,
-          useValue: {
-            get: (key: string) =>
-              key === 'storage.uploadUrlTtlSeconds' ? 900 : key === 'cleanup.batchSize' ? 50 : 0,
-          },
-        },
         { provide: PinoLogger, useValue: logger },
       ],
     }).compile();

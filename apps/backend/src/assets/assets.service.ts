@@ -4,7 +4,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { PinoLogger } from 'nestjs-pino';
@@ -15,7 +14,6 @@ import type { Prisma } from '../generated/prisma/client.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
-import type { Env } from '../config/env.schema.js';
 import { ASSET_LIMITS_BYTES } from '../config/app-constants.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { isForeignKeyViolation } from '../common/errors/prisma-error.js';
@@ -62,7 +60,6 @@ export class AssetsService {
     private readonly assets: AssetsRepository,
     private readonly assetUsage: AssetUsageRepository,
     private readonly storage: StorageService,
-    private readonly config: ConfigService<Env, true>,
     private readonly logger: PinoLogger,
     private readonly processors: AssetProcessorRegistry,
   ) {

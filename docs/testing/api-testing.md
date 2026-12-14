@@ -15,7 +15,7 @@ dot-separated paths for nested inputs and plain-language messages for each inval
 - Apply migrations to an isolated development or test database.
 - The reference-data migration creates `admin`, `teacher`, and `student` roles.
 - Permission grants are loaded into memory at startup. Restart the backend after changing them.
-- For write requests, send an `Origin` listed in `CORS_ORIGINS`; otherwise `OriginGuard` returns
+- For write requests, send an allowed configured origin; otherwise `OriginGuard` returns
   `403 ORIGIN_NOT_ALLOWED` before authentication or permission checks.
 - Auth and test fixtures use database users and schools. Do not use production data for manual tests.
 - Labels: `[auto]` means an existing automated test covers the case; `[auto: known-failing]` means

@@ -79,8 +79,10 @@ describe('Request logging (e2e)', () => {
   let stream: Writable;
   let adminCookie: string;
   let studentCookie: string;
+  let previousLogLevel: string | undefined;
 
   beforeAll(async () => {
+    previousLogLevel = process.env.LOG_LEVEL;
     process.env.LOG_LEVEL = 'trace';
     streamChunks = [];
     stream = new Writable({
@@ -359,6 +361,11 @@ describe('Request logging (e2e)', () => {
   });
 
   afterAll(async () => {
+    if (previousLogLevel === undefined) {
+      delete process.env.LOG_LEVEL;
+    } else {
+      process.env.LOG_LEVEL = previousLogLevel;
+    }
     setPinoHttpStreamForTests(undefined);
     if (fixture && prisma) {
       await cleanupFixtures(

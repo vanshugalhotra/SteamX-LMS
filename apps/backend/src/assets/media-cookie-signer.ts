@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CookieOptions } from 'express';
 import type { Env } from '../config/env.schema.js';
-import { MEDIA_COOKIE_TTL_SECONDS } from '../config/app-constants.js';
+import { MEDIA_COOKIE_TTL } from '../config/app-constants.js';
 
 type CloudFrontCookieName = 'CloudFront-Policy' | 'CloudFront-Signature' | 'CloudFront-Key-Pair-Id';
 
@@ -32,7 +32,7 @@ export class MediaCookieSigner {
 
   sign(assetId: string, fileId: string): SignedMediaCookies {
     const media = this.config.get('mediaPlayback', { infer: true });
-    const expiresAtSeconds = Math.floor(Date.now() / 1_000) + MEDIA_COOKIE_TTL_SECONDS;
+    const expiresAtSeconds = Math.floor(Date.now() / 1_000) + MEDIA_COOKIE_TTL;
     const policy = this.buildPolicy(
       `${media.baseUrl}/media/${assetId}/${fileId}/hls/*`,
       expiresAtSeconds,

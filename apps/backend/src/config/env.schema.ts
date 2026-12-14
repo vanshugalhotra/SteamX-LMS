@@ -66,6 +66,9 @@ const appSchema = {
     .enum(['true', 'false'])
     .transform((value) => value === 'true')
     .default(false),
+  ADMIN_STEAMX_ID: optionalEnvironmentString,
+  ADMIN_PASSWORD: optionalEnvironmentString,
+  ADMIN_NAME: optionalEnvironmentString,
 };
 
 // ── Database ─────────────────────────────────────────────────────────────────
@@ -146,6 +149,17 @@ const cleanupSchema = {
     .transform((value) => value === 'true')
     .default(true),
 };
+
+export const ENV_VARIABLE_NAMES = [
+  ...Object.keys(databaseSchema),
+  ...Object.keys(appSchema),
+  ...Object.keys(authSchema),
+  ...Object.keys(throttlingSchema),
+  ...Object.keys(awsSchema),
+  ...Object.keys(mediaConvertSchema),
+  ...Object.keys(cloudFrontSchema),
+  ...Object.keys(cleanupSchema),
+] as const;
 
 const envSchema = z
   .object({

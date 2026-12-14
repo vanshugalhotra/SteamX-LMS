@@ -1,7 +1,9 @@
 # Backend setup
 
 Use the [repository README](../../README.md) for shared setup, run, and test instructions.
-Backend configuration variables are listed in [`.env.example`](./.env.example).
+Backend configuration is documented in
+[Environment](../../docs/operations/environment.md); copy [`.env.example`](./.env.example) to `.env`
+for local development.
 
 The backend's controllers, services, repositories, and module exports are described in
 [Architecture](../../docs/architecture/architecture.md); database migrations and reset instructions are in
@@ -29,4 +31,5 @@ docker run --rm --env-file apps/backend/.env steamx-api ./node_modules/.bin/pris
 docker run --rm --env-file apps/backend/.env steamx-api node dist/scripts/admin-create.js
 ```
 
-Set the environment variable names listed in `.env.example` in the runtime environment or env file; pass secrets at runtime and never bake them into the image.
+Pass secrets at runtime and never bake them into the image. Follow
+[Environment](../../docs/operations/environment.md) for required production configuration.

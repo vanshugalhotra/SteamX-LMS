@@ -15,7 +15,7 @@ import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import type { Env } from '../config/env.schema.js';
-import { UPLOAD_URL_TTL_SECONDS } from '../config/app-constants.js';
+import { UPLOAD_URL_TTL } from '../config/app-constants.js';
 import { buildContentDisposition } from './content-disposition.js';
 import { assertValidKey, assertValidPrefix, StorageInvalidArgumentError } from './storage-keys.js';
 import {
@@ -118,7 +118,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     super();
     this.mediaBucket = config.get('storage.mediaBucket', { infer: true });
     this.uploadsBucket = config.get('storage.uploadsBucket', { infer: true });
-    this.uploadUrlTtlSeconds = UPLOAD_URL_TTL_SECONDS;
+    this.uploadUrlTtlSeconds = UPLOAD_URL_TTL;
     this.logger.setContext(S3StorageService.name);
   }
 

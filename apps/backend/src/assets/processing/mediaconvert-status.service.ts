@@ -1,7 +1,7 @@
 import { GetJobCommand, JobStatus, MediaConvertClient } from '@aws-sdk/client-mediaconvert';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { VIDEO_PROCESSING_TIMEOUT_MINUTES } from '../../config/app-constants.js';
+import { VIDEO_PROCESSING_TIMEOUT } from '../../config/app-constants.js';
 import { AssetFileStatus } from '../../generated/prisma/client.js';
 import { AssetsRepository } from '../assets.repository.js';
 import type { ProcessingVideoFile } from '../assets.types.js';
@@ -30,7 +30,7 @@ export class MediaConvertStatusService {
     private readonly assetService: AssetsService,
     private readonly logger: PinoLogger,
   ) {
-    this.timeoutMs = VIDEO_PROCESSING_TIMEOUT_MINUTES * 60 * 1_000;
+    this.timeoutMs = VIDEO_PROCESSING_TIMEOUT * 60 * 1_000;
     this.logger.setContext(MediaConvertStatusService.name);
   }
 

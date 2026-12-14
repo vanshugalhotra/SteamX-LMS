@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import {
-  CLEANUP_BATCH_SIZE,
+  CLEANUP_BATCH_MAX,
   UPLOAD_URL_LATE_PUT_GRACE_SECONDS,
-  UPLOAD_URL_TTL_SECONDS,
+  UPLOAD_URL_TTL,
 } from '../config/app-constants.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from './storage.service.js';
@@ -38,8 +38,8 @@ export class StorageCleanupQueueService {
     private readonly logger: PinoLogger,
   ) {
     // Use the same upload URL lifetime as asset creation so queued prefixes remain safe to delete.
-    this.uploadUrlTtlSeconds = UPLOAD_URL_TTL_SECONDS;
-    this.defaultBatchSize = CLEANUP_BATCH_SIZE;
+    this.uploadUrlTtlSeconds = UPLOAD_URL_TTL;
+    this.defaultBatchSize = CLEANUP_BATCH_MAX;
     this.logger.setContext(StorageCleanupQueueService.name);
   }
 

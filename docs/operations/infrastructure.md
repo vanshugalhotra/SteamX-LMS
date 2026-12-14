@@ -79,17 +79,6 @@ playback. The private key remains a Secrets Manager secret and is injected as a 
 Deploy Foundation and App infrastructure before deploying the backend version that requires these
 settings.
 
-| Backend setting             | Value                                                                                        |
-| --------------------------- | -------------------------------------------------------------------------------------------- |
-| `AWS_REGION`                | Required in production; defaults to `ap-south-1` locally                                     |
-| `S3_MEDIA_BUCKET`           | Required in production; defaults to `steamx-local-media` locally                             |
-| `S3_UPLOADS_BUCKET`         | Required in production; defaults to `steamx-local-uploads` locally                           |
-| `MEDIACONVERT_ROLE_ARN`     | Required in production; local video processing needs Foundation `MediaConvertRoleArn` output |
-| `MEDIA_BASE_URL`            | Required in production; playback needs Foundation `AppUrl`, the deployed CloudFront origin   |
-| `CLOUDFRONT_KEY_PAIR_ID`    | Required in production; playback needs Foundation `MediaSigningPublicKeyId` output           |
-| `CLOUDFRONT_PRIVATE_KEY`    | Required in production; injected into ECS from Secrets Manager                               |
-| `MEDIACONVERT_POLL_ENABLED` | `true`                                                                                       |
-
 Local development can start without AWS settings; the defaults are placeholders and AWS-backed
 operations need real bucket names and credentials from the AWS SDK credential chain. Set applicable
 values from Foundation outputs when using S3, MediaConvert, or CloudFront locally. Production
