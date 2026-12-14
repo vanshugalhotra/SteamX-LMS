@@ -81,7 +81,11 @@ export function StudentAssignmentsPage() {
   return (
     <section className="space-y-5" aria-labelledby="student-assignments-title">
       <header>
-        <h1 id="student-assignments-title" tabIndex={-1} className="text-[22px] font-semibold sm:text-2xl">
+        <h1
+          id="student-assignments-title"
+          tabIndex={-1}
+          className="text-[22px] font-semibold sm:text-2xl"
+        >
           Assignments
         </h1>
         <p className="mt-1 text-sm text-gray-600">Your assignments</p>

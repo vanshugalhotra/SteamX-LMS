@@ -56,8 +56,7 @@ export interface StudentAssignmentListContext {
   lessonTitle: string | null;
 }
 
-export type StudentAssignmentListItem = StudentAssignmentSummary &
-  StudentAssignmentListContext;
+export type StudentAssignmentListItem = StudentAssignmentSummary & StudentAssignmentListContext;
 
 export interface StudentAssignmentListResult {
   items: StudentAssignmentListItem[];
@@ -156,46 +155,42 @@ export function useStudentAssignmentList(status: StudentAssignmentStatusFilter) 
                 outline: await fetchStudentDeliveryOutline(course.deliveryId),
                 items: await fetchAllStudentAssignments(
                   course.deliveryId,
-                  status === 'TO_DO'
-                    ? 'NOT_SUBMITTED'
-                    : status,
+                  status === 'TO_DO' ? 'NOT_SUBMITTED' : status,
                 ),
               })),
             ),
       ]);
 
       const contextsByCourse = visibleByCourse ?? allByCourse;
-      const visibleContexts = contextsByCourse.flatMap(({ course, outline, items }) => {
-        const moduleTitles = new Map(
-          outline.modules.map((module) => [module.id, module.title]),
+      const visibleContexts = contextsByCourse
+        .flatMap(({ course, outline, items }) => {
+          const moduleTitles = new Map(outline.modules.map((module) => [module.id, module.title]));
+          const lessonTitles = new Map(
+            outline.modules.flatMap((module) =>
+              module.lessons.map((lesson) => [lesson.id, lesson.title]),
+            ),
+          );
+          return items.map((item) => ({
+            ...item,
+            deliveryId: course.deliveryId,
+            courseTitle: course.course.title,
+            sectionLabel: course.label,
+            academicYear: course.academicYear,
+            moduleTitle: item.moduleId ? (moduleTitles.get(item.moduleId) ?? null) : null,
+            lessonTitle: item.lessonId ? (lessonTitles.get(item.lessonId) ?? null) : null,
+          }));
+        })
+        .filter((item) =>
+          status !== 'CLOSED'
+            ? true
+            : item.submissionState === 'NOT_SUBMITTED' &&
+              item.dueAt !== null &&
+              new Date(item.dueAt).getTime() < Date.now() &&
+              !item.canSubmit,
         );
-        const lessonTitles = new Map(
-          outline.modules.flatMap((module) =>
-            module.lessons.map((lesson) => [lesson.id, lesson.title]),
-          ),
-        );
-        return items.map((item) => ({
-          ...item,
-          deliveryId: course.deliveryId,
-          courseTitle: course.course.title,
-          sectionLabel: course.label,
-          academicYear: course.academicYear,
-          moduleTitle: item.moduleId ? (moduleTitles.get(item.moduleId) ?? null) : null,
-          lessonTitle: item.lessonId ? (lessonTitles.get(item.lessonId) ?? null) : null,
-        }));
-      }).filter((item) =>
-        status !== 'CLOSED'
-          ? true
-          : item.submissionState === 'NOT_SUBMITTED' &&
-            item.dueAt !== null &&
-            new Date(item.dueAt).getTime() < Date.now() &&
-            !item.canSubmit,
-      );
 
       const allItems = allByCourse.flatMap(({ course, outline, items }) => {
-        const moduleTitles = new Map(
-          outline.modules.map((module) => [module.id, module.title]),
-        );
+        const moduleTitles = new Map(outline.modules.map((module) => [module.id, module.title]));
         const lessonTitles = new Map(
           outline.modules.flatMap((module) =>
             module.lessons.map((lesson) => [lesson.id, lesson.title]),
@@ -244,6 +239,5 @@ export function useStudentAssignmentDetail(deliveryId: string, assignmentId: str
 
 export function useInvalidateStudentAssignments() {
   const queryClient = useQueryClient();
-  return () =>
-    queryClient.invalidateQueries({ queryKey: studentAssignmentKeys.all });
+  return () => queryClient.invalidateQueries({ queryKey: studentAssignmentKeys.all });
 }

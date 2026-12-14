@@ -8,8 +8,7 @@ export const LEARNING_ENDPOINTS = {
     `/learning/deliveries/${deliveryId}/lessons/${lessonId}/completion`,
   lessonAssetAccess: (deliveryId: string, lessonId: string, assetId: string) =>
     `/learning/deliveries/${deliveryId}/lessons/${lessonId}/assets/${assetId}/access`,
-  deliveryAssignments: (deliveryId: string) =>
-    `/learning/deliveries/${deliveryId}/assignments`,
+  deliveryAssignments: (deliveryId: string) => `/learning/deliveries/${deliveryId}/assignments`,
   deliveryAssignmentDetail: (deliveryId: string, assignmentId: string) =>
     `/learning/deliveries/${deliveryId}/assignments/${assignmentId}`,
 } as const;

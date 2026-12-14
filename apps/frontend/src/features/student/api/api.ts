@@ -75,10 +75,7 @@ export function buildStudentAssignmentListSearchParams(params: StudentAssignment
   return search;
 }
 
-export function fetchStudentAssignments(
-  deliveryId: string,
-  params: StudentAssignmentListParams,
-) {
+export function fetchStudentAssignments(deliveryId: string, params: StudentAssignmentListParams) {
   const search = buildStudentAssignmentListSearchParams(params);
   return apiFetch<Paginated<StudentAssignmentSummary>>(
     `${LEARNING_ENDPOINTS.deliveryAssignments(deliveryId)}?${search.toString()}`,

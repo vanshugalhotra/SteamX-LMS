@@ -194,7 +194,9 @@ describe('Student assignments', () => {
   it('handles 404 and 403 assignment/delivery states', async () => {
     mockedFetchAllCourses.mockRejectedValueOnce(new ApiError(404, 'Missing'));
     const first = renderList();
-    expect(await screen.findByText('These assignments or the delivery are no longer available.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('These assignments or the delivery are no longer available.'),
+    ).toBeInTheDocument();
     first.unmount();
 
     mockedFetchAllCourses.mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
@@ -205,7 +207,9 @@ describe('Student assignments', () => {
   it('shows subscription inactive and delivery inactive states', async () => {
     mockedFetchAllCourses.mockResolvedValueOnce([{ ...course, subscriptionActive: false }]);
     renderList();
-    expect(await screen.findByText(/One or more course subscriptions are inactive/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/One or more course subscriptions are inactive/),
+    ).toBeInTheDocument();
   });
 
   it('derives Closed from due date and canSubmit rather than date alone', async () => {
@@ -229,7 +233,9 @@ describe('Student assignments', () => {
         state: 'SUBMITTED',
         submittedAt: '2026-12-13T12:00:00.000Z',
         isLate: true,
-        answers: [{ itemId: 'item-1', answerText: null, selectedOptionId: 'option-1', isCorrect: null }],
+        answers: [
+          { itemId: 'item-1', answerText: null, selectedOptionId: 'option-1', isCorrect: null },
+        ],
         files: [],
         grade: null,
       },
@@ -279,12 +285,16 @@ describe('Student assignments', () => {
   it('handles assignment detail 404 and 403 states', async () => {
     mockedFetchDetail.mockRejectedValueOnce(new ApiError(404, 'Missing'));
     const first = renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
-    expect(await screen.findByText('This assignment or delivery could not be found.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('This assignment or delivery could not be found.'),
+    ).toBeInTheDocument();
     first.unmount();
 
     mockedFetchDetail.mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
     renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
-    expect(await screen.findByText(/This course subscription is inactive or expired/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/This course subscription is inactive or expired/),
+    ).toBeInTheDocument();
   });
 
   it('handles inactive subscriptions on the assignment detail', async () => {
@@ -295,7 +305,9 @@ describe('Student assignments', () => {
       total: 1,
     });
     renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
-    expect(await screen.findByText(/This course subscription is inactive or expired/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/This course subscription is inactive or expired/),
+    ).toBeInTheDocument();
   });
 
   it('renders assignment detail summary cards and read-only questions', async () => {

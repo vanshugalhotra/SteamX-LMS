@@ -32,11 +32,7 @@ function dueCopy(item: StudentAssignmentListItem) {
 function submissionLabel(item: StudentAssignmentListItem) {
   if (item.submissionState === 'GRADED') return 'Graded';
   if (item.submissionState === 'SUBMITTED') return 'Submitted';
-  if (
-    item.dueAt &&
-    new Date(item.dueAt).getTime() < Date.now() &&
-    !item.canSubmit
-  ) {
+  if (item.dueAt && new Date(item.dueAt).getTime() < Date.now() && !item.canSubmit) {
     return 'Closed';
   }
   if (item.canSubmit) return 'Not started';
@@ -56,14 +52,13 @@ export function StudentAssignmentList({
 }) {
   if (isPending) {
     return (
-      <div
-        role="status"
-        aria-label="Loading assignments"
-        aria-busy="true"
-        className="grid gap-3"
-      >
+      <div role="status" aria-label="Loading assignments" aria-busy="true" className="grid gap-3">
         {[0, 1, 2].map((item) => (
-          <div key={item} aria-hidden="true" className="h-36 animate-pulse rounded-3xl bg-gray-100" />
+          <div
+            key={item}
+            aria-hidden="true"
+            className="h-36 animate-pulse rounded-3xl bg-gray-100"
+          />
         ))}
       </div>
     );
@@ -103,11 +98,7 @@ export function StudentAssignmentList({
         const submitted = item.submissionState === 'SUBMITTED';
         const graded = item.submissionState === 'GRADED';
         const answered =
-          item.submissionState === 'NOT_SUBMITTED'
-            ? null
-            : item.submittedAt
-              ? 1
-              : null;
+          item.submissionState === 'NOT_SUBMITTED' ? null : item.submittedAt ? 1 : null;
         return (
           <li
             key={`${item.deliveryId}-${item.id}`}
@@ -152,13 +143,7 @@ export function StudentAssignmentList({
             <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:justify-center">
               <Badge
                 variant={
-                  overdue
-                    ? 'danger'
-                    : graded
-                      ? 'success'
-                      : submitted
-                        ? 'neutral'
-                        : 'warning'
+                  overdue ? 'danger' : graded ? 'success' : submitted ? 'neutral' : 'warning'
                 }
               >
                 {label}

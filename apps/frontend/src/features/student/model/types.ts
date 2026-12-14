@@ -95,18 +95,9 @@ export interface StudentLearningLessonCompletion {
   completedAt: string;
 }
 
-export type StudentAssignmentSubmissionState =
-  | 'NOT_SUBMITTED'
-  | 'SUBMITTED'
-  | 'GRADED'
-  | 'CLOSED';
+export type StudentAssignmentSubmissionState = 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED' | 'CLOSED';
 
-export type StudentAssignmentStatusFilter =
-  | 'ALL'
-  | 'TO_DO'
-  | 'SUBMITTED'
-  | 'GRADED'
-  | 'CLOSED';
+export type StudentAssignmentStatusFilter = 'ALL' | 'TO_DO' | 'SUBMITTED' | 'GRADED' | 'CLOSED';
 
 export interface StudentAssignmentListParams {
   page: number;
@@ -161,11 +152,13 @@ export interface StudentAssignmentSubmission {
     mimeType: string;
     sizeBytes: number;
   }[];
-  grade: (StudentAssignmentGrade & {
-    rubricLevels: string[] | null;
-    feedback: string | null;
-    gradedAt: string | null;
-  }) | null;
+  grade:
+    | (StudentAssignmentGrade & {
+        rubricLevels: string[] | null;
+        feedback: string | null;
+        gradedAt: string | null;
+      })
+    | null;
 }
 
 export interface StudentAssignmentDetail {
@@ -180,9 +173,11 @@ export interface StudentAssignmentDetail {
   isLate: boolean;
   rubric: { name: string; description: string | null }[] | null;
   items: StudentAssignmentItem[];
-  submission: (StudentAssignmentSubmission & {
-    answers: (StudentAssignmentSubmission['answers'][number] & {
-      isCorrect: boolean | null;
-    })[];
-  }) | null;
+  submission:
+    | (StudentAssignmentSubmission & {
+        answers: (StudentAssignmentSubmission['answers'][number] & {
+          isCorrect: boolean | null;
+        })[];
+      })
+    | null;
 }

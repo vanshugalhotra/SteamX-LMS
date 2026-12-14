@@ -34,12 +34,9 @@ function submissionLabel(detail: {
   canSubmit: boolean;
 }) {
   if (detail.submission?.state === 'GRADED') return 'Graded';
-  if (detail.submission?.state === 'SUBMITTED') return detail.isLate ? 'Submitted late' : 'Submitted';
-  if (
-    detail.dueAt &&
-    new Date(detail.dueAt).getTime() < Date.now() &&
-    !detail.canSubmit
-  ) {
+  if (detail.submission?.state === 'SUBMITTED')
+    return detail.isLate ? 'Submitted late' : 'Submitted';
+  if (detail.dueAt && new Date(detail.dueAt).getTime() < Date.now() && !detail.canSubmit) {
     return 'Closed';
   }
   return 'Not started';
@@ -152,7 +149,9 @@ export function StudentAssignmentDetailPage() {
           Assignment unavailable
         </h1>
         <Alert>
-          {error ? `We couldn't load this assignment. ${getErrorMessage(error)}` : 'The assignment could not be loaded.'}
+          {error
+            ? `We couldn't load this assignment. ${getErrorMessage(error)}`
+            : 'The assignment could not be loaded.'}
         </Alert>
         <Button variant="secondary" onClick={retry}>
           Try again
@@ -300,14 +299,15 @@ export function StudentAssignmentDetailPage() {
         ) : null}
       </article>
 
-      {(detail.isLate || detail.allowResubmission) ? (
+      {detail.isLate || detail.allowResubmission ? (
         <article className="rounded-3xl border border-gray-200 bg-gray-50 p-5 sm:p-6">
           <h2 className="text-lg font-semibold">Late work and resubmission</h2>
           {detail.isLate ? (
             <p className="mt-2 text-sm text-gray-700">
               <span className="font-semibold">Late work</span>
               <span className="block text-gray-600">
-                This assignment is overdue. The submission status shown is based on real submission data.
+                This assignment is overdue. The submission status shown is based on real submission
+                data.
               </span>
             </p>
           ) : null}
@@ -355,7 +355,6 @@ export function StudentAssignmentDetailPage() {
           </ol>
         </article>
       ) : null}
-
     </section>
   );
 }
