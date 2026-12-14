@@ -18,7 +18,6 @@ import type { AuthContext } from '../auth/types/auth-context.js';
 import type { Env } from '../config/env.schema.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { isForeignKeyViolation } from '../common/errors/prisma-error.js';
-import { safeError } from '../common/errors/safe-error.js';
 import { StorageService } from '../storage/storage.service.js';
 import {
   AssetRuleError,
@@ -421,7 +420,7 @@ export class AssetsService {
     } catch (error) {
       this.logger.error(
         {
-          error: safeError(error),
+          err: error,
           actorId: actor.userId,
           assetId: normalizedAssetId,
           fileId: file.id,
@@ -437,7 +436,12 @@ export class AssetsService {
         return this.getCurrentFileState(file.id);
       }
       this.logger.info(
-        { actorId: actor.userId, assetId: normalizedAssetId, fileId: file.id },
+        {
+          actorId: actor.userId,
+          assetId: normalizedAssetId,
+          fileId: file.id,
+          jobId: result.jobId,
+        },
         'Asset processing job submitted',
       );
       return this.getCurrentFileState(file.id);

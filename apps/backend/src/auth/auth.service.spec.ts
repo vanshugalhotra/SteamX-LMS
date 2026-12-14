@@ -40,7 +40,10 @@ describe('AuthService', () => {
 
     expect(findLoginUser).toHaveBeenCalledWith(rawSteamxId.toUpperCase());
     expect(verify).toHaveBeenCalledWith(null, LOGIN_PASSWORD);
-    expect(logger.warn).toHaveBeenCalledWith({ steamxId: 'X'.repeat(64) }, 'Login failed');
+    expect(logger.warn).toHaveBeenCalledWith(
+      { steamxId: 'X'.repeat(64), reason: 'invalid_credentials' },
+      'Login failed',
+    );
     const loggedArgs = JSON.stringify([...logger.info.mock.calls, ...logger.warn.mock.calls]);
     expect(loggedArgs).not.toContain(LOGIN_PASSWORD);
     expect(loggedArgs).not.toContain(SESSION_TOKEN);
@@ -138,6 +141,10 @@ describe('AuthService', () => {
     await service.changePassword(actor, currentPassword, newPassword);
 
     expect(updatePassword).toHaveBeenCalledWith(actor.userId, 'new-stored-hash', false);
+    expect(logger.info).toHaveBeenCalledWith(
+      { userId: actor.userId },
+      'Password change successful',
+    );
     const loggedArgs = JSON.stringify([...logger.info.mock.calls, ...logger.warn.mock.calls]);
     expect(loggedArgs).not.toContain(currentPassword);
     expect(loggedArgs).not.toContain(newPassword);

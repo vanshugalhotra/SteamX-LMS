@@ -2,7 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { Pool } from 'pg';
 import type { Env } from '../config/env.schema.js';
-import { PrismaService } from './prisma.service.js';
+import { buildSlowQueryLog, PrismaService } from './prisma.service.js';
 
 describe('PrismaService', () => {
   const createConfig = () =>
@@ -34,6 +34,23 @@ describe('PrismaService', () => {
       poolEnd.mockRestore();
       logError.mockRestore();
     }
+  });
+
+  it('builds bounded slow-query fields without parameters', () => {
+    const query = `SELECT * FROM users WHERE email = $1 ${'x'.repeat(700)}`;
+    const fields = buildSlowQueryLog(query, 1_001, 'postgres');
+
+    expect(fields).toMatchObject({
+      durationMs: 1_001,
+      operation: 'SELECT',
+      target: 'postgres',
+    });
+    expect(fields?.sql).toHaveLength(500);
+    expect(fields).not.toHaveProperty('params');
+  });
+
+  it('does not build slow-query fields at or below the threshold', () => {
+    expect(buildSlowQueryLog('SELECT 1', 1_000, 'postgres')).toBeUndefined();
   });
 
   it('disconnects Prisma and closes its pool during shutdown', async () => {

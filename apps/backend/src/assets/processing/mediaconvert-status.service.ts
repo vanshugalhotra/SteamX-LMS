@@ -80,9 +80,10 @@ export class MediaConvertStatusService {
         }
 
         result.unchanged += 1;
-      } catch {
+      } catch (error) {
         result.errors += 1;
         const logContext = {
+          err: error,
           assetId: file.assetId,
           fileId: file.id,
           ...(file.processingJobId ? { jobId: file.processingJobId } : {}),
@@ -94,9 +95,12 @@ export class MediaConvertStatusService {
             } else {
               result.unchanged += 1;
             }
-          } catch {
+          } catch (error) {
             result.errors += 1;
-            this.logger.error(logContext, 'MediaConvert timeout transition failed for asset file');
+            this.logger.error(
+              { ...logContext, err: error },
+              'MediaConvert timeout transition failed for asset file',
+            );
           }
         }
         this.logger.error(logContext, 'MediaConvert status poll failed for asset file');

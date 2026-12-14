@@ -5,6 +5,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { CourseAccessService } from '../../subscriptions/course-access.service.js';
@@ -36,7 +37,10 @@ export class GradingService {
     private readonly grading: GradingRepository,
     private readonly courseAccess: CourseAccessService,
     private readonly storage: StorageService,
-  ) {}
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(GradingService.name);
+  }
 
   /** Lists active delivery enrollments and their state for one delivery assignment. */
   async findMany(
@@ -149,6 +153,15 @@ export class GradingService {
       rubricLevels: grade.rubricLevels,
       feedback: body.feedback?.trim() || null,
     });
+    this.logger.info(
+      {
+        submissionId,
+        assignmentId,
+        deliveryId,
+        actorId: actor.userId,
+      },
+      'Submission graded',
+    );
     return toTeacherSubmissionDetail(updated, new Date());
   }
 }
