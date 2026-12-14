@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ContentStatus, DeliveryStatus, Prisma, UserType } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
-import { schoolFilter } from '../common/tenancy/school-scope.js';
+import { schoolFilter } from '../auth/school-scope.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';

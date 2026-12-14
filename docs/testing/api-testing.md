@@ -37,7 +37,7 @@ Caller: public; checks credentials and sets a session cookie for an active user 
 - [auto] When body has an unknown field, wrong field type, or SteamX ID exceeds 64 characters -> expect `400 VALIDATION_ERROR`.
 - [auto] When SteamX ID contains only whitespace -> expect `400 VALIDATION_ERROR` after trimming; a whitespace password is checked as supplied and fails credentials with `401`.
 - [auto] When `Origin` is missing, `null`, malformed, or not allowed -> expect `403 ORIGIN_NOT_ALLOWED`.
-- [auto] When repeated login attempts are made -> no `429` rate-limit response is currently implemented; each failure remains `401 UNAUTHORIZED`.
+- [auto] When repeated login attempts exceed the rate limit -> expect `429 TOO_MANY_REQUESTS` with a `Retry-After` header.
 - [auto] When login succeeds -> expect no `passwordHash` in the profile and `Cache-Control: no-store`.
 
 ### `POST /auth/logout`
@@ -1121,7 +1121,7 @@ Caller: authenticated role with `user.password.reset`; resets another visible us
 - [auto] When no cookie is sent -> expect `401 UNAUTHORIZED`.
 - [auto] When target is another platform-staff account -> expect `400 USER_NOT_MANAGEABLE`.
 - [auto] When ID is malformed -> expect `400 BAD_REQUEST`; missing or invisible target -> expect `404 NOT_FOUND`.
-- [manual] When reset is repeatedly submitted -> there is no request rate limiter or idempotency key; an accepted reset invalidates prior tokens.
+- [manual] When reset is repeatedly submitted -> general user rate limiting applies, with no idempotency key; an accepted reset invalidates prior tokens.
 
 ## Health
 

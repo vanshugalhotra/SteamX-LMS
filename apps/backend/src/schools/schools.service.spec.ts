@@ -50,7 +50,6 @@ describe('SchoolsService', () => {
       SchoolStatus.ACTIVE,
     );
     expect(result.status).toBe(SchoolStatus.ACTIVE);
-    expect(result.status).toBe(SchoolStatus.ACTIVE);
   });
 
   it('names every school deletion blocker', async () => {

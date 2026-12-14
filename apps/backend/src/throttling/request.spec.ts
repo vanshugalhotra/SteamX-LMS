@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { AUTH_COOKIE_NAME } from '../auth/auth.constants.js';
 import { TokenService } from '../auth/services/token.service.js';
 import { validateEnv, type Env } from '../config/env.schema.js';
-import { getLoginTracker, getSessionUserId } from './request.js';
+import { getClientIp, getLoginTracker, getSessionUserId } from './request.js';
 
 const TEST_SECRET = 'test-auth-secret-with-at-least-thirty-two-characters';
 
@@ -46,6 +46,25 @@ describe('throttling request helpers', () => {
         body: { steamxId: 'A'.repeat(33) },
       } as Request),
     ).toBe('198.51.100.1');
+  });
+
+  it('normalizes IPv6 addresses to /64 and unwraps IPv4-mapped IPv6 addresses', () => {
+    expect(getClientIp({ ip: '2001:db8:abcd:0012::1' } as Request)).toBe('2001:db8:abcd:12::/64');
+    expect(getClientIp({ ip: '2001:db8:abcd:12:ffff::42' } as Request)).toBe(
+      '2001:db8:abcd:12::/64',
+    );
+    expect(getClientIp({ ip: '::ffff:198.51.100.1' } as Request)).toBe('198.51.100.1');
+    expect(getClientIp({ ip: '::1' } as Request)).toBe('::1');
+    expect(getClientIp({ socket: { remoteAddress: '2001:db8::1' } } as Request)).toBe(
+      '2001:db8::/64',
+    );
+    expect(getClientIp({ socket: {} } as Request)).toBe('unknown');
+    expect(
+      getLoginTracker({
+        ip: '2001:db8:abcd:12:dead:beef::99',
+        body: { steamxId: 'abc123' },
+      } as Request),
+    ).toBe('ABC123:2001:db8:abcd:12::/64');
   });
 });
 

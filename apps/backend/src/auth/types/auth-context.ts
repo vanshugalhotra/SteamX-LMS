@@ -11,3 +11,27 @@ export type AuthContext = {
   schoolId: string | null;
   mustChangePassword: boolean;
 };
+
+/** The account fields both login and AuthGuard load, shaped by AuthContextRepository. */
+type AuthUserRecord = {
+  id: string;
+  steamxId: string;
+  name: string;
+  userType: UserType;
+  schoolId: string | null;
+  mustChangePassword: boolean;
+  role: { key: string };
+};
+
+/** Single mapping from a loaded account to the request identity, so login and /me cannot drift. */
+export function toAuthContext(user: AuthUserRecord): AuthContext {
+  return {
+    userId: user.id,
+    steamxId: user.steamxId,
+    name: user.name,
+    roleKey: user.role.key,
+    userType: user.userType,
+    schoolId: user.schoolId,
+    mustChangePassword: user.mustChangePassword,
+  };
+}

@@ -7,7 +7,7 @@ import {
 } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
-import { resolveSchoolScope } from '../common/tenancy/school-scope.js';
+import { resolveSchoolScope } from '../auth/school-scope.js';
 import { DeliveryAccessService } from '../deliveries/delivery-access.service.js';
 import { CourseAccessService } from '../subscriptions/course-access.service.js';
 import { LearningAccessRepository } from './learning-access.repository.js';

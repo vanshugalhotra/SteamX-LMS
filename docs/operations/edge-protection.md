@@ -1,23 +1,12 @@
 # Edge protection runbook
 
-CloudFront uses a WAFv2 web ACL in `us-east-1` with `CLOUDFRONT` scope. The ACL defaults to
-Allow; each listed rule blocks requests when its condition is met. Staging remains on
-pay-as-you-go. Production is not deployed; Pro is planned.
+CloudFront uses a WAFv2 web ACL in `us-east-1` with `CLOUDFRONT` scope. For rule thresholds,
+priorities, and how WAF interacts with backend throttling, see the
+[rate-limiting strategy](../architecture/rate-limiting-strategy.md).
 
-## Rules and thresholds
-
-Rules run in this order:
-
-| Rule                                    | Threshold per source IP / rolling 5 minutes | Scope                                                      |
-| --------------------------------------- | ------------------------------------------- | ---------------------------------------------------------- |
-| `AWSManagedRulesAmazonIpReputationList` | AWS-managed IP reputation                   | Entire distribution                                        |
-| `LoginPer5Min`                          | 600                                         | Paths starting with `/api/v1/auth/login`, case-insensitive |
-| `ApiPer5Min`                            | 10,000                                      | Paths starting with `/api/`, case-insensitive              |
-| `AllRequestsPer5Min`                    | 30,000                                      | Entire distribution                                        |
-
-The limits are intentionally generous because multiple students and teachers at a school may
-share a public IP. They are starting thresholds, not a substitute for reviewing real traffic.
-`AllRequestsPer5Min` is omitted if its `EnvConfig` value is `null`.
+Rule keys in `infra/lib/environments/staging.ts` (`edge.rateLimitsPer5Min`) map to CloudWatch
+metrics `SteamxLoginPer5Min` (`login`), `SteamxApiPer5Min` (`api`), and
+`SteamxAllRequestsPer5Min` (`all`; omitted when `null`), alongside `SteamxAmazonIpReputationList`.
 
 ## Staging plan choice
 

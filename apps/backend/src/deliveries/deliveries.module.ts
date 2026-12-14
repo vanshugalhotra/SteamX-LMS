@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module.js';
-import { TenancyModule } from '../common/tenancy/tenancy.module.js';
+import { SchoolsModule } from '../schools/schools.module.js';
 import { DeliveriesController } from './deliveries.controller.js';
 import { DeliveriesRepository } from './deliveries.repository.js';
 import { DeliveriesService } from './deliveries.service.js';
@@ -17,7 +17,7 @@ import { DeliveryReleasesRepository } from './delivery-releases/delivery-release
 import { DeliveryReleasesService } from './delivery-releases/delivery-releases.service.js';
 
 @Module({
-  imports: [PrismaModule, SubscriptionsModule, TenancyModule],
+  imports: [PrismaModule, SchoolsModule, SubscriptionsModule],
   controllers: [
     DeliveriesController,
     DeliveryTeachersController,

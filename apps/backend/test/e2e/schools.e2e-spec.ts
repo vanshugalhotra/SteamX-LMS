@@ -681,17 +681,31 @@ describe('Schools endpoints (e2e)', () => {
     expectError(response, 400, 'VALIDATION_ERROR');
   });
 
-  // School-scoped status changes hide foreign and missing IDs behind the same 404.
+  // School-scoped status changes hide foreign and missing IDs and never mutate the foreign school.
   it('hides foreign school status changes from a school-scoped manager', async () => {
     const teacherCookie = await loginAs(app, fixture.schoolA.teacher);
+    const original = await prisma.school.findUniqueOrThrow({
+      where: { id: fixture.schoolB.school.id },
+      select: { status: true },
+    });
+    const attemptedStatus =
+      original.status === SchoolStatus.ACTIVE ? SchoolStatus.INACTIVE : SchoolStatus.ACTIVE;
 
-    const foreign = await changeStatus(teacherCookie, fixture.schoolB.school.id, 'INACTIVE').expect(
-      404,
-    );
-    const missing = await changeStatus(teacherCookie, randomUUID(), 'INACTIVE').expect(404);
+    const foreign = await changeStatus(
+      teacherCookie,
+      fixture.schoolB.school.id,
+      attemptedStatus,
+    ).expect(404);
+    const missing = await changeStatus(teacherCookie, randomUUID(), attemptedStatus).expect(404);
 
     expect(foreign.body.code).toBe('NOT_FOUND');
     expect(missing.body.code).toBe('NOT_FOUND');
+    await expect(
+      prisma.school.findUniqueOrThrow({
+        where: { id: fixture.schoolB.school.id },
+        select: { status: true },
+      }),
+    ).resolves.toEqual(original);
   });
 
   // School ID syntax errors are rejected before status lookup, with a uniform client error.

@@ -12,7 +12,7 @@
 
 - `info`: successful business operations and completed work.
 - `debug`: no-op/idle ticks and sensitive-path access details.
-- `warn`: 4xx HTTP responses, login failures, Prisma warnings, and slow queries.
+- `warn`: 4xx HTTP responses, login failures, failed current-password checks, Prisma warnings, and slow queries.
 - `error`: 5xx HTTP responses and background failures.
 - A 4xx is a caller/domain outcome. A 5xx is an application or dependency failure.
 

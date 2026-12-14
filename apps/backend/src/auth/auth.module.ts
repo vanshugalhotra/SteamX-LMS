@@ -24,13 +24,6 @@ import { TokenService } from './services/token.service.js';
     PasswordService,
     TokenService,
   ],
-  exports: [
-    AuthGuard,
-    AuthContextRepository,
-    AuthService,
-    PasswordService,
-    PermissionGuard,
-    TokenService,
-  ],
+  exports: [AuthGuard, AuthService, PasswordService, PermissionGuard, TokenService],
 })
 export class AuthModule {}

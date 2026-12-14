@@ -16,7 +16,7 @@ import {
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
-import { resolveSchoolScope } from '../common/tenancy/school-scope.js';
+import { resolveSchoolScope } from '../auth/school-scope.js';
 import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 import { getPostgresCode, getPrismaReason } from '../common/errors/prisma-error.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
@@ -47,6 +47,29 @@ export class SchoolsService implements OnModuleInit {
           'See docs/operations/runbooks/school-purge.md.',
       );
     }
+  }
+
+  /**
+   * Resolves the caller's school for school-owned writes and requires it to be ACTIVE.
+   * Throws SCHOOL_REQUIRED (platform staff without a school), NOT_FOUND, or SCHOOL_INACTIVE.
+   */
+  async resolveActiveSchool(
+    actor: AuthContext,
+    requestedSchoolId?: string,
+  ): Promise<{ id: string; code: string }> {
+    const schoolId = resolveSchoolScope(actor, requestedSchoolId);
+    if (!schoolId) {
+      throw new BadRequestException(API_ERROR.SCHOOL_REQUIRED);
+    }
+
+    const school = await this.schools.findById(schoolId, undefined);
+    if (!school) {
+      throw new NotFoundException(API_ERROR.NOT_FOUND);
+    }
+    if (school.status !== SchoolStatus.ACTIVE) {
+      throw new ConflictException(API_ERROR.SCHOOL_INACTIVE);
+    }
+    return { id: school.id, code: school.code };
   }
 
   /** Loads a school's code for collaborating modules; returns null when the ID does not exist. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FirstAdminError } from '../types/first-admin.js';
-import { readFirstAdminInput } from './first-admin-input.js';
+import { FirstAdminError } from '../auth/types/first-admin.js';
+import { readFirstAdminInput } from './admin-create.js';
 
 describe('readFirstAdminInput', () => {
   it('requires the bootstrap SteamX ID', () => {

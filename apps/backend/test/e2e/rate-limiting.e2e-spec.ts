@@ -32,6 +32,7 @@ describe('request rate limiting (e2e)', () => {
     const environment = validateEnv({
       ...process.env,
       NODE_ENV: 'test',
+      SWAGGER_ENABLED: 'true',
       THROTTLE_USER_PER_MIN: String(USER_LIMIT),
       THROTTLE_IP_PER_MIN: String(IP_LIMIT),
       THROTTLE_LOGIN_PER_MIN: String(LOGIN_LIMIT),
@@ -77,6 +78,8 @@ describe('request rate limiting (e2e)', () => {
     await login(sameId, sharedIp).expect(401);
     const blocked = await login(sameId, sharedIp).expect(429);
     expect(blocked.headers['retry-after']).toMatch(/^\d+$/);
+    expect(blocked.headers['access-control-expose-headers']).toContain('X-Request-Id');
+    expect(blocked.headers['access-control-expose-headers']).toContain('Retry-After');
     expect(blocked.body).toMatchObject({
       statusCode: 429,
       code: 'TOO_MANY_REQUESTS',
@@ -224,5 +227,109 @@ describe('request rate limiting (e2e)', () => {
       poolConnect.mockRestore();
       verify.mockRestore();
     }
+  });
+
+  it('groups rotating IPv6 addresses within the same /64 subnet for login and IP limits', async () => {
+    await login('IPV6USER1', '2001:db8:1:2::1').expect(401);
+    await login('IPV6USER1', '2001:db8:1:2::2').expect(401);
+    const blockedLogin = await login('IPV6USER1', '2001:db8:1:2:dead:beef::3').expect(429);
+    expect(blockedLogin.body.code).toBe('TOO_MANY_REQUESTS');
+
+    await login('IPV6USER1', '2001:db8:1:99::1').expect(401);
+
+    for (let attempt = 0; attempt < IP_LIMIT; attempt += 1) {
+      await login(`IPV6SPRAY${attempt}`, `2001:db8:3:4::${attempt + 1}`).expect(401);
+    }
+    const blockedIp = await login('IPV6SPRAYLAST', '2001:db8:3:4:abcd::99').expect(429);
+    expect(blockedIp.body.code).toBe('TOO_MANY_REQUESTS');
+  });
+
+  it('publishes Swagger 429 responses for throttled API endpoints and excludes health checks', async () => {
+    const docs = await request(app.getHttpServer()).get('/api/docs-json').expect(200);
+    const paths = docs.body.paths as Record<
+      string,
+      Record<string, { responses?: Record<string, unknown> }>
+    >;
+
+    expect(paths['/api/v1/auth/login']?.post?.responses?.['429']).toBeDefined();
+    expect(paths['/api/v1/auth/change-password']?.post?.responses?.['429']).toBeDefined();
+    expect(paths['/api/v1/users']?.get?.responses?.['429']).toBeDefined();
+    expect(paths['/health/live']?.get?.responses?.['429']).toBeUndefined();
+  });
+});
+
+describe('change-password rate limiting (e2e)', () => {
+  // The user bucket is deliberately higher than the credential bucket so a 429 proves the
+  // credential limit applies to current-password checks, not only the general per-user limit.
+  const GENEROUS_USER_LIMIT = 50;
+  const CREDENTIAL_LIMIT = 2;
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let tokens: TokenService;
+  let passwords: PasswordService;
+  let origin: string;
+  const createdUserIds: string[] = [];
+
+  beforeAll(async () => {
+    const environment = validateEnv({
+      ...process.env,
+      NODE_ENV: 'test',
+      THROTTLE_USER_PER_MIN: String(GENEROUS_USER_LIMIT),
+      THROTTLE_LOGIN_PER_MIN: String(CREDENTIAL_LIMIT),
+    });
+    app = await createTestApp(undefined, undefined, environment);
+    prisma = app.get(PrismaService);
+    tokens = app.get(TokenService);
+    passwords = app.get(PasswordService);
+    const config = app.get<ConfigService<Env, true>>(ConfigService);
+    const configuredOrigin = config.get('CORS_ORIGINS', { infer: true })[0];
+    if (!configuredOrigin) {
+      throw new Error('Rate limiting E2E tests require a configured CORS_ORIGINS entry.');
+    }
+    origin = configuredOrigin;
+  });
+
+  afterAll(async () => {
+    if (app) {
+      await cleanupFixtures(prisma, createdUserIds, [], []);
+      await app.close();
+    }
+  });
+
+  async function createSessionCookie(): Promise<string> {
+    const passwordHash = await passwords.hash(TEST_PASSWORD);
+    const user = await prisma.$transaction((tx) =>
+      createTestUser(tx, {
+        userType: UserType.PLATFORM_STAFF,
+        name: 'Password Change Throttle User',
+        passwordHash,
+        steamxId: `PWD${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+      }),
+    );
+    createdUserIds.push(user.id);
+    return `${AUTH_COOKIE_NAME}=${await tokens.sign(user.id)}`;
+  }
+
+  function changePassword(cookie: string, ip: string) {
+    return setClientIp(
+      request(app.getHttpServer())
+        .post('/api/v1/auth/change-password')
+        .set('Origin', origin)
+        .set('Cookie', cookie),
+      ip,
+    ).send({ currentPassword: 'Wrong current password 1!', newPassword: 'Next password 2026!' });
+  }
+
+  it('limits current-password guesses per session user at the credential limit', async () => {
+    const ip = '198.51.100.81';
+    const cookie = await createSessionCookie();
+
+    await changePassword(cookie, ip).expect(400);
+    await changePassword(cookie, ip).expect(400);
+    const blocked = await changePassword(cookie, ip).expect(429);
+    expect(blocked.body.code).toBe('TOO_MANY_REQUESTS');
+
+    const otherUserCookie = await createSessionCookie();
+    await changePassword(otherUserCookie, ip).expect(400);
   });
 });
