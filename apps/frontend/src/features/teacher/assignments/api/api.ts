@@ -79,3 +79,23 @@ export function updateDeliveryAssignment(
     },
   );
 }
+
+export function publishDeliveryAssignment(deliveryId: string, assignmentId: string) {
+  return apiFetch<DeliveryAssignmentDetail>(
+    DELIVERY_ASSIGNMENT_ENDPOINTS.publish(deliveryId, assignmentId),
+    { method: 'POST' },
+  );
+}
+
+export function unpublishDeliveryAssignment(deliveryId: string, assignmentId: string) {
+  return apiFetch<DeliveryAssignmentDetail>(
+    DELIVERY_ASSIGNMENT_ENDPOINTS.unpublish(deliveryId, assignmentId),
+    { method: 'POST' },
+  );
+}
+
+export function deleteDeliveryAssignment(deliveryId: string, assignmentId: string) {
+  return apiFetch<null>(DELIVERY_ASSIGNMENT_ENDPOINTS.detail(deliveryId, assignmentId), {
+    method: 'DELETE',
+  });
+}

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import { CalendarDays, ClipboardList, Eye, EyeOff } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
@@ -19,6 +20,7 @@ import type {
   DeliveryAssignmentSummary,
 } from '../model/types';
 import { useDeliveryAssignments } from '../queries';
+import { AssignmentLifecycleActions } from '../components/AssignmentLifecycleActions';
 
 function formatDate(value: string | null) {
   return value
@@ -54,6 +56,12 @@ export function TeacherAssignmentsPage() {
     limit: TEACHER_ASSIGNMENT_PAGE_SIZE,
     ...(filter === 'ALL' ? {} : { status: filter }),
   });
+
+  useEffect(() => {
+    if (!assignments.data) return;
+    const maxPage = Math.max(1, Math.ceil(assignments.data.total / assignments.data.limit));
+    if (page > maxPage) setPage(maxPage);
+  }, [assignments.data, page, setPage]);
 
   const onRetry = () => {
     void Promise.all([delivery.refetch(), assignments.refetch(), releaseOutline.refetch()]);
@@ -174,6 +182,14 @@ export function TeacherAssignmentsPage() {
                         >
                           Edit
                         </ButtonLink>
+                        <AssignmentLifecycleActions
+                          deliveryId={id}
+                          assignmentId={assignment.id}
+                          title={assignment.title}
+                          status={assignment.status}
+                          submissionCount={assignment.submissionCount}
+                          className="contents"
+                        />
                       </div>
                     </div>
                   </div>

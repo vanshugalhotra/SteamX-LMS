@@ -1,8 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { studentCourseKeys, studentDeliveryKeys } from '@/features/student/queries';
 import {
   createDeliveryAssignment,
+  deleteDeliveryAssignment,
   fetchDeliveryAssignment,
   fetchDeliveryAssignments,
+  publishDeliveryAssignment,
+  unpublishDeliveryAssignment,
   updateDeliveryAssignment,
 } from './api/api';
 import type {
@@ -42,6 +46,9 @@ function useAssignmentMutationInvalidation() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: teacherAssignmentKeys.all }),
       queryClient.invalidateQueries({ queryKey: ['deliveries', 'detail', deliveryId] }),
+      queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) }),
+      queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.progress(deliveryId) }),
+      queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
     ]);
 }
 
@@ -55,7 +62,7 @@ export function useCreateDeliveryAssignment() {
       deliveryId: string;
       payload: CreateDeliveryAssignmentPayload;
     }) => createDeliveryAssignment(deliveryId, payload),
-    onSuccess: (_data, variables) => void invalidate(variables.deliveryId),
+    onSuccess: (_data, variables) => invalidate(variables.deliveryId),
   });
 }
 
@@ -71,6 +78,33 @@ export function useUpdateDeliveryAssignment() {
       assignmentId: string;
       payload: UpdateDeliveryAssignmentPayload;
     }) => updateDeliveryAssignment(deliveryId, assignmentId, payload),
-    onSuccess: (_data, variables) => void invalidate(variables.deliveryId),
+    onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+  });
+}
+
+export function usePublishDeliveryAssignment() {
+  const invalidate = useAssignmentMutationInvalidation();
+  return useMutation({
+    mutationFn: ({ deliveryId, assignmentId }: { deliveryId: string; assignmentId: string }) =>
+      publishDeliveryAssignment(deliveryId, assignmentId),
+    onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+  });
+}
+
+export function useUnpublishDeliveryAssignment() {
+  const invalidate = useAssignmentMutationInvalidation();
+  return useMutation({
+    mutationFn: ({ deliveryId, assignmentId }: { deliveryId: string; assignmentId: string }) =>
+      unpublishDeliveryAssignment(deliveryId, assignmentId),
+    onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+  });
+}
+
+export function useDeleteDeliveryAssignment() {
+  const invalidate = useAssignmentMutationInvalidation();
+  return useMutation({
+    mutationFn: ({ deliveryId, assignmentId }: { deliveryId: string; assignmentId: string }) =>
+      deleteDeliveryAssignment(deliveryId, assignmentId),
+    onSuccess: (_data, variables) => invalidate(variables.deliveryId),
   });
 }
