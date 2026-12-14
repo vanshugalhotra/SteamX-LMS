@@ -38,15 +38,11 @@ no separate migration task is needed.
 | `/media/*` | `media` S3 bucket through OAC | Trusted key group and signed cookies; viewer-request function allows only HLS paths, then strips `/media` before resolving the `assets/` object key. |
 | Default    | `media` S3 bucket through OAC | Maps to `spa/`. Default-behavior function rewrites extension-less paths to `/index.html` for SPA navigation.                                         |
 
-The CloudFront edge layer has a WAFv2 ACL in `us-east-1`, attached to the distribution. It blocks
-AWS-managed IP reputation matches, login requests above 600 per IP per five minutes, API requests
-above 10,000 per IP per five minutes, and all requests above 30,000 per IP per five minutes.
-Login and API path matching is case-insensitive. Staging uses CloudFront pay-as-you-go because the
-Free plan does not support the ACL's byte-match rules; production is planned to use Pro. See the
-[edge protection runbook](../operations/edge-protection.md) for plan details, response procedures,
-and production checklist.
-Do not configure distribution-level custom error responses; they could turn API or media errors
-into `index.html`.
+The CloudFront edge layer attaches a WAFv2 ACL in `us-east-1`; see the
+[rate-limiting strategy](./rate-limiting-strategy.md) for rule thresholds and the
+[edge protection runbook](../operations/edge-protection.md) for WAF operations and production
+hardening. Do not configure distribution-level custom error responses; they could turn API or
+media errors into `index.html`.
 
 Staging smoke confirmed the cookie policy uses the viewer URL
 `https://learn.version26.in/media/<assetId>/<fileId>/hls/*`; signature validation precedes the
@@ -80,9 +76,9 @@ Use an ACM certificate in `us-east-1` for CloudFront and a separate ACM certific
 - Background jobs run in-process on every API task. They must be idempotent and use conditional
   updates (for example WHERE status = 'PROCESSING' or WHERE done_at IS NULL) so a duplicate run is
   harmless. Add row locking only if a job has a costly side effect that cannot be made idempotent.
-- Set Express trusted proxy hops to 2 (CloudFront → ALB → task). This is safe only while the ALB
-  security group accepts traffic from CloudFront's origin-facing prefix list; otherwise a direct
-  caller could spoof `X-Forwarded-For`. Use ECS Exec for database debugging; no bastion.
+- Express trusted proxy hops are set to `2` (CloudFront → ALB → task); see the
+  [rate-limiting strategy](./rate-limiting-strategy.md#known-limitations-and-bewares). Use ECS Exec for
+  database debugging; no bastion.
 
 ## Database
 
@@ -101,11 +97,8 @@ Use an ACM certificate in `us-east-1` for CloudFront and a separate ACM certific
 
 ## Request limits and Node timeouts
 
-- In-memory rate counters are per task and reset when a task restarts or deploys. User limits use
-  the verified session user ID; anonymous requests use IP, and login requests additionally use a
-  normalized SteamX ID/IP pair.
-- The HTTP server uses a 65-second keep-alive timeout, 66-second headers timeout, and 70-second
-  request timeout. The request timeout is no shorter than the headers timeout.
+See the [rate-limiting strategy](./rate-limiting-strategy.md) for WAF limits, in-memory throttling
+buckets, Node HTTP timeouts, and DB pool timeouts.
 
 ## Storage
 

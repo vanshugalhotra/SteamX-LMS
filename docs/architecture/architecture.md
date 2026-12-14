@@ -38,7 +38,7 @@ subscription, curriculum, and storage services. Repositories stay private to the
 
 1. Request logging assigns a request ID.
 2. `OriginGuard` checks the Origin on state-changing requests.
-3. `ThrottlerGuard` enforces per-user, per-IP, and credential-attempt rate limits (health routes skip throttling).
+3. `ThrottlerGuard` enforces request rate limits (health routes skip throttling); see [Rate-limiting strategy](./rate-limiting-strategy.md).
 4. `AuthGuard` validates the session and reloads current account and school state.
 5. `PermissionGuard` checks explicit route policy. Routes without policy are denied.
 6. DTO validation transforms input and rejects unknown fields.
