@@ -4,11 +4,29 @@ import { NestFactory } from '@nestjs/core';
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readFirstAdminInput } from '../auth/helpers/first-admin-input.js';
 import { FirstAdminService } from '../auth/services/first-admin.service.js';
-import { FirstAdminError } from '../auth/types/first-admin.js';
+import { FirstAdminError, type FirstAdminInput } from '../auth/types/first-admin.js';
 
 const ADMIN_CREATE_USAGE = 'Usage: pnpm --filter @steamx/backend admin:create [--reset]';
+
+/** Reads the one-time setup credentials; fails early when either required value is missing. */
+export function readFirstAdminInput(environment: NodeJS.ProcessEnv): FirstAdminInput {
+  const steamxId = environment.ADMIN_STEAMX_ID;
+  if (!steamxId) {
+    throw new FirstAdminError('ADMIN_STEAMX_ID is required.');
+  }
+
+  const password = environment.ADMIN_PASSWORD;
+  if (!password) {
+    throw new FirstAdminError('ADMIN_PASSWORD is required.');
+  }
+
+  return {
+    steamxId,
+    password,
+    name: environment.ADMIN_NAME,
+  };
+}
 
 /** Runs setup in a Nest application context and always closes its database resources. */
 export async function runAdminCreate(

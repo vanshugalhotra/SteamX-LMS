@@ -79,7 +79,6 @@ export function updateDeliveryAssignment(
     },
   );
 }
-
 export function publishDeliveryAssignment(deliveryId: string, assignmentId: string) {
   return apiFetch<DeliveryAssignmentDetail>(
     DELIVERY_ASSIGNMENT_ENDPOINTS.publish(deliveryId, assignmentId),

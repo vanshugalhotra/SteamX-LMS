@@ -51,11 +51,9 @@ manually created access keys before deploying with the flag off; deployment does
 | `/media/*` | `media` bucket `assets/` via OAC | Signed cookies; function only allows lowercase UUID HLS paths |
 | `/api/*`   | ALB `origin.<domain>`            | All methods, uncached, `X-Origin-Verify` header               |
 
-The distribution's WAF ACL blocks AWS IP-reputation matches and per-IP rate excesses for login,
-API, and optionally the entire distribution. Staging remains on CloudFront pay-as-you-go because
-the Free plan does not support this ACL's byte-match rules; production Pro is planned. See the
-[edge protection runbook](./edge-protection.md) for thresholds, plan details, and production
-hardening.
+The distribution's WAF ACL enforces edge rate limits and IP reputation filtering; see the
+[rate-limiting strategy](../architecture/rate-limiting-strategy.md) for thresholds and the
+[edge protection runbook](./edge-protection.md) for WAF plan details and operations.
 
 The `/media/*` behavior uses a trusted key group and a cookie-free cache key. Its viewer-request
 function allows only HLS paths and strips `/media`; OAC grants this distribution access to

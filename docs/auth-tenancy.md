@@ -1,0 +1,29 @@
+# Auth & Tenancy
+
+Cookie-based session authentication, default-deny RBAC, and school tenant isolation (`apps/backend/src/auth/**`).
+To protect a route, declare `@RequirePermission(...)`, `@AuthenticatedOnly()`, or `@Public()`, resolve tenant scope with `resolveSchoolScope()` or `SchoolsService.resolveActiveSchool()`, and check endpoints in Swagger at `/api/docs` (when `SWAGGER_ENABLED=true`).
+
+## Key rules
+
+- **Guard chain (`app.module.ts`):** `OriginGuard` (checks `Origin` against `CORS_ORIGINS` on `POST`/`PUT`/`PATCH`/`DELETE`) → `ThrottlerGuard` → `AuthGuard` → `PermissionGuard` (fails closed with `403` if route policy metadata is missing).
+- **Session & live checks (`auth.guard.ts`):** `steamx_session` holds an HS256 JWT (`exp`/`iat`/`sub` only). Every protected request reloads user status, role, school status, and `passwordChangedAt` from PostgreSQL, returning `401 AUTHENTICATION_FAILED` for missing, expired, inactive, or revoked sessions.
+- **Permissions (`permissions.ts`, `permissions.service.ts`):** roles (`admin`, `teacher`, `student`) map to migration-seeded `role_permissions`, cached in memory at startup (`onModuleInit`).
+- **Tenancy (`school-scope.ts`, `assert-platform-staff.ts`):** `PLATFORM_STAFF` (`schoolId = null`) can query across schools or target a requested `schoolId`; school users (`SCHOOL_STAFF`, `STUDENT`) are pinned to `auth.schoolId` and receive `404 NOT_FOUND` on any foreign or missing school ID. Pass `schoolFilter(scope)` into repository `where` clauses.
+
+## Main flows
+
+- **Session endpoints (`auth.controller.ts`):**
+  - `POST /api/v1/auth/login` (`@Public()`): normalizes SteamX ID, runs Argon2id verification (with dummy hash for unknown IDs), sets `httpOnly`, `SameSite=Lax`, `Secure`-in-prod cookie and `Cache-Control: no-store`.
+  - `POST /api/v1/auth/logout` (`@AuthenticatedOnly()`): clears the browser cookie; does not revoke a copied JWT.
+  - `GET /api/v1/auth/me` (`@AuthenticatedOnly()`): returns `AuthProfile` with `Cache-Control: no-store`.
+  - `POST /api/v1/auth/change-password` (`@AuthenticatedOnly()`): verifies current password, enforces `password-policy.ts`, updates `passwordChangedAt`, clears `mustChangePassword`, and issues a fresh cookie.
+- **Admin bootstrap & recovery:** `pnpm --filter @steamx/backend admin:create` creates the initial platform admin in a serializable transaction (idempotent on repeat runs); see [Admin recovery](./operations/runbooks/admin-recovery.md) for `--reset`.
+- **Related references:** [Rate-limiting strategy](./architecture/rate-limiting-strategy.md), [API error codes](./api/error-codes.md), and [Database rules](./architecture/database.md).
+
+## Gotchas
+
+- **Same-second revocation:** `AuthGuard` floors `passwordChangedAt` to whole seconds to match JWT `iat`, so a token issued in the exact same second as a password change stays valid.
+- **Deactivation does not bump `passwordChangedAt`:** deactivated users/schools are blocked immediately by live DB checks, but reactivating within `AUTH_TOKEN_TTL_SECONDS` (default 24h, max 7d) restores prior cookies.
+- **Logout needs an active session:** because `logout` is `@AuthenticatedOnly()`, a rejected session gets `401` and leaves the `httpOnly` cookie in the browser.
+- **Restart after grant changes:** `PermissionsService` loads grants once at startup and denies all checks if empty; restart the API after migrating `role_permissions`.
+- **Forced password change:** accounts with `mustChangePassword = true` receive `403 PASSWORD_CHANGE_REQUIRED` everywhere except routes marked `@AllowWhenPasswordChangeRequired()` (`/auth/logout`, `/auth/me`, `/auth/change-password`).

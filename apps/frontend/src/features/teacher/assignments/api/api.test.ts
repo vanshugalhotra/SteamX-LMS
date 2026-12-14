@@ -92,7 +92,6 @@ describe('delivery assignment API', () => {
       }),
     });
   });
-
   it('publishes an assignment at the lifecycle endpoint', async () => {
     await publishDeliveryAssignment('delivery-1', 'assignment-1');
     expect(mockedApiFetch).toHaveBeenCalledWith(

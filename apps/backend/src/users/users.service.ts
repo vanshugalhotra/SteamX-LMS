@@ -11,8 +11,7 @@ import { UserType, type Prisma } from '../generated/prisma/client.js';
 import { PasswordService } from '../auth/services/password.service.js';
 import { USER_ROLE_KEY, type UserRoleKey } from '../auth/permissions.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
-import { ActiveSchoolService } from '../common/tenancy/active-school.service.js';
-import { resolveSchoolScope, schoolFilter } from '../common/tenancy/school-scope.js';
+import { resolveSchoolScope, schoolFilter } from '../auth/school-scope.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { ClassSectionsService } from '../class-sections/class-sections.service.js';
@@ -55,7 +54,6 @@ export class UsersService {
     private readonly steamxIds: SteamxIdService,
     private readonly sections: ClassSectionsService,
     private readonly schools: SchoolsService,
-    private readonly activeSchool: ActiveSchoolService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(UsersService.name);
@@ -76,7 +74,7 @@ export class UsersService {
    * @throws InternalServerErrorException when the teacher role seed is invalid.
    */
   async createTeacher(actor: AuthContext, body: CreateTeacherDto): Promise<UserResponseDto> {
-    const school = await this.activeSchool.resolveSchool(actor, body.schoolId);
+    const school = await this.schools.resolveActiveSchool(actor, body.schoolId);
     const role = await this.resolveRole(USER_ROLE_KEY.TEACHER, UserType.SCHOOL_STAFF);
 
     try {
@@ -173,7 +171,7 @@ export class UsersService {
    * @throws InternalServerErrorException when the student role seed is invalid.
    */
   async createStudent(actor: AuthContext, body: CreateStudentDto): Promise<UserResponseDto> {
-    const school = await this.activeSchool.resolveSchool(actor, body.schoolId);
+    const school = await this.schools.resolveActiveSchool(actor, body.schoolId);
     await this.sections.assertInSchool(body.classSectionId, school.id);
     const role = await this.resolveRole(USER_ROLE_KEY.STUDENT, UserType.STUDENT);
 

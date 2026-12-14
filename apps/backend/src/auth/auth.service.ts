@@ -8,7 +8,7 @@ import { PasswordService } from './services/password.service.js';
 import { TokenService } from './services/token.service.js';
 import { getPasswordPolicyViolations } from '../common/validators/password-policy.js';
 import { normalizeSteamxId } from '../common/validators/steamx-id.js';
-import type { AuthContext } from './types/auth-context.js';
+import { type AuthContext, toAuthContext } from './types/auth-context.js';
 import { type AuthProfile, toAuthProfile } from './types/auth-profile.js';
 
 export type LoginResult = {
@@ -39,6 +39,7 @@ export class AuthService {
   async login(rawSteamxId: string, password: string): Promise<LoginResult> {
     const steamxId = normalizeSteamxId(rawSteamxId);
     const user = await this.users.findLoginUser(steamxId);
+    // Run Argon2 verification even when user is null so unknown IDs match real-user timing.
     const passwordMatches = await this.passwords.verify(user?.passwordHash ?? null, password);
 
     if (
@@ -55,15 +56,7 @@ export class AuthService {
     }
 
     const token = await this.tokens.sign(user.id);
-    const profile: AuthProfile = {
-      id: user.id,
-      steamxId: user.steamxId,
-      name: user.name,
-      roleKey: user.role.key,
-      userType: user.userType,
-      schoolId: user.schoolId,
-      mustChangePassword: user.mustChangePassword,
-    };
+    const profile = toAuthProfile(toAuthContext(user));
 
     this.logger.info({ userId: user.id, schoolId: user.schoolId }, 'Login successful');
     return { token, profile };
@@ -74,8 +67,8 @@ export class AuthService {
   // ─────────────────────────────────────────
 
   /**
-   * Verifies and replaces the caller's password and change timestamp, then issues a fresh token and profile.
-   * Missing accounts throw 401; incorrect or policy-invalid passwords throw 400.
+   * Verifies and replaces the caller's password and passwordChangedAt, then issues a fresh token.
+   * Throws 401 AUTHENTICATION_FAILED or 400 (INVALID_CURRENT_PASSWORD, PASSWORD_REUSED, PASSWORD_POLICY).
    */
   async changePassword(
     auth: AuthContext,
@@ -92,6 +85,11 @@ export class AuthService {
       currentPassword,
     );
     if (!currentPasswordMatches) {
+      // Repeated failures from one session indicate password guessing; keep them visible.
+      this.logger.warn(
+        { userId: auth.userId, reason: 'invalid_current_password' },
+        'Password change failed',
+      );
       throw new BadRequestException({
         ...API_ERROR.INVALID_CURRENT_PASSWORD,
       });

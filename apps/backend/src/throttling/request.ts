@@ -1,4 +1,5 @@
 import type { ExecutionContext } from '@nestjs/common';
+import { DEFAULT_IPV6_SUBNET_PREFIX, normalizeIp } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { AuthController } from '../auth/auth.controller.js';
 import { AUTH_COOKIE_NAME } from '../auth/auth.constants.js';
@@ -17,8 +18,18 @@ export function isLoginRequest(context: ExecutionContext): boolean {
   );
 }
 
+// Change-password verifies the current password, so it shares the login bucket to stop a
+// session holder from guessing that password at the general per-user rate.
+export function isChangePasswordRequest(context: ExecutionContext): boolean {
+  return (
+    context.getClass() === AuthController &&
+    context.getHandler() === AuthController.prototype.changePassword
+  );
+}
+
 export function getClientIp(request: Request): string {
-  return request.ip ?? request.socket.remoteAddress ?? 'unknown';
+  const rawIp = request.ip ?? request.socket?.remoteAddress;
+  return rawIp ? normalizeIp(rawIp, DEFAULT_IPV6_SUBNET_PREFIX) : 'unknown';
 }
 
 export function getSessionUserId(
