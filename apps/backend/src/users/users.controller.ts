@@ -23,7 +23,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentAuth } from '../auth/decorators/current-auth.decorator.js';
-import { ResetPasswordDto } from '../auth/dto/reset-password.dto.js';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator.js';
 import { PERMISSION } from '../auth/permissions.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
@@ -36,6 +35,7 @@ import { UserListResponseDto } from './dto/user-list-response.dto.js';
 import { UserResponseDto } from './dto/user-response.dto.js';
 import { UsersService } from './users.service.js';
 import { RenameSteamxIdDto } from './dto/rename-steamx-id.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto.js';
 

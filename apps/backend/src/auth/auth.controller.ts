@@ -104,7 +104,6 @@ export class AuthController {
   @ApiUnauthorizedResponse({
     description: 'Session is invalid or missing.',
   })
-  @ApiForbiddenResponse({ description: 'Password change is required.' })
   @ApiInternalServerErrorResponse({
     description: 'An unexpected server error occurred.',
   })
@@ -138,7 +137,7 @@ export class AuthController {
     description: 'Session is invalid or missing.',
   })
   @ApiForbiddenResponse({
-    description: 'Password change is required or the request Origin is not allowed.',
+    description: 'The request Origin is not allowed.',
   })
   @ApiInternalServerErrorResponse({
     description: 'An unexpected server error occurred.',

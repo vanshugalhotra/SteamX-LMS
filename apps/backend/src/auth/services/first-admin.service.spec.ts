@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthContextRepository } from '../auth-context.repository.js';
 import { FirstAdminService } from './first-admin.service.js';
 import { PasswordService } from './password.service.js';
-import { PrismaService } from '../../prisma/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 
 describe('FirstAdminService', () => {
@@ -21,7 +20,6 @@ describe('FirstAdminService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FirstAdminService,
-        { provide: PrismaService, useValue: {} },
         { provide: PasswordService, useValue: { hash } },
         {
           provide: AuthContextRepository,
@@ -54,7 +52,6 @@ describe('FirstAdminService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FirstAdminService,
-        { provide: PrismaService, useValue: {} },
         {
           provide: PasswordService,
           useValue: { hash: vi.fn().mockResolvedValue('password-hash') },
@@ -83,7 +80,7 @@ describe('FirstAdminService', () => {
   });
 
   it('reports a serialization conflict as another process creating the Admin', async () => {
-    const transaction = vi.fn().mockRejectedValue(
+    const runSerializable = vi.fn().mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('Serialization conflict', {
         code: 'P2034',
         clientVersion: '7.10.0',
@@ -92,9 +89,8 @@ describe('FirstAdminService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FirstAdminService,
-        { provide: PrismaService, useValue: { $transaction: transaction } },
         { provide: PasswordService, useValue: { hash: vi.fn() } },
-        { provide: AuthContextRepository, useValue: {} },
+        { provide: AuthContextRepository, useValue: { runSerializable } },
       ],
     }).compile();
     const service = moduleRef.get(FirstAdminService);
@@ -118,14 +114,13 @@ describe('FirstAdminService', () => {
       'ADMIN_NAME must not be blank.',
     ],
   ])('rejects invalid first-admin input %#', async (input, message) => {
-    const transaction = vi.fn();
+    const runSerializable = vi.fn();
     const hash = vi.fn();
     const moduleRef = await Test.createTestingModule({
       providers: [
         FirstAdminService,
-        { provide: PrismaService, useValue: { $transaction: transaction } },
         { provide: PasswordService, useValue: { hash } },
-        { provide: AuthContextRepository, useValue: {} },
+        { provide: AuthContextRepository, useValue: { runSerializable } },
       ],
     }).compile();
     const service = moduleRef.get(FirstAdminService);
@@ -133,7 +128,7 @@ describe('FirstAdminService', () => {
     await expect(service.create(input)).rejects.toThrow(message);
 
     expect(hash).not.toHaveBeenCalled();
-    expect(transaction).not.toHaveBeenCalled();
+    expect(runSerializable).not.toHaveBeenCalled();
     await moduleRef.close();
   });
 });
