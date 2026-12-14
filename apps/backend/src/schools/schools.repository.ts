@@ -98,7 +98,7 @@ export class SchoolsRepository {
     data: UpdateSchoolDto | { status: SchoolStatus },
   ): Promise<School | null> {
     const result = await this.prisma.school.updateMany({
-      where: { AND: [{ id }, selfScopeFilter(scope)] },
+      where: { id },
       data,
     });
     return result.count === 0 ? null : this.findById(id, scope);
