@@ -11,6 +11,7 @@ export const buttonVariants = cva(
           'bg-secondary text-secondary-foreground hover:brightness-95 active:brightness-90',
         dark: 'bg-brand-navy text-white hover:bg-brand-navy/90 active:bg-brand-navy/80',
         outline: 'border border-gray-200 bg-white text-foreground hover:bg-gray-100',
+        coralOutline: 'border border-coral-400 bg-white text-coral-700 hover:bg-coral-50',
         dangerOutline: 'border border-danger-line bg-white text-danger hover:bg-danger-soft',
         neo: 'border-2 border-ink bg-white text-ink shadow-[4px_4px_0_0_var(--color-ink)] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0_0_var(--color-ink)]',
       },

@@ -112,7 +112,7 @@ describe('TeacherAssignmentWorkspacePage', () => {
     renderPage();
 
     await screen.findByText('Label the parts of a robot');
-    await user.click(screen.getByRole('button', { name: 'Published' }));
+    await user.click(screen.getByRole('button', { name: 'Open' }));
     expect(mockedFetchAssignments).toHaveBeenLastCalledWith('delivery-1', 'PUBLISHED');
 
     await user.type(

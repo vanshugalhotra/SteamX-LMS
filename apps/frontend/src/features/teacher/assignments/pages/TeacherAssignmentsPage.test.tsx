@@ -5,19 +5,23 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
-import { fetchDelivery } from '@/features/deliveries/api/api';
+import { fetchDelivery, fetchDeliveryReleaseOutline } from '@/features/deliveries/api/api';
 import { fetchDeliveryAssignments, fetchDeliveryAssignment } from '../api/api';
 import type { DeliveryAssignmentDetail, DeliveryAssignmentSummary } from '../model/types';
 import { TeacherAssignmentsPage } from './TeacherAssignmentsPage';
 import { TeacherAssignmentDetailPage } from './TeacherAssignmentDetailPage';
 
-vi.mock('@/features/deliveries/api/api', () => ({ fetchDelivery: vi.fn() }));
+vi.mock('@/features/deliveries/api/api', () => ({
+  fetchDelivery: vi.fn(),
+  fetchDeliveryReleaseOutline: vi.fn(),
+}));
 vi.mock('../api/api', () => ({
   fetchDeliveryAssignments: vi.fn(),
   fetchDeliveryAssignment: vi.fn(),
 }));
 
 const mockedFetchDelivery = vi.mocked(fetchDelivery);
+const mockedFetchReleaseOutline = vi.mocked(fetchDeliveryReleaseOutline);
 const mockedFetchAssignments = vi.mocked(fetchDeliveryAssignments);
 const mockedFetchAssignment = vi.mocked(fetchDeliveryAssignment);
 
@@ -104,6 +108,8 @@ function renderAt(path: string, detailRoute = false, state?: { from: string }) {
 beforeEach(() => {
   mockedFetchDelivery.mockReset();
   mockedFetchDelivery.mockResolvedValue(delivery);
+  mockedFetchReleaseOutline.mockReset();
+  mockedFetchReleaseOutline.mockResolvedValue({ modules: [] });
   mockedFetchAssignments.mockReset();
   mockedFetchAssignments.mockResolvedValue({ items: [summary], page: 1, limit: 20, total: 1 });
   mockedFetchAssignment.mockReset();
@@ -115,11 +121,7 @@ describe('TeacherAssignmentsPage', () => {
     renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
     expect(await screen.findByText('Design challenge')).toBeInTheDocument();
     expect(screen.getByText('No due date')).toBeInTheDocument();
-    expect(screen.getByText('3')).toBeInTheDocument();
-    expect(screen.getByText('12')).toBeInTheDocument();
-    expect(screen.getByText('8')).toBeInTheDocument();
-    expect(screen.getByText('Rubric')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View Design challenge' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Design challenge' })).toHaveAttribute(
       'href',
       PATHS.teacher.deliveryAssignment(delivery.id, summary.id),
     );
@@ -136,7 +138,7 @@ describe('TeacherAssignmentsPage', () => {
     renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
     await screen.findByText('Design challenge');
 
-    await user.click(screen.getByRole('button', { name: 'Published' }));
+    await user.click(screen.getByRole('button', { name: 'Open' }));
     await waitFor(() => {
       expect(mockedFetchAssignments).toHaveBeenLastCalledWith(delivery.id, {
         page: 1,
@@ -166,7 +168,7 @@ describe('TeacherAssignmentsPage', () => {
 
     mockedFetchAssignments.mockResolvedValueOnce({ items: [], page: 1, limit: 20, total: 0 });
     renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
-    expect(await screen.findByText('No assignments exist for this delivery.')).toBeInTheDocument();
+    expect(await screen.findByText('No assignments for this class yet')).toBeInTheDocument();
   });
 
   it('offers retry after a list error', async () => {
@@ -193,7 +195,7 @@ describe('TeacherAssignmentsPage', () => {
     const user = userEvent.setup();
     mockedFetchAssignments.mockResolvedValue({ items: [], page: 1, limit: 20, total: 0 });
     renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
-    await screen.findByText('No assignments exist for this delivery.');
+    await screen.findByText('No assignments for this class yet');
     await user.click(screen.getByRole('button', { name: 'Draft' }));
     expect(await screen.findByText('No assignments match this status.')).toBeInTheDocument();
   });

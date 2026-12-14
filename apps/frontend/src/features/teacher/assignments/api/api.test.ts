@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api-client';
 import {
   buildDeliveryAssignmentListSearchParams,
+  createDeliveryAssignment,
   fetchAllDeliveryAssignments,
   fetchDeliveryAssignment,
   fetchDeliveryAssignments,
+  updateDeliveryAssignment,
 } from './api';
 
 vi.mock('@/lib/api-client', () => ({
@@ -48,5 +50,43 @@ describe('delivery assignment API', () => {
       2,
       '/deliveries/delivery-1/assignments?page=2&limit=100',
     );
+  });
+
+  it('creates a direct assignment with direct API parameters', async () => {
+    await createDeliveryAssignment('delivery-1', {
+      title: 'Lab follow-up',
+      description: 'Complete the reflection',
+      dueAt: '2026-12-20T10:00:00.000Z',
+      lessonId: 'lesson-1',
+      blueprint: { items: [], rubric: null, allowResubmission: true },
+    });
+    expect(mockedApiFetch).toHaveBeenCalledWith('/deliveries/delivery-1/assignments', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: 'Lab follow-up',
+        description: 'Complete the reflection',
+        dueAt: '2026-12-20T10:00:00.000Z',
+        lessonId: 'lesson-1',
+        blueprint: { items: [], rubric: null, allowResubmission: true },
+      }),
+    });
+  });
+
+  it('patches only permitted editable metadata', async () => {
+    await updateDeliveryAssignment('delivery-1', 'assignment-1', {
+      title: 'Updated title',
+      description: null,
+      dueAt: null,
+      allowResubmission: false,
+    });
+    expect(mockedApiFetch).toHaveBeenCalledWith('/deliveries/delivery-1/assignments/assignment-1', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        title: 'Updated title',
+        description: null,
+        dueAt: null,
+        allowResubmission: false,
+      }),
+    });
   });
 });

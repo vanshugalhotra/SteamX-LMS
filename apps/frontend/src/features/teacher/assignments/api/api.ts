@@ -2,9 +2,11 @@ import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
 import { DELIVERY_ASSIGNMENT_ENDPOINTS } from './endpoints';
 import type {
+  CreateDeliveryAssignmentPayload,
   DeliveryAssignmentDetail,
   DeliveryAssignmentListParams,
   DeliveryAssignmentSummary,
+  UpdateDeliveryAssignmentPayload,
 } from '../model/types';
 
 export function buildDeliveryAssignmentListSearchParams(params: DeliveryAssignmentListParams) {
@@ -52,4 +54,28 @@ export async function fetchAllDeliveryAssignments(
   }
 
   return assignments;
+}
+
+export function createDeliveryAssignment(
+  deliveryId: string,
+  payload: CreateDeliveryAssignmentPayload,
+) {
+  return apiFetch<DeliveryAssignmentDetail>(DELIVERY_ASSIGNMENT_ENDPOINTS.list(deliveryId), {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateDeliveryAssignment(
+  deliveryId: string,
+  assignmentId: string,
+  payload: UpdateDeliveryAssignmentPayload,
+) {
+  return apiFetch<DeliveryAssignmentDetail>(
+    DELIVERY_ASSIGNMENT_ENDPOINTS.detail(deliveryId, assignmentId),
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
 }

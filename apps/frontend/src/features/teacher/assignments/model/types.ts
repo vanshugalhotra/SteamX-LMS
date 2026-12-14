@@ -51,3 +51,36 @@ export interface DeliveryAssignmentDetail extends DeliveryAssignmentSummary {
   items: DeliveryAssignmentItem[];
   contentEditable: boolean;
 }
+
+export interface CreateDeliveryAssignmentPayload {
+  title: string;
+  description?: string | null;
+  dueAt?: string | null;
+  moduleId?: string;
+  lessonId?: string;
+  blueprint?: {
+    items: (
+      | { type: 'TEXT'; prompt: string; config: { maxLength: number } }
+      | {
+          type: 'FILE_UPLOAD';
+          prompt: string;
+          config: {
+            maxFiles: number;
+            maxSizeMb: number;
+            allowedTypes: ('PDF' | 'IMAGE' | 'PRESENTATION')[];
+          };
+        }
+    )[];
+    rubric: DeliveryAssignmentRubricItem[] | null;
+    allowResubmission: boolean;
+  };
+}
+
+export interface UpdateDeliveryAssignmentPayload {
+  title?: string;
+  description?: string | null;
+  dueAt?: string | null;
+  allowResubmission?: boolean;
+  items?: DeliveryAssignmentItem[];
+  rubric?: DeliveryAssignmentRubricItem[] | null;
+}

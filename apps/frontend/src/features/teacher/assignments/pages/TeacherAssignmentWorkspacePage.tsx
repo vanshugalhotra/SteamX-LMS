@@ -2,6 +2,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useOutletContext } from 'react-router';
+import { ClipboardList } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -149,29 +150,50 @@ export function TeacherAssignmentWorkspacePage() {
               key={assignment.id}
               className="rounded-2xl border border-gray-200 bg-white p-5"
             >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <Link
-                    to={PATHS.teacher.deliveryAssignment(deliveryId, assignment.id)}
-                    state={{ from: PATHS.teacher.assignments }}
-                    className="text-sm font-semibold text-brand-navy underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
-                  >
-                    {assignment.title}
-                  </Link>
-                  <p className="mt-1 text-xs text-gray-600">{deliveryName}</p>
-                  <p className="mt-2 text-xs text-gray-600">{formatDueDate(assignment.dueAt)}</p>
+              <div className="flex items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-teal-100 text-brand-navy">
+                  <ClipboardList className="size-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link
+                        to={PATHS.teacher.deliveryAssignment(deliveryId, assignment.id)}
+                        state={{ from: PATHS.teacher.assignments }}
+                        className="text-sm font-semibold text-brand-navy underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
+                      >
+                        {assignment.title}
+                      </Link>
+                      <p className="mt-1 text-xs text-gray-600">{deliveryName}</p>
+                      <p className="mt-1 text-xs text-gray-600">
+                        {formatDueDate(assignment.dueAt)}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        assignment.status === 'PUBLISHED'
+                          ? 'success'
+                          : assignment.status === 'DRAFT'
+                            ? 'warning'
+                            : 'neutral'
+                      }
+                    >
+                      {assignment.status === 'PUBLISHED'
+                        ? 'Open'
+                        : assignment.status === 'DRAFT'
+                          ? 'Draft'
+                          : 'Closed'}
+                    </Badge>
+                  </div>
+                  <div className="mt-3">
+                    <Link
+                      to={PATHS.teacher.deliveryAssignmentEdit(deliveryId, assignment.id)}
+                      className="inline-flex h-9 items-center rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-foreground outline-none hover:bg-gray-100 focus-visible:ring-4 focus-visible:ring-ring/40"
+                    >
+                      Edit
+                    </Link>
+                  </div>
                 </div>
-                <Badge
-                  variant={
-                    assignment.status === 'PUBLISHED'
-                      ? 'success'
-                      : assignment.status === 'DRAFT'
-                        ? 'warning'
-                        : 'neutral'
-                  }
-                >
-                  {assignment.status}
-                </Badge>
               </div>
             </article>
           ))}
