@@ -36,7 +36,6 @@ export class AuthContextRepository {
    * Do not use this broader projection for ordinary authenticated requests.
    */
   findLoginUser(steamxId: string) {
-    // This authentication lookup is the only request-path query that loads the password hash.
     return this.prisma.user.findUnique({
       where: { steamxId },
       select: {

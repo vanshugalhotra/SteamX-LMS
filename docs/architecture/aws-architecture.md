@@ -135,7 +135,7 @@ for up to 14 days.
 - Secrets Manager only: database credentials, JWT secret, CloudFront signing private key, and
   origin-verify header value. No SSM.
 - Non-secret configuration is set as plain environment variables in CDK.
-- Session cookie: `httpOnly`, `Secure`, `SameSite=Lax`, host-only.
+- Session cookie settings: see [auth & tenancy](../auth-tenancy.md).
 
 ## Monitoring and alarms
 

@@ -83,7 +83,7 @@ export class AuthGuard implements CanActivate {
     if (user.schoolId !== null && user.school?.status !== SchoolStatus.ACTIVE) {
       this.rejectAuthentication(AUTH_FAILURE_REASON.SCHOOL_INACTIVE, user.id);
     }
-    // Password changes revoke sessions using the database timestamp, not token claims alone.
+    // JWT iat uses whole seconds; floor passwordChangedAt so same-second tokens stay valid.
     if (verifiedToken.issuedAt < Math.floor(user.passwordChangedAt.getTime() / 1_000)) {
       this.rejectAuthentication(AUTH_FAILURE_REASON.PASSWORD_CHANGED, user.id);
     }

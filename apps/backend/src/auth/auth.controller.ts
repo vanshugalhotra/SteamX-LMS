@@ -1,3 +1,4 @@
+/** Exposes cookie-based session routes and maps AuthService outcomes to HTTP responses. */
 import { Controller, Body, Get, HttpCode, HttpStatus, Post, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -38,7 +39,10 @@ export class AuthController {
   // POST /auth/login — Log in
   // ─────────────────────────────────────────
 
-  /** Authenticates the submitted credentials; returns a profile and sets a no-store session cookie. */
+  /**
+   * Public login route: issues an httpOnly session cookie with Cache-Control: no-store.
+   * Throws 401 AUTHENTICATION_FAILED on bad credentials or inactive user/school.
+   */
   @Public()
   @Post(AUTH_LOGIN_PATH)
   @HttpCode(HttpStatus.OK)
@@ -70,7 +74,10 @@ export class AuthController {
   // POST /auth/logout — Log out
   // ─────────────────────────────────────────
 
-  /** Clears the caller's browser cookie; it does not revoke a copied token. */
+  /**
+   * Clears the caller's browser cookie (allowed when mustChangePassword is true);
+   * does not revoke an already-copied JWT.
+   */
   @AuthenticatedOnly()
   @AllowWhenPasswordChangeRequired()
   @Post('logout')
@@ -121,7 +128,10 @@ export class AuthController {
   // POST /auth/change-password — Change password
   // ─────────────────────────────────────────
 
-  /** Updates the password and timestamp, then returns the profile with a replacement session cookie. */
+  /**
+   * Updates password and passwordChangedAt, clears mustChangePassword, and sets a new no-store cookie.
+   * Allowed when mustChangePassword is true; throws 400 on invalid current/new password.
+   */
   @AuthenticatedOnly()
   @AllowWhenPasswordChangeRequired()
   @Post('change-password')
