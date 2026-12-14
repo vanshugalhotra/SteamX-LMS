@@ -226,3 +226,79 @@ describe('request rate limiting (e2e)', () => {
     }
   });
 });
+
+describe('change-password rate limiting (e2e)', () => {
+  // The user bucket is deliberately higher than the credential bucket so a 429 proves the
+  // credential limit applies to current-password checks, not only the general per-user limit.
+  const GENEROUS_USER_LIMIT = 50;
+  const CREDENTIAL_LIMIT = 2;
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let tokens: TokenService;
+  let passwords: PasswordService;
+  let origin: string;
+  const createdUserIds: string[] = [];
+
+  beforeAll(async () => {
+    const environment = validateEnv({
+      ...process.env,
+      NODE_ENV: 'test',
+      THROTTLE_USER_PER_MIN: String(GENEROUS_USER_LIMIT),
+      THROTTLE_LOGIN_PER_MIN: String(CREDENTIAL_LIMIT),
+    });
+    app = await createTestApp(undefined, undefined, environment);
+    prisma = app.get(PrismaService);
+    tokens = app.get(TokenService);
+    passwords = app.get(PasswordService);
+    const config = app.get<ConfigService<Env, true>>(ConfigService);
+    const configuredOrigin = config.get('CORS_ORIGINS', { infer: true })[0];
+    if (!configuredOrigin) {
+      throw new Error('Rate limiting E2E tests require a configured CORS_ORIGINS entry.');
+    }
+    origin = configuredOrigin;
+  });
+
+  afterAll(async () => {
+    if (app) {
+      await cleanupFixtures(prisma, createdUserIds, [], []);
+      await app.close();
+    }
+  });
+
+  async function createSessionCookie(): Promise<string> {
+    const passwordHash = await passwords.hash(TEST_PASSWORD);
+    const user = await prisma.$transaction((tx) =>
+      createTestUser(tx, {
+        userType: UserType.PLATFORM_STAFF,
+        name: 'Password Change Throttle User',
+        passwordHash,
+        steamxId: `PWD${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+      }),
+    );
+    createdUserIds.push(user.id);
+    return `${AUTH_COOKIE_NAME}=${await tokens.sign(user.id)}`;
+  }
+
+  function changePassword(cookie: string, ip: string) {
+    return setClientIp(
+      request(app.getHttpServer())
+        .post('/api/v1/auth/change-password')
+        .set('Origin', origin)
+        .set('Cookie', cookie),
+      ip,
+    ).send({ currentPassword: 'Wrong current password 1!', newPassword: 'Next password 2026!' });
+  }
+
+  it('limits current-password guesses per session user at the credential limit', async () => {
+    const ip = '198.51.100.81';
+    const cookie = await createSessionCookie();
+
+    await changePassword(cookie, ip).expect(400);
+    await changePassword(cookie, ip).expect(400);
+    const blocked = await changePassword(cookie, ip).expect(429);
+    expect(blocked.body.code).toBe('TOO_MANY_REQUESTS');
+
+    const otherUserCookie = await createSessionCookie();
+    await changePassword(otherUserCookie, ip).expect(400);
+  });
+});

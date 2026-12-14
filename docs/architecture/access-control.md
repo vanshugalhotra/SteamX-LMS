@@ -52,7 +52,7 @@ no profile row. The caller may not deactivate or reset its own password, and may
 Deleting the last active admin is rejected; inactive admins may be deleted while another active
 admin remains.
 
-School-owned workflows that require an active school use `ActiveSchoolService`. Authentication
+School-owned workflows that require an active school use `SchoolsService.resolveActiveSchool`. Authentication
 rejects school users while their school is inactive; it does not change their stored user status.
 School users are scoped to their authenticated school and generally see only their own user record;
 platform staff can select any school and read all user records.

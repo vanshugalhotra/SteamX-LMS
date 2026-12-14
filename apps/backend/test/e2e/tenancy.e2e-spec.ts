@@ -24,7 +24,7 @@ import { PERMISSION } from '../../src/auth/permissions.js';
 import type { AuthContext } from '../../src/auth/types/auth-context.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { configureApp } from '../../src/configure-app.js';
-import { schoolFilter, resolveSchoolScope } from '../../src/common/tenancy/school-scope.js';
+import { schoolFilter, resolveSchoolScope } from '../../src/auth/school-scope.js';
 import { PrismaModule } from '../../src/prisma/prisma.module.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';

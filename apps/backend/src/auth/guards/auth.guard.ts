@@ -13,7 +13,7 @@ import { SchoolStatus, UserStatus } from '../../generated/prisma/client.js';
 import { AuthContextRepository } from '../auth-context.repository.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { ALLOW_PASSWORD_CHANGE_ROUTE, PUBLIC_ROUTE } from '../decorators/metadata.constants.js';
-import type { AuthContext } from '../types/auth-context.js';
+import { toAuthContext } from '../types/auth-context.js';
 import { TokenService } from '../services/token.service.js';
 
 const AUTH_FAILURE_REASON = {
@@ -88,15 +88,7 @@ export class AuthGuard implements CanActivate {
       this.rejectAuthentication(AUTH_FAILURE_REASON.PASSWORD_CHANGED, user.id);
     }
 
-    const authContext: AuthContext = {
-      userId: user.id,
-      steamxId: user.steamxId,
-      name: user.name,
-      roleKey: user.role.key,
-      userType: user.userType,
-      schoolId: user.schoolId,
-      mustChangePassword: user.mustChangePassword,
-    };
+    const authContext = toAuthContext(user);
     request.authContext = authContext;
     this.logger.assign({
       userId: user.id,

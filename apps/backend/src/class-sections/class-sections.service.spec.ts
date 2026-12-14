@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { type ClassSection, UserType } from '../generated/prisma/client.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
-import { ActiveSchoolService } from '../common/tenancy/active-school.service.js';
+import type { SchoolsService } from '../schools/schools.service.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { ClassSectionsRepository } from './class-sections.repository.js';
 import { ClassSectionsService } from './class-sections.service.js';
@@ -84,15 +84,15 @@ function createService(options: { section?: ClassSection | null } = {}) {
       .mockResolvedValue(options.section === undefined ? sectionRecord : options.section),
     delete: vi.fn(),
   };
-  const activeSchool = {
-    resolveSchool: vi.fn().mockResolvedValue({ id: 'school-1', code: 'GVS' }),
+  const schools = {
+    resolveActiveSchool: vi.fn().mockResolvedValue({ id: 'school-1', code: 'GVS' }),
   };
   const logger = { setContext: vi.fn(), info: vi.fn() };
 
   return {
     service: new ClassSectionsService(
       repository as unknown as ClassSectionsRepository,
-      activeSchool as unknown as ActiveSchoolService,
+      schools as unknown as SchoolsService,
       logger as never,
     ),
     repository,

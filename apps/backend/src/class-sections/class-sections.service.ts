@@ -14,8 +14,8 @@ import {
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
-import { ActiveSchoolService } from '../common/tenancy/active-school.service.js';
-import { resolveSchoolScope } from '../common/tenancy/school-scope.js';
+import { SchoolsService } from '../schools/schools.service.js';
+import { resolveSchoolScope } from '../auth/school-scope.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { ClassSectionListQueryDto } from './dto/class-section-list-query.dto.js';
 import type { ClassSectionResponseDto } from './dto/class-section-response.dto.js';
@@ -30,7 +30,7 @@ export class ClassSectionsService {
   /** Injects section persistence, active-school resolution, and the structured logger. */
   constructor(
     private readonly sections: ClassSectionsRepository,
-    private readonly activeSchool: ActiveSchoolService,
+    private readonly schools: SchoolsService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(ClassSectionsService.name);
@@ -45,7 +45,7 @@ export class ClassSectionsService {
    * Missing/inactive/foreign schools and duplicate names produce their domain errors.
    */
   async create(actor: AuthContext, body: CreateClassSectionDto): Promise<ClassSectionResponseDto> {
-    const school = await this.activeSchool.resolveSchool(actor, body.schoolId);
+    const school = await this.schools.resolveActiveSchool(actor, body.schoolId);
 
     try {
       const section = await this.sections.create(school.id, body);

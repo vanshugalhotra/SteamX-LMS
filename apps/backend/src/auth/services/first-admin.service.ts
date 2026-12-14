@@ -4,6 +4,7 @@ import { Prisma, UserType } from '../../generated/prisma/client.js';
 import { isPrismaKnownError } from '../../common/errors/prisma-error.js';
 import { AuthContextRepository } from '../auth-context.repository.js';
 import { PasswordService } from './password.service.js';
+import { USER_ROLE_KEY } from '../permissions.js';
 import { validatePasswordPolicy } from '../../common/validators/password-policy.js';
 import { isValidSteamxId, normalizeSteamxId } from '../../common/validators/steamx-id.js';
 import {
@@ -12,7 +13,6 @@ import {
   type FirstAdminResult,
 } from '../types/first-admin.js';
 
-const ADMIN_ROLE_KEY = 'admin';
 const DEFAULT_ADMIN_NAME = 'Platform Admin';
 
 type NormalizedFirstAdminInput = {
@@ -38,7 +38,7 @@ export class FirstAdminService {
       if (!user) {
         throw new FirstAdminError(`No account found for SteamX ID ${steamxId}.`);
       }
-      if (user.role.key !== ADMIN_ROLE_KEY) {
+      if (user.role.key !== USER_ROLE_KEY.ADMIN) {
         throw new FirstAdminError(`SteamX ID ${steamxId} does not belong to an admin.`);
       }
 
@@ -128,7 +128,7 @@ export class FirstAdminService {
     input: NormalizedFirstAdminInput,
     passwordHash: string,
   ): Promise<FirstAdminResult> {
-    const adminRole = await this.users.findRoleByKey(ADMIN_ROLE_KEY, tx);
+    const adminRole = await this.users.findRoleByKey(USER_ROLE_KEY.ADMIN, tx);
 
     if (!adminRole || adminRole.userType !== UserType.PLATFORM_STAFF) {
       throw new FirstAdminError(

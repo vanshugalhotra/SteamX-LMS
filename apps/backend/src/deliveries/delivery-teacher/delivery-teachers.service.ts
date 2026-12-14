@@ -5,7 +5,7 @@ import { API_ERROR } from '../../common/errors/api-errors.js';
 import { throwConflictOnDuplicate } from '../../common/errors/prisma-error.js';
 import { paginate } from '../../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
-import { resolveSchoolScope } from '../../common/tenancy/school-scope.js';
+import { resolveSchoolScope } from '../../auth/school-scope.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import type { CreateDeliveryTeacherDto } from '../dto/create-delivery-teacher.dto.js';
 import type { DeliveryTeacherListQueryDto } from '../dto/delivery-teacher-list-query.dto.js';

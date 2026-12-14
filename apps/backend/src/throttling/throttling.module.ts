@@ -11,6 +11,7 @@ import {
   getClientIp,
   getLoginTracker,
   getSessionUserId,
+  isChangePasswordRequest,
   isLoginRequest,
   THROTTLE_WINDOW_MS,
 } from './request.js';
@@ -56,8 +57,14 @@ import {
               name: 'login',
               ttl: THROTTLE_WINDOW_MS,
               limit: config.get('THROTTLE_LOGIN_PER_MIN', { infer: true }),
-              skipIf: (context) => !isLoginRequest(context),
-              getTracker: (_request, context) => getLoginTracker(getHttpRequest(context)),
+              skipIf: (context) => !isLoginRequest(context) && !isChangePasswordRequest(context),
+              getTracker: async (_request, context) => {
+                if (isLoginRequest(context)) {
+                  return getLoginTracker(getHttpRequest(context));
+                }
+                const userId = await getUserId(context);
+                return `change-password:${userId ?? getClientIp(getHttpRequest(context))}`;
+              },
             },
           ],
         };

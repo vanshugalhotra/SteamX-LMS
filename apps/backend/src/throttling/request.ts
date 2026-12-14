@@ -17,6 +17,15 @@ export function isLoginRequest(context: ExecutionContext): boolean {
   );
 }
 
+// Change-password verifies the current password, so it shares the login bucket to stop a
+// session holder from guessing that password at the general per-user rate.
+export function isChangePasswordRequest(context: ExecutionContext): boolean {
+  return (
+    context.getClass() === AuthController &&
+    context.getHandler() === AuthController.prototype.changePassword
+  );
+}
+
 export function getClientIp(request: Request): string {
   return request.ip ?? request.socket.remoteAddress ?? 'unknown';
 }

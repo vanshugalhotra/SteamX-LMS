@@ -152,6 +152,52 @@ describe('AuthService', () => {
     await moduleRef.close();
   });
 
+  it('logs a failed current-password check without the submitted passwords', async () => {
+    const currentPassword = 'Wrong current password 2026!';
+    const newPassword = 'New password for test 2026!';
+    const updatePassword = vi.fn();
+    const logger = { setContext: vi.fn(), info: vi.fn(), warn: vi.fn() };
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        {
+          provide: AuthContextRepository,
+          useValue: {
+            findCredentials: vi.fn().mockResolvedValue({ steamxId: 'AUTH123', passwordHash: 'h' }),
+            updatePassword,
+          },
+        },
+        { provide: PasswordService, useValue: { verify: vi.fn().mockResolvedValue(false) } },
+        { provide: TokenService, useValue: { sign: vi.fn() } },
+        { provide: PinoLogger, useValue: logger },
+      ],
+    }).compile();
+    const service = moduleRef.get(AuthService);
+    const auth: AuthContext = {
+      userId: 'guessing-user',
+      steamxId: 'AUTH123',
+      name: 'Guessing User',
+      roleKey: 'teacher',
+      userType: UserType.SCHOOL_STAFF,
+      schoolId: 'school-123',
+      mustChangePassword: false,
+    };
+
+    await expect(service.changePassword(auth, currentPassword, newPassword)).rejects.toMatchObject({
+      response: { code: 'INVALID_CURRENT_PASSWORD' },
+    });
+
+    expect(updatePassword).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      { userId: auth.userId, reason: 'invalid_current_password' },
+      'Password change failed',
+    );
+    const loggedArgs = JSON.stringify(logger.warn.mock.calls);
+    expect(loggedArgs).not.toContain(currentPassword);
+    expect(loggedArgs).not.toContain(newPassword);
+    await moduleRef.close();
+  });
+
   it('rejects a password change if the authenticated user no longer exists', async () => {
     const findCredentials = vi.fn().mockResolvedValue(null);
     const moduleRef = await Test.createTestingModule({

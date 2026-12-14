@@ -31,7 +31,7 @@ validation messages. Fixed application behavior lives in
 | `DB_POOL_MAX`               | `10`          | Maximum Prisma PostgreSQL pool size                                | Not set                          |
 | `THROTTLE_USER_PER_MIN`     | `120`         | Per-user request limit                                             | Not set                          |
 | `THROTTLE_IP_PER_MIN`       | `300`         | Per-IP request limit                                               | Not set                          |
-| `THROTTLE_LOGIN_PER_MIN`    | `10`          | Per-login identifier limit                                         | Not set                          |
+| `THROTTLE_LOGIN_PER_MIN`    | `10`          | Login per SteamX ID + IP; change-password per session user         | Not set                          |
 | `AUTH_TOKEN_TTL_SECONDS`    | `86400`       | Session JWT and cookie lifetime, maximum seven days                | Not set                          |
 | `SWAGGER_ENABLED`           | `false`       | Enables the Swagger page                                           | CDK plain ECS environment        |
 | `CLEANUP_ENABLED`           | `true`        | Enables the storage cleanup worker                                 | Not set                          |
