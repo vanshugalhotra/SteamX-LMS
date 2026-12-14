@@ -17,7 +17,7 @@ This index helps developers find the guide for the task they are working on.
 | Change lesson block content                         | [Lesson content](./architecture/lesson-content.md)                                                                           |
 | Work with assignments, grading, and submissions     | [Assignments](./assignments.md)                                                                                              |
 | Understand a recorded design choice                 | [Decisions](./architecture/decisions.md)                                                                                     |
-| Interpret an API error                              | [API errors](./api/api-errors.md)                                                                                            |
+| Interpret an API error                              | [API error codes](./api/error-codes.md)                                                                                      |
 | Plan retry behavior for mutating routes             | [Retry safety](./api/retry-safety.md)                                                                                        |
 | Understand admin dashboard KPIs                     | [Admin dashboard](./api/dashboard.md)                                                                                        |
 | Run tests or write API/workflow tests               | [Testing](./testing/testing.md), [API testing](./testing/api-testing.md), [workflow testing](./testing/workflows-testing.md) |

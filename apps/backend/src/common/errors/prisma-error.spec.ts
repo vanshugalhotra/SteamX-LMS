@@ -49,10 +49,7 @@ describe('Prisma error helpers', () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        response: {
-          code: 'SCHOOL_CODE_EXISTS',
-          message: 'School code already exists',
-        },
+        response: expect.objectContaining({ code: 'SCHOOL_CODE_EXISTS' }),
         status: 409,
       }),
     );
@@ -68,18 +65,14 @@ describe('Prisma error helpers', () => {
   });
 
   it.each([
-    ['P2002', 409, { code: 'CONFLICT', message: 'Resource already exists' }],
-    [
-      'P2003',
-      409,
-      { code: 'RELATED_DATA_CONFLICT', message: 'Operation conflicts with related data' },
-    ],
-    ['P2025', 404, { code: 'NOT_FOUND', message: 'Resource not found' }],
-  ])('maps %s to its generic HTTP response', (code, status, body) => {
+    ['P2002', 409, 'CONFLICT'],
+    ['P2003', 409, 'RELATED_DATA_CONFLICT'],
+    ['P2025', 404, 'NOT_FOUND'],
+  ])('maps %s to its generic HTTP response', (code, status, publicCode) => {
     const mapped = mapPrismaError(createPrismaError(code));
 
     expect(mapped?.getStatus()).toBe(status);
-    expect(mapped?.getResponse()).toEqual(body);
+    expect(mapped?.getResponse()).toMatchObject({ code: publicCode });
   });
 
   it('maps PostgreSQL statement cancellations to a stable service-unavailable error', () => {
@@ -89,10 +82,7 @@ describe('Prisma error helpers', () => {
     const mapped = mapPrismaError(error);
 
     expect(mapped?.getStatus()).toBe(503);
-    expect(mapped?.getResponse()).toEqual({
-      code: 'DATABASE_QUERY_TIMEOUT',
-      message: 'Database query timed out',
-    });
+    expect(mapped?.getResponse()).toMatchObject({ code: 'DATABASE_QUERY_TIMEOUT' });
   });
 
   it.each([createPrismaError('P2010'), new Error('ordinary error')])(

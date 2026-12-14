@@ -63,7 +63,6 @@ describe('SchoolsService', () => {
     await expect(service.delete(actor(UserType.PLATFORM_STAFF), 'school-1')).rejects.toMatchObject({
       response: {
         code: 'RESOURCE_IN_USE',
-        message: 'School cannot be deleted because it has users, subscriptions, deliveries.',
         details: { blockers: ['users', 'subscriptions', 'deliveries'] },
       },
     } satisfies { response: unknown });

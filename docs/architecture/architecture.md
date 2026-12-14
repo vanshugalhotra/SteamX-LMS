@@ -42,7 +42,7 @@ subscription, curriculum, and storage services. Repositories stay private to the
 4. `PermissionGuard` checks explicit route policy. Routes without policy are denied.
 5. DTO validation transforms input and rejects unknown fields.
 6. The controller calls a service, which applies business rules and uses repositories.
-7. The global exception filter returns the standard error format.
+7. The global exception filter normalizes failures; see [API error codes](../api/error-codes.md).
 
 School scope comes from the authenticated actor and is applied in repository queries. Learning
 content also checks enrollment, release, and subscription access. Private files are reached through

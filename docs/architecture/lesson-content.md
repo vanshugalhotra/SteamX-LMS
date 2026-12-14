@@ -151,8 +151,7 @@ references may remain after archival or loss of the READY file; type mismatches 
 Assets may be shared by blocks and lessons.
 
 The JSON request body limit is 1 MB. All failed saves leave the blocks and version unchanged.
-Errors use `{ statusCode, code, message, requestId }` with optional `details`; an oversized body
-returns `413 PAYLOAD_TOO_LARGE`.
+See [API error codes](../api/error-codes.md) for the oversized-body response contract.
 
 ## Rich-text whitelist
 
@@ -183,13 +182,7 @@ as text, not executable markup.
 | Link URL                                              | 2,000 characters  |
 | Returned validation issues                            | 50                |
 
-Validation issue codes: `INVALID_CONTENT`, `INVALID_ID`, `DUPLICATE_ID`, `BLOCK_ID_IN_USE`,
-`BLOCK_TYPE_NOT_SUPPORTED`, `UNKNOWN_FIELD`, `ASSET_REQUIRED`, `ASSET_NOT_ALLOWED`,
-`ASSET_NOT_FOUND`, `ASSET_TYPE_MISMATCH`, `ASSET_ARCHIVED`, `ASSET_NOT_READY`,
-`TOO_MANY_BLOCKS`, `TOO_LONG`, `TOO_MANY_NODES`, `DEPTH_EXCEEDED`, `INVALID_LINK`,
-`UNSUPPORTED_ATTRIBUTE`, `UNSUPPORTED_NODE`, and `UNSUPPORTED_MARK`. Envelope errors also include
-`VALIDATION_ERROR`, `BAD_REQUEST`, `NOT_FOUND`, `FORBIDDEN`, `UNAUTHORIZED`,
-`VERSION_CONFLICT`, and `PAYLOAD_TOO_LARGE`.
+See [API error codes](../api/error-codes.md) for lesson-content issue codes and the API error envelope.
 
 Block and asset IDs must be UUIDs. Block IDs must be unique across the request and cannot belong to
 another lesson; the same lesson may retain IDs across saves. Asset IDs can be shared by blocks.

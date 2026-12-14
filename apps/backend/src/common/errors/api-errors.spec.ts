@@ -1,11 +1,12 @@
-import { API_ERROR } from './api-errors.js';
+import { readFileSync } from 'node:fs';
+import { API_ERROR, HTTP_ERROR_CODES } from './api-errors.js';
 
 describe('API_ERROR', () => {
   it('pins the sorted wire-code list', () => {
     expect(
       Object.values(API_ERROR)
         .map(({ code }) => code)
-        .sort(),
+        .sort((left, right) => left.localeCompare(right)),
     ).toEqual([
       'ASSET_NOT_READY',
       'ASSET_TYPE_NOT_SUPPORTED',
@@ -94,5 +95,50 @@ describe('API_ERROR', () => {
       'VERSION_CONFLICT',
       'VIDEO_PLAYBACK_UNAVAILABLE',
     ]);
+  });
+
+  it('keeps the catalogue codes in sync with API_ERROR and HTTP fallbacks', () => {
+    const catalogue = readFileSync(
+      new URL('../../../../../docs/api/error-codes.md', import.meta.url),
+      'utf8',
+    );
+    const documentedCodes = [...catalogue.matchAll(/^\|\s*`([A-Z][A-Z0-9_]*)`\s*\|/gm)]
+      .map((match) => match[1])
+      .filter((code): code is string => code !== undefined);
+    const apiCodes = Object.values(API_ERROR).map(({ code }) => code);
+    const fallbackCodes = Object.values(HTTP_ERROR_CODES).filter(
+      (code): code is string => code !== undefined,
+    );
+    const definedCodes = [...new Set([...apiCodes, ...fallbackCodes])].sort((left, right) =>
+      left.localeCompare(right),
+    );
+
+    expect(new Set(documentedCodes).size).toBe(documentedCodes.length);
+    expect(documentedCodes.sort((left, right) => left.localeCompare(right))).toEqual(definedCodes);
+  });
+
+  it('keeps frontend-dependent code strings stable', () => {
+    const codes = [
+      'PASSWORD_CHANGE_REQUIRED',
+      'SCHOOL_REQUIRED',
+      'SCHOOL_INACTIVE',
+      'CANNOT_RESET_OWN_PASSWORD',
+      'STEAMX_ID_NOT_RENAMABLE',
+      'STEAMX_ID_TAKEN',
+      'INVALID_STEAMX_ID',
+      'USER_NOT_MANAGEABLE',
+      'RESOURCE_IN_USE',
+      'CLASS_SECTION_EXISTS',
+      'SCHOOL_CODE_EXISTS',
+      'SUBSCRIPTION_OVERLAP',
+      'DELIVERY_CAP_BELOW_ACTIVE',
+      'VERSION_CONFLICT',
+      'PASSWORD_POLICY',
+      'VALIDATION_ERROR',
+    ] as const;
+
+    for (const code of codes) {
+      expect(API_ERROR[code].code).toBe(code);
+    }
   });
 });

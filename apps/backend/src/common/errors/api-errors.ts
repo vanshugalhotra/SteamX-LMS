@@ -54,6 +54,7 @@ export const API_ERROR = {
     PERMISSION_REQUIRED: 'Your account does not have the permission required for this action.',
     PASSWORD_CHANGE_REQUIRED: 'Password change required',
     ORIGIN_NOT_ALLOWED: 'Origin not allowed',
+    // Internal; the filter rewrites this to INTERNAL_ERROR on the wire.
     ROLE_CONFIGURATION_ERROR: 'User role is not configured correctly',
     PASSWORD_POLICY: 'Password does not meet policy requirements',
     INVALID_CURRENT_PASSWORD: 'Current password is incorrect',
@@ -77,6 +78,7 @@ export const API_ERROR = {
   ...defineErrors({
     // Users
     STEAMX_ID_UNAVAILABLE: "Couldn't allocate a SteamX ID. Please try again.",
+    // Kept for frontend compatibility; there is no backend throw site.
     STEAMX_ID_NOT_RENAMABLE: 'Platform staff SteamX IDs cannot be renamed.',
     INVALID_STEAMX_ID: 'SteamX ID does not match the target school format.',
     STEAMX_ID_TAKEN: alreadyExists('SteamX ID'),
@@ -193,6 +195,7 @@ export const HTTP_ERROR_CODES: Partial<Record<number, string>> = {
   409: 'CONFLICT',
   413: 'PAYLOAD_TOO_LARGE',
   429: 'TOO_MANY_REQUESTS',
+  422: 'UNPROCESSABLE_ENTITY',
   500: 'INTERNAL_ERROR',
 };
 
