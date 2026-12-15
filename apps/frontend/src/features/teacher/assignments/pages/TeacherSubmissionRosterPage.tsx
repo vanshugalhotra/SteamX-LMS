@@ -101,10 +101,10 @@ export function TeacherSubmissionRosterPage() {
     : (roster.data?.items ?? []);
   const selectedIndex = visibleRows.findIndex((row) => row.submissionId === submissionId);
   const previousSubmissionId =
-    selectedIndex > 0 ? visibleRows[selectedIndex - 1]?.submissionId ?? null : null;
+    selectedIndex > 0 ? (visibleRows[selectedIndex - 1]?.submissionId ?? null) : null;
   const nextSubmissionId =
     selectedIndex >= 0 && selectedIndex < visibleRows.length - 1
-      ? visibleRows[selectedIndex + 1]?.submissionId ?? null
+      ? (visibleRows[selectedIndex + 1]?.submissionId ?? null)
       : null;
 
   let rosterContent;
@@ -235,24 +235,41 @@ export function TeacherSubmissionRosterPage() {
       backLabel="Assignment"
       className="max-w-7xl"
     >
-      <section aria-label="Submission summary" className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-gray-200 bg-gray-200 sm:grid-cols-4">
+      <section
+        aria-label="Submission summary"
+        className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-gray-200 bg-gray-200 sm:grid-cols-4"
+      >
         {[
-          { label: 'Submitted', value: String(submittedCount), detail: allRoster.data ? `of ${String(allRoster.data.total)}` : '' },
+          {
+            label: 'Submitted',
+            value: String(submittedCount),
+            detail: allRoster.data ? `of ${String(allRoster.data.total)}` : '',
+          },
           { label: 'To grade', value: String(toGradeCount), detail: '' },
-          { label: 'Graded', value: String(gradedCount), detail: gradedCount ? `of ${String(submittedCount)}` : '' },
+          {
+            label: 'Graded',
+            value: String(gradedCount),
+            detail: gradedCount ? `of ${String(submittedCount)}` : '',
+          },
           { label: 'Class average', value: classAverage ? `${classAverage}%` : '—', detail: '' },
         ].map((tile) => (
           <div key={tile.label} className="bg-white p-4">
             <p className="text-xs text-gray-600">{tile.label}</p>
             <p className="mt-1 text-2xl font-semibold text-brand-navy">
-              {tile.value} {tile.detail && <span className="text-xs font-normal text-gray-600">{tile.detail}</span>}
+              {tile.value}{' '}
+              {tile.detail && (
+                <span className="text-xs font-normal text-gray-600">{tile.detail}</span>
+              )}
             </p>
           </div>
         ))}
       </section>
 
       <div className="grid gap-0 overflow-hidden rounded-2xl border border-gray-200 bg-white lg:grid-cols-[360px_minmax(0,1fr)]">
-        <aside className="border-b border-gray-200 lg:border-r lg:border-b-0" aria-label="Student submissions">
+        <aside
+          className="border-b border-gray-200 lg:border-r lg:border-b-0"
+          aria-label="Student submissions"
+        >
           <div className="border-b border-gray-200 p-4">
             <SearchBox
               value={studentSearch}

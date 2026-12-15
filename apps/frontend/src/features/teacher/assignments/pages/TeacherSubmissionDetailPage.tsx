@@ -129,29 +129,26 @@ export function TeacherSubmissionReviewContent({
     const isAutoGraded =
       detail.assignment.items.length > 0 &&
       detail.assignment.items.every((item) => item.type === 'SINGLE_CHOICE');
-    const effectiveOverallLevel =
-      overallLevel || (detail.submission.grade?.level ?? '');
-    const effectiveFeedback =
-      feedback || (detail.submission.grade?.feedback ?? '');
+    const effectiveOverallLevel = overallLevel || (detail.submission.grade?.level ?? '');
+    const effectiveFeedback = feedback || (detail.submission.grade?.feedback ?? '');
     const effectiveRubricLevels =
       rubricLevels.length === (detail.assignment.rubric?.length ?? 0)
         ? rubricLevels
-        : detail.submission.grade?.rubricLevels ?? [];
+        : (detail.submission.grade?.rubricLevels ?? []);
 
     async function returnGrade() {
       setGradeError('');
-      const payload =
-        hasRubric
-          ? {
-              submittedAt: detail.submission.submittedAt,
-              rubricLevels: effectiveRubricLevels,
-              feedback: effectiveFeedback.trim() ? effectiveFeedback.trim() : null,
-            }
-          : {
-              submittedAt: detail.submission.submittedAt,
-              level: effectiveOverallLevel,
-              feedback: effectiveFeedback.trim() ? effectiveFeedback.trim() : null,
-            };
+      const payload = hasRubric
+        ? {
+            submittedAt: detail.submission.submittedAt,
+            rubricLevels: effectiveRubricLevels,
+            feedback: effectiveFeedback.trim() ? effectiveFeedback.trim() : null,
+          }
+        : {
+            submittedAt: detail.submission.submittedAt,
+            level: effectiveOverallLevel,
+            feedback: effectiveFeedback.trim() ? effectiveFeedback.trim() : null,
+          };
 
       if (hasRubric && effectiveRubricLevels.length !== detail.assignment.rubric?.length) {
         setGradeError('Select a grade level for every rubric item.');
@@ -204,11 +201,7 @@ export function TeacherSubmissionReviewContent({
                   className="size-9 rounded-full p-0"
                   onClick={() => {
                     void navigate(
-                      PATHS.teacher.teacherSubmissionDetail(
-                        id,
-                        assignmentId,
-                        previousSubmissionId,
-                      ),
+                      PATHS.teacher.teacherSubmissionDetail(id, assignmentId, previousSubmissionId),
                     );
                   }}
                 >
@@ -387,7 +380,10 @@ export function TeacherSubmissionReviewContent({
             {hasRubric ? (
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {(detail.assignment.rubric ?? []).map((item, index) => (
-                  <label key={`${item.name}-${String(index)}`} className="grid gap-1 text-xs font-semibold">
+                  <label
+                    key={`${item.name}-${String(index)}`}
+                    className="grid gap-1 text-xs font-semibold"
+                  >
                     {item.name}
                     <Select
                       className="w-full"
@@ -399,13 +395,25 @@ export function TeacherSubmissionReviewContent({
                       }}
                     >
                       <option value="">Select level</option>
-                      {['4+', '4', '4-', '3+', '3', '3-', '2+', '2', '2-', '1+', '1', '1-', 'R'].map(
-                        (level) => (
-                          <option key={level} value={level}>
-                            {level}
-                          </option>
-                        ),
-                      )}
+                      {[
+                        '4+',
+                        '4',
+                        '4-',
+                        '3+',
+                        '3',
+                        '3-',
+                        '2+',
+                        '2',
+                        '2-',
+                        '1+',
+                        '1',
+                        '1-',
+                        'R',
+                      ].map((level) => (
+                        <option key={level} value={level}>
+                          {level}
+                        </option>
+                      ))}
                     </Select>
                   </label>
                 ))}
@@ -458,16 +466,16 @@ export function TeacherSubmissionReviewContent({
                 >
                   Save draft
                 </Button>
-              <Button
-                variant="brand"
-                size="sm"
-                disabled={gradeSubmission.isPending}
-                onClick={() => {
-                  void returnGrade();
-                }}
-              >
-                {gradeSubmission.isPending ? 'Returning…' : 'Return grade'}
-              </Button>
+                <Button
+                  variant="brand"
+                  size="sm"
+                  disabled={gradeSubmission.isPending}
+                  onClick={() => {
+                    void returnGrade();
+                  }}
+                >
+                  {gradeSubmission.isPending ? 'Returning…' : 'Return grade'}
+                </Button>
               </div>
             </div>
           </section>

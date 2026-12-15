@@ -218,13 +218,7 @@ describe('Teacher submission review', () => {
 
   it('searches students in the submission roster', async () => {
     const user = userEvent.setup();
-    renderAt(
-      PATHS.teacher.teacherSubmissionDetail(
-        'delivery-1',
-        'assignment-1',
-        'submission-1',
-      ),
-    );
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
 
     const search = await screen.findByRole('searchbox', { name: 'Search students' });
     await user.type(search, 'Aarav');

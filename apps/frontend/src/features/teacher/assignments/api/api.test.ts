@@ -157,16 +157,11 @@ describe('delivery assignment API', () => {
   });
 
   it('returns a teacher grade through the existing submission grade endpoint', async () => {
-    await gradeTeacherSubmission(
-      'delivery-1',
-      'assignment-1',
-      'submission-1',
-      {
-        submittedAt: '2026-12-19T10:15:00.000Z',
-        level: '4',
-        feedback: 'Clear work.',
-      },
-    );
+    await gradeTeacherSubmission('delivery-1', 'assignment-1', 'submission-1', {
+      submittedAt: '2026-12-19T10:15:00.000Z',
+      level: '4',
+      feedback: 'Clear work.',
+    });
     expect(mockedApiFetch).toHaveBeenCalledWith(
       '/deliveries/delivery-1/assignments/assignment-1/submissions/submission-1/grade',
       {
