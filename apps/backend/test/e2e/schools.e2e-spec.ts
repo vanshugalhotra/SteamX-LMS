@@ -749,4 +749,34 @@ describe('Schools endpoints (e2e)', () => {
       .expect(409)
       .then(({ body }) => expect(body.code).toBe('SCHOOL_NOT_INACTIVE'));
   });
+
+  // Pins the purge success contract: one count per purged table, keyed by table name.
+  it('purges an inactive school and returns per-table counts', async () => {
+    const adminCookie = await loginAs(app, fixture.admin);
+    const school = await createAndTrack(adminCookie, `PG${randomUUID().slice(0, 6).toUpperCase()}`);
+    await changeStatus(adminCookie, school.id, SchoolStatus.INACTIVE).expect(200);
+
+    const response = await purgeSchool(adminCookie, school.id, school.code).expect(200);
+
+    expect(response.body).toEqual({
+      submission_files: 0,
+      submission_answers: 0,
+      submissions: 0,
+      assignment_item_options: 0,
+      assignment_items: 0,
+      assignments: 0,
+      lesson_completions: 0,
+      delivery_lesson_releases: 0,
+      delivery_enrollments: 0,
+      delivery_teachers: 0,
+      deliveries: 0,
+      subscriptions: 0,
+      student_profiles: 0,
+      teacher_profiles: 0,
+      users: 0,
+      class_sections: 0,
+      schools: 1,
+    });
+    await purgeSchool(adminCookie, school.id, school.code).expect(404);
+  });
 });
