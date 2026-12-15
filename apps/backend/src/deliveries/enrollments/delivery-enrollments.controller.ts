@@ -29,6 +29,8 @@ import { DeliveryEnrollmentListQueryDto } from './dto/delivery-enrollment-list-q
 import { DeliveryEnrollmentListResponseDto } from './dto/delivery-enrollment-response.dto.js';
 import { EnrollDeliveryStudentsDto } from './dto/enroll-delivery-students.dto.js';
 import { EnrollmentCountsResponseDto } from './dto/enrollment-counts-response.dto.js';
+import { EnrollableStudentQueryDto } from './dto/enrollable-student-query.dto.js';
+import { EnrollableStudentListResponseDto } from './dto/enrollable-student-response.dto.js';
 import { DeliveryEnrollmentsService } from './delivery-enrollments.service.js';
 
 /** Provides enrollment writes and reads for deliveries. */
@@ -94,6 +96,35 @@ export class DeliveryEnrollmentsController {
     @Query() query: DeliveryEnrollmentListQueryDto,
   ): Promise<DeliveryEnrollmentListResponseDto> {
     return this.deliveryEnrollments.findMany(actor, id, query);
+  }
+
+  // ─────────────────────────────────────────
+  // GET /deliveries/:id/enrollable-students — Enrollment picker
+  // ─────────────────────────────────────────
+
+  /**
+   * Searches ACTIVE students of the delivery's school who are not actively enrolled in it.
+   * Uses enrollment.manage on purpose; there is no separate picker permission.
+   * @param actor Authenticated actor whose school and active teacher assignment scope the delivery.
+   * @param id Delivery UUID.
+   * @param query Required search (min 2 characters) and page settings.
+   * @returns Paginated picker rows.
+   */
+  @RequirePermission(PERMISSION.ENROLLMENT_MANAGE)
+  @Get(':id/enrollable-students')
+  @ApiOperation({ summary: 'Search students to enroll in a delivery' })
+  @ApiOkResponse({
+    description: 'Paginated students: id, name, SteamX ID and class section only.',
+    type: EnrollableStudentListResponseDto,
+  })
+  @ApiBadRequestResponse({ description: 'The delivery ID or query is invalid.' })
+  @ApiNotFoundResponse({ description: 'Delivery not found.' })
+  findEnrollable(
+    @CurrentAuth() actor: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: EnrollableStudentQueryDto,
+  ): Promise<EnrollableStudentListResponseDto> {
+    return this.deliveryEnrollments.findEnrollable(actor, id, query);
   }
 
   // ─────────────────────────────────────────

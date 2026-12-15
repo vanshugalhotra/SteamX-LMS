@@ -3,7 +3,7 @@
  * One fixture covers: active assignment, removed teacher, another delivery in the same school,
  * another school, a REMOVED enrollment and an inactive student. Everything rolls back.
  */
-import { ForbiddenException, INestApplication } from '@nestjs/common';
+import { ForbiddenException, INestApplication, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { UserStatus, UserType, type Prisma } from '../../src/generated/prisma/client.js';
 import type { AuthContext } from '../../src/auth/types/auth-context.js';
@@ -89,22 +89,47 @@ describe('Access scope rules (database)', () => {
         ].sort();
 
         // Excludes: inactive student, other school, teachers.
-        expect(await visibleUsers(tx, f, enrollableStudents(f.teacherActor))).toEqual(expected);
+        expect(await visibleUsers(tx, f, enrollableStudents(f.teacherActor, f.schoolId))).toEqual(
+          expected,
+        );
         // School-wide by design: a removed delivery assignment does not narrow the picker.
         expect(
           await visibleUsers(
             tx,
             f,
-            enrollableStudents(actor(UserType.SCHOOL_STAFF, f.removedTeacher.id, f.schoolId)),
+            enrollableStudents(
+              actor(UserType.SCHOOL_STAFF, f.removedTeacher.id, f.schoolId),
+              f.schoolId,
+            ),
           ),
         ).toEqual(expected);
       });
     });
 
-    it.each([UserType.STUDENT, UserType.PLATFORM_STAFF])('rejects %s with 403', (userType) => {
-      expect(() => enrollableStudents(actor(userType, 'someone', 'school'))).toThrow(
-        ForbiddenException,
-      );
+    it('scopes platform staff to the delivery’s school', async () => {
+      await withRollback(prisma, async (tx) => {
+        const f = await createScopeFixture(tx);
+        const admin = actor(UserType.PLATFORM_STAFF, 'admin', null);
+
+        expect(await visibleUsers(tx, f, enrollableStudents(admin, f.schoolId))).toEqual(
+          await visibleUsers(tx, f, enrollableStudents(f.teacherActor, f.schoolId)),
+        );
+        expect(await visibleUsers(tx, f, enrollableStudents(admin, f.otherSchoolId))).toEqual([
+          f.otherSchoolStudent,
+        ]);
+      });
+    });
+
+    it('rejects a teacher asking for another school with 404', () => {
+      expect(() =>
+        enrollableStudents(actor(UserType.SCHOOL_STAFF, 'teacher', 'school-a'), 'school-b'),
+      ).toThrow(NotFoundException);
+    });
+
+    it('rejects a student actor with 403', () => {
+      expect(() =>
+        enrollableStudents(actor(UserType.STUDENT, 'student', 'school'), 'school'),
+      ).toThrow(ForbiddenException);
     });
   });
 
@@ -243,6 +268,8 @@ async function createScopeFixture(tx: Prisma.TransactionClient) {
 
   return {
     schoolId: schoolA.id,
+    otherSchoolId: schoolB.id,
+    otherSchoolStudent: studentB.id,
     deliveryId: d1,
     teacher,
     removedTeacher,

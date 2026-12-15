@@ -53,6 +53,17 @@ Permission keys describe which **actions** a role may call; which **records** ar
 decided by `src/access/`. The enrollment picker (`GET /deliveries/:id/enrollable-students`)
 deliberately has no permission key of its own and uses `enrollment.manage`.
 
+Teacher student management (records per [Access layer](./access.md)):
+
+- `POST /users/students`: school comes from the teacher; a foreign `schoolId` or `classSectionId`
+  is 404. Creating a student does **not** enroll them; enrolling is `POST /deliveries/:id/enrollments`.
+- `POST /users/:id/reset-password`: managed students only. Removing an enrollment takes the student
+  out of the teacher's reset scope but not out of the picker.
+- Teachers have no `user.read`: their student list is `GET /deliveries/:id/enrollments`. Students
+  with no enrollment are visible to admins only, through `GET /users`.
+- Rename SteamX ID, status, update, delete, `GET /users` and teacher/admin creation stay admin-only
+  by permission key (403 for teachers).
+
 ## Main flows
 
 - **Session endpoints (`auth.controller.ts`):**

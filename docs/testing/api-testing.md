@@ -321,6 +321,18 @@ Send up to 500 student IDs in one request. Larger sets must use multiple request
 - [auto] Repeating an enrollment returns `alreadyEnrolled`; reactivating a REMOVED or COMPLETED row reuses its ID and clears ended fields.
 - [auto] When body has 0 or more than 500 IDs, malformed UUIDs, or unknown fields -> expect `400 VALIDATION_ERROR`.
 - [auto] When teacher is unassigned, foreign-school, or removed from the delivery -> expect `404 NOT_FOUND`; student -> `403 FORBIDDEN`; no cookie -> `401 UNAUTHORIZED`.
+- [auto] A student a teacher just created (not enrolled anywhere) can be enrolled here; this is the only way a teacher enrolls.
+
+### `GET /deliveries/:id/enrollable-students`
+
+Caller: `admin` or an assigned `teacher` with `enrollment.manage` (no separate key); the enrollment
+picker. Uses the enrollable-student rule, never the managed-student rule.
+
+- [auto] `search` is required (2-100 characters after trimming) and matches name or SteamX ID, case-insensitive; paginated (max `limit` 100), sorted by name.
+- [auto] Returns ACTIVE students of the delivery's school, excluding those ACTIVE in this delivery; REMOVED or COMPLETED enrollments stay pickable. Never teachers, admins, inactive students or other schools.
+- [auto] Each item has exactly `id`, `name`, `steamxId` and `classSection`.
+- [auto] Admin gets the same result, scoped to the delivery's school.
+- [auto] Teacher of another delivery, removed teacher, or foreign-school teacher -> `404 NOT_FOUND`; student -> `403`; no cookie -> `401`.
 
 ### `GET /deliveries/:id/enrollments`
 
@@ -330,6 +342,7 @@ subscription expiry and return a paginated, newest-first list.
 - [auto] When `status` is omitted, all statuses are returned; `status=ACTIVE`, `status=REMOVED`, or `status=COMPLETED` filters the list before pagination.
 - [auto] Each item includes student identity, the student's CURRENT class section as read-only information, enrollment status/timestamps, and enrolling/ending actors; there is no class filter.
 - [auto] When the delivery is missing, foreign, or has no active teacher stint -> expect `404 NOT_FOUND`; student -> `403 FORBIDDEN`; no cookie -> `401 UNAUTHORIZED`.
+- [auto] This is the teacher's student list for a delivery (`studentId`, `name`, `steamxId`, `classSection`); teachers have no `GET /users` access.
 
 ### `GET /deliveries/:id/progress/students`
 
@@ -1010,7 +1023,8 @@ Caller: authenticated role with `user.create.student`; creates an active-school 
 - [auto] When student body contains an email field -> expect `400 VALIDATION_ERROR` because email is not accepted.
 - [auto] When class section belongs to a different school than requested -> expect `404 NOT_FOUND`.
 - [auto] When a teacher with the seeded `user.create.student` grant creates in their own school -> expect `201`.
-- [auto] When that teacher targets a foreign school -> expect `404 NOT_FOUND`.
+- [auto] When that teacher targets a foreign school (`schoolId` or `classSectionId`) -> expect `404 NOT_FOUND`; omitting `schoolId` uses the teacher's school.
+- [auto] Creating never enrolls: the new student has no enrollment, shows in the picker, and is not resettable by the teacher until enrolled through `POST /deliveries/:id/enrollments`.
 - [auto] When a student without `user.create.student` calls -> expect `403 FORBIDDEN`.
 - [auto] When school is omitted -> expect `400 SCHOOL_REQUIRED`; when unknown -> expect `404`; when inactive -> expect `409 SCHOOL_INACTIVE`.
 - [auto] When class section ID is invalid UUID -> expect `400 VALIDATION_ERROR`; when nonexistent or foreign -> expect `404 NOT_FOUND`.
@@ -1120,6 +1134,7 @@ Caller: authenticated role with `user.password.reset`; resets another visible us
 - [auto] When reset password violates policy -> expect `400 PASSWORD_POLICY`.
 - [auto] When a student without `user.password.reset` calls -> expect `403 FORBIDDEN`.
 - [auto] When a teacher with the seeded reset grant targets another user outside their visibility -> expect `404`; targeting self is rejected with `400 CANNOT_RESET_OWN_PASSWORD`.
+- [auto] A teacher may reset only managed students (ACTIVE enrollment in an ACTIVE delivery they are assigned to). Unenrolled, REMOVED-enrollment, other-delivery and foreign students -> `404`; a removed teacher -> `404`.
 - [auto] When no cookie is sent -> expect `401 UNAUTHORIZED`.
 - [auto] When target is another platform-staff account -> expect `400 USER_NOT_MANAGEABLE`.
 - [auto] When ID is malformed -> expect `400 BAD_REQUEST`; missing or invisible target -> expect `404 NOT_FOUND`.

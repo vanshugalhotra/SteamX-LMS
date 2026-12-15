@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EnrollmentStatus, Prisma } from '../../generated/prisma/client.js';
 import { paginatedSearch } from '../../common/repositories/paginated-search.js';
+import { enrollableStudentSelect } from '../../access/user-visibility.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { DeliveryEnrollmentListQueryDto } from './dto/delivery-enrollment-list-query.dto.js';
 
@@ -22,6 +23,10 @@ const ENROLLMENT_SELECT = {
 
 export type DeliveryEnrollmentRecord = Prisma.DeliveryEnrollmentGetPayload<{
   select: typeof ENROLLMENT_SELECT;
+}>;
+
+export type EnrollableStudentRecord = Prisma.UserGetPayload<{
+  select: typeof enrollableStudentSelect;
 }>;
 
 /** Stores enrollment reads and writes for delivery enrollment workflows. */
@@ -53,6 +58,52 @@ export class DeliveryEnrollmentsRepository {
         userId: true,
         user: { select: { status: true } },
       },
+    });
+  }
+
+  /**
+   * Searches enrollable students by name or SteamX ID, leaving out students already ACTIVE in this
+   * delivery. REMOVED and COMPLETED enrollments stay pickable so they can be re-enrolled.
+   * @param enrollable Scope from enrollableStudents(actor, delivery.schoolId); required.
+   * @param deliveryId Delivery the caller is enrolling into.
+   * @param query Search text and page settings.
+   * @returns Picker rows (enrollableStudentSelect only) and the matching total.
+   */
+  findEnrollable(
+    enrollable: Prisma.UserWhereInput,
+    deliveryId: string,
+    query: { search: string; page: number; limit: number },
+  ): Promise<{ items: EnrollableStudentRecord[]; total: number }> {
+    // AND keeps the scope rule and the search OR from overwriting each other.
+    const where: Prisma.UserWhereInput = {
+      AND: [
+        enrollable,
+        {
+          studentProfile: {
+            is: {
+              enrollments: { none: { deliveryId, status: EnrollmentStatus.ACTIVE } },
+            },
+          },
+        },
+        {
+          OR: [
+            { name: { contains: query.search, mode: 'insensitive' } },
+            { steamxId: { contains: query.search, mode: 'insensitive' } },
+          ],
+        },
+      ],
+    };
+    const orderBy = [
+      { name: 'asc' },
+      { id: 'asc' },
+    ] satisfies Prisma.UserOrderByWithRelationInput[];
+    return paginatedSearch({
+      where,
+      orderBy,
+      page: query.page,
+      limit: query.limit,
+      findMany: (args) => this.prisma.user.findMany({ ...args, select: enrollableStudentSelect }),
+      count: (filter) => this.prisma.user.count({ where: filter }),
     });
   }
 
