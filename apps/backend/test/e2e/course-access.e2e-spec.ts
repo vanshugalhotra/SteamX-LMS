@@ -9,8 +9,8 @@ import type { AuthContext } from '../../src/auth/types/auth-context.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { AppModule } from '../../src/app.module.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { CourseAccessService } from '../../src/subscriptions/course-access.service.js';
-import { SubscriptionsModule } from '../../src/subscriptions/subscriptions.module.js';
+import { CourseAccessService } from '../../src/access/course-access.service.js';
+import { AccessModule } from '../../src/access/access.module.js';
 import { addDateDays } from '../../src/subscriptions/subscription-rules.js';
 import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';
@@ -34,7 +34,7 @@ class CourseAccessTestController {
 }
 
 @Module({
-  imports: [AppModule, SubscriptionsModule],
+  imports: [AppModule, AccessModule],
   controllers: [CourseAccessTestController],
 })
 class CourseAccessTestModule {}

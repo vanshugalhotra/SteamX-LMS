@@ -93,9 +93,8 @@ describe('SchoolsPage', () => {
     const editLink = screen.getByRole('link', { name: /Greenfield Public School/ });
     expect(editLink).toHaveAttribute('href', PATHS.admin.schoolEdit(school.id));
     expect(screen.getByRole('list')).toHaveClass('sm:grid-cols-2', 'xl:grid-cols-3');
-    expect(editLink).toHaveClass('motion-safe:hover:-translate-y-1');
-    expect(editLink).toHaveClass('motion-safe:hover:rotate-[0.4deg]');
     expect(editLink).toHaveClass('shadow-sm', 'hover:shadow-md');
+    expect(editLink).not.toHaveClass('motion-safe:hover:rotate-[0.4deg]');
     expect(editLink.querySelector('div[aria-hidden="true"]')).toHaveClass('bg-coral-500');
     expect(editLink).toHaveTextContent('GPS-JPR');
     expect(editLink).toHaveTextContent('12 Park Road');

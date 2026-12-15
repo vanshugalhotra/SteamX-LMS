@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DeliveryStatus, Prisma, UserStatus } from '../../generated/prisma/client.js';
-import { schoolFilter } from '../../auth/school-scope.js';
+import { schoolFilter } from '../../access/school-scope.js';
+import { activeDeliveryAssignment } from '../../access/delivery-visibility.js';
 import { paginatedSearch } from '../../common/repositories/paginated-search.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -94,7 +95,7 @@ export class DeliveryTeachersRepository {
       where: {
         deliveryId,
         teacherId,
-        removedAt: null,
+        ...activeDeliveryAssignment,
         ...schoolFilter(scope),
       },
       data: { removedAt: new Date(), removedById },
@@ -119,7 +120,7 @@ export class DeliveryTeachersRepository {
     const where: Prisma.DeliveryTeacherWhereInput = {
       deliveryId,
       ...schoolFilter(scope),
-      ...(includeRemoved ? {} : { removedAt: null }),
+      ...(includeRemoved ? {} : activeDeliveryAssignment),
     };
     const orderBy = [
       { assignedAt: 'desc' },

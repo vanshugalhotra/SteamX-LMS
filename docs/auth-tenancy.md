@@ -8,7 +8,7 @@ To protect a route, declare `@RequirePermission(...)`, `@AuthenticatedOnly()`, o
 - **Guard chain (`app.module.ts`):** `OriginGuard` (checks `Origin` against `CORS_ORIGINS` on `POST`/`PUT`/`PATCH`/`DELETE`) → `ThrottlerGuard` → `AuthGuard` → `PermissionGuard` (fails closed with `403` if route policy metadata is missing).
 - **Session & live checks (`auth.guard.ts`):** `steamx_session` holds an HS256 JWT (`exp`/`iat`/`sub` only). Every protected request reloads user status, role, school status, and `passwordChangedAt` from PostgreSQL, returning `401 AUTHENTICATION_FAILED` for missing, expired, inactive, or revoked sessions.
 - **Permissions (`permissions.ts`, `permissions.service.ts`):** roles (`admin`, `teacher`, `student`) map to migration-seeded `role_permissions`, cached in memory at startup (`onModuleInit`).
-- **Tenancy (`school-scope.ts`, `assert-platform-staff.ts`):** `PLATFORM_STAFF` (`schoolId = null`) can query across schools or target a requested `schoolId`; school users (`SCHOOL_STAFF`, `STUDENT`) are pinned to `auth.schoolId` and receive `404 NOT_FOUND` on any foreign or missing school ID. Pass `schoolFilter(scope)` into repository `where` clauses.
+- **Tenancy (`access/school-scope.ts`, `auth/assert-platform-staff.ts`):** `PLATFORM_STAFF` (`schoolId = null`) can query across schools or target a requested `schoolId`; school users (`SCHOOL_STAFF`, `STUDENT`) are pinned to `auth.schoolId` and receive `404 NOT_FOUND` on any foreign or missing school ID. Pass `schoolFilter(scope)` into repository `where` clauses. All actor-vs-record rules live in `src/access/`; see [Access layer](./access.md).
 
 ## Main flows
 

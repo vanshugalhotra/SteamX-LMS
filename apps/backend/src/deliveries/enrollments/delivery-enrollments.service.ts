@@ -9,8 +9,8 @@ import {
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { paginate } from '../../common/pagination/paginate.js';
-import { CourseAccessService } from '../../subscriptions/course-access.service.js';
-import { DeliveryAccessService } from '../delivery-access.service.js';
+import { CourseAccessService } from '../../access/course-access.service.js';
+import { DeliveryAccessService } from '../../access/delivery-access.service.js';
 import { toDeliveryEnrollmentResponse } from '../deliveries.mapper.js';
 import { DeliveryEnrollmentsRepository } from './delivery-enrollments.repository.js';
 import type { DeliveryEnrollmentListQueryDto } from './dto/delivery-enrollment-list-query.dto.js';
