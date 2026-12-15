@@ -103,16 +103,16 @@ export class DeliveryEnrollmentsController {
   // ─────────────────────────────────────────
 
   /**
-   * Searches ACTIVE students of the delivery's school who are not actively enrolled in it.
+   * Lists ACTIVE students of the delivery's school who are not actively enrolled in it.
    * Uses enrollment.manage on purpose; there is no separate picker permission.
    * @param actor Authenticated actor whose school and active teacher assignment scope the delivery.
    * @param id Delivery UUID.
-   * @param query Required search (min 2 characters) and page settings.
+   * @param query Optional search (min 2 characters) and page settings.
    * @returns Paginated picker rows.
    */
   @RequirePermission(PERMISSION.ENROLLMENT_MANAGE)
   @Get(':id/enrollable-students')
-  @ApiOperation({ summary: 'Search students to enroll in a delivery' })
+  @ApiOperation({ summary: 'List students to enroll in a delivery' })
   @ApiOkResponse({
     description: 'Paginated students: id, name, SteamX ID and class section only.',
     type: EnrollableStudentListResponseDto,

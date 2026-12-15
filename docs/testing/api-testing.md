@@ -328,7 +328,7 @@ Send up to 500 student IDs in one request. Larger sets must use multiple request
 Caller: `admin` or an assigned `teacher` with `enrollment.manage` (no separate key); the enrollment
 picker. Uses the enrollable-student rule, never the managed-student rule.
 
-- [auto] `search` is required (2-100 characters after trimming) and matches name or SteamX ID, case-insensitive; paginated (max `limit` 100), sorted by name.
+- [auto] `search` is optional; without it every enrollable student is listed. When given it must be 2-100 characters after trimming and matches name or SteamX ID, case-insensitive. Paginated (max `limit` 100), sorted by name.
 - [auto] Returns ACTIVE students of the delivery's school, excluding those ACTIVE in this delivery; REMOVED or COMPLETED enrollments stay pickable. Never teachers, admins, inactive students or other schools.
 - [auto] Each item has exactly `id`, `name`, `steamxId` and `classSection`.
 - [auto] Admin gets the same result, scoped to the delivery's school.

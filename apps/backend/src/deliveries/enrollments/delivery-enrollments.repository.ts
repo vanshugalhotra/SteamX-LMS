@@ -62,17 +62,17 @@ export class DeliveryEnrollmentsRepository {
   }
 
   /**
-   * Searches enrollable students by name or SteamX ID, leaving out students already ACTIVE in this
-   * delivery. REMOVED and COMPLETED enrollments stay pickable so they can be re-enrolled.
+   * Lists enrollable students, optionally filtered by name or SteamX ID, leaving out students
+   * already ACTIVE in this delivery. REMOVED and COMPLETED enrollments stay pickable so they can be re-enrolled.
    * @param enrollable Scope from enrollableStudents(actor, delivery.schoolId); required.
    * @param deliveryId Delivery the caller is enrolling into.
-   * @param query Search text and page settings.
+   * @param query Optional search text and page settings.
    * @returns Picker rows (enrollableStudentSelect only) and the matching total.
    */
   findEnrollable(
     enrollable: Prisma.UserWhereInput,
     deliveryId: string,
-    query: { search: string; page: number; limit: number },
+    query: { search?: string; page: number; limit: number },
   ): Promise<{ items: EnrollableStudentRecord[]; total: number }> {
     // AND keeps the scope rule and the search OR from overwriting each other.
     const where: Prisma.UserWhereInput = {
@@ -85,12 +85,14 @@ export class DeliveryEnrollmentsRepository {
             },
           },
         },
-        {
-          OR: [
-            { name: { contains: query.search, mode: 'insensitive' } },
-            { steamxId: { contains: query.search, mode: 'insensitive' } },
-          ],
-        },
+        query.search === undefined
+          ? {}
+          : {
+              OR: [
+                { name: { contains: query.search, mode: 'insensitive' } },
+                { steamxId: { contains: query.search, mode: 'insensitive' } },
+              ],
+            },
       ],
     };
     const orderBy = [

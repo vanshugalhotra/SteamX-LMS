@@ -89,12 +89,12 @@ export class DeliveryEnrollmentsService {
   // ─────────────────────────────────────────
 
   /**
-   * Searches students the caller may enroll into the delivery. Scope comes only from
+   * Lists students the caller may enroll into the delivery. Scope comes only from
    * DeliveryAccessService (403 student, 404 unassigned) and enrollableStudents (delivery's school).
    * Separate from managed students on purpose: finding a student here grants no management rights.
    * @param actor Authenticated actor.
    * @param deliveryId Delivery being enrolled into.
-   * @param query Search text and page settings.
+   * @param query Optional search text and page settings.
    * @returns Paginated picker rows with id, name, SteamX ID and class section only.
    */
   async findEnrollable(
