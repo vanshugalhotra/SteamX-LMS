@@ -362,14 +362,34 @@ describe('Teacher student management (e2e)', () => {
     expect(await pickerIds(cookies.teacher, active.steamxId)).toEqual([active.id]);
   });
 
+  it('lists every enrollable student when search is omitted', async () => {
+    const unenrolled = await seedStudent(`ACC4 Browse ${randomUUID().slice(0, 8)}`);
+    const enrolled = await seedStudent(`ACC4 Browse ${randomUUID().slice(0, 8)}`);
+    const otherSchool = await seedStudent(`ACC4 Browse ${randomUUID().slice(0, 8)}`, 'schoolB');
+    await enroll(cookies.teacher, [enrolled.id]).expect(200);
+
+    for (const cookie of [cookies.teacher, cookies.admin]) {
+      const response = await get(`/deliveries/${deliveryId}/enrollable-students`, cookie, {
+        limit: 100,
+      }).expect(200);
+      const items = response.body.items as Record<string, unknown>[];
+      const ids = items.map(({ id }) => id);
+
+      expect(response.body.total).toBe(items.length);
+      expect(ids).toContain(unenrolled.id);
+      expect(ids).toContain(fixture.schoolA.student.id);
+      expect(ids).not.toContain(enrolled.id);
+      expect(ids).not.toContain(otherSchool.id);
+      expect(ids).not.toContain(fixture.schoolA.teacher.id);
+      for (const item of items) {
+        expect(Object.keys(item).sort()).toEqual(PICKER_FIELDS);
+      }
+    }
+  });
+
   it('validates search length and page size', async () => {
     expectError(await picker(cookies.teacher, 'a'), 400, 'VALIDATION_ERROR');
     expectError(await picker(cookies.teacher, '  a  '), 400, 'VALIDATION_ERROR');
-    expectError(
-      await get(`/deliveries/${deliveryId}/enrollable-students`, cookies.teacher),
-      400,
-      'VALIDATION_ERROR',
-    );
     expectError(
       await picker(cookies.teacher, 'ACC4', deliveryId, { limit: 101 }),
       400,
