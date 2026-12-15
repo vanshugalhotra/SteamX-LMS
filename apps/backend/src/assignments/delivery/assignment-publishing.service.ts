@@ -8,6 +8,7 @@ import { LessonsService } from '../../curriculum/lessons/lessons.service.js';
 import { assertPublishableBlueprint } from '../blueprint/blueprint.validator.js';
 import { toAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
 import { DeliveryAssignmentAccessService } from './delivery-assignment-access.service.js';
+import { DeliveryEntitlementService } from '../../entitlement/delivery-entitlement.service.js';
 import type { DeliveryAssignmentResponseDto } from '../dto/delivery-assignment-response.dto.js';
 import { toDeliveryAssignmentDetailResponse } from './delivery-assignment-response.js';
 import { DeliveryAssignmentsRepository } from './delivery-assignments.repository.js';
@@ -17,6 +18,7 @@ import { DeliveryAssignmentsRepository } from './delivery-assignments.repository
 export class AssignmentPublishingService {
   constructor(
     private readonly access: DeliveryAssignmentAccessService,
+    private readonly deliveryEntitlement: DeliveryEntitlementService,
     private readonly assignments: DeliveryAssignmentsRepository,
     private readonly lessons: LessonsService,
     private readonly logger: PinoLogger,
@@ -32,7 +34,7 @@ export class AssignmentPublishingService {
   ): Promise<DeliveryAssignmentResponseDto> {
     const delivery = await this.access.loadForRead(actor, deliveryId);
     const current = await this.access.requireAssignment(deliveryId, assignmentId);
-    await this.access.assertWriteEligibility(delivery);
+    await this.deliveryEntitlement.assertDeliveryWritable(delivery);
     if (current.status === AssignmentStatus.PUBLISHED) {
       return toDeliveryAssignmentDetailResponse(this.assignments, current);
     }
@@ -78,7 +80,7 @@ export class AssignmentPublishingService {
   ): Promise<DeliveryAssignmentResponseDto> {
     const delivery = await this.access.loadForRead(actor, deliveryId);
     const current = await this.access.requireAssignment(deliveryId, assignmentId);
-    await this.access.assertWriteEligibility(delivery);
+    await this.deliveryEntitlement.assertDeliveryWritable(delivery);
     if (current.status === AssignmentStatus.UNPUBLISHED) {
       return toDeliveryAssignmentDetailResponse(this.assignments, current);
     }

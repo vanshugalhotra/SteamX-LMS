@@ -1,15 +1,10 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import {
-  ContentStatus,
-  DeliveryStatus,
-  LessonAudience,
-  UserType,
-} from '../generated/prisma/client.js';
+import { ContentStatus, LessonAudience, UserType } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { resolveSchoolScope } from '../access/school-scope.js';
 import { DeliveryAccessService } from '../access/delivery-access.service.js';
-import { CourseEntitlementService } from '../entitlement/course-entitlement.service.js';
+import { DeliveryEntitlementService } from '../entitlement/delivery-entitlement.service.js';
 import { LearningAccessRepository } from './learning-access.repository.js';
 
 const LEARNING_ROLE = {
@@ -39,7 +34,7 @@ export type LearningAccessResult = {
 export class LearningAccessService {
   constructor(
     private readonly learning: LearningAccessRepository,
-    private readonly courseEntitlement: CourseEntitlementService,
+    private readonly deliveryEntitlement: DeliveryEntitlementService,
     private readonly deliveryAccess: DeliveryAccessService,
   ) {}
 
@@ -76,7 +71,7 @@ export class LearningAccessService {
       delivery = await this.deliveryAccess.load(auth, deliveryId);
     }
 
-    if (!delivery || delivery.status !== DeliveryStatus.ACTIVE) {
+    if (!delivery) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
 
@@ -95,7 +90,19 @@ export class LearningAccessService {
       lesson = lessonRecord;
     }
 
-    await this.courseEntitlement.assertCourseAccessible(schoolId, delivery.courseId);
+    // Runs after the lesson lookup: an inactive delivery and a missing lesson are the same 404, so every
+    // combination answers as before (pinned in learning.e2e-spec.ts). Reads hide: not ACTIVE is 404.
+    const blocker = await this.deliveryEntitlement.getDeliveryBlocker({
+      status: delivery.status,
+      schoolId,
+      courseId: delivery.courseId,
+    });
+    if (blocker === 'DELIVERY_NOT_ACTIVE') {
+      throw new NotFoundException(API_ERROR.NOT_FOUND);
+    }
+    if (blocker === 'COURSE_NOT_ACCESSIBLE') {
+      throw new ForbiddenException(API_ERROR.SUBSCRIPTION_EXPIRED);
+    }
 
     const result: LearningAccessResult = {
       role,

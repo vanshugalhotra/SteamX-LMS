@@ -1,11 +1,12 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DeliveryStatus, UserStatus } from '../../generated/prisma/client.js';
 import { PinoLogger } from 'nestjs-pino';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { throwConflictOnDuplicate } from '../../common/errors/prisma-error.js';
 import { paginate } from '../../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
 import { resolveSchoolScope } from '../../access/school-scope.js';
+import { assigneeBlocker } from '../../entitlement/account-rules.js';
+import { deliveryStatusBlocker } from '../../entitlement/delivery-entitlement.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import type { CreateDeliveryTeacherDto } from '../dto/create-delivery-teacher.dto.js';
 import type { DeliveryTeacherListQueryDto } from '../dto/delivery-teacher-list-query.dto.js';
@@ -44,7 +45,8 @@ export class DeliveryTeachersService {
     if (!delivery) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
-    if (delivery.status !== DeliveryStatus.ACTIVE) {
+    // Staffing needs only an ACTIVE delivery, not a current subscription; see docs/entitlements.md.
+    if (deliveryStatusBlocker(delivery.status) !== null) {
       throw new ConflictException(API_ERROR.DELIVERY_NOT_ACTIVE);
     }
 
@@ -55,7 +57,7 @@ export class DeliveryTeachersService {
     if (!teacher) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
-    if (teacher.user.status !== UserStatus.ACTIVE) {
+    if (assigneeBlocker(teacher.user.status) !== null) {
       throw new ConflictException(API_ERROR.TEACHER_NOT_ACTIVE);
     }
 

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ContentStatus, DeliveryStatus } from '../generated/prisma/client.js';
+import { DeliveryStatus } from '../generated/prisma/client.js';
 import { PinoLogger } from 'nestjs-pino';
 import {
   getPostgresCode,
@@ -22,6 +22,7 @@ import { resolveSchoolScope } from '../access/school-scope.js';
 import { deliveryVisibility } from '../access/delivery-visibility.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { CourseEntitlementService } from '../entitlement/course-entitlement.service.js';
+import { DeliveryEntitlementService } from '../entitlement/delivery-entitlement.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import type { DeliveryListQueryDto } from './dto/delivery-list-query.dto.js';
 import type { DeliveryResponseDto } from './dto/delivery-response.dto.js';
@@ -41,6 +42,7 @@ export class DeliveriesService {
     private readonly deliveries: DeliveriesRepository,
     private readonly schools: SchoolsService,
     private readonly courseEntitlement: CourseEntitlementService,
+    private readonly deliveryEntitlement: DeliveryEntitlementService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveriesService.name);
@@ -60,16 +62,10 @@ export class DeliveriesService {
     const school = await this.schools.resolveActiveSchool(actor, body.schoolId);
     const scope = school.id;
 
-    const course = await this.deliveries.findCourse(body.courseId);
-    if (!course) {
+    if (!(await this.deliveries.findCourse(body.courseId))) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
-    if (course.status !== ContentStatus.ACTIVE) {
-      throw new ConflictException(API_ERROR.COURSE_NOT_ACTIVE);
-    }
-
-    await this.courseEntitlement.assertCourseAccessible(scope, body.courseId);
-    await this.assertDeliveryCapacity(scope, body.courseId);
+    await this.assertActivatable(scope, body.courseId);
 
     try {
       // The database trigger repeats the cap check under a subscription-row lock to serialize races.
@@ -203,7 +199,7 @@ export class DeliveriesService {
    * @param id Delivery UUID.
    * @param body Target status.
    * @returns The updated delivery and current subscription state.
-   * @throws NotFoundException if missing; ConflictException for inactive course or cap; ForbiddenException without current access.
+   * @throws NotFoundException if missing; ConflictException for inactive school, inactive course or cap; ForbiddenException without current access.
    */
   async updateStatus(
     actor: AuthContext,
@@ -219,15 +215,11 @@ export class DeliveriesService {
       return this.toResponse(current);
     }
     if (body.status === DeliveryStatus.ACTIVE) {
-      const course = await this.deliveries.findCourse(current.courseId);
-      if (!course) {
+      if (!(await this.deliveries.findCourse(current.courseId))) {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }
-      if (course.status !== ContentStatus.ACTIVE) {
-        throw new ConflictException(API_ERROR.COURSE_NOT_ACTIVE);
-      }
-      await this.courseEntitlement.assertCourseAccessible(current.schoolId, current.courseId);
-      await this.assertDeliveryCapacity(current.schoolId, current.courseId);
+      // Same activation rule as create, so an INACTIVE school is rejected here too (409 SCHOOL_INACTIVE).
+      await this.assertActivatable(current.schoolId, current.courseId);
     }
 
     try {
@@ -322,23 +314,27 @@ export class DeliveriesService {
   }
 
   /**
-   * Requires a current term and checks its active-delivery cap.
-   * @param schoolId School that owns the delivery.
-   * @param courseId Course whose delivery cap applies.
-   * @throws ForbiddenException when no current subscription exists.
-   * @throws ConflictException when the active-delivery cap is reached.
+   * Requires the school-course pair to allow an ACTIVE delivery, mapping each blocker to its documented error.
+   * @throws ConflictException SCHOOL_INACTIVE, COURSE_NOT_ACTIVE, or DELIVERY_LIMIT_REACHED (with used/max).
+   * @throws ForbiddenException SUBSCRIPTION_EXPIRED when the course has no current subscription.
    */
-  private async assertDeliveryCapacity(schoolId: string, courseId: string): Promise<void> {
-    const max = await this.courseEntitlement.getCurrentDeliveryLimit(schoolId, courseId);
-    if (max === null) {
-      throw new ForbiddenException(API_ERROR.SUBSCRIPTION_EXPIRED);
+  private async assertActivatable(schoolId: string, courseId: string): Promise<void> {
+    const blocker = await this.deliveryEntitlement.getActivationBlocker(schoolId, courseId);
+    if (blocker === null) {
+      return;
     }
-    const used = await this.deliveries.countActiveDeliveries(schoolId, courseId);
-    if (used >= max) {
-      throw new ConflictException({
-        code: API_ERROR.DELIVERY_LIMIT_REACHED.code,
-        message: `Active delivery limit reached (${used}/${max} used)`,
-      });
+    switch (blocker.reason) {
+      case 'SCHOOL_INACTIVE':
+        throw new ConflictException(API_ERROR.SCHOOL_INACTIVE);
+      case 'COURSE_NOT_ACTIVE':
+        throw new ConflictException(API_ERROR.COURSE_NOT_ACTIVE);
+      case 'COURSE_NOT_ACCESSIBLE':
+        throw new ForbiddenException(API_ERROR.SUBSCRIPTION_EXPIRED);
+      case 'DELIVERY_LIMIT_REACHED':
+        throw new ConflictException({
+          code: API_ERROR.DELIVERY_LIMIT_REACHED.code,
+          message: `Active delivery limit reached (${blocker.used}/${blocker.max} used)`,
+        });
     }
   }
 

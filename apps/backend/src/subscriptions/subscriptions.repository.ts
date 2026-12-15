@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ContentStatus, Prisma, SchoolStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { courseBlocker, schoolBlocker } from '../entitlement/account-rules.js';
 import { subscriptionStatusWhere } from '../entitlement/subscription-term.js';
 import type { CreateSubscriptionDto } from './dto/create-subscription.dto.js';
 import type { SubscriptionListQueryDto } from './dto/subscription-list-query.dto.js';
@@ -265,7 +266,7 @@ export class SubscriptionsRepository {
     if (!school) {
       return { schoolNotFound: true };
     }
-    if (school.status !== SchoolStatus.ACTIVE) {
+    if (schoolBlocker(school.status) !== null) {
       return { schoolInactive: true };
     }
 
@@ -278,7 +279,7 @@ export class SubscriptionsRepository {
     if (!course) {
       return { courseNotFound: true };
     }
-    if (course.status !== ContentStatus.ACTIVE) {
+    if (courseBlocker(course.status) !== null) {
       return { courseNotActive: true };
     }
 

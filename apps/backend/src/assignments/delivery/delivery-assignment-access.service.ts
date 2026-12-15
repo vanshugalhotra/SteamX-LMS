@@ -1,10 +1,8 @@
 /** Applies active-teacher visibility and release-equivalent write eligibility to assignments. */
-import { ConflictException, Injectable } from '@nestjs/common';
-import { NotFoundException } from '@nestjs/common';
-import { DeliveryStatus } from '../../generated/prisma/client.js';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
-import { CourseEntitlementService } from '../../entitlement/course-entitlement.service.js';
+import { DeliveryEntitlementService } from '../../entitlement/delivery-entitlement.service.js';
 import { DeliveryAccessService } from '../../access/delivery-access.service.js';
 import type { AssignmentDetailRecord } from './delivery-assignments.repository.js';
 import { DeliveryAssignmentsRepository } from './delivery-assignments.repository.js';
@@ -14,7 +12,7 @@ import { DeliveryAssignmentsRepository } from './delivery-assignments.repository
 export class DeliveryAssignmentAccessService {
   constructor(
     private readonly deliveryAccess: DeliveryAccessService,
-    private readonly courseEntitlement: CourseEntitlementService,
+    private readonly deliveryEntitlement: DeliveryEntitlementService,
     private readonly assignments: DeliveryAssignmentsRepository,
   ) {}
 
@@ -38,19 +36,7 @@ export class DeliveryAssignmentAccessService {
   /** Requires active teacher visibility, an ACTIVE delivery, and a current course subscription. */
   async loadForWrite(actor: AuthContext, deliveryId: string) {
     const delivery = await this.deliveryAccess.load(actor, deliveryId);
-    await this.assertWriteEligibility(delivery);
+    await this.deliveryEntitlement.assertDeliveryWritable(delivery);
     return delivery;
-  }
-
-  /** Requires an already-visible delivery to be active and have a current course subscription. */
-  async assertWriteEligibility(delivery: {
-    status: DeliveryStatus;
-    schoolId: string;
-    courseId: string;
-  }): Promise<void> {
-    if (delivery.status !== DeliveryStatus.ACTIVE) {
-      throw new ConflictException(API_ERROR.DELIVERY_NOT_ACTIVE);
-    }
-    await this.courseEntitlement.assertCourseAccessible(delivery.schoolId, delivery.courseId);
   }
 }

@@ -33,13 +33,18 @@ export class CourseEntitlementService {
    * @throws ForbiddenException SUBSCRIPTION_EXPIRED when no current term exists.
    */
   async assertCourseAccessible(schoolId: string, courseId: string): Promise<void> {
+    if (!(await this.isCourseAccessible(schoolId, courseId))) {
+      throw new ForbiddenException(API_ERROR.SUBSCRIPTION_EXPIRED);
+    }
+  }
+
+  /** Whether a subscription for this school-course pair covers the database business date. */
+  async isCourseAccessible(schoolId: string, courseId: string): Promise<boolean> {
     const [result] = await this.prisma.$queryRaw<{ has_access: boolean }[]>`
       SELECT ${courseAccessSql('pair')} AS has_access
       FROM (SELECT ${schoolId}::uuid AS school_id, ${courseId}::uuid AS course_id) pair
     `;
-    if (!result?.has_access) {
-      throw new ForbiddenException(API_ERROR.SUBSCRIPTION_EXPIRED);
-    }
+    return result?.has_access === true;
   }
 
   /**

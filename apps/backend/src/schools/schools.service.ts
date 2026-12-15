@@ -17,6 +17,7 @@ import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { resolveSchoolScope } from '../access/school-scope.js';
+import { schoolBlocker } from '../entitlement/account-rules.js';
 import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 import { getPostgresCode, getPrismaReason } from '../common/errors/prisma-error.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
@@ -66,7 +67,7 @@ export class SchoolsService implements OnModuleInit {
     if (!school) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
-    if (school.status !== SchoolStatus.ACTIVE) {
+    if (schoolBlocker(school.status) !== null) {
       throw new ConflictException(API_ERROR.SCHOOL_INACTIVE);
     }
     return { id: school.id, code: school.code };
