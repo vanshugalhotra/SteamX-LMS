@@ -14,6 +14,13 @@ GRANT EXECUTE ON FUNCTION purge_school(uuid) TO <prod_app_role>;
 
 Do not grant execute to the function owner or an overly broad role. There is no role-provisioning step in the current infrastructure, so this grant must be performed for the real app role during production setup.
 
+If the grant is missing, the API still starts: it logs `Database role cannot execute public.purge_school(uuid)` at
+error level on boot, and `POST /schools/:id/purge` returns 403 `SCHOOL_PURGE_PERMISSION_REQUIRED` until the grant exists.
+
+The purge runs with its own 10-minute statement timeout (not the 15 s request default). A purge that takes longer than
+the load balancer's idle timeout can show a gateway error in the browser and still commit. Check that the school is gone
+before you retry. A retry after a committed purge returns 404.
+
 Confirm S3 cleanup has drained by checking pending queue rows:
 
 ```sql

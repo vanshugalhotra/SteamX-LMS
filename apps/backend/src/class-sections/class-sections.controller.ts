@@ -134,7 +134,7 @@ export class ClassSectionsController {
   // DELETE /class-sections/:id — Delete a class section
   // ─────────────────────────────────────────
 
-  /** Deletes a section; dependent student profiles or deliveries produce a conflict response. */
+  /** Deletes a section; student profiles that still reference it produce a conflict response. */
   @RequirePermission(PERMISSION.CLASSSECTION_MANAGE)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)

@@ -20,6 +20,8 @@ This index helps developers find the guide for the task they are working on.
 | Change persistence rules or a migration           | [Database](./architecture/database.md)                                                                                       |
 | Change lesson block content                       | [Lesson content](./architecture/lesson-content.md)                                                                           |
 | Work with assignments, grading, and submissions   | [Assignments](./assignments.md)                                                                                              |
+| Manage schools, status, delete or purge           | [Schools](./schools.md)                                                                                                      |
+| Manage class sections                             | [Class sections](./class-sections.md)                                                                                        |
 | Understand a recorded design choice               | [Decisions](./architecture/decisions.md)                                                                                     |
 | Interpret an API error                            | [API error codes](./api/error-codes.md)                                                                                      |
 | Plan retry behavior for mutating routes           | [Retry safety](./api/retry-safety.md)                                                                                        |

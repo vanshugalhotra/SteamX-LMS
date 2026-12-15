@@ -13,6 +13,8 @@ import {
   UserStatus,
   UserType,
 } from '../../src/generated/prisma/client.js';
+import { DB_STATEMENT_TIMEOUT_MILLISECONDS } from '../../src/config/app-constants.js';
+import { SchoolsRepository } from '../../src/schools/schools.repository.js';
 import { createTestApp } from '../support/create-test-app.js';
 
 describe('purge_school (database)', () => {
@@ -147,6 +149,44 @@ describe('purge_school (database)', () => {
     } finally {
       await prisma.$executeRaw`DROP TRIGGER IF EXISTS trg_force_purge_failure ON public.assignments`;
       await prisma.$executeRaw`DROP FUNCTION IF EXISTS public.force_purge_failure()`;
+    }
+  });
+
+  // A real school's purge runs far longer than the 15 s request-wide statement timeout.
+  it('runs the repository purge under its own longer statement timeout', async () => {
+    const fixture = await seedPurgeFixture(prisma);
+    await prisma.subscription.update({
+      where: { id: fixture.subscriptionA.id },
+      data: { endDate: new Date('2020-12-31') },
+    });
+    await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS public.purge_timeout_probe (school_id uuid, timeout_ms integer)`;
+    await prisma.$executeRaw`
+      CREATE OR REPLACE FUNCTION public.record_purge_timeout()
+      RETURNS trigger LANGUAGE plpgsql AS $function$
+      BEGIN
+        INSERT INTO public.purge_timeout_probe
+        SELECT OLD.id, setting::integer FROM pg_settings WHERE name = 'statement_timeout';
+        RETURN OLD;
+      END;
+      $function$
+    `;
+    await prisma.$executeRaw`
+      CREATE TRIGGER trg_record_purge_timeout
+      BEFORE DELETE ON public.schools
+      FOR EACH ROW EXECUTE FUNCTION public.record_purge_timeout()
+    `;
+    try {
+      await app.get(SchoolsRepository).purge(fixture.schoolA.id);
+
+      const rows = await prisma.$queryRaw<Array<{ timeout_ms: number }>>(Prisma.sql`
+        SELECT timeout_ms FROM public.purge_timeout_probe WHERE school_id = ${fixture.schoolA.id}::uuid
+      `);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.timeout_ms).toBeGreaterThan(DB_STATEMENT_TIMEOUT_MILLISECONDS);
+    } finally {
+      await prisma.$executeRaw`DROP TRIGGER IF EXISTS trg_record_purge_timeout ON public.schools`;
+      await prisma.$executeRaw`DROP FUNCTION IF EXISTS public.record_purge_timeout()`;
+      await prisma.$executeRaw`DROP TABLE IF EXISTS public.purge_timeout_probe`;
     }
   });
 
