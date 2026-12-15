@@ -1,9 +1,10 @@
 import { AssignmentStatus, Prisma } from '../generated/prisma/client.js';
+import { servableContentSql } from '../entitlement/status-rules.js';
 
 /** Returns the shared SQL filter for released student-visible lessons and progress. */
 export function releasedStudentLessonFilter() {
   return Prisma.sql`
-    l.status IN ('ACTIVE'::content_status, 'ARCHIVED'::content_status)
+    ${servableContentSql('l')}
     AND l.audience = 'STUDENT'::lesson_audience
     AND EXISTS (
       SELECT 1
@@ -11,8 +12,8 @@ export function releasedStudentLessonFilter() {
       JOIN courses visible_course ON visible_course.id = visible_module.course_id
       WHERE visible_module.id = l.module_id
         AND visible_module.course_id = l.course_id
-        AND visible_module.status IN ('ACTIVE'::content_status, 'ARCHIVED'::content_status)
-        AND visible_course.status IN ('ACTIVE'::content_status, 'ARCHIVED'::content_status)
+        AND ${servableContentSql('visible_module')}
+        AND ${servableContentSql('visible_course')}
     )
   `;
 }

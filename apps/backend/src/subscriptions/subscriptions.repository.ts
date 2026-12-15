@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import { courseBlocker, schoolBlocker } from '../entitlement/account-rules.js';
 import { subscriptionStatusWhere } from '../entitlement/subscription-term.js';
+import { activeDeliverySql } from '../entitlement/status-rules.js';
 import type { CreateSubscriptionDto } from './dto/create-subscription.dto.js';
 import type { SubscriptionListQueryDto } from './dto/subscription-list-query.dto.js';
 import type { UpdateSubscriptionDto } from './dto/update-subscription.dto.js';
@@ -316,7 +317,7 @@ export class SubscriptionsRepository {
       ),
       delivery_stats AS (
         SELECT d.school_id, d.course_id,
-          COUNT(*) FILTER (WHERE d.status = 'ACTIVE')::int AS active_deliveries
+          COUNT(*) FILTER (WHERE ${activeDeliverySql('d')})::int AS active_deliveries
         FROM deliveries d
         JOIN page_pairs p ON p.school_id = d.school_id AND p.course_id = d.course_id
         GROUP BY d.school_id, d.course_id

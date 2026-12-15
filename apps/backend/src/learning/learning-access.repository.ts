@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
   AssetFileStatus,
-  ContentStatus,
   DeliveryStatus,
   EnrollmentStatus,
   LessonAudience,
@@ -10,6 +9,7 @@ import {
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import type { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SERVABLE_CONTENT_STATUSES } from '../entitlement/status-rules.js';
 import { releasedStudentLessonFilter } from './learning-visibility.js';
 
 const LEARNING_DELIVERY_SELECT = {
@@ -114,7 +114,7 @@ export class LearningAccessRepository {
     const where: Prisma.LessonWhereInput = {
       id: lessonId,
       courseId,
-      status: { in: [ContentStatus.ACTIVE, ContentStatus.ARCHIVED] },
+      status: { in: [...SERVABLE_CONTENT_STATUSES] },
     };
     if (role === 'STUDENT') {
       where.audience = LessonAudience.STUDENT;
@@ -132,7 +132,7 @@ export class LearningAccessRepository {
     const asset = await this.prisma.asset.findFirst({
       where: {
         id: assetId,
-        status: { in: [ContentStatus.ACTIVE, ContentStatus.ARCHIVED] },
+        status: { in: [...SERVABLE_CONTENT_STATUSES] },
         blocks: { some: { lessonId } },
         files: { some: { status: AssetFileStatus.READY } },
       },

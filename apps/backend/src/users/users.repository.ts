@@ -8,6 +8,7 @@ import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import { USER_DETAIL_SELECT, USER_LIST_SELECT } from './users.types.js';
 import type { UserDetailRecord, UserListRecord } from './users.types.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
+import { activeUserSql } from '../entitlement/status-rules.js';
 
 export type { UserDetailRecord, UserListRecord } from './users.types.js';
 
@@ -335,7 +336,7 @@ export class UsersRepository {
           JOIN "roles" r ON r."id" = u."role_id"
           WHERE r."key" = 'admin'
             AND u."user_type" = 'PLATFORM_STAFF'
-            AND u."status" = 'ACTIVE'
+            AND ${activeUserSql('u')}
           FOR UPDATE OF u
         `);
         if (activeAdmins.length <= 1) {
