@@ -9,6 +9,10 @@ import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import type { CreateSchoolDto } from './dto/create-school.dto.js';
 import type { UpdateSchoolDto } from './dto/update-school.dto.js';
 
+const PURGE_STATEMENT_TIMEOUT_MS = 10 * 60_000;
+// Lets PostgreSQL's statement timeout fire first, so a slow purge surfaces as 57014 (503).
+const PURGE_TRANSACTION_MARGIN_MS = 5_000;
+
 /**
  * Builds a scope predicate for the school row itself, whose tenant key is its ID.
  * The repository combines this with a target ID using AND to preserve both conditions.
@@ -104,12 +108,22 @@ export class SchoolsRepository {
     return result.count === 0 ? null : this.findById(id, scope);
   }
 
-  /** Calls the database purge function for a locked, validated school. */
+  /**
+   * Calls the database purge function for a locked, validated school.
+   * The purge is one statement, so it gets its own transaction-local timeout instead of the
+   * request-wide 15 s one; a school with years of data needs minutes, not seconds.
+   */
   async purge(id: string): Promise<Record<string, number>> {
-    const rows = await this.prisma.$queryRaw<Array<{ counts: Record<string, number> }>>(Prisma.sql`
-      SELECT purge_school(${id}::uuid) AS counts
-    `);
-    return rows[0]?.counts ?? {};
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = ${PURGE_STATEMENT_TIMEOUT_MS}`);
+        const rows = await tx.$queryRaw<Array<{ counts: Record<string, number> }>>(Prisma.sql`
+          SELECT purge_school(${id}::uuid) AS counts
+        `);
+        return rows[0]?.counts ?? {};
+      },
+      { timeout: PURGE_STATEMENT_TIMEOUT_MS + PURGE_TRANSACTION_MARGIN_MS },
+    );
   }
 
   /** Locks and deletes an unused school, including its setup-only class sections. */

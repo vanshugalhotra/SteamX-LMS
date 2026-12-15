@@ -23,9 +23,10 @@ import { getPostgresCode, getPrismaReason } from '../common/errors/prisma-error.
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { CreateSchoolDto } from './dto/create-school.dto.js';
 import type { SchoolListQueryDto } from './dto/school-list-query.dto.js';
+import type { SchoolPurgeResponseDto } from './dto/school-purge-response.dto.js';
 import type { SchoolResponseDto } from './dto/school-response.dto.js';
 import type { UpdateSchoolDto } from './dto/update-school.dto.js';
-import { toSchoolResponse } from './schools.mapper.js';
+import { toSchoolPurgeResponse, toSchoolResponse } from './schools.mapper.js';
 import { SchoolsRepository } from './schools.repository.js';
 
 /** Enforces school access rules, applies school lifecycle behavior, and maps results to API responses. */
@@ -39,13 +40,17 @@ export class SchoolsService implements OnModuleInit {
     this.logger.setContext(SchoolsService.name);
   }
 
-  /** Fails startup clearly when the connected database role cannot execute the purge function. */
+  /**
+   * Logs a startup error when the database role cannot execute the purge function.
+   * It does not fail startup: one admin-only route must not take the whole API down, and
+   * purge itself answers 403 SCHOOL_PURGE_PERMISSION_REQUIRED until the grant exists.
+   */
   async onModuleInit(): Promise<void> {
     if (!(await this.schools.canExecutePurge())) {
-      throw new Error(
-        'Database role cannot execute public.purge_school(uuid). ' +
+      this.logger.error(
+        'Database role cannot execute public.purge_school(uuid); school purge will return 403. ' +
           'Run GRANT EXECUTE ON FUNCTION public.purge_school(uuid) TO <prod_app_role>; ' +
-          'See docs/operations/runbooks/school-purge.md.',
+          'see docs/operations/runbooks/school-purge.md.',
       );
     }
   }
@@ -194,7 +199,7 @@ export class SchoolsService implements OnModuleInit {
     actor: AuthContext,
     id: string,
     confirmSchoolCode: string,
-  ): Promise<Record<string, number>> {
+  ): Promise<SchoolPurgeResponseDto> {
     assertPlatformStaff(actor);
     const school = await this.schools.findById(id, undefined);
     if (!school) {
@@ -215,7 +220,7 @@ export class SchoolsService implements OnModuleInit {
         },
         'School purged',
       );
-      return counts;
+      return toSchoolPurgeResponse(counts);
     } catch (error) {
       const postgresCode = getPostgresCode(error);
       const reason = getPrismaReason(error);

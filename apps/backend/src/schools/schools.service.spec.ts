@@ -119,6 +119,15 @@ describe('SchoolsService', () => {
     ).rejects.toMatchObject({ response: API_ERROR.SCHOOL_HAS_ACTIVE_SUBSCRIPTION });
   });
 
+  // A missing purge grant must not stop the whole API from booting; purge itself answers 403.
+  it('starts and logs an error when the database role cannot execute purge', async () => {
+    const { service, repository, logger } = createService();
+    repository.canExecutePurge.mockResolvedValue(false);
+
+    await expect(service.onModuleInit()).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledOnce();
+  });
+
   it('maps missing purge execute permission to a distinct forbidden error', async () => {
     const { service, repository } = createService();
     repository.purge.mockRejectedValue(
@@ -165,12 +174,14 @@ function createService() {
     update: vi.fn(),
     delete: vi.fn(),
     purge: vi.fn(),
+    canExecutePurge: vi.fn().mockResolvedValue(true),
   };
-  const logger = { setContext: vi.fn(), info: vi.fn() };
+  const logger = { setContext: vi.fn(), info: vi.fn(), error: vi.fn() };
 
   return {
     service: new SchoolsService(repository as unknown as SchoolsRepository, logger as never),
     repository,
+    logger,
   };
 }
 
