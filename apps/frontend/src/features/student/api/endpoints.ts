@@ -13,4 +13,12 @@ export const LEARNING_ENDPOINTS = {
     `/learning/deliveries/${deliveryId}/assignments/${assignmentId}`,
   deliveryAssignmentSubmission: (deliveryId: string, assignmentId: string) =>
     `/learning/deliveries/${deliveryId}/assignments/${assignmentId}/submission`,
+  deliveryAssignmentSubmissionUpload: (deliveryId: string, assignmentId: string, itemId: string) =>
+    `/learning/deliveries/${deliveryId}/assignments/${assignmentId}/items/${itemId}/submission-files`,
+  deliveryAssignmentSubmissionFileDownload: (
+    deliveryId: string,
+    assignmentId: string,
+    fileId: string,
+  ) =>
+    `/learning/deliveries/${deliveryId}/assignments/${assignmentId}/submission/files/${fileId}/download`,
 } as const;

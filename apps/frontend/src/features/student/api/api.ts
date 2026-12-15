@@ -15,6 +15,8 @@ import type {
   StudentAssignmentSummary,
   StudentAssignmentSubmission,
   StudentSubmissionPayload,
+  StudentSubmissionUploadInstructions,
+  StudentSubmissionFileDownload,
 } from '../model/types';
 
 export const STUDENT_COURSES_PAGE_SIZE = 20;
@@ -136,5 +138,30 @@ export function submitStudentAssignment(
       method: 'PUT',
       body: JSON.stringify(payload),
     },
+  );
+}
+
+export function initializeStudentSubmissionUpload(
+  deliveryId: string,
+  assignmentId: string,
+  itemId: string,
+  payload: { filename: string; mimeType: string; sizeBytes: number },
+) {
+  return apiFetch<StudentSubmissionUploadInstructions>(
+    LEARNING_ENDPOINTS.deliveryAssignmentSubmissionUpload(deliveryId, assignmentId, itemId),
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchStudentSubmissionFileDownload(
+  deliveryId: string,
+  assignmentId: string,
+  fileId: string,
+) {
+  return apiFetch<StudentSubmissionFileDownload>(
+    LEARNING_ENDPOINTS.deliveryAssignmentSubmissionFileDownload(deliveryId, assignmentId, fileId),
   );
 }
