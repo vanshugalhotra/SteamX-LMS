@@ -1,5 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, SchoolStatus, UserStatus, UserType } from '../generated/prisma/client.js';
+import {
+  AssetFileStatus,
+  AssignmentStatus,
+  Prisma,
+  SchoolStatus,
+  SubmissionStatus,
+  UserStatus,
+  UserType,
+} from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   courseAccessSql,
@@ -7,6 +15,13 @@ import {
   subscriptionStatusWhere,
   SubscriptionStatus,
 } from '../entitlement/subscription-term.js';
+import {
+  activeDeliverySql,
+  activeEnrollmentSql,
+  activeSchoolSql,
+  activeUserSql,
+  servableContentSql,
+} from '../entitlement/status-rules.js';
 import {
   ASSIGNMENT_LIST_LIMIT,
   ATTENTION_LIST_LIMIT,
@@ -134,7 +149,7 @@ export class DashboardRepository {
         JOIN active_enrollments e
           ON e.delivery_id = submission.delivery_id
          AND e.student_id = submission.student_id
-        WHERE submission.status = 'SUBMITTED'::submission_status
+        WHERE submission.status = ${SubmissionStatus.SUBMITTED}::submission_status
         GROUP BY submission.delivery_id
       ),
       subscription_notice_dates AS (
@@ -331,7 +346,7 @@ export class DashboardRepository {
           ON submission.assignment_id = assignment.id
          AND submission.delivery_id = assignment.delivery_id
          AND submission.student_id = ${studentId}::uuid
-        WHERE assignment.status = 'PUBLISHED'::assignment_status
+        WHERE assignment.status = ${AssignmentStatus.PUBLISHED}::assignment_status
           AND submission.id IS NULL
       )
       SELECT
@@ -376,7 +391,7 @@ export class DashboardRepository {
         ON assignment.id = submission.assignment_id
        AND assignment.delivery_id = submission.delivery_id
       WHERE submission.student_id = ${studentId}::uuid
-        AND submission.status = 'GRADED'::submission_status
+        AND submission.status = ${SubmissionStatus.GRADED}::submission_status
       ORDER BY submission.graded_at DESC, submission.id ASC
       LIMIT ${RECENT_GRADES_LIMIT}
     `);
@@ -407,7 +422,7 @@ export class DashboardRepository {
         ON assignment.id = submission.assignment_id
        AND assignment.delivery_id = submission.delivery_id
       JOIN users student ON student.id = submission.student_id
-      WHERE submission.status = 'SUBMITTED'::submission_status
+      WHERE submission.status = ${SubmissionStatus.SUBMITTED}::submission_status
       ORDER BY submission.submitted_at ASC, submission.id ASC
       LIMIT ${TO_GRADE_LIMIT}
     `);
@@ -490,7 +505,7 @@ export class DashboardRepository {
         assignment.created_at AS "createdAt"
       FROM assignments assignment
       JOIN teacher_deliveries td ON td.delivery_id = assignment.delivery_id
-      WHERE assignment.status = 'DRAFT'::assignment_status
+      WHERE assignment.status = ${AssignmentStatus.DRAFT}::assignment_status
       ORDER BY assignment.created_at DESC, assignment.id ASC
       LIMIT ${DRAFTS_LIMIT}
     `);
@@ -511,9 +526,9 @@ export class DashboardRepository {
         JOIN teacher_deliveries td ON td.delivery_id = e.delivery_id
         JOIN users student
           ON student.id = e.student_id
-         AND student.status = 'ACTIVE'
+         AND ${activeUserSql('student')}
          AND student.user_type = 'STUDENT'::user_type
-        WHERE e.status = 'ACTIVE'
+        WHERE ${activeEnrollmentSql('e')}
       ),
       released_lessons AS (
         SELECT td.delivery_id, l.id AS lesson_id
@@ -560,7 +575,7 @@ export class DashboardRepository {
         FROM active_enrollments e
         JOIN assignments assignment
           ON assignment.delivery_id = e.delivery_id
-         AND assignment.status = 'PUBLISHED'::assignment_status
+         AND assignment.status = ${AssignmentStatus.PUBLISHED}::assignment_status
          AND assignment.due_at < ${now}::timestamptz
          AND assignment.due_at > e.enrolled_at
         WHERE NOT EXISTS (
@@ -708,7 +723,7 @@ export class DashboardRepository {
           to_char(s.end_date, 'YYYY-MM-DD') AS "endDate",
           (s.end_date - ${today}::date)::int AS "daysLeft"
         FROM subscriptions s
-        JOIN schools school ON school.id = s.school_id AND school.status = 'ACTIVE'
+        JOIN schools school ON school.id = s.school_id AND ${activeSchoolSql('school')}
         JOIN courses course ON course.id = s.course_id
         WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, asDate(today))}
           -- Reporting, not validity: only current terms ending inside the expiring window.
@@ -742,7 +757,7 @@ export class DashboardRepository {
           to_char(latest.end_date, 'YYYY-MM-DD') AS "endDate",
           (${today}::date - latest.end_date)::int AS "daysSinceExpiry"
         FROM latest_subscriptions latest
-        JOIN schools school ON school.id = latest.school_id AND school.status = 'ACTIVE'
+        JOIN schools school ON school.id = latest.school_id AND ${activeSchoolSql('school')}
         JOIN courses course ON course.id = latest.course_id
         WHERE ${subscriptionStatusSql('latest', SubscriptionStatus.EXPIRED, asDate(today))}
           -- Reporting, not validity: only terms that ended inside the recently-expired window.
@@ -766,7 +781,7 @@ export class DashboardRepository {
           course.title AS course_title,
           s.start_date
         FROM subscriptions s
-        JOIN schools school ON school.id = s.school_id AND school.status = 'ACTIVE'
+        JOIN schools school ON school.id = s.school_id AND ${activeSchoolSql('school')}
         JOIN courses course ON course.id = s.course_id
         WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, asDate(today))}
           -- Reporting, not validity: give new terms a setup grace period before flagging them.
@@ -783,19 +798,19 @@ export class DashboardRepository {
             WHERE dt.delivery_id = delivery.id
               -- Active delivery assignment; canonical rule: access/delivery-visibility.ts
               AND dt.removed_at IS NULL
-              AND teacher.status = 'ACTIVE'
+              AND ${activeUserSql('teacher')}
           ) AS has_active_teacher,
           EXISTS (
             SELECT 1
             FROM delivery_enrollments enrollment
             WHERE enrollment.delivery_id = delivery.id
-              AND enrollment.status = 'ACTIVE'
+              AND ${activeEnrollmentSql('enrollment')}
           ) AS has_active_students
         FROM eligible_subscriptions eligible
         JOIN deliveries delivery
           ON delivery.school_id = eligible.school_id
           AND delivery.course_id = eligible.course_id
-          AND delivery.status = 'ACTIVE'
+          AND ${activeDeliverySql('delivery')}
       ),
       candidates AS (
         SELECT
@@ -813,7 +828,7 @@ export class DashboardRepository {
           FROM deliveries delivery
           WHERE delivery.school_id = eligible.school_id
             AND delivery.course_id = eligible.course_id
-            AND delivery.status = 'ACTIVE'
+            AND ${activeDeliverySql('delivery')}
         )
 
         UNION ALL
@@ -852,12 +867,12 @@ export class DashboardRepository {
           count(delivery.id)::int AS "activeDeliveries",
           s.max_deliveries AS "maxDeliveries"
         FROM subscriptions s
-        JOIN schools school ON school.id = s.school_id AND school.status = 'ACTIVE'
+        JOIN schools school ON school.id = s.school_id AND ${activeSchoolSql('school')}
         JOIN courses course ON course.id = s.course_id
         LEFT JOIN deliveries delivery
           ON delivery.school_id = s.school_id
           AND delivery.course_id = s.course_id
-          AND delivery.status = 'ACTIVE'
+          AND ${activeDeliverySql('delivery')}
         WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, asDate(today))}
         GROUP BY s.id, school.name, course.title
         HAVING count(delivery.id) >= s.max_deliveries
@@ -885,15 +900,15 @@ export class DashboardRepository {
           asset.title,
           asset.type::text AS type,
           CASE
-            WHEN latest.status = 'FAILED' THEN 'FAILED'
+            WHEN latest.status = ${AssetFileStatus.FAILED}::asset_file_status THEN 'FAILED'
             ELSE 'STUCK_PROCESSING'
           END AS reason,
           latest.updated_at AS since
         FROM latest_files latest
         JOIN assets asset ON asset.id = latest.asset_id
-        WHERE latest.status = 'FAILED'
+        WHERE latest.status = ${AssetFileStatus.FAILED}::asset_file_status
           OR (
-            latest.status = 'PROCESSING'
+            latest.status = ${AssetFileStatus.PROCESSING}::asset_file_status
             AND latest.updated_at < now() - (${timeoutMinutes} * interval '1 minute')
           )
         )
@@ -965,16 +980,16 @@ function studentDeliveriesCte(studentId: string, schoolId: string): Prisma.Sql {
       JOIN deliveries d
         ON d.id = enrollment.delivery_id
        AND d.school_id = enrollment.school_id
-       AND d.status = 'ACTIVE'
+       AND ${activeDeliverySql('d')}
       JOIN schools school
         ON school.id = d.school_id
-       AND school.status = 'ACTIVE'
+       AND ${activeSchoolSql('school')}
       JOIN courses course
         ON course.id = d.course_id
-       AND course.status IN ('ACTIVE', 'ARCHIVED')
+       AND ${servableContentSql('course')}
       WHERE enrollment.student_id = ${studentId}::uuid
         AND enrollment.school_id = ${schoolId}::uuid
-        AND enrollment.status = 'ACTIVE'
+        AND ${activeEnrollmentSql('enrollment')}
     )
   `;
 }
@@ -999,10 +1014,10 @@ function teacherDeliveriesCte(teacherId: string, schoolId: string): Prisma.Sql {
        AND dt.removed_at IS NULL
       JOIN schools school
         ON school.id = d.school_id
-       AND school.status = 'ACTIVE'
+       AND ${activeSchoolSql('school')}
       JOIN courses course ON course.id = d.course_id
       WHERE d.school_id = ${schoolId}::uuid
-        AND d.status = 'ACTIVE'
+        AND ${activeDeliverySql('d')}
     )
   `;
 }
@@ -1021,9 +1036,9 @@ function activeEnrollmentsCte(
       JOIN ${deliveryScopeTable} scope ON scope.delivery_id = e.delivery_id
       JOIN users student
         ON student.id = e.student_id
-       AND student.status = 'ACTIVE'
+       AND ${activeUserSql('student')}
        AND student.user_type = 'STUDENT'::user_type
-      WHERE e.status = 'ACTIVE'
+      WHERE ${activeEnrollmentSql('e')}
     )
   `;
 }
@@ -1040,7 +1055,7 @@ function teacherAssignmentCandidatesCte(predicate: Prisma.Sql): Prisma.Sql {
         td.course_title
       FROM assignments assignment
       JOIN teacher_deliveries td ON td.delivery_id = assignment.delivery_id
-      WHERE assignment.status = 'PUBLISHED'::assignment_status
+      WHERE assignment.status = ${AssignmentStatus.PUBLISHED}::assignment_status
         AND ${predicate}
     )
   `;

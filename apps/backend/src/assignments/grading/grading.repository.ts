@@ -3,6 +3,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma, SubmissionStatus } from '../../generated/prisma/client.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { activeEnrollmentSql } from '../../entitlement/status-rules.js';
 import type { StudentSubmissionState } from '../../learning/assignments/student-assignments/assignment-student-rules.js';
 import type { LevelCode } from '../../grading/grade-scale.js';
 
@@ -103,7 +104,7 @@ export class GradingRepository {
         s.due_at_at_submission AS "dueAtAtSubmission",
         s.grade_percent::float8 AS "gradePercent"
       FROM assignments a
-      JOIN delivery_enrollments e ON e.delivery_id = a.delivery_id AND e.status = 'ACTIVE'
+      JOIN delivery_enrollments e ON e.delivery_id = a.delivery_id AND ${activeEnrollmentSql('e')}
       JOIN student_profiles sp ON sp.user_id = e.student_id AND sp.school_id = e.school_id
       JOIN users u ON u.id = sp.user_id AND u.user_type = 'STUDENT'
       LEFT JOIN submissions s ON s.assignment_id = a.id
@@ -121,7 +122,7 @@ export class GradingRepository {
         a.due_at AS "dueAt"
       FROM assignments a
       LEFT JOIN delivery_enrollments e
-        ON e.delivery_id = a.delivery_id AND e.status = 'ACTIVE'
+        ON e.delivery_id = a.delivery_id AND ${activeEnrollmentSql('e')}
       LEFT JOIN student_profiles sp ON sp.user_id = e.student_id AND sp.school_id = e.school_id
       LEFT JOIN users u ON u.id = sp.user_id AND u.user_type = 'STUDENT'
       LEFT JOIN submissions s ON s.assignment_id = a.id

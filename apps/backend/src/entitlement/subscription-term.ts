@@ -79,7 +79,11 @@ export function courseAccessSql(alias: string, at: Prisma.Sql = BUSINESS_TODAY):
   return Prisma.sql`has_course_access(${ref}.school_id, ${ref}.course_id, ${at})`;
 }
 
-function sqlAlias(alias: string): Prisma.Sql {
+/**
+ * A table alias as raw SQL, for fragments built inside src/entitlement.
+ * @throws Error when the alias is not a plain lower-case identifier.
+ */
+export function sqlAlias(alias: string): Prisma.Sql {
   if (!SQL_ALIAS.test(alias)) {
     throw new Error(`Invalid SQL alias: ${alias}`);
   }

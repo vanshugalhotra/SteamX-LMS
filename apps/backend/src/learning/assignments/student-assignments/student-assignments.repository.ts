@@ -215,7 +215,7 @@ export class StudentAssignmentsRepository {
        AND s.delivery_id = a.delivery_id
        AND s.student_id = ${studentId}::uuid
       WHERE ${studentAssignmentVisibilityWhere(deliveryId)}
-        AND s.status = 'GRADED'::submission_status
+        AND s.status = ${SubmissionStatus.GRADED}::submission_status
         AND s.grade_percent IS NOT NULL
       ORDER BY s.graded_at DESC, a.id ASC
     `);
@@ -227,10 +227,10 @@ export class StudentAssignmentsRepository {
         COUNT(*)::int AS total,
         COUNT(*) FILTER (WHERE s.id IS NULL)::int AS pending,
         COUNT(*) FILTER (
-          WHERE s.status = 'SUBMITTED'::submission_status
+          WHERE s.status = ${SubmissionStatus.SUBMITTED}::submission_status
         )::int AS submitted,
         COUNT(*) FILTER (
-          WHERE s.status = 'GRADED'::submission_status
+          WHERE s.status = ${SubmissionStatus.GRADED}::submission_status
         )::int AS graded
       FROM assignments a
       LEFT JOIN submissions s

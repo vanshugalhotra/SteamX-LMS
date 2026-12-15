@@ -1,5 +1,5 @@
 // Checks whether assets in a lesson tree can be referenced by this save.
-import { ContentStatus } from '../../generated/prisma/enums.js';
+import { AssetFileStatus, ContentStatus } from '../../generated/prisma/enums.js';
 import { blockDefinitions } from './block-definitions/registry.js';
 import type { AssetSummary } from '../../assets/assets.types.js';
 import type { Issue, NormalizedBlock } from './validation/types.js';
@@ -43,7 +43,7 @@ export function findAssetReferenceIssues(
         message: 'New references to archived assets are not allowed.',
       });
     }
-    if (summary.file?.status !== 'READY') {
+    if (summary.file?.status !== AssetFileStatus.READY) {
       issues.push({
         path: `${path}.assetId`,
         code: 'ASSET_NOT_READY',
