@@ -557,23 +557,26 @@ describe('Assignment template endpoints (e2e)', () => {
     await request(app.getHttpServer()).get('/api/v1/assignments/defaults').expect(401);
   });
 
-  it('returns 401 without authentication and 403 to teachers and students on every template route', async () => {
+  it('returns 401 without authentication, 403 to students on every template route, and 403 to teachers on writes', async () => {
     const courseId = await createCourse('Template permission course');
     const template = await createTemplate(courseId);
-    const calls = [
+    // Teacher reads are covered in teacher-template-access.e2e-spec.ts.
+    const reads = [
       (cookie?: string) => {
         let call = request(app.getHttpServer()).get('/api/v1/assignment-templates');
         return cookie ? call.set('Cookie', cookie) : call;
       },
       (cookie?: string) => {
+        let call = request(app.getHttpServer()).get(`/api/v1/assignment-templates/${template.id}`);
+        return cookie ? call.set('Cookie', cookie) : call;
+      },
+    ];
+    const writes = [
+      (cookie?: string) => {
         let call = request(app.getHttpServer())
           .post('/api/v1/assignment-templates')
           .set('Origin', origin)
           .send({ courseId, title: 'Forbidden create' });
-        return cookie ? call.set('Cookie', cookie) : call;
-      },
-      (cookie?: string) => {
-        let call = request(app.getHttpServer()).get(`/api/v1/assignment-templates/${template.id}`);
         return cookie ? call.set('Cookie', cookie) : call;
       },
       (cookie?: string) => {
@@ -598,7 +601,11 @@ describe('Assignment template endpoints (e2e)', () => {
       },
     ];
 
-    for (const call of calls) {
+    for (const call of reads) {
+      await call().expect(401);
+      await call(studentCookie).expect(403);
+    }
+    for (const call of writes) {
       await call().expect(401);
       await call(teacherCookie).expect(403);
       await call(studentCookie).expect(403);

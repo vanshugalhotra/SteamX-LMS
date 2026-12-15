@@ -1,4 +1,4 @@
-/** HTTP and permission boundary for platform-managed assignment templates. */
+/** HTTP and permission boundary for assignment templates: reads for admins and teachers, writes admin-only. */
 import {
   Body,
   Controller,
@@ -44,7 +44,8 @@ import { AssignmentTemplatesService } from './assignment-templates.service.js';
 @ApiTags('Assignment templates')
 @ApiProtectedController()
 @ApiForbiddenResponse({
-  description: 'Only platform admins with assignment.template.manage may use this API.',
+  description:
+    'Reads need assignment.template.read (admins, teachers); writes need assignment.template.manage (admins).',
 })
 @Controller({ path: 'assignment-templates' })
 export class AssignmentTemplatesController {
@@ -76,8 +77,8 @@ export class AssignmentTemplatesController {
   // GET /assignment-templates — List templates
   // ─────────────────────────────────────────
 
-  /** Lists paginated summaries without exposing blueprint answer keys. */
-  @RequirePermission(PERMISSION.ASSIGNMENT_TEMPLATE_MANAGE)
+  /** Lists paginated summaries visible to the caller; filters narrow the visibility rule, never widen it. */
+  @RequirePermission(PERMISSION.ASSIGNMENT_TEMPLATE_READ)
   @Get()
   @ApiOperation({ summary: 'List assignment templates' })
   @ApiOkResponse({
@@ -96,8 +97,8 @@ export class AssignmentTemplatesController {
   // GET /assignment-templates/:id — Get a template
   // ─────────────────────────────────────────
 
-  /** Returns a template and its full blueprint, including answer keys. */
-  @RequirePermission(PERMISSION.ASSIGNMENT_TEMPLATE_MANAGE)
+  /** Returns a visible template and its full blueprint, including answer keys (teachers too, by design). */
+  @RequirePermission(PERMISSION.ASSIGNMENT_TEMPLATE_READ)
   @Get(':id')
   @ApiOperation({ summary: 'Get an assignment template' })
   @ApiOkResponse({
@@ -105,7 +106,7 @@ export class AssignmentTemplatesController {
     type: AssignmentTemplateResponseDto,
   })
   @ApiBadRequestResponse({ description: 'The template ID is not a UUID.' })
-  @ApiNotFoundResponse({ description: 'Template not found.' })
+  @ApiNotFoundResponse({ description: 'Template not found or not visible to the caller.' })
   findById(
     @CurrentAuth() actor: AuthContext,
     @Param('id', ParseUUIDPipe) id: string,

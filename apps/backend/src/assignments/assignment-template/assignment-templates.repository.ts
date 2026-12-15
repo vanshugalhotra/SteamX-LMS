@@ -40,12 +40,15 @@ export class AssignmentTemplatesRepository {
     query: AssignmentTemplateListQueryDto,
     visibility: Prisma.AssignmentTemplateWhereInput,
   ): Promise<{ items: AssignmentTemplate[]; total: number }> {
+    // AND, not spread: a spread `status` filter would overwrite the teacher rule's ACTIVE status.
     const where: Prisma.AssignmentTemplateWhereInput = {
-      ...visibility,
-      ...(query.courseId === undefined ? {} : { courseId: query.courseId }),
-      ...(query.moduleId === undefined ? {} : { moduleId: query.moduleId }),
-      ...(query.lessonId === undefined ? {} : { lessonId: query.lessonId }),
-      ...(query.status === undefined ? {} : { status: query.status }),
+      AND: [
+        visibility,
+        query.courseId === undefined ? {} : { courseId: query.courseId },
+        query.moduleId === undefined ? {} : { moduleId: query.moduleId },
+        query.lessonId === undefined ? {} : { lessonId: query.lessonId },
+        query.status === undefined ? {} : { status: query.status },
+      ],
     };
     const orderBy = [
       { updatedAt: 'desc' },

@@ -5,7 +5,8 @@ them and students submit work. See Swagger at `/api/docs` for endpoint fields an
 
 ## Template lifecycle
 
-Templates belong to a course and are shared across schools. Platform admins manage them. A template
+Templates belong to a course and are shared across schools. Platform admins manage them. Teachers
+may list and read ACTIVE templates of courses they teach (see [Access layer](./access.md)). A template
 starts as `DRAFT`; it can be activated after its blueprint is complete, then archived and reactivated.
 An archived template cannot be edited. A template with delivery copies cannot be deleted.
 
@@ -89,7 +90,8 @@ require a current subscription.
 
 ## Answer privacy
 
-Template blueprints and option answer keys are not returned to teachers or students. Student-facing
+Template blueprints and option answer keys are never returned to students. Teachers see them only on
+`GET /assignment-templates/:id` for templates they can see (deliberate, client decision). Student-facing
 option objects never include `isCorrect`. Assignment detail may reveal correctness on the student's
 own multiple-choice answers after grading when resubmission is disabled or the due date has passed.
 It never reveals another student's answers, files, or grades.

@@ -77,11 +77,11 @@ export class AssignmentTemplatesService {
   }
 
   /**
-   * Returns the full blueprint, answer keys included, to platform staff only (authoring view).
-   * Teachers never see template answer keys; their template-derived copies hide them as well.
+   * Returns a visible template with its full blueprint, answer keys included. Teachers get this
+   * too: the client confirmed teachers may see answer keys of templates for their courses.
+   * @throws NotFoundException when the template is missing or outside templateVisibility.
    */
   async findById(actor: AuthContext, id: string): Promise<AssignmentTemplateResponseDto> {
-    assertPlatformStaff(actor);
     return toAssignmentTemplateResponse(await this.requireTemplate(actor, id));
   }
 
