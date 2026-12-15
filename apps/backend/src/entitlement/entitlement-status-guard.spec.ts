@@ -2,7 +2,8 @@
  * Fails when a caller migrated to the account/delivery entitlement rules starts comparing school, user or delivery
  * status itself (`x.status !== SchoolStatus.ACTIVE`, `=== DeliveryStatus.INACTIVE`, `!== 'ACTIVE'`).
  * Limitations: it scans only the files listed below, and it won't catch Prisma `where` filters
- * (`status: DeliveryStatus.ACTIVE`), raw SQL strings, or a check written another way (e.g. `includes`).
+ * (`status: DeliveryStatus.ACTIVE`), raw SQL strings (see sql-status-literal-guard.spec.ts), or a check written
+ * another way (e.g. `includes`).
  * Positive checks (`body.status === DeliveryStatus.ACTIVE`, "is this request an activation?") are allowed.
  */
 import { readFileSync } from 'node:fs';

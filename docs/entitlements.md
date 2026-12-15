@@ -57,6 +57,33 @@ the database. `businessToday()` is the one TS reader of the business date.
   `start_date`/`end_date` comparison against a plain date, or a Prisma `startDate`/`endDate` range filter.
   `entitlement-status-guard.spec.ts` scans the migrated callers for inline negative school, user or
   delivery status checks; it does not see Prisma `where` filters or raw SQL.
+  `sql-status-literal-guard.spec.ts` scans `src/` and `scripts/` for a quoted status value used as a raw
+  SQL predicate (see "Shared status rules").
+
+## Shared status rules
+
+`status-rules.ts` holds the status groups more than one feature relies on. In raw SQL, every status value
+is a bind taken from the generated enum and cast explicitly (`${EnrollmentStatus.ACTIVE}::enrollment_status`),
+so renaming an enum value breaks compilation instead of leaving a stale string in SQL.
+
+| Export                       | Meaning                                                                                                      | Used by                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `SERVABLE_CONTENT_STATUSES`  | Content the learning views may serve: ACTIVE or ARCHIVED (students also need audience STUDENT and a release) | `learning-access.repository` (lesson and asset `in` filters)                                       |
+| `servableContentSql(alias)`  | The same rule for a lessons, modules or courses row in raw SQL                                               | `learning-visibility.ts` (so learning, progress and student dashboards), dashboard student courses |
+| `activeEnrollmentSql(alias)` | The enrollment is ACTIVE                                                                                     | dashboard (teacher and student CTEs, setup incomplete), grading submission list                    |
+| `activeDeliverySql(alias)`   | The delivery is ACTIVE; SQL side of `deliveryStatusBlocker`                                                  | dashboard, subscription list `activeDeliveries`                                                    |
+| `activeSchoolSql(alias)`     | The school is ACTIVE; SQL side of `schoolBlocker`                                                            | dashboard (teacher, student and admin attention lists)                                             |
+| `activeUserSql(alias)`       | The user is ACTIVE; SQL side of the user part of `accountBlocker` / `assigneeBlocker`                        | dashboard (students, teachers), last-admin lock in `users.repository`                              |
+
+- **Shared rule or one-off?** Add an export only for a group with business meaning or more than one
+  user. A single-feature status (submission SUBMITTED/GRADED, assignment DRAFT/PUBLISHED, asset file
+  FAILED/PROCESSING) stays at its call site as `${Enum.X}::type`.
+- **Prisma filters** such as `status: DeliveryStatus.ACTIVE` stay as they are: Prisma types them as the
+  enum, so a rename already fails to compile.
+- **Not covered:** `user_type` and `lesson_audience` literals in raw SQL (not statuses), response labels
+  built in SQL (`'OVERDUE'`, `'NO_TEACHER'`), and Swagger enum lists in DTOs.
+- **Proof:** `status-rules.spec.ts` asserts each fragment's SQL and binds; `test/db/status-rules.db-spec.ts`
+  seeds every enum value and checks each fragment selects the same rows as the literal it replaced.
 
 ## Deliberate differences
 
@@ -90,7 +117,6 @@ the database. `businessToday()` is the one TS reader of the business date.
 - Enrollments: the service has no mapping for the trigger's `delivery_enrollments require current
 course access` error. It reaches the global filter's generic Prisma mapping (status not checked).
   The 403 pre-check in `assertDeliveryWritable` normally fires first.
-- Status constants and hard-coded status strings in SQL and Prisma filters (ENT-3).
 
 ## How to add an entitlement rule
 
