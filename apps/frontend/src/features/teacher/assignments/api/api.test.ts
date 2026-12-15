@@ -7,6 +7,11 @@ import {
   fetchAllDeliveryAssignments,
   fetchDeliveryAssignment,
   fetchDeliveryAssignments,
+  buildTeacherSubmissionListSearchParams,
+  fetchTeacherSubmission,
+  fetchTeacherSubmissionFileDownload,
+  fetchTeacherSubmissions,
+  gradeTeacherSubmission,
   publishDeliveryAssignment,
   unpublishDeliveryAssignment,
   updateDeliveryAssignment,
@@ -113,5 +118,65 @@ describe('delivery assignment API', () => {
     expect(mockedApiFetch).toHaveBeenCalledWith('/deliveries/delivery-1/assignments/assignment-1', {
       method: 'DELETE',
     });
+  });
+
+  it('builds server-side submission filters and pagination', () => {
+    expect(
+      buildTeacherSubmissionListSearchParams({
+        page: 2,
+        limit: 20,
+        state: 'GRADED',
+      }).toString(),
+    ).toBe('page=2&limit=20&state=GRADED');
+  });
+
+  it('fetches submission roster detail and authorized download URL', async () => {
+    await fetchTeacherSubmissions('delivery-1', 'assignment-1', {
+      page: 1,
+      limit: 20,
+      state: 'SUBMITTED',
+    });
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/deliveries/delivery-1/assignments/assignment-1/submissions?page=1&limit=20&state=SUBMITTED',
+    );
+
+    await fetchTeacherSubmission('delivery-1', 'assignment-1', 'submission-1');
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/deliveries/delivery-1/assignments/assignment-1/submissions/submission-1',
+    );
+
+    await fetchTeacherSubmissionFileDownload(
+      'delivery-1',
+      'assignment-1',
+      'submission-1',
+      'file-1',
+    );
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/deliveries/delivery-1/assignments/assignment-1/submissions/submission-1/files/file-1/download',
+    );
+  });
+
+  it('returns a teacher grade through the existing submission grade endpoint', async () => {
+    await gradeTeacherSubmission(
+      'delivery-1',
+      'assignment-1',
+      'submission-1',
+      {
+        submittedAt: '2026-12-19T10:15:00.000Z',
+        level: '4',
+        feedback: 'Clear work.',
+      },
+    );
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/deliveries/delivery-1/assignments/assignment-1/submissions/submission-1/grade',
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          submittedAt: '2026-12-19T10:15:00.000Z',
+          level: '4',
+          feedback: 'Clear work.',
+        }),
+      },
+    );
   });
 });

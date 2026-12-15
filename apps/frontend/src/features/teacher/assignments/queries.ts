@@ -5,6 +5,9 @@ import {
   deleteDeliveryAssignment,
   fetchDeliveryAssignment,
   fetchDeliveryAssignments,
+  fetchTeacherSubmission,
+  fetchTeacherSubmissions,
+  gradeTeacherSubmission,
   publishDeliveryAssignment,
   unpublishDeliveryAssignment,
   updateDeliveryAssignment,
@@ -12,6 +15,8 @@ import {
 import type {
   CreateDeliveryAssignmentPayload,
   DeliveryAssignmentListParams,
+  GradeTeacherSubmissionPayload,
+  TeacherSubmissionListParams,
   UpdateDeliveryAssignmentPayload,
 } from './model/types';
 
@@ -21,6 +26,16 @@ export const teacherAssignmentKeys = {
     [...teacherAssignmentKeys.all, 'list', deliveryId, params] as const,
   detail: (deliveryId: string, assignmentId: string) =>
     [...teacherAssignmentKeys.all, 'detail', deliveryId, assignmentId] as const,
+  submissions: (deliveryId: string, assignmentId: string, params: TeacherSubmissionListParams) =>
+    [...teacherAssignmentKeys.all, 'submissions', deliveryId, assignmentId, params] as const,
+  submissionDetail: (deliveryId: string, assignmentId: string, submissionId: string) =>
+    [
+      ...teacherAssignmentKeys.all,
+      'submission-detail',
+      deliveryId,
+      assignmentId,
+      submissionId,
+    ] as const,
 };
 
 export function useDeliveryAssignments(deliveryId: string, params: DeliveryAssignmentListParams) {
@@ -37,6 +52,65 @@ export function useDeliveryAssignment(deliveryId: string, assignmentId: string) 
     queryKey: teacherAssignmentKeys.detail(deliveryId, assignmentId),
     queryFn: () => fetchDeliveryAssignment(deliveryId, assignmentId),
     enabled: deliveryId !== '' && assignmentId !== '',
+  });
+}
+
+export function useTeacherSubmissions(
+  deliveryId: string,
+  assignmentId: string,
+  params: TeacherSubmissionListParams,
+) {
+  return useQuery({
+    queryKey: teacherAssignmentKeys.submissions(deliveryId, assignmentId, params),
+    queryFn: () => fetchTeacherSubmissions(deliveryId, assignmentId, params),
+    enabled: deliveryId !== '' && assignmentId !== '',
+  });
+}
+
+export function useTeacherSubmission(
+  deliveryId: string,
+  assignmentId: string,
+  submissionId: string,
+) {
+  return useQuery({
+    queryKey: teacherAssignmentKeys.submissionDetail(deliveryId, assignmentId, submissionId),
+    queryFn: () => fetchTeacherSubmission(deliveryId, assignmentId, submissionId),
+    enabled: deliveryId !== '' && assignmentId !== '' && submissionId !== '',
+  });
+}
+
+export function useGradeTeacherSubmission() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      deliveryId,
+      assignmentId,
+      submissionId,
+      payload,
+    }: {
+      deliveryId: string;
+      assignmentId: string;
+      submissionId: string;
+      payload: GradeTeacherSubmissionPayload;
+    }) => gradeTeacherSubmission(deliveryId, assignmentId, submissionId, payload),
+    onSuccess: (_data, variables) =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: teacherAssignmentKeys.submissionDetail(
+            variables.deliveryId,
+            variables.assignmentId,
+            variables.submissionId,
+          ),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: [
+            ...teacherAssignmentKeys.all,
+            'submissions',
+            variables.deliveryId,
+            variables.assignmentId,
+          ],
+        }),
+      ]),
   });
 }
 

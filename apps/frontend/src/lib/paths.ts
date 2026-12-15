@@ -60,6 +60,10 @@ export const PATHS = {
       `${TEACHER_BASE}/deliveries/${deliveryId}/assignments/use-template`,
     deliveryAssignmentEdit: (deliveryId: string, assignmentId: string) =>
       `${TEACHER_BASE}/deliveries/${deliveryId}/assignments/${assignmentId}/edit`,
+    deliveryAssignmentSubmissions: (deliveryId: string, assignmentId: string) =>
+      `${TEACHER_BASE}/deliveries/${deliveryId}/assignments/${assignmentId}/submissions`,
+    teacherSubmissionDetail: (deliveryId: string, assignmentId: string, submissionId: string) =>
+      `${TEACHER_BASE}/deliveries/${deliveryId}/assignments/${assignmentId}/submissions/${submissionId}`,
   },
   student: {
     base: STUDENT_BASE,

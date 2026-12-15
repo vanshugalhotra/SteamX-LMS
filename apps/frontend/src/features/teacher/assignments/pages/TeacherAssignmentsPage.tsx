@@ -173,6 +173,16 @@ export function TeacherAssignmentsPage() {
                         )}
                       </div>
                       <div className="mt-3 flex flex-wrap items-center gap-2">
+                        {assignment.submissionCount > 0 && (
+                          <ButtonLink
+                            to={PATHS.teacher.deliveryAssignmentSubmissions(id, assignment.id)}
+                            variant="brand"
+                            size="sm"
+                            className="rounded-lg"
+                          >
+                            Grade submissions
+                          </ButtonLink>
+                        )}
                         <ButtonLink
                           to={PATHS.teacher.deliveryAssignmentEdit(id, assignment.id)}
                           variant="outline"
