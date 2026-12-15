@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  INestApplication,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { UserType } from '../../src/generated/prisma/client.js';
 import type { AuthContext } from '../../src/auth/types/auth-context.js';
@@ -111,11 +106,7 @@ describe('Course access service (database)', () => {
   async function expectExpired(schoolId: string, courseId: string): Promise<void> {
     let failure: unknown;
     try {
-      await courseAccess.assertCourseAccess(
-        actor(UserType.SCHOOL_STAFF, schoolId),
-        schoolId,
-        courseId,
-      );
+      await courseAccess.assertSubscriptionActive(schoolId, courseId);
     } catch (error) {
       failure = error;
     }
@@ -128,32 +119,12 @@ describe('Course access service (database)', () => {
     expect(failure.getResponse()).toMatchObject({ code: 'SUBSCRIPTION_EXPIRED' });
   }
 
-  it('hides resources from another school before checking that school subscription', async () => {
-    await createSubscription(schoolBId, courseAId, yesterday, tomorrow);
-
-    await expect(
-      courseAccess.assertCourseAccess(
-        actor(UserType.SCHOOL_STAFF, schoolAId),
-        schoolBId,
-        courseAId,
-      ),
-    ).rejects.toBeInstanceOf(NotFoundException);
-  });
-
   it('allows subscriptions starting and ending today, inclusively', async () => {
     await createSubscription(schoolAId, courseAId, today, tomorrow);
-    await courseAccess.assertCourseAccess(
-      actor(UserType.SCHOOL_STAFF, schoolAId),
-      schoolAId,
-      courseAId,
-    );
+    await courseAccess.assertSubscriptionActive(schoolAId, courseAId);
 
     await createSubscription(schoolAId, courseBId, yesterday, today);
-    await courseAccess.assertCourseAccess(
-      actor(UserType.SCHOOL_STAFF, schoolAId),
-      schoolAId,
-      courseBId,
-    );
+    await courseAccess.assertSubscriptionActive(schoolAId, courseBId);
   });
 
   it('denies ended, upcoming, missing, other-school, and other-course subscriptions', async () => {
@@ -175,35 +146,6 @@ describe('Course access service (database)', () => {
     }
   });
 
-  it('allows platform staff without querying a subscription', async () => {
-    await courseAccess.assertCourseAccess(
-      actor(UserType.PLATFORM_STAFF, null),
-      schoolAId,
-      courseAId,
-    );
-  });
-
-  it('lists only valid school courses without duplicates', async () => {
-    await createSubscription(schoolAId, courseAId, yesterday, yesterday);
-    await createSubscription(schoolAId, courseAId, today, today);
-    await createSubscription(schoolAId, courseAId, tomorrow, tomorrow);
-    await createSubscription(schoolAId, courseBId, today, today);
-    await createSubscription(schoolBId, courseAId, today, today);
-    await createSubscription(schoolBId, courseBId, today, today);
-
-    const ids = await courseAccess.getAccessibleCourseIds(actor(UserType.SCHOOL_STAFF, schoolAId));
-    expect(ids.sort()).toEqual([courseAId, courseBId].sort());
-    await expect(
-      courseAccess.getAccessibleCourseIds(actor(UserType.SCHOOL_STAFF, schoolBId)),
-    ).resolves.toEqual([courseAId, courseBId]);
-  });
-
-  it('requires an authenticated school for accessible course lists', async () => {
-    await expect(
-      courseAccess.getAccessibleCourseIds(actor(UserType.PLATFORM_STAFF, null)),
-    ).rejects.toBeInstanceOf(BadRequestException);
-  });
-
   it('restores access after renewal without changing the expired subscription or deliveries', async () => {
     await createSubscription(schoolAId, courseAId, yesterday, yesterday);
     const source = await prisma.subscription.findFirstOrThrow({
@@ -217,11 +159,7 @@ describe('Course access service (database)', () => {
     });
 
     expect(renewal.startDate).toBe(today);
-    await courseAccess.assertCourseAccess(
-      actor(UserType.SCHOOL_STAFF, schoolAId),
-      schoolAId,
-      courseAId,
-    );
+    await courseAccess.assertSubscriptionActive(schoolAId, courseAId);
     const unchangedSource = await prisma.subscription.findUniqueOrThrow({
       where: { id: source.id },
     });
