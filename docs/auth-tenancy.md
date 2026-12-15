@@ -42,12 +42,12 @@ The reference-data migration is the source of truth for these role grants:
 | `submission.submit`          | Submit and resubmit assignment answers          | Student          |
 | `user.create.student`        | Create student users                            | Admin, Teacher   |
 | `user.create.teacher`        | Create teacher users                            | Admin            |
-| `user.deactivate`            | Change school user status                       | Admin            |
-| `user.manage.admin`          | Create and manage platform admin users          | Admin            |
+| `user.deactivate`            | Change any user's status, or delete a user      | Admin            |
+| `user.manage.admin`          | Create platform admin users                     | Admin            |
 | `user.password.reset`        | Reset a user password                           | Admin, Teacher   |
 | `user.read`                  | View users within the actor's scope             | Admin            |
 | `user.steamx-id.update`      | Rename a user SteamX ID                         | Admin            |
-| `user.update`                | Update school user details                      | Admin            |
+| `user.update`                | Update any user's details                       | Admin            |
 
 Permission keys describe which **actions** a role may call; which **records** are allowed
 (teacher student management, template and class-section reads, 404 vs 403) is defined only in

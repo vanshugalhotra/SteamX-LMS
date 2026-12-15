@@ -6,7 +6,7 @@ export class UserListItemResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ minLength: 6, maxLength: 6 })
+  @ApiProperty({ minLength: 3, maxLength: 32 })
   steamxId!: string;
 
   @ApiProperty()

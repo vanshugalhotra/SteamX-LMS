@@ -89,6 +89,7 @@ export const API_ERROR = {
     CANNOT_DEACTIVATE_SELF: 'You cannot change your own status.',
     CANNOT_DELETE_SELF: 'You cannot delete your own account.',
     LAST_ADMIN_CANNOT_BE_DELETED: 'The last active admin cannot be deleted.',
+    LAST_ADMIN_CANNOT_BE_DEACTIVATED: 'The last active admin cannot be deactivated.',
   }),
 
   ...defineErrors({
