@@ -6,7 +6,7 @@ them and students submit work. See Swagger at `/api/docs` for endpoint fields an
 ## Template lifecycle
 
 Templates belong to a course and are shared across schools. Platform admins manage them. Teachers
-may list and read ACTIVE templates of courses they teach (see [Access layer](./access.md)). A template
+may list and read ACTIVE templates of courses they teach (see [Access & scope](./access.md)). A template
 starts as `DRAFT`; it can be activated after its blueprint is complete, then archived and reactivated.
 An archived template cannot be edited. A template with delivery copies cannot be deleted.
 

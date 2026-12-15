@@ -1,14 +1,14 @@
 # Auth & Tenancy
 
 Cookie-based session authentication, default-deny RBAC, and school tenant isolation (`apps/backend/src/auth/**`).
-To protect a route, declare `@RequirePermission(...)`, `@AuthenticatedOnly()`, or `@Public()`, resolve tenant scope with `resolveSchoolScope()` or `SchoolsService.resolveActiveSchool()`, and check endpoints in Swagger at `/api/docs` (when `SWAGGER_ENABLED=true`).
+To protect a route, declare `@RequirePermission(...)`, `@AuthenticatedOnly()`, or `@Public()`, apply record scope and add an access-matrix row as described in [Access & scope](./access.md#adding-a-scoped-route), and check endpoints in Swagger at `/api/docs` (when `SWAGGER_ENABLED=true`).
 
 ## Key rules
 
 - **Guard chain (`app.module.ts`):** `OriginGuard` (checks `Origin` against `CORS_ORIGINS` on `POST`/`PUT`/`PATCH`/`DELETE`) → `ThrottlerGuard` → `AuthGuard` → `PermissionGuard` (fails closed with `403` if route policy metadata is missing).
 - **Session & live checks (`auth.guard.ts`):** `steamx_session` holds an HS256 JWT (`exp`/`iat`/`sub` only). Every protected request reloads user status, role, school status, and `passwordChangedAt` from PostgreSQL, returning `401 AUTHENTICATION_FAILED` for missing, expired, inactive, or revoked sessions.
 - **Permissions (`permissions.ts`, `permissions.service.ts`):** roles (`admin`, `teacher`, `student`) map to migration-seeded `role_permissions`, cached in memory at startup (`onModuleInit`).
-- **Tenancy (`access/school-scope.ts`, `auth/assert-platform-staff.ts`):** `PLATFORM_STAFF` (`schoolId = null`) can query across schools or target a requested `schoolId`; school users (`SCHOOL_STAFF`, `STUDENT`) are pinned to `auth.schoolId` and receive `404 NOT_FOUND` on any foreign or missing school ID. Pass `schoolFilter(scope)` into repository `where` clauses. All actor-vs-record rules live in `src/access/`; see [Access layer](./access.md).
+- **Tenancy (`access/school-scope.ts`, `auth/assert-platform-staff.ts`):** `PLATFORM_STAFF` (`schoolId = null`) can query across schools or target a requested `schoolId`; school users (`SCHOOL_STAFF`, `STUDENT`) are pinned to `auth.schoolId` and receive `404 NOT_FOUND` on any foreign or missing school ID. Pass `schoolFilter(scope)` into repository `where` clauses. All actor-vs-record rules live in `src/access/`; see [Access & scope](./access.md).
 
 ### Seeded permission grants
 
@@ -49,29 +49,10 @@ The reference-data migration is the source of truth for these role grants:
 | `user.steamx-id.update`      | Rename a user SteamX ID                         | Admin            |
 | `user.update`                | Update school user details                      | Admin            |
 
-Permission keys describe which **actions** a role may call; which **records** are allowed is
-decided by `src/access/`. The enrollment picker (`GET /deliveries/:id/enrollable-students`)
+Permission keys describe which **actions** a role may call; which **records** are allowed
+(teacher student management, template and class-section reads, 404 vs 403) is defined only in
+[Access & scope](./access.md). The enrollment picker (`GET /deliveries/:id/enrollable-students`)
 deliberately has no permission key of its own and uses `enrollment.manage`.
-
-Teacher student management (records per [Access layer](./access.md)):
-
-- `POST /users/students`: school comes from the teacher; a foreign `schoolId` or `classSectionId`
-  is 404. Creating a student does **not** enroll them; enrolling is `POST /deliveries/:id/enrollments`.
-- `POST /users/:id/reset-password`: managed students only. Removing an enrollment takes the student
-  out of the teacher's reset scope but not out of the picker.
-- Teachers have no `user.read`: their student list is `GET /deliveries/:id/enrollments`. Students
-  with no enrollment are visible to admins only, through `GET /users`.
-- Rename SteamX ID, status, update, delete, `GET /users` and teacher/admin creation stay admin-only
-  by permission key (403 for teachers).
-
-Teacher reads of shared data:
-
-- `GET /assignment-templates` and `GET /assignment-templates/:id` use `assignment.template.read`.
-  Teachers see ACTIVE templates of courses of ACTIVE deliveries they are assigned to (else 404),
-  including the full blueprint with answer keys, on purpose. Template writes keep
-  `assignment.template.manage` (admin-only).
-- `GET /class-sections` and `GET /class-sections/:id` use `classsection.read`; teachers see their own
-  school only (another school's section is 404). Writes keep `classsection.manage`.
 
 ## Main flows
 

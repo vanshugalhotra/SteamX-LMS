@@ -33,7 +33,7 @@ Feature code lives in `apps/backend/src/<feature>/`. Shared, domain-free helpers
 
 Features communicate through services exported by their Nest modules. Scope checks (school,
 delivery, subscription access) come from the shared `access` module, which imports no feature;
-see [Access layer](../access.md). Repositories stay private to their feature.
+see [Access & scope](../access.md). Repositories stay private to their feature.
 
 ## Request flow
 

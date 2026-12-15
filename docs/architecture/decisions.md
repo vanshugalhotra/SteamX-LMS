@@ -22,6 +22,10 @@ related schema or workflow.
 - **Same 404 for foreign and missing resources:** Context: foreign resources are out of scope.
   Decision: scoped lookups use the same not-found response. Consequence: callers cannot distinguish
   a foreign ID from a missing one.
+- **Record scope lives in one folder:** Context: teachers see only deliveries they are assigned
+  to, not their whole school. Decision: every actor-vs-record rule lives in `src/access/`, and an
+  e2e matrix checks every scoped route. Consequence: see [Access & scope](../access.md) before
+  adding a route.
 - **School is the tenant key:** Context: users and school-owned records belong to a school.
   Decision: class/section names are school-owned rows. Consequence: uniqueness is enforced within
   a school.
@@ -50,11 +54,12 @@ related schema or workflow.
 - **Asset replacement:** Context: an asset may have a READY file while a new upload is processing.
   Decision: keep the previous READY file until replacement succeeds. Consequence: failed
   replacement leaves the prior file in service, and removed prefixes are queued for cleanup.
-- **File processing:** Context: the current registered processors do not transform files.
-  Decision: pass supported uploads through. Consequence: video playback uses the stored file key;
-  HLS conversion is not implemented.
+- **File processing:** Context: only video needs transcoding. Decision: images and PDFs pass
+  through; each uploaded video starts an AWS MediaConvert HLS job, and a scheduler polls job status.
+  Consequence: a video file becomes READY only when its HLS output exists, and playback uses the
+  stored `playbackKey` (`.../hls/index.m3u8`), not the original upload.
 - **Protected media:** Use signed cookies and a viewer-request HLS allowlist; INFRA-13 signs the
   staging-verified `/media/<assetId>/<fileId>/hls/*` resource.
 
-For enforced details, see [database constraints](./database.md), [auth & tenancy](../auth-tenancy.md),
-and [lesson content](./lesson-content.md).
+For enforced details, see [database constraints](./database.md), [access & scope](../access.md),
+[auth & tenancy](../auth-tenancy.md), and [lesson content](./lesson-content.md).

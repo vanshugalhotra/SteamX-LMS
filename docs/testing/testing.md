@@ -41,6 +41,8 @@ pnpm --filter frontend typecheck
 - Keep tests independent and focused on observable behavior.
 - Mock external boundaries in unit tests; do not mock PostgreSQL in database or e2e tests.
 - Add a database test for new database constraints or triggers and an e2e test for new routes.
+- Every route that is not `@Public` or `@AuthenticatedOnly` needs a row in the access matrix (or a
+  `NO_RECORD_SCOPE` reason); see [Access & scope](../access.md#access-matrix).
 - The invariant suite checks authorization metadata on every registered controller route and probes
   API routes anonymously. Keep route-specific role and resource behavior in focused feature tests,
   rather than adding special cases to a global route sweep.
