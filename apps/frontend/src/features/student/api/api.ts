@@ -13,6 +13,8 @@ import type {
   StudentAssignmentDetail,
   StudentAssignmentListParams,
   StudentAssignmentSummary,
+  StudentAssignmentSubmission,
+  StudentSubmissionPayload,
 } from '../model/types';
 
 export const STUDENT_COURSES_PAGE_SIZE = 20;
@@ -120,5 +122,19 @@ export async function fetchAllStudentAssignments(
 export function fetchStudentAssignment(deliveryId: string, assignmentId: string) {
   return apiFetch<StudentAssignmentDetail>(
     LEARNING_ENDPOINTS.deliveryAssignmentDetail(deliveryId, assignmentId),
+  );
+}
+
+export function submitStudentAssignment(
+  deliveryId: string,
+  assignmentId: string,
+  payload: StudentSubmissionPayload,
+) {
+  return apiFetch<StudentAssignmentSubmission>(
+    LEARNING_ENDPOINTS.deliveryAssignmentSubmission(deliveryId, assignmentId),
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
   );
 }

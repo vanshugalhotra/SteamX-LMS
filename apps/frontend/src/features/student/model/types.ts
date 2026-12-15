@@ -95,9 +95,9 @@ export interface StudentLearningLessonCompletion {
   completedAt: string;
 }
 
-export type StudentAssignmentSubmissionState = 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED' | 'CLOSED';
+export type StudentAssignmentSubmissionState = 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
 
-export type StudentAssignmentStatusFilter = 'ALL' | 'TO_DO' | 'SUBMITTED' | 'GRADED' | 'CLOSED';
+export type StudentAssignmentStatusFilter = 'ALL' | 'TO_DO' | 'SUBMITTED' | 'GRADED';
 
 export interface StudentAssignmentListParams {
   page: number;
@@ -121,7 +121,7 @@ export interface StudentAssignmentSummary {
   lessonId: string | null;
   allowResubmission: boolean;
   canSubmit: boolean;
-  submissionState: Exclude<StudentAssignmentSubmissionState, 'CLOSED'>;
+  submissionState: StudentAssignmentSubmissionState;
   submittedAt: string | null;
   isLate: boolean;
   grade: StudentAssignmentGrade | null;
@@ -159,6 +159,17 @@ export interface StudentAssignmentSubmission {
         gradedAt: string | null;
       })
     | null;
+}
+
+export interface StudentSubmissionAnswerPayload {
+  itemId: string;
+  selectedOptionId?: string;
+  answerText?: string;
+}
+
+export interface StudentSubmissionPayload {
+  answers: StudentSubmissionAnswerPayload[];
+  files?: never[];
 }
 
 export interface StudentAssignmentDetail {

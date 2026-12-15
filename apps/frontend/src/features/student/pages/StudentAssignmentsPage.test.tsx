@@ -11,9 +11,11 @@ import {
   fetchStudentAssignment,
   fetchStudentCourses,
   fetchStudentDeliveryOutline,
+  submitStudentAssignment,
 } from '../api/api';
 import type {
   StudentAssignmentDetail,
+  StudentAssignmentSubmission,
   StudentAssignmentSummary,
   StudentLearningCourse,
   StudentLearningOutline,
@@ -31,6 +33,7 @@ vi.mock('../api/api', () => ({
   fetchAllStudentAssignments: vi.fn(),
   fetchAllStudentCourses: vi.fn(),
   fetchStudentAssignment: vi.fn(),
+  submitStudentAssignment: vi.fn(),
 }));
 
 const mockedFetchAllCourses = vi.mocked(fetchAllStudentCourses);
@@ -38,6 +41,7 @@ const mockedFetchAllAssignments = vi.mocked(fetchAllStudentAssignments);
 const mockedFetchDetail = vi.mocked(fetchStudentAssignment);
 const mockedFetchCourses = vi.mocked(fetchStudentCourses);
 const mockedFetchOutline = vi.mocked(fetchStudentDeliveryOutline);
+const mockedSubmit = vi.mocked(submitStudentAssignment);
 
 const course: StudentLearningCourse = {
   deliveryId: '11111111-1111-1111-1111-111111111111',
@@ -134,6 +138,7 @@ beforeEach(() => {
   mockedFetchDetail.mockReset();
   mockedFetchCourses.mockReset();
   mockedFetchOutline.mockReset();
+  mockedSubmit.mockReset();
   mockedFetchAllCourses.mockResolvedValue([course]);
   mockedFetchAllAssignments.mockResolvedValue([assignment]);
   mockedFetchOutline.mockResolvedValue(outline);
@@ -144,6 +149,14 @@ beforeEach(() => {
     limit: 20,
     total: 1,
   });
+  mockedSubmit.mockResolvedValue({
+    state: 'SUBMITTED',
+    submittedAt: '2026-12-15T10:00:00.000Z',
+    isLate: true,
+    answers: [],
+    files: [],
+    grade: null,
+  } satisfies StudentAssignmentSubmission);
 });
 
 describe('Student assignments', () => {
@@ -212,18 +225,15 @@ describe('Student assignments', () => {
     ).toBeInTheDocument();
   });
 
-  it('derives Closed from due date and canSubmit rather than date alone', async () => {
+  it('does not render a Closed status filter', async () => {
     mockedFetchAllAssignments.mockResolvedValue([
       { ...assignment, id: 'closed-1', title: 'Closed assignment', canSubmit: false },
       { ...assignment, id: 'late-1', title: 'Late but open', canSubmit: true },
     ]);
-    const user = userEvent.setup();
     renderList();
 
     expect(await screen.findByText('Closed assignment')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Closed/ }));
-    expect(await screen.findByText('Closed assignment')).toBeInTheDocument();
-    expect(screen.queryByText('Late but open')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Closed/ })).not.toBeInTheDocument();
   });
 
   it('renders detail, overdue state, progress, and back navigation', async () => {
@@ -310,7 +320,7 @@ describe('Student assignments', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders assignment detail summary cards and read-only questions', async () => {
+  it('renders assignment detail summary cards and supported answer controls', async () => {
     mockedFetchDetail.mockResolvedValueOnce({
       ...detail,
       items: [
@@ -333,7 +343,9 @@ describe('Student assignments', () => {
     expect(screen.getAllByText('Written answer').length).toBeGreaterThan(0);
     expect(screen.getByText('Questions')).toBeInTheDocument();
     expect(screen.getByText(/Which sensor detects distance\?/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Submit assignment/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Submit assignment/i })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Explain the sensor choice/i })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Ultrasonic' })).toBeInTheDocument();
   });
 
   it('shows missing route parameters and no teacher lifecycle controls', async () => {
@@ -356,5 +368,143 @@ describe('Student assignments', () => {
     const card = await screen.findByText('Sensors quiz');
     expect(card.closest('li')).toHaveClass('sm:grid-cols-[3.25rem_minmax(0,1fr)_auto]');
     expect(screen.getByText(/Sat, Dec 12/)).toBeInTheDocument();
+  });
+
+  it('renders text and choice controls, validates required answers, and sends the complete payload', async () => {
+    mockedFetchDetail.mockResolvedValueOnce({
+      ...detail,
+      items: [
+        detail.items[0],
+        {
+          id: 'item-2',
+          position: 2,
+          type: 'TEXT',
+          prompt: 'Explain the sensor choice.',
+          config: { maxLength: 12 },
+          options: [],
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+
+    const text = await screen.findByRole('textbox', { name: /Explain the sensor choice/i });
+    expect(text).toHaveAttribute('maxlength', '12');
+    expect(screen.getByText(/0 \/ 12 characters/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Submit assignment' }));
+    expect(await screen.findByText('A written answer is required.')).toBeInTheDocument();
+    expect(screen.getByText('Select one option.')).toBeInTheDocument();
+    expect(mockedSubmit).not.toHaveBeenCalled();
+
+    await user.type(text, 'It is close');
+    await user.click(screen.getByRole('radio', { name: 'Ultrasonic' }));
+    await user.click(screen.getByRole('button', { name: 'Submit assignment' }));
+
+    await waitFor(() => {
+      expect(mockedSubmit).toHaveBeenCalledWith(course.deliveryId, assignment.id, {
+        answers: [
+          { itemId: 'item-1', selectedOptionId: 'option-1' },
+          { itemId: 'item-2', answerText: 'It is close' },
+        ],
+      });
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('Assignment submitted.');
+  });
+
+  it('blocks duplicate submit calls while a submission is pending', async () => {
+    mockedSubmit.mockImplementation(
+      () =>
+        new Promise(() => {
+          // Leave the mutation pending for the duplicate-submit assertion.
+        }),
+    );
+    const user = userEvent.setup();
+    renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+
+    await user.click(await screen.findByRole('radio', { name: 'Ultrasonic' }));
+    const submit = screen.getByRole('button', { name: 'Submit assignment' });
+    await user.dblClick(submit);
+
+    await waitFor(() => {
+      expect(mockedSubmit).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: 'Submitting…' })).toBeDisabled();
+    });
+  });
+
+  it('shows 409 conflicts clearly and disables resubmission when canSubmit is false', async () => {
+    mockedSubmit.mockRejectedValueOnce(
+      new ApiError(409, 'Conflict', { code: 'SUBMISSION_ALREADY_EXISTS' }),
+    );
+    mockedFetchDetail.mockResolvedValueOnce(detail);
+    const user = userEvent.setup();
+    const firstRender = renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+    await user.click(await screen.findByRole('radio', { name: 'Ultrasonic' }));
+    await user.click(screen.getByRole('button', { name: 'Submit assignment' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'submission already exists and resubmission is not allowed',
+    );
+    firstRender.unmount();
+
+    mockedFetchDetail.mockResolvedValueOnce({ ...detail, canSubmit: false });
+    renderDetail(PATHS.student.assignment(course.deliveryId, 'closed-id'));
+    expect(await screen.findByRole('radio', { name: 'Ultrasonic' })).toBeDisabled();
+  });
+
+  it('prefills latest answers and requires graded resubmission confirmation', async () => {
+    mockedFetchDetail.mockResolvedValueOnce({
+      ...detail,
+      submission: {
+        state: 'GRADED',
+        submittedAt: '2026-12-14T10:00:00.000Z',
+        isLate: false,
+        answers: [
+          {
+            itemId: 'item-1',
+            answerText: null,
+            selectedOptionId: 'option-1',
+            isCorrect: true,
+          },
+        ],
+        files: [],
+        grade: {
+          percent: 100,
+          level: 'Excellent',
+          letter: 'A',
+          rubricLevels: null,
+          feedback: null,
+          gradedAt: '2026-12-14T11:00:00.000Z',
+        },
+      },
+    });
+    const user = userEvent.setup();
+    renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+
+    expect(await screen.findByRole('radio', { name: 'Ultrasonic' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Resubmit assignment' }));
+    expect(await screen.findByRole('dialog')).toHaveAccessibleName('Resubmit graded assignment?');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mockedSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', { name: 'Ultrasonic' })).toBeChecked();
+  });
+
+  it('hides submission controls for unsupported file-upload assignments', async () => {
+    mockedFetchDetail.mockResolvedValueOnce({
+      ...detail,
+      items: [
+        {
+          id: 'file-item',
+          position: 1,
+          type: 'FILE_UPLOAD',
+          prompt: 'Upload your project.',
+          config: null,
+          options: [],
+        },
+      ],
+    });
+    renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+    expect(await screen.findByText('Submission not supported')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Submit assignment|Resubmit assignment/i }),
+    ).not.toBeInTheDocument();
   });
 });

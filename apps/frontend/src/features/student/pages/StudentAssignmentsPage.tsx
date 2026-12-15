@@ -14,7 +14,6 @@ const tabs: { value: StudentAssignmentStatusFilter; label: string }[] = [
   { value: 'TO_DO', label: 'To do' },
   { value: 'SUBMITTED', label: 'Submitted' },
   { value: 'GRADED', label: 'Graded' },
-  { value: 'CLOSED', label: 'Closed' },
 ];
 
 function isApiStatus(error: unknown, status: number) {
@@ -32,8 +31,7 @@ export function StudentAssignmentsPage() {
     if (tab === 'ALL') return counts.all;
     if (tab === 'TO_DO') return counts.todo;
     if (tab === 'SUBMITTED') return counts.submitted;
-    if (tab === 'GRADED') return counts.graded;
-    return counts.closed;
+    return counts.graded;
   };
 
   if (isApiStatus(assignmentsQuery.error, 403)) {
