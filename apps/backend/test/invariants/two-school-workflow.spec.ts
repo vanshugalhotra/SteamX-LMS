@@ -12,12 +12,7 @@ describe('Two-school isolation workflow', () => {
   let api: InvariantApi;
   beforeAll(async () => {
     api = await startInvariantApi({
-      teacherPermissions: [
-        PERMISSION.SCHOOL_READ,
-        PERMISSION.CLASSSECTION_READ,
-        PERMISSION.CLASSSECTION_MANAGE,
-        PERMISSION.USER_READ,
-      ],
+      teacherPermissions: [PERMISSION.SCHOOL_READ, PERMISSION.CLASSSECTION_MANAGE],
     });
   });
   afterEach(() => assertEveryResponseSafe(api));

@@ -10,6 +10,49 @@ To protect a route, declare `@RequirePermission(...)`, `@AuthenticatedOnly()`, o
 - **Permissions (`permissions.ts`, `permissions.service.ts`):** roles (`admin`, `teacher`, `student`) map to migration-seeded `role_permissions`, cached in memory at startup (`onModuleInit`).
 - **Tenancy (`access/school-scope.ts`, `auth/assert-platform-staff.ts`):** `PLATFORM_STAFF` (`schoolId = null`) can query across schools or target a requested `schoolId`; school users (`SCHOOL_STAFF`, `STUDENT`) are pinned to `auth.schoolId` and receive `404 NOT_FOUND` on any foreign or missing school ID. Pass `schoolFilter(scope)` into repository `where` clauses. All actor-vs-record rules live in `src/access/`; see [Access layer](./access.md).
 
+### Seeded permission grants
+
+The reference-data migration is the source of truth for these role grants:
+
+| Permission key               | Description                                     | Granted to       |
+| ---------------------------- | ----------------------------------------------- | ---------------- |
+| `asset.read`                 | Read asset file state                           | Admin            |
+| `asset.write`                | Create assets and upload asset files            | Admin            |
+| `assignment.manage`          | Create and manage assignments for deliveries    | Teacher          |
+| `assignment.template.manage` | Create and manage assignment templates          | Admin            |
+| `assignment.template.read`   | View assignment templates                       | Admin, Teacher   |
+| `classsection.manage`        | Create, update, and delete class sections       | Admin            |
+| `classsection.read`          | View class sections                             | Admin, Teacher   |
+| `curriculum.read`            | View global curriculum content                  | Admin            |
+| `curriculum.write`           | Create and manage global curriculum content     | Admin            |
+| `dashboard.admin`            | View the admin dashboard summary                | Admin            |
+| `dashboard.student`          | View the student dashboard                      | Student          |
+| `dashboard.teacher`          | View the teacher dashboard                      | Teacher          |
+| `delivery.manage`            | Create deliveries and change delivery status    | Admin            |
+| `delivery.read`              | View deliveries                                 | Admin, Teacher   |
+| `enrollment.manage`          | Enroll students and manage delivery enrollments | Admin, Teacher   |
+| `learning.read`              | Read assigned learning deliveries and lessons   | Teacher, Student |
+| `lesson.complete`            | Complete released student lessons               | Student          |
+| `release.manage`             | Release and un-release lessons for deliveries   | Admin, Teacher   |
+| `school.manage`              | Create and manage schools                       | Admin            |
+| `school.purge`               | Permanently purge inactive schools              | Admin            |
+| `school.read`                | View schools                                    | Admin            |
+| `subscription.manage`        | Grant and manage school course subscriptions    | Admin            |
+| `submission.grade`           | Review and grade assignment submissions         | Teacher          |
+| `submission.submit`          | Submit and resubmit assignment answers          | Student          |
+| `user.create.student`        | Create student users                            | Admin, Teacher   |
+| `user.create.teacher`        | Create teacher users                            | Admin            |
+| `user.deactivate`            | Change school user status                       | Admin            |
+| `user.manage.admin`          | Create and manage platform admin users          | Admin            |
+| `user.password.reset`        | Reset a user password                           | Admin, Teacher   |
+| `user.read`                  | View users within the actor's scope             | Admin, Teacher   |
+| `user.steamx-id.update`      | Rename a user SteamX ID                         | Admin            |
+| `user.update`                | Update school user details                      | Admin            |
+
+Permission keys describe which **actions** a role may call; which **records** are allowed is
+decided by `src/access/`. The enrollment picker (`GET /deliveries/:id/enrollable-students`)
+deliberately has no permission key of its own and uses `enrollment.manage`.
+
 ## Main flows
 
 - **Session endpoints (`auth.controller.ts`):**

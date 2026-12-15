@@ -17,6 +17,7 @@ VALUES
   -- Assignment templates
   ('assignment.manage',          'Create and manage assignments for deliveries'),
   ('assignment.template.manage', 'Create and manage assignment templates'),
+  ('assignment.template.read',   'View assignment templates'),
   -- Class sections
   ('classsection.manage',    'Create, update, and delete class sections'),
   ('classsection.read',      'View class sections'),
@@ -47,7 +48,7 @@ VALUES
   ('user.create.teacher',    'Create teacher users'),
   ('user.deactivate',        'Change school user status'),
   ('user.password.reset',    'Reset a user password'),
-  ('user.read',              'View users'),
+  ('user.read',              'View users within the actor''s scope'),
   ('user.steamx-id.update',  'Rename a user SteamX ID'),
   ('user.update',            'Update school user details')
 ON CONFLICT (key) DO UPDATE
@@ -63,6 +64,7 @@ WHERE roles.key = 'admin'
     'asset.read',
     'asset.write',
     'assignment.template.manage',
+    'assignment.template.read',
     'classsection.manage',
     'classsection.read',
     'curriculum.read',
@@ -95,12 +97,17 @@ CROSS JOIN permissions
 WHERE roles.key = 'teacher'
   AND permissions.key IN (
     'assignment.manage',
+    'assignment.template.read',
+    'classsection.read',
     'dashboard.teacher',
     'delivery.read',
     'enrollment.manage',
     'learning.read',
     'release.manage',
-    'submission.grade'
+    'submission.grade',
+    'user.create.student',
+    'user.password.reset',
+    'user.read'
   )
 ON CONFLICT (role_id, permission_id) DO NOTHING;
 

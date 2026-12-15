@@ -296,7 +296,7 @@ describe('Authentication invariants (e2e)', () => {
   });
 
   describe('permission denial', () => {
-    it('denies teacher and student but permits Admin on reset and the permission test route', async () => {
+    it('allows teacher and Admin reset permission while scoping targets and denies students', async () => {
       const admin = await createUser();
       const teacher = await createUser(UserType.SCHOOL_STAFF);
       const student = await createUser(UserType.STUDENT);
@@ -306,14 +306,55 @@ describe('Authentication invariants (e2e)', () => {
       const studentCookie = await login(student);
 
       await get('/api/v1/auth-invariants/permission', adminCookie).expect(200);
-      await get('/api/v1/auth-invariants/permission', teacherCookie).expect(403);
+      await get('/api/v1/auth-invariants/permission', teacherCookie).expect(200);
       await get('/api/v1/auth-invariants/permission', studentCookie).expect(403);
 
       const resetTarget = (cookie: string) =>
         post(`/api/v1/users/${target.id}/reset-password`, { newPassword: RESET_PASSWORD }, cookie);
-      await resetTarget(teacherCookie).expect(403);
+      await resetTarget(teacherCookie).expect(404);
       await resetTarget(studentCookie).expect(403);
       await resetTarget(adminCookie).expect(204);
+    });
+
+    it('keeps admin-only user routes unavailable to teachers', async () => {
+      const teacher = await createUser(UserType.SCHOOL_STAFF);
+      const cookie = await login(teacher);
+      const targetId = teacher.id;
+      const requests = [
+        post(
+          '/api/v1/users/admins',
+          { steamxId: `DENY${randomUUID().slice(0, 8)}`, name: 'Denied', password: RESET_PASSWORD },
+          cookie,
+        ),
+        post(
+          '/api/v1/users/teachers',
+          { schoolId: teacher.schoolId, name: 'Denied', password: RESET_PASSWORD },
+          cookie,
+        ),
+        request(app.getHttpServer())
+          .patch(`/api/v1/users/${targetId}`)
+          .set('Origin', origin)
+          .set('Cookie', cookie)
+          .send({ name: 'Denied' }),
+        request(app.getHttpServer())
+          .patch(`/api/v1/users/${targetId}/status`)
+          .set('Origin', origin)
+          .set('Cookie', cookie)
+          .send({ status: UserStatus.INACTIVE }),
+        request(app.getHttpServer())
+          .patch(`/api/v1/users/${targetId}/steamx-id`)
+          .set('Origin', origin)
+          .set('Cookie', cookie)
+          .send({ steamxId: 'DENIED001' }),
+        request(app.getHttpServer())
+          .delete(`/api/v1/users/${targetId}`)
+          .set('Origin', origin)
+          .set('Cookie', cookie),
+      ];
+
+      for (const response of await Promise.all(requests.map((call) => call.expect(403)))) {
+        expect(response.body.code).toBe('PERMISSION_REQUIRED');
+      }
     });
   });
 

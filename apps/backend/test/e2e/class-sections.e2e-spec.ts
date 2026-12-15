@@ -28,7 +28,6 @@ describe('Class sections endpoints (e2e)', () => {
   let setupPool: Pool;
   let fixture: TwoSchoolFixture;
   let origin: string;
-  let revokeTeacherRead: (() => Promise<void>) | undefined;
   let revokeTeacherManage: (() => Promise<void>) | undefined;
   const createdSectionIds: string[] = [];
 
@@ -40,8 +39,6 @@ describe('Class sections endpoints (e2e)', () => {
     setupPool = new Pool({ connectionString: databaseUrl });
     setupClient = new PrismaClient({ adapter: new PrismaPg(setupPool) });
     await setupClient.$connect();
-    const grant = await grantPermissions(setupClient, 'teacher', [PERMISSION.CLASSSECTION_READ]);
-    revokeTeacherRead = grant.revoke;
 
     await startApp();
     fixture = await createTwoSchoolFixture(prisma);
@@ -64,7 +61,6 @@ describe('Class sections endpoints (e2e)', () => {
     }
     await app?.close();
     await revokeTeacherManage?.();
-    await revokeTeacherRead?.();
     await setupClient?.$disconnect();
     await setupPool?.end();
   });

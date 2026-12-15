@@ -50,12 +50,9 @@ export async function startUsersE2e(): Promise<UsersE2eContext> {
   const setupClient = new PrismaClient({ adapter: new PrismaPg(setupPool) });
   await setupClient.$connect();
   const grant = await grantPermissions(setupClient, 'teacher', [
-    PERMISSION.USER_READ,
-    PERMISSION.USER_CREATE_TEACHER,
     PERMISSION.USER_STEAMX_ID_UPDATE,
     PERMISSION.USER_UPDATE,
     PERMISSION.USER_DEACTIVATE,
-    PERMISSION.USER_PASSWORD_RESET,
   ]);
 
   const app = (await createTestApp(AppModule)) as INestApplication<App>;

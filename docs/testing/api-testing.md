@@ -971,9 +971,9 @@ Caller: authenticated role with `classsection.manage`; deletes a section with no
 
 ## Users
 
-All current `role_permissions` grants belong to admin. The E2E suite adds selected teacher grants
-before starting its app to test scope and visibility; those grants are not the default deployment
-state.
+Default role grants come from the reference-data migration (see [Auth & tenancy](../auth-tenancy.md)).
+The E2E suite adds selected teacher grants before starting its app to test additional scope and
+visibility cases; those test-only grants are not part of the default deployment state.
 
 ### `POST /users/teachers`
 
@@ -1009,7 +1009,9 @@ Caller: authenticated role with `user.create.student`; creates an active-school 
 - [auto] When guardian name is padded -> expect trimming.
 - [auto] When student body contains an email field -> expect `400 VALIDATION_ERROR` because email is not accepted.
 - [auto] When class section belongs to a different school than requested -> expect `404 NOT_FOUND`.
-- [auto] When teacher or student calls without `user.create.student` -> expect `403 FORBIDDEN`.
+- [auto] When a teacher with the seeded `user.create.student` grant creates in their own school -> expect `201`.
+- [auto] When that teacher targets a foreign school -> expect `404 NOT_FOUND`.
+- [auto] When a student without `user.create.student` calls -> expect `403 FORBIDDEN`.
 - [auto] When school is omitted -> expect `400 SCHOOL_REQUIRED`; when unknown -> expect `404`; when inactive -> expect `409 SCHOOL_INACTIVE`.
 - [auto] When class section ID is invalid UUID -> expect `400 VALIDATION_ERROR`; when nonexistent or foreign -> expect `404 NOT_FOUND`.
 - [auto] When name/password is missing, invalid, over limit, or unknown fields are supplied -> expect `400 VALIDATION_ERROR` or `400 PASSWORD_POLICY` for policy failures.
@@ -1025,10 +1027,9 @@ Caller: authenticated role with `user.read`; returns filtered and paginated user
 - [auto] When admin lists with school, role, status, and search filters -> expect matching paginated results.
 - [auto] When search matches a partial email -> expect the matching user.
 - [auto] When pages split equal-created-time users -> expect stable ID tie-breaking.
-- [auto] When school staff is given `user.read` -> expect only their own user in the list.
+- [auto] When a teacher with the seeded `user.read` grant lists users -> expect only visible users.
 - [auto] When that school staff member requests another school's filter -> expect `404 NOT_FOUND`.
 - [auto] When a student without `user.read` calls -> expect `403 FORBIDDEN` with a permission-related message.
-- [manual] When an ungranted teacher calls -> expect `403 FORBIDDEN`.
 - [auto] When no cookie is sent -> expect `401 UNAUTHORIZED`.
 - [auto] When role, status, school, or search is used alone -> expect only rows matching that filter.
 - [auto] When filters are combined -> expect their intersection.
@@ -1047,7 +1048,6 @@ Caller: authenticated role with `user.read`; returns a user only if both school 
 - [auto] When a school caller requests a foreign or otherwise invisible user -> expect `404 NOT_FOUND`, not `403`.
 - [auto] When user ID is a random UUID -> expect same not-found response as an invisible ID.
 - [auto] When a student without `user.read` calls -> expect `403 FORBIDDEN`.
-- [manual] When an ungranted teacher calls -> expect `403 FORBIDDEN`.
 - [auto] When no cookie is sent -> expect `401 UNAUTHORIZED`.
 - [auto] When ID is not a UUID -> expect `400 BAD_REQUEST`.
 - [auto] When response is returned -> expect no `passwordHash`.
@@ -1117,7 +1117,7 @@ Caller: authenticated role with `user.password.reset`; resets another visible us
 - [auto] When admin resets own password -> expect `400 CANNOT_RESET_OWN_PASSWORD`.
 - [auto] When reset password violates policy -> expect `400 PASSWORD_POLICY`.
 - [auto] When a student without `user.password.reset` calls -> expect `403 FORBIDDEN`.
-- [auto] When school staff has a custom reset grant but targets another user -> current self-only visibility returns `404`; targeting self is rejected with `400 CANNOT_RESET_OWN_PASSWORD`.
+- [auto] When a teacher with the seeded reset grant targets another user outside their visibility -> expect `404`; targeting self is rejected with `400 CANNOT_RESET_OWN_PASSWORD`.
 - [auto] When no cookie is sent -> expect `401 UNAUTHORIZED`.
 - [auto] When target is another platform-staff account -> expect `400 USER_NOT_MANAGEABLE`.
 - [auto] When ID is malformed -> expect `400 BAD_REQUEST`; missing or invisible target -> expect `404 NOT_FOUND`.
