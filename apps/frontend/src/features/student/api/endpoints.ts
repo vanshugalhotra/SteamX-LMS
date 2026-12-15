@@ -11,4 +11,6 @@ export const LEARNING_ENDPOINTS = {
   deliveryAssignments: (deliveryId: string) => `/learning/deliveries/${deliveryId}/assignments`,
   deliveryAssignmentDetail: (deliveryId: string, assignmentId: string) =>
     `/learning/deliveries/${deliveryId}/assignments/${assignmentId}`,
+  deliveryAssignmentSubmission: (deliveryId: string, assignmentId: string) =>
+    `/learning/deliveries/${deliveryId}/assignments/${assignmentId}/submission`,
 } as const;

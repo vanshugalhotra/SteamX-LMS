@@ -32,9 +32,6 @@ function dueCopy(item: StudentAssignmentListItem) {
 function submissionLabel(item: StudentAssignmentListItem) {
   if (item.submissionState === 'GRADED') return 'Graded';
   if (item.submissionState === 'SUBMITTED') return 'Submitted';
-  if (item.dueAt && new Date(item.dueAt).getTime() < Date.now() && !item.canSubmit) {
-    return 'Closed';
-  }
   if (item.canSubmit) return 'Not started';
   return 'Not submitted';
 }
@@ -114,7 +111,6 @@ export function StudentAssignmentList({
               className={cn(
                 'grid size-13 place-items-center rounded-2xl bg-coral-500 text-brand-navy',
                 overdue && 'bg-magenta-100',
-                graded && 'bg-teal-100',
               )}
             >
               <ClipboardList className="size-6" aria-hidden="true" />
@@ -141,11 +137,7 @@ export function StudentAssignmentList({
               )}
             </div>
             <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:justify-center">
-              <Badge
-                variant={
-                  overdue ? 'danger' : graded ? 'success' : submitted ? 'neutral' : 'warning'
-                }
-              >
+              <Badge variant={graded || submitted ? 'success' : overdue ? 'danger' : 'warning'}>
                 {label}
               </Badge>
               <Link

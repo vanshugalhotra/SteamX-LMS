@@ -67,6 +67,10 @@ export const API_ERROR_CODE = {
   TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY: 'TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY',
   DUPLICATE_REQUEST: 'DUPLICATE_REQUEST',
   EMPTY_UPDATE: 'EMPTY_UPDATE',
+  SUBMISSION_ALREADY_EXISTS: 'SUBMISSION_ALREADY_EXISTS',
+  SUBMISSION_INVALID: 'SUBMISSION_INVALID',
+  SUBMISSION_UPLOAD_NOT_COMPLETE: 'SUBMISSION_UPLOAD_NOT_COMPLETE',
+  SUBMISSION_CHANGED: 'SUBMISSION_CHANGED',
 } as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODE)[keyof typeof API_ERROR_CODE];
@@ -140,6 +144,13 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY: 'This template has already been copied to this delivery.',
   DUPLICATE_REQUEST: 'This request was already processed. Refresh and check the assignment list.',
   EMPTY_UPDATE: 'At least one assignment field must be provided.',
+  SUBMISSION_ALREADY_EXISTS:
+    'This submission already exists and resubmission is not allowed. Refresh the assignment and try again.',
+  SUBMISSION_INVALID: 'Your answers are incomplete or invalid. Check every answer and try again.',
+  SUBMISSION_UPLOAD_NOT_COMPLETE:
+    'A required file upload is not complete. File upload submission is not available in this view.',
+  SUBMISSION_CHANGED:
+    'This submission changed while it was being submitted. Refresh the assignment and try again.',
 };
 
 // Mirrors PASSWORD_POLICY_VIOLATION in apps/backend/src/auth/validators/password-policy.ts.

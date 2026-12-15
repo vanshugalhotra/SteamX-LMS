@@ -11,6 +11,7 @@ import {
   useStudentCourses,
   useStudentDeliveryOutline,
 } from '../queries';
+import { StudentAssignmentSubmissionForm } from '../components/StudentAssignmentSubmissionForm';
 
 function isApiStatus(error: unknown, status: number) {
   return error instanceof ApiError && error.status === status;
@@ -36,9 +37,6 @@ function submissionLabel(detail: {
   if (detail.submission?.state === 'GRADED') return 'Graded';
   if (detail.submission?.state === 'SUBMITTED')
     return detail.isLate ? 'Submitted late' : 'Submitted';
-  if (detail.dueAt && new Date(detail.dueAt).getTime() < Date.now() && !detail.canSubmit) {
-    return 'Closed';
-  }
   return 'Not started';
 }
 
@@ -173,7 +171,6 @@ export function StudentAssignmentDetailPage() {
   const totalCount = detail.items.length;
   const progress = totalCount > 0 ? Math.round((answeredCount / totalCount) * 100) : 0;
   const stateLabel = submissionLabel(detail);
-  const closed = stateLabel === 'Closed';
   const itemTypes = [...new Set(detail.items.map((item) => item.type))];
 
   return (
@@ -210,10 +207,10 @@ export function StudentAssignmentDetailPage() {
           variant={
             detail.submission?.state === 'GRADED'
               ? 'success'
-              : detail.isLate || closed
-                ? 'danger'
-                : detail.submission?.state === 'SUBMITTED'
-                  ? 'neutral'
+              : detail.submission?.state === 'SUBMITTED'
+                ? 'success'
+                : detail.isLate
+                  ? 'danger'
                   : 'warning'
           }
         >
@@ -322,39 +319,11 @@ export function StudentAssignmentDetailPage() {
         </article>
       ) : null}
 
-      {totalCount > 0 ? (
-        <article className="rounded-3xl border border-gray-200 bg-gray-50 p-5 sm:p-6">
-          <h2 className="text-lg font-semibold">Assignment questions</h2>
-          <ol className="mt-4 grid gap-4">
-            {detail.items.map((item) => (
-              <li key={item.id} className="rounded-2xl border border-gray-200 p-4">
-                <p className="text-sm font-semibold">
-                  {item.position}. {item.prompt}
-                </p>
-                <p className="mt-1 text-xs text-gray-500">
-                  {item.type === 'SINGLE_CHOICE'
-                    ? 'Single choice'
-                    : item.type === 'FILE_UPLOAD'
-                      ? 'File upload'
-                      : 'Written answer'}
-                </p>
-                {item.type === 'SINGLE_CHOICE' ? (
-                  <ul className="mt-3 grid gap-2">
-                    {item.options.map((option) => (
-                      <li
-                        key={option.id}
-                        className="rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-700"
-                      >
-                        {option.text}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
-            ))}
-          </ol>
-        </article>
-      ) : null}
+      <StudentAssignmentSubmissionForm
+        key={detail.submission?.submittedAt ?? 'draft'}
+        deliveryId={deliveryId}
+        detail={detail}
+      />
     </section>
   );
 }
