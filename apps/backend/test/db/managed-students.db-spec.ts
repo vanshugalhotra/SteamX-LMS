@@ -88,12 +88,23 @@ describe('Managed vs enrollable students (database)', () => {
 
   it('lets a teacher find an unenrolled student to enroll, with minimal fields only', async () => {
     const found = await prisma.user.findMany({
-      where: { AND: [{ id: studentId }, enrollableStudents(teacher)] },
+      where: { AND: [{ id: studentId }, enrollableStudents(teacher, fixture.schoolA.school.id)] },
       select: enrollableStudentSelect,
     });
 
     expect(found).toEqual([
-      { id: studentId, name: expect.any(String), steamxId: fixture.schoolA.student.steamxId },
+      {
+        id: studentId,
+        name: expect.any(String),
+        steamxId: fixture.schoolA.student.steamxId,
+        studentProfile: {
+          classSection: {
+            id: fixture.schoolA.section.id,
+            className: fixture.schoolA.section.className,
+            sectionName: fixture.schoolA.section.sectionName,
+          },
+        },
+      },
     ]);
   });
 

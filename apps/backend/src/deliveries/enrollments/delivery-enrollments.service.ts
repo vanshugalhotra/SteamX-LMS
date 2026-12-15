@@ -11,11 +11,14 @@ import { API_ERROR } from '../../common/errors/api-errors.js';
 import { paginate } from '../../common/pagination/paginate.js';
 import { CourseAccessService } from '../../access/course-access.service.js';
 import { DeliveryAccessService } from '../../access/delivery-access.service.js';
-import { toDeliveryEnrollmentResponse } from '../deliveries.mapper.js';
+import { enrollableStudents } from '../../access/user-visibility.js';
+import { toDeliveryEnrollmentResponse, toEnrollableStudentResponse } from '../deliveries.mapper.js';
 import { DeliveryEnrollmentsRepository } from './delivery-enrollments.repository.js';
 import type { DeliveryEnrollmentListQueryDto } from './dto/delivery-enrollment-list-query.dto.js';
 import { DeliveryEnrollmentListResponseDto } from './dto/delivery-enrollment-response.dto.js';
 import type { EnrollmentCountsResponseDto } from './dto/enrollment-counts-response.dto.js';
+import type { EnrollableStudentQueryDto } from './dto/enrollable-student-query.dto.js';
+import type { EnrollableStudentListResponseDto } from './dto/enrollable-student-response.dto.js';
 
 /** Applies access, validation, and enrollment lifecycle rules for delivery students. */
 @Injectable()
@@ -79,6 +82,33 @@ export class DeliveryEnrollmentsService {
       query,
     );
     return paginate(items.map(toDeliveryEnrollmentResponse), query.page, query.limit, total);
+  }
+
+  // ─────────────────────────────────────────
+  // GET /deliveries/:id/enrollable-students — Enrollment picker
+  // ─────────────────────────────────────────
+
+  /**
+   * Lists students the caller may enroll into the delivery. Scope comes only from
+   * DeliveryAccessService (403 student, 404 unassigned) and enrollableStudents (delivery's school).
+   * Separate from managed students on purpose: finding a student here grants no management rights.
+   * @param actor Authenticated actor.
+   * @param deliveryId Delivery being enrolled into.
+   * @param query Optional search text and page settings.
+   * @returns Paginated picker rows with id, name, SteamX ID and class section only.
+   */
+  async findEnrollable(
+    actor: AuthContext,
+    deliveryId: string,
+    query: EnrollableStudentQueryDto,
+  ): Promise<EnrollableStudentListResponseDto> {
+    const delivery = await this.loadDelivery(actor, deliveryId);
+    const { items, total } = await this.enrollments.findEnrollable(
+      enrollableStudents(actor, delivery.schoolId),
+      delivery.id,
+      query,
+    );
+    return paginate(items.map(toEnrollableStudentResponse), query.page, query.limit, total);
   }
 
   // ─────────────────────────────────────────

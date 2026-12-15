@@ -1,9 +1,13 @@
 import type { DeliveryRecord } from './deliveries.repository.js';
-import type { DeliveryEnrollmentRecord } from './enrollments/delivery-enrollments.repository.js';
+import type {
+  DeliveryEnrollmentRecord,
+  EnrollableStudentRecord,
+} from './enrollments/delivery-enrollments.repository.js';
 import type { DeliveryTeacherRecord } from './delivery-teacher/delivery-teachers.repository.js';
 import type { DeliveryResponseDto } from './dto/delivery-response.dto.js';
 import type { DeliveryTeacherResponseDto } from './dto/delivery-teacher-response.dto.js';
 import type { DeliveryEnrollmentResponseDto } from './enrollments/dto/delivery-enrollment-response.dto.js';
+import type { EnrollableStudentResponseDto } from './enrollments/dto/enrollable-student-response.dto.js';
 
 /**
  * Builds the delivery response, including a display name and subscription-state snapshot.
@@ -64,5 +68,23 @@ export function toDeliveryEnrollmentResponse(
     enrolledBy: enrollment.enrolledBy,
     endedAt: enrollment.endedAt,
     endedBy: enrollment.endedBy,
+  };
+}
+
+/**
+ * Shapes one picker row. The repository query requires a student profile, so a missing one is a
+ * broken invariant, not an expected case.
+ */
+export function toEnrollableStudentResponse(
+  student: EnrollableStudentRecord,
+): EnrollableStudentResponseDto {
+  if (!student.studentProfile) {
+    throw new Error(`Enrollable student ${student.id} has no student profile.`);
+  }
+  return {
+    id: student.id,
+    name: student.name,
+    steamxId: student.steamxId,
+    classSection: student.studentProfile.classSection,
   };
 }
