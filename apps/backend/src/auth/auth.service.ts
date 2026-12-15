@@ -1,8 +1,8 @@
 /** Implements authentication rules while leaving cookie and HTTP response handling to the controller. */
 import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { SchoolStatus, UserStatus } from '../generated/prisma/client.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
+import { accountBlocker } from '../entitlement/account-rules.js';
 import { AuthContextRepository } from './auth-context.repository.js';
 import { PasswordService } from './services/password.service.js';
 import { TokenService } from './services/token.service.js';
@@ -45,8 +45,8 @@ export class AuthService {
     if (
       !user ||
       !passwordMatches ||
-      user.status !== UserStatus.ACTIVE ||
-      (user.schoolId !== null && user.school?.status !== SchoolStatus.ACTIVE)
+      // Any account blocker is the same generic 401; the client never learns which one.
+      accountBlocker(user) !== null
     ) {
       this.logger.warn(
         { steamxId: steamxId.slice(0, 64), reason: 'invalid_credentials' },

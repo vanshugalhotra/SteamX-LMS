@@ -13,6 +13,7 @@ import { parseAssignmentBlueprint } from '../blueprint/blueprint.validator.js';
 import type { AssignmentBlueprint } from '../blueprint/blueprint.schema.js';
 import { isAssignmentContentUnlocked } from './assignment-editability.js';
 import { DeliveryAssignmentAccessService } from './delivery-assignment-access.service.js';
+import { DeliveryEntitlementService } from '../../entitlement/delivery-entitlement.service.js';
 import { toAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
 import type { UpdateDeliveryAssignmentDto } from '../dto/delivery-assignment-request.dto.js';
 import type { DeliveryAssignmentResponseDto } from '../dto/delivery-assignment-response.dto.js';
@@ -24,6 +25,7 @@ import { DeliveryAssignmentsRepository } from './delivery-assignments.repository
 export class DeliveryAssignmentEditsService {
   constructor(
     private readonly access: DeliveryAssignmentAccessService,
+    private readonly deliveryEntitlement: DeliveryEntitlementService,
     private readonly assignments: DeliveryAssignmentsRepository,
   ) {}
 
@@ -39,7 +41,7 @@ export class DeliveryAssignmentEditsService {
       throw new BadRequestException(API_ERROR.EMPTY_UPDATE);
     }
     const current = await this.access.requireAssignment(deliveryId, assignmentId);
-    await this.access.assertWriteEligibility(delivery);
+    await this.deliveryEntitlement.assertDeliveryWritable(delivery);
     if (current.status === AssignmentStatus.PUBLISHED && body.dueAt === null) {
       throw new ConflictException(API_ERROR.ASSIGNMENT_DUE_DATE_REQUIRED);
     }
@@ -96,7 +98,7 @@ export class DeliveryAssignmentEditsService {
   async delete(actor: AuthContext, deliveryId: string, assignmentId: string): Promise<void> {
     const delivery = await this.access.loadForRead(actor, deliveryId);
     await this.access.requireAssignment(deliveryId, assignmentId);
-    await this.access.assertWriteEligibility(delivery);
+    await this.deliveryEntitlement.assertDeliveryWritable(delivery);
     try {
       if (!(await this.assignments.deleteIfUnused(deliveryId, assignmentId))) {
         throw new ConflictException(API_ERROR.ASSIGNMENT_HAS_SUBMISSIONS);

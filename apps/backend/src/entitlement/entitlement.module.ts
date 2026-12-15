@@ -2,10 +2,11 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { CourseEntitlementService } from './course-entitlement.service.js';
+import { DeliveryEntitlementService } from './delivery-entitlement.service.js';
 
 @Module({
   imports: [PrismaModule],
-  providers: [CourseEntitlementService],
-  exports: [CourseEntitlementService],
+  providers: [CourseEntitlementService, DeliveryEntitlementService],
+  exports: [CourseEntitlementService, DeliveryEntitlementService],
 })
 export class EntitlementModule {}

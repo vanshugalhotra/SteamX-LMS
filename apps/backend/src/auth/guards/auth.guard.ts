@@ -9,9 +9,9 @@ import {
 import { Reflector } from '@nestjs/core';
 import { PinoLogger } from 'nestjs-pino';
 import type { Request } from 'express';
-import { SchoolStatus, UserStatus } from '../../generated/prisma/client.js';
 import { AuthContextRepository } from '../auth-context.repository.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
+import { accountBlocker } from '../../entitlement/account-rules.js';
 import { ALLOW_PASSWORD_CHANGE_ROUTE, PUBLIC_ROUTE } from '../decorators/metadata.constants.js';
 import { toAuthContext } from '../types/auth-context.js';
 import { TokenService } from '../services/token.service.js';
@@ -75,12 +75,13 @@ export class AuthGuard implements CanActivate {
     if (!user) {
       this.rejectAuthentication(AUTH_FAILURE_REASON.USER_NOT_FOUND, verifiedToken.userId);
     }
-    // Deactivation takes effect on the next request, even for an unexpired token.
-    if (user.status !== UserStatus.ACTIVE) {
+    // Deactivation of the user or their school takes effect on the next request, even for an unexpired token.
+    // The reason is logged only; the response is the same generic 401 either way.
+    const blocker = accountBlocker(user);
+    if (blocker === 'USER_INACTIVE') {
       this.rejectAuthentication(AUTH_FAILURE_REASON.USER_INACTIVE, user.id);
     }
-    // School users lose access immediately when their school is inactive; platform users have no school.
-    if (user.schoolId !== null && user.school?.status !== SchoolStatus.ACTIVE) {
+    if (blocker === 'SCHOOL_INACTIVE') {
       this.rejectAuthentication(AUTH_FAILURE_REASON.SCHOOL_INACTIVE, user.id);
     }
     // JWT iat uses whole seconds; floor passwordChangedAt so same-second tokens stay valid.

@@ -235,6 +235,8 @@ describe('Deliveries endpoints (e2e)', () => {
     });
     expectError(atCap, 409, 'DELIVERY_LIMIT_REACHED');
     expect(atCap.body.message).toContain('2/2');
+    // Pins the exact cap message and used/max details produced on create.
+    expect(atCap.body.message).toBe('Active delivery limit reached (2/2 used)');
 
     await updateDeliveryStatus(adminCookie, first.body.id, DeliveryStatus.INACTIVE).expect(200);
     await createDelivery(adminCookie, {
@@ -500,6 +502,40 @@ describe('Deliveries endpoints (e2e)', () => {
         data: { status: SchoolStatus.ACTIVE },
       });
     }
+  });
+
+  it('rejects delivery reactivation for an inactive school, the same as creation', async () => {
+    const courseId = await createCourse();
+    await createSubscription(fixture.schoolB.school.id, courseId);
+    const delivery = await createDelivery(adminCookie, {
+      schoolId: fixture.schoolB.school.id,
+      courseId,
+      academicYear: '2030-31',
+      label: 'School B reactivation',
+    }).expect(201);
+    await updateDeliveryStatus(adminCookie, delivery.body.id, DeliveryStatus.INACTIVE).expect(200);
+    await prisma.school.update({
+      where: { id: fixture.schoolB.school.id },
+      data: { status: SchoolStatus.INACTIVE },
+    });
+    try {
+      expectError(
+        await updateDeliveryStatus(adminCookie, delivery.body.id, DeliveryStatus.ACTIVE),
+        409,
+        'SCHOOL_INACTIVE',
+      );
+      const stored = await prisma.delivery.findUniqueOrThrow({
+        where: { id: delivery.body.id },
+        select: { status: true },
+      });
+      expect(stored.status).toBe(DeliveryStatus.INACTIVE);
+    } finally {
+      await prisma.school.update({
+        where: { id: fixture.schoolB.school.id },
+        data: { status: SchoolStatus.ACTIVE },
+      });
+    }
+    await updateDeliveryStatus(adminCookie, delivery.body.id, DeliveryStatus.ACTIVE).expect(200);
   });
 
   it('filters and paginates results with subscription activity derived per school-course pair', async () => {

@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ContentStatus, DeliveryStatus, LessonAudience } from '../../generated/prisma/client.js';
+import { ContentStatus, LessonAudience } from '../../generated/prisma/client.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import {
@@ -13,7 +13,7 @@ import {
   getPrismaReason,
   isPrismaKnownError,
 } from '../../common/errors/prisma-error.js';
-import { CourseEntitlementService } from '../../entitlement/course-entitlement.service.js';
+import { DeliveryEntitlementService } from '../../entitlement/delivery-entitlement.service.js';
 import { DeliveryAccessService } from '../../access/delivery-access.service.js';
 import { getLessonReleaseIneligibilityReason } from './delivery-release-eligibility.js';
 import { DeliveryReleasesRepository } from './delivery-releases.repository.js';
@@ -30,7 +30,7 @@ export class DeliveryReleasesService {
   constructor(
     private readonly deliveryAccess: DeliveryAccessService,
     private readonly releases: DeliveryReleasesRepository,
-    private readonly courseEntitlement: CourseEntitlementService,
+    private readonly deliveryEntitlement: DeliveryEntitlementService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveryReleasesService.name);
@@ -107,8 +107,7 @@ export class DeliveryReleasesService {
     lessonId: string,
   ): Promise<DeliveryLessonReleaseResponseDto> {
     const delivery = await this.deliveryAccess.load(actor, deliveryId);
-    this.assertDeliveryActive(delivery.status);
-    await this.courseEntitlement.assertCourseAccessible(delivery.schoolId, delivery.courseId);
+    await this.deliveryEntitlement.assertDeliveryWritable(delivery);
     const lesson = await this.releases.findLesson(delivery.courseId, lessonId);
     if (!lesson) {
       throw new NotFoundException(API_ERROR.LESSON_NOT_FOUND);
@@ -185,8 +184,7 @@ export class DeliveryReleasesService {
     moduleId: string,
   ): Promise<DeliveryModuleReleaseResponseDto> {
     const delivery = await this.deliveryAccess.load(actor, deliveryId);
-    this.assertDeliveryActive(delivery.status);
-    await this.courseEntitlement.assertCourseAccessible(delivery.schoolId, delivery.courseId);
+    await this.deliveryEntitlement.assertDeliveryWritable(delivery);
     const module = await this.releases.findModule(delivery.courseId, moduleId);
     if (!module) {
       throw new NotFoundException(API_ERROR.MODULE_NOT_FOUND);
@@ -229,17 +227,6 @@ export class DeliveryReleasesService {
       'Delivery module lessons released',
     );
     return counts;
-  }
-
-  /**
-   * Requires an active delivery before creating releases.
-   * @param status Current delivery status.
-   * @throws ConflictException when the delivery is inactive.
-   */
-  private assertDeliveryActive(status: DeliveryStatus): void {
-    if (status !== DeliveryStatus.ACTIVE) {
-      throw new ConflictException(API_ERROR.DELIVERY_NOT_ACTIVE);
-    }
   }
 
   /**

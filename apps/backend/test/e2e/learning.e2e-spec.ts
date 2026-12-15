@@ -1205,6 +1205,62 @@ describe('Student learning navigation (e2e)', () => {
     expect(response.body.code).toBe('SUBSCRIPTION_EXPIRED');
   });
 
+  // Pins the response for each delivery-state x lesson combination, so reordering the lesson lookup
+  // and the delivery usability check cannot change what students or assigned teachers see.
+  it('keeps the response for every delivery state and lesson combination', async () => {
+    const missingLessonId = randomUUID();
+    const teacherAssignments = await Promise.all(
+      [deliveries.inactive, deliveries.expired].map((deliveryId) =>
+        prisma.deliveryTeacher.create({
+          data: {
+            deliveryId,
+            schoolId: fixture.schoolA.school.id,
+            teacherId: fixture.schoolA.teacher.id,
+          },
+          select: { id: true },
+        }),
+      ),
+    );
+    const cases = [
+      ['inactive delivery + missing lesson', deliveries.inactive, missingLessonId],
+      ['inactive delivery + valid lesson', deliveries.inactive, activeLessonId],
+      ['active delivery + missing lesson', deliveries.firstYear, missingLessonId],
+      ['expired subscription + valid lesson', deliveries.expired, expiredLessonId],
+      ['expired subscription + missing lesson', deliveries.expired, missingLessonId],
+    ] as const;
+
+    try {
+      const observed: Record<string, string> = {};
+      for (const [role, cookie] of [
+        ['student', studentCookie],
+        ['teacher', teacherCookie],
+      ] as const) {
+        for (const [name, deliveryId, lessonId] of cases) {
+          const response = await getLessonContent(cookie, deliveryId, lessonId);
+          observed[`${role}: ${name}`] = `${response.status} ${response.body.code}`;
+        }
+      }
+
+      expect(observed).toEqual({
+        'student: inactive delivery + missing lesson': '404 NOT_FOUND',
+        'student: inactive delivery + valid lesson': '404 NOT_FOUND',
+        'student: active delivery + missing lesson': '404 NOT_FOUND',
+        'student: expired subscription + valid lesson': '403 SUBSCRIPTION_EXPIRED',
+        'student: expired subscription + missing lesson': '404 NOT_FOUND',
+        'teacher: inactive delivery + missing lesson': '404 NOT_FOUND',
+        'teacher: inactive delivery + valid lesson': '404 NOT_FOUND',
+        'teacher: active delivery + missing lesson': '404 NOT_FOUND',
+        'teacher: expired subscription + valid lesson': '403 SUBSCRIPTION_EXPIRED',
+        'teacher: expired subscription + missing lesson': '404 NOT_FOUND',
+      });
+    } finally {
+      await prisma.deliveryTeacher.updateMany({
+        where: { id: { in: teacherAssignments.map(({ id }) => id) } },
+        data: { removedAt: new Date() },
+      });
+    }
+  });
+
   it('lets assigned teachers read active student and teacher-only lessons without student release', async () => {
     const releaseOutline = await getReleaseOutline(teacherCookie, deliveries.firstYear).expect(200);
     const listedLessonIds = releaseOutline.body.modules.flatMap(

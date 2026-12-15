@@ -1,15 +1,11 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import {
-  DeliveryStatus,
-  EnrollmentStatus,
-  Prisma,
-  UserStatus,
-} from '../../generated/prisma/client.js';
+import { EnrollmentStatus, Prisma } from '../../generated/prisma/client.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { paginate } from '../../common/pagination/paginate.js';
-import { CourseEntitlementService } from '../../entitlement/course-entitlement.service.js';
+import { assigneeBlocker } from '../../entitlement/account-rules.js';
+import { DeliveryEntitlementService } from '../../entitlement/delivery-entitlement.service.js';
 import { DeliveryAccessService } from '../../access/delivery-access.service.js';
 import { enrollableStudents } from '../../access/user-visibility.js';
 import { toDeliveryEnrollmentResponse, toEnrollableStudentResponse } from '../deliveries.mapper.js';
@@ -26,7 +22,7 @@ export class DeliveryEnrollmentsService {
   constructor(
     private readonly deliveryAccess: DeliveryAccessService,
     private readonly enrollments: DeliveryEnrollmentsRepository,
-    private readonly courseEntitlement: CourseEntitlementService,
+    private readonly deliveryEntitlement: DeliveryEntitlementService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveryEnrollmentsService.name);
@@ -52,7 +48,7 @@ export class DeliveryEnrollmentsService {
     studentIds: string[],
   ): Promise<EnrollmentCountsResponseDto> {
     const delivery = await this.loadDelivery(actor, deliveryId);
-    await this.assertEnrollmentWritesAllowed(delivery);
+    await this.deliveryEntitlement.assertDeliveryWritable(delivery);
     const counts = await this.enrollStudents(delivery, [...new Set(studentIds)], actor.userId);
     this.logEnrollment(actor, delivery.id, delivery.schoolId, counts);
     return counts;
@@ -167,24 +163,6 @@ export class DeliveryEnrollmentsService {
   }
 
   /**
-   * Requires an active delivery and current course subscription before enrollment writes.
-   * @param delivery Delivery being written.
-   * @throws ConflictException when the delivery is inactive.
-   * @throws ForbiddenException when the course subscription is not current.
-   */
-  private async assertEnrollmentWritesAllowed(delivery: {
-    id: string;
-    schoolId: string;
-    courseId: string;
-    status: DeliveryStatus;
-  }): Promise<void> {
-    if (delivery.status !== DeliveryStatus.ACTIVE) {
-      throw new ConflictException(API_ERROR.DELIVERY_NOT_ACTIVE);
-    }
-    await this.courseEntitlement.assertCourseAccessible(delivery.schoolId, delivery.courseId);
-  }
-
-  /**
    * Validates every requested profile in the delivery's school before writing enrollments.
    * Validation and enrollment writes share one transaction, so invalid input causes no partial writes.
    * @param delivery Delivery being enrolled.
@@ -211,7 +189,7 @@ export class DeliveryEnrollmentsService {
       }
 
       const inactiveIds = studentIds.filter(
-        (studentId) => byId.get(studentId)?.user.status !== UserStatus.ACTIVE,
+        (studentId) => assigneeBlocker(byId.get(studentId)?.user.status) !== null,
       );
       if (inactiveIds.length > 0) {
         throw new ConflictException({
