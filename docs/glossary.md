@@ -19,5 +19,6 @@ This glossary defines the domain terms used in the LMS guides and API.
 | Platform staff     | A user with no school assignment who can perform platform-wide actions when authorized.                                               |
 | School staff       | A school-bound user. The current school staff role is `teacher`.                                                                      |
 
-For authentication and permissions, see [auth & tenancy](./auth-tenancy.md). For scope terms
-(active delivery assignment, managed student, enrollable student), see [access & scope](./access.md).
+For authentication and permissions, see [auth & tenancy](./auth-tenancy.md). For scope and entitlement
+terms (active delivery assignment, managed student, enrollable student, usable for writes,
+activatable), see [request checks](./architecture/request-checks.md#vocabulary).
