@@ -114,7 +114,7 @@ export function StudentLayout() {
         inert={menuOpen}
         className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-7"
       >
-        <header className="sticky top-0 z-10 -mx-4 mb-1.5 flex min-h-11 items-center gap-2 bg-white/95 px-4 py-1 shadow-sm backdrop-blur sm:-mx-6 sm:gap-3 sm:px-6 lg:-mx-8 lg:px-8">
+        <header className="sticky top-0 z-10 -mx-4 mb-1.5 grid min-h-14 grid-cols-[2.75rem_2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1.5 bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur sm:-mx-6 sm:flex sm:min-h-11 sm:gap-3 sm:px-6 lg:-mx-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(20rem,32.5rem)_minmax(0,1fr)] lg:items-center lg:gap-6 lg:px-8">
           <button
             ref={menuButtonRef}
             type="button"
@@ -143,12 +143,18 @@ export function StudentLayout() {
                 group: 'Student',
                 icon: <PortalIcon name="courses" />,
               },
+              {
+                label: 'Assignments',
+                to: PATHS.student.assignments,
+                group: 'Student',
+                icon: <PortalIcon name="assignments" />,
+              },
             ]}
             placeholder="Search or jump to a page"
             ariaLabel="Search or jump to a page"
-            className="mx-auto max-sm:min-w-0"
+            className="mx-0 min-w-0 max-sm:w-full max-sm:max-w-none lg:mx-auto lg:w-full"
           />
-          <div className="flex min-w-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 shadow-md sm:pr-3">
+          <div className="flex min-w-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 shadow-md sm:pr-3 lg:justify-self-end">
             <span
               aria-hidden="true"
               className="grid size-9 shrink-0 place-items-center rounded-full bg-coral-500 text-sm font-semibold text-brand-navy"

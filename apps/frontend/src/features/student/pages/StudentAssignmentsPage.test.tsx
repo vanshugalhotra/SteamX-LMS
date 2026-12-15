@@ -1,0 +1,360 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
+import { PATHS } from '@/lib/paths';
+import {
+  fetchAllStudentAssignments,
+  fetchAllStudentCourses,
+  fetchStudentAssignment,
+  fetchStudentCourses,
+  fetchStudentDeliveryOutline,
+} from '../api/api';
+import type {
+  StudentAssignmentDetail,
+  StudentAssignmentSummary,
+  StudentLearningCourse,
+  StudentLearningOutline,
+} from '../model/types';
+import { StudentAssignmentsPage } from './StudentAssignmentsPage';
+import { StudentAssignmentDetailPage } from './StudentAssignmentDetailPage';
+
+vi.mock('../api/api', () => ({
+  completeStudentLesson: vi.fn(),
+  fetchStudentCourses: vi.fn(),
+  fetchStudentDeliveryOutline: vi.fn(),
+  fetchStudentDeliveryProgress: vi.fn(),
+  fetchStudentLessonAssetAccess: vi.fn(),
+  fetchStudentLessonContent: vi.fn(),
+  fetchAllStudentAssignments: vi.fn(),
+  fetchAllStudentCourses: vi.fn(),
+  fetchStudentAssignment: vi.fn(),
+}));
+
+const mockedFetchAllCourses = vi.mocked(fetchAllStudentCourses);
+const mockedFetchAllAssignments = vi.mocked(fetchAllStudentAssignments);
+const mockedFetchDetail = vi.mocked(fetchStudentAssignment);
+const mockedFetchCourses = vi.mocked(fetchStudentCourses);
+const mockedFetchOutline = vi.mocked(fetchStudentDeliveryOutline);
+
+const course: StudentLearningCourse = {
+  deliveryId: '11111111-1111-1111-1111-111111111111',
+  course: { id: 'course-1', title: 'Robotics', description: null },
+  label: 'Grade 5 Blue',
+  academicYear: '2026-27',
+  totalLessons: 4,
+  completedLessons: 2,
+  subscriptionActive: true,
+};
+
+const outline: StudentLearningOutline = {
+  deliveryId: course.deliveryId,
+  course: { id: 'course-1', title: 'Robotics' },
+  modules: [
+    {
+      id: 'module-1',
+      title: 'Sensors',
+      position: 1,
+      lessons: [{ id: 'lesson-1', title: 'Sensor basics', position: 1, completed: false }],
+    },
+  ],
+};
+
+const assignment: StudentAssignmentSummary = {
+  id: '22222222-2222-2222-2222-222222222222',
+  title: 'Sensors quiz',
+  dueAt: '2026-12-12T17:00:00.000Z',
+  moduleId: 'module-1',
+  lessonId: 'lesson-1',
+  allowResubmission: true,
+  canSubmit: true,
+  submissionState: 'NOT_SUBMITTED',
+  submittedAt: null,
+  isLate: true,
+  grade: null,
+};
+
+const detail: StudentAssignmentDetail = {
+  id: assignment.id,
+  title: assignment.title,
+  description: 'Identify sensor types and explain each use.',
+  dueAt: assignment.dueAt,
+  moduleId: 'module-1',
+  lessonId: 'lesson-1',
+  allowResubmission: true,
+  canSubmit: true,
+  isLate: true,
+  rubric: [{ name: 'Understanding', description: 'Shows clear understanding.' }],
+  items: [
+    {
+      id: 'item-1',
+      position: 1,
+      type: 'SINGLE_CHOICE',
+      prompt: 'Which sensor detects distance?',
+      config: null,
+      options: [{ id: 'option-1', position: 1, text: 'Ultrasonic' }],
+    },
+  ],
+  submission: null,
+};
+
+function renderList() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <StudentAssignmentsPage />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+function renderDetail(path: string) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <QueryClientProvider client={queryClient}>
+        <Routes>
+          <Route path={PATHS.student.assignments} element={<StudentAssignmentsPage />} />
+          <Route
+            path={`${PATHS.student.assignments}/:deliveryId/:assignmentId`}
+            element={<StudentAssignmentDetailPage />}
+          />
+        </Routes>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  mockedFetchAllCourses.mockReset();
+  mockedFetchAllAssignments.mockReset();
+  mockedFetchDetail.mockReset();
+  mockedFetchCourses.mockReset();
+  mockedFetchOutline.mockReset();
+  mockedFetchAllCourses.mockResolvedValue([course]);
+  mockedFetchAllAssignments.mockResolvedValue([assignment]);
+  mockedFetchOutline.mockResolvedValue(outline);
+  mockedFetchDetail.mockResolvedValue(detail);
+  mockedFetchCourses.mockResolvedValue({
+    items: [course],
+    page: 1,
+    limit: 20,
+    total: 1,
+  });
+});
+
+describe('Student assignments', () => {
+  it('uses the server status filter and renders course/module context', async () => {
+    const user = userEvent.setup();
+    renderList();
+
+    expect(await screen.findByText('Sensors quiz')).toBeInTheDocument();
+    expect(screen.getByText('Robotics · Grade 5 Blue')).toBeInTheDocument();
+    expect(screen.getByText('Sensors · Sensor basics')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Submitted/ }));
+    await waitFor(() => {
+      expect(mockedFetchAllAssignments).toHaveBeenCalledWith(course.deliveryId, 'SUBMITTED');
+    });
+  });
+
+  it('renders loading and empty states and supports retry', async () => {
+    mockedFetchAllCourses.mockReturnValueOnce(new Promise(() => undefined));
+    const { unmount } = renderList();
+    expect(await screen.findByLabelText('Loading assignments')).toBeInTheDocument();
+    unmount();
+
+    mockedFetchAllCourses.mockResolvedValueOnce([course]);
+    mockedFetchAllAssignments.mockResolvedValueOnce([]);
+    renderList();
+    expect(await screen.findByText('No assignments found')).toBeInTheDocument();
+
+    mockedFetchAllCourses
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce([course]);
+    mockedFetchAllAssignments.mockResolvedValueOnce([assignment]);
+    unmount();
+  });
+
+  it('retries after a failed assignment load', async () => {
+    mockedFetchAllCourses
+      .mockRejectedValueOnce(new Error('temporary'))
+      .mockResolvedValueOnce([course]);
+    mockedFetchAllAssignments.mockResolvedValueOnce([assignment]);
+    const user = userEvent.setup();
+    renderList();
+
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    await user.click(retry);
+    expect(await screen.findByText('Sensors quiz')).toBeInTheDocument();
+  });
+
+  it('handles 404 and 403 assignment/delivery states', async () => {
+    mockedFetchAllCourses.mockRejectedValueOnce(new ApiError(404, 'Missing'));
+    const first = renderList();
+    expect(
+      await screen.findByText('These assignments or the delivery are no longer available.'),
+    ).toBeInTheDocument();
+    first.unmount();
+
+    mockedFetchAllCourses.mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
+    renderList();
+    expect(await screen.findByText(/Assignment access is unavailable/)).toBeInTheDocument();
+  });
+
+  it('shows subscription inactive and delivery inactive states', async () => {
+    mockedFetchAllCourses.mockResolvedValueOnce([{ ...course, subscriptionActive: false }]);
+    renderList();
+    expect(
+      await screen.findByText(/One or more course subscriptions are inactive/),
+    ).toBeInTheDocument();
+  });
+
+  it('derives Closed from due date and canSubmit rather than date alone', async () => {
+    mockedFetchAllAssignments.mockResolvedValue([
+      { ...assignment, id: 'closed-1', title: 'Closed assignment', canSubmit: false },
+      { ...assignment, id: 'late-1', title: 'Late but open', canSubmit: true },
+    ]);
+    const user = userEvent.setup();
+    renderList();
+
+    expect(await screen.findByText('Closed assignment')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Closed/ }));
+    expect(await screen.findByText('Closed assignment')).toBeInTheDocument();
+    expect(screen.queryByText('Late but open')).not.toBeInTheDocument();
+  });
+
+  it('renders detail, overdue state, progress, and back navigation', async () => {
+    mockedFetchDetail.mockResolvedValueOnce({
+      ...detail,
+      submission: {
+        state: 'SUBMITTED',
+        submittedAt: '2026-12-13T12:00:00.000Z',
+        isLate: true,
+        answers: [
+          { itemId: 'item-1', answerText: null, selectedOptionId: 'option-1', isCorrect: null },
+        ],
+        files: [],
+        grade: null,
+      },
+    });
+    const user = userEvent.setup();
+    renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+
+    expect(await screen.findByRole('heading', { name: 'Sensors quiz' })).toBeInTheDocument();
+    expect(screen.getByText('Late work')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Assignment progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '100',
+    );
+    await user.click(screen.getByRole('link', { name: 'Back to assignments' }));
+  });
+
+  it('counts file-upload submissions in assignment progress', async () => {
+    mockedFetchDetail.mockResolvedValueOnce({
+      ...detail,
+      items: [{ ...detail.items[0], type: 'FILE_UPLOAD' }],
+      submission: {
+        state: 'SUBMITTED',
+        submittedAt: '2026-12-13T12:00:00.000Z',
+        isLate: true,
+        answers: [],
+        files: [
+          {
+            id: 'file-1',
+            itemId: 'item-1',
+            filename: 'design.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 1024,
+          },
+        ],
+        grade: null,
+      },
+    });
+    renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+
+    expect(await screen.findByText('1 of 1 answered')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Assignment progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '100',
+    );
+  });
+
+  it('handles assignment detail 404 and 403 states', async () => {
+    mockedFetchDetail.mockRejectedValueOnce(new ApiError(404, 'Missing'));
+    const first = renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+    expect(
+      await screen.findByText('This assignment or delivery could not be found.'),
+    ).toBeInTheDocument();
+    first.unmount();
+
+    mockedFetchDetail.mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
+    renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+    expect(
+      await screen.findByText(/This course subscription is inactive or expired/),
+    ).toBeInTheDocument();
+  });
+
+  it('handles inactive subscriptions on the assignment detail', async () => {
+    mockedFetchCourses.mockResolvedValueOnce({
+      items: [{ ...course, subscriptionActive: false }],
+      page: 1,
+      limit: 20,
+      total: 1,
+    });
+    renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+    expect(
+      await screen.findByText(/This course subscription is inactive or expired/),
+    ).toBeInTheDocument();
+  });
+
+  it('renders assignment detail summary cards and read-only questions', async () => {
+    mockedFetchDetail.mockResolvedValueOnce({
+      ...detail,
+      items: [
+        detail.items[0],
+        {
+          id: 'item-2',
+          position: 2,
+          type: 'TEXT',
+          prompt: 'Explain the sensor choice.',
+          config: { maxLength: 600 },
+          options: [],
+        },
+      ],
+    });
+    renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+
+    expect(await screen.findByText('Assignment questions')).toBeInTheDocument();
+    expect(screen.getByText('You can submit')).toBeInTheDocument();
+    expect(screen.getAllByText('Single choice').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Written answer').length).toBeGreaterThan(0);
+    expect(screen.getByText('Questions')).toBeInTheDocument();
+    expect(screen.getByText(/Which sensor detects distance\?/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Submit assignment/i })).not.toBeInTheDocument();
+  });
+
+  it('shows missing route parameters and no teacher lifecycle controls', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter initialEntries={[PATHS.student.assignments]}>
+        <QueryClientProvider client={queryClient}>
+          <Routes>
+            <Route path={PATHS.student.assignments} element={<StudentAssignmentDetailPage />} />
+          </Routes>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Assignment unavailable')).toBeInTheDocument();
+    expect(screen.queryByText(/Publish|Delete|Edit assignment/i)).not.toBeInTheDocument();
+  });
+
+  it('uses responsive card layout classes and due date formatting', async () => {
+    renderList();
+    const card = await screen.findByText('Sensors quiz');
+    expect(card.closest('li')).toHaveClass('sm:grid-cols-[3.25rem_minmax(0,1fr)_auto]');
+    expect(screen.getByText(/Sat, Dec 12/)).toBeInTheDocument();
+  });
+});

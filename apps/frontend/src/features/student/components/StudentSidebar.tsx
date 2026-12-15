@@ -110,17 +110,10 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
             <PortalIcon name="courses" />
             <span className={cn(compact && 'lg:sr-only')}>Courses</span>
           </NavLink>
-          <span
-            aria-disabled="true"
-            className={cn(
-              navItemClass,
-              'cursor-not-allowed opacity-50',
-              compact && 'lg:size-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0',
-            )}
-          >
+          <NavLink to={PATHS.student.assignments} className={navClass} onClick={onClose}>
             <PortalIcon name="assignments" />
             <span className={cn(compact && 'lg:sr-only')}>Assignments</span>
-          </span>
+          </NavLink>
           <span
             aria-disabled="true"
             className={cn(
@@ -135,22 +128,25 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
         </nav>
 
         <StudentSidebarFooter compact={compact} />
-        <button
-          type="button"
-          data-desktop-only="true"
-          aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-          aria-expanded={!compact}
-          onClick={() => {
-            setCompact((value) => !value);
-          }}
-          className="absolute top-9 -right-3.5 z-50 hidden size-7 place-items-center rounded-full border border-gray-200 bg-white text-brand-navy shadow-md outline-none transition-colors hover:border-coral-500 hover:text-coral-700 focus-visible:ring-4 focus-visible:ring-ring/40 lg:grid"
-        >
-          <ChevronLeft
-            className={cn('size-3.5 transition-transform', compact && 'rotate-180')}
-            aria-hidden="true"
-          />
-        </button>
       </aside>
+      <button
+        type="button"
+        data-desktop-only="true"
+        aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-expanded={!compact}
+        onClick={() => {
+          setCompact((value) => !value);
+        }}
+        className={cn(
+          'fixed top-9 z-50 hidden size-7 -translate-x-1/2 place-items-center rounded-full border border-gray-200 bg-white text-brand-navy shadow-md outline-none transition-[left,color,border-color] hover:border-coral-500 hover:text-coral-700 focus-visible:ring-4 focus-visible:ring-ring/40 lg:grid',
+          compact ? 'left-21' : 'left-64',
+        )}
+      >
+        <ChevronLeft
+          className={cn('size-3.5 transition-transform', compact && 'rotate-180')}
+          aria-hidden="true"
+        />
+      </button>
     </>
   );
 }
