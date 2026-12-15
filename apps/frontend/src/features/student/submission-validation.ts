@@ -57,10 +57,7 @@ const EXTENSION_BY_CATEGORY: Record<string, Set<string>> = {
   IMAGE: new Set(['jpg', 'jpeg', 'png', 'webp']),
 };
 
-export function validateStudentFile(
-  file: File,
-  config: StudentFileUploadConfig,
-): string | null {
+export function validateStudentFile(file: File, config: StudentFileUploadConfig): string | null {
   if (file.name.length > 255) {
     return 'The filename must be 255 characters or fewer.';
   }
@@ -75,10 +72,7 @@ export function validateStudentFile(
   const allowedExtensions = config.allowedTypes.flatMap((category) =>
     Array.from(EXTENSION_BY_CATEGORY[category] ?? []),
   );
-  if (
-    (!mimeType || !allowedMimeTypes.includes(mimeType)) ||
-    !allowedExtensions.includes(extension)
-  ) {
+  if (!mimeType || !allowedMimeTypes.includes(mimeType) || !allowedExtensions.includes(extension)) {
     return `Choose an allowed file type: ${allowedTypesLabel(config.allowedTypes)}.`;
   }
   const sizeLimit = Math.min(config.maxSizeMb * MEBIBYTE, MAX_SUBMISSION_FILE_BYTES);
@@ -89,7 +83,8 @@ export function validateStudentFile(
 }
 
 export function allowedTypesLabel(allowedTypes: string[]) {
-  if (allowedTypes.includes('PDF') && allowedTypes.includes('IMAGE')) return 'PDF, JPG, PNG, or WebP';
+  if (allowedTypes.includes('PDF') && allowedTypes.includes('IMAGE'))
+    return 'PDF, JPG, PNG, or WebP';
   if (allowedTypes.includes('PDF')) return 'PDF';
   if (allowedTypes.includes('IMAGE')) return 'JPG, PNG, or WebP';
   return 'a supported file';

@@ -162,10 +162,6 @@ export function fetchStudentSubmissionFileDownload(
   fileId: string,
 ) {
   return apiFetch<StudentSubmissionFileDownload>(
-    LEARNING_ENDPOINTS.deliveryAssignmentSubmissionFileDownload(
-      deliveryId,
-      assignmentId,
-      fileId,
-    ),
+    LEARNING_ENDPOINTS.deliveryAssignmentSubmissionFileDownload(deliveryId, assignmentId, fileId),
   );
 }

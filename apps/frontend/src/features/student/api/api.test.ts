@@ -57,12 +57,11 @@ describe('student delivery learning APIs', () => {
   });
 
   it('initializes a direct student submission upload', async () => {
-    await initializeStudentSubmissionUpload(
-      'delivery-1',
-      'assignment-1',
-      'item-1',
-      { filename: 'work.pdf', mimeType: 'application/pdf', sizeBytes: 123 },
-    );
+    await initializeStudentSubmissionUpload('delivery-1', 'assignment-1', 'item-1', {
+      filename: 'work.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: 123,
+    });
     expect(mockedApiFetch).toHaveBeenCalledWith(
       '/learning/deliveries/delivery-1/assignments/assignment-1/items/item-1/submission-files',
       {

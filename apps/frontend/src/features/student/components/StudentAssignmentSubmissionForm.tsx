@@ -9,7 +9,11 @@ import type {
   StudentSubmissionPayload,
 } from '../model/types';
 import { useSubmitStudentAssignment } from '../queries';
-import { fetchStudentAssignment, fetchStudentSubmissionFileDownload, initializeStudentSubmissionUpload } from '../api/api';
+import {
+  fetchStudentAssignment,
+  fetchStudentSubmissionFileDownload,
+  initializeStudentSubmissionUpload,
+} from '../api/api';
 import { putSubmissionFile, SubmissionFilePutError } from '../api/put-submission-file';
 import {
   fileUploadConfig,
@@ -69,7 +73,8 @@ export function StudentAssignmentSubmissionForm({
   function validatePayload(requireUploadedFiles = false): StudentSubmissionPayload | null {
     const errors: Record<string, string> = {};
     const payloadAnswers: StudentSubmissionAnswerPayload[] = [];
-    const payloadFiles: { itemId: string; files: { pendingKey: string; filename: string }[] }[] = [];
+    const payloadFiles: { itemId: string; files: { pendingKey: string; filename: string }[] }[] =
+      [];
     const fileErrors: Record<string, string> = {};
     const knownItemIds = new Set(detail.items.map((item) => item.id));
     const answerItemCount = detail.items.filter(
@@ -114,16 +119,15 @@ export function StudentAssignmentSubmissionForm({
       if (states.length === 0) {
         fileErrors[item.id] = 'Select at least one file for this item.';
       } else if (states.length > config.maxFiles) {
-        fileErrors[item.id] = `Select no more than ${String(config.maxFiles)} file${config.maxFiles === 1 ? '' : 's'} for this item.`;
+        fileErrors[item.id] =
+          `Select no more than ${String(config.maxFiles)} file${config.maxFiles === 1 ? '' : 's'} for this item.`;
       } else if (requireUploadedFiles && succeeded.length !== states.length) {
         fileErrors[item.id] = 'Upload every selected file successfully before submitting.';
       } else {
         payloadFiles.push({
           itemId: item.id,
           files: succeeded.flatMap((state) =>
-            state.pendingKey
-              ? [{ pendingKey: state.pendingKey, filename: state.file.name }]
-              : [],
+            state.pendingKey ? [{ pendingKey: state.pendingKey, filename: state.file.name }] : [],
           ),
         });
       }
@@ -266,7 +270,9 @@ export function StudentAssignmentSubmissionForm({
           );
           const expiresAt = Date.parse(instructions.expiresAt);
           if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-            throw new SubmissionFilePutError('The upload link is invalid or expired. Retry to request a fresh link.');
+            throw new SubmissionFilePutError(
+              'The upload link is invalid or expired. Retry to request a fresh link.',
+            );
           }
           const task = putSubmissionFile(instructions, state.file, (progress) => {
             setFileStates((current) => ({
@@ -281,7 +287,12 @@ export function StudentAssignmentSubmissionForm({
             ...current,
             [item.id]: (current[item.id] ?? []).map((candidate) =>
               candidate.id === state.id
-                ? { ...candidate, status: 'succeeded', progress: 100, pendingKey: instructions.pendingKey }
+                ? {
+                    ...candidate,
+                    status: 'succeeded',
+                    progress: 100,
+                    pendingKey: instructions.pendingKey,
+                  }
                 : candidate,
             ),
           }));
@@ -292,8 +303,7 @@ export function StudentAssignmentSubmissionForm({
                 ? `The upload failed (HTTP ${String(error.status)}). Retry this file.`
                 : error.message
               : getErrorMessage(error, {
-                  SUBMISSION_UPLOAD_NOT_COMPLETE:
-                    'The upload is not complete. Retry this file.',
+                  SUBMISSION_UPLOAD_NOT_COMPLETE: 'The upload is not complete. Retry this file.',
                 });
           setFileStates((current) => ({
             ...current,
@@ -331,7 +341,9 @@ export function StudentAssignmentSubmissionForm({
         return;
       }
     } catch (error) {
-      setUploadMessage(`We could not verify the latest submission before retrying. ${getErrorMessage(error)}`);
+      setUploadMessage(
+        `We could not verify the latest submission before retrying. ${getErrorMessage(error)}`,
+      );
       return;
     } finally {
       submitStartedRef.current = false;
@@ -361,10 +373,12 @@ export function StudentAssignmentSubmissionForm({
       }
       window.open(access.url, '_blank', 'noopener,noreferrer');
     } catch (error) {
-      setDownloadMessage(getErrorMessage(error, {
-        FORBIDDEN: 'You are not authorized to download this file.',
-        NOT_FOUND: 'This submitted file could not be found.',
-      }));
+      setDownloadMessage(
+        getErrorMessage(error, {
+          FORBIDDEN: 'You are not authorized to download this file.',
+          NOT_FOUND: 'This submitted file could not be found.',
+        }),
+      );
     }
   }
 
@@ -453,7 +467,8 @@ export function StudentAssignmentSubmissionForm({
             const config = fileUploadConfig(item.config);
             const states = fileStates[item.id] ?? [];
             const error = fileValidationErrors[item.id];
-            const submittedFiles = detail.submission?.files.filter((file) => file.itemId === item.id) ?? [];
+            const submittedFiles =
+              detail.submission?.files.filter((file) => file.itemId === item.id) ?? [];
             return (
               <li key={item.id} className="rounded-2xl border border-gray-200 p-4 sm:p-5">
                 <label htmlFor={`files-${item.id}`} className="text-sm font-semibold">
@@ -461,10 +476,15 @@ export function StudentAssignmentSubmissionForm({
                 </label>
                 {config ? (
                   <p className="mt-1 text-xs text-gray-500">
-                    File upload · Required · Up to {config.maxFiles} file{config.maxFiles === 1 ? '' : 's'} · {allowedTypesLabel(config.allowedTypes)} · {formatFileSize(Math.min(config.maxSizeMb * 1024 * 1024, 25 * 1024 * 1024))} each
+                    File upload · Required · Up to {config.maxFiles} file
+                    {config.maxFiles === 1 ? '' : 's'} · {allowedTypesLabel(config.allowedTypes)} ·{' '}
+                    {formatFileSize(Math.min(config.maxSizeMb * 1024 * 1024, 25 * 1024 * 1024))}{' '}
+                    each
                   </p>
                 ) : (
-                  <p className="mt-1 text-xs text-danger">This file-upload item is misconfigured.</p>
+                  <p className="mt-1 text-xs text-danger">
+                    This file-upload item is misconfigured.
+                  </p>
                 )}
                 <input
                   id={`files-${item.id}`}
@@ -478,7 +498,9 @@ export function StudentAssignmentSubmissionForm({
                           config.allowedTypes.includes('IMAGE')
                             ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
                             : '',
-                        ].filter(Boolean).join(',')
+                        ]
+                          .filter(Boolean)
+                          .join(',')
                       : undefined
                   }
                   onChange={(event) => {
@@ -490,7 +512,10 @@ export function StudentAssignmentSubmissionForm({
                 {states.length > 0 ? (
                   <ul className="mt-3 grid gap-2">
                     {states.map((state) => (
-                      <li key={state.id} className="rounded-xl border border-gray-200 px-3 py-2 text-sm">
+                      <li
+                        key={state.id}
+                        className="rounded-xl border border-gray-200 px-3 py-2 text-sm"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="min-w-0 truncate font-medium">{state.file.name}</span>
                           <div className="flex items-center gap-2">
@@ -526,7 +551,9 @@ export function StudentAssignmentSubmissionForm({
                           </div>
                         </div>
                         {state.error ? (
-                          <p role="alert" className="mt-1 text-xs text-danger">{state.error}</p>
+                          <p role="alert" className="mt-1 text-xs text-danger">
+                            {state.error}
+                          </p>
                         ) : null}
                       </li>
                     ))}
@@ -534,7 +561,9 @@ export function StudentAssignmentSubmissionForm({
                 ) : null}
                 {submittedFiles.length > 0 ? (
                   <div className="mt-3">
-                    <p className="text-xs font-semibold text-gray-600">Previously submitted files</p>
+                    <p className="text-xs font-semibold text-gray-600">
+                      Previously submitted files
+                    </p>
                     <ul className="mt-2 grid gap-2">
                       {submittedFiles.map((file) => (
                         <li key={file.id}>
@@ -551,7 +580,9 @@ export function StudentAssignmentSubmissionForm({
                   </div>
                 ) : null}
                 {error ? (
-                  <p role="alert" className="mt-2 text-sm text-danger">{error}</p>
+                  <p role="alert" className="mt-2 text-sm text-danger">
+                    {error}
+                  </p>
                 ) : null}
               </li>
             );

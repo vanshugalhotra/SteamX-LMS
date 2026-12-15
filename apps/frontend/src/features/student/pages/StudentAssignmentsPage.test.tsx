@@ -504,6 +504,8 @@ describe('Student assignments', () => {
     renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
     expect(await screen.findByText('This file-upload item is misconfigured.')).toBeInTheDocument();
     expect(screen.getByLabelText(/Upload your project/i)).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Submit assignment|Resubmit assignment/i })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: /Submit assignment|Resubmit assignment/i }),
+    ).toBeEnabled();
   });
 });

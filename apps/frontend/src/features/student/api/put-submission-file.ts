@@ -35,7 +35,9 @@ export function putSubmissionFile(
       }
     });
     xhr.addEventListener('error', () => {
-      reject(new SubmissionFilePutError('The upload was interrupted by a network or storage error.'));
+      reject(
+        new SubmissionFilePutError('The upload was interrupted by a network or storage error.'),
+      );
     });
     xhr.addEventListener('abort', () => {
       reject(new DOMException('Upload canceled.', 'AbortError'));
