@@ -1,30 +1,11 @@
 /**
- * Implements date-only subscription status, revocation, and retention calculations.
+ * Implements date-only subscription revocation and retention calculations; status derivation lives in entitlement/subscription-term.ts.
  * ISO date strings are compared lexically because they use YYYY-MM-DD ordering.
  */
-export enum SubscriptionStatus {
-  UPCOMING = 'UPCOMING',
-  ACTIVE = 'ACTIVE',
-  EXPIRED = 'EXPIRED',
-}
+import { deriveSubscriptionStatus, SubscriptionStatus } from '../entitlement/subscription-term.js';
 
 export type RevokeDecision =
   { action: 'DELETE' } | { action: 'END'; endDate: string } | { action: 'REJECT' };
-
-/** Derives status using inclusive start and end dates. */
-export function deriveSubscriptionStatus(
-  startDate: string,
-  endDate: string,
-  today: string,
-): SubscriptionStatus {
-  if (startDate > today) {
-    return SubscriptionStatus.UPCOMING;
-  }
-  if (endDate < today) {
-    return SubscriptionStatus.EXPIRED;
-  }
-  return SubscriptionStatus.ACTIVE;
-}
 
 /** Chooses whether revoke deletes a term starting today or later, ends a current term, or rejects an expired one. */
 export function decideSubscriptionRevoke(
@@ -32,10 +13,11 @@ export function decideSubscriptionRevoke(
   endDate: string,
   today: string,
 ): RevokeDecision {
+  // "Has any day of the term been used?" is a revoke-policy question, not the validity window.
   if (startDate >= today) {
     return { action: 'DELETE' };
   }
-  if (endDate >= today) {
+  if (deriveSubscriptionStatus(startDate, endDate, today) === SubscriptionStatus.ACTIVE) {
     return { action: 'END', endDate: addDateDays(today, -1) };
   }
   return { action: 'REJECT' };

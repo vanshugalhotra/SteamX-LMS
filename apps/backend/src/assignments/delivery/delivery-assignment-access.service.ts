@@ -4,7 +4,7 @@ import { NotFoundException } from '@nestjs/common';
 import { DeliveryStatus } from '../../generated/prisma/client.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
-import { CourseAccessService } from '../../access/course-access.service.js';
+import { CourseEntitlementService } from '../../entitlement/course-entitlement.service.js';
 import { DeliveryAccessService } from '../../access/delivery-access.service.js';
 import type { AssignmentDetailRecord } from './delivery-assignments.repository.js';
 import { DeliveryAssignmentsRepository } from './delivery-assignments.repository.js';
@@ -14,7 +14,7 @@ import { DeliveryAssignmentsRepository } from './delivery-assignments.repository
 export class DeliveryAssignmentAccessService {
   constructor(
     private readonly deliveryAccess: DeliveryAccessService,
-    private readonly courseAccess: CourseAccessService,
+    private readonly courseEntitlement: CourseEntitlementService,
     private readonly assignments: DeliveryAssignmentsRepository,
   ) {}
 
@@ -51,6 +51,6 @@ export class DeliveryAssignmentAccessService {
     if (delivery.status !== DeliveryStatus.ACTIVE) {
       throw new ConflictException(API_ERROR.DELIVERY_NOT_ACTIVE);
     }
-    await this.courseAccess.assertSubscriptionActive(delivery.schoolId, delivery.courseId);
+    await this.courseEntitlement.assertCourseAccessible(delivery.schoolId, delivery.courseId);
   }
 }

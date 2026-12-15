@@ -1,6 +1,7 @@
 import type { SubscriptionRecord } from './subscriptions.repository.js';
 import type { SubscriptionResponseDto } from './dto/subscription-response.dto.js';
-import { calculateRetainedUntil, deriveSubscriptionStatus } from './subscription-rules.js';
+import { deriveSubscriptionStatus } from '../entitlement/subscription-term.js';
+import { calculateRetainedUntil } from './subscription-rules.js';
 
 /**
  * Shapes a subscription record and its school-course summary into the public response DTO.

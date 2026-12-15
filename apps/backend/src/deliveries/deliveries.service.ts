@@ -21,7 +21,7 @@ import { SchoolsService } from '../schools/schools.service.js';
 import { resolveSchoolScope } from '../access/school-scope.js';
 import { deliveryVisibility } from '../access/delivery-visibility.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
-import { CourseAccessService } from '../access/course-access.service.js';
+import { CourseEntitlementService } from '../entitlement/course-entitlement.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import type { DeliveryListQueryDto } from './dto/delivery-list-query.dto.js';
 import type { DeliveryResponseDto } from './dto/delivery-response.dto.js';
@@ -40,7 +40,7 @@ export class DeliveriesService {
   constructor(
     private readonly deliveries: DeliveriesRepository,
     private readonly schools: SchoolsService,
-    private readonly courseAccess: CourseAccessService,
+    private readonly courseEntitlement: CourseEntitlementService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveriesService.name);
@@ -68,7 +68,7 @@ export class DeliveriesService {
       throw new ConflictException(API_ERROR.COURSE_NOT_ACTIVE);
     }
 
-    await this.courseAccess.assertSubscriptionActive(scope, body.courseId);
+    await this.courseEntitlement.assertCourseAccessible(scope, body.courseId);
     await this.assertDeliveryCapacity(scope, body.courseId);
 
     try {
@@ -148,11 +148,11 @@ export class DeliveriesService {
   ): Promise<PaginationResponseDto<DeliveryResponseDto>> {
     const scope = resolveSchoolScope(actor, query.schoolId);
     const { items, total } = await this.deliveries.findMany(scope, actor, query);
-    const activity = await this.courseAccess.getSubscriptionActivity(
+    const activity = await this.courseEntitlement.getCourseAccessibility(
       items.map(({ schoolId, courseId }) => ({ schoolId, courseId })),
     );
     const activeByPair = new Map(
-      activity.map(({ schoolId, courseId, active }) => [`${schoolId}:${courseId}`, active]),
+      activity.map(({ schoolId, courseId, accessible }) => [`${schoolId}:${courseId}`, accessible]),
     );
     return paginate(
       items.map((delivery) => {
@@ -185,13 +185,13 @@ export class DeliveriesService {
     if (!delivery) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
-    const [activity] = await this.courseAccess.getSubscriptionActivity([
+    const [activity] = await this.courseEntitlement.getCourseAccessibility([
       { schoolId: delivery.schoolId, courseId: delivery.courseId },
     ]);
     if (!activity) {
       throw new Error('Expected delivery subscription activity to exist');
     }
-    return toDeliveryResponse(delivery, activity.active);
+    return toDeliveryResponse(delivery, activity.accessible);
   }
 
   // ─────────────────────────────────────────
@@ -226,7 +226,7 @@ export class DeliveriesService {
       if (course.status !== ContentStatus.ACTIVE) {
         throw new ConflictException(API_ERROR.COURSE_NOT_ACTIVE);
       }
-      await this.courseAccess.assertSubscriptionActive(current.schoolId, current.courseId);
+      await this.courseEntitlement.assertCourseAccessible(current.schoolId, current.courseId);
       await this.assertDeliveryCapacity(current.schoolId, current.courseId);
     }
 
@@ -312,13 +312,13 @@ export class DeliveriesService {
 
   /** Adds current subscription activity to a delivery response. */
   private async toResponse(delivery: Parameters<typeof toDeliveryResponse>[0]) {
-    const [activity] = await this.courseAccess.getSubscriptionActivity([
+    const [activity] = await this.courseEntitlement.getCourseAccessibility([
       { schoolId: delivery.schoolId, courseId: delivery.courseId },
     ]);
     if (!activity) {
       throw new Error('Expected delivery subscription activity to exist');
     }
-    return toDeliveryResponse(delivery, activity.active);
+    return toDeliveryResponse(delivery, activity.accessible);
   }
 
   /**
@@ -329,7 +329,7 @@ export class DeliveriesService {
    * @throws ConflictException when the active-delivery cap is reached.
    */
   private async assertDeliveryCapacity(schoolId: string, courseId: string): Promise<void> {
-    const max = await this.courseAccess.getCurrentDeliveryLimit(schoolId, courseId);
+    const max = await this.courseEntitlement.getCurrentDeliveryLimit(schoolId, courseId);
     if (max === null) {
       throw new ForbiddenException(API_ERROR.SUBSCRIPTION_EXPIRED);
     }
@@ -361,7 +361,7 @@ export class DeliveriesService {
     ) {
       const reason = getPrismaReason(error).toLowerCase();
       if (reason.includes('deliveries exceed the subscription delivery limit')) {
-        const max = await this.courseAccess.getCurrentDeliveryLimit(schoolId, courseId);
+        const max = await this.courseEntitlement.getCurrentDeliveryLimit(schoolId, courseId);
         const used = await this.deliveries.countActiveDeliveries(schoolId, courseId);
         throw new ConflictException({
           code: API_ERROR.DELIVERY_LIMIT_REACHED.code,

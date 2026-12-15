@@ -11,7 +11,7 @@ import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { resolveSchoolScope } from '../access/school-scope.js';
-import { CourseAccessService } from '../access/course-access.service.js';
+import { CourseEntitlementService } from '../entitlement/course-entitlement.service.js';
 import { LessonContentService } from '../curriculum/lesson-content/lesson-content.service.js';
 import { LearningAccessService } from './learning-access.service.js';
 import type { LearningCourseResponseDto } from './dto/learning-course-response.dto.js';
@@ -40,7 +40,7 @@ export class LearningService {
   constructor(
     private readonly learning: LearningAccessRepository,
     private readonly access: LearningAccessService,
-    private readonly courseAccess: CourseAccessService,
+    private readonly courseEntitlement: CourseEntitlementService,
     private readonly lessonContent: LessonContentService,
     private readonly assetAccess: AssetAccessService,
     private readonly assignments: StudentAssignmentsRepository,
@@ -56,7 +56,7 @@ export class LearningService {
     const deliveryIds = items.map(({ deliveryId }) => deliveryId);
     const [{ totals, completions }, activity] = await Promise.all([
       this.learning.findStudentCourseLessonCounts(deliveryIds, auth.userId),
-      this.courseAccess.getSubscriptionActivity(
+      this.courseEntitlement.getCourseAccessibility(
         items.map(({ delivery }) => ({ schoolId, courseId: delivery.course.id })),
       ),
     ]);
@@ -66,7 +66,7 @@ export class LearningService {
       completions.map(({ deliveryId, count }) => [deliveryId, count]),
     );
     const subscriptionByCourse = new Map(
-      activity.map(({ courseId, active }) => [courseId, active]),
+      activity.map(({ courseId, accessible }) => [courseId, accessible]),
     );
 
     return paginate(

@@ -7,6 +7,7 @@ import {
   INACTIVITY_DAYS,
   OVERDUE_LOOKBACK_DAYS,
 } from './dashboard.constants.js';
+import { CourseEntitlementService } from '../entitlement/course-entitlement.service.js';
 import { DashboardRepository } from './dashboard.repository.js';
 import type {
   StudentAssignmentRow,
@@ -48,15 +49,19 @@ const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class DashboardService {
-  constructor(private readonly dashboard: DashboardRepository) {}
+  constructor(
+    private readonly dashboard: DashboardRepository,
+    private readonly courseEntitlement: CourseEntitlementService,
+  ) {}
 
   async getAdminSummary(): Promise<AdminSummaryResponseDto> {
-    const summary = await this.dashboard.getAdminSummary();
+    const today = await this.courseEntitlement.businessToday();
+    const summary = await this.dashboard.getAdminSummary(today);
     return Object.assign(new AdminSummaryResponseDto(), summary);
   }
 
   async getAdminAttention(): Promise<AdminAttentionResponseDto> {
-    const today = await this.dashboard.getBusinessToday();
+    const today = await this.courseEntitlement.businessToday();
     const videoProcessingTimeoutMinutes = VIDEO_PROCESSING_TIMEOUT_MINUTES;
     const [
       expiringSubscriptions,
@@ -106,7 +111,7 @@ export class DashboardService {
     teacherId: string,
     schoolId: string,
   ): Promise<TeacherDeliveryResponseDto[]> {
-    const today = await this.dashboard.getBusinessToday();
+    const today = await this.courseEntitlement.businessToday();
     const deliveries = await this.dashboard.findTeacherDeliveries(teacherId, schoolId, today);
     return deliveries.map((delivery) =>
       Object.assign(new TeacherDeliveryResponseDto(), {

@@ -2,6 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, SchoolStatus, UserStatus, UserType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  courseAccessSql,
+  subscriptionStatusSql,
+  subscriptionStatusWhere,
+  SubscriptionStatus,
+} from '../entitlement/subscription-term.js';
+import {
   ASSIGNMENT_LIST_LIMIT,
   ATTENTION_LIST_LIMIT,
   DRAFTS_LIMIT,
@@ -37,16 +43,6 @@ import type {
 @Injectable()
 export class DashboardRepository {
   constructor(private readonly prisma: PrismaService) {}
-
-  async getBusinessToday(): Promise<string> {
-    const [row] = await this.prisma.$queryRaw<{ today: string }[]>`
-      SELECT business_today()::text AS today
-    `;
-    if (!row) {
-      throw new Error('business_today() did not return a date');
-    }
-    return row.today;
-  }
 
   findTeacherDeliveries(
     teacherId: string,
@@ -147,8 +143,8 @@ export class DashboardRepository {
         JOIN subscriptions subscription
           ON subscription.school_id = td.school_id
          AND subscription.course_id = td.course_id
-        WHERE subscription.start_date <= ${today}::date
-          AND subscription.end_date >= ${today}::date
+        WHERE ${subscriptionStatusSql('subscription', SubscriptionStatus.ACTIVE, asDate(today))}
+          -- Reporting, not validity: only current terms ending inside the notice period.
           AND subscription.end_date <= ${today}::date + ${SUBSCRIPTION_NOTICE_DAYS}::int
         GROUP BY td.delivery_id
       )
@@ -652,19 +648,11 @@ export class DashboardRepository {
     `);
   }
 
-  async getAdminSummary(): Promise<AdminSummary> {
-    const [row] = await this.prisma.$queryRaw<{ today: string }[]>`
-      SELECT business_today()::text AS today
-    `;
-    if (!row) {
-      throw new Error('business_today() did not return a date');
-    }
-
-    const today = dateValue(row.today);
-    const subscriptionValidity = {
-      startDate: { lte: today },
-      endDate: { gte: today },
-    };
+  async getAdminSummary(today: string): Promise<AdminSummary> {
+    const subscriptionValidity = subscriptionStatusWhere(
+      SubscriptionStatus.ACTIVE,
+      dateValue(today),
+    );
     const activeSchool = { is: { status: SchoolStatus.ACTIVE } };
 
     const [validSubscriptions, schoolsWithValidSubscription, activeTeachers, activeStudents] =
@@ -722,8 +710,8 @@ export class DashboardRepository {
         FROM subscriptions s
         JOIN schools school ON school.id = s.school_id AND school.status = 'ACTIVE'
         JOIN courses course ON course.id = s.course_id
-        WHERE s.start_date <= ${today}::date
-          AND s.end_date >= ${today}::date
+        WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, asDate(today))}
+          -- Reporting, not validity: only current terms ending inside the expiring window.
           AND s.end_date <= ${today}::date + ${EXPIRING_WINDOW_DAYS}::int
         )
       `,
@@ -756,7 +744,8 @@ export class DashboardRepository {
         FROM latest_subscriptions latest
         JOIN schools school ON school.id = latest.school_id AND school.status = 'ACTIVE'
         JOIN courses course ON course.id = latest.course_id
-        WHERE latest.end_date < ${today}::date
+        WHERE ${subscriptionStatusSql('latest', SubscriptionStatus.EXPIRED, asDate(today))}
+          -- Reporting, not validity: only terms that ended inside the recently-expired window.
           AND latest.end_date >= ${today}::date - ${RECENTLY_EXPIRED_WINDOW_DAYS}::int
         )
       `,
@@ -779,8 +768,8 @@ export class DashboardRepository {
         FROM subscriptions s
         JOIN schools school ON school.id = s.school_id AND school.status = 'ACTIVE'
         JOIN courses course ON course.id = s.course_id
-        WHERE s.start_date <= ${today}::date
-          AND s.end_date >= ${today}::date
+        WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, asDate(today))}
+          -- Reporting, not validity: give new terms a setup grace period before flagging them.
           AND s.start_date < ${today}::date - ${SETUP_GRACE_DAYS}::int
       ),
       active_deliveries AS (
@@ -869,8 +858,7 @@ export class DashboardRepository {
           ON delivery.school_id = s.school_id
           AND delivery.course_id = s.course_id
           AND delivery.status = 'ACTIVE'
-        WHERE s.start_date <= ${today}::date
-          AND s.end_date >= ${today}::date
+        WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, asDate(today))}
         GROUP BY s.id, school.name, course.title
         HAVING count(delivery.id) >= s.max_deliveries
         )
@@ -958,6 +946,11 @@ function dateValue(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
 }
 
+/** The business date the service read once, as a SQL date, so every query in a response uses the same day. */
+function asDate(today: string): Prisma.Sql {
+  return Prisma.sql`${today}::date`;
+}
+
 function studentDeliveriesCte(studentId: string, schoolId: string): Prisma.Sql {
   return Prisma.sql`
     student_deliveries AS (
@@ -967,7 +960,7 @@ function studentDeliveriesCte(studentId: string, schoolId: string): Prisma.Sql {
         d.course_id,
         d.label AS delivery_label,
         course.title AS course_title,
-        has_course_access(d.school_id, d.course_id, business_today()) AS has_access
+        ${courseAccessSql('d')} AS has_access
       FROM delivery_enrollments enrollment
       JOIN deliveries d
         ON d.id = enrollment.delivery_id

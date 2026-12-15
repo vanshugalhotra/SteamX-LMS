@@ -13,7 +13,7 @@ import {
   getPrismaReason,
   isPrismaKnownError,
 } from '../../common/errors/prisma-error.js';
-import { CourseAccessService } from '../../access/course-access.service.js';
+import { CourseEntitlementService } from '../../entitlement/course-entitlement.service.js';
 import { DeliveryAccessService } from '../../access/delivery-access.service.js';
 import { getLessonReleaseIneligibilityReason } from './delivery-release-eligibility.js';
 import { DeliveryReleasesRepository } from './delivery-releases.repository.js';
@@ -30,7 +30,7 @@ export class DeliveryReleasesService {
   constructor(
     private readonly deliveryAccess: DeliveryAccessService,
     private readonly releases: DeliveryReleasesRepository,
-    private readonly courseAccess: CourseAccessService,
+    private readonly courseEntitlement: CourseEntitlementService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveryReleasesService.name);
@@ -108,7 +108,7 @@ export class DeliveryReleasesService {
   ): Promise<DeliveryLessonReleaseResponseDto> {
     const delivery = await this.deliveryAccess.load(actor, deliveryId);
     this.assertDeliveryActive(delivery.status);
-    await this.courseAccess.assertSubscriptionActive(delivery.schoolId, delivery.courseId);
+    await this.courseEntitlement.assertCourseAccessible(delivery.schoolId, delivery.courseId);
     const lesson = await this.releases.findLesson(delivery.courseId, lessonId);
     if (!lesson) {
       throw new NotFoundException(API_ERROR.LESSON_NOT_FOUND);
@@ -186,7 +186,7 @@ export class DeliveryReleasesService {
   ): Promise<DeliveryModuleReleaseResponseDto> {
     const delivery = await this.deliveryAccess.load(actor, deliveryId);
     this.assertDeliveryActive(delivery.status);
-    await this.courseAccess.assertSubscriptionActive(delivery.schoolId, delivery.courseId);
+    await this.courseEntitlement.assertCourseAccessible(delivery.schoolId, delivery.courseId);
     const module = await this.releases.findModule(delivery.courseId, moduleId);
     if (!module) {
       throw new NotFoundException(API_ERROR.MODULE_NOT_FOUND);
