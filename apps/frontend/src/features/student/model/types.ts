@@ -167,9 +167,32 @@ export interface StudentSubmissionAnswerPayload {
   answerText?: string;
 }
 
+export interface StudentSubmissionFilePayload {
+  pendingKey: string;
+  filename: string;
+}
+
+export interface StudentSubmissionFileGroupPayload {
+  itemId: string;
+  files: StudentSubmissionFilePayload[];
+}
+
 export interface StudentSubmissionPayload {
   answers: StudentSubmissionAnswerPayload[];
-  files?: never[];
+  files?: StudentSubmissionFileGroupPayload[];
+}
+
+export interface StudentSubmissionUploadInstructions {
+  pendingKey: string;
+  url: string;
+  method: 'PUT';
+  headers: Record<string, string>;
+  expiresAt: string;
+}
+
+export interface StudentSubmissionFileDownload {
+  url: string;
+  expiresAt: string;
 }
 
 export interface StudentAssignmentDetail {

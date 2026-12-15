@@ -9,13 +9,32 @@ import type {
   StudentSubmissionPayload,
 } from '../model/types';
 import { useSubmitStudentAssignment } from '../queries';
-import { textMaxLength } from '../submission-validation';
+import { fetchStudentAssignment, fetchStudentSubmissionFileDownload, initializeStudentSubmissionUpload } from '../api/api';
+import { putSubmissionFile, SubmissionFilePutError } from '../api/put-submission-file';
+import {
+  fileUploadConfig,
+  textMaxLength,
+  validateStudentFile,
+  allowedTypesLabel,
+  formatFileSize,
+} from '../submission-validation';
 
 const HTML_TAG_PATTERN = /<\/?[a-z][^>]*>/i;
 
 interface StudentAssignmentSubmissionFormProps {
   deliveryId: string;
   detail: StudentAssignmentDetail;
+}
+
+type FileUploadStatus = 'selected' | 'uploading' | 'succeeded' | 'failed';
+
+interface AssignmentFileState {
+  id: string;
+  file: File;
+  status: FileUploadStatus;
+  pendingKey?: string;
+  progress: number;
+  error?: string;
 }
 
 export function StudentAssignmentSubmissionForm({
@@ -38,22 +57,24 @@ export function StudentAssignmentSubmissionForm({
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const [fileStates, setFileStates] = useState<Record<string, AssignmentFileState[]>>({});
+  const [fileValidationErrors, setFileValidationErrors] = useState<Record<string, string>>({});
+  const [uploadMessage, setUploadMessage] = useState('');
+  const [downloadMessage, setDownloadMessage] = useState('');
   const submitStartedRef = useRef(false);
+  const fileIdCounter = useRef(0);
 
-  const supported = detail.items.every(
-    (item) => item.type === 'TEXT' || item.type === 'SINGLE_CHOICE',
-  );
-  const canSubmit = supported && detail.items.length > 0 && detail.canSubmit;
+  const canSubmit = detail.items.length > 0 && detail.canSubmit;
 
-  function validatePayload(): StudentSubmissionPayload | null {
+  function validatePayload(requireUploadedFiles = false): StudentSubmissionPayload | null {
     const errors: Record<string, string> = {};
     const payloadAnswers: StudentSubmissionAnswerPayload[] = [];
+    const payloadFiles: { itemId: string; files: { pendingKey: string; filename: string }[] }[] = [];
+    const fileErrors: Record<string, string> = {};
     const knownItemIds = new Set(detail.items.map((item) => item.id));
-
-    if (!supported) {
-      setValidationErrors({ form: 'This assignment includes an unsupported submission item.' });
-      return null;
-    }
+    const answerItemCount = detail.items.filter(
+      (item) => item.type === 'TEXT' || item.type === 'SINGLE_CHOICE',
+    ).length;
 
     for (const item of detail.items) {
       if (!knownItemIds.has(item.id)) continue;
@@ -71,7 +92,7 @@ export function StudentAssignmentSubmissionForm({
         } else {
           payloadAnswers.push({ itemId: item.id, answerText: trimmed });
         }
-      } else {
+      } else if (item.type === 'SINGLE_CHOICE') {
         const option = item.options.find((candidate) => candidate.id === value);
         if (!value || !option) {
           errors[item.id] = 'Select one option.';
@@ -81,19 +102,76 @@ export function StudentAssignmentSubmissionForm({
       }
     }
 
-    if (payloadAnswers.length !== detail.items.length) {
+    for (const item of detail.items) {
+      if (item.type !== 'FILE_UPLOAD') continue;
+      const config = fileUploadConfig(item.config);
+      if (!config) {
+        fileErrors[item.id] = 'This file-upload item is misconfigured. Contact your instructor.';
+        continue;
+      }
+      const states = fileStates[item.id] ?? [];
+      const succeeded = states.filter((state) => state.status === 'succeeded' && state.pendingKey);
+      if (states.length === 0) {
+        fileErrors[item.id] = 'Select at least one file for this item.';
+      } else if (states.length > config.maxFiles) {
+        fileErrors[item.id] = `Select no more than ${String(config.maxFiles)} file${config.maxFiles === 1 ? '' : 's'} for this item.`;
+      } else if (requireUploadedFiles && succeeded.length !== states.length) {
+        fileErrors[item.id] = 'Upload every selected file successfully before submitting.';
+      } else {
+        payloadFiles.push({
+          itemId: item.id,
+          files: succeeded.flatMap((state) =>
+            state.pendingKey
+              ? [{ pendingKey: state.pendingKey, filename: state.file.name }]
+              : [],
+          ),
+        });
+      }
+    }
+
+    if (payloadAnswers.length !== answerItemCount) {
       setValidationErrors(errors);
+      setFileValidationErrors(fileErrors);
+      return null;
+    }
+
+    if (Object.keys(fileErrors).length > 0) {
+      setValidationErrors(errors);
+      setFileValidationErrors(fileErrors);
       return null;
     }
 
     setValidationErrors({});
-    return { answers: payloadAnswers };
+    setFileValidationErrors({});
+    return { answers: payloadAnswers, ...(payloadFiles.length > 0 ? { files: payloadFiles } : {}) };
   }
 
-  function submit(payload: StudentSubmissionPayload) {
+  async function executeSubmission(payload: StudentSubmissionPayload) {
     if (submitStartedRef.current || submission.isPending) return;
     submitStartedRef.current = true;
     setSuccessMessage('');
+    setUploadMessage('');
+    setDownloadMessage('');
+
+    try {
+      const latest = await fetchStudentAssignment(deliveryId, detail.id);
+      if (latest.submission && !latest.allowResubmission) {
+        setUploadMessage(
+          'A submission already exists. Refresh and review the submitted assignment instead of submitting again.',
+        );
+        submitStartedRef.current = false;
+        return;
+      }
+    } catch (error) {
+      setUploadMessage(
+        error instanceof Error
+          ? `We could not verify the latest submission before retrying. ${getErrorMessage(error)}`
+          : 'We could not verify the latest submission before retrying.',
+      );
+      submitStartedRef.current = false;
+      return;
+    }
+
     submission.mutate(
       { deliveryId, assignmentId: detail.id, payload },
       {
@@ -102,6 +180,7 @@ export function StudentAssignmentSubmissionForm({
           setSuccessMessage(
             detail.submission ? 'Your submission was resubmitted.' : 'Assignment submitted.',
           );
+          setUploadMessage('');
         },
         onSettled: () => {
           submitStartedRef.current = false;
@@ -110,7 +189,129 @@ export function StudentAssignmentSubmissionForm({
     );
   }
 
-  function requestSubmit() {
+  function submit(payload: StudentSubmissionPayload) {
+    void executeSubmission(payload);
+  }
+
+  function handleFilesSelected(itemId: string, selectedFiles: FileList | null) {
+    if (!selectedFiles) return;
+    const item = detail.items.find((candidate) => candidate.id === itemId);
+    if (!item) return;
+    const config = fileUploadConfig(item.config);
+    if (!config) {
+      setFileValidationErrors((current) => ({
+        ...current,
+        [itemId]: 'This file-upload item is misconfigured. Contact your instructor.',
+      }));
+      return;
+    }
+
+    const current = fileStates[itemId] ?? [];
+    const incoming = Array.from(selectedFiles);
+    const combined = [...current, ...incoming];
+    if (combined.length > config.maxFiles) {
+      setFileValidationErrors((currentErrors) => ({
+        ...currentErrors,
+        [itemId]: `Select no more than ${String(config.maxFiles)} file${config.maxFiles === 1 ? '' : 's'} for this item.`,
+      }));
+      return;
+    }
+
+    const accepted: AssignmentFileState[] = [];
+    const errors: string[] = [];
+    for (const file of incoming) {
+      const error = validateStudentFile(file, config);
+      if (error) {
+        errors.push(`${file.name}: ${error}`);
+      } else {
+        accepted.push({
+          id: `file-${String(++fileIdCounter.current)}`,
+          file,
+          status: 'selected',
+          progress: 0,
+        });
+      }
+    }
+    setFileStates((states) => ({ ...states, [itemId]: [...current, ...accepted] }));
+    setFileValidationErrors((currentErrors) => ({
+      ...currentErrors,
+      [itemId]: errors[0] ?? '',
+    }));
+  }
+
+  async function uploadFiles() {
+    for (const item of detail.items) {
+      if (item.type !== 'FILE_UPLOAD') continue;
+      const states = fileStates[item.id] ?? [];
+      for (const state of states) {
+        if (state.status === 'succeeded') continue;
+        try {
+          setFileStates((current) => ({
+            ...current,
+            [item.id]: (current[item.id] ?? []).map((candidate) =>
+              candidate.id === state.id
+                ? { ...candidate, status: 'uploading', progress: 0, error: undefined }
+                : candidate,
+            ),
+          }));
+          const instructions = await initializeStudentSubmissionUpload(
+            deliveryId,
+            detail.id,
+            item.id,
+            {
+              filename: state.file.name,
+              mimeType: state.file.type.trim().toLowerCase(),
+              sizeBytes: state.file.size,
+            },
+          );
+          const expiresAt = Date.parse(instructions.expiresAt);
+          if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+            throw new SubmissionFilePutError('The upload link is invalid or expired. Retry to request a fresh link.');
+          }
+          const task = putSubmissionFile(instructions, state.file, (progress) => {
+            setFileStates((current) => ({
+              ...current,
+              [item.id]: (current[item.id] ?? []).map((candidate) =>
+                candidate.id === state.id ? { ...candidate, progress } : candidate,
+              ),
+            }));
+          });
+          await task.promise;
+          setFileStates((current) => ({
+            ...current,
+            [item.id]: (current[item.id] ?? []).map((candidate) =>
+              candidate.id === state.id
+                ? { ...candidate, status: 'succeeded', progress: 100, pendingKey: instructions.pendingKey }
+                : candidate,
+            ),
+          }));
+        } catch (error) {
+          const message =
+            error instanceof SubmissionFilePutError
+              ? error.status
+                ? `The upload failed (HTTP ${String(error.status)}). Retry this file.`
+                : error.message
+              : getErrorMessage(error, {
+                  SUBMISSION_UPLOAD_NOT_COMPLETE:
+                    'The upload is not complete. Retry this file.',
+                });
+          setFileStates((current) => ({
+            ...current,
+            [item.id]: (current[item.id] ?? []).map((candidate) =>
+              candidate.id === state.id
+                ? { ...candidate, status: 'failed', progress: 0, error: message }
+                : candidate,
+            ),
+          }));
+          setUploadMessage(`${state.file.name}: ${message}`);
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  async function requestSubmitWithUploads() {
     if (submitStartedRef.current || submission.isPending || !canSubmit) return;
     const payload = validatePayload();
     if (!payload) return;
@@ -118,18 +319,53 @@ export function StudentAssignmentSubmissionForm({
       setConfirmOpen(true);
       return;
     }
+    submitStartedRef.current = true;
+    setUploadMessage('');
+    setSuccessMessage('');
+    try {
+      const latest = await fetchStudentAssignment(deliveryId, detail.id);
+      if (latest.submission && !latest.allowResubmission) {
+        setUploadMessage(
+          'A submission already exists. Refresh and review the submitted assignment instead of submitting again.',
+        );
+        return;
+      }
+    } catch (error) {
+      setUploadMessage(`We could not verify the latest submission before retrying. ${getErrorMessage(error)}`);
+      return;
+    } finally {
+      submitStartedRef.current = false;
+    }
+
+    const hasFileItems = detail.items.some((item) => item.type === 'FILE_UPLOAD');
+    if (hasFileItems) {
+      submitStartedRef.current = true;
+      const uploaded = await uploadFiles();
+      submitStartedRef.current = false;
+      if (!uploaded) return;
+      const retryPayload = validatePayload(true);
+      if (!retryPayload) return;
+      submit(retryPayload);
+      return;
+    }
     submit(payload);
   }
 
-  if (!supported) {
-    return (
-      <article className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6">
-        <h2 className="text-lg font-semibold">Submission not supported</h2>
-        <Alert className="mt-3">
-          This assignment includes file-upload items. File submission is not available in this view.
-        </Alert>
-      </article>
-    );
+  async function downloadSubmittedFile(fileId: string) {
+    setDownloadMessage('');
+    try {
+      const access = await fetchStudentSubmissionFileDownload(deliveryId, detail.id, fileId);
+      if (!access.url) {
+        setDownloadMessage('The download link was not available. Retry to request a fresh link.');
+        return;
+      }
+      window.open(access.url, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      setDownloadMessage(getErrorMessage(error, {
+        FORBIDDEN: 'You are not authorized to download this file.',
+        NOT_FOUND: 'This submitted file could not be found.',
+      }));
+    }
   }
 
   if (detail.items.length === 0) {
@@ -152,13 +388,17 @@ export function StudentAssignmentSubmissionForm({
           'This assignment contains incomplete file-upload work and cannot be submitted here.',
       })
     : '';
+  const isUploading = Object.values(fileStates).some((states) =>
+    states.some((state) => state.status === 'uploading'),
+  );
+  const overallPending = submission.isPending || isUploading;
 
   return (
     <form
       className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
-        requestSubmit();
+        void requestSubmitWithUploads();
       }}
       noValidate
     >
@@ -169,6 +409,8 @@ export function StudentAssignmentSubmissionForm({
         </Alert>
       ) : null}
       {mutationMessage ? <Alert className="mt-4">{mutationMessage}</Alert> : null}
+      {uploadMessage ? <Alert className="mt-4">{uploadMessage}</Alert> : null}
+      {downloadMessage ? <Alert className="mt-4">{downloadMessage}</Alert> : null}
       <ol className="mt-4 grid gap-4">
         {detail.items.map((item) => {
           const error = validationErrors[item.id] ?? fieldErrors[item.id];
@@ -202,6 +444,114 @@ export function StudentAssignmentSubmissionForm({
                   <p id={`answer-error-${item.id}`} className="mt-2 text-sm text-danger">
                     {error}
                   </p>
+                ) : null}
+              </li>
+            );
+          }
+
+          if (item.type === 'FILE_UPLOAD') {
+            const config = fileUploadConfig(item.config);
+            const states = fileStates[item.id] ?? [];
+            const error = fileValidationErrors[item.id];
+            const submittedFiles = detail.submission?.files.filter((file) => file.itemId === item.id) ?? [];
+            return (
+              <li key={item.id} className="rounded-2xl border border-gray-200 p-4 sm:p-5">
+                <label htmlFor={`files-${item.id}`} className="text-sm font-semibold">
+                  {item.position}. {item.prompt}
+                </label>
+                {config ? (
+                  <p className="mt-1 text-xs text-gray-500">
+                    File upload · Required · Up to {config.maxFiles} file{config.maxFiles === 1 ? '' : 's'} · {allowedTypesLabel(config.allowedTypes)} · {formatFileSize(Math.min(config.maxSizeMb * 1024 * 1024, 25 * 1024 * 1024))} each
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-danger">This file-upload item is misconfigured.</p>
+                )}
+                <input
+                  id={`files-${item.id}`}
+                  type="file"
+                  multiple={Boolean(config && config.maxFiles > 1)}
+                  disabled={!canSubmit || submission.isPending || !config}
+                  accept={
+                    config
+                      ? [
+                          config.allowedTypes.includes('PDF') ? '.pdf,application/pdf' : '',
+                          config.allowedTypes.includes('IMAGE')
+                            ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
+                            : '',
+                        ].filter(Boolean).join(',')
+                      : undefined
+                  }
+                  onChange={(event) => {
+                    handleFilesSelected(item.id, event.target.files);
+                    event.target.value = '';
+                  }}
+                  className="mt-3 block w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-navy file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+                />
+                {states.length > 0 ? (
+                  <ul className="mt-3 grid gap-2">
+                    {states.map((state) => (
+                      <li key={state.id} className="rounded-xl border border-gray-200 px-3 py-2 text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="min-w-0 truncate font-medium">{state.file.name}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-gray-600">
+                              {state.status === 'selected'
+                                ? 'Pending upload'
+                                : state.status === 'uploading'
+                                  ? `Uploading ${String(state.progress)}%`
+                                  : state.status === 'succeeded'
+                                    ? 'Uploaded'
+                                    : 'Upload failed'}
+                            </span>
+                            {state.status !== 'uploading' ? (
+                              <button
+                                type="button"
+                                className="text-xs font-semibold text-danger hover:underline"
+                                onClick={() => {
+                                  setFileStates((current) => ({
+                                    ...current,
+                                    [item.id]: (current[item.id] ?? []).filter(
+                                      (candidate) => candidate.id !== state.id,
+                                    ),
+                                  }));
+                                  setFileValidationErrors((current) => ({
+                                    ...current,
+                                    [item.id]: '',
+                                  }));
+                                }}
+                              >
+                                Remove
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                        {state.error ? (
+                          <p role="alert" className="mt-1 text-xs text-danger">{state.error}</p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {submittedFiles.length > 0 ? (
+                  <div className="mt-3">
+                    <p className="text-xs font-semibold text-gray-600">Previously submitted files</p>
+                    <ul className="mt-2 grid gap-2">
+                      {submittedFiles.map((file) => (
+                        <li key={file.id}>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => void downloadSubmittedFile(file.id)}
+                          >
+                            Download {file.filename}
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {error ? (
+                  <p role="alert" className="mt-2 text-sm text-danger">{error}</p>
                 ) : null}
               </li>
             );
@@ -252,14 +602,16 @@ export function StudentAssignmentSubmissionForm({
             Latest submission: {new Date(detail.submission.submittedAt).toLocaleString()}
           </p>
         ) : null}
-        <Button type="submit" disabled={!canSubmit || submission.isPending}>
-          {submission.isPending
-            ? detail.submission
-              ? 'Resubmitting…'
-              : 'Submitting…'
-            : detail.submission
-              ? 'Resubmit assignment'
-              : 'Submit assignment'}
+        <Button type="submit" disabled={!canSubmit || overallPending}>
+          {isUploading
+            ? 'Uploading…'
+            : submission.isPending
+              ? detail.submission
+                ? 'Resubmitting…'
+                : 'Submitting…'
+              : detail.submission
+                ? 'Resubmit assignment'
+                : 'Submit assignment'}
         </Button>
       </div>
 
@@ -268,14 +620,22 @@ export function StudentAssignmentSubmissionForm({
         title="Resubmit graded assignment?"
         description="This assignment has an existing grade. Resubmitting will replace the previous submission and may clear the grade."
         confirmLabel="Resubmit"
-        pending={submission.isPending}
-        pendingLabel="Resubmitting…"
+        pending={overallPending}
+        pendingLabel={isUploading ? 'Uploading…' : 'Resubmitting…'}
         onCancel={() => {
           setConfirmOpen(false);
         }}
         onConfirm={() => {
           const payload = validatePayload();
-          if (payload) submit(payload);
+          if (!payload) return;
+          void (async () => {
+            submitStartedRef.current = true;
+            const uploaded = await uploadFiles();
+            submitStartedRef.current = false;
+            if (!uploaded) return;
+            const retryPayload = validatePayload(true);
+            if (retryPayload) submit(retryPayload);
+          })();
         }}
       />
     </form>
