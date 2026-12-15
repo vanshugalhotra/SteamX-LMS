@@ -332,12 +332,13 @@ describe('Assignment invariants', () => {
       200,
     );
 
+    // Deliberate (ACC-5, client decision): teachers read the full template blueprint of their
+    // courses, answer keys included. Students never reach templates (403 at the guard).
     assertStatus(
       await api.send('GET', `/api/v1/assignment-templates/${templateId}`, {
         cookie: teacherACookie,
       }),
-      403,
-      'PERMISSION_REQUIRED',
+      200,
     );
     const teacherDetail = await api.send(
       'GET',

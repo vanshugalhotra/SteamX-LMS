@@ -683,7 +683,7 @@ model AssignmentTemplate {
   copies Assignment[]
   // [CHECK] num_nonnulls(module_id, lesson_id) <= 1; length(btrim(title)) > 0;
   //         jsonb_typeof(blueprint) = 'object'.
-  // [SERVICE] created_by authorization; teachers never read blueprint (it contains answer keys), which is copied server-side.
+  // [SERVICE] created_by authorization; teachers read the full blueprint (answer keys included) of visible templates.
 
   @@index([courseId])
   @@map("assignment_templates")

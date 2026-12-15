@@ -1197,12 +1197,16 @@ omitted blueprint to empty items, a null rubric, and resubmission disabled.
 
 ### `GET /assignment-templates` and `GET /assignment-templates/:id`
 
-Caller: platform admin with `assignment.template.manage`.
+Caller: `admin` or `teacher` with `assignment.template.read`. Admins see every template; teachers see
+ACTIVE templates of courses of ACTIVE deliveries where they have an active assignment.
 
 - [auto] When listing templates with course, module, lesson, or status filters and page settings -> expect matching summaries ordered by most recently updated.
 - [auto] When a summary is returned -> expect item count, unique item types, rubric and resubmission metadata, and no blueprint or answer keys.
 - [auto] When an admin reads a template by ID -> expect the full blueprint including `isCorrect`; a missing valid UUID returns `404 NOT_FOUND`.
-- [auto] When teacher or student calls either route -> expect `403 FORBIDDEN`; without a cookie -> expect `401 UNAUTHORIZED`.
+- [auto] When a teacher reads a visible template -> expect the full blueprint including `isCorrect` (deliberate).
+- [auto] When a teacher requests a DRAFT, ARCHIVED or other-course template, or is removed, on an INACTIVE delivery, or in another school -> absent from the list and `404 NOT_FOUND` on detail.
+- [auto] Filters (`courseId`, `status`) only narrow the teacher rule; `status=DRAFT` returns nothing to a teacher.
+- [auto] When a student calls either route -> expect `403 FORBIDDEN`; without a cookie -> expect `401 UNAUTHORIZED`.
 
 ### `PATCH /assignment-templates/:id` and `PATCH /assignment-templates/:id/status`
 

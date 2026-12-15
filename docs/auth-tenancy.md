@@ -64,6 +64,15 @@ Teacher student management (records per [Access layer](./access.md)):
 - Rename SteamX ID, status, update, delete, `GET /users` and teacher/admin creation stay admin-only
   by permission key (403 for teachers).
 
+Teacher reads of shared data:
+
+- `GET /assignment-templates` and `GET /assignment-templates/:id` use `assignment.template.read`.
+  Teachers see ACTIVE templates of courses of ACTIVE deliveries they are assigned to (else 404),
+  including the full blueprint with answer keys, on purpose. Template writes keep
+  `assignment.template.manage` (admin-only).
+- `GET /class-sections` and `GET /class-sections/:id` use `classsection.read`; teachers see their own
+  school only (another school's section is 404). Writes keep `classsection.manage`.
+
 ## Main flows
 
 - **Session endpoints (`auth.controller.ts`):**

@@ -56,9 +56,10 @@ single-record check can never disagree. Wrong role throws 403 inside the rule it
 lookup. Combine fragments with `AND`; spreading lets a later `OR` (such as a search) overwrite one.
 Loaders (`DeliveryAccessService`, `CourseAccessService`) throw the typed 403/404 themselves.
 
-Template visibility decides which templates a teacher may list or copy. The full blueprint with
-answer keys (`GET /assignment-templates/:id`) is an authoring view and stays platform-only
-(`assertPlatformStaff`), matching template-derived copies, which hide answer keys from teachers.
+Template visibility decides which templates a teacher may list, read and copy. Teachers read the
+full blueprint of a visible template, answer keys included (`GET /assignment-templates/:id`): this is
+deliberate and confirmed by the client. Template writes stay platform-only (`assertPlatformStaff`).
+List filters (`courseId`, `status`, ...) are combined with the rule using `AND`, so they only narrow it.
 Rules fail closed: each user type is handled explicitly (`deliveryVisibility` throws 403 for
 students), and repository methods take the visibility predicate as a required argument.
 

@@ -16,8 +16,6 @@ const ROUTE_DECORATORS = new Set([
   'Sse',
 ]);
 const POLICY_DECORATORS = new Set(['AuthenticatedOnly', 'Public', 'RequirePermission']);
-// assignment.template.read is granted before route wiring (ACC-5); this test checks route policy
-// declarations, not whether every seeded grant already has a route.
 
 function getTypeScriptFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

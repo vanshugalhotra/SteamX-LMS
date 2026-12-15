@@ -1,8 +1,8 @@
 /**
- * Template authoring and the full-blueprint view are platform-only inside the service, not just at
- * the route. Route tests cannot catch a removed service check because the guard answers 403 first.
+ * Template authoring is platform-only inside the service, not just at the route. Route tests cannot
+ * catch a removed service check because the guard answers 403 first. Reads follow templateVisibility.
  */
-import { ForbiddenException, INestApplication } from '@nestjs/common';
+import { ForbiddenException, INestApplication, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { ContentStatus, UserType } from '../../src/generated/prisma/client.js';
@@ -37,12 +37,15 @@ describe('Assignment template service permissions (database)', () => {
   const id = randomUUID();
 
   it.each([
-    ['findById (answer keys)', () => templates.findById(teacher, id)],
     ['create', () => templates.create(teacher, { courseId: randomUUID(), title: 'Nope' })],
     ['update', () => templates.update(teacher, id, { title: 'Nope' })],
     ['updateStatus', () => templates.updateStatus(teacher, id, ContentStatus.ACTIVE)],
     ['delete', () => templates.delete(teacher, id)],
   ])('rejects a teacher on %s with 403 before any lookup', async (_name, call) => {
     await expect(call()).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('answers a teacher detail read outside templateVisibility with 404', async () => {
+    await expect(templates.findById(teacher, id)).rejects.toBeInstanceOf(NotFoundException);
   });
 });
