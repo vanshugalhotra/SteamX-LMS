@@ -30,6 +30,23 @@ related schema or workflow.
   Decision: class/section names are school-owned rows. Consequence: uniqueness is enforced within
   a school.
 
+## Request checks
+
+See [Request checks](./request-checks.md) for how these fit together.
+
+- **Three layers:** Context: role, actor-vs-record and record-state rules were mixed in services.
+  Decision: permission keys, `src/access/` and `src/entitlement/` each answer one question.
+  Consequence: a new rule has one obvious home, and each layer has its own guard test.
+- **Entitlement separate from access:** Context: "is this course or delivery usable now?" has the
+  same answer whoever asks. Decision: entitlement takes no actor and imports neither `src/access/`
+  nor auth. Consequence: the same rule runs inside locked transactions and raw SQL dashboards, and
+  scope rules cannot leak into it.
+- **DB triggers stay the backstop:** Context: TS checks can race with concurrent writes or be
+  skipped by a new caller. Decision: triggers and constraints remain the final authority; TS checks
+  only give friendlier errors and must agree with them. Consequence: the
+  [rule catalog](../entitlements.md#rule-catalog) lists each rule's trigger, or "none" where TS is
+  the only check.
+
 ## Deliveries and enrollment
 
 - **Enrollment grants learning access:** Context: class-section membership can change. Decision:

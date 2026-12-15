@@ -3,13 +3,10 @@
 `apps/backend/src/entitlement/` answers one kind of question: **is this record usable right now,
 regardless of who asks?** A service asks a named question and never works out the answer itself.
 
-## Three layers
+Adding an endpoint? Start with the [checklist](./architecture/request-checks.md#adding-a-new-endpoint);
+how permission, scope and entitlement fit together is on the same page.
 
-| Layer       | Question                                 | Home                                     |
-| ----------- | ---------------------------------------- | ---------------------------------------- |
-| Permission  | May this role call this action?          | Route guard and permission keys          |
-| Scope       | May this actor touch this record?        | `src/access/` ([access.md](./access.md)) |
-| Entitlement | Is this record usable now, whoever asks? | `src/entitlement/` (this page)           |
+## Boundary
 
 Entitlement has no actor. A rule that needs the actor is scope and belongs in `src/access/`.
 `src/entitlement/` imports only Prisma, config and `common/`; it never imports a feature module,

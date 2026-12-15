@@ -4,26 +4,15 @@ The single source of truth for "may this actor touch this record?". Rules live i
 `apps/backend/src/access/`; the access matrix (`apps/backend/test/support/access-matrix.ts`) checks
 them on every scoped route. Other docs link here rather than restating these rules.
 
-## Permission vs scope
+Adding an endpoint? Start with the [checklist](./architecture/request-checks.md#adding-a-new-endpoint).
+How scope relates to permission and entitlement, and the scope vocabulary (active delivery
+assignment, managed, enrollable, visible template), are on the same page.
 
-- **Permission** (route guard, `@RequirePermission(...)`): may this role call this action at all?
-  Carries no record. Grants are listed in [Auth & tenancy](./auth-tenancy.md).
-  `assertPlatformStaff(actor)` is a permission check too: a role test with no record.
-- **Scope** (`src/access/`): may this actor touch this record? Services and repositories ask
-  `access/` and never re-derive the answer.
+## What is and isn't scope
 
-Both always apply: a route needs the permission and the record must be in scope. Content state
-(released, published, audience, asset signing) is not scope; it stays in `learning` and `assets`.
-
-## Vocabulary
-
-- **Active delivery assignment:** a `DeliveryTeacher` row with `removedAt = null`.
-- **Managed student:** a student with an ACTIVE enrollment in an ACTIVE delivery where the teacher
-  has an active delivery assignment. Enrolling grants it; removing the enrollment ends it.
-- **Enrollable student:** any ACTIVE student in the delivery's school. Only for choosing whom to
-  enroll; minimal fields (`enrollableStudentSelect`: id, name, SteamX ID, class section).
-- **Visible template:** for a teacher, an ACTIVE template whose course is the course of an ACTIVE
-  delivery where they have an active delivery assignment.
+Services and repositories ask `access/` and never re-derive the answer. `assertPlatformStaff(actor)`
+is a permission check, not scope: a role test with no record. Content state (released, published,
+audience, asset signing) is not scope either; it stays in `learning` and `assets`.
 
 ## What each actor can see
 
@@ -84,13 +73,13 @@ only the status. `route-policy-coverage.spec.ts` (unit suite) fails when a route
 `@Public` or `@AuthenticatedOnly` is in neither `ACCESS_MATRIX` nor `NO_RECORD_SCOPE`, and when
 either names a route that no longer exists.
 
-### Adding a scoped route
+A matrix row uses a preset (`deliveryScoped`, `schoolScoped`, `adminOnly`, ...) or an explicit
+status per actor; the feature's own e2e test still covers behavior and response bodies.
 
-1. Pick the permission key; never add a role check in the controller.
-2. Load the record through an `access/` rule (`DeliveryAccessService.load`, a visibility fragment,
-   `resolveSchoolScope`); out of scope is 404, wrong role is 403.
-3. If no existing rule fits, add one to `src/access/` with a unit or db test.
-4. Write the feature e2e test for behavior and response bodies.
-5. Add a row to `ACCESS_MATRIX` with a preset (`deliveryScoped`, `schoolScoped`, `adminOnly`, ...)
-   or an explicit status per actor. A global resource with no record scope goes in
-   `NO_RECORD_SCOPE` with a reason instead.
+## Adding an access rule
+
+1. Use an existing rule if one fits (`DeliveryAccessService.load`, a visibility fragment,
+   `resolveSchoolScope`).
+2. Otherwise add one function to `src/access/`: a Prisma `where` fragment that fails closed for each
+   user type, with a unit or db test.
+3. Use it as both the list filter and the 404 lookup, and add the route to the access matrix.

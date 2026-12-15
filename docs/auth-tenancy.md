@@ -1,7 +1,7 @@
 # Auth & Tenancy
 
 Cookie-based session authentication, default-deny RBAC, and school tenant isolation (`apps/backend/src/auth/**`).
-To protect a route, declare `@RequirePermission(...)`, `@AuthenticatedOnly()`, or `@Public()`, apply record scope and add an access-matrix row as described in [Access & scope](./access.md#adding-a-scoped-route), and check endpoints in Swagger at `/api/docs` (when `SWAGGER_ENABLED=true`).
+To add a route, follow the [endpoint checklist](./architecture/request-checks.md#adding-a-new-endpoint); check endpoints in Swagger at `/api/docs` (when `SWAGGER_ENABLED=true`).
 
 ## Key rules
 

@@ -13,7 +13,8 @@ This index helps developers find the guide for the task they are working on.
 | If you need to…                                   | Read                                                                                                                         |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Change authentication or permission grants        | [Auth & tenancy](./auth-tenancy.md)                                                                                          |
-| Add a route or decide who may see a record        | [Access & scope](./access.md)                                                                                                |
+| Add an endpoint or decide where a rule belongs    | [Request checks](./architecture/request-checks.md)                                                                           |
+| Decide who may see a record                       | [Access & scope](./access.md)                                                                                                |
 | Check whether a course is usable now              | [Entitlements](./entitlements.md)                                                                                            |
 | Understand rate limits, WAF, or pool backpressure | [Rate-limiting strategy](./architecture/rate-limiting-strategy.md)                                                           |
 | Change persistence rules or a migration           | [Database](./architecture/database.md)                                                                                       |
