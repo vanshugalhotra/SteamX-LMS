@@ -5,13 +5,13 @@ import type { AuthContext } from '../../src/auth/types/auth-context.js';
 import { AppModule } from '../../src/app.module.js';
 import { createTestSchool } from '../support/factories/fixtures.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { CourseAccessService } from '../../src/access/course-access.service.js';
+import { CourseEntitlementService } from '../../src/entitlement/course-entitlement.service.js';
 import { SubscriptionsService } from '../../src/subscriptions/subscriptions.service.js';
 
 describe('Course access service (database)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
-  let courseAccess: CourseAccessService;
+  let courseAccess: CourseEntitlementService;
   let subscriptions: SubscriptionsService;
   let schoolAId: string;
   let schoolBId: string;
@@ -27,7 +27,7 @@ describe('Course access service (database)', () => {
     app = moduleFixture.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
-    courseAccess = app.get(CourseAccessService);
+    courseAccess = app.get(CourseEntitlementService);
     subscriptions = app.get(SubscriptionsService);
   });
 
@@ -106,7 +106,7 @@ describe('Course access service (database)', () => {
   async function expectExpired(schoolId: string, courseId: string): Promise<void> {
     let failure: unknown;
     try {
-      await courseAccess.assertSubscriptionActive(schoolId, courseId);
+      await courseAccess.assertCourseAccessible(schoolId, courseId);
     } catch (error) {
       failure = error;
     }
@@ -121,10 +121,10 @@ describe('Course access service (database)', () => {
 
   it('allows subscriptions starting and ending today, inclusively', async () => {
     await createSubscription(schoolAId, courseAId, today, tomorrow);
-    await courseAccess.assertSubscriptionActive(schoolAId, courseAId);
+    await courseAccess.assertCourseAccessible(schoolAId, courseAId);
 
     await createSubscription(schoolAId, courseBId, yesterday, today);
-    await courseAccess.assertSubscriptionActive(schoolAId, courseBId);
+    await courseAccess.assertCourseAccessible(schoolAId, courseBId);
   });
 
   it('denies ended, upcoming, missing, other-school, and other-course subscriptions', async () => {
@@ -159,7 +159,7 @@ describe('Course access service (database)', () => {
     });
 
     expect(renewal.startDate).toBe(today);
-    await courseAccess.assertSubscriptionActive(schoolAId, courseAId);
+    await courseAccess.assertCourseAccessible(schoolAId, courseAId);
     const unchangedSource = await prisma.subscription.findUniqueOrThrow({
       where: { id: source.id },
     });

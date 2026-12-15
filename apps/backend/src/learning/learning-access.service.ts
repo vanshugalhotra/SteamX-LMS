@@ -9,7 +9,7 @@ import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { resolveSchoolScope } from '../access/school-scope.js';
 import { DeliveryAccessService } from '../access/delivery-access.service.js';
-import { CourseAccessService } from '../access/course-access.service.js';
+import { CourseEntitlementService } from '../entitlement/course-entitlement.service.js';
 import { LearningAccessRepository } from './learning-access.repository.js';
 
 const LEARNING_ROLE = {
@@ -39,7 +39,7 @@ export type LearningAccessResult = {
 export class LearningAccessService {
   constructor(
     private readonly learning: LearningAccessRepository,
-    private readonly courseAccess: CourseAccessService,
+    private readonly courseEntitlement: CourseEntitlementService,
     private readonly deliveryAccess: DeliveryAccessService,
   ) {}
 
@@ -95,7 +95,7 @@ export class LearningAccessService {
       lesson = lessonRecord;
     }
 
-    await this.courseAccess.assertSubscriptionActive(schoolId, delivery.courseId);
+    await this.courseEntitlement.assertCourseAccessible(schoolId, delivery.courseId);
 
     const result: LearningAccessResult = {
       role,

@@ -14,6 +14,7 @@ import { API_ERROR } from '../common/errors/api-errors.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
+import { CourseEntitlementService } from '../entitlement/course-entitlement.service.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { CreateSubscriptionDto } from './dto/create-subscription.dto.js';
 import type { RenewSubscriptionDto } from './dto/renew-subscription.dto.js';
@@ -36,6 +37,7 @@ import type {
 export class SubscriptionsService {
   constructor(
     private readonly subscriptions: SubscriptionsRepository,
+    private readonly courseEntitlement: CourseEntitlementService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(SubscriptionsService.name);
@@ -53,7 +55,7 @@ export class SubscriptionsService {
    */
   async create(actor: AuthContext, body: CreateSubscriptionDto): Promise<SubscriptionResponseDto> {
     assertPlatformStaff(actor);
-    const today = await this.today();
+    const today = await this.courseEntitlement.businessToday();
     this.assertDateRange(body.startDate, body.endDate);
     try {
       const result = await this.subscriptions.create(body);
@@ -90,7 +92,7 @@ export class SubscriptionsService {
     query: SubscriptionListQueryDto,
   ): Promise<PaginationResponseDto<SubscriptionResponseDto>> {
     assertPlatformStaff(actor);
-    const today = await this.today();
+    const today = await this.courseEntitlement.businessToday();
     const { items, total } = await this.subscriptions.findMany(query, today);
     const summaries = await this.subscriptions.findDerivedFieldsBySchoolCourse(
       items.map(({ schoolId, courseId }) => ({ schoolId, courseId })),
@@ -127,7 +129,7 @@ export class SubscriptionsService {
    */
   async findById(actor: AuthContext, id: string): Promise<SubscriptionResponseDto> {
     assertPlatformStaff(actor);
-    const today = await this.today();
+    const today = await this.courseEntitlement.businessToday();
     const subscription = await this.subscriptions.findById(id);
     if (!subscription) {
       throw new NotFoundException(API_ERROR.SUBSCRIPTION_NOT_FOUND);
@@ -153,7 +155,7 @@ export class SubscriptionsService {
     body: UpdateSubscriptionDto,
   ): Promise<SubscriptionResponseDto> {
     assertPlatformStaff(actor);
-    const today = await this.today();
+    const today = await this.courseEntitlement.businessToday();
     if (Object.values(body).every((value) => value === undefined)) {
       throw new BadRequestException(API_ERROR.EMPTY_UPDATE);
     }
@@ -203,7 +205,7 @@ export class SubscriptionsService {
    */
   async revoke(actor: AuthContext, id: string): Promise<void> {
     assertPlatformStaff(actor);
-    const today = await this.today();
+    const today = await this.courseEntitlement.businessToday();
     const current = await this.subscriptions.findById(id);
     if (!current) {
       throw new NotFoundException(API_ERROR.SUBSCRIPTION_NOT_FOUND);
@@ -249,7 +251,7 @@ export class SubscriptionsService {
     body: RenewSubscriptionDto,
   ): Promise<SubscriptionResponseDto> {
     assertPlatformStaff(actor);
-    const today = await this.today();
+    const today = await this.courseEntitlement.businessToday();
     const current = await this.subscriptions.findById(id);
     if (!current) {
       throw new NotFoundException(API_ERROR.SUBSCRIPTION_NOT_FOUND);
@@ -283,15 +285,6 @@ export class SubscriptionsService {
       this.throwWriteError(error);
       throw error;
     }
-  }
-
-  /** Loads the business date used for subscription lifecycle decisions. */
-  private async today(): Promise<string> {
-    const [row] = await this.subscriptions.getBusinessToday();
-    if (!row) {
-      throw new Error('business_today() did not return a date');
-    }
-    return row.today;
   }
 
   /**

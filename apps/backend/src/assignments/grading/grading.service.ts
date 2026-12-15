@@ -9,7 +9,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { DOWNLOAD_URL_TTL_SECONDS } from '../../config/app-constants.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
-import { CourseAccessService } from '../../access/course-access.service.js';
+import { CourseEntitlementService } from '../../entitlement/course-entitlement.service.js';
 import { StorageService } from '../../storage/storage.service.js';
 import { paginate } from '../../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
@@ -36,7 +36,7 @@ export class GradingService {
   constructor(
     private readonly access: DeliveryAssignmentAccessService,
     private readonly grading: GradingRepository,
-    private readonly courseAccess: CourseAccessService,
+    private readonly courseEntitlement: CourseEntitlementService,
     private readonly storage: StorageService,
     private readonly logger: PinoLogger,
   ) {
@@ -88,7 +88,7 @@ export class GradingService {
     fileId: string,
   ): Promise<TeacherSubmissionFileDownloadDto> {
     const delivery = await this.access.loadForRead(actor, deliveryId);
-    await this.courseAccess.assertSubscriptionActive(delivery.schoolId, delivery.courseId);
+    await this.courseEntitlement.assertCourseAccessible(delivery.schoolId, delivery.courseId);
     const file = await this.grading.findFile({
       deliveryId,
       assignmentId,

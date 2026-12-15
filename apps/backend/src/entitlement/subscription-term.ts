@@ -1,0 +1,87 @@
+/**
+ * The subscription date window, defined once per syntax (TS, Prisma where, raw SQL); the DB pair is has_course_access().
+ * A term covers a date when start_date <= date <= end_date (both inclusive). Code outside src/entitlement must not
+ * compare start_date/end_date against a date itself; the guard in entitlement-guard.spec.ts enforces this.
+ */
+import { Prisma } from '../generated/prisma/client.js';
+
+export enum SubscriptionStatus {
+  UPCOMING = 'UPCOMING',
+  ACTIVE = 'ACTIVE',
+  EXPIRED = 'EXPIRED',
+}
+
+const SQL_ALIAS = /^[a-z_][a-z0-9_]*$/;
+const BUSINESS_TODAY = Prisma.sql`business_today()`;
+
+/** Derives status from inclusive YYYY-MM-DD dates; ISO dates compare correctly as strings. */
+export function deriveSubscriptionStatus(
+  startDate: string,
+  endDate: string,
+  today: string,
+): SubscriptionStatus {
+  if (startDate > today) {
+    return SubscriptionStatus.UPCOMING;
+  }
+  if (endDate < today) {
+    return SubscriptionStatus.EXPIRED;
+  }
+  return SubscriptionStatus.ACTIVE;
+}
+
+/** Prisma filter for terms in the given status on `today`. */
+export function subscriptionStatusWhere(
+  status: SubscriptionStatus,
+  today: Date,
+): Prisma.SubscriptionWhereInput {
+  switch (status) {
+    case SubscriptionStatus.UPCOMING:
+      return { startDate: { gt: today } };
+    case SubscriptionStatus.ACTIVE:
+      return { startDate: { lte: today }, endDate: { gte: today } };
+    case SubscriptionStatus.EXPIRED:
+      return { endDate: { lt: today } };
+  }
+}
+
+/**
+ * Row-level SQL predicate: the subscriptions row at `alias` is in `status` on `at`.
+ * Use it when a query needs the term row itself (its id, end_date or max_deliveries).
+ * @param alias Table alias of a subscriptions row; a fixed identifier, never user input.
+ * @param at Date expression; defaults to business_today().
+ * @throws Error when the alias is not a plain lower-case identifier.
+ */
+export function subscriptionStatusSql(
+  alias: string,
+  status: SubscriptionStatus,
+  at: Prisma.Sql = BUSINESS_TODAY,
+): Prisma.Sql {
+  const ref = sqlAlias(alias);
+  switch (status) {
+    case SubscriptionStatus.UPCOMING:
+      return Prisma.sql`${ref}.start_date > ${at}`;
+    case SubscriptionStatus.ACTIVE:
+      return Prisma.sql`(${ref}.start_date <= ${at} AND ${at} <= ${ref}.end_date)`;
+    case SubscriptionStatus.EXPIRED:
+      return Prisma.sql`${ref}.end_date < ${at}`;
+  }
+}
+
+/**
+ * Pair-level SQL expression: has the school-course pair at `alias` (columns school_id, course_id) course access on `at`.
+ * The only TS caller of has_course_access(); prefer it whenever the question is about the pair, not a term row.
+ * @param alias Table alias with school_id and course_id columns; a fixed identifier, never user input.
+ * @param at Date expression; defaults to business_today().
+ * @throws Error when the alias is not a plain lower-case identifier.
+ */
+export function courseAccessSql(alias: string, at: Prisma.Sql = BUSINESS_TODAY): Prisma.Sql {
+  const ref = sqlAlias(alias);
+  return Prisma.sql`has_course_access(${ref}.school_id, ${ref}.course_id, ${at})`;
+}
+
+function sqlAlias(alias: string): Prisma.Sql {
+  if (!SQL_ALIAS.test(alias)) {
+    throw new Error(`Invalid SQL alias: ${alias}`);
+  }
+  return Prisma.raw(alias);
+}

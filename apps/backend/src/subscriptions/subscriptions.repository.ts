@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ContentStatus, Prisma, SchoolStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { subscriptionStatusWhere } from '../entitlement/subscription-term.js';
 import type { CreateSubscriptionDto } from './dto/create-subscription.dto.js';
 import type { SubscriptionListQueryDto } from './dto/subscription-list-query.dto.js';
 import type { UpdateSubscriptionDto } from './dto/update-subscription.dto.js';
@@ -43,14 +44,6 @@ export type SubscriptionEligibilityError =
 export class SubscriptionsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  // -------------------- Business date and validation lookups --------------------
-  /** Reads the business date from the database clock. */
-  getBusinessToday(): Promise<{ today: string }[]> {
-    return this.prisma.$queryRaw<{ today: string }[]>`
-      SELECT business_today()::text AS today
-    `;
-  }
-
   // -------------------- Reads --------------------
   /**
    * Lists terms matching the requested date-derived status and filters.
@@ -66,11 +59,7 @@ export class SubscriptionsRepository {
     const where: Prisma.SubscriptionWhereInput = {
       ...(query.schoolId === undefined ? {} : { schoolId: query.schoolId }),
       ...(query.courseId === undefined ? {} : { courseId: query.courseId }),
-      ...(query.status === 'UPCOMING' ? { startDate: { gt: businessDate } } : {}),
-      ...(query.status === 'ACTIVE'
-        ? { startDate: { lte: businessDate }, endDate: { gte: businessDate } }
-        : {}),
-      ...(query.status === 'EXPIRED' ? { endDate: { lt: businessDate } } : {}),
+      ...(query.status === undefined ? {} : subscriptionStatusWhere(query.status, businessDate)),
     };
     const orderBy = [
       { startDate: 'desc' },

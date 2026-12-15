@@ -9,7 +9,7 @@ import {
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { paginate } from '../../common/pagination/paginate.js';
-import { CourseAccessService } from '../../access/course-access.service.js';
+import { CourseEntitlementService } from '../../entitlement/course-entitlement.service.js';
 import { DeliveryAccessService } from '../../access/delivery-access.service.js';
 import { enrollableStudents } from '../../access/user-visibility.js';
 import { toDeliveryEnrollmentResponse, toEnrollableStudentResponse } from '../deliveries.mapper.js';
@@ -26,7 +26,7 @@ export class DeliveryEnrollmentsService {
   constructor(
     private readonly deliveryAccess: DeliveryAccessService,
     private readonly enrollments: DeliveryEnrollmentsRepository,
-    private readonly courseAccess: CourseAccessService,
+    private readonly courseEntitlement: CourseEntitlementService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveryEnrollmentsService.name);
@@ -181,7 +181,7 @@ export class DeliveryEnrollmentsService {
     if (delivery.status !== DeliveryStatus.ACTIVE) {
       throw new ConflictException(API_ERROR.DELIVERY_NOT_ACTIVE);
     }
-    await this.courseAccess.assertSubscriptionActive(delivery.schoolId, delivery.courseId);
+    await this.courseEntitlement.assertCourseAccessible(delivery.schoolId, delivery.courseId);
   }
 
   /**

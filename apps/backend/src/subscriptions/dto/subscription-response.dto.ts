@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { SubscriptionStatus } from '../subscription-rules.js';
+import { SubscriptionStatus } from '../../entitlement/subscription-term.js';
 
 export class SubscriptionResponseDto {
   @ApiProperty({ format: 'uuid' })

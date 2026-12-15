@@ -63,12 +63,14 @@ with no enrollment is visible to admins only.
 | User read                    | `user-visibility.ts`         | `userVisibility(actor)`                                               |
 | Template visibility          | `template-visibility.ts`     | `templateVisibility(actor)` (403 student)                             |
 | Delivery loader (staff)      | `delivery-access.service.ts` | `DeliveryAccessService.load` (403 student, 404 out of scope)          |
-| Subscription access          | `course-access.service.ts`   | `CourseAccessService` (403 `SUBSCRIPTION_EXPIRED`)                    |
 
 Each rule is one Prisma `where` fragment used both as the list filter and, with `{ id }` added, as
 the 404 check, so list and lookup cannot disagree. Combine fragments with `AND`; a spread lets a
 later `OR` overwrite one. Rules fail closed: each user type is handled explicitly.
 The dashboard's raw SQL restates the active-delivery-assignment rule; change both together.
+
+Subscription access is entitlement, not scope: it moved to `src/entitlement/` as
+`CourseEntitlementService` (403 `SUBSCRIPTION_EXPIRED`); see [Entitlements](./entitlements.md).
 
 `access/` imports only Prisma, config, `common/` and the `AuthContext` type, never a feature module
 (`access-boundary.spec.ts` enforces it). A new actor rule is a new function here.
