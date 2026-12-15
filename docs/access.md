@@ -54,6 +54,10 @@ the assertion is the same fragment with `{ id }` added, and no row means 404. So
 single-record check can never disagree. Wrong role throws 403 inside the rule itself, before any
 lookup. Combine fragments with `AND`; spreading lets a later `OR` (such as a search) overwrite one.
 Loaders (`DeliveryAccessService`, `CourseAccessService`) throw the typed 403/404 themselves.
+
+Template visibility decides which templates a teacher may list or copy. The full blueprint with
+answer keys (`GET /assignment-templates/:id`) is an authoring view and stays platform-only
+(`assertPlatformStaff`), matching template-derived copies, which hide answer keys from teachers.
 Rules fail closed: each user type is handled explicitly (`deliveryVisibility` throws 403 for
 students), and repository methods take the visibility predicate as a required argument.
 

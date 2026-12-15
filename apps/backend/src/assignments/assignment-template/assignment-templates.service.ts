@@ -76,8 +76,12 @@ export class AssignmentTemplatesService {
     return paginate(items.map(toAssignmentTemplateSummary), query.page, query.limit, total);
   }
 
-  /** Returns full blueprint details for a visible template (staff only; students get 403). */
+  /**
+   * Returns the full blueprint, answer keys included, to platform staff only (authoring view).
+   * Teachers never see template answer keys; their template-derived copies hide them as well.
+   */
   async findById(actor: AuthContext, id: string): Promise<AssignmentTemplateResponseDto> {
+    assertPlatformStaff(actor);
     return toAssignmentTemplateResponse(await this.requireTemplate(actor, id));
   }
 
