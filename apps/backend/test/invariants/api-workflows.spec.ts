@@ -335,9 +335,11 @@ describe('Documented API workflows', () => {
         200,
       );
     }
-    const teacherUsers = await api.send('GET', '/api/v1/users', { cookie: teacherSession.cookie });
-    assertStatus(teacherUsers, 200);
-    expect(teacherUsers.body.items.map((user: { id: string }) => user.id)).toEqual([teacher.id]);
+    assertStatus(
+      await api.send('GET', '/api/v1/users', { cookie: teacherSession.cookie }),
+      403,
+      'PERMISSION_REQUIRED',
+    );
     assertStatus(
       await api.send('GET', '/api/v1/users', { cookie: studentSession.cookie }),
       403,

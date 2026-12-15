@@ -43,11 +43,11 @@ the actor part.
 
 Who sees what:
 
-| Actor   | Users (read / manage)   | Enrollable students | Templates         |
-| ------- | ----------------------- | ------------------- | ----------------- |
-| Admin   | All                     | 403 (not used)      | All               |
-| Teacher | Self + managed students | Own school, ACTIVE  | Visible templates |
-| Student | Self / 403              | 403                 | 403               |
+| Actor   | Users (read / manage)                                      | Enrollable students | Templates         |
+| ------- | ---------------------------------------------------------- | ------------------- | ----------------- |
+| Admin   | All                                                        | 403 (not used)      | All               |
+| Teacher | No seeded `user.read`; if granted, self + managed students | Own school, ACTIVE  | Visible templates |
+| Student | Self / 403                                                 | 403                 | 403               |
 
 Each rule is one Prisma `where` fragment that serves as both the query filter and the assertion:
 the assertion is the same fragment with `{ id }` added, and no row means 404. So the list and the

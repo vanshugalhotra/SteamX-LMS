@@ -106,8 +106,7 @@ WHERE roles.key = 'teacher'
     'release.manage',
     'submission.grade',
     'user.create.student',
-    'user.password.reset',
-    'user.read'
+    'user.password.reset'
   )
 ON CONFLICT (role_id, permission_id) DO NOTHING;
 

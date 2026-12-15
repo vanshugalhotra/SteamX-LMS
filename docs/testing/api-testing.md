@@ -1027,8 +1027,9 @@ Caller: authenticated role with `user.read`; returns filtered and paginated user
 - [auto] When admin lists with school, role, status, and search filters -> expect matching paginated results.
 - [auto] When search matches a partial email -> expect the matching user.
 - [auto] When pages split equal-created-time users -> expect stable ID tie-breaking.
-- [auto] When a teacher with the seeded `user.read` grant lists users -> expect only visible users.
-- [auto] When that school staff member requests another school's filter -> expect `404 NOT_FOUND`.
+- [auto] When a default teacher calls without `user.read` -> expect `403 FORBIDDEN`.
+- [auto] When a test grants a teacher `user.read` -> expect only visible users.
+- [auto] When that granted school staff member requests another school's filter -> expect `404 NOT_FOUND`.
 - [auto] When a student without `user.read` calls -> expect `403 FORBIDDEN` with a permission-related message.
 - [auto] When no cookie is sent -> expect `401 UNAUTHORIZED`.
 - [auto] When role, status, school, or search is used alone -> expect only rows matching that filter.
@@ -1044,7 +1045,8 @@ Caller: authenticated role with `user.read`; returns filtered and paginated user
 Caller: authenticated role with `user.read`; returns a user only if both school scope and visibility allow it.
 
 - [auto] When admin requests a user in either school -> expect `200`.
-- [auto] When teacher with `user.read` requests their own user -> expect `200`.
+- [auto] When a default teacher calls without `user.read` -> expect `403 FORBIDDEN`.
+- [auto] When a test grants a teacher `user.read` and they request their own user -> expect `200`.
 - [auto] When a school caller requests a foreign or otherwise invisible user -> expect `404 NOT_FOUND`, not `403`.
 - [auto] When user ID is a random UUID -> expect same not-found response as an invisible ID.
 - [auto] When a student without `user.read` calls -> expect `403 FORBIDDEN`.

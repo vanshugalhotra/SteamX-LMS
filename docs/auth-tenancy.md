@@ -45,7 +45,7 @@ The reference-data migration is the source of truth for these role grants:
 | `user.deactivate`            | Change school user status                       | Admin            |
 | `user.manage.admin`          | Create and manage platform admin users          | Admin            |
 | `user.password.reset`        | Reset a user password                           | Admin, Teacher   |
-| `user.read`                  | View users within the actor's scope             | Admin, Teacher   |
+| `user.read`                  | View users within the actor's scope             | Admin            |
 | `user.steamx-id.update`      | Rename a user SteamX ID                         | Admin            |
 | `user.update`                | Update school user details                      | Admin            |
 

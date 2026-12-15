@@ -198,7 +198,6 @@ describe('Authentication foundation reference data', () => {
       { role: 'teacher', permission: 'submission.grade' },
       { role: 'teacher', permission: 'user.create.student' },
       { role: 'teacher', permission: 'user.password.reset' },
-      { role: 'teacher', permission: 'user.read' },
     ]);
     expect(snapshot.permissionDescriptions).toEqual([
       { key: 'assignment.template.read', description: 'View assignment templates' },
