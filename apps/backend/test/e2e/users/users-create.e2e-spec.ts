@@ -379,31 +379,31 @@ describe('User creation endpoints (e2e)', () => {
     );
   });
 
-  it('allows teachers to create only in their own school and denies student creation', async () => {
+  it('allows teachers to create students only in their own school', async () => {
     const teacherCookie = await loginAs(ctx.app, ctx.fixture.schoolA.teacher);
-    const own = await ctx
-      .createTeacher(
-        teacherCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Teacher Created User'),
-      )
-      .expect(201);
-    ctx.trackUser(own.body);
-
     expectError(
       await ctx.createTeacher(
         teacherCookie,
-        createTeacherBody(ctx.fixture.schoolB.school.id, 'Foreign Teacher'),
-      ),
-      404,
-      'NOT_FOUND',
-    );
-    expectError(
-      await ctx.createStudent(
-        teacherCookie,
-        createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
+        createTeacherBody(ctx.fixture.schoolA.school.id, 'Denied Teacher'),
       ),
       403,
       'PERMISSION_REQUIRED',
+    );
+    const student = await ctx
+      .createStudent(
+        teacherCookie,
+        createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
+      )
+      .expect(201);
+    ctx.trackUser(student.body);
+    expect(student.body.schoolId).toBe(ctx.fixture.schoolA.school.id);
+    expectError(
+      await ctx.createStudent(
+        teacherCookie,
+        createStudentBody(ctx.fixture.schoolB.school.id, ctx.fixture.schoolB.section.id),
+      ),
+      404,
+      'NOT_FOUND',
     );
     const studentCookie = await loginAs(ctx.app, ctx.fixture.schoolA.student);
     expectError(

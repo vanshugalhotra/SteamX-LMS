@@ -16,14 +16,10 @@ import {
 const TEACHER_PERMISSIONS = [
   PERMISSION.SCHOOL_READ,
   PERMISSION.SCHOOL_MANAGE,
-  PERMISSION.CLASSSECTION_READ,
   PERMISSION.CLASSSECTION_MANAGE,
   PERMISSION.USER_READ,
-  PERMISSION.USER_CREATE_TEACHER,
-  PERMISSION.USER_CREATE_STUDENT,
   PERMISSION.USER_UPDATE,
   PERMISSION.USER_DEACTIVATE,
-  PERMISSION.USER_PASSWORD_RESET,
   PERMISSION.USER_STEAMX_ID_UPDATE,
 ] as const;
 
@@ -337,8 +333,8 @@ describe('Black-box API invariants', () => {
           password: 'Temporary invariant password 2026!',
         },
       }),
-      404,
-      'NOT_FOUND',
+      403,
+      'PERMISSION_REQUIRED',
     );
     assertStatus(
       await api.send('POST', '/api/v1/users/students', {

@@ -14,7 +14,6 @@ describe('Two-school isolation workflow', () => {
     api = await startInvariantApi({
       teacherPermissions: [
         PERMISSION.SCHOOL_READ,
-        PERMISSION.CLASSSECTION_READ,
         PERMISSION.CLASSSECTION_MANAGE,
         PERMISSION.USER_READ,
       ],

@@ -331,15 +331,20 @@ describe('Documented API workflows', () => {
         'PERMISSION_REQUIRED',
       );
       assertStatus(
-        await api.send('GET', '/api/v1/users', { cookie: session.cookie }),
-        403,
-        'PERMISSION_REQUIRED',
-      );
-      assertStatus(
         await api.send('GET', '/api/v1/assignments/defaults', { cookie: session.cookie }),
         200,
       );
     }
+    assertStatus(
+      await api.send('GET', '/api/v1/users', { cookie: teacherSession.cookie }),
+      403,
+      'PERMISSION_REQUIRED',
+    );
+    assertStatus(
+      await api.send('GET', '/api/v1/users', { cookie: studentSession.cookie }),
+      403,
+      'PERMISSION_REQUIRED',
+    );
     assertStatus(await api.send('GET', '/api/v1/schools', { cookie: admin }), 200);
     assertStatus(await api.send('GET', '/api/v1/users', { cookie: admin }), 200);
   });

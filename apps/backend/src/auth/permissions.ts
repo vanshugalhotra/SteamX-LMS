@@ -24,6 +24,7 @@ export const PERMISSION = {
   RELEASE_MANAGE: 'release.manage',
   ASSIGNMENT_MANAGE: 'assignment.manage',
   ASSIGNMENT_TEMPLATE_MANAGE: 'assignment.template.manage',
+  ASSIGNMENT_TEMPLATE_READ: 'assignment.template.read',
   LEARNING_READ: 'learning.read',
   LESSON_COMPLETE: 'lesson.complete',
   SUBMISSION_SUBMIT: 'submission.submit',

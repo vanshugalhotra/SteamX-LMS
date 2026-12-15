@@ -19,6 +19,7 @@ const REFERENCE_MIGRATION_SUFFIX = '_reference_data';
 type ReferenceDataSnapshot = {
   roles: Array<{ key: string; userType: UserType }>;
   permissions: string[];
+  permissionDescriptions: Array<{ key: string; description: string | null }>;
   rolePermissions: Array<{ role: string; permission: string }>;
   migrations: string[];
 };
@@ -49,30 +50,37 @@ describe('Authentication foundation reference data', () => {
   async function snapshotReferenceData(
     database: Prisma.TransactionClient | PrismaService,
   ): Promise<ReferenceDataSnapshot> {
-    const [roles, permissions, rolePermissions, migrations] = await Promise.all([
-      database.role.findMany({
-        orderBy: { key: 'asc' },
-        select: { key: true, userType: true },
-      }),
-      database.permission.findMany({
-        orderBy: { key: 'asc' },
-        select: { key: true },
-      }),
-      database.rolePermission.findMany({
-        orderBy: [{ role: { key: 'asc' } }, { permission: { key: 'asc' } }],
-        select: { role: { select: { key: true } }, permission: { select: { key: true } } },
-      }),
-      database.$queryRaw<Array<{ migration_name: string }>>`
-        SELECT migration_name
-        FROM "_prisma_migrations"
-        WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
-        ORDER BY migration_name
-      `,
-    ]);
+    const [roles, permissions, permissionDescriptions, rolePermissions, migrations] =
+      await Promise.all([
+        database.role.findMany({
+          orderBy: { key: 'asc' },
+          select: { key: true, userType: true },
+        }),
+        database.permission.findMany({
+          orderBy: { key: 'asc' },
+          select: { key: true },
+        }),
+        database.permission.findMany({
+          where: { key: { in: ['assignment.template.read', 'user.read'] } },
+          orderBy: { key: 'asc' },
+          select: { key: true, description: true },
+        }),
+        database.rolePermission.findMany({
+          orderBy: [{ role: { key: 'asc' } }, { permission: { key: 'asc' } }],
+          select: { role: { select: { key: true } }, permission: { select: { key: true } } },
+        }),
+        database.$queryRaw<Array<{ migration_name: string }>>`
+          SELECT migration_name
+          FROM "_prisma_migrations"
+          WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
+          ORDER BY migration_name
+        `,
+      ]);
 
     return {
       roles,
       permissions: permissions.map(({ key }) => key),
+      permissionDescriptions,
       rolePermissions: rolePermissions.map(({ role, permission }) => ({
         role: role.key,
         permission: permission.key,
@@ -120,6 +128,7 @@ describe('Authentication foundation reference data', () => {
       'asset.write',
       'assignment.manage',
       'assignment.template.manage',
+      'assignment.template.read',
       'classsection.manage',
       'classsection.read',
       'curriculum.read',
@@ -152,6 +161,7 @@ describe('Authentication foundation reference data', () => {
       { role: 'admin', permission: 'asset.read' },
       { role: 'admin', permission: 'asset.write' },
       { role: 'admin', permission: 'assignment.template.manage' },
+      { role: 'admin', permission: 'assignment.template.read' },
       { role: 'admin', permission: 'classsection.manage' },
       { role: 'admin', permission: 'classsection.read' },
       { role: 'admin', permission: 'curriculum.read' },
@@ -178,12 +188,20 @@ describe('Authentication foundation reference data', () => {
       { role: 'student', permission: 'lesson.complete' },
       { role: 'student', permission: 'submission.submit' },
       { role: 'teacher', permission: 'assignment.manage' },
+      { role: 'teacher', permission: 'assignment.template.read' },
+      { role: 'teacher', permission: 'classsection.read' },
       { role: 'teacher', permission: 'dashboard.teacher' },
       { role: 'teacher', permission: 'delivery.read' },
       { role: 'teacher', permission: 'enrollment.manage' },
       { role: 'teacher', permission: 'learning.read' },
       { role: 'teacher', permission: 'release.manage' },
       { role: 'teacher', permission: 'submission.grade' },
+      { role: 'teacher', permission: 'user.create.student' },
+      { role: 'teacher', permission: 'user.password.reset' },
+    ]);
+    expect(snapshot.permissionDescriptions).toEqual([
+      { key: 'assignment.template.read', description: 'View assignment templates' },
+      { key: 'user.read', description: "View users within the actor's scope" },
     ]);
   });
 
