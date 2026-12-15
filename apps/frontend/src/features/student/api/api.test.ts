@@ -6,6 +6,8 @@ import {
   fetchStudentDeliveryProgress,
   fetchStudentLessonAssetAccess,
   fetchStudentLessonContent,
+  initializeStudentSubmissionUpload,
+  fetchStudentSubmissionFileDownload,
 } from './api';
 
 vi.mock('@/lib/api-client', () => ({ apiFetch: vi.fn() }));
@@ -51,6 +53,32 @@ describe('student delivery learning APIs', () => {
 
     expect(mockedApiFetch).toHaveBeenCalledWith(
       '/learning/deliveries/delivery-1/lessons/lesson-1/assets/asset-1/access',
+    );
+  });
+
+  it('initializes a direct student submission upload', async () => {
+    await initializeStudentSubmissionUpload('delivery-1', 'assignment-1', 'item-1', {
+      filename: 'work.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: 123,
+    });
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/learning/deliveries/delivery-1/assignments/assignment-1/items/item-1/submission-files',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          filename: 'work.pdf',
+          mimeType: 'application/pdf',
+          sizeBytes: 123,
+        }),
+      },
+    );
+  });
+
+  it('requests an authorized download URL for a submitted file', async () => {
+    await fetchStudentSubmissionFileDownload('delivery-1', 'assignment-1', 'file-1');
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/learning/deliveries/delivery-1/assignments/assignment-1/submission/files/file-1/download',
     );
   });
 });

@@ -487,7 +487,7 @@ describe('Student assignments', () => {
     expect(screen.getByRole('radio', { name: 'Ultrasonic' })).toBeChecked();
   });
 
-  it('hides submission controls for unsupported file-upload assignments', async () => {
+  it('blocks file submission when the file-upload item is misconfigured', async () => {
     mockedFetchDetail.mockResolvedValueOnce({
       ...detail,
       items: [
@@ -502,9 +502,10 @@ describe('Student assignments', () => {
       ],
     });
     renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
-    expect(await screen.findByText('Submission not supported')).toBeInTheDocument();
+    expect(await screen.findByText('This file-upload item is misconfigured.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Upload your project/i)).toBeDisabled();
     expect(
-      screen.queryByRole('button', { name: /Submit assignment|Resubmit assignment/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('button', { name: /Submit assignment|Resubmit assignment/i }),
+    ).toBeEnabled();
   });
 });
