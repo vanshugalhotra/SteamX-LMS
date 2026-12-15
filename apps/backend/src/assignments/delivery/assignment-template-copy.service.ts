@@ -3,6 +3,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus } from '../../generated/prisma/client.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
+import { templateVisibility } from '../../access/template-visibility.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { throwConflictOnDuplicate } from '../../common/errors/prisma-error.js';
 import { readAssignmentBlueprint } from '../assignment-template/assignment-templates.mapper.js';
@@ -34,7 +35,8 @@ export class AssignmentTemplateCopyService {
     body: CreateDeliveryAssignmentFromTemplateDto,
   ): Promise<DeliveryAssignmentResponseDto> {
     const delivery = await this.access.loadForWrite(actor, deliveryId);
-    const template = await this.templates.findById(body.templateId);
+    const template = await this.templates.findById(body.templateId, templateVisibility(actor));
+    // Copy rules beyond actor scope: the template must be ACTIVE and match this delivery's course.
     if (
       !template ||
       template.status !== ContentStatus.ACTIVE ||

@@ -12,6 +12,11 @@ export const activeDeliveryAssignment = {
   removedAt: null,
 } satisfies Prisma.DeliveryTeacherWhereInput;
 
+/** Deliveries where the teacher holds an active delivery assignment; rules about students and templates build on this. */
+export function hasActiveDeliveryAssignment(teacherId: string): Prisma.DeliveryWhereInput {
+  return { teachers: { some: { teacherId, ...activeDeliveryAssignment } } };
+}
+
 /**
  * Resolves which deliveries a caller may see, independently of school scope.
  * Platform staff are limited only by school scope; school staff need an active delivery assignment.
@@ -24,7 +29,7 @@ export function deliveryVisibility(actor: AuthContext): Prisma.DeliveryWhereInpu
     case UserType.PLATFORM_STAFF:
       return {};
     case UserType.SCHOOL_STAFF:
-      return { teachers: { some: { teacherId: actor.userId, ...activeDeliveryAssignment } } };
+      return hasActiveDeliveryAssignment(actor.userId);
     case UserType.STUDENT:
       throw new ForbiddenException(API_ERROR.FORBIDDEN);
   }

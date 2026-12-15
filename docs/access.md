@@ -20,23 +20,40 @@ the actor part.
 
 - **Active delivery assignment:** a `DeliveryTeacher` row with `removedAt = null`.
 - **Managed student:** a student with an ACTIVE enrollment in an ACTIVE delivery where the teacher
-  has an active delivery assignment. (Not implemented yet.)
+  has an active delivery assignment. Enrolling grants it; removing the enrollment ends it.
+- **Enrollable student:** any ACTIVE student in the teacher's own school. Only for choosing whom to
+  enroll; minimal fields only (`enrollableStudentSelect`). Never used for general user queries.
+- **Visible template:** for a teacher, an ACTIVE template whose course matches a course of an ACTIVE
+  delivery where they have an active delivery assignment.
 - **Out of scope returns 404**, so existence is never revealed. **Wrong role or expired
   subscription returns 403.** Order: 401, 403, 404.
 
 ## Where each rule lives
 
-| Rule                         | File                         | Shape                                                        |
-| ---------------------------- | ---------------------------- | ------------------------------------------------------------ |
-| School scope                 | `school-scope.ts`            | `resolveSchoolScope` (404) + `schoolFilter`                  |
-| User visibility              | `user-visibility.ts`         | `userVisibility(actor)` Prisma predicate                     |
-| Active delivery assignment   | `delivery-visibility.ts`     | `activeDeliveryAssignment`, `deliveryVisibility(actor)`      |
-| Delivery loader (staff)      | `delivery-access.service.ts` | `DeliveryAccessService.load` (403 student, 404 out of scope) |
-| Course / subscription access | `course-access.service.ts`   | `CourseAccessService` (403 `SUBSCRIPTION_EXPIRED`)           |
+| Rule                         | File                         | Shape                                                                                  |
+| ---------------------------- | ---------------------------- | -------------------------------------------------------------------------------------- |
+| School scope                 | `school-scope.ts`            | `resolveSchoolScope` (404) + `schoolFilter`                                            |
+| Active delivery assignment   | `delivery-visibility.ts`     | `activeDeliveryAssignment`, `hasActiveDeliveryAssignment`, `deliveryVisibility(actor)` |
+| Managed students             | `user-visibility.ts`         | `managedStudents(teacherId)`                                                           |
+| User read / manage           | `user-visibility.ts`         | `userVisibility(actor)`, `userManageVisibility(actor)` (403 student)                   |
+| Enrollable students          | `user-visibility.ts`         | `enrollableStudents(actor)` (403 non-teacher) + `enrollableStudentSelect`              |
+| Template visibility          | `template-visibility.ts`     | `templateVisibility(actor)` (403 student)                                              |
+| Delivery loader (staff)      | `delivery-access.service.ts` | `DeliveryAccessService.load` (403 student, 404 out of scope)                           |
+| Course / subscription access | `course-access.service.ts`   | `CourseAccessService` (403 `SUBSCRIPTION_EXPIRED`)                                     |
 
-Query filters (`schoolFilter`, `userVisibility`, `deliveryVisibility`) return Prisma `where`
-fragments to spread into repository queries. Assertions and loaders throw the typed 403/404
-themselves, so callers never choose the status code.
+Who sees what:
+
+| Actor   | Users (read / manage)   | Enrollable students | Templates         |
+| ------- | ----------------------- | ------------------- | ----------------- |
+| Admin   | All                     | 403 (not used)      | All               |
+| Teacher | Self + managed students | Own school, ACTIVE  | Visible templates |
+| Student | Self / 403              | 403                 | 403               |
+
+Each rule is one Prisma `where` fragment that serves as both the query filter and the assertion:
+the assertion is the same fragment with `{ id }` added, and no row means 404. So the list and the
+single-record check can never disagree. Wrong role throws 403 inside the rule itself, before any
+lookup. Combine fragments with `AND`; spreading lets a later `OR` (such as a search) overwrite one.
+Loaders (`DeliveryAccessService`, `CourseAccessService`) throw the typed 403/404 themselves.
 Rules fail closed: each user type is handled explicitly (`deliveryVisibility` throws 403 for
 students), and repository methods take the visibility predicate as a required argument.
 

@@ -35,11 +35,13 @@ export class AssignmentTemplatesRepository {
     });
   }
 
-  /** Finds templates by filters, ordered by most recently updated. */
+  /** Finds visible templates by filters, ordered by most recently updated. */
   findMany(
     query: AssignmentTemplateListQueryDto,
+    visibility: Prisma.AssignmentTemplateWhereInput,
   ): Promise<{ items: AssignmentTemplate[]; total: number }> {
     const where: Prisma.AssignmentTemplateWhereInput = {
+      ...visibility,
       ...(query.courseId === undefined ? {} : { courseId: query.courseId }),
       ...(query.moduleId === undefined ? {} : { moduleId: query.moduleId }),
       ...(query.lessonId === undefined ? {} : { lessonId: query.lessonId }),
@@ -60,9 +62,16 @@ export class AssignmentTemplatesRepository {
     });
   }
 
-  /** Finds a template by ID, or returns null when it does not exist. */
-  findById(id: string): Promise<AssignmentTemplate | null> {
-    return this.prisma.assignmentTemplate.findUnique({ where: { id } });
+  /**
+   * Finds a template by ID under the caller's visibility.
+   * @param visibility Predicate from templateVisibility(actor); required so no caller skips it.
+   * @returns The template, or null when missing or not visible.
+   */
+  findById(
+    id: string,
+    visibility: Prisma.AssignmentTemplateWhereInput,
+  ): Promise<AssignmentTemplate | null> {
+    return this.prisma.assignmentTemplate.findFirst({ where: { id, ...visibility } });
   }
 
   /** Applies a patch only while the template retains the status already checked by the service. */
@@ -80,7 +89,7 @@ export class AssignmentTemplatesRepository {
         ...(blueprint === undefined ? {} : { blueprint: toJsonInput(blueprint) }),
       },
     });
-    return result.count === 0 ? null : this.findById(id);
+    return result.count === 0 ? null : this.reloadAfterWrite(id);
   }
 
   /** Updates status only if it still matches the value read by the service. */
@@ -93,7 +102,12 @@ export class AssignmentTemplatesRepository {
       where: { id, status: currentStatus },
       data: { status },
     });
-    return result.count === 0 ? null : this.findById(id);
+    return result.count === 0 ? null : this.reloadAfterWrite(id);
+  }
+
+  /** Reloads by primary key; only for rows the same call just matched. */
+  private reloadAfterWrite(id: string): Promise<AssignmentTemplate | null> {
+    return this.prisma.assignmentTemplate.findUnique({ where: { id } });
   }
 
   /** Deletes a template; foreign-key errors are left for the service to translate. */

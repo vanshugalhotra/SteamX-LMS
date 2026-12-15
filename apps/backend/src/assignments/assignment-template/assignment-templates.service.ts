@@ -8,6 +8,7 @@ import {
 import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus } from '../../generated/prisma/client.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
+import { templateVisibility } from '../../access/template-visibility.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { isForeignKeyViolation, throwNotFoundOnMissing } from '../../common/errors/prisma-error.js';
@@ -66,24 +67,18 @@ export class AssignmentTemplatesService {
     return toAssignmentTemplateSummary(template);
   }
 
-  /** Lists template summaries; blueprint answer keys are never included. */
+  /** Lists visible template summaries; blueprint answer keys are never included. */
   async findMany(
     actor: AuthContext,
     query: AssignmentTemplateListQueryDto,
   ): Promise<PaginationResponseDto<AssignmentTemplateSummaryDto>> {
-    assertPlatformStaff(actor);
-    const { items, total } = await this.templates.findMany(query);
+    const { items, total } = await this.templates.findMany(query, templateVisibility(actor));
     return paginate(items.map(toAssignmentTemplateSummary), query.page, query.limit, total);
   }
 
-  /** Returns full blueprint details to authorized platform administrators. */
+  /** Returns full blueprint details for a visible template (staff only; students get 403). */
   async findById(actor: AuthContext, id: string): Promise<AssignmentTemplateResponseDto> {
-    assertPlatformStaff(actor);
-    const template = await this.templates.findById(id);
-    if (!template) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
-    }
-    return toAssignmentTemplateResponse(template);
+    return toAssignmentTemplateResponse(await this.requireTemplate(actor, id));
   }
 
   /** Updates mutable fields and rechecks publish rules while the template is active. */
@@ -98,7 +93,7 @@ export class AssignmentTemplatesService {
     }
     const updatedBlueprint =
       body.blueprint === undefined ? undefined : parseAssignmentBlueprint(body.blueprint);
-    const current = await this.requireTemplate(id);
+    const current = await this.requireTemplate(actor, id);
     if (current.status === ContentStatus.ARCHIVED) {
       throw new ConflictException(API_ERROR.ASSIGNMENT_TEMPLATE_ARCHIVED);
     }
@@ -108,7 +103,7 @@ export class AssignmentTemplatesService {
     }
     const updated = await this.templates.update(id, current.status, body, updatedBlueprint);
     if (!updated) {
-      throw await this.updatedTemplateConflict(id);
+      throw await this.updatedTemplateConflict(actor, id);
     }
     this.logger.info({ actorId: actor.userId, templateId: id }, 'Assignment template updated');
     return toAssignmentTemplateSummary(updated);
@@ -121,7 +116,7 @@ export class AssignmentTemplatesService {
     status: ContentStatus,
   ): Promise<AssignmentTemplateSummaryDto> {
     assertPlatformStaff(actor);
-    const current = await this.requireTemplate(id);
+    const current = await this.requireTemplate(actor, id);
     if (current.status === status) {
       return toAssignmentTemplateSummary(current);
     }
@@ -133,7 +128,7 @@ export class AssignmentTemplatesService {
     }
     const updated = await this.templates.updateStatus(id, current.status, status);
     if (!updated) {
-      throw await this.updatedTemplateConflict(id);
+      throw await this.updatedTemplateConflict(actor, id);
     }
     this.logger.info(
       { actorId: actor.userId, templateId: id, oldStatus: current.status, newStatus: status },
@@ -186,9 +181,9 @@ export class AssignmentTemplatesService {
     }
   }
 
-  /** Loads a template or returns the standard not-found response. */
-  private async requireTemplate(id: string) {
-    const template = await this.templates.findById(id);
+  /** Loads a visible template or returns the standard not-found response. */
+  private async requireTemplate(actor: AuthContext, id: string) {
+    const template = await this.templates.findById(id, templateVisibility(actor));
     if (!template) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
@@ -197,9 +192,10 @@ export class AssignmentTemplatesService {
 
   /** Resolves a failed compare-and-set as a missing record or transition conflict. */
   private async updatedTemplateConflict(
+    actor: AuthContext,
     id: string,
   ): Promise<ConflictException | NotFoundException> {
-    const latest = await this.templates.findById(id);
+    const latest = await this.templates.findById(id, templateVisibility(actor));
     return latest
       ? new ConflictException(API_ERROR.ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION)
       : new NotFoundException(API_ERROR.NOT_FOUND);

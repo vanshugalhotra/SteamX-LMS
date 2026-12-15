@@ -36,7 +36,7 @@ import type { UserResponseDto } from './dto/user-response.dto.js';
 import type { RenameSteamxIdDto } from './dto/rename-steamx-id.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
 import type { UpdateUserStatusDto } from './dto/update-user-status.dto.js';
-import { userVisibility } from '../access/user-visibility.js';
+import { userManageVisibility, userVisibility } from '../access/user-visibility.js';
 import { toUserListItem, toUserResponse } from './users.mapper.js';
 import { UsersRepository } from './users.repository.js';
 import type { UserDetailRecord } from './users.types.js';
@@ -213,7 +213,7 @@ export class UsersService {
 
   /**
    * Lists users after applying school scope and caller visibility in the repository predicate.
-   * Non-platform actors see only their own account.
+   * Platform staff see all users, teachers themselves and their managed students, students only themselves.
    * @param actor Authenticated actor defining school and record visibility.
    * @param query Filters and page settings.
    * @returns The matching paginated user list.
@@ -224,20 +224,23 @@ export class UsersService {
     query: UserListQueryDto,
   ): Promise<PaginationResponseDto<UserListItemResponseDto>> {
     const scope = resolveSchoolScope(actor, query.schoolId);
+    // AND keeps the visibility rule and the search OR from overwriting each other.
     const where: Prisma.UserWhereInput = {
-      ...schoolFilter(scope),
-      ...userVisibility(actor),
-      ...(query.role === undefined ? {} : { role: { is: { key: query.role } } }),
-      ...(query.status === undefined ? {} : { status: query.status }),
-      ...(query.q === undefined
-        ? {}
-        : {
-            OR: [
-              { name: { contains: query.q, mode: 'insensitive' } },
-              { steamxId: { contains: query.q, mode: 'insensitive' } },
-              { email: { contains: query.q, mode: 'insensitive' } },
-            ],
-          }),
+      AND: [
+        schoolFilter(scope),
+        userVisibility(actor),
+        query.role === undefined ? {} : { role: { is: { key: query.role } } },
+        query.status === undefined ? {} : { status: query.status },
+        query.q === undefined
+          ? {}
+          : {
+              OR: [
+                { name: { contains: query.q, mode: 'insensitive' } },
+                { steamxId: { contains: query.q, mode: 'insensitive' } },
+                { email: { contains: query.q, mode: 'insensitive' } },
+              ],
+            },
+      ],
     };
     const { items, total } = await this.users.findMany(where, query);
     return paginate(items.map(toUserListItem), query.page, query.limit, total);
@@ -283,14 +286,7 @@ export class UsersService {
     id: string,
     body: RenameSteamxIdDto,
   ): Promise<UserResponseDto> {
-    const scope = resolveSchoolScope(actor);
-    const where: Prisma.UserWhereInput = {
-      AND: [{ id }, schoolFilter(scope), userVisibility(actor)],
-    };
-    const user = await this.users.findById(where);
-    if (!user) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
-    }
+    const { user, where } = await this.findVisibleTarget(actor, id);
     let steamxId: string;
     if (user.userType === UserType.PLATFORM_STAFF) {
       steamxId = normalizeSteamxId(body.steamxId);
@@ -522,20 +518,23 @@ export class UsersService {
   }
 
   /**
-   * Loads a mutation target using combined ID, school-scope, and visibility predicates.
+   * Loads a mutation target using combined ID, school-scope, and manage-visibility predicates.
    * This returns the same not-found error for missing, foreign, and invisible users.
    * @param actor Authenticated actor defining school and record visibility.
    * @param id Target user UUID.
    * @returns The visible user and predicate reused by the mutation.
+   * @throws ForbiddenException when the actor may not manage users (students).
    * @throws NotFoundException when the user is missing, foreign, or invisible.
    */
   private async findVisibleTarget(
     actor: AuthContext,
     id: string,
   ): Promise<{ user: UserDetailRecord; where: Prisma.UserWhereInput }> {
+    // Visibility first: a wrong role is 403 before school scope can answer 404.
+    const visibility = userManageVisibility(actor);
     const scope = resolveSchoolScope(actor);
     const where: Prisma.UserWhereInput = {
-      AND: [{ id }, schoolFilter(scope), userVisibility(actor)],
+      AND: [{ id }, schoolFilter(scope), visibility],
     };
     const user = await this.users.findById(where);
     if (!user) {
