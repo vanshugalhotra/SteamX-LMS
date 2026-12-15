@@ -3,7 +3,7 @@
  * a SQL start_date/end_date comparison against a plain date, or a Prisma startDate/endDate range filter.
  * Offsets such as `end_date <= today + N` are reporting windows layered on the gate and stay allowed.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -11,7 +11,8 @@ import { describe, expect, it } from 'vitest';
 const ENTITLEMENT_DIR = dirname(fileURLToPath(import.meta.url));
 const BACKEND_DIR = join(ENTITLEMENT_DIR, '..', '..');
 // test/ is not scanned: DB tests call has_course_access directly to test the function itself.
-const SCANNED_ROOTS = ['src', 'scripts'];
+// scripts/ may be absent: git does not keep empty folders, so a fresh checkout has none.
+const SCANNED_ROOTS = ['src', 'scripts'].filter((root) => existsSync(join(BACKEND_DIR, root)));
 const SKIPPED_DIRS = [join('src', 'entitlement'), join('src', 'generated')];
 
 // A single date operand (`${today}::date`, business_today(), a column or bind) that is not part of +/- arithmetic.
