@@ -138,7 +138,8 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
     'Assignment templates cannot be created for archived courses.',
   ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION:
     'This assignment template status change is not allowed.',
-  ASSIGNMENT_AUTO_GRADED: 'Multiple-choice assignments are auto-graded and cannot be graded manually.',
+  ASSIGNMENT_AUTO_GRADED:
+    'Multiple-choice assignments are auto-graded and cannot be graded manually.',
   ASSIGNMENT_CONTENT_LOCKED: 'This assignment content is locked and cannot be changed.',
   ASSIGNMENT_DUE_DATE_REQUIRED: 'A due date is required before publishing this assignment.',
   ASSIGNMENT_LESSON_NOT_STUDENT_FACING: 'Assignments cannot use a teacher-only lesson anchor.',

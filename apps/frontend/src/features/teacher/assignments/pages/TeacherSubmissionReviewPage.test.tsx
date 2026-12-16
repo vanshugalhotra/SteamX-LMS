@@ -410,7 +410,9 @@ describe('Teacher submission review', () => {
 
     const submit = await screen.findByRole('button', { name: 'Return grade' });
     await user.click(submit);
-    expect(await screen.findByText('Select a grade level for every rubric item.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Select a grade level for every rubric item.'),
+    ).toBeInTheDocument();
     expect(mockedGradeSubmission).not.toHaveBeenCalled();
 
     for (const [index, category] of rubric.entries()) {
@@ -501,7 +503,9 @@ describe('Teacher submission review', () => {
     });
     renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
 
-    expect(await screen.findByRole('combobox', { name: 'Grade level for Understanding' })).toBeVisible();
+    expect(
+      await screen.findByRole('combobox', { name: 'Grade level for Understanding' }),
+    ).toBeVisible();
     expect(screen.queryByText('Auto-graded')).not.toBeInTheDocument();
   });
 
