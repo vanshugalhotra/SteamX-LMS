@@ -177,6 +177,11 @@ describe('Courses endpoints (e2e)', () => {
     const cleared = await patchCourse(cookie, created.id, { description: null }).expect(200);
     expect(cleared.body.description).toBeNull();
 
+    const blanked = await patchCourse(cookie, created.id, { description: '   ' }).expect(200);
+    expect(blanked.body.description).toBeNull();
+    const blankCreated = await createCourse(cookie, `${created.title} blank`, '');
+    expect(blankCreated.description).toBeNull();
+
     const limitCourse = await createCourse(cookie, 'T'.repeat(200), 'D'.repeat(2000));
     expect(limitCourse.title).toHaveLength(200);
     expect(limitCourse.description).toHaveLength(2000);
