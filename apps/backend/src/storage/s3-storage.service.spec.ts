@@ -12,11 +12,16 @@ import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { describe, expect, it, vi } from 'vitest';
+import { UPLOAD_URL_TTL_SECONDS } from '../config/app-constants.js';
 import type { Env } from '../config/env.schema.js';
 import { validateEnv } from '../config/env.schema.js';
 import { StorageInvalidArgumentError } from './storage-keys.js';
 import { S3StorageService, createS3Client } from './s3-storage.service.js';
-import { MAX_SNIFF_BYTES, StorageObjectNotFoundError } from './storage.service.js';
+import {
+  MAX_DOWNLOAD_URL_TTL_SECONDS,
+  MAX_SNIFF_BYTES,
+  StorageObjectNotFoundError,
+} from './storage.service.js';
 
 const UUID = '123e4567-e89b-12d3-a456-426614174000';
 const KEY = `assets/${UUID}/original`;
@@ -25,7 +30,7 @@ const MEDIA_BUCKET = 'media-test-bucket';
 const UPLOADS_BUCKET = 'uploads-test-bucket';
 
 describe('createS3Client', () => {
-  it('configures shared connection and request timeouts on every S3 command', async () => {
+  it('configures shared timeouts, checksum behavior, and explicit credentials', async () => {
     const client = createS3Client({
       region: 'ap-south-1',
       accessKeyId: 'dummy-access-key',
@@ -43,11 +48,17 @@ describe('createS3Client', () => {
       connectionTimeout: 5_000,
       requestTimeout: 15_000,
     });
+    await expect(client.config.requestChecksumCalculation()).resolves.toBe('WHEN_REQUIRED');
+    await expect(client.config.responseChecksumValidation()).resolves.toBe('WHEN_REQUIRED');
+    await expect(client.config.credentials()).resolves.toMatchObject({
+      accessKeyId: 'dummy-access-key',
+      secretAccessKey: 'dummy-secret-key',
+    });
   });
 });
 
-function createService(send = vi.fn()) {
-  const config = new ConfigService<Env, true>(
+function createStorageConfig(overrides: Record<string, string> = {}) {
+  return new ConfigService<Env, true>(
     validateEnv({
       DATABASE_URL: 'postgresql://localhost/steamx_test',
       AUTH_JWT_SECRET: 'test-auth-secret-with-at-least-thirty-two-characters',
@@ -58,42 +69,37 @@ function createService(send = vi.fn()) {
       MEDIA_BASE_URL: 'https://media.example.test',
       CLOUDFRONT_KEY_PAIR_ID: 'test-key-pair-id',
       CLOUDFRONT_PRIVATE_KEY: 'test-private-key',
-      AWS_ACCESS_KEY_ID: 'dummy-access-key',
-      AWS_SECRET_ACCESS_KEY: 'dummy-secret-key',
+      ...overrides,
     }),
   );
-  const client = { send } as unknown as S3Client;
-  const logger = { setContext: vi.fn(), debug: vi.fn() } as unknown as PinoLogger;
-  return { service: new S3StorageService(config, client, logger), send };
+}
+
+function createService(send = vi.fn(), destroy = vi.fn()) {
+  const config = createStorageConfig({
+    AWS_ACCESS_KEY_ID: 'dummy-access-key',
+    AWS_SECRET_ACCESS_KEY: 'dummy-secret-key',
+  });
+  const client = { send, destroy } as unknown as S3Client;
+  const warn = vi.fn();
+  const logger = { setContext: vi.fn(), debug: vi.fn(), warn } as unknown as PinoLogger;
+  return { service: new S3StorageService(config, client, logger), send, destroy, warn };
 }
 
 function createPresigningService() {
-  const config = new ConfigService<Env, true>(
-    validateEnv({
-      DATABASE_URL: 'postgresql://localhost/steamx_test',
-      AUTH_JWT_SECRET: 'test-auth-secret-with-at-least-thirty-two-characters',
-      AWS_REGION: 'ap-south-1',
-      S3_MEDIA_BUCKET: MEDIA_BUCKET,
-      S3_UPLOADS_BUCKET: UPLOADS_BUCKET,
-      MEDIACONVERT_ROLE_ARN: 'arn:aws:iam::000000000000:role/mediaconvert-test',
-      MEDIA_BASE_URL: 'https://media.example.test',
-      CLOUDFRONT_KEY_PAIR_ID: 'test-key-pair-id',
-      CLOUDFRONT_PRIVATE_KEY: 'test-private-key',
-    }),
-  );
+  const config = createStorageConfig();
   const client = createS3Client({
     region: 'ap-south-1',
     accessKeyId: 'dummy-access-key',
     secretAccessKey: 'dummy-secret-key',
   });
-
-  const logger = { setContext: vi.fn(), debug: vi.fn() } as unknown as PinoLogger;
+  const logger = { setContext: vi.fn(), debug: vi.fn(), warn: vi.fn() } as unknown as PinoLogger;
   return new S3StorageService(config, client, logger);
 }
 
 function makeS3Error(
   name: string,
   statusCode?: number,
+  extra: Record<string, unknown> = {},
 ): Error & {
   $metadata?: { httpStatusCode: number };
 } {
@@ -102,12 +108,13 @@ function makeS3Error(
   if (statusCode !== undefined) {
     error.$metadata = { httpStatusCode: statusCode };
   }
-  return error;
+  return Object.assign(error, extra);
 }
 
 describe('S3StorageService presigned URLs', () => {
   it('signs PUT content type and content length with the configured TTL', async () => {
     const service = createPresigningService();
+    const beforeMs = Date.now();
     const result = await service.createUploadUrl({
       key: KEY,
       contentType: 'application/pdf',
@@ -121,8 +128,11 @@ describe('S3StorageService presigned URLs', () => {
       'Content-Type': 'application/pdf',
       'If-None-Match': '*',
     });
+    expect(result.expiresAt.getTime()).toBeGreaterThanOrEqual(
+      beforeMs + UPLOAD_URL_TTL_SECONDS * 1_000,
+    );
     expect(url.pathname).toContain(KEY);
-    expect(url.searchParams.get('X-Amz-Expires')).toBe('900');
+    expect(url.searchParams.get('X-Amz-Expires')).toBe(String(UPLOAD_URL_TTL_SECONDS));
     expect(url.searchParams.get('X-Amz-SignedHeaders')).toContain('content-type');
     expect(url.searchParams.get('X-Amz-SignedHeaders')).toContain('content-length');
     expect(url.searchParams.get('X-Amz-SignedHeaders')).toContain('if-none-match');
@@ -150,6 +160,19 @@ describe('S3StorageService presigned URLs', () => {
     expect(parsed.searchParams.get('response-content-type')).toBe('application/pdf');
     expect(parsed.searchParams.get('X-Amz-Expires')).toBe('120');
     expect(parsed.hostname).toContain(MEDIA_BUCKET);
+  });
+
+  it('omits response-content-type when contentType is omitted and accepts max 12-hour TTL', async () => {
+    const service = createPresigningService();
+    const { url } = await service.createDownloadUrl({
+      key: KEY,
+      expiresInSeconds: MAX_DOWNLOAD_URL_TTL_SECONDS,
+    });
+
+    const parsed = new URL(url);
+    expect(parsed.searchParams.get('response-content-disposition')).toBe('inline');
+    expect(parsed.searchParams.has('response-content-type')).toBe(false);
+    expect(parsed.searchParams.get('X-Amz-Expires')).toBe(String(MAX_DOWNLOAD_URL_TTL_SECONDS));
   });
 
   it('uses attachment disposition when requested for submission downloads', async () => {
@@ -186,7 +209,7 @@ describe('S3StorageService presigned URLs', () => {
     );
   });
 
-  it('tags pending submission PUTs for lifecycle expiration and signs the required header', async () => {
+  it('tags pending submission PUTs for lifecycle expiration and keeps the header unhoisted', async () => {
     const service = createPresigningService();
     const key = `submissions/${UUID}/pending/${UUID}/${UUID}/${UUID}.pdf`;
     const upload = await service.createUploadUrl({
@@ -194,9 +217,11 @@ describe('S3StorageService presigned URLs', () => {
       contentType: 'application/pdf',
       sizeBytes: 123,
     });
+    const parsed = new URL(upload.url);
 
     expect(upload.headers['x-amz-tagging']).toBe('submission-state=pending');
-    expect(new URL(upload.url).searchParams.get('X-Amz-SignedHeaders')).toContain('x-amz-tagging');
+    expect(parsed.searchParams.get('X-Amz-SignedHeaders')).toContain('x-amz-tagging');
+    expect(parsed.searchParams.has('x-amz-tagging')).toBe(false);
   });
 
   it('copies pending submission objects to final keys and removes lifecycle tags', async () => {
@@ -212,10 +237,10 @@ describe('S3StorageService presigned URLs', () => {
     expect(command.input).toMatchObject({
       Bucket: UPLOADS_BUCKET,
       Key: destinationKey,
+      CopySource: `${UPLOADS_BUCKET}/${sourceKey}`,
       TaggingDirective: 'REPLACE',
       Tagging: 'submission-state=final',
     });
-    expect(command.input.CopySource).toContain(encodeURIComponent(sourceKey).replace(/%2F/g, '/'));
   });
 
   it.each([
@@ -238,20 +263,45 @@ describe('S3StorageService presigned URLs', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it.each([0, -1, 1.5, 12 * 60 * 60 + 1])('rejects download TTL %s', async (expiresInSeconds) => {
-    const { service } = createService();
-    await expect(service.createDownloadUrl({ key: KEY, expiresInSeconds })).rejects.toThrow(
-      StorageInvalidArgumentError,
-    );
-  });
+  it.each([0, -1, 1.5, MAX_DOWNLOAD_URL_TTL_SECONDS + 1])(
+    'rejects download TTL %s',
+    async (expiresInSeconds) => {
+      const { service } = createService();
+      await expect(service.createDownloadUrl({ key: KEY, expiresInSeconds })).rejects.toThrow(
+        StorageInvalidArgumentError,
+      );
+    },
+  );
 
-  it('rejects non-positive and non-integer upload sizes', async () => {
-    const { service } = createService();
-    for (const sizeBytes of [0, -1, 1.5]) {
+  it.each([0, -1, 1.5])(
+    'rejects non-positive or non-integer upload size %s',
+    async (sizeBytes) => {
+      const { service } = createService();
       await expect(
         service.createUploadUrl({ key: KEY, contentType: 'text/plain', sizeBytes }),
       ).rejects.toThrow(StorageInvalidArgumentError);
-    }
+    },
+  );
+
+  it('rejects empty contentType when creating an upload URL', async () => {
+    const { service } = createService();
+    await expect(
+      service.createUploadUrl({ key: KEY, contentType: '', sizeBytes: 10 }),
+    ).rejects.toThrow(StorageInvalidArgumentError);
+  });
+
+  it.each([
+    ['createUploadUrl', (s: S3StorageService) => s.createUploadUrl({ key: 'bad/key', contentType: 'text/plain', sizeBytes: 10 })],
+    ['createDownloadUrl', (s: S3StorageService) => s.createDownloadUrl({ key: 'bad/key', expiresInSeconds: 60 })],
+    ['head', (s: S3StorageService) => s.head('bad/key')],
+    ['readFirstBytes', (s: S3StorageService) => s.readFirstBytes('bad/key', 4)],
+    ['deleteObject', (s: S3StorageService) => s.deleteObject('bad/key')],
+    ['copyObject', (s: S3StorageService) => s.copyObject('bad/key', SUBMISSION_KEY)],
+  ])('rejects invalid key in %s before contacting S3', async (_method, call) => {
+    const { service, send } = createService();
+
+    await expect(call(service)).rejects.toThrow(StorageInvalidArgumentError);
+    expect(send).not.toHaveBeenCalled();
   });
 });
 
@@ -280,6 +330,8 @@ describe('S3StorageService provider failures', () => {
 
   it.each([
     ['throttling', makeS3Error('SlowDown', 503)],
+    ['HTTP 429 rate limiting', makeS3Error('TooManyRequests', 429)],
+    ['an S3 server fault', makeS3Error('UnknownFault', undefined, { $fault: 'server' })],
     ['an S3 server error', makeS3Error('InternalError', 500)],
     ['an S3 request timeout', makeS3Error('RequestTimeout', 400)],
     ['a client timeout', makeS3Error('TimeoutError')],
@@ -306,6 +358,25 @@ describe('S3StorageService provider failures', () => {
     await expect(service.head(KEY)).rejects.toBe(failure);
   });
 
+  it('rethrows non-object errors unchanged', async () => {
+    const { service, send } = createService();
+    send.mockRejectedValueOnce('unexpected string error');
+
+    await expect(service.head(KEY)).rejects.toBe('unexpected string error');
+  });
+
+  it.each([
+    ['head', (service: S3StorageService) => service.head(KEY)],
+    ['readFirstBytes', (service: S3StorageService) => service.readFirstBytes(KEY, 1)],
+    ['copyObject', (service: S3StorageService) => service.copyObject(PENDING_KEY, FINAL_KEY)],
+  ])('does not mistake NoSuchBucket for a missing object in %s', async (_name, call) => {
+    const { service, send } = createService();
+    const missingBucket = makeS3Error('NoSuchBucket', 404);
+    send.mockRejectedValueOnce(missingBucket);
+
+    await expect(call(service)).rejects.toBe(missingBucket);
+  });
+
   it('maps a missing copy source to StorageObjectNotFoundError', async () => {
     const { service, send } = createService();
     send.mockRejectedValueOnce(makeS3Error('NoSuchKey', 404));
@@ -317,78 +388,84 @@ describe('S3StorageService provider failures', () => {
 });
 
 describe('S3StorageService object operations', () => {
-  it('deletes exactly one submission object from the uploads bucket', async () => {
+  it.each([
+    [KEY, MEDIA_BUCKET],
+    [SUBMISSION_KEY, UPLOADS_BUCKET],
+  ])('deletes %s from bucket %s', async (key, expectedBucket) => {
     const { service, send } = createService();
     send.mockResolvedValueOnce({});
 
-    await service.deleteObject(SUBMISSION_KEY);
+    await service.deleteObject(key);
 
     const command = send.mock.calls[0]?.[0] as DeleteObjectCommand;
     expect(command).toBeInstanceOf(DeleteObjectCommand);
-    expect(command.input).toMatchObject({ Bucket: UPLOADS_BUCKET, Key: SUBMISSION_KEY });
+    expect(command.input).toMatchObject({ Bucket: expectedBucket, Key: key });
   });
 
-  it('returns null when HEAD reports a missing object and rethrows other errors', async () => {
+  it('returns object metadata on HEAD hit', async () => {
     const { service, send } = createService();
-    send.mockRejectedValueOnce(makeS3Error('NotFound', 404));
-    await expect(service.head(KEY)).resolves.toBeNull();
+    send.mockResolvedValueOnce({ ContentLength: 512, ContentType: 'image/png' });
 
-    const failure = new Error('unexpected failure');
-    send.mockRejectedValueOnce(failure);
-    await expect(service.head(KEY)).rejects.toBe(failure);
+    await expect(service.head(KEY)).resolves.toEqual({
+      sizeBytes: 512,
+      contentType: 'image/png',
+    });
     const command = send.mock.calls[0]?.[0] as HeadObjectCommand;
     expect(command).toBeInstanceOf(HeadObjectCommand);
-    expect(command.input.Bucket).toBe(MEDIA_BUCKET);
+    expect(command.input).toMatchObject({ Bucket: MEDIA_BUCKET, Key: KEY });
   });
 
-  it('does not mistake a missing bucket for a missing object', async () => {
+  it('defaults missing ContentLength and ContentType on HEAD and logs a warning', async () => {
+    const { service, send, warn } = createService();
+    send.mockResolvedValueOnce({});
+
+    await expect(service.head(KEY)).resolves.toEqual({
+      sizeBytes: 0,
+      contentType: 'application/octet-stream',
+    });
+    expect(warn).toHaveBeenCalledWith(
+      { operation: 'head', key: KEY },
+      'S3 returned no ContentLength',
+    );
+  });
+
+  it('returns null when HEAD reports a missing object', async () => {
     const { service, send } = createService();
-    const missingBucket = makeS3Error('NoSuchBucket', 404);
-    send.mockRejectedValueOnce(missingBucket);
+    send.mockRejectedValueOnce(makeS3Error('NotFound', 404));
 
-    await expect(service.head(KEY)).rejects.toBe(missingBucket);
+    await expect(service.head(KEY)).resolves.toBeNull();
   });
 
-  it('does not translate a missing bucket during byte reads to a missing object', async () => {
-    const { service, send } = createService();
-    const missingBucket = makeS3Error('NoSuchBucket', 404);
-    send.mockRejectedValueOnce(missingBucket);
-
-    await expect(service.readFirstBytes(KEY, 1)).rejects.toBe(missingBucket);
-  });
-
-  it('reads only the requested byte range', async () => {
+  it('reads only the requested byte range up to MAX_SNIFF_BYTES', async () => {
     const { service, send } = createService();
     send.mockResolvedValueOnce({
       Body: { transformToByteArray: async () => Uint8Array.from([1, 2, 3]) },
     });
 
-    await expect(service.readFirstBytes(KEY, 3)).resolves.toEqual(Buffer.from([1, 2, 3]));
+    await expect(service.readFirstBytes(KEY, MAX_SNIFF_BYTES)).resolves.toEqual(
+      Buffer.from([1, 2, 3]),
+    );
     const command = send.mock.calls[0]?.[0] as GetObjectCommand;
-    expect(command.input.Range).toBe('bytes=0-2');
+    expect(command.input.Range).toBe(`bytes=0-${MAX_SNIFF_BYTES - 1}`);
     expect(command.input.Bucket).toBe(MEDIA_BUCKET);
   });
 
-  it('rejects invalid sniff lengths', async () => {
-    const { service, send } = createService();
-    for (const length of [0, -1, 1.5, MAX_SNIFF_BYTES + 1]) {
+  it.each([0, -1, 1.5, MAX_SNIFF_BYTES + 1])(
+    'rejects invalid sniff length %s before contacting S3',
+    async (length) => {
+      const { service, send } = createService();
       await expect(service.readFirstBytes(KEY, length)).rejects.toThrow(
         StorageInvalidArgumentError,
       );
-    }
-    expect(send).not.toHaveBeenCalled();
-  });
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
 
-  it('returns a short body unchanged', async () => {
+  it('returns empty bytes when GET omits Body or reports InvalidRange 416', async () => {
     const { service, send } = createService();
-    send.mockResolvedValueOnce({
-      Body: { transformToByteArray: async () => Uint8Array.from([7, 8]) },
-    });
-    await expect(service.readFirstBytes(KEY, 12)).resolves.toEqual(Buffer.from([7, 8]));
-  });
+    send.mockResolvedValueOnce({});
+    await expect(service.readFirstBytes(KEY, 12)).resolves.toEqual(Buffer.alloc(0));
 
-  it('returns empty bytes for an empty object range response', async () => {
-    const { service, send } = createService();
     send.mockRejectedValueOnce(makeS3Error('InvalidRange', 416));
     await expect(service.readFirstBytes(KEY, 12)).resolves.toEqual(Buffer.alloc(0));
   });
@@ -399,7 +476,7 @@ describe('S3StorageService object operations', () => {
     await expect(service.readFirstBytes(KEY, 12)).rejects.toThrow(StorageObjectNotFoundError);
   });
 
-  it('paginates deletion across list pages', async () => {
+  it('paginates deletion across list pages and stops when IsTruncated is false', async () => {
     const { service, send } = createService();
     const pages = [
       {
@@ -412,7 +489,11 @@ describe('S3StorageService object operations', () => {
         IsTruncated: true,
         NextContinuationToken: 'page-three',
       },
-      { Contents: [{ Key: `${KEY}/three` }], IsTruncated: false },
+      {
+        Contents: [{ Key: `${KEY}/three` }],
+        IsTruncated: false,
+        NextContinuationToken: 'ignored-when-not-truncated',
+      },
     ];
     let pageIndex = 0;
     send.mockImplementation(async (command) => {
@@ -475,9 +556,9 @@ describe('S3StorageService object operations', () => {
     );
   });
 
-  it('does not call DeleteObjects when no objects are found', async () => {
+  it('does not call DeleteObjects when no valid keys are found', async () => {
     const { service, send } = createService();
-    send.mockResolvedValueOnce({ Contents: [], IsTruncated: false });
+    send.mockResolvedValueOnce({ Contents: [{ Key: undefined }], IsTruncated: false });
     await expect(service.deleteByPrefix(`assets/${UUID}/`)).resolves.toBe(0);
     expect(send.mock.calls.some(([command]) => command instanceof DeleteObjectsCommand)).toBe(
       false,
@@ -504,5 +585,13 @@ describe('S3StorageService object operations', () => {
     const deleteCommand = send.mock.calls[1]?.[0] as DeleteObjectsCommand;
     expect(listCommand.input.Bucket).toBe(UPLOADS_BUCKET);
     expect(deleteCommand.input.Bucket).toBe(UPLOADS_BUCKET);
+  });
+
+  it('destroys the S3 client on module shutdown', async () => {
+    const { service, destroy } = createService();
+
+    await service.onModuleDestroy();
+
+    expect(destroy).toHaveBeenCalledOnce();
   });
 });

@@ -2,8 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { buildContentDisposition } from './content-disposition.js';
 
 describe('buildContentDisposition', () => {
-  it('uses inline when there is no filename', () => {
+  it.each(['inline', 'attachment'] as const)(
+    'returns %s alone when there is no filename',
+    (disposition) => {
+      expect(buildContentDisposition(undefined, disposition)).toBe(disposition);
+    },
+  );
+
+  it('defaults to inline when disposition is omitted', () => {
     expect(buildContentDisposition()).toBe('inline');
+  });
+
+  it('uses the requested disposition with a sanitized filename', () => {
+    expect(buildContentDisposition('student report.pdf', 'attachment')).toBe(
+      `attachment; filename="student_report.pdf"; filename*=UTF-8''student%20report.pdf`,
+    );
   });
 
   it.each([
@@ -12,7 +25,8 @@ describe('buildContentDisposition', () => {
     ['folder\\file/name.pdf', 'folderfilename.pdf'],
     ['line\r\nbreak.pdf', 'linebreak.pdf'],
     ['nul\u0000byte.pdf', 'nulbyte.pdf'],
-  ])('sanitizes %s', (filename, fallback) => {
+    ['a%41.pdf', 'a_41.pdf'],
+  ])('sanitizes %s in ASCII fallback', (filename, fallback) => {
     const disposition = buildContentDisposition(filename);
     expect(disposition).toContain(`filename="${fallback}"`);
     expect(disposition).not.toMatch(/[\r\n\0]/);
@@ -37,16 +51,11 @@ describe('buildContentDisposition', () => {
     );
   });
 
-  it('replaces percent in the ASCII fallback to prevent browser percent-decoding', () => {
-    expect(buildContentDisposition('a%41.pdf')).toContain('filename="a_41.pdf"');
-  });
-
   it.each(['नमस्ते.pdf', 'தமிழ்.pdf', '📘😀.pdf'])(
     'preserves Unicode names in filename* (%s)',
     (filename) => {
       const disposition = buildContentDisposition(filename);
-      expect(disposition).toContain("filename*=UTF-8''");
-      expect(disposition).toMatch(/filename\*=\S+/);
+      expect(disposition).toContain(`filename*=UTF-8''${encodeURIComponent(filename)}`);
       expect(disposition).not.toMatch(/[\r\n\0]/);
     },
   );

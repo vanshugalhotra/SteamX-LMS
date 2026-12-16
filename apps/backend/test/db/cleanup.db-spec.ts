@@ -84,7 +84,55 @@ describe('cleanup services (database)', () => {
     storagePrefixes.length = 0;
   });
 
-  it('drains eligible prefixes, leaves young and completed entries alone, and retries failures', async () => {
+  it('enqueueObjects ignores an empty list', async () => {
+    await queue.enqueueObjects([]);
+
+    await expect(prisma.storageCleanupQueue.count()).resolves.toBe(0);
+  });
+
+  it('enqueueObjects queues unique object keys, skips pending duplicates, and re-queues after completion', async () => {
+    const schoolId = randomUUID().toLowerCase();
+    const prefix = `submissions/${schoolId}/`;
+    storagePrefixes.push(prefix);
+    const pendingKey = `${prefix}pending-obj`;
+    const newKey = `${prefix}new-obj`;
+    const completedKey = `${prefix}completed-obj`;
+
+    const existingPending = await createQueueEntry({
+      objectKey: pendingKey,
+      isPrefix: false,
+      queuedAt: new Date(),
+    });
+    const completedAt = new Date();
+    const existingDone = await createQueueEntry({
+      objectKey: completedKey,
+      isPrefix: false,
+      queuedAt: new Date(completedAt.getTime() - 1_000),
+      doneAt: completedAt,
+    });
+
+    await queue.enqueueObjects([pendingKey, newKey, newKey, completedKey]);
+
+    const pendingRows = await prisma.storageCleanupQueue.findMany({
+      where: { objectKey: pendingKey, doneAt: null },
+    });
+    expect(pendingRows).toHaveLength(1);
+    expect(pendingRows[0]?.id).toBe(existingPending.id);
+
+    const newRows = await prisma.storageCleanupQueue.findMany({
+      where: { objectKey: newKey },
+    });
+    expect(newRows).toHaveLength(1);
+    expect(newRows[0]).toMatchObject({ isPrefix: false, doneAt: null });
+
+    const completedKeyPendingRows = await prisma.storageCleanupQueue.findMany({
+      where: { objectKey: completedKey, doneAt: null },
+    });
+    expect(completedKeyPendingRows).toHaveLength(1);
+    expect(completedKeyPendingRows[0]?.id).not.toBe(existingDone.id);
+  });
+
+  it('drains eligible prefixes (including empty ones) while leaving young and completed entries untouched', async () => {
     const eligible = await createQueueEntry({ queuedAt: eligibleTimestamp() });
     const young = await createQueueEntry({ queuedAt: new Date() });
     const emptyPrefix = await createQueueEntry({ queuedAt: eligibleTimestamp() });
@@ -101,42 +149,66 @@ describe('cleanup services (database)', () => {
       contentType: 'application/octet-stream',
     });
 
+    const result = await queue.drain();
+
+    expect(result).toEqual({ done: 2, failed: 0 });
+    await expect(
+      prisma.storageCleanupQueue.findUnique({ where: { id: eligible.id } }),
+    ).resolves.toMatchObject({ doneAt: expect.any(Date) });
+    await expect(
+      prisma.storageCleanupQueue.findUnique({ where: { id: emptyPrefix.id } }),
+    ).resolves.toMatchObject({ doneAt: expect.any(Date) });
+    await expect(
+      prisma.storageCleanupQueue.findUnique({ where: { id: young.id } }),
+    ).resolves.toMatchObject({ doneAt: null });
+    await expect(
+      prisma.storageCleanupQueue.findUnique({ where: { id: completed.id } }),
+    ).resolves.toMatchObject({ doneAt: completed.doneAt });
+    expect(storage.has(`${eligible.prefix}object`)).toBe(false);
+    expect(storage.has(`${young.prefix}object`)).toBe(true);
+  });
+
+  it('leaves failing entries pending and retries them on the next drain', async () => {
+    const eligible = await createQueueEntry({ queuedAt: eligibleTimestamp() });
+    storage.simulateUpload(`${eligible.prefix}object`, {
+      bytes: Buffer.from('object'),
+      contentType: 'application/octet-stream',
+    });
+
     storage.failDeletes(new Error('temporary storage failure'));
-    const failedRun = await queue.drain();
-    expect(failedRun).toMatchObject({ failed: 2 });
-    expect(
-      await prisma.storageCleanupQueue.findUnique({ where: { id: eligible.id } }),
-    ).toMatchObject({
-      doneAt: null,
-    });
-    expect(await prisma.storageCleanupQueue.findUnique({ where: { id: young.id } })).toMatchObject({
-      doneAt: null,
-    });
-    expect(
-      await prisma.storageCleanupQueue.findUnique({ where: { id: completed.id } }),
-    ).toMatchObject({
-      doneAt: completed.doneAt,
-    });
+    await expect(queue.drain()).resolves.toEqual({ done: 0, failed: 1 });
+    await expect(
+      prisma.storageCleanupQueue.findUnique({ where: { id: eligible.id } }),
+    ).resolves.toMatchObject({ doneAt: null });
     expect(storage.has(`${eligible.prefix}object`)).toBe(true);
 
     storage.failDeletes(null);
-    const nextRun = await queue.drain();
-    expect(nextRun.done).toBe(2);
-    expect(
-      await prisma.storageCleanupQueue.findUnique({ where: { id: eligible.id } }),
-    ).toMatchObject({
-      doneAt: expect.any(Date),
-    });
-    expect(
-      await prisma.storageCleanupQueue.findUnique({ where: { id: emptyPrefix.id } }),
-    ).toMatchObject({
-      doneAt: expect.any(Date),
-    });
-    expect(await prisma.storageCleanupQueue.findUnique({ where: { id: young.id } })).toMatchObject({
-      doneAt: null,
-    });
+    await expect(queue.drain()).resolves.toEqual({ done: 1, failed: 0 });
+    await expect(
+      prisma.storageCleanupQueue.findUnique({ where: { id: eligible.id } }),
+    ).resolves.toMatchObject({ doneAt: expect.any(Date) });
     expect(storage.has(`${eligible.prefix}object`)).toBe(false);
-    expect(storage.has(`${young.prefix}object`)).toBe(true);
+  });
+
+  it('applies the eligibility cutoff strictly with lte on either side of the 75-minute boundary', async () => {
+    const fixedNow = Date.now();
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(fixedNow);
+    try {
+      const atCutoff = await createQueueEntry({ queuedAt: new Date(fixedNow - QUEUE_DELAY_MS) });
+      const oneMsTooYoung = await createQueueEntry({
+        queuedAt: new Date(fixedNow - QUEUE_DELAY_MS + 1),
+      });
+
+      await expect(queue.drain()).resolves.toEqual({ done: 1, failed: 0 });
+      await expect(
+        prisma.storageCleanupQueue.findUnique({ where: { id: atCutoff.id } }),
+      ).resolves.toMatchObject({ doneAt: expect.any(Date) });
+      await expect(
+        prisma.storageCleanupQueue.findUnique({ where: { id: oneMsTooYoung.id } }),
+      ).resolves.toMatchObject({ doneAt: null });
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   // S3 accepts a PUT that started before its URL expired, so cleanup must outlast the slowest upload.
@@ -155,10 +227,11 @@ describe('cleanup services (database)', () => {
   });
 
   // logging.md forbids submission storage keys in logs; the entry id is enough to find the row.
-  it('logs a failing entry with its id and storage reason but without the submission key', async () => {
+  it('logs a failing entry with its id, 2-segment prefix, and reason without the submission key', async () => {
     const errorLog = vi.spyOn(PinoLogger.prototype, 'error');
     try {
-      const objectKey = `submissions/${randomUUID()}/${randomUUID()}/${randomUUID()}/file.pdf`;
+      const schoolId = randomUUID();
+      const objectKey = `submissions/${schoolId}/${randomUUID()}/${randomUUID()}/file.pdf`;
       const entry = await createQueueEntry({
         objectKey,
         isPrefix: false,
@@ -173,7 +246,11 @@ describe('cleanup services (database)', () => {
         ([fields]) => (fields as { entryId?: string }).entryId === entry.id,
       );
       expect(failureLog).toEqual([
-        expect.objectContaining({ entryId: entry.id, err: reason }),
+        expect.objectContaining({
+          entryId: entry.id,
+          prefix: `submissions/${schoolId}`,
+          err: reason,
+        }),
         'Storage cleanup entry failed and will be retried',
       ]);
       expect(JSON.stringify(failureLog?.[0])).not.toContain(objectKey);
@@ -299,17 +376,49 @@ describe('cleanup services (database)', () => {
     expect(secondRun.done).toBe(3);
   });
 
-  it('allows two concurrent drains to complete the same eligible queue safely', async () => {
+  it('allows two concurrent drains to complete the same eligible queue without double-counting', async () => {
     const entries = await Promise.all(
       Array.from({ length: 8 }, () => createQueueEntry({ queuedAt: eligibleTimestamp() })),
     );
 
-    await expect(Promise.all([queue.drain(), queue.drain()])).resolves.toHaveLength(2);
+    const [first, second] = await Promise.all([queue.drain(), queue.drain()]);
+
+    expect(first.failed + second.failed).toBe(0);
+    expect(first.done + second.done).toBe(entries.length);
     await expect(
       prisma.storageCleanupQueue.count({
         where: { id: { in: entries.map(({ id }) => id) }, doneAt: null },
       }),
     ).resolves.toBe(0);
+  });
+
+  it('does not count an entry already marked complete by another worker mid-drain', async () => {
+    const prefix = newPrefix();
+    storagePrefixes.push(prefix);
+    const objectKey = `${prefix}object`;
+    const entry = await createQueueEntry({
+      objectKey,
+      isPrefix: false,
+      queuedAt: eligibleTimestamp(),
+    });
+    const peerDoneAt = new Date(Date.now() - 1_000);
+    const originalDeleteObject = storage.deleteObject.bind(storage);
+    const deleteSpy = vi.spyOn(storage, 'deleteObject').mockImplementationOnce(async (key) => {
+      await originalDeleteObject(key);
+      await prisma.storageCleanupQueue.updateMany({
+        where: { id: entry.id, doneAt: null },
+        data: { doneAt: peerDoneAt },
+      });
+    });
+
+    try {
+      await expect(queue.drain()).resolves.toEqual({ done: 0, failed: 0 });
+      await expect(
+        prisma.storageCleanupQueue.findUnique({ where: { id: entry.id } }),
+      ).resolves.toMatchObject({ doneAt: peerDoneAt });
+    } finally {
+      deleteSpy.mockRestore();
+    }
   });
 
   it('deletes stale abandoned files but preserves PROCESSING, recent, and READY files', async () => {
