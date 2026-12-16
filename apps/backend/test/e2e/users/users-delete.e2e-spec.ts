@@ -298,7 +298,7 @@ describe('User delete endpoints (e2e)', () => {
     await ctx.deleteUser(adminCookie, inactiveAdmin.id).expect(204);
 
     const users = ctx.app.get(UsersRepository);
-    await expect(users.delete(ctx.fixture.admin.id, undefined)).rejects.toMatchObject({
+    await expect(users.delete(ctx.fixture.admin.id)).rejects.toMatchObject({
       response: API_ERROR.LAST_ADMIN_CANNOT_BE_DELETED,
     });
 

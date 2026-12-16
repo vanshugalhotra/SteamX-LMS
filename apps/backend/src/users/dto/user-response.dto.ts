@@ -27,7 +27,12 @@ export class UserResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ description: 'School code prefix, 4-8 name letters, and 3 digits.' })
+  @ApiProperty({
+    minLength: 3,
+    maxLength: 32,
+    description:
+      'Login ID. School users: school code, hyphen, 4-8 name letters and 3 digits. Admins: A-Z, 0-9, dot, underscore or hyphen.',
+  })
   steamxId!: string;
 
   @ApiProperty()

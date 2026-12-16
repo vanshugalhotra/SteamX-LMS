@@ -6,6 +6,9 @@ import { createTestUser, TENANCY_TEST_PASSWORD } from '../../support/factories/f
 import { loginAsCookie as loginAs } from '../../support/login.js';
 import { expectError } from '../../support/expect-error.js';
 import { createTeacherBody, startUsersE2e, type UsersE2eContext } from '../../support/users-e2e.js';
+import { PasswordService } from '../../../src/auth/services/password.service.js';
+import { API_ERROR } from '../../../src/common/errors/api-errors.js';
+import { UsersRepository } from '../../../src/users/users.repository.js';
 
 describe('User status and password reset endpoints (e2e)', () => {
   let ctx: UsersE2eContext;
@@ -100,6 +103,87 @@ describe('User status and password reset endpoints (e2e)', () => {
       404,
       'NOT_FOUND',
     );
+  });
+
+  /**
+   * Leaves only the given admins active while `run` executes, then restores every status it touched.
+   * Earlier tests in this file create extra active platform admins.
+   */
+  async function withOnlyActiveAdmins(adminIds: string[], run: () => Promise<void>) {
+    const parked = await ctx.prisma.user.findMany({
+      where: {
+        userType: UserType.PLATFORM_STAFF,
+        status: UserStatus.ACTIVE,
+        id: { notIn: adminIds },
+      },
+      select: { id: true },
+    });
+    const parkedIds = parked.map((user) => user.id);
+    await ctx.prisma.user.updateMany({
+      where: { id: { in: parkedIds } },
+      data: { status: UserStatus.INACTIVE },
+    });
+    try {
+      await run();
+    } finally {
+      await ctx.prisma.user.updateMany({
+        where: { id: { in: [...parkedIds, ...adminIds] } },
+        data: { status: UserStatus.ACTIVE },
+      });
+    }
+  }
+
+  it('keeps one active admin when two admins deactivate each other at the same time', async () => {
+    const otherAdmin = ctx.trackUser(
+      await ctx.prisma.$transaction(async (tx) =>
+        createTestUser(tx, {
+          userType: UserType.PLATFORM_STAFF,
+          name: 'Mutual Deactivation Admin',
+          passwordHash: await new PasswordService().hash(TENANCY_TEST_PASSWORD),
+        }),
+      ),
+    );
+    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
+    const otherCookie = await loginAs(ctx.app, {
+      steamxId: otherAdmin.steamxId,
+      password: TENANCY_TEST_PASSWORD,
+    });
+
+    await withOnlyActiveAdmins([ctx.fixture.admin.id, otherAdmin.id], async () => {
+      const responses = await Promise.all([
+        ctx.updateUserStatus(adminCookie, otherAdmin.id, UserStatus.INACTIVE),
+        ctx.updateUserStatus(otherCookie, ctx.fixture.admin.id, UserStatus.INACTIVE),
+      ]);
+
+      // The loser is either blocked by the guard (409) or already signed out by the winner (401).
+      expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
+      const loser = responses.find((response) => response.status !== 200);
+      expect([401, 409]).toContain(loser?.status);
+      if (loser?.status === 409) {
+        expect(loser.body.code).toBe('LAST_ADMIN_CANNOT_BE_DEACTIVATED');
+      }
+      const stillActive = await ctx.prisma.user.count({
+        where: {
+          id: { in: [ctx.fixture.admin.id, otherAdmin.id] },
+          status: UserStatus.ACTIVE,
+        },
+      });
+      expect(stillActive).toBe(1);
+    });
+  });
+
+  it('rejects deactivating the last active admin at the repository boundary', async () => {
+    const users = ctx.app.get(UsersRepository);
+    await withOnlyActiveAdmins([ctx.fixture.admin.id], async () => {
+      await expect(
+        users.updateStatus(ctx.fixture.admin.id, { id: ctx.fixture.admin.id }, UserStatus.INACTIVE),
+      ).rejects.toMatchObject({ response: API_ERROR.LAST_ADMIN_CANNOT_BE_DEACTIVATED });
+      const admin = await ctx.prisma.user.findUniqueOrThrow({
+        where: { id: ctx.fixture.admin.id },
+        select: { status: true },
+      });
+      expect(admin.status).toBe(UserStatus.ACTIVE);
+    });
   });
 
   it('hides foreign status and reset targets and denies student requests', async () => {
