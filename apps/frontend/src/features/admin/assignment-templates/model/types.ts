@@ -68,6 +68,7 @@ export interface AssignmentDefaults {
     size: number;
     categories: AssignmentRubricCategory[];
   };
+  gradeLevels: { code: string; letter: string }[];
   limits: {
     maxItems: number;
     promptMaxLength: number;
@@ -81,6 +82,7 @@ export interface AssignmentDefaults {
       maxSizeMb: number;
       allowedTypes: AssignmentAllowedFileType[];
     };
+    feedback: { maxLength: number };
   };
 }
 

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
+import { fetchAssignmentDefaults } from '@/features/admin/assignment-templates/api/api';
 import {
   fetchAllTeacherSubmissions,
   fetchDeliveryAssignment,
@@ -13,6 +14,7 @@ import {
   fetchTeacherSubmissions,
   gradeTeacherSubmission,
 } from '../api/api';
+import type { AssignmentDefaults } from '@/features/admin/assignment-templates/model/types';
 import type { DeliveryAssignmentDetail, TeacherSubmissionDetail } from '../model/types';
 import { TeacherSubmissionRosterPage } from './TeacherSubmissionRosterPage';
 import { formatSubmissionFileSize } from '../submission-file-size';
@@ -25,9 +27,13 @@ vi.mock('../api/api', () => ({
   fetchTeacherSubmissionFileDownload: vi.fn(),
   gradeTeacherSubmission: vi.fn(),
 }));
+vi.mock('@/features/admin/assignment-templates/api/api', () => ({
+  fetchAssignmentDefaults: vi.fn(),
+}));
 
 const mockedFetchAssignment = vi.mocked(fetchDeliveryAssignment);
 const mockedFetchAllSubmissions = vi.mocked(fetchAllTeacherSubmissions);
+const mockedFetchDefaults = vi.mocked(fetchAssignmentDefaults);
 const mockedFetchRoster = vi.mocked(fetchTeacherSubmissions);
 const mockedFetchDetail = vi.mocked(fetchTeacherSubmission);
 const mockedFetchDownload = vi.mocked(fetchTeacherSubmissionFileDownload);
@@ -127,6 +133,48 @@ const detail: TeacherSubmissionDetail = {
   },
 };
 
+const assignmentDefaults: AssignmentDefaults = {
+  rubric: {
+    size: 4,
+    categories: [
+      { name: 'Understanding', description: null },
+      { name: 'Application', description: null },
+      { name: 'Communication', description: null },
+      { name: 'Critical thinking', description: null },
+    ],
+  },
+  gradeLevels: [
+    { code: '4+', letter: 'A+' },
+    { code: '4', letter: 'A' },
+    { code: '4-', letter: 'A-' },
+    { code: '3+', letter: 'B+' },
+    { code: '3', letter: 'B' },
+    { code: '3-', letter: 'B-' },
+    { code: '2+', letter: 'C+' },
+    { code: '2', letter: 'C' },
+    { code: '2-', letter: 'C-' },
+    { code: '1+', letter: 'D+' },
+    { code: '1', letter: 'D' },
+    { code: '1-', letter: 'D-' },
+    { code: 'R', letter: 'F' },
+  ],
+  limits: {
+    maxItems: 50,
+    promptMaxLength: 5000,
+    options: { min: 2, max: 6, textMaxLength: 500 },
+    rubric: { nameMaxLength: 60, descriptionMaxLength: 500 },
+    text: { maxLength: 20000 },
+    fileUpload: {
+      minFiles: 1,
+      maxFiles: 5,
+      minSizeMb: 1,
+      maxSizeMb: 25,
+      allowedTypes: ['PDF', 'IMAGE', 'PRESENTATION'],
+    },
+    feedback: { maxLength: 500 },
+  },
+};
+
 function renderAt(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -148,6 +196,8 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
+  mockedFetchDefaults.mockReset();
+  mockedFetchDefaults.mockResolvedValue(assignmentDefaults);
   mockedFetchAssignment.mockReset();
   mockedFetchAssignment.mockResolvedValue(assignment);
   mockedFetchAllSubmissions.mockReset();
@@ -300,6 +350,10 @@ describe('Teacher submission review', () => {
 
   it('uses the shared searchable dropdown for overall grade levels', async () => {
     const user = userEvent.setup();
+    mockedFetchDefaults.mockResolvedValue({
+      ...assignmentDefaults,
+      gradeLevels: [{ code: '4', letter: 'A' }],
+    });
     mockedFetchDetail.mockResolvedValue({
       ...detail,
       submission: { ...detail.submission, state: 'SUBMITTED', grade: null },
@@ -309,8 +363,253 @@ describe('Teacher submission review', () => {
     const gradeLevel = await screen.findByRole('combobox', { name: 'Overall grade level' });
     await user.click(gradeLevel);
     expect(screen.getByRole('listbox')).toBeInTheDocument();
-    await user.click(screen.getByRole('option', { name: '4+' }));
-    expect(gradeLevel).toHaveValue('4+');
+    expect(screen.getByRole('option', { name: '4' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: '4+' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: '4' }));
+    expect(gradeLevel).toHaveValue('4');
+  });
+
+  it('submits an overall grade with the exact submittedAt and trimmed feedback', async () => {
+    const user = userEvent.setup();
+    const submittedAt = '2026-12-19T10:15:00+05:30';
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      submission: { ...detail.submission, state: 'SUBMITTED', submittedAt, grade: null },
+    });
+    mockedGradeSubmission.mockResolvedValue(detail);
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    const level = await screen.findByRole('combobox', { name: 'Overall grade level' });
+    await user.click(level);
+    await user.click(screen.getByRole('option', { name: '4' }));
+    const feedback = screen.getByLabelText('Overall feedback (optional)');
+    expect(feedback).toHaveAttribute('maxLength', '500');
+    await user.type(feedback, '  Clear reasoning.  ');
+    await user.click(screen.getByRole('button', { name: 'Return grade' }));
+
+    await waitFor(() => {
+      expect(mockedGradeSubmission).toHaveBeenCalledWith(
+        'delivery-1',
+        'assignment-1',
+        'submission-1',
+        { submittedAt, level: '4', feedback: 'Clear reasoning.' },
+      );
+    });
+  });
+
+  it('validates missing rubric scores and submits one level for each of four categories', async () => {
+    const user = userEvent.setup();
+    const rubric = assignmentDefaults.rubric.categories;
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      assignment: { ...detail.assignment, rubric },
+      submission: { ...detail.submission, state: 'SUBMITTED', grade: null },
+    });
+    mockedGradeSubmission.mockResolvedValue(detail);
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    const submit = await screen.findByRole('button', { name: 'Return grade' });
+    await user.click(submit);
+    expect(await screen.findByText('Select a grade level for every rubric item.')).toBeInTheDocument();
+    expect(mockedGradeSubmission).not.toHaveBeenCalled();
+
+    for (const [index, category] of rubric.entries()) {
+      const select = screen.getByRole('combobox', { name: `Grade level for ${category.name}` });
+      await user.click(select);
+      await user.click(screen.getByRole('option', { name: ['4+', '4', '3', '2-'][index] }));
+    }
+    await user.click(submit);
+
+    await waitFor(() => {
+      expect(mockedGradeSubmission).toHaveBeenCalledWith(
+        'delivery-1',
+        'assignment-1',
+        'submission-1',
+        {
+          submittedAt: detail.submission.submittedAt,
+          rubricLevels: ['4+', '4', '3', '2-'],
+          feedback: null,
+        },
+      );
+    });
+  });
+
+  it('allows an existing manual grade to be edited and replaced', async () => {
+    const user = userEvent.setup();
+    const grade = detail.submission.grade;
+    if (!grade) throw new Error('Expected the review fixture to include a grade.');
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      submission: {
+        ...detail.submission,
+        grade: { ...grade, level: '4', rubricLevels: null },
+      },
+    });
+    mockedGradeSubmission.mockResolvedValue(detail);
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    await user.click(await screen.findByRole('button', { name: 'Edit grade' }));
+    const level = screen.getByRole('combobox', { name: 'Overall grade level' });
+    await user.click(level);
+    await user.click(screen.getByRole('option', { name: '3' }));
+    const feedback = screen.getByLabelText('Overall feedback (optional)');
+    await user.clear(feedback);
+    await user.type(feedback, 'Updated feedback');
+    await user.click(screen.getByRole('button', { name: 'Update grade' }));
+
+    await waitFor(() => {
+      expect(mockedGradeSubmission).toHaveBeenCalledWith(
+        'delivery-1',
+        'assignment-1',
+        'submission-1',
+        {
+          submittedAt: detail.submission.submittedAt,
+          level: '3',
+          feedback: 'Updated feedback',
+        },
+      );
+    });
+  });
+
+  it('keeps auto-graded multiple-choice scores read-only', async () => {
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      assignment: {
+        ...detail.assignment,
+        items: [assignment.items[1]],
+      },
+      submission: { ...detail.submission, grade: detail.submission.grade },
+    });
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    expect(await screen.findByText('Auto-graded')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Overall grade level' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit grade' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Return grade' })).not.toBeInTheDocument();
+    expect(mockedGradeSubmission).not.toHaveBeenCalled();
+  });
+
+  it('uses rubric grading rather than automatic MCQ grading when a rubric is present', async () => {
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      assignment: {
+        ...detail.assignment,
+        rubric: assignmentDefaults.rubric.categories,
+        items: [assignment.items[1]],
+      },
+      submission: { ...detail.submission, state: 'SUBMITTED', grade: null },
+    });
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    expect(await screen.findByRole('combobox', { name: 'Grade level for Understanding' })).toBeVisible();
+    expect(screen.queryByText('Auto-graded')).not.toBeInTheDocument();
+  });
+
+  it('refetches changed submissions without retrying and tells the teacher to review', async () => {
+    const user = userEvent.setup();
+    const initial = {
+      ...detail,
+      submission: { ...detail.submission, state: 'SUBMITTED' as const, grade: null },
+    };
+    const grade = detail.submission.grade;
+    if (!grade) throw new Error('Expected the review fixture to include a grade.');
+    const refreshed = {
+      ...detail,
+      submission: {
+        ...detail.submission,
+        grade: { ...grade, level: '4-', percent: 80 },
+      },
+    };
+    mockedFetchDetail.mockResolvedValueOnce(initial).mockResolvedValueOnce(refreshed);
+    mockedGradeSubmission.mockRejectedValueOnce(
+      new ApiError(409, 'Submission changed', { code: 'SUBMISSION_CHANGED' }),
+    );
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    const level = await screen.findByRole('combobox', { name: 'Overall grade level' });
+    await user.click(level);
+    await user.click(screen.getByRole('option', { name: '3' }));
+    await user.click(screen.getByRole('button', { name: 'Return grade' }));
+
+    expect(
+      await screen.findByText(
+        'This submission changed while you were grading. It has been refreshed; review it before grading again.',
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Overall grade level' })).toHaveValue('4-');
+    expect(mockedFetchDetail).toHaveBeenCalledTimes(2);
+    expect(mockedGradeSubmission).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      'validation',
+      new ApiError(400, 'Invalid grade', {
+        code: 'VALIDATION_ERROR',
+        details: [{ field: 'feedback', errors: ['Feedback is too long.'] }],
+      }),
+      'Feedback is too long.',
+    ],
+    [
+      'permission',
+      new ApiError(403, 'Forbidden', { code: 'FORBIDDEN' }),
+      "You don't have access to this.",
+    ],
+    [
+      'grade conflict',
+      new ApiError(409, 'Automatic grade', { code: 'ASSIGNMENT_AUTO_GRADED' }),
+      'Multiple-choice assignments are auto-graded and cannot be graded manually.',
+    ],
+    [
+      'API',
+      new ApiError(500, 'Server error', { code: 'INTERNAL_ERROR' }),
+      'Something went wrong on our side. Please try again.',
+    ],
+  ])('shows the shared error message for %s grading errors', async (_label, error, message) => {
+    const user = userEvent.setup();
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      submission: { ...detail.submission, state: 'SUBMITTED', grade: null },
+    });
+    mockedGradeSubmission.mockRejectedValueOnce(error);
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    const level = await screen.findByRole('combobox', { name: 'Overall grade level' });
+    await user.click(level);
+    await user.click(screen.getByRole('option', { name: '4' }));
+    await user.click(screen.getByRole('button', { name: 'Return grade' }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
+  it('prevents duplicate grading requests while a submission is pending', async () => {
+    const user = userEvent.setup();
+    let resolveGrade: ((value: TeacherSubmissionDetail) => void) | undefined;
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      submission: { ...detail.submission, state: 'SUBMITTED', grade: null },
+    });
+    mockedGradeSubmission.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveGrade = resolve;
+        }),
+    );
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    const level = await screen.findByRole('combobox', { name: 'Overall grade level' });
+    await user.click(level);
+    await user.click(screen.getByRole('option', { name: '4' }));
+    const submit = screen.getByRole('button', { name: 'Return grade' });
+    await user.click(submit);
+    expect(submit).toBeDisabled();
+    await user.click(submit);
+    expect(mockedGradeSubmission).toHaveBeenCalledTimes(1);
+
+    resolveGrade?.(detail);
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Returning…' })).toBeNull();
+    });
   });
 
   it('searches students in the submission roster', async () => {

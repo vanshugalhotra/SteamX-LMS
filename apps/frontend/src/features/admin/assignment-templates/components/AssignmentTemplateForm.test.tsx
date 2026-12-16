@@ -37,6 +37,7 @@ vi.mock('../queries', () => ({
           { name: 'Communication', description: null },
         ],
       },
+      gradeLevels: [{ code: '4', letter: 'A' }],
       limits: {
         maxItems: 50,
         promptMaxLength: 5000,
@@ -50,6 +51,7 @@ vi.mock('../queries', () => ({
           maxSizeMb: 25,
           allowedTypes: ['PDF', 'IMAGE', 'PRESENTATION'],
         },
+        feedback: { maxLength: 500 },
       },
     },
     isPending: false,

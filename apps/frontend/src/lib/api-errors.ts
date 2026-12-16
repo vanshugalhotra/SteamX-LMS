@@ -59,6 +59,7 @@ export const API_ERROR_CODE = {
   ASSIGNMENT_TEMPLATE_ARCHIVED: 'ASSIGNMENT_TEMPLATE_ARCHIVED',
   ASSIGNMENT_TEMPLATE_COURSE_ARCHIVED: 'ASSIGNMENT_TEMPLATE_COURSE_ARCHIVED',
   ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION: 'ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION',
+  ASSIGNMENT_AUTO_GRADED: 'ASSIGNMENT_AUTO_GRADED',
   ASSIGNMENT_CONTENT_LOCKED: 'ASSIGNMENT_CONTENT_LOCKED',
   ASSIGNMENT_DUE_DATE_REQUIRED: 'ASSIGNMENT_DUE_DATE_REQUIRED',
   ASSIGNMENT_LESSON_NOT_STUDENT_FACING: 'ASSIGNMENT_LESSON_NOT_STUDENT_FACING',
@@ -70,6 +71,7 @@ export const API_ERROR_CODE = {
   SUBMISSION_ALREADY_EXISTS: 'SUBMISSION_ALREADY_EXISTS',
   SUBMISSION_INVALID: 'SUBMISSION_INVALID',
   SUBMISSION_UPLOAD_NOT_COMPLETE: 'SUBMISSION_UPLOAD_NOT_COMPLETE',
+  SUBMISSION_GRADE_INVALID: 'SUBMISSION_GRADE_INVALID',
   SUBMISSION_CHANGED: 'SUBMISSION_CHANGED',
 } as const;
 
@@ -136,6 +138,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
     'Assignment templates cannot be created for archived courses.',
   ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION:
     'This assignment template status change is not allowed.',
+  ASSIGNMENT_AUTO_GRADED: 'Multiple-choice assignments are auto-graded and cannot be graded manually.',
   ASSIGNMENT_CONTENT_LOCKED: 'This assignment content is locked and cannot be changed.',
   ASSIGNMENT_DUE_DATE_REQUIRED: 'A due date is required before publishing this assignment.',
   ASSIGNMENT_LESSON_NOT_STUDENT_FACING: 'Assignments cannot use a teacher-only lesson anchor.',
@@ -149,6 +152,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   SUBMISSION_INVALID: 'Your answers are incomplete or invalid. Check every answer and try again.',
   SUBMISSION_UPLOAD_NOT_COMPLETE:
     'A required file upload is not complete. File upload submission is not available in this view.',
+  SUBMISSION_GRADE_INVALID: 'The grade is invalid. Review the grade and try again.',
   SUBMISSION_CHANGED:
     'This submission changed while it was being submitted. Refresh the assignment and try again.',
 };
