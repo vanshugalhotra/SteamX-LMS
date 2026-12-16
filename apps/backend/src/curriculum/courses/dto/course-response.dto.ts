@@ -8,7 +8,7 @@ export class CourseResponseDto {
   @ApiProperty({ maxLength: 200 })
   title!: string;
 
-  @ApiProperty({ nullable: true, maxLength: 2000 })
+  @ApiProperty({ type: String, nullable: true, maxLength: 2000 })
   description!: string | null;
 
   @ApiProperty({ enum: ContentStatus })

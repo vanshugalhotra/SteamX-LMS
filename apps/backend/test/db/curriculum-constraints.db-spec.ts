@@ -522,6 +522,50 @@ describe('curriculum and asset database rules', () => {
     expect(status.rows[0]?.status).toBe('ARCHIVED');
   });
 
+  // Deleting curriculum a school uses must fail instead of cascading into school data.
+  // ON DELETE RESTRICT raises restrict_violation (23001), not foreign_key_violation (23503).
+  it('blocks deleting a subscribed course or a released lesson', async () => {
+    const schoolId = randomUUID();
+    await client.query(
+      `INSERT INTO schools (id, code, name, city, state, postal_code, country, updated_at)
+       VALUES ($1, $2, 'Test School', 'Test City', 'State', '00000', 'Country', now())`,
+      [schoolId, `T${randomUUID().slice(0, 10).toUpperCase()}`],
+    );
+    const subscribedOnly = await createCourse('ACTIVE');
+    const course = await createCourse('ACTIVE');
+    const module = await createModule(course, { status: 'ACTIVE' });
+    const lesson = await createLesson(module, course, { status: 'ACTIVE' });
+    await client.query(`UPDATE lessons SET audience = 'STUDENT' WHERE id = $1`, [lesson]);
+    for (const courseId of [subscribedOnly, course]) {
+      await client.query(
+        `INSERT INTO subscriptions
+           (id, school_id, course_id, start_date, end_date, max_deliveries, updated_at)
+         VALUES ($1, $2, $3, business_today(), business_today(), 1, now())`,
+        [randomUUID(), schoolId, courseId],
+      );
+    }
+    const deliveryId = randomUUID();
+    await client.query(
+      `INSERT INTO deliveries (id, school_id, course_id, label, academic_year, updated_at)
+       VALUES ($1, $2, $3, 'Release', '2026-27', now())`,
+      [deliveryId, schoolId, course],
+    );
+    await client.query(
+      `INSERT INTO delivery_lesson_releases (delivery_id, lesson_id, school_id, course_id)
+       VALUES ($1, $2, $3, $4)`,
+      [deliveryId, lesson, schoolId, course],
+    );
+
+    await expectPgFailure('DELETE FROM courses WHERE id = $1', [subscribedOnly], {
+      code: '23001',
+      name: 'subscriptions_course_id_fkey',
+    });
+    await expectPgFailure('DELETE FROM lessons WHERE id = $1', [lesson], {
+      code: '23001',
+      name: 'delivery_lesson_releases_lesson_id_course_id_fkey',
+    });
+  });
+
   it('requires active subscription courses and rejects deliveries for archived courses', async () => {
     const schoolId = randomUUID();
     const sectionId = randomUUID();
