@@ -148,6 +148,10 @@ describe('TeacherAssignmentsPage', () => {
     renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
     expect(await screen.findByText('Design challenge')).toBeInTheDocument();
     expect(screen.getByText('No due date')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Grade submissions' })).toHaveAttribute(
+      'href',
+      PATHS.teacher.deliveryAssignmentSubmissions(delivery.id, summary.id),
+    );
     expect(screen.getByRole('link', { name: 'Design challenge' })).toHaveAttribute(
       'href',
       PATHS.teacher.deliveryAssignment(delivery.id, summary.id),

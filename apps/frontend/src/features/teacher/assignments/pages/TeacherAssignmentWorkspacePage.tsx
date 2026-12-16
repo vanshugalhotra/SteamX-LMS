@@ -191,7 +191,15 @@ export function TeacherAssignmentWorkspacePage() {
                           : 'Closed'}
                     </Badge>
                   </div>
-                  <div className="mt-3">
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {assignment.submissionCount > 0 && (
+                      <Link
+                        to={PATHS.teacher.deliveryAssignmentSubmissions(deliveryId, assignment.id)}
+                        className="inline-flex h-9 items-center rounded-lg bg-brand-navy px-4 text-sm font-medium text-white outline-none hover:bg-brand-navy/90 focus-visible:ring-4 focus-visible:ring-ring/40"
+                      >
+                        Grade submissions
+                      </Link>
+                    )}
                     <Link
                       to={PATHS.teacher.deliveryAssignmentEdit(deliveryId, assignment.id)}
                       className="inline-flex h-9 items-center rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-foreground outline-none hover:bg-gray-100 focus-visible:ring-4 focus-visible:ring-ring/40"
@@ -204,7 +212,7 @@ export function TeacherAssignmentWorkspacePage() {
                       title={assignment.title}
                       status={assignment.status}
                       submissionCount={assignment.submissionCount}
-                      className="mt-2"
+                      className="contents"
                     />
                   </div>
                 </div>
