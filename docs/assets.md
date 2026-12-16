@@ -26,8 +26,8 @@ keys, buckets and the cleanup queue: [Storage](./storage.md).
 4. For videos, `complete` submits a MediaConvert job (480p and 720p HLS, 6 s segments) and the file
    stays `PROCESSING`. A poller checks jobs every 30 s and makes the file `READY`, or `FAILED` on job
    error or after 120 minutes. A timed-out job is cancelled first so that no output lands later.
-5. If submitting the job fails temporarily (timeout, throttling, AWS fault), the file stays
-   `PROCESSING` and the poller resubmits with the same request token. Other errors fail the file.
+5. If submitting the job fails (after the AWS SDK's own retries), the file becomes `FAILED` with
+   `PROCESSING_FAILED`. The admin retries by uploading again (`POST /assets/:id/files`).
 
 Becoming `READY` deletes the previous `READY` row in the same transaction; its storage prefix is
 queued for cleanup by a trigger. A failed replacement leaves the old file serving. Replace and
@@ -53,7 +53,7 @@ Both run in every API task and are idempotent, so tasks need no coordination.
 
 | Job                          | Interval | Does                                                                                                                                  |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `mediaconvert-status-poller` | 30 s     | Up to 20 oldest `PROCESSING` videos: ready, fail, cancel on timeout, or resubmit. `MEDIACONVERT_POLL_ENABLED`.                        |
+| `mediaconvert-status-poller` | 30 s     | Up to 20 oldest `PROCESSING` videos: ready, fail, or cancel and fail on timeout. `MEDIACONVERT_POLL_ENABLED`.                         |
 | `asset-cleanup`              | 5 min    | Deletes non-`READY`, non-`PROCESSING` files untouched for 24 h, then assets with no files and no block references. `CLEANUP_ENABLED`. |
 
 S3 objects are removed by the storage job `storage-cleanup`, not by these jobs.

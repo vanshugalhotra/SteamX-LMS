@@ -5,10 +5,7 @@ import type { AssetFile } from '../../generated/prisma/client.js';
 import { validateEnv } from '../../config/env.schema.js';
 import type { Env } from '../../config/env.schema.js';
 import { AssetProcessorRegistry } from './asset-processor.registry.js';
-import {
-  isTemporaryMediaConvertError,
-  MediaConvertVideoProcessor,
-} from './mediaconvert-video-processor.js';
+import { MediaConvertVideoProcessor } from './mediaconvert-video-processor.js';
 import { NoPlaybackAssetProcessor } from './no-playback-asset-processors.js';
 
 const file: AssetFile = {
@@ -89,26 +86,5 @@ describe('asset processors', () => {
     expect(registry.get(AssetType.IMAGE)).toBe(image);
     expect(registry.get(AssetType.PDF)).toBe(pdf);
     expect(registry.get(AssetType.VIDEO)).toBe(video);
-  });
-});
-
-describe('isTemporaryMediaConvertError', () => {
-  it.each([
-    ['a client timeout', { name: 'TimeoutError' }],
-    ['throttling', { name: 'TooManyRequestsException', $metadata: { httpStatusCode: 429 } }],
-    ['an AWS-side fault', { name: 'InternalServerErrorException', $fault: 'server' }],
-    ['a 503', { name: 'ServiceUnavailable', $metadata: { httpStatusCode: 503 } }],
-    ['a dropped connection', { name: 'Error', code: 'ECONNRESET' }],
-  ])('treats %s as temporary', (_label, error) => {
-    expect(isTemporaryMediaConvertError(error)).toBe(true);
-  });
-
-  it.each([
-    ['a bad request', { name: 'BadRequestException', $metadata: { httpStatusCode: 400 } }],
-    ['a forbidden role', { name: 'ForbiddenException', $metadata: { httpStatusCode: 403 } }],
-    ['a plain error', new Error('MediaConvert did not return a job ID.')],
-    ['a non-object', 'boom'],
-  ])('treats %s as final', (_label, error) => {
-    expect(isTemporaryMediaConvertError(error)).toBe(false);
   });
 });

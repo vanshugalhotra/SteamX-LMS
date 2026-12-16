@@ -48,7 +48,6 @@ import { AssetsRepository } from './assets.repository.js';
 import { AssetUsageRepository } from './asset-usage.repository.js';
 import { AssetProcessorRegistry } from './processing/asset-processor.registry.js';
 import type { AssetProcessingResult } from './processing/asset-processor.js';
-import { isTemporaryMediaConvertError } from './processing/mediaconvert-video-processor.js';
 import type { MakeReadyInput } from './assets.types.js';
 import type { AssetSummary } from './assets.types.js';
 
@@ -394,21 +393,15 @@ export class AssetsService {
       const processor = this.processors.get(processingFile.asset.type);
       result = await processor.process(processingFile);
     } catch (error) {
-      const logContext = {
-        err: error,
-        actorId: actor.userId,
-        assetId: normalizedAssetId,
-        fileId: file.id,
-      };
-      // The job may exist anyway; the poller resubmits with the same token or times the file out.
-      if (isTemporaryMediaConvertError(error)) {
-        this.logger.warn(
-          logContext,
-          'Asset processing submit failed temporarily; poller will retry',
-        );
-        return this.getCurrentFileState(file.id);
-      }
-      this.logger.error(logContext, 'Asset processing failed');
+      this.logger.error(
+        {
+          err: error,
+          actorId: actor.userId,
+          assetId: normalizedAssetId,
+          fileId: file.id,
+        },
+        'Asset processing failed',
+      );
       return this.failUpload(file.id, AssetFileStatus.PROCESSING, 'PROCESSING_FAILED');
     }
 

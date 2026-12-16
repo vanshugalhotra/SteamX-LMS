@@ -1668,40 +1668,6 @@ describe('Assets endpoints (e2e)', () => {
     }
   });
 
-  // A timed-out or throttled CreateJob may still have created the job, so the file must not fail.
-  it('keeps a video PROCESSING after a temporary CreateJob failure and resubmits it from the poller', async () => {
-    await failPendingVideoJobsForTest();
-    const created = await createAndUpload(AssetType.VIDEO, 'video/mp4', MP4_BYTES);
-    mediaConvertCreateJobFailure = Object.assign(new Error('socket timed out'), {
-      name: 'TimeoutError',
-    });
-    try {
-      const response = await completeAssetFile(
-        adminCookie,
-        created.asset.id,
-        created.file.id,
-      ).expect(200);
-      expect(response.body).toMatchObject({ status: AssetFileStatus.PROCESSING, lastError: null });
-      await expect(
-        prisma.assetFile.findUniqueOrThrow({ where: { id: created.file.id } }),
-      ).resolves.toMatchObject({ status: AssetFileStatus.PROCESSING, processingJobId: null });
-    } finally {
-      mediaConvertCreateJobFailure = undefined;
-    }
-
-    await app.get(MediaConvertStatusService).run();
-
-    await expect(
-      prisma.assetFile.findUniqueOrThrow({ where: { id: created.file.id } }),
-    ).resolves.toMatchObject({
-      status: AssetFileStatus.PROCESSING,
-      processingJobId: `job-${created.file.id}`,
-    });
-    expect(submittedMediaConvertJobs.get(created.file.id)).toMatchObject({
-      ClientRequestToken: created.file.id,
-    });
-  });
-
   it('cancels a timed-out MediaConvert job before failing the file, even if cancel fails', async () => {
     await failPendingVideoJobsForTest();
     const states = await Promise.all(
