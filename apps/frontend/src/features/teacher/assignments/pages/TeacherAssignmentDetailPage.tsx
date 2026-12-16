@@ -112,24 +112,34 @@ export function TeacherAssignmentDetailPage() {
               title, description, due date, and resubmission settings.
             </Alert>
           )}
-          <div className="mb-4 flex justify-end">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {detail.submissionCount > 0 && (
+              <ButtonLink
+                to={PATHS.teacher.deliveryAssignmentSubmissions(id, detail.id)}
+                variant="brand"
+                size="sm"
+                className="rounded-lg"
+              >
+                Grade submissions
+              </ButtonLink>
+            )}
             <ButtonLink
               to={PATHS.teacher.deliveryAssignmentEdit(id, detail.id)}
-              variant="brand"
+              variant="outline"
               size="sm"
-              className="rounded-full"
+              className="rounded-lg"
             >
-              Edit assignment
+              Edit
             </ButtonLink>
+            <AssignmentLifecycleActions
+              deliveryId={id}
+              assignmentId={detail.id}
+              title={detail.title}
+              status={detail.status}
+              submissionCount={detail.submissionCount}
+              className="contents"
+            />
           </div>
-          <AssignmentLifecycleActions
-            deliveryId={id}
-            assignmentId={detail.id}
-            title={detail.title}
-            status={detail.status}
-            submissionCount={detail.submissionCount}
-            className="mb-4"
-          />
           <p className="text-sm text-gray-700">
             {detail.description ?? 'No description provided.'}
           </p>

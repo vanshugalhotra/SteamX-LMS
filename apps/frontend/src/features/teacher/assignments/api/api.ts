@@ -1,12 +1,17 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
-import { DELIVERY_ASSIGNMENT_ENDPOINTS } from './endpoints';
+import { DELIVERY_ASSIGNMENT_ENDPOINTS, TEACHER_SUBMISSION_ENDPOINTS } from './endpoints';
 import type {
   CreateDeliveryAssignmentPayload,
   DeliveryAssignmentDetail,
   DeliveryAssignmentListParams,
   DeliveryAssignmentSummary,
   UpdateDeliveryAssignmentPayload,
+  TeacherSubmissionDetail,
+  TeacherSubmissionFileDownload,
+  TeacherSubmissionListItem,
+  TeacherSubmissionListParams,
+  GradeTeacherSubmissionPayload,
 } from '../model/types';
 
 export function buildDeliveryAssignmentListSearchParams(params: DeliveryAssignmentListParams) {
@@ -97,4 +102,60 @@ export function deleteDeliveryAssignment(deliveryId: string, assignmentId: strin
   return apiFetch<null>(DELIVERY_ASSIGNMENT_ENDPOINTS.detail(deliveryId, assignmentId), {
     method: 'DELETE',
   });
+}
+
+export function buildTeacherSubmissionListSearchParams(params: TeacherSubmissionListParams) {
+  const search = new URLSearchParams({
+    page: String(params.page),
+    limit: String(params.limit),
+  });
+  if (params.state) search.set('state', params.state);
+  return search;
+}
+
+export function fetchTeacherSubmissions(
+  deliveryId: string,
+  assignmentId: string,
+  params: TeacherSubmissionListParams,
+) {
+  const search = buildTeacherSubmissionListSearchParams(params);
+  return apiFetch<Paginated<TeacherSubmissionListItem>>(
+    `${TEACHER_SUBMISSION_ENDPOINTS.list(deliveryId, assignmentId)}?${search.toString()}`,
+  );
+}
+
+export function fetchTeacherSubmission(
+  deliveryId: string,
+  assignmentId: string,
+  submissionId: string,
+) {
+  return apiFetch<TeacherSubmissionDetail>(
+    TEACHER_SUBMISSION_ENDPOINTS.detail(deliveryId, assignmentId, submissionId),
+  );
+}
+
+export function fetchTeacherSubmissionFileDownload(
+  deliveryId: string,
+  assignmentId: string,
+  submissionId: string,
+  fileId: string,
+) {
+  return apiFetch<TeacherSubmissionFileDownload>(
+    TEACHER_SUBMISSION_ENDPOINTS.fileDownload(deliveryId, assignmentId, submissionId, fileId),
+  );
+}
+
+export function gradeTeacherSubmission(
+  deliveryId: string,
+  assignmentId: string,
+  submissionId: string,
+  payload: GradeTeacherSubmissionPayload,
+) {
+  return apiFetch<TeacherSubmissionDetail>(
+    `${TEACHER_SUBMISSION_ENDPOINTS.detail(deliveryId, assignmentId, submissionId)}/grade`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+  );
 }

@@ -84,3 +84,82 @@ export interface UpdateDeliveryAssignmentPayload {
   items?: DeliveryAssignmentItem[];
   rubric?: DeliveryAssignmentRubricItem[] | null;
 }
+
+export type TeacherSubmissionState = 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
+export type TeacherSubmissionStateFilter = 'ALL' | TeacherSubmissionState;
+
+export interface TeacherSubmissionListParams {
+  page: number;
+  limit: number;
+  state?: Exclude<TeacherSubmissionStateFilter, 'ALL'>;
+}
+
+export interface TeacherSubmissionGrade {
+  percent: number;
+  level: string;
+  letter: string;
+}
+
+export interface TeacherSubmissionListItem {
+  studentId: string;
+  name: string;
+  steamxId: string;
+  submissionId: string | null;
+  state: TeacherSubmissionState;
+  submittedAt: string | null;
+  isLate: boolean;
+  grade: TeacherSubmissionGrade | null;
+}
+
+export interface TeacherSubmissionAnswer {
+  itemId: string;
+  answerText: string | null;
+  selectedOptionId: string | null;
+}
+
+export interface TeacherSubmissionFile {
+  id: string;
+  itemId: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+export interface TeacherSubmissionDetailedGrade extends TeacherSubmissionGrade {
+  rubricLevels: string[] | null;
+  feedback: string | null;
+  gradedAt: string;
+  gradedBy: { id: string; name: string } | null;
+}
+
+export interface TeacherSubmissionDetail {
+  student: { id: string; name: string; steamxId: string };
+  assignment: {
+    id: string;
+    title: string;
+    dueAt: string | null;
+    rubric: DeliveryAssignmentRubricItem[] | null;
+    items: DeliveryAssignmentItem[];
+  };
+  submission: {
+    id: string;
+    state: 'SUBMITTED' | 'GRADED';
+    submittedAt: string;
+    isLate: boolean;
+    answers: TeacherSubmissionAnswer[];
+    files: TeacherSubmissionFile[];
+    grade: TeacherSubmissionDetailedGrade | null;
+  };
+}
+
+export interface TeacherSubmissionFileDownload {
+  url: string;
+  expiresAt: string;
+}
+
+export interface GradeTeacherSubmissionPayload {
+  submittedAt: string;
+  level?: string;
+  rubricLevels?: string[];
+  feedback?: string | null;
+}
