@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/select';
+import { AsyncSelect, type AsyncSearchResult } from '@/components/ui/async-select';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
@@ -13,13 +13,29 @@ import { fetchTeacherSubmissionFileDownload } from '../api/api';
 import { useGradeTeacherSubmission, useTeacherSubmission } from '../queries';
 import { formatSubmissionFileSize } from '../submission-file-size';
 
+const GRADE_LEVELS = ['4+', '4', '4-', '3+', '3', '3-', '2+', '2', '2-', '1+', '1', '1-', 'R'];
+
+function searchGradeLevels(search: string): AsyncSearchResult {
+  const query = search.trim().toLowerCase();
+  return {
+    options: GRADE_LEVELS.filter((level) => level.toLowerCase().includes(query)).map((level) => ({
+      value: level,
+      label: level,
+    })),
+    isPending: false,
+    isError: false,
+  };
+}
+
 function formatDate(value: string | null) {
   if (!value) return 'Unknown';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Unknown';
-  return new Intl.DateTimeFormat('en', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
   }).format(date);
 }
 
@@ -59,7 +75,8 @@ export function TeacherSubmissionReviewContent({
   const [gradeError, setGradeError] = useState('');
   const [overallLevel, setOverallLevel] = useState('');
   const [rubricLevels, setRubricLevels] = useState<string[]>([]);
-  const [feedback, setFeedback] = useState('');
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [editingGrade, setEditingGrade] = useState(false);
 
   async function downloadFile(fileId: string) {
     setDownloadMessage('');
@@ -130,11 +147,13 @@ export function TeacherSubmissionReviewContent({
       detail.assignment.items.length > 0 &&
       detail.assignment.items.every((item) => item.type === 'SINGLE_CHOICE');
     const effectiveOverallLevel = overallLevel || (detail.submission.grade?.level ?? '');
-    const effectiveFeedback = feedback || (detail.submission.grade?.feedback ?? '');
+    const effectiveFeedback = feedback ?? detail.submission.grade?.feedback ?? '';
+    const canEditGrade = detail.submission.grade === null || editingGrade;
     const effectiveRubricLevels =
       rubricLevels.length === (detail.assignment.rubric?.length ?? 0)
         ? rubricLevels
-        : (detail.submission.grade?.rubricLevels ?? []);
+        : (detail.submission.grade?.rubricLevels ??
+          Array.from({ length: detail.assignment.rubric?.length ?? 0 }, () => ''));
 
     async function returnGrade() {
       setGradeError('');
@@ -178,294 +197,316 @@ export function TeacherSubmissionReviewContent({
     }
 
     content = (
-      <div className="space-y-5">
-        <section aria-label="Submission summary" className="rounded-2xl border border-gray-200 p-5">
+      <div className="flex h-full min-h-0 flex-col">
+        <section
+          aria-label="Submission summary"
+          className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 px-4 py-4 lg:px-6"
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold text-gray-600">{detail.assignment.title}</p>
-              <h2 className="mt-1 text-lg font-semibold">{detail.student.name}</h2>
-              {detail.submission.submittedAt && (
-                <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-gray-600">
-                  <span aria-hidden="true">◷</span>
-                  Submitted {formatDate(detail.submission.submittedAt)}
-                </p>
-              )}
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-coral-100 text-sm font-bold text-coral-700"
+              >
+                {detail.student.name
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((part) => part.charAt(0).toUpperCase())
+                  .join('') || '?'}
+              </span>
+              <div>
+                <h2 className="text-base font-semibold text-brand-navy">{detail.student.name}</h2>
+                {detail.submission.submittedAt && (
+                  <p className="mt-1 text-xs text-gray-600">
+                    Submitted {formatDate(detail.submission.submittedAt)}
+                    {detail.submission.grade &&
+                      ` · Graded ${formatDate(detail.submission.grade.gradedAt)}`}
+                    {detail.submission.grade &&
+                      ` · ${String(detail.submission.grade.percent)}% · ${detail.submission.grade.level}`}
+                  </p>
+                )}
+              </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={detail.submission.state === 'GRADED' ? 'success' : 'warning'}>
+                {detail.submission.state === 'GRADED' ? 'Graded' : 'To grade'}
+              </Badge>
               {detail.submission.isLate && <Badge variant="danger">Late</Badge>}
-              {previousSubmissionId && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label="Previous student"
-                  className="size-9 rounded-full p-0"
-                  onClick={() => {
-                    void navigate(
-                      PATHS.teacher.teacherSubmissionDetail(id, assignmentId, previousSubmissionId),
-                    );
-                  }}
-                >
-                  <ChevronLeft className="size-4" aria-hidden="true" />
-                </Button>
-              )}
-              {position && total ? (
-                <span className="min-w-14 text-center text-xs text-gray-600" aria-live="polite">
-                  {position} of {total}
-                </span>
-              ) : null}
-              {nextSubmissionId && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label="Next student"
-                  className="size-9 rounded-full p-0"
-                  onClick={() => {
-                    void navigate(
-                      PATHS.teacher.teacherSubmissionDetail(id, assignmentId, nextSubmissionId),
-                    );
-                  }}
-                >
-                  <ChevronRight className="size-4" aria-hidden="true" />
-                </Button>
+              {isAutoGraded && detail.submission.grade && (
+                <Badge variant="neutral">Auto-graded</Badge>
               )}
             </div>
           </div>
-          <dl className="mt-4 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-gray-50 p-3">
-              <dt className="text-[10px] text-gray-600">Submitted</dt>
-              <dd className="mt-1 text-xs font-semibold">
-                {formatDate(detail.submission.submittedAt)}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-gray-50 p-3">
-              <dt className="text-[10px] text-gray-600">Graded</dt>
-              <dd className="mt-1 text-xs font-semibold">
-                {detail.submission.grade
-                  ? formatDate(detail.submission.grade.gradedAt)
-                  : 'Not graded'}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-gray-50 p-3">
-              <dt className="text-[10px] text-gray-600">Grade</dt>
-              <dd className="mt-1 text-xs font-semibold">
-                {detail.submission.grade
-                  ? `${String(detail.submission.grade.percent)}% · ${detail.submission.grade.level} · ${detail.submission.grade.letter}`
-                  : 'Not graded'}
-              </dd>
-            </div>
-          </dl>
-        </section>
-
-        <section aria-label="Student answers" className="space-y-3">
-          <h2 className="text-sm font-semibold">Student answers</h2>
-          {orderedItems.length ? (
-            orderedItems.map((item, index) => {
-              const answer = detail.submission.answers.find(
-                (candidate) => candidate.itemId === item.id,
-              );
-              return (
-                <article key={item.id} className="rounded-2xl border border-gray-200 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">
-                        Item {item.position || index + 1}
-                      </p>
-                      <h3 className="mt-1 text-sm font-semibold">
-                        {item.prompt || 'Untitled item'}
-                      </h3>
-                    </div>
-                    <Badge variant="neutral">{itemTypeLabel(item.type)}</Badge>
-                  </div>
-                  {item.type === 'TEXT' && (
-                    <p className="mt-3 whitespace-pre-wrap rounded-xl bg-gray-50 p-3 text-sm text-gray-800">
-                      {typeof answer?.answerText === 'string' && answer.answerText
-                        ? answer.answerText
-                        : 'No text answer submitted.'}
-                    </p>
-                  )}
-                  {item.type === 'SINGLE_CHOICE' && (
-                    <div className="mt-3 space-y-2">
-                      {[...item.options]
-                        .sort((a, b) => a.position - b.position)
-                        .map((option) => {
-                          const selected = answer?.selectedOptionId === option.id;
-                          return (
-                            <div
-                              key={option.id}
-                              className={`rounded-lg border px-3 py-2 text-sm ${
-                                selected
-                                  ? 'border-coral-300 bg-coral-50 text-brand-navy'
-                                  : 'border-gray-200 bg-white text-gray-800'
-                              }`}
-                            >
-                              {option.text}
-                              {selected && (
-                                <span className="ml-2 text-xs font-semibold text-coral-700">
-                                  Student’s answer
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })}
-                      {!answer?.selectedOptionId && (
-                        <p className="text-xs text-gray-600">No answer selected.</p>
-                      )}
-                    </div>
-                  )}
-                  {item.type === 'SINGLE_CHOICE' && isAutoGraded && detail.submission.grade && (
-                    <p className="mt-3 inline-flex items-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-700">
-                      <span aria-hidden="true">✓</span>
-                      Scored automatically
-                    </p>
-                  )}
-                  {item.type === 'FILE_UPLOAD' && (
-                    <p className="mt-3 text-xs text-gray-600">
-                      Review submitted files in the file section below.
-                    </p>
-                  )}
-                  {!(['TEXT', 'SINGLE_CHOICE', 'FILE_UPLOAD'] as string[]).includes(item.type) && (
-                    <p className="mt-3 rounded-xl bg-gray-50 p-3 text-xs text-gray-600">
-                      This item type is not supported by the review page.
-                    </p>
-                  )}
-                </article>
-              );
-            })
-          ) : (
-            <p className="rounded-xl bg-gray-50 p-5 text-center text-sm text-gray-600">
-              No assignment items are available.
-            </p>
-          )}
-        </section>
-
-        <section aria-label="Submitted files" className="space-y-3">
-          <h2 className="text-sm font-semibold">Submitted files</h2>
-          {detail.submission.files.length ? (
-            detail.submission.files.map((file) => (
-              <article
-                key={file.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 p-4"
+          <div className="flex items-center gap-2">
+            {previousSubmissionId && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label="Previous student"
+                className="size-9 rounded-full p-0"
+                onClick={() => {
+                  void navigate(
+                    PATHS.teacher.teacherSubmissionDetail(id, assignmentId, previousSubmissionId),
+                  );
+                }}
               >
-                <div className="min-w-0">
-                  <p className="break-words text-sm font-semibold">
-                    {file.filename || 'Unnamed file'}
-                  </p>
+                <ChevronLeft className="size-4" aria-hidden="true" />
+              </Button>
+            )}
+            {position && total ? (
+              <span className="min-w-14 text-center text-xs text-gray-600" aria-live="polite">
+                {position} of {total}
+              </span>
+            ) : null}
+            {nextSubmissionId && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label="Next student"
+                className="size-9 rounded-full p-0"
+                onClick={() => {
+                  void navigate(
+                    PATHS.teacher.teacherSubmissionDetail(id, assignmentId, nextSubmissionId),
+                  );
+                }}
+              >
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+        </section>
+
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 lg:p-5">
+          <section aria-label="Student answers" className="space-y-3">
+            <h2 className="text-sm font-semibold text-brand-navy">Student answers</h2>
+            {orderedItems.length ? (
+              orderedItems.map((item, index) => {
+                const answer = detail.submission.answers.find(
+                  (candidate) => candidate.itemId === item.id,
+                );
+                const selectedOption = item.options.find(
+                  (option) => option.id === answer?.selectedOptionId,
+                );
+                return (
+                  <article key={item.id} className="rounded-xl border border-gray-200 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                          Item {item.position || index + 1}
+                        </p>
+                        <h3 className="mt-1 text-sm font-semibold text-brand-navy">
+                          {item.prompt || 'Untitled item'}
+                        </h3>
+                      </div>
+                      <Badge variant="neutral">{itemTypeLabel(item.type)}</Badge>
+                    </div>
+                    {item.type === 'TEXT' && (
+                      <p className="mt-3 whitespace-pre-wrap rounded-lg border border-teal-100 bg-teal-50 p-3 text-sm text-gray-800">
+                        {typeof answer?.answerText === 'string' && answer.answerText
+                          ? answer.answerText
+                          : 'No text answer submitted.'}
+                      </p>
+                    )}
+                    {item.type === 'SINGLE_CHOICE' && (
+                      <div
+                        className={`mt-3 rounded-lg border px-3 py-2 text-sm ${
+                          selectedOption
+                            ? 'border-teal-300 bg-teal-50 text-brand-navy'
+                            : 'border-teal-100 bg-teal-50 text-gray-600'
+                        }`}
+                      >
+                        {selectedOption ? (
+                          <>
+                            <span className="font-medium">{selectedOption.text}</span>
+                            <span className="ml-2 text-xs text-gray-600">Student’s answer</span>
+                          </>
+                        ) : (
+                          'No answer selected.'
+                        )}
+                      </div>
+                    )}
+                    {item.type === 'FILE_UPLOAD' && (
+                      <p className="mt-3 rounded-lg border border-teal-100 bg-teal-50 p-3 text-xs text-gray-600">
+                        Review submitted files in the file section below.
+                      </p>
+                    )}
+                    {!(['TEXT', 'SINGLE_CHOICE', 'FILE_UPLOAD'] as string[]).includes(
+                      item.type,
+                    ) && (
+                      <p className="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-600">
+                        This item type is not supported by the review page.
+                      </p>
+                    )}
+                  </article>
+                );
+              })
+            ) : (
+              <p className="rounded-xl bg-gray-50 p-5 text-center text-sm text-gray-600">
+                No assignment items are available.
+              </p>
+            )}
+          </section>
+
+          <section aria-label="Submitted files" className="space-y-3">
+            <h2 className="text-sm font-semibold text-brand-navy">Submitted files</h2>
+            {detail.submission.files.length ? (
+              detail.submission.files.map((file) => (
+                <article
+                  key={file.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="wrap-break-word text-sm font-semibold">
+                      {file.filename || 'Unnamed file'}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-600">
+                      {file.mimeType || 'Unknown MIME type'} ·{' '}
+                      {formatSubmissionFileSize(file.sizeBytes)}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      void downloadFile(file.id);
+                    }}
+                  >
+                    Download
+                  </Button>
+                </article>
+              ))
+            ) : (
+              <p className="rounded-xl bg-gray-50 p-5 text-center text-sm text-gray-600">
+                No files were submitted.
+              </p>
+            )}
+          </section>
+
+          {downloadMessage && <Alert>{downloadMessage}</Alert>}
+          {!isAutoGraded && (
+            <section aria-label="Return grade" className="rounded-xl border border-gray-200 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-brand-navy">
+                    {hasRubric ? 'Rubric scores' : 'Overall grade'}
+                  </h2>
                   <p className="mt-1 text-xs text-gray-600">
-                    {file.mimeType || 'Unknown MIME type'} ·{' '}
-                    {formatSubmissionFileSize(file.sizeBytes)}
+                    {hasRubric
+                      ? 'Choose a level for each rubric category.'
+                      : 'Choose the overall grade level for this submission.'}
                   </p>
                 </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    void downloadFile(file.id);
-                  }}
-                >
-                  Download
-                </Button>
-              </article>
-            ))
-          ) : (
-            <p className="rounded-xl bg-gray-50 p-5 text-center text-sm text-gray-600">
-              No files were submitted.
-            </p>
-          )}
-        </section>
-
-        {downloadMessage && <Alert>{downloadMessage}</Alert>}
-        {!isAutoGraded && (
-          <section aria-label="Return grade" className="rounded-2xl border border-gray-200 p-4">
-            <h2 className="text-sm font-semibold">Grade</h2>
-            {hasRubric ? (
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                {(detail.assignment.rubric ?? []).map((item, index) => (
-                  <label
-                    key={`${item.name}-${String(index)}`}
-                    className="grid gap-1 text-xs font-semibold"
-                  >
-                    {item.name}
-                    <Select
-                      className="w-full"
-                      value={effectiveRubricLevels[index] ?? ''}
-                      onChange={(event) => {
-                        const next = [...effectiveRubricLevels];
-                        next[index] = event.target.value;
-                        setRubricLevels(next);
-                      }}
-                    >
-                      <option value="">Select level</option>
-                      {[
-                        '4+',
-                        '4',
-                        '4-',
-                        '3+',
-                        '3',
-                        '3-',
-                        '2+',
-                        '2',
-                        '2-',
-                        '1+',
-                        '1',
-                        '1-',
-                        'R',
-                      ].map((level) => (
-                        <option key={level} value={level}>
-                          {level}
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-                ))}
+                {detail.submission.grade && (
+                  <Badge variant="success">
+                    {String(detail.submission.grade.percent)}% · {detail.submission.grade.level}
+                  </Badge>
+                )}
               </div>
-            ) : (
-              <label className="mt-3 grid max-w-xs gap-1 text-xs font-semibold">
-                Overall level
-                <Select
-                  className="w-full"
-                  value={effectiveOverallLevel}
+              {hasRubric ? (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {(detail.assignment.rubric ?? []).map((item, index) => (
+                    <label
+                      key={`${item.name}-${String(index)}`}
+                      className="grid content-start gap-1 text-xs font-semibold"
+                    >
+                      <span className="flex items-center justify-between gap-3">
+                        <span>{item.name}</span>
+                        <span
+                          aria-label={
+                            effectiveRubricLevels[index]
+                              ? `Score: level ${effectiveRubricLevels[index]}`
+                              : 'Not scored'
+                          }
+                          className="shrink-0 rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800"
+                        >
+                          {effectiveRubricLevels[index]
+                            ? `Level ${effectiveRubricLevels[index]}`
+                            : 'Not scored'}
+                        </span>
+                      </span>
+                      {item.description && (
+                        <span className="text-xs font-normal text-gray-600">
+                          {item.description}
+                        </span>
+                      )}
+                      <AsyncSelect
+                        aria-label={`Grade level for ${item.name}`}
+                        disabled={!canEditGrade}
+                        value={effectiveRubricLevels[index] ?? ''}
+                        initialLabel={effectiveRubricLevels[index] ?? ''}
+                        placeholder="Select level"
+                        useSearch={searchGradeLevels}
+                        onChange={(level) => {
+                          const next = [...effectiveRubricLevels];
+                          next[index] = level;
+                          setRubricLevels(next);
+                        }}
+                      />
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <label className="mt-4 grid max-w-xs gap-1 text-xs font-semibold">
+                  Overall level
+                  <AsyncSelect
+                    aria-label="Overall grade level"
+                    disabled={!canEditGrade}
+                    value={effectiveOverallLevel}
+                    initialLabel={effectiveOverallLevel}
+                    placeholder="Select level"
+                    useSearch={searchGradeLevels}
+                    onChange={(level) => {
+                      setOverallLevel(level);
+                    }}
+                  />
+                </label>
+              )}
+              <label className="mt-4 grid gap-1 text-xs font-semibold">
+                Overall feedback (optional)
+                <textarea
+                  rows={3}
+                  disabled={!canEditGrade}
+                  value={effectiveFeedback}
                   onChange={(event) => {
-                    setOverallLevel(event.target.value);
+                    setFeedback(event.target.value);
                   }}
-                >
-                  <option value="">Select level</option>
-                  {['4+', '4', '4-', '3+', '3', '3-', '2+', '2', '2-', '1+', '1', '1-', 'R'].map(
-                    (level) => (
-                      <option key={level} value={level}>
-                        {level}
-                      </option>
-                    ),
-                  )}
-                </Select>
+                  placeholder="A short note students will see with their grade"
+                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-normal disabled:bg-gray-50"
+                />
               </label>
-            )}
-            <label className="mt-3 grid gap-1 text-xs font-semibold">
-              Overall feedback (optional)
-              <textarea
-                rows={3}
-                value={effectiveFeedback}
-                onChange={(event) => {
-                  setFeedback(event.target.value);
-                }}
-                placeholder="A short note students will see with their grade"
-                className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-normal"
-              />
-            </label>
-            {gradeError && <Alert className="mt-3">{gradeError}</Alert>}
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <p className="text-xs text-gray-600" aria-live="polite">
-                Unsaved changes
-              </p>
-              <div className="flex gap-2">
+              {gradeError && <Alert className="mt-3">{gradeError}</Alert>}
+            </section>
+          )}
+        </div>
+        {!isAutoGraded && (
+          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 lg:px-5">
+            <p className="text-xs text-gray-600" aria-live="polite">
+              {detail.submission.grade
+                ? `Grade returned ${formatDate(detail.submission.grade.gradedAt)}`
+                : 'Unsaved changes'}
+              {' · Draft saving is not available.'}
+            </p>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled
+                title="Draft saving is not supported by the current API."
+              >
+                Save draft
+              </Button>
+              {detail.submission.grade && !editingGrade ? (
                 <Button
-                  variant="secondary"
+                  variant="brand"
                   size="sm"
                   onClick={() => {
-                    setGradeError('Draft saved for this session.');
+                    setEditingGrade(true);
                   }}
                 >
-                  Save draft
+                  Edit grade
                 </Button>
+              ) : (
                 <Button
                   variant="brand"
                   size="sm"
@@ -474,11 +515,15 @@ export function TeacherSubmissionReviewContent({
                     void returnGrade();
                   }}
                 >
-                  {gradeSubmission.isPending ? 'Returning…' : 'Return grade'}
+                  {gradeSubmission.isPending
+                    ? 'Returning…'
+                    : detail.submission.grade
+                      ? 'Update grade'
+                      : 'Return grade'}
                 </Button>
-              </div>
+              )}
             </div>
-          </section>
+          </footer>
         )}
       </div>
     );

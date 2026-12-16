@@ -3,6 +3,7 @@ import { studentCourseKeys, studentDeliveryKeys } from '@/features/student/queri
 import {
   createDeliveryAssignment,
   deleteDeliveryAssignment,
+  fetchAllTeacherSubmissions,
   fetchDeliveryAssignment,
   fetchDeliveryAssignments,
   fetchTeacherSubmission,
@@ -63,6 +64,22 @@ export function useTeacherSubmissions(
   return useQuery({
     queryKey: teacherAssignmentKeys.submissions(deliveryId, assignmentId, params),
     queryFn: () => fetchTeacherSubmissions(deliveryId, assignmentId, params),
+    enabled: deliveryId !== '' && assignmentId !== '',
+  });
+}
+
+export function useAllTeacherSubmissions(
+  deliveryId: string,
+  assignmentId: string,
+  state: 'GRADED',
+) {
+  return useQuery({
+    queryKey: teacherAssignmentKeys.submissions(deliveryId, assignmentId, {
+      page: 0,
+      limit: 0,
+      state,
+    }),
+    queryFn: () => fetchAllTeacherSubmissions(deliveryId, assignmentId, state),
     enabled: deliveryId !== '' && assignmentId !== '',
   });
 }

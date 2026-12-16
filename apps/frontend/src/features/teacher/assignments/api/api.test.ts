@@ -11,6 +11,7 @@ import {
   fetchTeacherSubmission,
   fetchTeacherSubmissionFileDownload,
   fetchTeacherSubmissions,
+  fetchAllTeacherSubmissions,
   gradeTeacherSubmission,
   publishDeliveryAssignment,
   unpublishDeliveryAssignment,
@@ -153,6 +154,61 @@ describe('delivery assignment API', () => {
     );
     expect(mockedApiFetch).toHaveBeenCalledWith(
       '/deliveries/delivery-1/assignments/assignment-1/submissions/submission-1/files/file-1/download',
+    );
+  });
+
+  it('loads all pages of graded submissions for a complete class average', async () => {
+    mockedApiFetch
+      .mockResolvedValueOnce({
+        items: [
+          {
+            studentId: 'student-1',
+            name: 'Student One',
+            steamxId: 'SX-001',
+            submissionId: 'submission-1',
+            state: 'GRADED',
+            submittedAt: '2026-12-01T10:00:00.000Z',
+            isLate: false,
+            grade: { percent: 90, level: 'A', letter: 'A' },
+          },
+        ],
+        page: 1,
+        limit: 100,
+        total: 101,
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            studentId: 'student-2',
+            name: 'Student Two',
+            steamxId: 'SX-002',
+            submissionId: 'submission-2',
+            state: 'GRADED',
+            submittedAt: '2026-12-01T10:00:00.000Z',
+            isLate: false,
+            grade: { percent: 80, level: 'B', letter: 'B' },
+          },
+        ],
+        page: 2,
+        limit: 100,
+        total: 101,
+      });
+
+    await expect(
+      fetchAllTeacherSubmissions('delivery-1', 'assignment-1', 'GRADED'),
+    ).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ studentId: 'student-1' }),
+        expect.objectContaining({ studentId: 'student-2' }),
+      ]),
+    );
+    expect(mockedApiFetch).toHaveBeenNthCalledWith(
+      1,
+      '/deliveries/delivery-1/assignments/assignment-1/submissions?page=1&limit=100&state=GRADED',
+    );
+    expect(mockedApiFetch).toHaveBeenNthCalledWith(
+      2,
+      '/deliveries/delivery-1/assignments/assignment-1/submissions?page=2&limit=100&state=GRADED',
     );
   });
 

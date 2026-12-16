@@ -124,6 +124,32 @@ export function fetchTeacherSubmissions(
   );
 }
 
+export async function fetchAllTeacherSubmissions(
+  deliveryId: string,
+  assignmentId: string,
+  state: NonNullable<TeacherSubmissionListParams['state']>,
+) {
+  const limit = 100;
+  const firstPage = await fetchTeacherSubmissions(deliveryId, assignmentId, {
+    page: 1,
+    limit,
+    state,
+  });
+  const submissions = [...firstPage.items];
+  const pageCount = Math.ceil(firstPage.total / firstPage.limit);
+
+  for (let page = 2; page <= pageCount; page += 1) {
+    const nextPage = await fetchTeacherSubmissions(deliveryId, assignmentId, {
+      page,
+      limit,
+      state,
+    });
+    submissions.push(...nextPage.items);
+  }
+
+  return submissions;
+}
+
 export function fetchTeacherSubmission(
   deliveryId: string,
   assignmentId: string,

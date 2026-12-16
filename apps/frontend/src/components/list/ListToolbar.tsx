@@ -67,6 +67,7 @@ interface ListToolbarProps<T extends string> {
   onFilterChange: (value: T) => void;
   filterLabel: string;
   variant?: 'chips' | 'segmented';
+  className?: string;
 }
 
 export function ListToolbar<T extends string>({
@@ -75,6 +76,7 @@ export function ListToolbar<T extends string>({
   onFilterChange,
   filterLabel,
   variant,
+  className,
 }: ListToolbarProps<T>) {
   const segmented = variant === 'segmented';
 
@@ -84,6 +86,7 @@ export function ListToolbar<T extends string>({
       aria-label={filterLabel}
       className={cn(
         segmented ? 'inline-flex gap-0.5 rounded-full bg-gray-100 p-1' : 'flex flex-wrap gap-2',
+        className,
       )}
     >
       {filters.map((f) => (

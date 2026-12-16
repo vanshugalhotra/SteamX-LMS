@@ -242,6 +242,18 @@ describe('TeacherAssignmentDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
   });
 
+  it('explains assignment structure locks as an informational notice', async () => {
+    mockedFetchAssignment.mockResolvedValue({ ...detail, contentEditable: false });
+    renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
+
+    await screen.findByText(/This assignment’s structure is locked/);
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent(
+      'This assignment’s structure is locked after publication or a submission to protect student work.',
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows back navigation and handles 404 and forbidden detail states', async () => {
     mockedFetchAssignment.mockRejectedValueOnce(new ApiError(404, 'Not found'));
     const notFound = renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
