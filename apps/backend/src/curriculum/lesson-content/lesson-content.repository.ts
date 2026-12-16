@@ -2,6 +2,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { LessonContentBlockRow } from './tree/build-block-tree.js';
+import type { LessonBlockCreateData } from './tree/walk-blocks.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 // These are the database fields needed to rebuild the blocks sent to the client.
@@ -109,19 +110,8 @@ export class LessonContentRepository {
     await tx.lessonBlock.deleteMany({ where: { lessonId } });
   }
 
-  /** Inserts top-level blocks before column children in the replacement transaction. */
-  async createTopLevelBlocks(
-    tx: Prisma.TransactionClient,
-    data: ReturnType<typeof import('./tree/walk-blocks.js').flattenBlocks>['topLevel'],
-  ): Promise<void> {
-    if (data.length > 0) await tx.lessonBlock.createMany({ data });
-  }
-
-  /** Inserts column children after their parent layout blocks exist. */
-  async createChildBlocks(
-    tx: Prisma.TransactionClient,
-    data: ReturnType<typeof import('./tree/walk-blocks.js').flattenBlocks>['children'],
-  ): Promise<void> {
+  /** Inserts block rows in the replacement transaction; skips the call for an empty list. */
+  async createBlocks(tx: Prisma.TransactionClient, data: LessonBlockCreateData[]): Promise<void> {
     if (data.length > 0) await tx.lessonBlock.createMany({ data });
   }
 

@@ -58,7 +58,11 @@ export class LessonContentController {
   })
   @ApiBadRequestResponse({ description: 'The lesson ID, version, or lesson content is invalid.' })
   @ApiNotFoundResponse({ description: 'Lesson not found.' })
-  @ApiConflictResponse({ description: 'The lesson content version is stale.' })
+  @ApiConflictResponse({
+    description:
+      'VERSION_CONFLICT when the version is stale. Rarely, CONFLICT or RELATED_DATA_CONFLICT when a ' +
+      'concurrent save claims the same block ID or a referenced asset is deleted mid-save.',
+  })
   @ApiResponse({ status: 413, description: 'The JSON request body exceeds 1 MB.' })
   saveByLessonId(
     @CurrentAuth() actor: AuthContext,
