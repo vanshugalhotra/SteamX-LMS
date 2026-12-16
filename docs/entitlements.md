@@ -82,6 +82,42 @@ so renaming an enum value breaks compilation instead of leaving a stale string i
 - **Proof:** `status-rules.spec.ts` asserts each fragment's SQL and binds; `test/db/status-rules.db-spec.ts`
   seeds every enum value and checks each fragment selects the same rows as the literal it replaced.
 
+## Released lesson accessibility
+
+**Rule.** A lesson released to a delivery stays accessible to its students while the lesson is ACTIVE,
+or ARCHIVED after it was released. Archiving never takes a released lesson away; only un-releasing does.
+
+| Concept        | Question                              | Condition                                                                          | TS                                                                                      | DB                                                                             |
+| -------------- | ------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| **Releasable** | May a new release row be created?     | lesson ACTIVE, module ACTIVE, audience STUDENT                                     | `getLessonReleaseIneligibilityReason` (`delivery-release-eligibility.ts`)               | `guard_delivery_lesson_release` (same, plus delivery ACTIVE and course access) |
+| **Servable**   | Does an existing release still count? | release row exists; lesson, module and course ACTIVE or ARCHIVED; audience STUDENT | `releasedStudentLessonFilter` (`learning-visibility.ts`, built on `servableContentSql`) | `guard_lesson_completion` (lesson ACTIVE or ARCHIVED, STUDENT, released)       |
+
+| Place                                                          | Concept    | Code                                                                                                  |
+| -------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------- |
+| Release outline (`releasable`, `releaseState`), release module | Releasable | `DeliveryReleasesService.findMany`, `releaseModule`                                                   |
+| Release one lesson                                             | Releasable | `DeliveryReleasesService.assertLessonReleasable`                                                      |
+| Student lesson content and completion                          | Servable   | `LearningAccessRepository.findLesson` (lesson status, audience, release)                              |
+| Learning course list, student progress, student outline        | Servable   | `LearningAccessRepository.findStudentCourseLessonCounts`, `findStudentProgress`, `findStudentOutline` |
+| Student-visible assignments anchored to a lesson               | Servable   | `studentAssignmentVisibilityWhere`                                                                    |
+| Teacher progress list and student detail                       | Servable   | `ProgressRepository.findLessonCounts`, `findStudentLessons`                                           |
+| Student dashboard (courses, assignments)                       | Servable   | `DashboardRepository.findStudentCourses`, `findStudentAssignments`                                    |
+| Teacher dashboard (average progress, students needing help)    | Servable   | `DashboardRepository.findTeacherDeliveries`, `getTeacherStudentsAttention`                            |
+
+- **Releasable is stricter than servable on purpose.** An ARCHIVED lesson cannot be newly released,
+  but one released earlier keeps counting in progress totals and completions, so a course whose released
+  lessons are all completed stays at 100% after one of them is archived.
+- **The release outline shows only ACTIVE modules and lessons.** A released lesson that is later archived
+  disappears from the teacher's release outline and its `releasedCount`, while students still see it.
+- **Student lesson content checks the lesson only**, not its module and course; the lists and counts
+  check all three. This relies on the curriculum triggers: content never returns to DRAFT, an ACTIVE
+  lesson needs an ACTIVE module, and archiving a course or module archives its ACTIVE children.
+- **The completion trigger checks the lesson only**, not module or course status; the TS path goes
+  through `findLesson` first.
+- **Un-releasing removes the lesson from every count** but keeps its completion rows; releasing it
+  again restores them.
+- **There is no module-level release view or flag.** The release outline computes `releaseState` from
+  releasable lessons on each read.
+
 ## Deliberate differences
 
 - **Inactive accounts get 401**, not 409: login and every request return the same generic 401, so a
