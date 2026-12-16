@@ -132,6 +132,10 @@ export class LessonsController {
   @ApiOperation({ summary: 'Update a lesson' })
   @ApiOkResponse({ description: 'Lesson updated.', type: LessonResponseDto })
   @ApiBadRequestResponse({ description: 'The lesson ID or update body is invalid.' })
+  @ApiConflictResponse({
+    description:
+      'LESSON_ANCHORS_PUBLISHED_ASSIGNMENT: audience cannot become TEACHER_ONLY while a published assignment is anchored to the lesson.',
+  })
   @ApiNotFoundResponse({ description: 'Lesson not found.' })
   update(
     @CurrentAuth() actor: AuthContext,

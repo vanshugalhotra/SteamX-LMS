@@ -394,7 +394,7 @@ model Lesson {
   // [RULE]  Do not upsert positional rows; duplicate positions fail immediately.
   // [TRG]   course_id immutable (moving between modules of the SAME course is allowed; FK guarantees same course).
   //         module_id remains mutable; ACTIVE requires an ACTIVE module (parent locked against archive races);
-  //         no return to DRAFT.
+  //         no return to DRAFT. audience cannot become TEACHER_ONLY while a PUBLISHED assignment anchors it.
   // [RULE]  Release guard lives on delivery_lesson_releases.
 
   @@unique([id, courseId])
@@ -720,7 +720,7 @@ model Assignment {
   // [LIFECYCLE] DRAFT = never published; PUBLISHED = visible to students; UNPUBLISHED = was published, hidden again.
   //             No PUBLISHED->DRAFT transition. Status transitions are [SERVICE].
   // [TRG]   delivery_id, school_id, course_id, source_template_id are immutable. Rubric and anchor cannot change while
-  //         PUBLISHED or after the first submission.
+  //         PUBLISHED or after the first submission. PUBLISHED requires a STUDENT anchor lesson (lesson locked FOR SHARE).
   // [SERVICE] Publish requires an ACTIVE delivery, has_course_access(today), at least one item, valid MCQ options
   //           (at least two and exactly one correct), all-MCQ or none, no rubric on MCQ, and an anchor lesson not
   //           TEACHER_ONLY. The template and delivery must be in the same course; creator/grader authorization is checked.

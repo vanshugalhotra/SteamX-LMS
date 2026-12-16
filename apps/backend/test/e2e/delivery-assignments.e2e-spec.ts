@@ -19,6 +19,7 @@ import {
   PrismaClient,
   SubmissionStatus,
 } from '../../src/generated/prisma/client.js';
+import { LessonsService } from '../../src/curriculum/lessons/lessons.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import {
   createTestTeacher,
@@ -552,6 +553,32 @@ describe('Delivery assignment endpoints (e2e)', () => {
     courseIds.push(otherCourse.id);
     const foreignTemplate = await createTemplate(textBlueprint, { forCourseId: otherCourse.id });
     expectError(await postTemplateCopy({ templateId: foreignTemplate }), 404, 'NOT_FOUND');
+  });
+
+  it('rejects a publish whose anchor lesson became TEACHER_ONLY after the app check', async () => {
+    const draft = await postAssignment({
+      title: 'Anchor changed mid-publish',
+      lessonId: teacherOnlyLessonId,
+      dueAt,
+      blueprint: textBlueprint,
+    }).expect(201);
+    assignmentIds.push(draft.body.id);
+    // Simulates the race: the app check still sees STUDENT, the DB row is TEACHER_ONLY.
+    const lessons = app.get(LessonsService);
+    const anchorCheck = vi.spyOn(lessons, 'findAssignmentAnchor').mockResolvedValueOnce({
+      id: teacherOnlyLessonId,
+      courseId,
+      audience: LessonAudience.STUDENT,
+    });
+    try {
+      expectError(
+        await publishAssignment(draft.body.id),
+        409,
+        'ASSIGNMENT_LESSON_NOT_STUDENT_FACING',
+      );
+    } finally {
+      anchorCheck.mockRestore();
+    }
   });
 
   it('validates publish checklist order, retries lifecycle operations, and locks content', async () => {

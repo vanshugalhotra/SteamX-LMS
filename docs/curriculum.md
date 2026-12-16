@@ -24,6 +24,11 @@ Module and lesson lists currently return every row (no pagination).
   `(module_id, course_id)` keeps them consistent. There is no route to move a lesson.
 - Titles are trimmed, 1-200 characters, and nonblank (CHECK). PATCH edits only `title`, plus
   `description` on courses and `audience` on lessons. An empty PATCH returns `400 EMPTY_UPDATE`.
+- While a `PUBLISHED` assignment is anchored to a lesson, its audience cannot change to
+  `TEACHER_ONLY` (`409 LESSON_ANCHORS_PUBLISHED_ASSIGNMENT`). Unpublish the assignment first. The
+  trigger `trg_lessons_keep_published_anchor_student` enforces this, together with
+  `trg_assignments_require_student_anchor` on publish. The publish trigger locks the lesson row, so
+  a publish and an audience change running at the same time cannot both succeed.
 - Lesson `audience` defaults to `TEACHER_ONLY`. Only `STUDENT` lessons can be released or served to
   students (see [Entitlements](./entitlements.md#released-lesson-accessibility)).
 

@@ -417,3 +417,40 @@ CREATE TRIGGER trg_submission_files_reject_update
 BEFORE UPDATE ON submission_files
 FOR EACH ROW
 EXECUTE FUNCTION guard_submission_file_update();
+
+-- Publishing requires a STUDENT anchor lesson. FOR SHARE serializes with a concurrent
+-- audience change, which trg_lessons_keep_published_anchor_student rejects from the other side.
+CREATE FUNCTION guard_assignment_anchor_audience()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  anchor_audience text;
+BEGIN
+  IF NEW.status <> 'PUBLISHED' OR NEW.lesson_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+  IF TG_OP = 'UPDATE'
+     AND OLD.status = 'PUBLISHED'
+     AND OLD.lesson_id IS NOT DISTINCT FROM NEW.lesson_id THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT l.audience::text INTO anchor_audience
+  FROM lessons l
+  WHERE l.id = NEW.lesson_id
+  FOR SHARE;
+
+  IF anchor_audience IS DISTINCT FROM 'STUDENT' THEN
+    RAISE EXCEPTION 'published assignments require a STUDENT anchor lesson'
+      USING ERRCODE = 'integrity_constraint_violation',
+        CONSTRAINT = TG_NAME;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_assignments_require_student_anchor
+BEFORE INSERT OR UPDATE OF status, lesson_id ON assignments
+FOR EACH ROW
+EXECUTE FUNCTION guard_assignment_anchor_audience();

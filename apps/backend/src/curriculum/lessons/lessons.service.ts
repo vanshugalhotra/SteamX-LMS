@@ -7,7 +7,13 @@ import {
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus } from '../../generated/prisma/client.js';
-import { isForeignKeyViolation, throwNotFoundOnMissing } from '../../common/errors/prisma-error.js';
+import {
+  getPostgresCode,
+  getPrismaReason,
+  isForeignKeyViolation,
+  isPrismaKnownError,
+  throwNotFoundOnMissing,
+} from '../../common/errors/prisma-error.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
@@ -115,12 +121,28 @@ export class LessonsService {
     if (Object.values(body).every((value) => value === undefined)) {
       throw new BadRequestException(API_ERROR.EMPTY_UPDATE);
     }
-    const lesson = await this.lessons.update(id, body);
+    const lesson = await this.updateOrExplain(id, body);
     if (!lesson) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
     this.logger.info({ actorId: actor.userId, lessonId: lesson.id }, 'Lesson updated');
     return toLessonResponse(lesson);
+  }
+
+  /** Maps the DB guard that keeps a published assignment's anchor lesson STUDENT to a 409. */
+  private async updateOrExplain(id: string, body: UpdateLessonDto) {
+    try {
+      return await this.lessons.update(id, body);
+    } catch (error) {
+      if (
+        isPrismaKnownError(error) &&
+        (error.code === 'P2004' || getPostgresCode(error) === '23000') &&
+        getPrismaReason(error).toLowerCase().includes('anchoring a published assignment')
+      ) {
+        throw new ConflictException(API_ERROR.LESSON_ANCHORS_PUBLISHED_ASSIGNMENT);
+      }
+      throw error;
+    }
   }
 
   // ─────────────────────────────────────────

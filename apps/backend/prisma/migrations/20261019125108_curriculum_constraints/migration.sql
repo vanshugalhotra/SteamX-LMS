@@ -388,3 +388,28 @@ $$;
 CREATE TRIGGER "trg_submission_files_enqueue_cleanup_key"
 AFTER DELETE ON "submission_files"
 FOR EACH ROW EXECUTE FUNCTION enqueue_submission_file_cleanup_key();
+
+-- A published assignment's anchor lesson must stay STUDENT. The publish side is guarded by
+-- trg_assignments_require_student_anchor, which takes FOR SHARE on the lesson row.
+CREATE FUNCTION guard_lesson_audience_change()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW."audience" = 'TEACHER_ONLY'
+     AND OLD."audience" IS DISTINCT FROM 'TEACHER_ONLY'
+     AND EXISTS (
+       SELECT 1 FROM "assignments"
+       WHERE "lesson_id" = NEW."id" AND "status" = 'PUBLISHED'
+     ) THEN
+    RAISE EXCEPTION 'lessons anchoring a PUBLISHED assignment must keep STUDENT audience'
+      USING ERRCODE = 'integrity_constraint_violation',
+        CONSTRAINT = TG_NAME;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER "trg_lessons_keep_published_anchor_student"
+BEFORE UPDATE OF "audience" ON "lessons"
+FOR EACH ROW EXECUTE FUNCTION guard_lesson_audience_change();
