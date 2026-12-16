@@ -423,6 +423,4 @@ describe('Lessons endpoints (e2e)', () => {
     await patchLesson(adminCookie, lesson.id, { audience: null }).expect(400);
     await patchLesson(adminCookie, lesson.id, { title: 'Updated', unknown: true }).expect(400);
   });
-
-
 });

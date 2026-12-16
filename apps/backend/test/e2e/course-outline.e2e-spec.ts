@@ -227,5 +227,4 @@ describe('Course outline endpoint (e2e)', () => {
         .lessons,
     ).toEqual([]);
   });
-
 });

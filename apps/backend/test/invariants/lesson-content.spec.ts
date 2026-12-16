@@ -310,7 +310,10 @@ describe('Lesson content invariants', () => {
             {
               id: randomUUID(),
               type: BlockType.ACCORDION,
-              content: { title: 'before\u0000after', body: { format: 'tiptap', doc: { type: 'doc' } } },
+              content: {
+                title: 'before\u0000after',
+                body: { format: 'tiptap', doc: { type: 'doc' } },
+              },
             },
           ],
         },
