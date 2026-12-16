@@ -1,4 +1,9 @@
-import { ArgumentsHost, BadRequestException, HttpException } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  BadRequestException,
+  HttpException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import { Prisma } from '../../generated/prisma/client.js';
 import { HttpExceptionFilter } from './http-exception.filter.js';
@@ -83,6 +88,28 @@ describe('HttpExceptionFilter', () => {
         requestId: 'request-id',
       }),
     );
+  });
+
+  it('keeps the storage-unavailable code on the wire so clients can retry', () => {
+    const { filter, json, status } = createFilter();
+
+    filter.catch(
+      new ServiceUnavailableException(
+        { code: 'STORAGE_UNAVAILABLE', message: 'File storage temporarily unavailable' },
+        { cause: new Error('private S3 detail') },
+      ),
+      createHost(json, status),
+    );
+
+    expect(status).toHaveBeenCalledWith(503);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 503,
+        code: 'STORAGE_UNAVAILABLE',
+        message: 'File storage temporarily unavailable',
+      }),
+    );
+    expect(JSON.stringify(json.mock.calls)).not.toContain('private S3 detail');
   });
 
   it('maps pool acquisition timeouts to a stable 503 and warns', () => {

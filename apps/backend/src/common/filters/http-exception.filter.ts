@@ -69,10 +69,15 @@ function getExceptionResponse(exception: unknown): ExceptionResponse | undefined
   return exceptionResponse as ExceptionResponse;
 }
 
-function isKnownDatabaseErrorCode(code: unknown): boolean {
-  return (
-    code === API_ERROR.DATABASE_UNAVAILABLE.code || code === API_ERROR.DATABASE_QUERY_TIMEOUT.code
-  );
+// Dependency outages keep their code on the wire so clients can retry; other 5xx become INTERNAL_ERROR.
+const PUBLIC_SERVER_ERROR_CODES: ReadonlySet<unknown> = new Set([
+  API_ERROR.DATABASE_UNAVAILABLE.code,
+  API_ERROR.DATABASE_QUERY_TIMEOUT.code,
+  API_ERROR.STORAGE_UNAVAILABLE.code,
+]);
+
+function isPublicServerErrorCode(code: unknown): boolean {
+  return PUBLIC_SERVER_ERROR_CODES.has(code);
 }
 
 function getMessage(
@@ -90,7 +95,7 @@ function getMessage(
   ) {
     return 'Invalid identifier in request';
   }
-  if (statusCode >= 500 && !isKnownDatabaseErrorCode(exceptionResponse?.code)) {
+  if (statusCode >= 500 && !isPublicServerErrorCode(exceptionResponse?.code)) {
     return API_ERROR.INTERNAL_ERROR.message;
   }
   if (typeof exceptionResponse?.message === 'string') {
@@ -107,7 +112,7 @@ function getMessage(
 }
 
 function getCode(exceptionResponse: ExceptionResponse | undefined, statusCode: number): string {
-  if (statusCode >= 500 && !isKnownDatabaseErrorCode(exceptionResponse?.code)) {
+  if (statusCode >= 500 && !isPublicServerErrorCode(exceptionResponse?.code)) {
     return API_ERROR.INTERNAL_ERROR.code;
   }
   if (typeof exceptionResponse?.code === 'string') {

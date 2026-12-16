@@ -11,13 +11,20 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
-import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
+import { API_ERROR } from '../common/errors/api-errors.js';
 import type { Env } from '../config/env.schema.js';
 import { UPLOAD_URL_TTL_SECONDS } from '../config/app-constants.js';
 import { buildContentDisposition } from './content-disposition.js';
-import { assertValidKey, assertValidPrefix, StorageInvalidArgumentError } from './storage-keys.js';
+import {
+  assertSubmissionPromotion,
+  assertValidKey,
+  assertValidPrefix,
+  isPendingSubmissionKey,
+  StorageInvalidArgumentError,
+} from './storage-keys.js';
 import {
   assertPositiveInteger,
   MAX_SNIFF_BYTES,
@@ -29,6 +36,9 @@ import {
 export const S3_CLIENT = Symbol('S3_CLIENT');
 const S3_REQUEST_TIMEOUT_MS = 15_000;
 const S3_CONNECTION_TIMEOUT_MS = 5_000;
+// Must match the bucket lifecycle tag filter in infra (private-bucket.ts).
+const PENDING_SUBMISSION_TAG = 'submission-state=pending' as const;
+const FINAL_SUBMISSION_TAG = 'submission-state=final';
 
 export interface S3StorageClientOptions {
   region: string;
@@ -102,6 +112,21 @@ function isInvalidRange(error: unknown): boolean {
   );
 }
 
+/**
+ * Awaits an S3 request. Missing-object and range results pass through for the caller to interpret;
+ * any other provider failure becomes a retryable 503 that keeps the SDK error only as `cause` for logs.
+ */
+async function sendToS3<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request;
+  } catch (error) {
+    if (isMissingObject(error) || isInvalidRange(error)) {
+      throw error;
+    }
+    throw new ServiceUnavailableException(API_ERROR.STORAGE_UNAVAILABLE, { cause: error });
+  }
+}
+
 /** S3 implementation behind the application-facing StorageService abstraction. */
 @Injectable()
 export class S3StorageService extends StorageService implements OnModuleDestroy {
@@ -134,15 +159,14 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
       throw new StorageInvalidArgumentError('contentType must not be empty');
     }
 
+    const isPending = isPendingSubmissionKey(key);
     const command = new PutObjectCommand({
       Bucket: this.bucketForKey(key),
       Key: key,
       ContentType: contentType,
       ContentLength: sizeBytes,
       IfNoneMatch: '*',
-      ...(key.startsWith('submissions/') && key.includes('/pending/')
-        ? { Tagging: 'submission-state=pending' }
-        : {}),
+      ...(isPending ? { Tagging: PENDING_SUBMISSION_TAG } : {}),
     });
     const expiresIn = this.uploadUrlTtlSeconds;
     const url = await getSignedUrl(this.client, command, {
@@ -152,11 +176,9 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
         'content-type',
         'content-length',
         'if-none-match',
-        ...(key.startsWith('submissions/') && key.includes('/pending/') ? ['x-amz-tagging'] : []),
+        ...(isPending ? ['x-amz-tagging'] : []),
       ]),
-      ...(key.startsWith('submissions/') && key.includes('/pending/')
-        ? { unhoistableHeaders: new Set(['x-amz-tagging']) }
-        : {}),
+      ...(isPending ? { unhoistableHeaders: new Set(['x-amz-tagging']) } : {}),
     });
 
     this.logger.debug({ operation: 'createUploadUrl', key, size: sizeBytes }, 'Created upload URL');
@@ -166,9 +188,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
       headers: {
         'Content-Type': contentType,
         'If-None-Match': '*' as const,
-        ...(key.startsWith('submissions/') && key.includes('/pending/')
-          ? { 'x-amz-tagging': 'submission-state=pending' as const }
-          : {}),
+        ...(isPending ? { 'x-amz-tagging': PENDING_SUBMISSION_TAG } : {}),
       },
       expiresAt: new Date(Date.now() + expiresIn * 1_000),
     };
@@ -208,8 +228,8 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     assertValidKey(key);
 
     try {
-      const result = await this.client.send(
-        new HeadObjectCommand({ Bucket: this.bucketForKey(key), Key: key }),
+      const result = await sendToS3(
+        this.client.send(new HeadObjectCommand({ Bucket: this.bucketForKey(key), Key: key })),
       );
       const sizeBytes = result.ContentLength ?? 0;
       if (result.ContentLength === undefined) {
@@ -238,12 +258,14 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     }
 
     try {
-      const result = await this.client.send(
-        new GetObjectCommand({
-          Bucket: this.bucketForKey(key),
-          Key: key,
-          Range: `bytes=0-${length - 1}`,
-        }),
+      const result = await sendToS3(
+        this.client.send(
+          new GetObjectCommand({
+            Bucket: this.bucketForKey(key),
+            Key: key,
+            Range: `bytes=0-${length - 1}`,
+          }),
+        ),
       );
       const bytes = result.Body
         ? Buffer.from(await result.Body.transformToByteArray())
@@ -271,12 +293,14 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     let deletedCount = 0;
 
     do {
-      const page = await this.client.send(
-        new ListObjectsV2Command({
-          Bucket: this.bucketForKey(prefix),
-          Prefix: prefix,
-          ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
-        }),
+      const page = await sendToS3(
+        this.client.send(
+          new ListObjectsV2Command({
+            Bucket: this.bucketForKey(prefix),
+            Prefix: prefix,
+            ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
+          }),
+        ),
       );
       const keys = (page.Contents ?? [])
         .map((object) => object.Key)
@@ -289,14 +313,19 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
           continue;
         }
 
-        const result = await this.client.send(
-          new DeleteObjectsCommand({
-            Bucket: this.bucketForKey(prefix),
-            Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
-          }),
+        const result = await sendToS3(
+          this.client.send(
+            new DeleteObjectsCommand({
+              Bucket: this.bucketForKey(prefix),
+              Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
+            }),
+          ),
         );
         if (result.Errors && result.Errors.length > 0) {
-          throw new Error(`S3 reported ${result.Errors.length} object deletion error(s)`);
+          // Keep the S3 code so a permanently failing cleanup entry can be diagnosed from logs.
+          throw new Error(
+            `S3 reported ${result.Errors.length} object deletion error(s); first code: ${result.Errors[0]?.Code ?? 'unknown'}`,
+          );
         }
         deletedCount += batch.length;
       }
@@ -314,26 +343,38 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
 
   async deleteObject(key: string): Promise<void> {
     assertValidKey(key);
-    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucketForKey(key), Key: key }));
+    await sendToS3(
+      this.client.send(new DeleteObjectCommand({ Bucket: this.bucketForKey(key), Key: key })),
+    );
   }
 
   async copyObject(sourceKey: string, destinationKey: string): Promise<void> {
     assertValidKey(sourceKey);
     assertValidKey(destinationKey);
+    assertSubmissionPromotion(sourceKey, destinationKey);
     const bucket = this.bucketForKey(sourceKey);
     if (bucket !== this.bucketForKey(destinationKey)) {
       throw new StorageInvalidArgumentError('Copy source and destination must use the same bucket');
     }
 
-    await this.client.send(
-      new CopyObjectCommand({
-        Bucket: bucket,
-        Key: destinationKey,
-        CopySource: `${bucket}/${encodeURIComponent(sourceKey).replace(/%2F/g, '/')}`,
-        TaggingDirective: 'REPLACE',
-        Tagging: 'submission-state=final',
-      }),
-    );
+    try {
+      await sendToS3(
+        this.client.send(
+          new CopyObjectCommand({
+            Bucket: bucket,
+            Key: destinationKey,
+            CopySource: `${bucket}/${encodeURIComponent(sourceKey).replace(/%2F/g, '/')}`,
+            TaggingDirective: 'REPLACE',
+            Tagging: FINAL_SUBMISSION_TAG,
+          }),
+        ),
+      );
+    } catch (error) {
+      if (isMissingObject(error)) {
+        throw new StorageObjectNotFoundError(sourceKey);
+      }
+      throw error;
+    }
   }
 
   /** Closes the shared S3 client when Nest shuts down. */

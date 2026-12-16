@@ -94,7 +94,7 @@ For route-level behavior, see the [API testing guide](../testing/api-testing.md)
   - Archiving a parent archives active descendants only (not drafts) and does not change existing deliveries.
   - Draft content is never student-visible. Released active/archived content stays available until subscription expiry.
 - **Asset files:** IDs are UUIDv7. Storage keys must start with `assets/<asset_id>/<asset_file_id>/`. Only one READY file per asset. READY/FAILED rows reject updates. VIDEO READY files require a playback key. The database permits `UPLOADED → READY` for IMAGE/PDF and requires `PROCESSING` for VIDEO/PPTX; the current completion service routes supported types through `PROCESSING`. PPTX remains in the enum but uploads are rejected.
-- **Cleanup queue:** Deleting an asset file queues its prefix; deleting a submission file queues its exact object key. The worker handles both job types. Pending jobs have partial indexes.
+- **Cleanup queue:** Fed by the asset-file and submission-file delete triggers and by school purge; see [Storage](../storage.md#cleanup-queue).
 
 ### Assignments & submissions
 

@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { PinoLogger } from 'nestjs-pino';
 import { AppModule } from '../../src/app.module.js';
 import { AssetCleanupService } from '../../src/assets/cleanup/asset-cleanup.service.js';
 import { buildOriginalKey } from '../../src/assets/asset-rules.js';
@@ -7,6 +8,7 @@ import { AssetFileStatus, AssetType, BlockType } from '../../src/generated/prism
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { StorageCleanupQueueService } from '../../src/storage/storage-cleanup-queue.service.js';
 import {
+  ASSET_LIMITS_BYTES,
   CLEANUP_BATCH_SIZE,
   UPLOAD_URL_TTL_SECONDS,
   UPLOAD_URL_LATE_PUT_GRACE_SECONDS,
@@ -137,6 +139,49 @@ describe('cleanup services (database)', () => {
     expect(storage.has(`${young.prefix}object`)).toBe(true);
   });
 
+  // S3 accepts a PUT that started before its URL expired, so cleanup must outlast the slowest upload.
+  it('keeps a prefix queued while the largest allowed upload could still be finishing', async () => {
+    const slowLinkBitsPerSecond = 5_000_000;
+    const largestUploadMs = ((ASSET_LIMITS_BYTES.video * 8) / slowLinkBitsPerSecond) * 1_000;
+    const stillStreaming = await createQueueEntry({
+      queuedAt: new Date(Date.now() - UPLOAD_URL_TTL_SECONDS * 1_000 - largestUploadMs + 60_000),
+    });
+
+    await queue.drain();
+
+    await expect(
+      prisma.storageCleanupQueue.findUnique({ where: { id: stillStreaming.id } }),
+    ).resolves.toMatchObject({ doneAt: null });
+  });
+
+  // logging.md forbids submission storage keys in logs; the entry id is enough to find the row.
+  it('logs a failing entry with its id and storage reason but without the submission key', async () => {
+    const errorLog = vi.spyOn(PinoLogger.prototype, 'error');
+    try {
+      const objectKey = `submissions/${randomUUID()}/${randomUUID()}/${randomUUID()}/file.pdf`;
+      const entry = await createQueueEntry({
+        objectKey,
+        isPrefix: false,
+        queuedAt: eligibleTimestamp(),
+      });
+      const reason = new Error('S3 reported 1 object deletion error(s); first code: AccessDenied');
+      storage.failDeletes(reason);
+
+      await queue.drain();
+
+      const failureLog = errorLog.mock.calls.find(
+        ([fields]) => (fields as { entryId?: string }).entryId === entry.id,
+      );
+      expect(failureLog).toEqual([
+        expect.objectContaining({ entryId: entry.id, err: reason }),
+        'Storage cleanup entry failed and will be retried',
+      ]);
+      expect(JSON.stringify(failureLog?.[0])).not.toContain(objectKey);
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
   it('retries an idempotent prefix deletion after storage succeeds but queue completion fails', async () => {
     const entry = await createQueueEntry({ queuedAt: eligibleTimestamp() });
     storagePrefixes.push(entry.prefix);
@@ -226,7 +271,7 @@ describe('cleanup services (database)', () => {
     });
 
     storage.failDeletes(null);
-    expect(await queue.drain()).toMatchObject({ done: 1, skipped: 0 });
+    expect(await queue.drain()).toMatchObject({ done: 1 });
     expect(storage.has(key)).toBe(false);
     expect(storage.has(neighbor)).toBe(true);
     await expect(
@@ -244,7 +289,7 @@ describe('cleanup services (database)', () => {
     );
 
     const firstRun = await queue.drain({ batchSize: 2, maxBatches: 2 });
-    expect(firstRun).toMatchObject({ done: 4, skipped: 0 });
+    expect(firstRun).toMatchObject({ done: 4 });
     expect(
       await prisma.storageCleanupQueue.count({
         where: { id: { in: entries.map(({ id }) => id) }, doneAt: null },

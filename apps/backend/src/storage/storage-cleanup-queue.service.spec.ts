@@ -34,7 +34,6 @@ describe('StorageCleanupQueueService', () => {
     await expect(module.get(StorageCleanupQueueService).drain()).resolves.toEqual({
       done: 0,
       failed: 0,
-      skipped: 0,
     });
     expect(prisma.storageCleanupQueue.updateMany).toHaveBeenCalledOnce();
     await module.close();

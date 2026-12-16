@@ -21,7 +21,8 @@ The purge runs with its own 10-minute statement timeout (not the 15 s request de
 the load balancer's idle timeout can show a gateway error in the browser and still commit. Check that the school is gone
 before you retry. A retry after a committed purge returns 404.
 
-Confirm S3 cleanup has drained by checking pending queue rows:
+Confirm S3 cleanup has drained by checking pending queue rows. Entries become eligible 75 minutes
+after the purge ([Storage](../../storage.md#cleanup-queue)), so check after that:
 
 ```sql
 SELECT *

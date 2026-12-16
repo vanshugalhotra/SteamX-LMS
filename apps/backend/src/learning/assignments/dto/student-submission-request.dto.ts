@@ -17,7 +17,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ASSIGNMENT_LIMITS } from '../../../assignments/blueprint/constants.js';
-import { MAX_SUBMISSION_FILE_BYTES } from '../../../storage/storage.service.js';
+import { MAX_SUBMISSION_FILE_BYTES } from '../../../config/app-constants.js';
 
 export class StudentSubmissionAnswerRequestDto {
   @ApiProperty({ format: 'uuid' })

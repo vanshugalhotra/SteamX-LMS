@@ -7,6 +7,7 @@ import {
   ListObjectsV2Command,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { HttpException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
@@ -178,6 +179,11 @@ describe('S3StorageService presigned URLs', () => {
 
     expect(new URL(upload.url).hostname).toContain(UPLOADS_BUCKET);
     expect(new URL(download.url).hostname).toContain(UPLOADS_BUCKET);
+    // Only pending uploads carry the lifecycle tag; final submission objects must never expire.
+    expect(upload.headers).not.toHaveProperty('x-amz-tagging');
+    expect(new URL(upload.url).searchParams.get('X-Amz-SignedHeaders')).not.toContain(
+      'x-amz-tagging',
+    );
   });
 
   it('tags pending submission PUTs for lifecycle expiration and signs the required header', async () => {
@@ -212,6 +218,26 @@ describe('S3StorageService presigned URLs', () => {
     expect(command.input.CopySource).toContain(encodeURIComponent(sourceKey).replace(/%2F/g, '/'));
   });
 
+  it.each([
+    [
+      'an asset source',
+      `assets/${UUID}/original`,
+      `submissions/${UUID}/${UUID}/${UUID}/${UUID}.pdf`,
+    ],
+    [
+      'a pending destination',
+      `submissions/${UUID}/pending/${UUID}/${UUID}/${UUID}.pdf`,
+      `submissions/${UUID}/pending/${UUID}/${UUID}/other.pdf`,
+    ],
+  ])('refuses to promote %s before contacting S3', async (_case, sourceKey, destinationKey) => {
+    const { service, send } = createService();
+
+    await expect(service.copyObject(sourceKey, destinationKey)).rejects.toThrow(
+      StorageInvalidArgumentError,
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it.each([0, -1, 1.5, 12 * 60 * 60 + 1])('rejects download TTL %s', async (expiresInSeconds) => {
     const { service } = createService();
     await expect(service.createDownloadUrl({ key: KEY, expiresInSeconds })).rejects.toThrow(
@@ -229,6 +255,39 @@ describe('S3StorageService presigned URLs', () => {
   });
 });
 
+describe('S3StorageService provider failures', () => {
+  const PENDING_KEY = `submissions/${UUID}/pending/${UUID}/${UUID}/${UUID}.pdf`;
+  const FINAL_KEY = `submissions/${UUID}/${UUID}/${UUID}/${UUID}.pdf`;
+
+  it.each([
+    ['head', (service: S3StorageService) => service.head(KEY)],
+    ['readFirstBytes', (service: S3StorageService) => service.readFirstBytes(KEY, 4)],
+    ['copyObject', (service: S3StorageService) => service.copyObject(PENDING_KEY, FINAL_KEY)],
+    ['deleteObject', (service: S3StorageService) => service.deleteObject(KEY)],
+    ['deleteByPrefix', (service: S3StorageService) => service.deleteByPrefix(`assets/${UUID}/`)],
+  ])('maps an S3 outage in %s to a typed 503 STORAGE_UNAVAILABLE', async (_name, call) => {
+    const { service, send } = createService();
+    const outage = makeS3Error('SlowDown', 503);
+    send.mockRejectedValueOnce(outage);
+
+    const error = await call(service).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getStatus()).toBe(503);
+    expect((error as HttpException).getResponse()).toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
+    expect((error as HttpException).cause).toBe(outage);
+  });
+
+  it('maps a missing copy source to StorageObjectNotFoundError', async () => {
+    const { service, send } = createService();
+    send.mockRejectedValueOnce(makeS3Error('NoSuchKey', 404));
+
+    await expect(service.copyObject(PENDING_KEY, FINAL_KEY)).rejects.toThrow(
+      StorageObjectNotFoundError,
+    );
+  });
+});
+
 describe('S3StorageService object operations', () => {
   it('deletes exactly one submission object from the uploads bucket', async () => {
     const { service, send } = createService();
@@ -241,14 +300,14 @@ describe('S3StorageService object operations', () => {
     expect(command.input).toMatchObject({ Bucket: UPLOADS_BUCKET, Key: SUBMISSION_KEY });
   });
 
-  it('returns null when HEAD reports a missing object and rethrows other errors', async () => {
+  it('returns null when HEAD reports a missing object and fails other errors as unavailable', async () => {
     const { service, send } = createService();
     send.mockRejectedValueOnce(makeS3Error('NotFound', 404));
     await expect(service.head(KEY)).resolves.toBeNull();
 
     const failure = new Error('S3 unavailable');
     send.mockRejectedValueOnce(failure);
-    await expect(service.head(KEY)).rejects.toBe(failure);
+    await expect(service.head(KEY)).rejects.toMatchObject({ cause: failure });
     const command = send.mock.calls[0]?.[0] as HeadObjectCommand;
     expect(command).toBeInstanceOf(HeadObjectCommand);
     expect(command.input.Bucket).toBe(MEDIA_BUCKET);
@@ -259,7 +318,7 @@ describe('S3StorageService object operations', () => {
     const missingBucket = makeS3Error('NoSuchBucket', 404);
     send.mockRejectedValueOnce(missingBucket);
 
-    await expect(service.head(KEY)).rejects.toBe(missingBucket);
+    await expect(service.head(KEY)).rejects.toMatchObject({ status: 503, cause: missingBucket });
   });
 
   it('does not translate a missing bucket during byte reads to a missing object', async () => {
@@ -267,7 +326,10 @@ describe('S3StorageService object operations', () => {
     const missingBucket = makeS3Error('NoSuchBucket', 404);
     send.mockRejectedValueOnce(missingBucket);
 
-    await expect(service.readFirstBytes(KEY, 1)).rejects.toBe(missingBucket);
+    await expect(service.readFirstBytes(KEY, 1)).rejects.toMatchObject({
+      status: 503,
+      cause: missingBucket,
+    });
   });
 
   it('reads only the requested byte range', async () => {
@@ -384,7 +446,7 @@ describe('S3StorageService object operations', () => {
       .mockResolvedValueOnce({ Contents: [{ Key: `${KEY}/one` }], IsTruncated: false })
       .mockResolvedValueOnce({ Errors: [{ Key: `${KEY}/one`, Code: 'AccessDenied' }] });
     await expect(service.deleteByPrefix(`assets/${UUID}/`)).rejects.toThrow(
-      'S3 reported 1 object deletion error(s)',
+      'S3 reported 1 object deletion error(s); first code: AccessDenied',
     );
   });
 

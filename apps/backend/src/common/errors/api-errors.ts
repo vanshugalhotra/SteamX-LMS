@@ -45,6 +45,7 @@ export const API_ERROR = {
     INTERNAL_ERROR: 'Internal server error',
     DATABASE_UNAVAILABLE: 'Database temporarily unavailable',
     DATABASE_QUERY_TIMEOUT: 'Database query timed out',
+    STORAGE_UNAVAILABLE: 'File storage temporarily unavailable',
     HTTP_ERROR: 'Request failed',
   }),
 
