@@ -7,7 +7,8 @@ import {
 import { AssetFileStatus, AssetType, ContentStatus } from '../../src/generated/prisma/client.js';
 import { AssetProcessorRegistry } from '../../src/assets/processing/asset-processor.registry.js';
 import { MediaConvertStatusService } from '../../src/assets/processing/mediaconvert-status.service.js';
-import { CleanupScheduler } from '../../src/assets/cleanup/cleanup-scheduler.js';
+import { AssetCleanupService } from '../../src/assets/asset-cleanup.service.js';
+import { StorageCleanupQueueService } from '../../src/storage/storage-cleanup-queue.service.js';
 import { getTestStorageService } from '../support/create-test-app.js';
 import {
   assertEveryResponseSafe,
@@ -342,7 +343,8 @@ describe('Asset library invariants', () => {
     const oldEnough = new Date(
       Date.now() - (UPLOAD_URL_TTL_SECONDS + UPLOAD_URL_LATE_PUT_GRACE_SECONDS) * 1_000,
     );
-    const scheduler = api.app.get(CleanupScheduler);
+    const storageQueue = api.app.get(StorageCleanupQueueService);
+    const assetCleanup = api.app.get(AssetCleanupService);
     let completed = false;
     for (let run = 0; run < 5; run += 1) {
       await api.prisma.storageCleanupQueue.updateMany({
@@ -352,8 +354,10 @@ describe('Asset library invariants', () => {
         },
         data: { queuedAt: oldEnough },
       });
-      const result = await scheduler.runOnce();
-      expect(result.queue.failed).toBe(0);
+      // Same order as the two scheduled jobs: drain queued prefixes, then remove stale rows.
+      const queue = await storageQueue.drain();
+      await assetCleanup.run();
+      expect(queue.failed).toBe(0);
       const pendingPrefixes = await api.prisma.storageCleanupQueue.count({
         where: {
           doneAt: null,

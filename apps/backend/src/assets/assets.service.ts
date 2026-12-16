@@ -41,15 +41,16 @@ import {
   toAssetDto,
   toAssetLibraryDetailDto,
   toAssetListItemDto,
+  toAssetSummary,
   toCreateAssetResponse,
 } from './assets.mapper.js';
 import { AssetsRepository } from './assets.repository.js';
-import { AssetUsageRepository } from './library/asset-usage.repository.js';
+import { AssetUsageRepository } from './asset-usage.repository.js';
 import { AssetProcessorRegistry } from './processing/asset-processor.registry.js';
 import type { AssetProcessingResult } from './processing/asset-processor.js';
+import { isTemporaryMediaConvertError } from './processing/mediaconvert-video-processor.js';
 import type { MakeReadyInput } from './assets.types.js';
 import type { AssetSummary } from './assets.types.js';
-import { pickCurrentFile } from './library/asset-library.js';
 
 const UUID_SCHEMA = z.uuid();
 
@@ -87,30 +88,7 @@ export class AssetsService {
     tx?: Prisma.TransactionClient,
   ): Promise<Map<string, AssetSummary>> {
     const records = await this.assets.findSummaries(assetIds, tx);
-    return new Map(
-      records.map((asset) => {
-        // Use the READY file when there is one; otherwise use the latest file attempt.
-        const file = pickCurrentFile(asset.files);
-        return [
-          asset.id,
-          {
-            id: asset.id,
-            type: asset.type,
-            title: asset.title,
-            status: asset.status,
-            file: file
-              ? {
-                  status: file.status,
-                  mimeType: file.mimeType,
-                  sizeBytes: file.sizeBytes === null ? null : Number(file.sizeBytes),
-                  originalFilename: file.originalFilename,
-                  lastError: file.lastError,
-                }
-              : null,
-          },
-        ];
-      }),
-    );
+    return new Map(records.map((asset) => [asset.id, toAssetSummary(asset)]));
   }
 
   // ─────────────────────────────────────────
@@ -416,15 +394,21 @@ export class AssetsService {
       const processor = this.processors.get(processingFile.asset.type);
       result = await processor.process(processingFile);
     } catch (error) {
-      this.logger.error(
-        {
-          err: error,
-          actorId: actor.userId,
-          assetId: normalizedAssetId,
-          fileId: file.id,
-        },
-        'Asset processing failed',
-      );
+      const logContext = {
+        err: error,
+        actorId: actor.userId,
+        assetId: normalizedAssetId,
+        fileId: file.id,
+      };
+      // The job may exist anyway; the poller resubmits with the same token or times the file out.
+      if (isTemporaryMediaConvertError(error)) {
+        this.logger.warn(
+          logContext,
+          'Asset processing submit failed temporarily; poller will retry',
+        );
+        return this.getCurrentFileState(file.id);
+      }
+      this.logger.error(logContext, 'Asset processing failed');
       return this.failUpload(file.id, AssetFileStatus.PROCESSING, 'PROCESSING_FAILED');
     }
 

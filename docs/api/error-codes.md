@@ -150,6 +150,13 @@ Statuses and modules below are derived from backend throw sites and the global f
 `UNSUPPORTED_ATTRIBUTE`, `UNSUPPORTED_NODE`, and `UNSUPPORTED_MARK`) appear inside `details`.
 Unify these during module reviews.
 
+## Asset file `lastError` values
+
+A `FAILED` asset file returns `lastError` in its file state (200, not an error response):
+`SIZE_MISMATCH`, `TYPE_MISMATCH`, `FILE_TOO_LARGE`, `CONTENT_NOT_RECOGNIZED`,
+`ASSET_TYPE_NOT_SUPPORTED`, `PROCESSING_FAILED`, `MEDIACONVERT_JOB_FAILED`, `PROCESSING_TIMED_OUT`.
+See [Assets](../assets.md).
+
 ## Frontend-dependent (do not rename or change status)
 
 `PASSWORD_CHANGE_REQUIRED`, `SCHOOL_REQUIRED`, `SCHOOL_INACTIVE`, `CANNOT_RESET_OWN_PASSWORD`,

@@ -8,6 +8,7 @@ import type { Asset, AssetFile } from '../generated/prisma/client.js';
 import type { SupportedAssetType } from './asset-rules.js';
 import type { AssetListQueryDto } from './dto/asset-list-query.dto.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { isForeignKeyViolation, isPrismaKnownError } from '../common/errors/prisma-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ASSET_ACCESS_SELECT,
@@ -288,6 +289,58 @@ export class AssetsRepository {
       data: { ...data, status: to },
     });
     return result.count === 1;
+  }
+
+  /**
+   * Deletes up to `take` abandoned attempts last touched before `cutoff`. READY files serve content
+   * and PROCESSING videos belong to the poller, so neither is ever removed here.
+   */
+  async deleteStaleFiles(cutoff: Date, take: number): Promise<number> {
+    const staleWhere = {
+      status: { notIn: [AssetFileStatus.READY, AssetFileStatus.PROCESSING] },
+      updatedAt: { lt: cutoff },
+    } satisfies Prisma.AssetFileWhereInput;
+    const candidates = await this.prisma.assetFile.findMany({
+      where: staleWhere,
+      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+      take,
+      select: { id: true },
+    });
+    if (candidates.length === 0) {
+      return 0;
+    }
+    // Re-check the condition so a file that progressed since the read is kept.
+    const deleted = await this.prisma.assetFile.deleteMany({
+      where: { ...staleWhere, id: { in: candidates.map(({ id }) => id) } },
+    });
+    return deleted.count;
+  }
+
+  /** Lists up to `take` assets that have neither files nor lesson references. */
+  async findEmptyAssetIds(take: number): Promise<string[]> {
+    const assets = await this.prisma.asset.findMany({
+      where: { files: { none: {} }, blocks: { none: {} } },
+      orderBy: { id: 'asc' },
+      take,
+      select: { id: true },
+    });
+    return assets.map(({ id }) => id);
+  }
+
+  /**
+   * Deletes an asset found empty by findEmptyAssetIds. Returns false when a concurrent request
+   * referenced it, added a file, or already removed it; the FK and missing-row errors decide that.
+   */
+  async deleteEmptyAsset(id: string): Promise<boolean> {
+    try {
+      await this.prisma.asset.delete({ where: { id } });
+      return true;
+    } catch (error) {
+      if (isForeignKeyViolation(error) || (isPrismaKnownError(error) && error.code === 'P2025')) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   /**

@@ -2,6 +2,19 @@
 import { AssetFileStatus } from '../generated/prisma/client.js';
 import type { Asset, AssetFile, ContentStatus, Prisma } from '../generated/prisma/client.js';
 
+/** File fields shared by the library, detail and lesson-editor views; never storage keys. */
+const ASSET_FILE_SELECT = {
+  id: true,
+  assetId: true,
+  status: true,
+  originalFilename: true,
+  mimeType: true,
+  sizeBytes: true,
+  lastError: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.AssetFileSelect;
+
 export const ASSET_LIBRARY_SELECT = {
   id: true,
   type: true,
@@ -11,17 +24,7 @@ export const ASSET_LIBRARY_SELECT = {
   updatedAt: true,
   files: {
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: {
-      id: true,
-      assetId: true,
-      status: true,
-      lastError: true,
-      mimeType: true,
-      sizeBytes: true,
-      originalFilename: true,
-      createdAt: true,
-      updatedAt: true,
-    },
+    select: ASSET_FILE_SELECT,
   },
 } satisfies Prisma.AssetSelect;
 
@@ -34,17 +37,7 @@ export const ASSET_DETAIL_SELECT = {
   updatedAt: true,
   files: {
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: {
-      id: true,
-      assetId: true,
-      status: true,
-      originalFilename: true,
-      mimeType: true,
-      sizeBytes: true,
-      lastError: true,
-      createdAt: true,
-      updatedAt: true,
-    },
+    select: ASSET_FILE_SELECT,
   },
 } satisfies Prisma.AssetSelect;
 
@@ -84,17 +77,7 @@ export const ASSET_SUMMARY_SELECT = {
   status: true,
   files: {
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: {
-      id: true,
-      assetId: true,
-      status: true,
-      originalFilename: true,
-      mimeType: true,
-      sizeBytes: true,
-      lastError: true,
-      createdAt: true,
-      updatedAt: true,
-    },
+    select: ASSET_FILE_SELECT,
   },
 } satisfies Prisma.AssetSelect;
 
@@ -118,6 +101,8 @@ export type AssetSummary = {
     lastError: string | null;
   } | null;
 };
+
+export type AssetFileSelection = Prisma.AssetFileGetPayload<{ select: typeof ASSET_FILE_SELECT }>;
 
 export type AssetFileForCompletion = Prisma.AssetFileGetPayload<{
   include: { asset: { select: { type: true } } };

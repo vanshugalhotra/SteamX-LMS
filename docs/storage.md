@@ -54,7 +54,8 @@ they stay in the database and only appear in `Content-Disposition`. Responses ne
   key for submission files. School purge queues `submissions/<schoolId>/`. The app queues copied
   objects when a submission write fails.
 - A partial unique index makes queuing idempotent while an entry is pending.
-- The drain runs every 5 minutes, at most 1000 entries per run. An entry is eligible 75 minutes after
+- The drain runs every 5 minutes (`storage-cleanup` job in `StorageCleanupScheduler`, off when
+  `CLEANUP_ENABLED=false`), at most 1000 entries per run. An entry is eligible 75 minutes after
   it was queued (15-minute upload URL + 60-minute grace), because S3 accepts a `PUT` that started
   before its URL expired; this covers a 1 GiB video on a ~2.4 Mbps link.
 - Deletes are idempotent, so concurrent drains are safe. Failures stay pending and are retried every

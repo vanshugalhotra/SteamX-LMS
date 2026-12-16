@@ -5,8 +5,9 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { S3_CLIENT, S3StorageService, createS3Client } from './s3-storage.service.js';
 import { StorageService } from './storage.service.js';
 import { StorageCleanupQueueService } from './storage-cleanup-queue.service.js';
+import { StorageCleanupScheduler } from './storage-cleanup-scheduler.js';
 
-/** Provides the S3-backed StorageService and the database-backed cleanup queue. */
+/** Provides the S3-backed StorageService, the database-backed cleanup queue and its drain timer. */
 @Module({
   imports: [PrismaModule],
   providers: [
@@ -25,6 +26,7 @@ import { StorageCleanupQueueService } from './storage-cleanup-queue.service.js';
     S3StorageService,
     { provide: StorageService, useExisting: S3StorageService },
     StorageCleanupQueueService,
+    StorageCleanupScheduler,
   ],
   exports: [StorageService, StorageCleanupQueueService],
 })

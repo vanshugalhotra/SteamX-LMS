@@ -1,15 +1,21 @@
-import { GetJobCommand, JobStatus, MediaConvertClient } from '@aws-sdk/client-mediaconvert';
+import {
+  CancelJobCommand,
+  GetJobCommand,
+  JobStatus,
+  MediaConvertClient,
+} from '@aws-sdk/client-mediaconvert';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { VIDEO_PROCESSING_TIMEOUT_MINUTES } from '../../config/app-constants.js';
-import { AssetFileStatus } from '../../generated/prisma/client.js';
+import { AssetFileStatus, AssetType } from '../../generated/prisma/client.js';
 import { AssetsRepository } from '../assets.repository.js';
 import type { ProcessingVideoFile } from '../assets.types.js';
 import { AssetsService } from '../assets.service.js';
+import { AssetProcessorRegistry } from './asset-processor.registry.js';
 
 const PROCESSING_VIDEO_BATCH_SIZE = 20;
 const MEDIACONVERT_JOB_FAILED = 'MEDIACONVERT_JOB_FAILED';
-const PROCESSING_TIMED_OUT = 'processing timed out';
+const PROCESSING_TIMED_OUT = 'PROCESSING_TIMED_OUT';
 
 export interface MediaConvertPollResult {
   checked: number;
@@ -28,6 +34,7 @@ export class MediaConvertStatusService {
     private readonly client: MediaConvertClient,
     private readonly assets: AssetsRepository,
     private readonly assetService: AssetsService,
+    private readonly processors: AssetProcessorRegistry,
     private readonly logger: PinoLogger,
   ) {
     this.timeoutMs = VIDEO_PROCESSING_TIMEOUT_MINUTES * 60 * 1_000;
@@ -47,6 +54,13 @@ export class MediaConvertStatusService {
 
     for (const file of files) {
       try {
+        if (!file.processingJobId && !this.isTimedOut(file)) {
+          // complete could not confirm the job; the same token returns it if it was created.
+          await this.resubmit(file);
+          result.unchanged += 1;
+          continue;
+        }
+
         const status = file.processingJobId
           ? (await this.client.send(new GetJobCommand({ Id: file.processingJobId }))).Job?.Status
           : undefined;
@@ -68,7 +82,7 @@ export class MediaConvertStatusService {
         }
 
         if (this.isTimedOut(file)) {
-          if (await this.assetService.failProcessing(file.id, PROCESSING_TIMED_OUT)) {
+          if (await this.failTimedOut(file)) {
             result.failed += 1;
           } else {
             result.unchanged += 1;
@@ -87,7 +101,7 @@ export class MediaConvertStatusService {
         };
         if (this.isTimedOut(file)) {
           try {
-            if (await this.assetService.failProcessing(file.id, PROCESSING_TIMED_OUT)) {
+            if (await this.failTimedOut(file)) {
               result.failed += 1;
             } else {
               result.unchanged += 1;
@@ -105,6 +119,37 @@ export class MediaConvertStatusService {
     }
 
     return result;
+  }
+
+  private async resubmit(file: ProcessingVideoFile): Promise<void> {
+    const submitted = await this.processors.get(AssetType.VIDEO).process(file);
+    if (!('jobId' in submitted)) {
+      throw new Error('Video processor did not return a MediaConvert job ID.');
+    }
+    if (await this.assets.setProcessingJobId(file.id, submitted.jobId)) {
+      this.logger.info(
+        { assetId: file.assetId, fileId: file.id, jobId: submitted.jobId },
+        'Asset processing job resubmitted',
+      );
+    }
+  }
+
+  /**
+   * Cancels the job first so its output cannot land after the file's prefix is cleaned up.
+   * Cancel is best effort: a finished or unknown job must not keep the file PROCESSING.
+   */
+  private async failTimedOut(file: ProcessingVideoFile): Promise<boolean> {
+    if (file.processingJobId) {
+      try {
+        await this.client.send(new CancelJobCommand({ Id: file.processingJobId }));
+      } catch (error) {
+        this.logger.warn(
+          { err: error, assetId: file.assetId, fileId: file.id, jobId: file.processingJobId },
+          'MediaConvert job cancel failed for timed-out asset file',
+        );
+      }
+    }
+    return this.assetService.failProcessing(file.id, PROCESSING_TIMED_OUT);
   }
 
   private async makeReady(file: ProcessingVideoFile): Promise<boolean> {

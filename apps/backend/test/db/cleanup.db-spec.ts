@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AppModule } from '../../src/app.module.js';
-import { AssetCleanupService } from '../../src/assets/cleanup/asset-cleanup.service.js';
+import { AssetCleanupService } from '../../src/assets/asset-cleanup.service.js';
 import { buildOriginalKey } from '../../src/assets/asset-rules.js';
 import { AssetFileStatus, AssetType, BlockType } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
