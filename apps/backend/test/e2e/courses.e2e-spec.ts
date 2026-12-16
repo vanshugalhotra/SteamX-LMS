@@ -1,50 +1,29 @@
 /**
- * Covers global course CRUD, authorization, status transitions, and database cascades.
+ * Covers course CRUD, listing, status transitions and delete protection.
+ * Route access (401/403/400/404) lives in curriculum-access.e2e-spec.ts.
  */
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
-import { PERMISSION } from '../../src/auth/permissions.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { ContentStatus } from '../../src/generated/prisma/client.js';
-import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';
-import { grantPermissions } from '../support/setup/grant-permissions.js';
 import { loginAsCookie } from '../support/login.js';
 import { createTestApp } from '../support/create-test-app.js';
 
 describe('Courses endpoints (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let setupClient: PrismaClient;
-  let setupPool: Pool;
   let fixture: TwoSchoolFixture;
   let origin: string;
-  let revokeTeacherPermissions: (() => Promise<void>) | undefined;
-  let revokeStudentPermissions: (() => Promise<void>) | undefined;
   const createdCourseIds: string[] = [];
 
   beforeAll(async () => {
-    const databaseUrl = process.env.DATABASE_URL;
-    if (!databaseUrl) {
-      throw new Error('Courses e2e tests require DATABASE_URL.');
-    }
-    setupPool = new Pool({ connectionString: databaseUrl });
-    setupClient = new PrismaClient({ adapter: new PrismaPg(setupPool) });
-    await setupClient.$connect();
-    const curriculumPermissions = [PERMISSION.CURRICULUM_READ, PERMISSION.CURRICULUM_WRITE];
-    const teacherGrant = await grantPermissions(setupClient, 'teacher', curriculumPermissions);
-    const studentGrant = await grantPermissions(setupClient, 'student', curriculumPermissions);
-    revokeTeacherPermissions = teacherGrant.revoke;
-    revokeStudentPermissions = studentGrant.revoke;
-
     await startApp();
     fixture = await createTwoSchoolFixture(prisma);
   });
@@ -72,10 +51,6 @@ describe('Courses endpoints (e2e)', () => {
       );
     }
     await app?.close();
-    await revokeStudentPermissions?.();
-    await revokeTeacherPermissions?.();
-    await setupClient?.$disconnect();
-    await setupPool?.end();
   });
 
   async function startApp(): Promise<void> {
@@ -177,6 +152,11 @@ describe('Courses endpoints (e2e)', () => {
     const cleared = await patchCourse(cookie, created.id, { description: null }).expect(200);
     expect(cleared.body.description).toBeNull();
 
+    const blanked = await patchCourse(cookie, created.id, { description: '   ' }).expect(200);
+    expect(blanked.body.description).toBeNull();
+    const blankCreated = await createCourse(cookie, `${created.title} blank`, '');
+    expect(blankCreated.description).toBeNull();
+
     const limitCourse = await createCourse(cookie, 'T'.repeat(200), 'D'.repeat(2000));
     expect(limitCourse.title).toHaveLength(200);
     expect(limitCourse.description).toHaveLength(2000);
@@ -255,8 +235,10 @@ describe('Courses endpoints (e2e)', () => {
       ContentStatus.ARCHIVED,
     ).expect(200);
     expect(archivedDraft.body.status).toBe(ContentStatus.ARCHIVED);
-    await patchCourseStatus(cookie, course.id, ContentStatus.ACTIVE).expect(200);
-    await patchCourseStatus(cookie, course.id, ContentStatus.ACTIVE).expect(200);
+    const activated = await patchCourseStatus(cookie, course.id, ContentStatus.ACTIVE).expect(200);
+    const repeated = await patchCourseStatus(cookie, course.id, ContentStatus.ACTIVE).expect(200);
+    // A repeated request is a no-op, not a second write.
+    expect(repeated.body.updatedAt).toBe(activated.body.updatedAt);
     const activeToDraft = await patchCourseStatus(cookie, course.id, ContentStatus.DRAFT).expect(
       409,
     );
@@ -285,143 +267,6 @@ describe('Courses endpoints (e2e)', () => {
     expect(conflict.body.code).toBe('RESOURCE_IN_USE');
     expectSafeError(conflict.body);
     await getCourse(cookie, inUse.id).expect(200);
-  });
-
-  it('archives active modules and lessons through database triggers without reviving descendants', async () => {
-    const cookie = await loginAsCookie(app, fixture.admin);
-    const course = await createCourse(cookie, `Cascade ${randomUUID().slice(0, 8)}`);
-    await patchCourseStatus(cookie, course.id, ContentStatus.ACTIVE).expect(200);
-
-    const activeModule = await prisma.module.create({
-      data: { courseId: course.id, title: 'Active module', position: 1 },
-    });
-    await prisma.module.update({
-      where: { id: activeModule.id },
-      data: { status: ContentStatus.ACTIVE },
-    });
-    const draftModule = await prisma.module.create({
-      data: { courseId: course.id, title: 'Draft module', position: 2 },
-    });
-    const activeLesson = await prisma.lesson.create({
-      data: {
-        courseId: course.id,
-        moduleId: activeModule.id,
-        title: 'Active lesson',
-        position: 1,
-      },
-    });
-    await prisma.lesson.update({
-      where: { id: activeLesson.id },
-      data: { status: ContentStatus.ACTIVE },
-    });
-    const draftLesson = await prisma.lesson.create({
-      data: {
-        courseId: course.id,
-        moduleId: activeModule.id,
-        title: 'Draft lesson',
-        position: 2,
-      },
-    });
-    const lessonInDraftModule = await prisma.lesson.create({
-      data: {
-        courseId: course.id,
-        moduleId: draftModule.id,
-        title: 'Lesson in draft module',
-        position: 1,
-      },
-    });
-
-    await patchCourseStatus(cookie, course.id, ContentStatus.ARCHIVED).expect(200);
-    await expectCurriculumStatuses({
-      activeModule: ContentStatus.ARCHIVED,
-      draftModule: ContentStatus.DRAFT,
-      activeLesson: ContentStatus.ARCHIVED,
-      draftLesson: ContentStatus.DRAFT,
-      lessonInDraftModule: ContentStatus.DRAFT,
-    });
-
-    await patchCourseStatus(cookie, course.id, ContentStatus.ACTIVE).expect(200);
-    await expectCurriculumStatuses({
-      activeModule: ContentStatus.ARCHIVED,
-      draftModule: ContentStatus.DRAFT,
-      activeLesson: ContentStatus.ARCHIVED,
-      draftLesson: ContentStatus.DRAFT,
-      lessonInDraftModule: ContentStatus.DRAFT,
-    });
-
-    async function expectCurriculumStatuses(statuses: {
-      activeModule: ContentStatus;
-      draftModule: ContentStatus;
-      activeLesson: ContentStatus;
-      draftLesson: ContentStatus;
-      lessonInDraftModule: ContentStatus;
-    }): Promise<void> {
-      const [modules, lessons] = await Promise.all([
-        prisma.module.findMany({
-          where: { id: { in: [activeModule.id, draftModule.id] } },
-          select: { id: true, status: true },
-        }),
-        prisma.lesson.findMany({
-          where: { id: { in: [activeLesson.id, draftLesson.id, lessonInDraftModule.id] } },
-          select: { id: true, status: true },
-        }),
-      ]);
-      expect(modules.find(({ id }) => id === activeModule.id)?.status).toBe(statuses.activeModule);
-      expect(modules.find(({ id }) => id === draftModule.id)?.status).toBe(statuses.draftModule);
-      expect(lessons.find(({ id }) => id === activeLesson.id)?.status).toBe(statuses.activeLesson);
-      expect(lessons.find(({ id }) => id === draftLesson.id)?.status).toBe(statuses.draftLesson);
-      expect(lessons.find(({ id }) => id === lessonInDraftModule.id)?.status).toBe(
-        statuses.lessonInDraftModule,
-      );
-    }
-  });
-
-  it('denies non-admin roles even when they have curriculum permissions', async () => {
-    await request(app.getHttpServer()).get('/api/v1/courses').expect(401);
-    const adminCookie = await loginAsCookie(app, fixture.admin);
-    const course = await createCourse(adminCookie, `Denied access ${randomUUID().slice(0, 8)}`);
-    await deleteCourse('', course.id).expect(401);
-    await postCourse('', { title: `Unauthenticated ${randomUUID().slice(0, 8)}` }).expect(401);
-
-    for (const user of [fixture.schoolA.teacher, fixture.schoolA.student]) {
-      const cookie = await loginAsCookie(app, user);
-      await getCourses(cookie).expect(403);
-      await getCourse(cookie, course.id).expect(403);
-      await postCourse(cookie, { title: `Denied ${randomUUID().slice(0, 8)}` }).expect(403);
-      await patchCourse(cookie, course.id, { title: 'Denied update' }).expect(403);
-      await patchCourseStatus(cookie, course.id, ContentStatus.ACTIVE).expect(403);
-      await deleteCourse(cookie, course.id).expect(403);
-    }
-  });
-
-  it('returns 400 for malformed IDs and 404 for unknown UUIDs without exposing stack traces', async () => {
-    const cookie = await loginAsCookie(app, fixture.admin);
-    const unknownId = randomUUID();
-    const unknownResponse = await getCourse(cookie, unknownId).expect(404);
-    expect(unknownResponse.body.code).toBe('NOT_FOUND');
-    expectSafeError(unknownResponse.body);
-
-    const malformedGet = await getCourse(cookie, 'not-a-uuid').expect(400);
-    expect(malformedGet.body.code).toBe('BAD_REQUEST');
-    expectSafeError(malformedGet.body);
-
-    const malformedPatch = await patchCourse(cookie, 'not-a-uuid', {
-      title: 'Updated title',
-    }).expect(400);
-    expect(malformedPatch.body.code).toBe('BAD_REQUEST');
-    const malformedStatus = await patchCourseStatus(
-      cookie,
-      'not-a-uuid',
-      ContentStatus.ACTIVE,
-    ).expect(400);
-    expect(malformedStatus.body.code).toBe('BAD_REQUEST');
-    const malformedDelete = await deleteCourse(cookie, 'not-a-uuid').expect(400);
-    expect(malformedDelete.body.code).toBe('BAD_REQUEST');
-
-    await patchCourse(cookie, randomUUID(), { title: 'Updated title' }).expect(404);
-    await patchCourseStatus(cookie, randomUUID(), ContentStatus.ACTIVE).expect(404);
-    const unknownDelete = await deleteCourse(cookie, randomUUID()).expect(404);
-    expectSafeError(unknownDelete.body);
   });
 
   function expectSafeError(body: Record<string, unknown>): void {

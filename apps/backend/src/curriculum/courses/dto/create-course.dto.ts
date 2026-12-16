@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Trim } from '../../../common/decorators/trim.decorator.js';
 
@@ -10,8 +11,16 @@ export class CreateCourseDto {
   @MaxLength(200)
   title!: string;
 
-  @ApiPropertyOptional({ maxLength: 2000, nullable: true })
-  @Trim()
+  // A blank description means "no description", so store null rather than an empty string.
+  @ApiPropertyOptional({
+    type: String,
+    maxLength: 2000,
+    nullable: true,
+    description: 'Trimmed; blank becomes null.',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
   @IsOptional()
   @IsString()
   @MaxLength(2000)
