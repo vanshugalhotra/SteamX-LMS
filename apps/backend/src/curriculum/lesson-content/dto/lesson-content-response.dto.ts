@@ -20,7 +20,7 @@ export class BlockDto {
     type: 'object',
     additionalProperties: true,
     description:
-      'Free-form content object; supported shapes are described in docs/lesson-content.md.',
+      'Free-form content object; supported shapes are described in docs/architecture/lesson-content.md.',
   })
   content!: Record<string, unknown>;
 

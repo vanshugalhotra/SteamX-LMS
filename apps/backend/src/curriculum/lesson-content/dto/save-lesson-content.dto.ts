@@ -15,7 +15,7 @@ export class SaveLessonContentDto {
     type: 'array',
     items: { type: 'object', additionalProperties: true },
     description:
-      'Free-form block array. Block content is validated by the lesson-content rules in docs/lesson-content.md.',
+      'Free-form block array. Block content is validated by the lesson-content rules in docs/architecture/lesson-content.md.',
   })
   // Block details are checked by validateLessonContent, not class-validator.
   @IsArray()
