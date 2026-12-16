@@ -1,10 +1,11 @@
 import {
-  MAX_LINK_LENGTH,
   MAX_ISSUES,
+  MAX_LINK_LENGTH,
   MAX_RICH_TEXT_CHARS,
   MAX_RICH_TEXT_DEPTH,
   MAX_RICH_TEXT_NODES,
 } from '../validation/limits.js';
+import { addIssue, checkNoNulCharacter, isObject } from '../validation/helpers.js';
 import type { Issue } from '../validation/types.js';
 import {
   ALLOWED_MARKS,
@@ -26,16 +27,8 @@ type NodeTask = {
   textOnly: boolean;
 };
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function issue(issues: Issue[], path: string, code: string, message: string): void {
-  if (issues.length < MAX_ISSUES) issues.push({ path, code, message });
-}
-
 function addInvalid(issues: Issue[], path: string): void {
-  issue(issues, path, 'INVALID_CONTENT', 'Rich-text content is invalid.');
+  addIssue(issues, path, 'INVALID_CONTENT', 'Rich-text content is invalid.');
 }
 
 function allowsChild(parent: string, child: string): boolean {
@@ -71,17 +64,22 @@ function normalizeLink(href: unknown, path: string, issues: Issue[]): string | u
     href.length > MAX_LINK_LENGTH ||
     containsWhitespaceOrControl(href)
   ) {
-    issue(issues, path, 'INVALID_LINK', 'Link must be an absolute http, https, or mailto URL.');
+    addIssue(issues, path, 'INVALID_LINK', 'Link must be an absolute http, https, or mailto URL.');
     return undefined;
   }
   try {
     const url = new URL(href);
     if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) {
-      issue(issues, path, 'INVALID_LINK', 'Link must be an absolute http, https, or mailto URL.');
+      addIssue(
+        issues,
+        path,
+        'INVALID_LINK',
+        'Link must be an absolute http, https, or mailto URL.',
+      );
       return undefined;
     }
   } catch {
-    issue(issues, path, 'INVALID_LINK', 'Link must be an absolute http, https, or mailto URL.');
+    addIssue(issues, path, 'INVALID_LINK', 'Link must be an absolute http, https, or mailto URL.');
     return undefined;
   }
   return href;
@@ -105,7 +103,7 @@ function normalizeMarks(
       return;
     }
     if (!ALLOWED_MARKS.has(mark.type)) {
-      issue(
+      addIssue(
         issues,
         `${markPath}.type`,
         'UNSUPPORTED_MARK',
@@ -121,12 +119,12 @@ function normalizeMarks(
     const allowedKeys = new Set(['type', ...(mark.attrs !== undefined ? ['attrs'] : [])]);
     Object.keys(mark).forEach((key) => {
       if (!allowedKeys.has(key))
-        issue(issues, `${markPath}.${key}`, 'INVALID_CONTENT', 'Unexpected mark field.');
+        addIssue(issues, `${markPath}.${key}`, 'INVALID_CONTENT', 'Unexpected mark field.');
     });
     const normalized: Record<string, unknown> = { type: mark.type };
     if (mark.type === 'link') {
       if (!attrs || !Object.hasOwn(attrs, 'href')) {
-        issue(issues, `${markPath}.attrs.href`, 'INVALID_LINK', 'Link href is required.');
+        addIssue(issues, `${markPath}.attrs.href`, 'INVALID_LINK', 'Link href is required.');
       } else {
         const href = normalizeLink(attrs.href, `${markPath}.attrs.href`, issues);
         if (href !== undefined) normalized.attrs = { href };
@@ -134,7 +132,7 @@ function normalizeMarks(
       if (attrs) {
         Object.keys(attrs).forEach((key) => {
           if (key === 'href' || DROPPED_LINK_ATTRIBUTES.has(key) || attrs[key] === null) return;
-          issue(
+          addIssue(
             issues,
             `${markPath}.attrs.${key}`,
             'UNSUPPORTED_ATTRIBUTE',
@@ -145,7 +143,7 @@ function normalizeMarks(
     } else if (attrs) {
       Object.keys(attrs).forEach((key) => {
         if (attrs[key] !== null) {
-          issue(
+          addIssue(
             issues,
             `${markPath}.attrs.${key}`,
             'UNSUPPORTED_ATTRIBUTE',
@@ -182,7 +180,7 @@ function normalizeAttributes(
   Object.entries(node.attrs).forEach(([key, value]) => {
     if (value === null) return;
     if (!allowed.has(key)) {
-      issue(
+      addIssue(
         issues,
         `${path}.attrs.${key}`,
         'UNSUPPORTED_ATTRIBUTE',
@@ -228,7 +226,7 @@ export function normalizeRichText(
   }
   Object.keys(input).forEach((key) => {
     if (!['format', 'doc'].includes(key))
-      issue(issues, `${path}.${key}`, 'UNKNOWN_FIELD', 'Unknown rich-text field.');
+      addIssue(issues, `${path}.${key}`, 'UNKNOWN_FIELD', 'Unknown rich-text field.');
   });
 
   const doc = input.doc;
@@ -242,7 +240,7 @@ export function normalizeRichText(
       root.content = [];
       const maxChildren = MAX_RICH_TEXT_NODES - nodeCount;
       if (doc.content.length > maxChildren) {
-        issue(
+        addIssue(
           issues,
           `${path}.doc.content[${maxChildren}]`,
           'TOO_MANY_NODES',
@@ -265,7 +263,7 @@ export function normalizeRichText(
   }
   Object.keys(doc).forEach((key) => {
     if (!['type', 'content'].includes(key))
-      issue(issues, `${path}.doc.${key}`, 'INVALID_CONTENT', 'Unexpected document field.');
+      addIssue(issues, `${path}.doc.${key}`, 'INVALID_CONTENT', 'Unexpected document field.');
   });
   if (doc.type !== 'doc') addInvalid(issues, `${path}.doc.type`);
 
@@ -275,12 +273,12 @@ export function normalizeRichText(
     const nodePath = `${path}.doc.content${task.indexPath}`;
     // Depth is checked before any child is scheduled, keeping traversal stack-safe.
     if (task.depth > MAX_RICH_TEXT_DEPTH) {
-      issue(issues, nodePath, 'DEPTH_EXCEEDED', 'Rich-text nesting is too deep.');
+      addIssue(issues, nodePath, 'DEPTH_EXCEEDED', 'Rich-text nesting is too deep.');
       continue;
     }
     nodeCount++;
     if (nodeCount > MAX_RICH_TEXT_NODES) {
-      issue(issues, nodePath, 'TOO_MANY_NODES', 'Rich text contains too many nodes.');
+      addIssue(issues, nodePath, 'TOO_MANY_NODES', 'Rich text contains too many nodes.');
       break;
     }
     if (!isObject(task.source) || typeof task.source.type !== 'string') {
@@ -289,7 +287,7 @@ export function normalizeRichText(
     }
     const type = task.source.type;
     if (!BLOCK_NODES.has(type) && !INLINE_NODES.has(type)) {
-      issue(
+      addIssue(
         issues,
         `${nodePath}.type`,
         'UNSUPPORTED_NODE',
@@ -315,9 +313,10 @@ export function normalizeRichText(
         addInvalid(issues, `${nodePath}.text`);
         continue;
       }
+      if (!checkNoNulCharacter(task.source.text, `${nodePath}.text`, issues)) continue;
       textCharacters += task.source.text.length;
       if (textCharacters > MAX_RICH_TEXT_CHARS) {
-        issue(issues, `${nodePath}.text`, 'TOO_LONG', 'Rich text contains too many characters.');
+        addIssue(issues, `${nodePath}.text`, 'TOO_LONG', 'Rich text contains too many characters.');
         break;
       }
       output.text = task.source.text;
@@ -349,7 +348,7 @@ export function normalizeRichText(
           output.content = [];
           const maxChildren = MAX_RICH_TEXT_NODES - nodeCount - queue.length;
           if (task.source.content.length > maxChildren) {
-            issue(
+            addIssue(
               issues,
               `${nodePath}.content[${maxChildren}]`,
               'TOO_MANY_NODES',
@@ -376,7 +375,12 @@ export function normalizeRichText(
     }
     Object.keys(task.source).forEach((key) => {
       if (!allowedFields.has(key))
-        issue(issues, `${nodePath}.${key}`, 'INVALID_CONTENT', 'Unexpected rich-text node field.');
+        addIssue(
+          issues,
+          `${nodePath}.${key}`,
+          'INVALID_CONTENT',
+          'Unexpected rich-text node field.',
+        );
     });
     (task.parent[task.key] as RichNode[])[task.index] = output;
   }

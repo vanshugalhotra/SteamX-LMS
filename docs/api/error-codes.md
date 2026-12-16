@@ -36,7 +36,7 @@ may use `{ blockers }`; `STUDENT_NOT_FOUND` and `STUDENT_NOT_ACTIVE` use `{ stud
 - 409: state conflicts.
 - 422: only where already used.
 - 429: throttled requests.
-- 503: database dependency unavailable or timed out.
+- 503: database or file-storage dependency unavailable or timed out; safe to retry.
 - 500: generic unexpected failures.
 
 ## Catalogue
@@ -85,14 +85,16 @@ Statuses and modules below are derived from backend throw sites and the global f
 | `INVALID_ORDER`                                 |            400 | The supplied order does not include each parent item once.               | curriculum                                                                                                             |
 | `INVALID_STATUS_TRANSITION`                     |            409 | The requested content status transition is not allowed.                  | curriculum                                                                                                             |
 | `INVALID_STEAMX_ID`                             |            400 | SteamX ID does not match the school format.                              | users                                                                                                                  |
+| `LAST_ADMIN_CANNOT_BE_DEACTIVATED`              |            409 | The last active admin cannot be deactivated.                             | users                                                                                                                  |
 | `LAST_ADMIN_CANNOT_BE_DELETED`                  |            409 | The last active admin cannot be deleted.                                 | users                                                                                                                  |
+| `LESSON_ANCHORS_PUBLISHED_ASSIGNMENT`           |            409 | A lesson anchoring a published assignment cannot become teacher-only.    | curriculum                                                                                                             |
 | `LESSON_NOT_FOUND`                              |            404 | The lesson is missing from the delivery course.                          | deliveries                                                                                                             |
 | `LESSON_NOT_RELEASABLE`                         |            409 | The lesson is not eligible for release.                                  | deliveries                                                                                                             |
 | `MODULE_NOT_ACTIVE`                             |            409 | The module must be active for this operation.                            | deliveries                                                                                                             |
 | `MODULE_NOT_FOUND`                              |            404 | The module is missing from the delivery course.                          | deliveries                                                                                                             |
 | `NOT_FOUND`                                     |            404 | A resource is missing or outside the caller's scope.                     | assets, assignments, class-sections, common, curriculum, deliveries, learning, progress, schools, subscriptions, users |
 | `ORIGIN_NOT_ALLOWED`                            |            403 | The request origin is not allowed.                                       | auth                                                                                                                   |
-| `PARENT_NOT_ACTIVE`                             |            409 | The parent course must be active.                                        | curriculum                                                                                                             |
+| `PARENT_NOT_ACTIVE`                             |            409 | The parent (course for a module, module for a lesson) must be active.    | curriculum                                                                                                             |
 | `PASSWORD_CHANGE_REQUIRED`                      |            403 | The account must change its password before continuing.                  | auth                                                                                                                   |
 | `PASSWORD_POLICY`                               |            400 | The password does not meet the password policy.                          | auth, users                                                                                                            |
 | `PASSWORD_REUSED`                               |            400 | The new password must differ from the current password.                  | auth                                                                                                                   |
@@ -113,6 +115,7 @@ Statuses and modules below are derived from backend throw sites and the global f
 | `STEAMX_ID_NOT_RENAMABLE`                       |  No throw site | Kept for frontend compatibility.                                         | users (compatibility only)                                                                                             |
 | `STEAMX_ID_TAKEN`                               |            409 | The SteamX ID is already in use.                                         | users                                                                                                                  |
 | `STEAMX_ID_UNAVAILABLE`                         |            409 | A SteamX ID could not be allocated after retries.                        | users                                                                                                                  |
+| `STORAGE_UNAVAILABLE`                           |            503 | S3 was throttled, timed out or failed on its side; retry later.          | storage (assets, submissions)                                                                                          |
 | `STUDENT_NOT_ACTIVE`                            |            409 | The student must be active for enrollment.                               | deliveries                                                                                                             |
 | `STUDENT_NOT_FOUND`                             |            404 | A student is missing from the delivery school.                           | deliveries                                                                                                             |
 | `SUBMISSION_ALREADY_EXISTS`                     |            409 | A submission exists and resubmission is disabled.                        | learning                                                                                                               |
@@ -144,9 +147,16 @@ Statuses and modules below are derived from backend throw sites and the global f
 `FILE_TOO_LARGE` are module codes. Lesson-content issue codes (`INVALID_CONTENT`, `INVALID_ID`,
 `DUPLICATE_ID`, `BLOCK_ID_IN_USE`, `BLOCK_TYPE_NOT_SUPPORTED`, `UNKNOWN_FIELD`, `ASSET_REQUIRED`,
 `ASSET_NOT_ALLOWED`, `ASSET_NOT_FOUND`, `ASSET_TYPE_MISMATCH`, `ASSET_ARCHIVED`, `ASSET_NOT_READY`,
-`TOO_MANY_BLOCKS`, `TOO_LONG`, `TOO_MANY_NODES`, `DEPTH_EXCEEDED`, `INVALID_LINK`,
+`TOO_MANY_BLOCKS`, `TOO_LONG`, `INVALID_CHARACTER`, `TOO_MANY_NODES`, `DEPTH_EXCEEDED`, `INVALID_LINK`,
 `UNSUPPORTED_ATTRIBUTE`, `UNSUPPORTED_NODE`, and `UNSUPPORTED_MARK`) appear inside `details`.
 Unify these during module reviews.
+
+## Asset file `lastError` values
+
+A `FAILED` asset file returns `lastError` in its file state (200, not an error response):
+`SIZE_MISMATCH`, `TYPE_MISMATCH`, `FILE_TOO_LARGE`, `CONTENT_NOT_RECOGNIZED`,
+`ASSET_TYPE_NOT_SUPPORTED`, `PROCESSING_FAILED`, `MEDIACONVERT_JOB_FAILED`, `PROCESSING_TIMED_OUT`.
+See [Assets](../assets.md).
 
 ## Frontend-dependent (do not rename or change status)
 

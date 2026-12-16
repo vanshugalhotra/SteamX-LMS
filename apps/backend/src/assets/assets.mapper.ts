@@ -1,3 +1,4 @@
+import { AssetFileStatus } from '../generated/prisma/client.js';
 import type { Asset, AssetFile } from '../generated/prisma/client.js';
 import type { CreateUploadUrlResult } from '../storage/storage.types.js';
 import {
@@ -6,10 +7,29 @@ import {
   CreateAssetResponseDto,
   UploadInstructionsDto,
 } from './dto/asset-response.dto.js';
-import type { AssetFileSelection } from './library/asset-file-selection.js';
 import type { AssetLibraryDetailDto, AssetListItemDto } from './dto/asset-library-response.dto.js';
-import type { AssetDetailRecord, AssetLibraryRecord } from './assets.types.js';
-import { pickCurrentFile } from './library/asset-library.js';
+import type {
+  AssetDetailRecord,
+  AssetFileSelection,
+  AssetLibraryRecord,
+  AssetSummary,
+  AssetSummaryRecord,
+} from './assets.types.js';
+
+/** READY is the serving file; before one exists, the newest upload attempt is current. */
+export function pickCurrentFile(files: AssetFileSelection[]): AssetFileSelection | null {
+  const readyFile = files.find((file) => file.status === AssetFileStatus.READY);
+  if (readyFile) {
+    return readyFile;
+  }
+
+  return (
+    [...files].sort(
+      (left, right) =>
+        right.createdAt.getTime() - left.createdAt.getTime() || right.id.localeCompare(left.id),
+    )[0] ?? null
+  );
+}
 
 /** Exposes only the asset fields intended for API clients. */
 export function toAssetDto(asset: Asset): AssetDto {
@@ -23,19 +43,38 @@ export function toAssetDto(asset: Asset): AssetDto {
   };
 }
 
-/** Shapes file state for JSON responses without exposing storage internals. */
-export function toAssetFileDto(file: AssetFileSelection): AssetFileDto {
+/** File state common to every asset view; storage keys and job IDs are never included. */
+function toFileSummary(file: AssetFileSelection): NonNullable<AssetSummary['file']> {
   return {
-    id: file.id,
-    assetId: file.assetId,
     status: file.status,
     originalFilename: file.originalFilename,
     mimeType: file.mimeType,
     // Prisma BigInt values are not JSON-serializable, so response DTOs expose numbers.
     sizeBytes: file.sizeBytes === null ? null : Number(file.sizeBytes),
     lastError: file.lastError,
+  };
+}
+
+/** Shapes file state for JSON responses without exposing storage internals. */
+export function toAssetFileDto(file: AssetFileSelection): AssetFileDto {
+  return {
+    id: file.id,
+    assetId: file.assetId,
+    ...toFileSummary(file),
     createdAt: file.createdAt,
     updatedAt: file.updatedAt,
+  };
+}
+
+/** Summary used by lesson content; uses the READY file, else the latest attempt. */
+export function toAssetSummary(asset: AssetSummaryRecord): AssetSummary {
+  const file = pickCurrentFile(asset.files);
+  return {
+    id: asset.id,
+    type: asset.type,
+    title: asset.title,
+    status: asset.status,
+    file: file ? toFileSummary(file) : null,
   };
 }
 
@@ -48,16 +87,7 @@ export function toAssetListItemDto(asset: AssetLibraryRecord): AssetListItemDto 
     status: asset.status,
     createdAt: asset.createdAt,
     updatedAt: asset.updatedAt,
-    file: file
-      ? {
-          id: file.id,
-          status: file.status,
-          lastError: file.lastError,
-          mimeType: file.mimeType,
-          sizeBytes: file.sizeBytes === null ? null : Number(file.sizeBytes),
-          originalFilename: file.originalFilename,
-        }
-      : null,
+    file: file ? { id: file.id, ...toFileSummary(file) } : null,
   };
 }
 

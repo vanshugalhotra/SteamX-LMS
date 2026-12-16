@@ -1,5 +1,6 @@
 // Converts flat database block rows into the nested tree returned by the API.
 import { BlockType } from '../../../generated/prisma/enums.js';
+import { isObject } from '../validation/helpers.js';
 import type { NormalizedBlock } from '../validation/types.js';
 
 export type LessonContentBlockRow = {
@@ -12,14 +13,9 @@ export type LessonContentBlockRow = {
   columnIndex: number | null;
 };
 
-/** Check that stored block content has the object shape expected by the API. */
-function isContentObject(content: unknown): content is Record<string, unknown> {
-  return typeof content === 'object' && content !== null && !Array.isArray(content);
-}
-
 /** Build the API block fields from one database row. */
 function toBlock(row: LessonContentBlockRow): NormalizedBlock {
-  if (!isContentObject(row.content)) {
+  if (!isObject(row.content)) {
     throw new Error(`Lesson block ${row.id} has non-object content.`);
   }
   // Copy only fields allowed in the API response; database ordering and parent fields stay private.

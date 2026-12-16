@@ -25,7 +25,8 @@ create or remove tenants. Teachers and students have no school routes.
   subscription, confirmed by the exact `confirmSchoolCode`. It returns rows deleted per table, keyed by
   table name. Errors: 400 `SCHOOL_CONFIRMATION_MISMATCH`, 404, 409 `SCHOOL_NOT_INACTIVE` /
   `SCHOOL_HAS_ACTIVE_SUBSCRIPTION`, 403 `SCHOOL_PURGE_PERMISSION_REQUIRED` (DB grant missing).
-  It runs with its own 10-minute statement timeout and queues S3 cleanup of `submissions/<schoolId>/`.
+  It runs with its own 10-minute statement timeout and queues S3 cleanup of `submissions/<schoolId>/`
+  ([Storage](./storage.md#cleanup-queue)).
   Operations steps: [School purge runbook](./operations/runbooks/school-purge.md).
 
 ## Used by other modules

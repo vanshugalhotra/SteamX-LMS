@@ -14,6 +14,8 @@ export type AssetLimits = {
   video: number;
 };
 export const MIN_UPLOAD_BYTES = 16;
+/** lastError for a file whose processing never finished (video poller and asset cleanup). */
+export const PROCESSING_TIMED_OUT = 'PROCESSING_TIMED_OUT';
 export type AssetRuleErrorCode =
   | 'ASSET_TYPE_NOT_SUPPORTED'
   | 'MIME_NOT_ALLOWED'

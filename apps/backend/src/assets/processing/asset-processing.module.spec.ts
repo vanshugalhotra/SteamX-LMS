@@ -16,4 +16,19 @@ describe('createMediaConvertClient', () => {
 
     client.destroy();
   });
+
+  // A hung MediaConvert call would block the poller (no overlapping runs) and the complete request.
+  it('sets connection and request timeouts', async () => {
+    const client = createMediaConvertClient({ region: 'ap-south-1' });
+    const handler = client.config.requestHandler as unknown as {
+      configProvider: Promise<{ connectionTimeout?: number; requestTimeout?: number }>;
+    };
+
+    await expect(handler.configProvider).resolves.toMatchObject({
+      connectionTimeout: 5_000,
+      requestTimeout: 15_000,
+    });
+
+    client.destroy();
+  });
 });

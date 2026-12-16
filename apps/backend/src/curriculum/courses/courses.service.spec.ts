@@ -56,6 +56,45 @@ describe('CoursesService', () => {
     ).rejects.toMatchObject({ response: API_ERROR.INVALID_STATUS_TRANSITION });
   });
 
+  it('returns the course without writing when the status is unchanged', async () => {
+    const { service, repository } = createService();
+
+    await expect(
+      service.updateStatus(actor, courseRecord.id, ContentStatus.DRAFT),
+    ).resolves.toMatchObject({ id: courseRecord.id, status: ContentStatus.DRAFT });
+    expect(repository.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it('returns the latest course when a concurrent call already applied the status', async () => {
+    const { service, repository, logger } = createService();
+    repository.findById
+      .mockResolvedValueOnce(courseRecord)
+      .mockResolvedValueOnce({ ...courseRecord, status: ContentStatus.ACTIVE });
+    repository.updateStatus.mockResolvedValue(null);
+
+    await expect(
+      service.updateStatus(actor, courseRecord.id, ContentStatus.ACTIVE),
+    ).resolves.toMatchObject({ status: ContentStatus.ACTIVE });
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the course was deleted', null, API_ERROR.NOT_FOUND],
+    [
+      'the course was archived',
+      { ...courseRecord, status: ContentStatus.ARCHIVED },
+      API_ERROR.INVALID_STATUS_TRANSITION,
+    ],
+  ])('re-reads after a lost compare-and-set when %s', async (_case, latest, expected) => {
+    const { service, repository } = createService();
+    repository.findById.mockResolvedValueOnce(courseRecord).mockResolvedValueOnce(latest);
+    repository.updateStatus.mockResolvedValue(null);
+
+    await expect(
+      service.updateStatus(actor, courseRecord.id, ContentStatus.ACTIVE),
+    ).rejects.toMatchObject({ response: expected });
+  });
+
   it('logs each status change with its actor and old and new values', async () => {
     const activeCourse = { ...courseRecord, status: ContentStatus.ACTIVE };
     const { service, repository, logger } = createService();

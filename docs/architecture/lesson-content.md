@@ -59,7 +59,9 @@ examples below show the block shape; UUIDs are shortened only for readability.
 `columns` is exactly two entries; each is `null` or one non-layout block. Layouts cannot be nested.
 Asset IDs are top-level block fields. Supported blocks are `RICH_TEXT`, `ACCORDION`, `IMAGE`,
 `VIDEO`, `PDF`, and `TWO_COLUMN`; PPTX is not accepted. Titles, alt text, and captions are trimmed;
-empty optional alt text and captions are omitted.
+empty optional alt text and captions are omitted. Text, titles, alt text, and captions must not
+contain a NUL character (`\u0000`), which PostgreSQL `jsonb` cannot store; the save returns
+`INVALID_CHARACTER` with the field path.
 
 ## Reading content
 

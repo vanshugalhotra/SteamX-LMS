@@ -2,8 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { buildContentDisposition } from './content-disposition.js';
 
 describe('buildContentDisposition', () => {
-  it('uses inline when there is no filename', () => {
-    expect(buildContentDisposition()).toBe('inline');
+  it.each([
+    [undefined, 'inline'],
+    ['inline', 'inline'],
+    ['attachment', 'attachment'],
+  ] as const)(
+    'returns the bare %s disposition when there is no filename',
+    (disposition, expected) => {
+      expect(buildContentDisposition(undefined, disposition)).toBe(expected);
+    },
+  );
+
+  it('uses the requested disposition with a sanitized filename', () => {
+    expect(buildContentDisposition('student report.pdf', 'attachment')).toBe(
+      `attachment; filename="student_report.pdf"; filename*=UTF-8''student%20report.pdf`,
+    );
   });
 
   it.each([
@@ -12,7 +25,8 @@ describe('buildContentDisposition', () => {
     ['folder\\file/name.pdf', 'folderfilename.pdf'],
     ['line\r\nbreak.pdf', 'linebreak.pdf'],
     ['nul\u0000byte.pdf', 'nulbyte.pdf'],
-  ])('sanitizes %s', (filename, fallback) => {
+    ['a%41.pdf', 'a_41.pdf'],
+  ])('sanitizes %s in ASCII fallback', (filename, fallback) => {
     const disposition = buildContentDisposition(filename);
     expect(disposition).toContain(`filename="${fallback}"`);
     expect(disposition).not.toMatch(/[\r\n\0]/);
@@ -31,28 +45,26 @@ describe('buildContentDisposition', () => {
     expect(encodedFilename).toBe(encodeURIComponent('😀'.repeat(150)));
   });
 
-  it('uses file for both filename forms when sanitizing removes the whole name', () => {
-    expect(buildContentDisposition('\u0000\u001f\u007f')).toBe(
-      `inline; filename="file"; filename*=UTF-8''file`,
-    );
-  });
-
-  it('replaces percent in the ASCII fallback to prevent browser percent-decoding', () => {
-    expect(buildContentDisposition('a%41.pdf')).toContain('filename="a_41.pdf"');
-  });
+  it.each(['', '\u0000\u001f\u007f'])(
+    'uses file for both filename forms when nothing survives sanitizing (%j)',
+    (filename) => {
+      expect(buildContentDisposition(filename)).toBe(
+        `inline; filename="file"; filename*=UTF-8''file`,
+      );
+    },
+  );
 
   it.each(['नमस्ते.pdf', 'தமிழ்.pdf', '📘😀.pdf'])(
     'preserves Unicode names in filename* (%s)',
     (filename) => {
       const disposition = buildContentDisposition(filename);
-      expect(disposition).toContain("filename*=UTF-8''");
-      expect(disposition).toMatch(/filename\*=\S+/);
+      expect(disposition).toContain(`filename*=UTF-8''${encodeURIComponent(filename)}`);
       expect(disposition).not.toMatch(/[\r\n\0]/);
     },
   );
 
-  it.each(['', '   '])('uses file for an empty fallback from %j', (filename) => {
-    expect(buildContentDisposition(filename)).toContain('filename="file"');
+  it('uses file as the ASCII fallback for a whitespace-only name', () => {
+    expect(buildContentDisposition('   ')).toContain('filename="file"');
   });
 
   it('percent-encodes RFC 5987 special characters', () => {

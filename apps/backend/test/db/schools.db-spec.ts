@@ -1,4 +1,9 @@
+/**
+ * School lifecycle rules enforced in PostgreSQL: purge_school() and the delete FK backstop,
+ * exercised through SchoolsService so the mapped API error is checked against the real database.
+ */
 import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
 import { Prisma } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import {
@@ -10,119 +15,131 @@ import {
   LessonAudience,
   SchoolStatus,
   SubmissionStatus,
-  UserStatus,
   UserType,
 } from '../../src/generated/prisma/client.js';
+import type { AuthContext } from '../../src/auth/types/auth-context.js';
 import { DB_STATEMENT_TIMEOUT_MILLISECONDS } from '../../src/config/app-constants.js';
 import { SchoolsRepository } from '../../src/schools/schools.repository.js';
+import { SchoolsService } from '../../src/schools/schools.service.js';
 import { createTestApp } from '../support/create-test-app.js';
+import { getTestDatabaseUrl } from '../support/setup/setup-env.js';
+
+const PLATFORM_ACTOR: AuthContext = {
+  userId: randomUUID(),
+  steamxId: 'ADMIN001',
+  name: 'Platform Admin',
+  roleKey: 'admin',
+  userType: UserType.PLATFORM_STAFF,
+  schoolId: null,
+  mustChangePassword: false,
+};
+
+let prisma: PrismaService;
+let schools: SchoolsService;
+let app: Awaited<ReturnType<typeof createTestApp>>;
+
+beforeAll(async () => {
+  app = await createTestApp();
+  prisma = app.get(PrismaService);
+  schools = app.get(SchoolsService);
+});
+
+afterAll(async () => {
+  await app?.close();
+});
 
 describe('purge_school (database)', () => {
-  let prisma: PrismaService;
-  let app: Awaited<ReturnType<typeof createTestApp>>;
+  /** Moves the fixture subscription's end date relative to the business day the DB uses. */
+  async function endSubscription(subscriptionId: string, daysFromToday: number): Promise<void> {
+    await prisma.$executeRaw`
+      UPDATE subscriptions
+      SET end_date = business_today() + ${daysFromToday}::int
+      WHERE id = ${subscriptionId}::uuid
+    `;
+  }
 
-  beforeAll(async () => {
-    app = await createTestApp();
-    prisma = app.get(PrismaService);
-  });
-
-  afterAll(async () => {
-    await app?.close();
-  });
-
-  it('purges only the inactive school and enqueues one prefix instead of file keys', async () => {
+  it('deletes all data of the purged school but nothing of other schools or central curriculum', async () => {
     const fixture = await seedPurgeFixture(prisma);
-    await prisma.subscription.update({
-      where: { id: fixture.subscriptionA.id },
-      data: { endDate: new Date('2020-12-31') },
-    });
+    // Ended yesterday: the latest end date that still allows a purge.
+    await endSubscription(fixture.subscriptionA.id, -1);
     const centralBefore = await centralCounts(prisma);
-    const platformBefore = await prisma.user.count({
-      where: { userType: UserType.PLATFORM_STAFF },
+
+    const counts = await schools.purge(PLATFORM_ACTOR, fixture.schoolA.id, fixture.schoolA.code);
+
+    expect(counts).toMatchObject({
+      submission_files: 1,
+      submission_answers: 1,
+      submissions: 1,
+      assignments: 1,
+      users: 2,
+      class_sections: 1,
+      schools: 1,
     });
-
-    const startedAt = Date.now();
-    const rows = await prisma.$queryRaw<Array<{ counts: Record<string, number> }>>(Prisma.sql`
-      SELECT purge_school(${fixture.schoolA.id}::uuid) AS counts
-    `);
-    const durationMs = Date.now() - startedAt;
-    const counts = rows[0]?.counts;
-    expect(counts).toBeDefined();
-    if (!counts) {
-      throw new Error('purge_school returned no counts');
-    }
-
-    expect(counts.submission_files).toBe(1);
-    expect(counts.submission_answers).toBe(1);
-    expect(counts.submissions).toBe(1);
-    expect(counts.assignments).toBe(1);
-    expect(counts.schools).toBe(1);
-    expect(durationMs).toBeGreaterThanOrEqual(0);
-
     await expect(
       prisma.school.findUnique({ where: { id: fixture.schoolA.id } }),
     ).resolves.toBeNull();
-    await expect(prisma.user.count({ where: { schoolId: fixture.schoolA.id } })).resolves.toBe(0);
-    await expect(
+    for (const remaining of [
+      prisma.user.count({ where: { schoolId: fixture.schoolA.id } }),
       prisma.classSection.count({ where: { schoolId: fixture.schoolA.id } }),
-    ).resolves.toBe(0);
-    await expect(prisma.delivery.count({ where: { schoolId: fixture.schoolA.id } })).resolves.toBe(
-      0,
-    );
-    await expect(
+      prisma.delivery.count({ where: { schoolId: fixture.schoolA.id } }),
       prisma.submission.count({ where: { schoolId: fixture.schoolA.id } }),
-    ).resolves.toBe(0);
-
+    ]) {
+      await expect(remaining).resolves.toBe(0);
+    }
     await expect(
       prisma.school.findUnique({ where: { id: fixture.schoolB.id } }),
     ).resolves.not.toBeNull();
-    await expect(prisma.user.count({ where: { userType: UserType.PLATFORM_STAFF } })).resolves.toBe(
-      platformBefore,
-    );
+    await expect(prisma.user.count({ where: { schoolId: fixture.schoolB.id } })).resolves.toBe(1);
     await expect(centralCounts(prisma)).resolves.toEqual(centralBefore);
+  });
+
+  // One prefix entry lets the cleanup worker remove every upload, instead of one row per file.
+  it('queues the school submissions prefix for storage cleanup instead of individual file keys', async () => {
+    const fixture = await seedPurgeFixture(prisma);
+    await endSubscription(fixture.subscriptionA.id, -1);
+
+    await schools.purge(PLATFORM_ACTOR, fixture.schoolA.id, fixture.schoolA.code);
 
     await expect(
       prisma.storageCleanupQueue.findMany({
-        where: { objectKey: `submissions/${fixture.schoolA.id}/` },
+        where: { objectKey: `submissions/${fixture.schoolA.id}/`, isPrefix: true },
       }),
     ).resolves.toHaveLength(1);
     await expect(
-      prisma.storageCleanupQueue.findMany({
-        where: { objectKey: fixture.file.storageKey, isPrefix: false },
-      }),
+      prisma.storageCleanupQueue.findMany({ where: { objectKey: fixture.file.storageKey } }),
     ).resolves.toHaveLength(0);
   });
 
-  it('refuses active and subscription-backed purges and rolls back a forced failure', async () => {
-    const active = await seedPurgeFixture(prisma);
-    await prisma.school.update({
-      where: { id: active.schoolA.id },
-      data: { status: SchoolStatus.ACTIVE },
-    });
+  it.each([
+    ['the school is ACTIVE', 'active', 'SCHOOL_NOT_INACTIVE'],
+    // A subscription ending today is still current, so the school keeps its data.
+    ['a subscription ends today', 'subscriptionEndsToday', 'SCHOOL_HAS_ACTIVE_SUBSCRIPTION'],
+  ] as const)('refuses to purge when %s and deletes nothing', async (_case, state, code) => {
+    const fixture = await seedPurgeFixture(prisma);
+    if (state === 'active') {
+      await prisma.school.update({
+        where: { id: fixture.schoolA.id },
+        data: { status: SchoolStatus.ACTIVE },
+      });
+    } else {
+      await endSubscription(fixture.subscriptionA.id, 0);
+    }
+
     await expect(
-      prisma.$queryRaw(Prisma.sql`SELECT purge_school(${active.schoolA.id}::uuid)`),
-    ).rejects.toMatchObject({ meta: expect.objectContaining({}) });
+      schools.purge(PLATFORM_ACTOR, fixture.schoolA.id, fixture.schoolA.code),
+    ).rejects.toMatchObject({ status: 409, response: { code } });
 
-    await prisma.school.update({
-      where: { id: active.schoolA.id },
-      data: { status: SchoolStatus.INACTIVE },
-    });
-    await prisma.subscription.update({
-      where: { id: active.subscriptionA.id },
-      data: { endDate: new Date('2099-01-01') },
-    });
     await expect(
-      prisma.$queryRaw(Prisma.sql`SELECT purge_school(${active.schoolA.id}::uuid)`),
-    ).rejects.toBeTruthy();
+      prisma.school.findUnique({ where: { id: fixture.schoolA.id } }),
+    ).resolves.not.toBeNull();
+    await expect(
+      prisma.submission.count({ where: { schoolId: fixture.schoolA.id } }),
+    ).resolves.toBe(1);
+  });
 
-    await prisma.subscription.update({
-      where: { id: active.subscriptionA.id },
-      data: {
-        startDate: new Date('1999-01-01'),
-        endDate: new Date('2000-01-01'),
-      },
-    });
-
+  it('rolls back every delete when a later purge step fails', async () => {
+    const fixture = await seedPurgeFixture(prisma);
+    await endSubscription(fixture.subscriptionA.id, -1);
     await prisma.$executeRaw`
       CREATE OR REPLACE FUNCTION public.force_purge_failure()
       RETURNS trigger LANGUAGE plpgsql AS $function$
@@ -131,6 +148,7 @@ describe('purge_school (database)', () => {
       END;
       $function$
     `;
+    // Assignments are deleted after submissions, so the failure lands mid-purge.
     await prisma.$executeRaw`
       CREATE TRIGGER trg_force_purge_failure
       BEFORE DELETE ON public.assignments
@@ -138,13 +156,17 @@ describe('purge_school (database)', () => {
     `;
     try {
       await expect(
-        prisma.$queryRaw(Prisma.sql`SELECT purge_school(${active.schoolA.id}::uuid)`),
-      ).rejects.toBeTruthy();
+        schools.purge(PLATFORM_ACTOR, fixture.schoolA.id, fixture.schoolA.code),
+      ).rejects.toThrow();
+
       await expect(
-        prisma.school.findUnique({ where: { id: active.schoolA.id } }),
+        prisma.school.findUnique({ where: { id: fixture.schoolA.id } }),
       ).resolves.not.toBeNull();
       await expect(
-        prisma.submission.count({ where: { schoolId: active.schoolA.id } }),
+        prisma.submission.count({ where: { schoolId: fixture.schoolA.id } }),
+      ).resolves.toBe(1);
+      await expect(
+        prisma.submissionFile.count({ where: { schoolId: fixture.schoolA.id } }),
       ).resolves.toBe(1);
     } finally {
       await prisma.$executeRaw`DROP TRIGGER IF EXISTS trg_force_purge_failure ON public.assignments`;
@@ -152,13 +174,39 @@ describe('purge_school (database)', () => {
     }
   });
 
+  // A double-clicked purge: the second request passes the service lookup, then waits on the row
+  // lock held by the first. Once the first commits it must get 404, not a 500.
+  it('answers 404 to a purge that waited on a concurrent purge of the same school', async () => {
+    const fixture = await seedPurgeFixture(prisma);
+    await endSubscription(fixture.subscriptionA.id, -1);
+    const first = new Client({ connectionString: getTestDatabaseUrl() });
+    await first.connect();
+    try {
+      await first.query('BEGIN');
+      await first.query('SELECT purge_school($1::uuid)', [fixture.schoolA.id]);
+
+      const secondOutcome = schools
+        .purge(PLATFORM_ACTOR, fixture.schoolA.id, fixture.schoolA.code)
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+      await waitForBlockedLock(first);
+      await first.query('COMMIT');
+
+      await expect(secondOutcome).resolves.toMatchObject({
+        status: 404,
+        response: { code: 'NOT_FOUND' },
+      });
+    } finally {
+      await first.end();
+    }
+  });
+
   // A real school's purge runs far longer than the 15 s request-wide statement timeout.
   it('runs the repository purge under its own longer statement timeout', async () => {
     const fixture = await seedPurgeFixture(prisma);
-    await prisma.subscription.update({
-      where: { id: fixture.subscriptionA.id },
-      data: { endDate: new Date('2020-12-31') },
-    });
+    await endSubscription(fixture.subscriptionA.id, -1);
     await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS public.purge_timeout_probe (school_id uuid, timeout_ms integer)`;
     await prisma.$executeRaw`
       CREATE OR REPLACE FUNCTION public.record_purge_timeout()
@@ -190,21 +238,67 @@ describe('purge_school (database)', () => {
     }
   });
 
-  it('leaves normal submission-file deletion enqueue behavior intact', async () => {
+  // The bypass flag silences frozen-assignment and file-cleanup triggers; if it outlived the purge,
+  // later deletes on the same pooled connection would skip S3 cleanup and leave orphan files.
+  it('switches the purge trigger bypass off again when the purge statement ends', async () => {
     const fixture = await seedPurgeFixture(prisma);
-    await prisma.submissionFile.delete({ where: { id: fixture.file.id } });
-    await expect(
-      prisma.storageCleanupQueue.findMany({ where: { objectKey: fixture.file.storageKey } }),
-    ).resolves.toHaveLength(1);
-  });
+    await endSubscription(fixture.subscriptionA.id, -1);
+    const client = new Client({ connectionString: getTestDatabaseUrl() });
+    await client.connect();
+    try {
+      await client.query('SELECT purge_school($1::uuid)', [fixture.schoolA.id]);
 
-  it('does not allow plain deletion of a graded submission', async () => {
-    const fixture = await seedPurgeFixture(prisma);
-    await expect(
-      prisma.submission.delete({ where: { id: fixture.submission.id } }),
-    ).rejects.toBeTruthy();
+      const { rows } = await client.query<{ purging: boolean }>('SELECT is_purging() AS purging');
+      expect(rows[0]?.purging).toBe(false);
+    } finally {
+      await client.end();
+    }
   });
 });
+
+describe('school delete (database)', () => {
+  // Stands in for a future table that references schools but is missing from the blocker counts.
+  it('maps an uncounted foreign-key reference to 409 RESOURCE_IN_USE and keeps the school and its sections', async () => {
+    const school = await createSchool(prisma, 'DL', SchoolStatus.ACTIVE);
+    const section = await prisma.classSection.create({
+      data: { schoolId: school.id, className: 'Kept section' },
+    });
+    await prisma.$executeRaw`
+      CREATE TABLE public.school_delete_probe (school_id uuid NOT NULL REFERENCES public.schools(id))
+    `;
+    try {
+      await prisma.$executeRaw`INSERT INTO public.school_delete_probe VALUES (${school.id}::uuid)`;
+
+      await expect(schools.delete(PLATFORM_ACTOR, school.id)).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'RESOURCE_IN_USE', details: { blockers: ['dependent records'] } },
+      });
+
+      await expect(prisma.school.findUnique({ where: { id: school.id } })).resolves.not.toBeNull();
+      await expect(
+        prisma.classSection.findUnique({ where: { id: section.id } }),
+      ).resolves.not.toBeNull();
+    } finally {
+      await prisma.$executeRaw`DROP TABLE IF EXISTS public.school_delete_probe`;
+    }
+  });
+});
+
+/**
+ * Returns once another session is waiting on a lock. Polls pg_locks (always current, unlike the
+ * cached pg_stat_activity snapshot) instead of sleeping for a guessed duration.
+ */
+async function waitForBlockedLock(client: Client): Promise<void> {
+  for (let attempt = 0; attempt < 5_000; attempt += 1) {
+    const { rows } = await client.query<{ waiting: boolean }>(
+      'SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted) AS waiting',
+    );
+    if (rows[0]?.waiting) {
+      return;
+    }
+  }
+  throw new Error('No session started waiting on a lock.');
+}
 
 async function centralCounts(prisma: PrismaService) {
   return {
@@ -218,42 +312,30 @@ async function centralCounts(prisma: PrismaService) {
   };
 }
 
-async function seedPurgeFixture(prisma: PrismaService) {
-  const schoolA = await prisma.school.create({
+function createSchool(prisma: PrismaService, codePrefix: string, status: SchoolStatus) {
+  return prisma.school.create({
     data: {
-      code: `PA${randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase()}`,
-      name: 'Purge School A',
+      code: `${codePrefix}${randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase()}`,
+      name: `School ${codePrefix}`,
       city: 'Test',
       state: 'Test',
       postalCode: '00000',
       country: 'Test',
-      status: SchoolStatus.INACTIVE,
+      status,
     },
   });
-  const schoolB = await prisma.school.create({
-    data: {
-      code: `PB${randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase()}`,
-      name: 'Purge School B',
-      city: 'Test',
-      state: 'Test',
-      postalCode: '00000',
-      country: 'Test',
-    },
-  });
+}
 
-  const adminRole = await prisma.role.findUniqueOrThrow({ where: { key: 'admin' } });
+/**
+ * Seeds an INACTIVE school A with one row in every purged table (and a still-current subscription)
+ * plus an ACTIVE school B with one student, so tests can check that the purge stays inside school A.
+ */
+async function seedPurgeFixture(prisma: PrismaService) {
+  const schoolA = await createSchool(prisma, 'PA', SchoolStatus.INACTIVE);
+  const schoolB = await createSchool(prisma, 'PB', SchoolStatus.ACTIVE);
+
   const teacherRole = await prisma.role.findUniqueOrThrow({ where: { key: 'teacher' } });
   const studentRole = await prisma.role.findUniqueOrThrow({ where: { key: 'student' } });
-  const platform = await prisma.user.create({
-    data: {
-      steamxId: `ADM${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
-      name: 'Purge Admin',
-      passwordHash: 'test',
-      roleId: adminRole.id,
-      userType: UserType.PLATFORM_STAFF,
-      mustChangePassword: false,
-    },
-  });
   const section = await prisma.classSection.create({
     data: { schoolId: schoolA.id, className: 'Class A' },
   });
@@ -350,7 +432,7 @@ async function seedPurgeFixture(prisma: PrismaService) {
   await prisma.deliveryTeacher.create({
     data: { schoolId: schoolA.id, deliveryId: delivery.id, teacherId: teacher.id },
   });
-  const enrollment = await prisma.deliveryEnrollment.create({
+  await prisma.deliveryEnrollment.create({
     data: {
       schoolId: schoolA.id,
       deliveryId: delivery.id,
@@ -412,6 +494,7 @@ async function seedPurgeFixture(prisma: PrismaService) {
       dueAtAtSubmission: new Date('2026-12-31'),
     },
   });
+  // Graded work is frozen by triggers; the purge must still remove it.
   await prisma.submission.update({
     where: { id: submission.id },
     data: {
@@ -443,13 +526,5 @@ async function seedPurgeFixture(prisma: PrismaService) {
     },
   });
 
-  return {
-    schoolA,
-    schoolB,
-    platform,
-    enrollment,
-    subscriptionA,
-    submission,
-    file,
-  };
+  return { schoolA, schoolB, subscriptionA, file };
 }

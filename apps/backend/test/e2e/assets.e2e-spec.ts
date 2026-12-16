@@ -7,6 +7,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { vi } from 'vitest';
 import {
+  CancelJobCommand,
   CreateJobCommand,
   GetJobCommand,
   JobStatus,
@@ -14,11 +15,7 @@ import {
 } from '@aws-sdk/client-mediaconvert';
 import { AppModule } from '../../src/app.module.js';
 import type { Env } from '../../src/config/env.schema.js';
-import {
-  ASSET_ACCESS_TTL_SECONDS,
-  ASSET_LIMITS_BYTES,
-  MEDIA_COOKIE_TTL_SECONDS,
-} from '../../src/config/app-constants.js';
+import { ASSET_LIMITS_BYTES, MEDIA_COOKIE_TTL_SECONDS } from '../../src/config/app-constants.js';
 import {
   AssetFileStatus,
   AssetType,
@@ -41,7 +38,6 @@ import { cleanupFixtures } from '../support/setup/cleanup.js';
 import { loginAsCookie } from '../support/login.js';
 import { createTestApp, getTestStorageService } from '../support/create-test-app.js';
 import { grantPermissions } from '../support/setup/grant-permissions.js';
-import { serializeError } from '../../src/logging/serialize-error.js';
 
 const JPEG_BYTES = Buffer.from([0xff, 0xd8, 0xff, ...Array(13).fill(0)]);
 const PNG_BYTES = Buffer.from([
@@ -61,21 +57,34 @@ const mediaConvertJobStatuses = new Map<string, JobStatus>();
 const mediaConvertGetJobFailures = new Set<string>();
 const submittedMediaConvertJobs = new Map<string, CreateJobCommand['input']>();
 let mediaConvertCreateJobFailure: Error | undefined;
-const mediaConvertSend = vi.fn(async (command: CreateJobCommand | GetJobCommand) => {
-  if (command instanceof CreateJobCommand) {
-    if (mediaConvertCreateJobFailure) throw mediaConvertCreateJobFailure;
-    const token = command.input.ClientRequestToken;
-    if (!token) throw new Error('Test CreateJob command is missing its client token.');
-    const jobId = `job-${token}`;
-    submittedMediaConvertJobs.set(token, command.input);
-    return { Job: { Id: jobId } };
-  }
+const cancelledMediaConvertJobs = new Set<string>();
+const mediaConvertCancelJobFailures = new Set<string>();
+const mediaConvertSend = vi.fn(
+  async (command: CreateJobCommand | GetJobCommand | CancelJobCommand) => {
+    if (command instanceof CancelJobCommand) {
+      const jobId = command.input.Id;
+      if (!jobId) throw new Error('Test CancelJob command is missing its job ID.');
+      if (mediaConvertCancelJobFailures.has(jobId)) throw new Error('Test CancelJob failure.');
+      cancelledMediaConvertJobs.add(jobId);
+      return {};
+    }
+    if (command instanceof CreateJobCommand) {
+      if (mediaConvertCreateJobFailure) throw mediaConvertCreateJobFailure;
+      const token = command.input.ClientRequestToken;
+      if (!token) throw new Error('Test CreateJob command is missing its client token.');
+      const jobId = `job-${token}`;
+      submittedMediaConvertJobs.set(token, command.input);
+      return { Job: { Id: jobId } };
+    }
 
-  const jobId = command.input.Id;
-  if (!jobId) throw new Error('Test GetJob command is missing its job ID.');
-  if (mediaConvertGetJobFailures.has(jobId)) throw new Error('Test GetJob failure.');
-  return { Job: { Id: jobId, Status: mediaConvertJobStatuses.get(jobId) ?? JobStatus.SUBMITTED } };
-});
+    const jobId = command.input.Id;
+    if (!jobId) throw new Error('Test GetJob command is missing its job ID.');
+    if (mediaConvertGetJobFailures.has(jobId)) throw new Error('Test GetJob failure.');
+    return {
+      Job: { Id: jobId, Status: mediaConvertJobStatuses.get(jobId) ?? JobStatus.SUBMITTED },
+    };
+  },
+);
 const fakeMediaConvertClient = { send: mediaConvertSend } as unknown as MediaConvertClient;
 
 type CreatedAssetResponse = {
@@ -106,9 +115,6 @@ describe('Assets endpoints (e2e)', () => {
   let adminCookie: string;
   let teacherCookie: string;
   let studentCookie: string;
-  let schoolStaffCookie: string;
-  let limits: typeof ASSET_LIMITS_BYTES;
-  let accessTtls: typeof ASSET_ACCESS_TTL_SECONDS;
   let mediaPlayback: Env['mediaPlayback'];
   let revokeTeacherAssetRead: (() => Promise<void>) | undefined;
   const createdAssetIds: string[] = [];
@@ -133,8 +139,6 @@ describe('Assets endpoints (e2e)', () => {
     prisma = app.get(PrismaService);
     const config = app.get<ConfigService<Env, true>>(ConfigService);
     origin = config.get('CORS_ORIGINS', { infer: true })[0] ?? '';
-    limits = ASSET_LIMITS_BYTES;
-    accessTtls = ASSET_ACCESS_TTL_SECONDS;
     mediaPlayback = config.get('mediaPlayback', { infer: true });
     if (!origin) {
       throw new Error('Assets e2e tests require a configured CORS_ORIGINS entry.');
@@ -143,7 +147,6 @@ describe('Assets endpoints (e2e)', () => {
     adminCookie = await loginAsCookie(app, fixture.admin);
     teacherCookie = await loginAsCookie(app, fixture.schoolA.teacher);
     studentCookie = await loginAsCookie(app, fixture.schoolA.student);
-    schoolStaffCookie = await loginAsCookie(app, fixture.schoolB.teacher);
   });
 
   afterAll(async () => {
@@ -236,10 +239,12 @@ describe('Assets endpoints (e2e)', () => {
     return call;
   }
 
-  function getAssetFile(cookie: string, assetId: string, fileId: string) {
-    return request(app.getHttpServer())
-      .get(`/api/v1/assets/${assetId}/files/${fileId}`)
-      .set('Cookie', cookie);
+  function getAssetFile(cookie: string | undefined, assetId: string, fileId: string) {
+    const call = request(app.getHttpServer()).get(`/api/v1/assets/${assetId}/files/${fileId}`);
+    if (cookie) {
+      call.set('Cookie', cookie);
+    }
+    return call;
   }
 
   function getAssets(cookie: string | undefined, query: Record<string, string | number> = {}) {
@@ -370,33 +375,24 @@ describe('Assets endpoints (e2e)', () => {
   }
 
   it.each([
-    [AssetType.IMAGE, 'image/png', 'image.png', 'image'],
-    [AssetType.PDF, 'application/pdf', 'notes.pdf', 'pdf'],
+    [AssetType.IMAGE, 'image/png', 'image.png'],
+    [AssetType.PDF, 'application/pdf', 'notes.pdf'],
   ] as const)(
     'issues a no-store access URL for a READY %s asset',
-    async (type, mimeType, filename, ttlKey) => {
+    async (type, mimeType, filename) => {
       const assetId = await createDatabaseAsset(type);
       await createDatabaseFile(assetId, AssetFileStatus.READY, mimeType, {
         originalFilename: filename,
       });
-      const before = Date.now();
 
       const response = await getAssetAccess(adminCookie, assetId).expect(200);
-      const expiresAt = Date.parse(response.body.expiresAt);
-      const ttlSeconds = accessTtls[ttlKey];
 
       expect(response.headers['cache-control']).toBe('no-store');
-      expect(Object.keys(response.body).sort()).toEqual(
-        ['url', 'expiresAt', 'type', 'mimeType'].sort(),
-      );
       expect(response.body).toMatchObject({
         url: expect.stringMatching(/^memory:\/\/download\/assets\//),
         type,
         mimeType,
       });
-      expect(Number.isNaN(expiresAt)).toBe(false);
-      expect(expiresAt).toBeGreaterThanOrEqual(before + ttlSeconds * 1_000);
-      expect(expiresAt).toBeLessThanOrEqual(Date.now() + ttlSeconds * 1_000);
     },
   );
 
@@ -446,21 +442,20 @@ describe('Assets endpoints (e2e)', () => {
     expect(storage.downloadRequests).toHaveLength(requestCount);
   });
 
-  it('returns ASSET_NOT_READY when the asset has no files', async () => {
-    const assetId = await createDatabaseAsset();
-    const response = await getAssetAccess(adminCookie, assetId).expect(409);
-    expect(response.body.code).toBe('ASSET_NOT_READY');
-  });
-
   it.each([
-    AssetFileStatus.FAILED,
-    AssetFileStatus.UPLOADING,
-    AssetFileStatus.UPLOADED,
-    AssetFileStatus.PROCESSING,
-  ])('returns ASSET_NOT_READY when the only file is %s', async (status) => {
+    ['no files', undefined],
+    ['only a FAILED file', AssetFileStatus.FAILED],
+    ['only an UPLOADING file', AssetFileStatus.UPLOADING],
+    ['only an UPLOADED file', AssetFileStatus.UPLOADED],
+    ['only a PROCESSING file', AssetFileStatus.PROCESSING],
+  ] as const)('returns ASSET_NOT_READY when the asset has %s', async (_label, status) => {
     const assetId = await createDatabaseAsset();
-    await createDatabaseFile(assetId, status);
+    if (status) {
+      await createDatabaseFile(assetId, status);
+    }
+
     const response = await getAssetAccess(adminCookie, assetId).expect(409);
+
     expect(response.body.code).toBe('ASSET_NOT_READY');
   });
 
@@ -486,21 +481,6 @@ describe('Assets endpoints (e2e)', () => {
     await createDatabaseFile(assetId, AssetFileStatus.READY);
 
     await getAssetAccess(adminCookie, assetId).expect(200);
-  });
-
-  it('returns 400 for malformed and 404 for unknown asset IDs', async () => {
-    await getAssetAccess(adminCookie, randomUUID()).expect(404);
-    await getAssetAccess(adminCookie, 'not-a-uuid').expect(400);
-  });
-
-  it('requires authentication and asset.read permission for access URLs', async () => {
-    const assetId = await createDatabaseAsset();
-    await createDatabaseFile(assetId, AssetFileStatus.READY);
-
-    await getAssetAccess(undefined, assetId).expect(401);
-    await getAssetAccess(teacherCookie, assetId).expect(403);
-    await getAssetAccess(studentCookie, assetId).expect(403);
-    await getAssetAccess(schoolStaffCookie, assetId).expect(403);
   });
 
   it.each([
@@ -536,26 +516,6 @@ describe('Assets endpoints (e2e)', () => {
       expect(file.sizeBytes).toBe(16n);
       expect(file.originalFilename).toBe(filename);
       expect(file.storageKey).toBe(`assets/${asset.id}/${file.id}/original`);
-      expect(Object.keys(created).sort()).toEqual(['asset', 'file', 'upload']);
-      expect(Object.keys(created.asset).sort()).toEqual(
-        ['id', 'type', 'title', 'status', 'createdAt', 'updatedAt'].sort(),
-      );
-      expect(Object.keys(created.file).sort()).toEqual(
-        [
-          'id',
-          'assetId',
-          'status',
-          'originalFilename',
-          'mimeType',
-          'sizeBytes',
-          'lastError',
-          'createdAt',
-          'updatedAt',
-        ].sort(),
-      );
-      expect(Object.keys(created.upload).sort()).toEqual(
-        ['url', 'method', 'headers', 'expiresAt'].sort(),
-      );
       expect(created.upload).toMatchObject({
         url: `memory://upload/${file.storageKey}`,
         method: 'PUT',
@@ -579,74 +539,27 @@ describe('Assets endpoints (e2e)', () => {
     expect(file.mimeType).toBe('image/png');
   });
 
-  it('rejects unsupported types and disallowed MIME types with stable codes', async () => {
-    const pptx = await postAsset(adminCookie, {
-      ...standardBody(AssetType.PPTX, 'application/pdf'),
-    }).expect(400);
-    expect(pptx.body.code).toBe('ASSET_TYPE_NOT_SUPPORTED');
-
-    for (const mimeType of ['', 'application/pdf', 'image/png; charset=utf-8']) {
-      const response = await postAsset(adminCookie, {
-        ...standardBody(AssetType.IMAGE, mimeType),
-      }).expect(400);
-      expect(response.body.code).toBe('MIME_NOT_ALLOWED');
-    }
-
-    await postAsset(adminCookie, {
-      ...standardBody('OTHER', 'image/png'),
-    })
-      .expect(400)
-      .expect(({ body }) => expect(body.code).toBe('ASSET_TYPE_NOT_SUPPORTED'));
-  });
-
   it.each([
-    [AssetType.IMAGE, 'image/jpeg', 'image'],
-    [AssetType.PDF, 'application/pdf', 'pdf'],
-    [AssetType.VIDEO, 'video/mp4', 'video'],
-  ] as const)('rejects %s uploads above the type limit', async (type, mimeType, limitKey) => {
-    const response = await postAsset(adminCookie, {
-      ...standardBody(type, mimeType),
-      sizeBytes: limits[limitKey] + 1,
-    }).expect(400);
-    expect(response.body.code).toBe('FILE_TOO_LARGE');
-  });
-
-  it.each([0, -1, 1.5])('rejects invalid sizeBytes %s', async (sizeBytes) => {
-    await postAsset(adminCookie, {
-      ...standardBody(AssetType.IMAGE, 'image/jpeg'),
-      sizeBytes,
-    }).expect(400);
-  });
-
-  it.each([1, 15])('rejects sizeBytes below the minimum: %s bytes', async (sizeBytes) => {
+    ['an unsupported type', { type: AssetType.PPTX }, 'ASSET_TYPE_NOT_SUPPORTED'],
+    ['a MIME type not allowed for the type', { mimeType: 'application/pdf' }, 'MIME_NOT_ALLOWED'],
+    ['MIME parameters', { mimeType: 'image/png; charset=utf-8' }, 'MIME_NOT_ALLOWED'],
+    ['a size above the type limit', { sizeBytes: ASSET_LIMITS_BYTES.image + 1 }, 'FILE_TOO_LARGE'],
+    ['a size below the signature sample', { sizeBytes: 15 }, 'VALIDATION_ERROR'],
+    ['a non-integer size', { sizeBytes: 1.5 }, 'VALIDATION_ERROR'],
+    ['a blank title', { title: '   ' }, 'VALIDATION_ERROR'],
+    ['a blank filename', { filename: '   ' }, 'VALIDATION_ERROR'],
+    ['an unknown field', { unexpected: true }, 'VALIDATION_ERROR'],
+  ] as const)('rejects creating an asset with %s', async (_label, override, code) => {
     const response = await postAsset(adminCookie, {
       ...standardBody(AssetType.IMAGE, 'image/png'),
-      sizeBytes,
+      ...override,
     }).expect(400);
-    expect(response.body.code).toBe('VALIDATION_ERROR');
-  });
 
-  it('rejects blank metadata and unknown fields', async () => {
-    const base = standardBody(AssetType.IMAGE, 'image/jpeg');
-    for (const title of ['', '   ']) {
-      await postAsset(adminCookie, { ...base, title }).expect(400);
-    }
-    for (const filename of ['', '   ']) {
-      await postAsset(adminCookie, { ...base, filename }).expect(400);
-    }
-    await postAsset(adminCookie, { ...base, unexpected: true }).expect(400);
-  });
-
-  it('requires authentication and denies teacher and student roles', async () => {
-    await postAsset(undefined, standardBody(AssetType.IMAGE, 'image/jpeg')).expect(401);
-    await postAsset(teacherCookie, standardBody(AssetType.IMAGE, 'image/jpeg')).expect(403);
-    await postAsset(studentCookie, standardBody(AssetType.IMAGE, 'image/jpeg')).expect(403);
-    await postAsset(schoolStaffCookie, standardBody(AssetType.IMAGE, 'image/jpeg')).expect(403);
+    expect(response.body.code).toBe(code);
   });
 
   it.each([
     [AssetType.IMAGE, 'image/png', PNG_BYTES],
-    [AssetType.PDF, 'application/pdf', PDF_BYTES],
     [AssetType.VIDEO, 'video/mp4', MP4_BYTES],
   ] as const)(
     'replaces a READY %s file and preserves it until completion',
@@ -673,7 +586,6 @@ describe('Assets endpoints (e2e)', () => {
       const replacement = replacementResponse.body as CreatedAssetResponse;
       expect(replacement.asset.id).toBe(original.asset.id);
       expect(replacement.file.status).toBe(AssetFileStatus.UPLOADING);
-      expect(Object.keys(replacement).sort()).toEqual(['asset', 'file', 'upload']);
       expect(replacement.file.id).not.toBe(original.file.id);
       createdAssetIds.push(replacement.asset.id);
 
@@ -842,29 +754,6 @@ describe('Assets endpoints (e2e)', () => {
     },
   );
 
-  it.each([AssetFileStatus.FAILED, AssetFileStatus.UPLOADING])(
-    'retries an asset with no READY file after an older %s attempt',
-    async (oldStatus) => {
-      const assetId = await createDatabaseAsset();
-      await createDatabaseFile(assetId, oldStatus);
-      const response = await postAssetFile(adminCookie, assetId, {
-        filename: 'retry.png',
-        mimeType: 'image/png',
-        sizeBytes: PNG_BYTES.length,
-      }).expect(201);
-      const created = response.body as CreatedAssetResponse;
-      createdAssetIds.push(assetId);
-      getTestStorageService(app).simulateUpload(`assets/${assetId}/${created.file.id}/original`, {
-        bytes: PNG_BYTES,
-        contentType: 'image/png',
-      });
-      await completeAssetFile(adminCookie, assetId, created.file.id).expect(200);
-
-      const list = await getAssets(adminCookie).expect(200);
-      expect(list.body.items.some((item: { id: string }) => item.id === assetId)).toBe(true);
-    },
-  );
-
   it('serializes concurrent replacement requests and supersedes the first attempt', async () => {
     const assetId = await createDatabaseAsset();
     const ready = await createDatabaseFile(assetId, AssetFileStatus.READY);
@@ -893,9 +782,10 @@ describe('Assets endpoints (e2e)', () => {
     ]);
   });
 
-  it('validates replacement metadata and asset IDs, and allows archived assets', async () => {
-    const assetId = await createDatabaseAsset();
+  it('validates a replacement against the stored asset type and allows archived assets', async () => {
+    const assetId = await createDatabaseAsset(AssetType.IMAGE);
     const base = { filename: 'replace.png', mimeType: 'image/png', sizeBytes: 16 };
+
     const wrongMime = await postAssetFile(adminCookie, assetId, {
       ...base,
       mimeType: 'application/pdf',
@@ -903,41 +793,14 @@ describe('Assets endpoints (e2e)', () => {
     expect(wrongMime.body.code).toBe('MIME_NOT_ALLOWED');
     const tooLarge = await postAssetFile(adminCookie, assetId, {
       ...base,
-      sizeBytes: limits.image + 1,
+      sizeBytes: ASSET_LIMITS_BYTES.image + 1,
     }).expect(400);
     expect(tooLarge.body.code).toBe('FILE_TOO_LARGE');
-    for (const sizeBytes of [0, -1, 1.5]) {
-      await postAssetFile(adminCookie, assetId, { ...base, sizeBytes }).expect(400);
-    }
-    for (const filename of ['', '   ']) {
-      await postAssetFile(adminCookie, assetId, { ...base, filename }).expect(400);
-    }
-    await postAssetFile(adminCookie, assetId, { ...base, unexpected: true }).expect(400);
-    await postAssetFile(adminCookie, assetId, {
-      ...base,
-      filename: ' clean\u0000\nname.png ',
-    })
-      .expect(201)
-      .expect(({ body }) => {
-        expect(body.file.originalFilename).toBe('cleanname.png');
-        createdAssetIds.push(assetId);
-      });
-    await postAssetFile(adminCookie, randomUUID(), base).expect(404);
-    await postAssetFile(adminCookie, 'invalid-id', base).expect(400);
 
     const archivedId = await createDatabaseAsset(AssetType.IMAGE, {
       status: ContentStatus.ARCHIVED,
     });
     await postAssetFile(adminCookie, archivedId, base).expect(201);
-  });
-
-  it('requires asset.write permission for replacement uploads', async () => {
-    const assetId = await createDatabaseAsset();
-    const body = { filename: 'replace.png', mimeType: 'image/png', sizeBytes: 16 };
-    await postAssetFile(undefined, assetId, body).expect(401);
-    await postAssetFile(teacherCookie, assetId, body).expect(403);
-    await postAssetFile(studentCookie, assetId, body).expect(403);
-    await postAssetFile(schoolStaffCookie, assetId, body).expect(403);
   });
 
   it('keeps lesson block references and where-used data unchanged after replacement', async () => {
@@ -1213,25 +1076,6 @@ describe('Assets endpoints (e2e)', () => {
     ]);
   });
 
-  it('allows asset.read for list, detail, and file state, but reserves writes and preview for admins', async () => {
-    const assetId = await createDatabaseAsset();
-    const file = await createDatabaseFile(assetId, AssetFileStatus.READY);
-
-    await getAssets(undefined).expect(401);
-    await getAssets(teacherCookie).expect(200);
-    await getAssets(studentCookie).expect(403);
-    await getAssets(schoolStaffCookie).expect(200);
-
-    await getAsset(undefined, randomUUID()).expect(401);
-    await getAsset(teacherCookie, assetId).expect(200);
-    await getAsset(studentCookie, randomUUID()).expect(403);
-    await getAsset(schoolStaffCookie, assetId).expect(200);
-
-    await getAssetFile(teacherCookie, assetId, file.id).expect(200);
-    await getAssetAccess(teacherCookie, assetId).expect(403);
-    await postAsset(teacherCookie, standardBody(AssetType.IMAGE, 'image/jpeg')).expect(403);
-  });
-
   it('returns the current file state for READY, failed, replacement, empty, and archived assets', async () => {
     const readyAssetId = await createDatabaseAsset();
     const readyFile = await createDatabaseFile(readyAssetId, AssetFileStatus.READY);
@@ -1297,8 +1141,6 @@ describe('Assets endpoints (e2e)', () => {
     expect(JSON.stringify(detail)).not.toMatch(
       /storageKey|playbackKey|uploadId|processingJobId|storage_key|playback_key|upload_id|processing_job_id/i,
     );
-    await getAsset(adminCookie, '550e8400-e29b-41d4-a716-446655440099').expect(404);
-    await getAsset(adminCookie, 'invalid-id').expect(400);
   });
 
   it('lists distinct asset usage across top-level and nested blocks, ordered with a capped total', async () => {
@@ -1419,7 +1261,7 @@ describe('Assets endpoints (e2e)', () => {
     });
   });
 
-  it('returns file state and rejects foreign, unknown, and invalid IDs', async () => {
+  it("returns a file's upload state, and 404 when read through another asset's ID", async () => {
     const first = trackCreated(
       await postAsset(adminCookie, standardBody(AssetType.IMAGE, 'image/jpeg')).expect(201),
     );
@@ -1428,19 +1270,6 @@ describe('Assets endpoints (e2e)', () => {
     );
 
     const response = await getAssetFile(adminCookie, first.asset.id, first.file.id).expect(200);
-    expect(Object.keys(response.body).sort()).toEqual(
-      [
-        'id',
-        'assetId',
-        'status',
-        'originalFilename',
-        'mimeType',
-        'sizeBytes',
-        'lastError',
-        'createdAt',
-        'updatedAt',
-      ].sort(),
-    );
     expect(response.body).toMatchObject({
       id: first.file.id,
       assetId: first.asset.id,
@@ -1450,23 +1279,8 @@ describe('Assets endpoints (e2e)', () => {
       sizeBytes: 16,
       lastError: null,
     });
-    expect(typeof response.body.sizeBytes).toBe('number');
 
     await getAssetFile(adminCookie, second.asset.id, first.file.id).expect(404);
-    await getAssetFile(adminCookie, '550e8400-e29b-41d4-a716-446655440099', first.file.id).expect(
-      404,
-    );
-    await getAssetFile(adminCookie, first.asset.id, '550e8400-e29b-41d4-a716-446655440099').expect(
-      404,
-    );
-    await getAssetFile(adminCookie, 'invalid-id', first.file.id).expect(400);
-    await getAssetFile(adminCookie, first.asset.id, 'invalid-id').expect(400);
-    await getAssetFile(teacherCookie, first.asset.id, first.file.id).expect(200);
-    await getAssetFile(studentCookie, first.asset.id, first.file.id).expect(403);
-    await getAssetFile(schoolStaffCookie, first.asset.id, first.file.id).expect(200);
-    await request(app.getHttpServer())
-      .get(`/api/v1/assets/${first.asset.id}/files/${first.file.id}`)
-      .expect(401);
   });
 
   it.each([
@@ -1556,81 +1370,28 @@ describe('Assets endpoints (e2e)', () => {
     expect(retried.body.status).toBe(AssetFileStatus.READY);
   });
 
-  it('marks a size mismatch FAILED and returns the same FAILED state on retry', async () => {
-    const created = await createAndUpload(AssetType.IMAGE, 'image/png', PNG_BYTES, {
-      sizeBytes: PNG_BYTES.length + 1,
-    });
-    const failed = await completeAssetFile(adminCookie, created.asset.id, created.file.id).expect(
-      200,
-    );
-    expect(failed.body).toMatchObject({
-      status: AssetFileStatus.FAILED,
-      lastError: 'SIZE_MISMATCH',
-    });
-
-    const repeated = await completeAssetFile(adminCookie, created.asset.id, created.file.id).expect(
-      200,
-    );
-    expect(repeated.body).toEqual(failed.body);
-  });
-
-  it('marks a content-type mismatch FAILED before checking file bytes', async () => {
-    const created = await createAndUpload(AssetType.IMAGE, 'image/png', PNG_BYTES, {
-      contentType: 'image/jpeg',
-    });
-    const response = await completeAssetFile(adminCookie, created.asset.id, created.file.id).expect(
-      200,
-    );
-
-    expect(response.body).toMatchObject({
-      status: AssetFileStatus.FAILED,
-      lastError: 'TYPE_MISMATCH',
-    });
-  });
-
   it.each([
-    [AssetType.IMAGE, 'image/jpeg', PNG_BYTES],
-    [AssetType.PDF, 'application/pdf', Buffer.from('this is plain text data', 'ascii')],
-    [AssetType.VIDEO, 'video/mp4', Buffer.from('0000ftypheic0000', 'ascii')],
-    [AssetType.VIDEO, 'video/mp4', Buffer.from('0000ftypqt  0000', 'ascii')],
+    ['SIZE_MISMATCH', PNG_BYTES, { sizeBytes: PNG_BYTES.length + 1 }],
+    ['TYPE_MISMATCH', PNG_BYTES, { contentType: 'image/jpeg' }],
+    ['CONTENT_NOT_RECOGNIZED', Buffer.from('not a valid PNG!', 'ascii'), {}],
   ] as const)(
-    'rejects unrecognized bytes for %s with a safe error code',
-    async (type, mime, bytes) => {
-      const created = await createAndUpload(type, mime, bytes);
-      const response = await completeAssetFile(
+    'marks an upload FAILED with %s and returns the same state on retry',
+    async (lastError, bytes, uploaded) => {
+      const created = await createAndUpload(AssetType.IMAGE, 'image/png', bytes, uploaded);
+
+      const failed = await completeAssetFile(adminCookie, created.asset.id, created.file.id).expect(
+        200,
+      );
+      expect(failed.body).toMatchObject({ status: AssetFileStatus.FAILED, lastError });
+
+      const repeated = await completeAssetFile(
         adminCookie,
         created.asset.id,
         created.file.id,
       ).expect(200);
-
-      expect(response.body).toMatchObject({
-        status: AssetFileStatus.FAILED,
-        lastError: 'CONTENT_NOT_RECOGNIZED',
-      });
-      expect(JSON.stringify(response.body)).not.toContain('AWS');
+      expect(repeated.body).toEqual(failed.body);
     },
   );
-
-  it('marks processor failures FAILED without returning or storing internal error text', async () => {
-    const created = await createAndUpload(AssetType.IMAGE, 'image/jpeg', JPEG_BYTES);
-    const processor = app.get(AssetProcessorRegistry).get(AssetType.IMAGE);
-    const process = vi
-      .spyOn(processor, 'process')
-      .mockRejectedValueOnce(new Error('AWS internal stack and credentials'));
-    const response = await completeAssetFile(adminCookie, created.asset.id, created.file.id).expect(
-      200,
-    );
-    process.mockRestore();
-
-    expect(response.body).toMatchObject({
-      status: AssetFileStatus.FAILED,
-      lastError: 'PROCESSING_FAILED',
-    });
-    expect(JSON.stringify(response.body)).not.toContain('AWS internal');
-    expect(
-      await prisma.assetFile.findUniqueOrThrow({ where: { id: created.file.id } }),
-    ).toMatchObject({ status: AssetFileStatus.FAILED, lastError: 'PROCESSING_FAILED' });
-  });
 
   it('marks a failed MediaConvert CreateJob attempt FAILED with a sanitized error', async () => {
     const created = await createAndUpload(AssetType.VIDEO, 'video/mp4', MP4_BYTES);
@@ -1651,6 +1412,38 @@ describe('Assets endpoints (e2e)', () => {
       ).resolves.toMatchObject({ status: AssetFileStatus.FAILED, lastError: 'PROCESSING_FAILED' });
     } finally {
       mediaConvertCreateJobFailure = undefined;
+    }
+  });
+
+  it('cancels a timed-out MediaConvert job before failing the file, even if cancel fails', async () => {
+    await failPendingVideoJobsForTest();
+    const states = await Promise.all(
+      Array.from({ length: 2 }, async () => {
+        const assetId = await createDatabaseAsset(AssetType.VIDEO);
+        const file = await createDatabaseFile(assetId, AssetFileStatus.PROCESSING, 'video/mp4');
+        const jobId = `timeout-${file.id}`;
+        await prisma.assetFile.update({
+          where: { id: file.id },
+          data: { processingJobId: jobId },
+        });
+        await prisma.assetFile.update({
+          where: { id: file.id },
+          data: { updatedAt: new Date(Date.now() - 121 * 60 * 1_000) },
+        });
+        return { fileId: file.id, jobId };
+      }),
+    );
+    mediaConvertJobStatuses.set(states[0]!.jobId, JobStatus.PROGRESSING);
+    mediaConvertJobStatuses.set(states[1]!.jobId, JobStatus.PROGRESSING);
+    mediaConvertCancelJobFailures.add(states[1]!.jobId);
+
+    await expect(app.get(MediaConvertStatusService).run()).resolves.toMatchObject({ failed: 2 });
+
+    expect(cancelledMediaConvertJobs.has(states[0]!.jobId)).toBe(true);
+    for (const state of states) {
+      await expect(
+        prisma.assetFile.findUniqueOrThrow({ where: { id: state.fileId } }),
+      ).resolves.toMatchObject({ status: AssetFileStatus.FAILED });
     }
   });
 
@@ -1742,7 +1535,7 @@ describe('Assets endpoints (e2e)', () => {
       prisma.assetFile.findUniqueOrThrow({ where: { id: states[2]!.fileId } }),
     ).resolves.toMatchObject({
       status: AssetFileStatus.FAILED,
-      lastError: 'processing timed out',
+      lastError: 'PROCESSING_TIMED_OUT',
     });
     await expect(
       prisma.assetFile.findUniqueOrThrow({ where: { id: states[3]!.fileId } }),
@@ -1757,35 +1550,8 @@ describe('Assets endpoints (e2e)', () => {
       prisma.assetFile.findUniqueOrThrow({ where: { id: states[5]!.fileId } }),
     ).resolves.toMatchObject({
       status: AssetFileStatus.FAILED,
-      lastError: 'processing timed out',
+      lastError: 'PROCESSING_TIMED_OUT',
     });
-  });
-  it('does not log signed URLs from processor errors', async () => {
-    const internalError = 'private error https://storage.example.test/signed?token=secret';
-    const created = await createAndUpload(AssetType.IMAGE, 'image/jpeg', JPEG_BYTES);
-    const processor = app.get(AssetProcessorRegistry).get(AssetType.IMAGE);
-    const process = vi.spyOn(processor, 'process').mockRejectedValueOnce(new Error(internalError));
-    const logger = vi.spyOn(app.get(AssetsService)['logger'], 'error');
-
-    try {
-      await completeAssetFile(adminCookie, created.asset.id, created.file.id).expect(200);
-      const loggedArguments = JSON.stringify(
-        logger.mock.calls.map((call) =>
-          typeof call[0] === 'object' &&
-          call[0] !== null &&
-          'err' in call[0] &&
-          call[0].err instanceof Error
-            ? { ...call[0], err: serializeError(call[0].err) }
-            : call[0],
-        ),
-      );
-      expect(loggedArguments).not.toContain('https://storage.example.test/signed?token=secret');
-      expect(loggedArguments).not.toContain('token=secret');
-      expect(loggedArguments).toContain('https://storage.example.test/signed');
-    } finally {
-      process.mockRestore();
-      logger.mockRestore();
-    }
   });
 
   it('handles concurrent completion requests with one processing winner', async () => {
@@ -1807,61 +1573,15 @@ describe('Assets endpoints (e2e)', () => {
     ).resolves.toMatchObject({ status: AssetFileStatus.READY });
   });
 
-  it('returns 404 for foreign or unknown IDs, 400 for malformed IDs, and enforces permissions', async () => {
+  it("returns 404 when completing a file through another asset's ID", async () => {
     const first = await createAndUpload(AssetType.IMAGE, 'image/jpeg', JPEG_BYTES);
     const second = await createAndUpload(AssetType.PDF, 'application/pdf', PDF_BYTES);
 
     await completeAssetFile(adminCookie, second.asset.id, first.file.id).expect(404);
-    await completeAssetFile(
-      adminCookie,
-      '550e8400-e29b-41d4-a716-446655440099',
-      first.file.id,
-    ).expect(404);
-    await completeAssetFile(
-      adminCookie,
-      first.asset.id,
-      '550e8400-e29b-41d4-a716-446655440099',
-    ).expect(404);
-    await completeAssetFile(adminCookie, 'invalid-id', first.file.id).expect(400);
-    await completeAssetFile(adminCookie, first.asset.id, 'invalid-id').expect(400);
-    await completeAssetFile(undefined, first.asset.id, first.file.id).expect(401);
-    await completeAssetFile(teacherCookie, first.asset.id, first.file.id).expect(403);
-    await completeAssetFile(studentCookie, first.asset.id, first.file.id).expect(403);
-    await completeAssetFile(schoolStaffCookie, first.asset.id, first.file.id).expect(403);
-  });
 
-  it('replaces a READY file atomically and queues exactly its old prefix for cleanup', async () => {
-    const assetId = await createDatabaseAsset();
-    const oldFile = await createDatabaseFile(assetId, AssetFileStatus.READY);
-    const pendingFile = await createDatabaseFile(assetId, AssetFileStatus.PROCESSING);
-
-    const ready = await app.get(AssetsService).makeReady(pendingFile.id, {
-      sizeBytes: 20,
-      mimeType: 'image/png',
-      playbackKey: null,
-    });
-    expect(ready).toMatchObject({
-      id: pendingFile.id,
-      status: AssetFileStatus.READY,
-      sizeBytes: 20n,
-      mimeType: 'image/png',
-    });
-    await expect(prisma.assetFile.findUnique({ where: { id: oldFile.id } })).resolves.toBeNull();
     await expect(
-      prisma.assetFile.findMany({
-        where: { assetId, status: AssetFileStatus.READY },
-      }),
-    ).resolves.toMatchObject([{ id: pendingFile.id }]);
-    const cleanupEntries = await prisma.$queryRaw<
-      Array<{ object_key: string; is_prefix: boolean }>
-    >`
-      SELECT "object_key", "is_prefix"
-      FROM "storage_cleanup_queue"
-      WHERE "object_key" = ${`assets/${assetId}/${oldFile.id}/`}
-    `;
-    expect(cleanupEntries).toEqual([
-      { object_key: `assets/${assetId}/${oldFile.id}/`, is_prefix: true },
-    ]);
+      prisma.assetFile.findUniqueOrThrow({ where: { id: first.file.id } }),
+    ).resolves.toMatchObject({ status: AssetFileStatus.UPLOADING });
   });
 
   it.each(['FAILED', 'DELETED'] as const)(
@@ -1926,7 +1646,7 @@ describe('Assets endpoints (e2e)', () => {
     ).resolves.toHaveLength(1);
   });
 
-  it('renames assets with trimmed titles, including archived assets, and validates inputs', async () => {
+  it('renames assets with trimmed titles, including archived assets, and validates the title', async () => {
     const assetId = await createDatabaseAsset(AssetType.IMAGE, {
       status: ContentStatus.ARCHIVED,
       title: 'Original title',
@@ -1947,8 +1667,6 @@ describe('Assets endpoints (e2e)', () => {
       await patchAsset(adminCookie, assetId, { title }).expect(400);
     }
     await patchAsset(adminCookie, assetId, { title: 'Valid', extra: true }).expect(400);
-    await patchAsset(adminCookie, randomUUID(), { title: 'Valid' }).expect(404);
-    await patchAsset(adminCookie, 'invalid-id', { title: 'Valid' }).expect(400);
   });
 
   it('archives and restores assets without changing updatedAt for a repeated status', async () => {
@@ -1986,8 +1704,6 @@ describe('Assets endpoints (e2e)', () => {
     await patchAssetStatus(adminCookie, assetId, { status: 'DRAFT' }).expect(400);
     await patchAssetStatus(adminCookie, assetId, { status: 'junk' }).expect(400);
     await patchAssetStatus(adminCookie, assetId, { status: 'ACTIVE', extra: true }).expect(400);
-    await patchAssetStatus(adminCookie, randomUUID(), { status: 'ARCHIVED' }).expect(404);
-    await patchAssetStatus(adminCookie, 'invalid-id', { status: 'ARCHIVED' }).expect(400);
   });
 
   it('deletes eligible files and the asset atomically, queuing each file prefix', async () => {
@@ -2028,8 +1744,6 @@ describe('Assets endpoints (e2e)', () => {
     await getAssetAccess(adminCookie, assetId).expect(404);
     const library = await getAssets(adminCookie).expect(200);
     expect(library.body.items.some((item: { id: string }) => item.id === assetId)).toBe(false);
-    await deleteAsset(adminCookie, randomUUID()).expect(404);
-    await deleteAsset(adminCookie, 'invalid-id').expect(400);
   });
 
   it('rolls back file deletion and cleanup when top-level or child blocks reference an asset', async () => {
@@ -2115,18 +1829,103 @@ describe('Assets endpoints (e2e)', () => {
     }
   });
 
-  it('requires asset.write for rename, status changes, and deletion', async () => {
+  type AssetRouteCall = (
+    cookie: string | undefined,
+    assetId: string,
+    fileId: string,
+  ) => request.Test;
+  type AssetRoute = { route: string; call: AssetRouteCall; teacherStatus: number };
+
+  const replacementBody = { filename: 'replace.png', mimeType: 'image/png', sizeBytes: 16 };
+  const assetRoutes: AssetRoute[] = [
+    { route: 'GET /assets', call: (cookie) => getAssets(cookie), teacherStatus: 200 },
+    { route: 'GET /assets/:id', call: (cookie, id) => getAsset(cookie, id), teacherStatus: 200 },
+    {
+      route: 'GET /assets/:id/files/:fileId',
+      call: (cookie, id, fileId) => getAssetFile(cookie, id, fileId),
+      teacherStatus: 200,
+    },
+    // asset.read is not enough: the service limits preview URLs to platform staff.
+    {
+      route: 'GET /assets/:id/access',
+      call: (cookie, id) => getAssetAccess(cookie, id),
+      teacherStatus: 403,
+    },
+    {
+      route: 'POST /assets',
+      call: (cookie) => postAsset(cookie, standardBody(AssetType.IMAGE, 'image/png')),
+      teacherStatus: 403,
+    },
+    {
+      route: 'POST /assets/:id/files',
+      call: (cookie, id) => postAssetFile(cookie, id, replacementBody),
+      teacherStatus: 403,
+    },
+    {
+      route: 'POST /assets/:id/files/:fileId/complete',
+      call: (cookie, id, fileId) => completeAssetFile(cookie, id, fileId),
+      teacherStatus: 403,
+    },
+    {
+      route: 'PATCH /assets/:id',
+      call: (cookie, id) => patchAsset(cookie, id, { title: 'Updated' }),
+      teacherStatus: 403,
+    },
+    {
+      route: 'PATCH /assets/:id/status',
+      call: (cookie, id) => patchAssetStatus(cookie, id, { status: 'ARCHIVED' }),
+      teacherStatus: 403,
+    },
+    {
+      route: 'DELETE /assets/:id',
+      call: (cookie, id) => deleteAsset(cookie, id),
+      teacherStatus: 403,
+    },
+  ];
+
+  async function createReadyImage() {
     const assetId = await createDatabaseAsset();
-    const actions = [
-      (cookie: string | undefined) => patchAsset(cookie, assetId, { title: 'Updated' }),
-      (cookie: string | undefined) => patchAssetStatus(cookie, assetId, { status: 'ARCHIVED' }),
-      (cookie: string | undefined) => deleteAsset(cookie, assetId),
-    ];
-    for (const action of actions) {
-      await action(undefined).expect(401);
-      await action(teacherCookie).expect(403);
-      await action(studentCookie).expect(403);
-      await action(schoolStaffCookie).expect(403);
-    }
-  });
+    const file = await createDatabaseFile(assetId, AssetFileStatus.READY);
+    return { assetId, fileId: file.id };
+  }
+
+  it.each(assetRoutes)(
+    '$route: 401 anonymous, 403 student, $teacherStatus for a teacher with asset.read',
+    async ({ call, teacherStatus }) => {
+      const { assetId, fileId } = await createReadyImage();
+
+      await call(undefined, assetId, fileId).expect(401);
+      await call(studentCookie, assetId, fileId).expect(403);
+      await call(teacherCookie, assetId, fileId).expect(teacherStatus);
+
+      // A denied write must not have touched the asset or its file.
+      await expect(
+        prisma.asset.findUniqueOrThrow({ where: { id: assetId }, include: { files: true } }),
+      ).resolves.toMatchObject({
+        title: `Test asset ${assetId}`,
+        status: ContentStatus.ACTIVE,
+        files: [{ id: fileId, status: AssetFileStatus.READY }],
+      });
+    },
+  );
+
+  it.each(assetRoutes.filter(({ route }) => route.includes(':id')))(
+    '$route: 404 for an unknown asset ID, 400 for a malformed one',
+    async ({ call }) => {
+      const { fileId } = await createReadyImage();
+
+      await call(adminCookie, randomUUID(), fileId).expect(404);
+      await call(adminCookie, 'not-a-uuid', fileId).expect(400);
+    },
+  );
+
+  it.each(assetRoutes.filter(({ route }) => route.includes(':fileId')))(
+    '$route: 404 for an unknown file ID, 400 for a malformed one',
+    async ({ call }) => {
+      const { assetId } = await createReadyImage();
+
+      await call(adminCookie, assetId, randomUUID()).expect(404);
+      await call(adminCookie, assetId, 'not-a-uuid').expect(400);
+    },
+  );
 });

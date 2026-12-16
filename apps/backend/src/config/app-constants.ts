@@ -6,8 +6,12 @@ export const DB_STATEMENT_TIMEOUT_MILLISECONDS = 15_000;
 
 // Storage
 export const UPLOAD_URL_TTL_SECONDS = 900;
-export const UPLOAD_URL_LATE_PUT_GRACE_SECONDS = 5 * 60;
+// S3 accepts a PUT that started before URL expiry;
+export const UPLOAD_URL_LATE_PUT_GRACE_SECONDS = 60 * 60;
 export const DOWNLOAD_URL_TTL_SECONDS = 300;
+
+// Submissions
+export const MAX_SUBMISSION_FILE_BYTES = 25 * 1024 * 1024;
 
 // Assets
 export const ASSET_LIMITS_BYTES = {
@@ -24,6 +28,8 @@ export const ASSET_ACCESS_TTL_SECONDS = {
 export const CLEANUP_INTERVAL_SECONDS = 300;
 export const CLEANUP_BATCH_SIZE = 50;
 export const ASSET_STALE_FILE_AFTER_HOURS = 24;
+// Image/PDF processing runs inside the complete request; older PROCESSING rows were interrupted.
+export const ASSET_PROCESSING_TIMEOUT_MINUTES = 60;
 
 // Media
 export const MEDIA_COOKIE_TTL_SECONDS = 7_200;

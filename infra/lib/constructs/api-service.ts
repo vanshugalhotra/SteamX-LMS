@@ -96,7 +96,8 @@ export class ApiService extends Construct {
     );
     taskDefinition.addToTaskRolePolicy(
       new iam.PolicyStatement({
-        actions: ['mediaconvert:GetJob'],
+        // CancelJob: the video poller cancels timed-out jobs before failing the file.
+        actions: ['mediaconvert:GetJob', 'mediaconvert:CancelJob'],
         resources: [jobArn],
       }),
     );

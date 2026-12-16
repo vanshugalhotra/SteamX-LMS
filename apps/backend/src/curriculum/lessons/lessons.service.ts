@@ -9,6 +9,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus } from '../../generated/prisma/client.js';
 import {
   getPostgresCode,
+  getPrismaReason,
   isForeignKeyViolation,
   isPrismaKnownError,
   throwNotFoundOnMissing,
@@ -16,7 +17,7 @@ import {
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
-import { canTransitionContentStatus } from '../content-status.js';
+import { changeContentStatus } from '../content-status.js';
 import type { CreateLessonDto } from './dto/create-lesson.dto.js';
 import type { LessonResponseDto } from './dto/lesson-response.dto.js';
 import type { ReorderLessonsDto } from './dto/reorder-lessons.dto.js';
@@ -120,12 +121,28 @@ export class LessonsService {
     if (Object.values(body).every((value) => value === undefined)) {
       throw new BadRequestException(API_ERROR.EMPTY_UPDATE);
     }
-    const lesson = await this.lessons.update(id, body);
+    const lesson = await this.updateOrExplain(id, body);
     if (!lesson) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
     this.logger.info({ actorId: actor.userId, lessonId: lesson.id }, 'Lesson updated');
     return toLessonResponse(lesson);
+  }
+
+  /** Maps the DB guard that keeps a published assignment's anchor lesson STUDENT to a 409. */
+  private async updateOrExplain(id: string, body: UpdateLessonDto) {
+    try {
+      return await this.lessons.update(id, body);
+    } catch (error) {
+      if (
+        isPrismaKnownError(error) &&
+        (error.code === 'P2004' || getPostgresCode(error) === '23000') &&
+        getPrismaReason(error).toLowerCase().includes('anchoring a published assignment')
+      ) {
+        throw new ConflictException(API_ERROR.LESSON_ANCHORS_PUBLISHED_ASSIGNMENT);
+      }
+      throw error;
+    }
   }
 
   // ─────────────────────────────────────────
@@ -139,61 +156,24 @@ export class LessonsService {
     status: ContentStatus,
   ): Promise<LessonResponseDto> {
     assertPlatformStaff(actor);
-    const current = await this.lessons.findById(id);
-    if (!current) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
-    }
-    if (current.status === status) {
-      return toLessonResponse(current);
-    }
-    if (!canTransitionContentStatus(current.status, status)) {
-      throw new ConflictException(API_ERROR.INVALID_STATUS_TRANSITION);
-    }
-    if (status === ContentStatus.ACTIVE && current.module.status !== ContentStatus.ACTIVE) {
-      throw new ConflictException(API_ERROR.PARENT_NOT_ACTIVE);
-    }
-
-    try {
-      const lesson = await this.lessons.updateStatus(id, current.status, status);
-      if (!lesson) {
-        const latest = await this.lessons.findById(id);
-        if (!latest) {
-          throw new NotFoundException(API_ERROR.NOT_FOUND);
-        }
-        if (latest.status === status) {
-          return toLessonResponse(latest);
-        }
-        if (status === ContentStatus.ACTIVE && latest.module.status !== ContentStatus.ACTIVE) {
-          throw new ConflictException(API_ERROR.PARENT_NOT_ACTIVE);
-        }
-        throw new ConflictException(API_ERROR.INVALID_STATUS_TRANSITION);
-      }
-
+    const { record, previous } = await changeContentStatus({
+      next: status,
+      load: () => this.lessons.findById(id),
+      write: (current) => this.lessons.updateStatus(id, current, status),
+      parentStatus: (lesson) => lesson.module.status,
+    });
+    if (previous) {
       this.logger.info(
         {
           actorId: actor.userId,
-          lessonId: lesson.id,
-          oldStatus: current.status,
-          newStatus: lesson.status,
+          lessonId: record.id,
+          oldStatus: previous,
+          newStatus: record.status,
         },
         'Lesson status changed',
       );
-      return toLessonResponse(lesson);
-    } catch (error) {
-      if (
-        isPrismaKnownError(error) &&
-        (error.code === 'P2004' ||
-          getPostgresCode(error) === '23000' ||
-          getPostgresCode(error) === '23514')
-      ) {
-        throw new ConflictException(
-          status === ContentStatus.ACTIVE
-            ? API_ERROR.PARENT_NOT_ACTIVE
-            : API_ERROR.INVALID_STATUS_TRANSITION,
-        );
-      }
-      throw error;
     }
+    return toLessonResponse(record);
   }
 
   // ─────────────────────────────────────────
@@ -211,10 +191,9 @@ export class LessonsService {
       );
     } catch (error) {
       if (isForeignKeyViolation(error)) {
-        throw new ConflictException({
-          ...API_ERROR.RESOURCE_IN_USE,
-          message: 'A lesson with content blocks must have its blocks removed first.',
-        });
+        // Blocks, releases, completions, assignments and templates all block deletion; the FK
+        // error does not say which, so the message must not name one.
+        throw new ConflictException(API_ERROR.RESOURCE_IN_USE);
       }
       throwNotFoundOnMissing(error);
       throw error;

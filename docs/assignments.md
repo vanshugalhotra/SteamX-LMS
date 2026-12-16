@@ -21,7 +21,8 @@ and template copies start as `DRAFT`. Publishing makes an assignment visible; un
 without changing its original publish time.
 
 Publishing requires an active delivery, a current course subscription, a due date, a valid blueprint,
-and a student-facing lesson if the assignment is lesson-anchored. A template copy must use an active
+and a student-facing lesson if the assignment is lesson-anchored (also a DB trigger; the lesson then
+stays `STUDENT` while published, see [Curriculum](./curriculum.md#hierarchy)). A template copy must use an active
 template from the delivery's course. It cannot be copied twice into the same delivery.
 
 Title, description, due date, and resubmission setting can be changed in any status. A published
@@ -77,7 +78,8 @@ records together. Failed writes queue copied objects for cleanup. Resubmission r
 and queues their exact storage keys.
 
 Students and assigned teachers download files through separate authorized routes. The routes return
-short-lived URLs; submission metadata does not expose storage keys or permanent URLs.
+short-lived URLs; submission metadata does not expose storage keys or permanent URLs. Key layout,
+the pending/final tag lifecycle and cleanup timing are in [Storage](./storage.md).
 
 ## Teacher progress
 

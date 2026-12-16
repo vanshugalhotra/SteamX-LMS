@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { AssetFileStatus, AssetType, ContentStatus } from '../../generated/prisma/client.js';
 import { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
-import { AssetFileDto } from './asset-response.dto.js';
+import { AssetFileDto, LAST_ERROR_DESCRIPTION } from './asset-response.dto.js';
 
 export class AssetListFileDto {
   @ApiProperty({ format: 'uuid' })
@@ -10,7 +10,7 @@ export class AssetListFileDto {
   @ApiProperty({ enum: AssetFileStatus })
   status!: AssetFileStatus;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ nullable: true, description: LAST_ERROR_DESCRIPTION })
   lastError!: string | null;
 
   @ApiProperty({ nullable: true, maxLength: 255 })

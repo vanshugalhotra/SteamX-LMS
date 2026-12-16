@@ -717,6 +717,54 @@ describe('Lesson content endpoint (e2e)', () => {
     ).toBe(0);
   });
 
+  // PostgreSQL jsonb cannot store U+0000, so validation must reject it before the insert.
+  it('rejects NUL characters in every text field with a 400 instead of a database error', async () => {
+    const lessonId = await createLesson();
+    const assetId = await createAsset(AssetType.IMAGE, { fileStatus: AssetFileStatus.READY });
+    const nulText = 'before\u0000after';
+
+    const response = await putContent(adminCookie, lessonId, {
+      expectedVersion: 0,
+      blocks: [
+        {
+          id: randomUUID(),
+          type: BlockType.RICH_TEXT,
+          content: {
+            format: 'tiptap',
+            doc: {
+              type: 'doc',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: nulText }] }],
+            },
+          },
+        },
+        {
+          id: randomUUID(),
+          type: BlockType.ACCORDION,
+          content: { title: nulText, body: { format: 'tiptap', doc: { type: 'doc' } } },
+        },
+        {
+          id: randomUUID(),
+          type: BlockType.IMAGE,
+          assetId,
+          content: { alt: nulText, caption: nulText },
+        },
+      ],
+    }).expect(400);
+
+    expect(response.body).toMatchObject({ code: 'INVALID_LESSON_CONTENT' });
+    expect(response.body.details).toEqual(
+      expect.arrayContaining(
+        [
+          'blocks[0].content.doc.content[0].content[0].text',
+          'blocks[1].content.title',
+          'blocks[2].content.alt',
+          'blocks[2].content.caption',
+        ].map((path) => expect.objectContaining({ path, code: 'INVALID_CHARACTER' })),
+      ),
+    );
+    expect(await prisma.lessonBlock.count({ where: { lessonId } })).toBe(0);
+  });
+
   it('rejects unsupported, nested, duplicate, oversized, malformed-link, and unknown-field blocks', async () => {
     const lessonId = await createLesson();
     const richText = (id: string) => ({
@@ -869,8 +917,11 @@ describe('Lesson content endpoint (e2e)', () => {
     ).toBe(2);
 
     const repository = app.get(LessonContentRepository);
+    // The first insert (top-level rows) succeeds; the second (column children) fails mid-transaction.
+    const createBlocks = repository.createBlocks.bind(repository);
     const createChildren = vi
-      .spyOn(repository, 'createChildBlocks')
+      .spyOn(repository, 'createBlocks')
+      .mockImplementationOnce(createBlocks)
       .mockRejectedValueOnce(new Error('Simulated child insert failure'));
     const failure = await putContent(adminCookie, lessonId, {
       expectedVersion: 2,

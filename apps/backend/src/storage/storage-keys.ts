@@ -49,6 +49,22 @@ export function assertValidKey(key: string): void {
   }
 }
 
+/** Pending submission uploads are tagged so the bucket lifecycle rule expires unsubmitted files. */
+export function isPendingSubmissionKey(key: string): boolean {
+  return key.startsWith('submissions/') && key.includes('/pending/');
+}
+
+/** Copies are only valid from a pending submission upload to its final, untagged-for-expiry key. */
+export function assertSubmissionPromotion(sourceKey: string, destinationKey: string): void {
+  if (
+    !isPendingSubmissionKey(sourceKey) ||
+    !destinationKey.startsWith('submissions/') ||
+    isPendingSubmissionKey(destinationKey)
+  ) {
+    throw new StorageInvalidArgumentError('Copy must promote a pending submission to a final key');
+  }
+}
+
 /**
  * Prefixes must end at a resource boundary, e.g. `assets/<uuid>/`.
  * School-wide `submissions/<schoolId>/` prefixes are also valid for purge workflows.

@@ -45,6 +45,7 @@ export const API_ERROR = {
     INTERNAL_ERROR: 'Internal server error',
     DATABASE_UNAVAILABLE: 'Database temporarily unavailable',
     DATABASE_QUERY_TIMEOUT: 'Database query timed out',
+    STORAGE_UNAVAILABLE: 'File storage temporarily unavailable',
     HTTP_ERROR: 'Request failed',
   }),
 
@@ -89,6 +90,7 @@ export const API_ERROR = {
     CANNOT_DEACTIVATE_SELF: 'You cannot change your own status.',
     CANNOT_DELETE_SELF: 'You cannot delete your own account.',
     LAST_ADMIN_CANNOT_BE_DELETED: 'The last active admin cannot be deleted.',
+    LAST_ADMIN_CANNOT_BE_DEACTIVATED: 'The last active admin cannot be deactivated.',
   }),
 
   ...defineErrors({
@@ -180,8 +182,11 @@ export const API_ERROR = {
   ...defineErrors({
     // Curriculum
     INVALID_ORDER: 'The supplied IDs must include every item in the parent exactly once',
-    PARENT_NOT_ACTIVE: notActive('Parent course'),
+    // Shared by module (parent = course) and lesson (parent = module) activation.
+    PARENT_NOT_ACTIVE: notActive('Parent'),
     INVALID_STATUS_TRANSITION: 'The requested content status transition is not allowed',
+    LESSON_ANCHORS_PUBLISHED_ASSIGNMENT:
+      'The lesson anchors a published assignment and must keep STUDENT audience',
     INVALID_LESSON_CONTENT: 'Lesson content is invalid',
     VERSION_CONFLICT: 'Lesson content has changed since it was read',
   }),

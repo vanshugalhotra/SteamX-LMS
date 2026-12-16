@@ -7,18 +7,13 @@ import {
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus } from '../../generated/prisma/client.js';
-import {
-  getPostgresCode,
-  isForeignKeyViolation,
-  isPrismaKnownError,
-  throwNotFoundOnMissing,
-} from '../../common/errors/prisma-error.js';
+import { isForeignKeyViolation, throwNotFoundOnMissing } from '../../common/errors/prisma-error.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { paginate } from '../../common/pagination/paginate.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import type { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
-import { canTransitionContentStatus } from '../content-status.js';
+import { changeContentStatus } from '../content-status.js';
 import type { CourseListQueryDto } from './dto/course-list-query.dto.js';
 import type { CourseResponseDto } from './dto/course-response.dto.js';
 import type { CreateCourseDto } from './dto/create-course.dto.js';
@@ -111,49 +106,23 @@ export class CoursesService {
     status: ContentStatus,
   ): Promise<CourseResponseDto> {
     assertPlatformStaff(actor);
-    const current = await this.courses.findById(id);
-    if (!current) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
-    }
-    if (current.status === status) {
-      return toCourseResponse(current);
-    }
-    if (!canTransitionContentStatus(current.status, status)) {
-      throw new ConflictException(API_ERROR.INVALID_STATUS_TRANSITION);
-    }
-
-    try {
-      const course = await this.courses.updateStatus(id, current.status, status);
-      if (!course) {
-        const latest = await this.courses.findById(id);
-        if (!latest) {
-          throw new NotFoundException(API_ERROR.NOT_FOUND);
-        }
-        if (latest.status === status) {
-          return toCourseResponse(latest);
-        }
-        throw new ConflictException(API_ERROR.INVALID_STATUS_TRANSITION);
-      }
-
+    const { record, previous } = await changeContentStatus({
+      next: status,
+      load: () => this.courses.findById(id),
+      write: (current) => this.courses.updateStatus(id, current, status),
+    });
+    if (previous) {
       this.logger.info(
         {
           actorId: actor.userId,
-          courseId: course.id,
-          oldStatus: current.status,
-          newStatus: course.status,
+          courseId: record.id,
+          oldStatus: previous,
+          newStatus: record.status,
         },
         'Course status changed',
       );
-      return toCourseResponse(course);
-    } catch (error) {
-      if (
-        isPrismaKnownError(error) &&
-        (error.code === 'P2004' || getPostgresCode(error) === '23000')
-      ) {
-        throw new ConflictException(API_ERROR.INVALID_STATUS_TRANSITION);
-      }
-      throw error;
     }
+    return toCourseResponse(record);
   }
 
   // ─────────────────────────────────────────

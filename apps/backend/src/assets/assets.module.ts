@@ -2,13 +2,13 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { AssetsController } from './assets.controller.js';
-import { AssetUsageRepository } from './library/asset-usage.repository.js';
+import { AssetUsageRepository } from './asset-usage.repository.js';
 import { AssetsRepository } from './assets.repository.js';
 import { AssetsService } from './assets.service.js';
 import { AssetAccessService } from './asset-access.service.js';
 import { MediaCookieSigner } from './media-cookie-signer.js';
-import { AssetCleanupService } from './cleanup/asset-cleanup.service.js';
-import { CleanupScheduler } from './cleanup/cleanup-scheduler.js';
+import { AssetCleanupService } from './asset-cleanup.service.js';
+import { AssetCleanupScheduler } from './asset-cleanup-scheduler.js';
 import { AssetProcessingModule } from './processing/asset-processing.module.js';
 import { MediaConvertStatusService } from './processing/mediaconvert-status.service.js';
 import { MediaConvertStatusScheduler } from './processing/mediaconvert-status-scheduler.js';
@@ -24,7 +24,7 @@ import { MediaConvertStatusScheduler } from './processing/mediaconvert-status-sc
     AssetAccessService,
     MediaCookieSigner,
     AssetCleanupService,
-    CleanupScheduler,
+    AssetCleanupScheduler,
     MediaConvertStatusService,
     MediaConvertStatusScheduler,
   ],

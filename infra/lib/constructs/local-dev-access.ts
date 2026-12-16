@@ -70,7 +70,8 @@ export class LocalDevAccess extends Construct {
     );
     this.user.addToPolicy(
       new iam.PolicyStatement({
-        actions: ['mediaconvert:GetJob'],
+        // CancelJob: the video poller cancels timed-out jobs before failing the file.
+        actions: ['mediaconvert:GetJob', 'mediaconvert:CancelJob'],
         resources: [jobArn],
       }),
     );

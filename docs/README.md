@@ -18,10 +18,14 @@ This index helps developers find the guide for the task they are working on.
 | Check whether a course is usable now              | [Entitlements](./entitlements.md)                                                                                            |
 | Understand rate limits, WAF, or pool backpressure | [Rate-limiting strategy](./architecture/rate-limiting-strategy.md)                                                           |
 | Change persistence rules or a migration           | [Database](./architecture/database.md)                                                                                       |
+| Author courses, modules, lessons or their status  | [Curriculum](./curriculum.md)                                                                                                |
 | Change lesson block content                       | [Lesson content](./architecture/lesson-content.md)                                                                           |
 | Work with assignments, grading, and submissions   | [Assignments](./assignments.md)                                                                                              |
+| Upload, replace, or serve library assets          | [Assets](./assets.md)                                                                                                        |
+| Understand file storage, upload URLs, or cleanup  | [Storage](./storage.md)                                                                                                      |
 | Manage schools, status, delete or purge           | [Schools](./schools.md)                                                                                                      |
 | Manage class sections                             | [Class sections](./class-sections.md)                                                                                        |
+| Manage user accounts, status, reset or delete     | [Users](./users.md)                                                                                                          |
 | Understand a recorded design choice               | [Decisions](./architecture/decisions.md)                                                                                     |
 | Interpret an API error                            | [API error codes](./api/error-codes.md)                                                                                      |
 | Plan retry behavior for mutating routes           | [Retry safety](./api/retry-safety.md)                                                                                        |

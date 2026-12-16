@@ -82,48 +82,47 @@ export function isForeignKeyViolation(error: unknown): boolean {
   );
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function stringsOf(value: unknown): string[] {
+  const values = Array.isArray(value) ? value : [value];
+  return values.filter((item): item is string => typeof item === 'string');
+}
+
+/**
+ * Lists what a unique violation (P2002) names: Prisma's `target`, or the driver adapter's
+ * constraint index or fields. Returns undefined for any other error.
+ */
+export function uniqueViolationTargets(error: unknown): string[] | undefined {
+  if (!isPrismaKnownError(error) || error.code !== 'P2002') {
+    return undefined;
+  }
+  const meta = isRecord(error.meta) ? error.meta : {};
+  const adapterError = isRecord(meta.driverAdapterError) ? meta.driverAdapterError : {};
+  const cause = isRecord(adapterError.cause) ? adapterError.cause : {};
+  const constraint = isRecord(cause.constraint) ? cause.constraint : {};
+  return [
+    ...stringsOf(meta.target),
+    ...stringsOf(constraint.index),
+    ...stringsOf(constraint.fields),
+  ];
+}
+
+/** Identifies a unique violation on the SteamX ID column or its index. */
+export function isSteamxIdUniqueViolation(error: unknown): boolean {
+  return (uniqueViolationTargets(error) ?? []).some((target) => /steamx.?id/i.test(target));
+}
+
 /** Identifies a primary-key uniqueness conflict without matching email or SteamX ID constraints. */
 export function isPrimaryKeyConflict(error: unknown): boolean {
-  if (!isPrismaKnownError(error) || error.code !== 'P2002') {
-    return false;
-  }
-
-  if (typeof error.meta === 'object' && error.meta !== null) {
-    const meta = error.meta as Record<string, unknown>;
-    const target = meta.target;
-    const targets = Array.isArray(target) ? target : [target];
-    if (targets.some((value) => typeof value === 'string' && /(?:^|_)pkey$/i.test(value))) {
-      return true;
-    }
-    if (
-      targets.length === 1 &&
-      typeof targets[0] === 'string' &&
-      targets[0].toLowerCase() === 'id'
-    ) {
-      return true;
-    }
-
-    if ('driverAdapterError' in meta) {
-      const adapterError = meta.driverAdapterError;
-      if (typeof adapterError === 'object' && adapterError !== null && 'cause' in adapterError) {
-        const cause = adapterError.cause;
-        if (typeof cause === 'object' && cause !== null && 'constraint' in cause) {
-          const constraint = cause.constraint;
-          if (
-            typeof constraint === 'object' &&
-            constraint !== null &&
-            'index' in constraint &&
-            typeof constraint.index === 'string' &&
-            /(?:^|_)pkey$/i.test(constraint.index)
-          ) {
-            return true;
-          }
-        }
-      }
-    }
-  }
-
-  return false;
+  const targets = uniqueViolationTargets(error) ?? [];
+  return (
+    targets.some((target) => /(?:^|_)pkey$/i.test(target)) ||
+    // Prisma's target and the adapter's fields can both report the same single `id` column.
+    (targets.length > 0 && targets.every((target) => target.toLowerCase() === 'id'))
+  );
 }
 
 /** Returns the final non-empty line from a Prisma or adapter error message. */

@@ -25,7 +25,7 @@ import type { LessonContentTree } from './lesson-content.types.js';
 /**
  * Two rare save races are deliberately not handled: another lesson can claim a colliding block
  * UUID at the same instant, and an asset can be deleted between reference validation and insert.
- * Both surface as a logged generic 500.
+ * The global filter maps them to 409 CONFLICT and 409 RELATED_DATA_CONFLICT; the save rolls back.
  */
 @Injectable()
 export class LessonContentService {
@@ -149,8 +149,9 @@ export class LessonContentService {
 
       const flattened = flattenBlocks(incoming, id);
       await this.content.deleteBlocks(tx, id);
-      await this.content.createTopLevelBlocks(tx, flattened.topLevel);
-      await this.content.createChildBlocks(tx, flattened.children);
+      // Parents first: the child FK and trigger need the TWO_COLUMN row to exist.
+      await this.content.createBlocks(tx, flattened.topLevel);
+      await this.content.createBlocks(tx, flattened.children);
       const updated = await this.content.incrementVersion(tx, id);
       const response = toLessonContentResponse(updated.contentVersion, incoming, summaries);
       this.logSave(actor.userId, id, blockCount, assetIds.length, true, updated.contentVersion);

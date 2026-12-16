@@ -365,7 +365,12 @@ describe('AppStack', () => {
           (action) =>
             action.startsWith('s3:') ||
             ecsExecActions.has(action) ||
-            ['mediaconvert:CreateJob', 'mediaconvert:GetJob', 'iam:PassRole'].includes(action),
+            [
+              'mediaconvert:CreateJob',
+              'mediaconvert:GetJob',
+              'mediaconvert:CancelJob',
+              'iam:PassRole',
+            ].includes(action),
         ),
     ).toBe(true);
 
@@ -388,6 +393,10 @@ describe('AppStack', () => {
     const getJob = mediaConvertByAction.get('mediaconvert:GetJob');
     expect(JSON.stringify(getJob?.Resource)).toContain(
       `:mediaconvert:${stagingConfig.region}:${testAccount}:jobs/*`,
+    );
+    // The video poller cancels timed-out jobs so their output cannot land after cleanup.
+    expect([...actionsFor(getJob!)].sort()).toEqual(
+      ['mediaconvert:CancelJob', 'mediaconvert:GetJob'].sort(),
     );
     const passRole = mediaConvertByAction.get('iam:PassRole');
     expect(JSON.stringify(passRole?.Resource)).toContain('MediaConvertRole');

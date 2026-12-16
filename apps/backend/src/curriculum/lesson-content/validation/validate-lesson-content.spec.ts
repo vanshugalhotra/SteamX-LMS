@@ -1,11 +1,7 @@
 import { BlockType } from '../../../generated/prisma/enums.js';
 import { describe, expect, it } from 'vitest';
 import { MAX_BLOCKS, MAX_ISSUES } from './limits.js';
-import {
-  collectAssetIds,
-  collectBlockIds,
-  validateLessonContent,
-} from './validate-lesson-content.js';
+import { collectAssetIds, validateLessonContent } from './validate-lesson-content.js';
 import type { NormalizedBlock } from './types.js';
 
 const id = (number: number): string =>
@@ -154,6 +150,34 @@ describe('validateLessonContent', () => {
       'INVALID_ID',
       'blocks[0].id',
     ],
+    [
+      block(BlockType.ACCORDION, 1, { content: { title: 'a\u0000b', body: richDoc } }),
+      'INVALID_CHARACTER',
+      'blocks[0].content.title',
+    ],
+    [
+      block(BlockType.IMAGE, 1, { assetId: id(18), content: { alt: 'a\u0000b' } }),
+      'INVALID_CHARACTER',
+      'blocks[0].content.alt',
+    ],
+    [
+      block(BlockType.VIDEO, 1, { assetId: id(19), content: { caption: '\u0000' } }),
+      'INVALID_CHARACTER',
+      'blocks[0].content.caption',
+    ],
+    [
+      block(BlockType.RICH_TEXT, 1, {
+        content: {
+          format: 'tiptap',
+          doc: {
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a\u0000b' }] }],
+          },
+        },
+      }),
+      'INVALID_CHARACTER',
+      'blocks[0].content.doc.content[0].content[0].text',
+    ],
   ])('rejects invalid block %j with its code and path', (item, code, path) => {
     const result = validateLessonContent({ blocks: [item] });
     expect(result.ok).toBe(false);
@@ -277,8 +301,9 @@ describe('validateLessonContent', () => {
     expect(second).toEqual(first);
   });
 
-  it('collects unique asset ids and block ids in tree order', () => {
+  it('collects unique asset ids from top-level blocks and columns', () => {
     const normalized = [
+      { id: id(4), type: BlockType.PDF, assetId: id(31), content: {} },
       {
         id: id(1),
         type: BlockType.TWO_COLUMN,
@@ -288,9 +313,9 @@ describe('validateLessonContent', () => {
           { id: id(3), type: BlockType.VIDEO, assetId: id(30), content: {} },
         ],
       },
+      { id: id(5), type: BlockType.RICH_TEXT, content: {} },
     ] as NormalizedBlock[];
-    expect(collectAssetIds(normalized)).toEqual([id(30)]);
-    expect(collectBlockIds(normalized)).toEqual([id(1), id(2), id(3)]);
+    expect(collectAssetIds(normalized).sort()).toEqual([id(30), id(31)]);
   });
 
   it.each([undefined, null, 0, 'x', [], {}, [null, 0, 'bad'], 'x'.repeat(100_000)])(

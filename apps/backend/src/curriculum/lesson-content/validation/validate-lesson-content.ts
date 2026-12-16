@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { MAX_BLOCKS, MAX_ISSUES } from './limits.js';
 import { blockDefinitions } from '../block-definitions/registry.js';
 import { addIssue, isObject } from './helpers.js';
+import { walkBlocks } from '../tree/walk-blocks.js';
 import type { Issue, NormalizedBlock } from './types.js';
 
 /**
@@ -193,32 +194,8 @@ export function validateLessonContent(input: unknown): ValidationResult {
 /** Returns unique asset IDs from top-level blocks and column children. */
 export function collectAssetIds(blocks: NormalizedBlock[]): string[] {
   const ids = new Set<string>();
-  const pending = [...blocks];
-  for (let index = 0; index < pending.length; index++) {
-    const block = pending[index];
-    if (!block) continue;
+  walkBlocks(blocks, ({ block }) => {
     if (block.assetId) ids.add(block.assetId);
-    if (block.columns) {
-      for (const child of block.columns) if (child) pending.push(child);
-    }
-  }
+  });
   return [...ids];
-}
-
-/** Returns block IDs in visual order, including blocks nested in columns. */
-export function collectBlockIds(blocks: NormalizedBlock[]): string[] {
-  const ids: string[] = [];
-  const pending = [...blocks].reverse();
-  while (pending.length) {
-    const block = pending.pop();
-    if (!block) continue;
-    ids.push(block.id);
-    if (block.columns) {
-      for (let index = block.columns.length - 1; index >= 0; index--) {
-        const child = block.columns[index];
-        if (child) pending.push(child);
-      }
-    }
-  }
-  return ids;
 }

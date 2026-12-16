@@ -8,6 +8,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import { PERMISSION } from '../../src/auth/permissions.js';
+import { API_ERROR } from '../../src/common/errors/api-errors.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { ContentStatus, LessonAudience } from '../../src/generated/prisma/client.js';
 import { PrismaClient } from '../../src/generated/prisma/client.js';
@@ -61,6 +62,10 @@ describe('Lessons endpoints (e2e)', () => {
           where: { courseId: { in: createdCourseIds } },
           select: { id: true },
         });
+        await tx.assignment.deleteMany({ where: { courseId: { in: createdCourseIds } } });
+        await tx.delivery.deleteMany({ where: { courseId: { in: createdCourseIds } } });
+        await tx.subscription.deleteMany({ where: { courseId: { in: createdCourseIds } } });
+        await tx.assignmentTemplate.deleteMany({ where: { courseId: { in: createdCourseIds } } });
         await tx.lessonBlock.deleteMany({
           where: { lessonId: { in: lessons.map(({ id }) => id) } },
         });
@@ -316,7 +321,16 @@ describe('Lessons endpoints (e2e)', () => {
     await patchModuleStatus(activeModuleId, ContentStatus.ACTIVE).expect(200);
     await patchModuleStatus(draftModuleId, ContentStatus.ACTIVE).expect(200);
     await patchLessonStatus(adminCookie, lesson.id, ContentStatus.ACTIVE).expect(200);
+    const draftModuleLesson = await createLesson(draftModuleId, 'Waiting for module');
     await patchModuleStatus(draftModuleId, ContentStatus.ARCHIVED).expect(200);
+    // The course is ACTIVE here; the message must not blame the course for an inactive module.
+    const inactiveModule = await patchLessonStatus(
+      adminCookie,
+      draftModuleLesson.id,
+      ContentStatus.ACTIVE,
+    ).expect(409);
+    expect(inactiveModule.body).toMatchObject(API_ERROR.PARENT_NOT_ACTIVE);
+    expect(inactiveModule.body.message).not.toMatch(/course/i);
 
     const invalidTransition = await patchLessonStatus(
       adminCookie,
@@ -357,11 +371,71 @@ describe('Lessons endpoints (e2e)', () => {
       },
     });
     const conflict = await deleteLesson(adminCookie, blocked.id).expect(409);
-    expect(conflict.body.code).toBe('RESOURCE_IN_USE');
-    expect(conflict.body.message).toBe(
-      'A lesson with content blocks must have its blocks removed first.',
-    );
+    expect(conflict.body).toMatchObject(API_ERROR.RESOURCE_IN_USE);
     await getLesson(adminCookie, blocked.id).expect(200);
+  });
+
+  it('keeps STUDENT audience while a published assignment is anchored to the lesson', async () => {
+    const courseId = await createCourse(`Anchor ${randomUUID().slice(0, 8)}`);
+    await patchCourseStatus(courseId, ContentStatus.ACTIVE).expect(200);
+    const moduleId = await createModule(courseId, 'Module');
+    const lesson = await createLesson(moduleId, 'Anchor lesson', LessonAudience.STUDENT);
+    const schoolId = fixture.schoolA.school.id;
+    await prisma.subscription.create({
+      data: {
+        schoolId,
+        courseId,
+        startDate: new Date('2000-01-01T00:00:00.000Z'),
+        endDate: new Date('2099-12-31T00:00:00.000Z'),
+        maxDeliveries: 1,
+      },
+    });
+    const delivery = await prisma.delivery.create({
+      data: { schoolId, courseId, label: `Anchor ${randomUUID()}`, academicYear: '2026-27' },
+    });
+    const assignment = await prisma.assignment.create({
+      data: {
+        schoolId,
+        deliveryId: delivery.id,
+        courseId,
+        lessonId: lesson.id,
+        title: 'Anchored',
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        dueAt: new Date('2099-01-01T00:00:00.000Z'),
+      },
+    });
+
+    const conflict = await patchLesson(adminCookie, lesson.id, {
+      audience: LessonAudience.TEACHER_ONLY,
+    }).expect(409);
+    expect(conflict.body).toMatchObject(API_ERROR.LESSON_ANCHORS_PUBLISHED_ASSIGNMENT);
+    expect((await getLesson(adminCookie, lesson.id).expect(200)).body.audience).toBe(
+      LessonAudience.STUDENT,
+    );
+    await patchLesson(adminCookie, lesson.id, { title: 'Renamed anchor' }).expect(200);
+
+    await prisma.assignment.update({
+      where: { id: assignment.id },
+      data: { status: 'UNPUBLISHED' },
+    });
+    await patchLesson(adminCookie, lesson.id, { audience: LessonAudience.TEACHER_ONLY }).expect(
+      200,
+    );
+  });
+
+  it('does not blame content blocks when another dependency blocks lesson deletion', async () => {
+    const courseId = await createCourse(`Delete ref ${randomUUID().slice(0, 8)}`);
+    const moduleId = await createModule(courseId, 'Module');
+    const lesson = await createLesson(moduleId, 'Referenced by a template');
+    await prisma.assignmentTemplate.create({
+      data: { courseId, lessonId: lesson.id, title: 'Template', blueprint: { items: [] } },
+    });
+
+    const conflict = await deleteLesson(adminCookie, lesson.id).expect(409);
+
+    expect(conflict.body).toMatchObject(API_ERROR.RESOURCE_IN_USE);
+    expect(conflict.body.message).not.toMatch(/block/i);
   });
 
   it('validates request bodies and reports unknown parents and lessons', async () => {
