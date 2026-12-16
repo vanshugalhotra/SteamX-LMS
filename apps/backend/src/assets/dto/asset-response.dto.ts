@@ -1,6 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { AssetFileStatus, AssetType, ContentStatus } from '../../generated/prisma/client.js';
 
+/** Swagger text for `lastError`; the values are listed in docs/assets.md. */
+export const LAST_ERROR_DESCRIPTION =
+  'Set when status is FAILED: SIZE_MISMATCH, TYPE_MISMATCH, FILE_TOO_LARGE, CONTENT_NOT_RECOGNIZED, ' +
+  'ASSET_TYPE_NOT_SUPPORTED, PROCESSING_FAILED, MEDIACONVERT_JOB_FAILED or PROCESSING_TIMED_OUT.';
+
 /** Public identity and content status; file-specific state is returned separately. */
 export class AssetDto {
   @ApiProperty({ format: 'uuid' })
@@ -42,7 +47,7 @@ export class AssetFileDto {
   @ApiProperty({ nullable: true, type: Number })
   sizeBytes!: number | null;
 
-  @ApiProperty({ nullable: true, maxLength: 255 })
+  @ApiProperty({ nullable: true, maxLength: 255, description: LAST_ERROR_DESCRIPTION })
   lastError!: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })

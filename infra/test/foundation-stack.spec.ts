@@ -701,6 +701,9 @@ describe('FoundationStack', () => {
     expect(JSON.stringify(mediaConvertByAction.get('mediaconvert:GetJob')?.Resource)).toContain(
       `:mediaconvert:ap-south-1:${testAccount}:jobs/*`,
     );
+    expect([...actionNames(mediaConvertByAction.get('mediaconvert:GetJob')!)].sort()).toEqual(
+      ['mediaconvert:CancelJob', 'mediaconvert:GetJob'].sort(),
+    );
     const passRole = mediaConvertByAction.get('iam:PassRole');
     expect(JSON.stringify(passRole?.Resource)).toContain('MediaConvertRole');
     expect(passRole?.Condition).toEqual({

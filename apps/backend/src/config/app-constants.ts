@@ -28,6 +28,8 @@ export const ASSET_ACCESS_TTL_SECONDS = {
 export const CLEANUP_INTERVAL_SECONDS = 300;
 export const CLEANUP_BATCH_SIZE = 50;
 export const ASSET_STALE_FILE_AFTER_HOURS = 24;
+// Image/PDF processing runs inside the complete request; older PROCESSING rows were interrupted.
+export const ASSET_PROCESSING_TIMEOUT_MINUTES = 60;
 
 // Media
 export const MEDIA_COOKIE_TTL_SECONDS = 7_200;

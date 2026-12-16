@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AssetFileStatus } from '../../generated/prisma/client.js';
-import type { AssetFileSelection } from './asset-file-selection.js';
-import { pickCurrentFile } from './asset-library.js';
+import { AssetFileStatus } from '../generated/prisma/client.js';
+import type { AssetFileSelection } from './assets.types.js';
+import { pickCurrentFile } from './assets.mapper.js';
 
 function file(id: string, status: AssetFileStatus, createdAt: string): AssetFileSelection {
   return {

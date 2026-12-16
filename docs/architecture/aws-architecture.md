@@ -108,7 +108,7 @@ Buckets, keys, access, lifecycle rules and retention: see [Storage](../storage.m
 
 - Admin uploads the original video with a presigned S3 `PUT`.
 - The API creates a MediaConvert job for HLS at 480p and 720p, using 6-second segments.
-- A MediaConvert status poller that marks the asset `READY` is planned; no poller is implemented yet.
+- A MediaConvert status poller marks the file `READY` or `FAILED`; see [Assets](../assets.md).
 - For playback, the API checks authentication, school subscription, and lesson release, then issues
   CloudFront signed cookies scoped only to that file's `hls/` prefix, never the original upload.
 - Signed cookies have a short 1–2 hour TTL and are re-issued when the viewer switches videos.

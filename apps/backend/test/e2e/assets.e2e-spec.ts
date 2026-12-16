@@ -7,6 +7,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { vi } from 'vitest';
 import {
+  CancelJobCommand,
   CreateJobCommand,
   GetJobCommand,
   JobStatus,
@@ -61,21 +62,34 @@ const mediaConvertJobStatuses = new Map<string, JobStatus>();
 const mediaConvertGetJobFailures = new Set<string>();
 const submittedMediaConvertJobs = new Map<string, CreateJobCommand['input']>();
 let mediaConvertCreateJobFailure: Error | undefined;
-const mediaConvertSend = vi.fn(async (command: CreateJobCommand | GetJobCommand) => {
-  if (command instanceof CreateJobCommand) {
-    if (mediaConvertCreateJobFailure) throw mediaConvertCreateJobFailure;
-    const token = command.input.ClientRequestToken;
-    if (!token) throw new Error('Test CreateJob command is missing its client token.');
-    const jobId = `job-${token}`;
-    submittedMediaConvertJobs.set(token, command.input);
-    return { Job: { Id: jobId } };
-  }
+const cancelledMediaConvertJobs = new Set<string>();
+const mediaConvertCancelJobFailures = new Set<string>();
+const mediaConvertSend = vi.fn(
+  async (command: CreateJobCommand | GetJobCommand | CancelJobCommand) => {
+    if (command instanceof CancelJobCommand) {
+      const jobId = command.input.Id;
+      if (!jobId) throw new Error('Test CancelJob command is missing its job ID.');
+      if (mediaConvertCancelJobFailures.has(jobId)) throw new Error('Test CancelJob failure.');
+      cancelledMediaConvertJobs.add(jobId);
+      return {};
+    }
+    if (command instanceof CreateJobCommand) {
+      if (mediaConvertCreateJobFailure) throw mediaConvertCreateJobFailure;
+      const token = command.input.ClientRequestToken;
+      if (!token) throw new Error('Test CreateJob command is missing its client token.');
+      const jobId = `job-${token}`;
+      submittedMediaConvertJobs.set(token, command.input);
+      return { Job: { Id: jobId } };
+    }
 
-  const jobId = command.input.Id;
-  if (!jobId) throw new Error('Test GetJob command is missing its job ID.');
-  if (mediaConvertGetJobFailures.has(jobId)) throw new Error('Test GetJob failure.');
-  return { Job: { Id: jobId, Status: mediaConvertJobStatuses.get(jobId) ?? JobStatus.SUBMITTED } };
-});
+    const jobId = command.input.Id;
+    if (!jobId) throw new Error('Test GetJob command is missing its job ID.');
+    if (mediaConvertGetJobFailures.has(jobId)) throw new Error('Test GetJob failure.');
+    return {
+      Job: { Id: jobId, Status: mediaConvertJobStatuses.get(jobId) ?? JobStatus.SUBMITTED },
+    };
+  },
+);
 const fakeMediaConvertClient = { send: mediaConvertSend } as unknown as MediaConvertClient;
 
 type CreatedAssetResponse = {
@@ -1654,6 +1668,38 @@ describe('Assets endpoints (e2e)', () => {
     }
   });
 
+  it('cancels a timed-out MediaConvert job before failing the file, even if cancel fails', async () => {
+    await failPendingVideoJobsForTest();
+    const states = await Promise.all(
+      Array.from({ length: 2 }, async () => {
+        const assetId = await createDatabaseAsset(AssetType.VIDEO);
+        const file = await createDatabaseFile(assetId, AssetFileStatus.PROCESSING, 'video/mp4');
+        const jobId = `timeout-${file.id}`;
+        await prisma.assetFile.update({
+          where: { id: file.id },
+          data: { processingJobId: jobId },
+        });
+        await prisma.assetFile.update({
+          where: { id: file.id },
+          data: { updatedAt: new Date(Date.now() - 121 * 60 * 1_000) },
+        });
+        return { fileId: file.id, jobId };
+      }),
+    );
+    mediaConvertJobStatuses.set(states[0]!.jobId, JobStatus.PROGRESSING);
+    mediaConvertJobStatuses.set(states[1]!.jobId, JobStatus.PROGRESSING);
+    mediaConvertCancelJobFailures.add(states[1]!.jobId);
+
+    await expect(app.get(MediaConvertStatusService).run()).resolves.toMatchObject({ failed: 2 });
+
+    expect(cancelledMediaConvertJobs.has(states[0]!.jobId)).toBe(true);
+    for (const state of states) {
+      await expect(
+        prisma.assetFile.findUniqueOrThrow({ where: { id: state.fileId } }),
+      ).resolves.toMatchObject({ status: AssetFileStatus.FAILED });
+    }
+  });
+
   it('polls completed video jobs to READY and replaces the previous READY file', async () => {
     await failPendingVideoJobsForTest();
     const assetId = await createDatabaseAsset(AssetType.VIDEO);
@@ -1742,7 +1788,7 @@ describe('Assets endpoints (e2e)', () => {
       prisma.assetFile.findUniqueOrThrow({ where: { id: states[2]!.fileId } }),
     ).resolves.toMatchObject({
       status: AssetFileStatus.FAILED,
-      lastError: 'processing timed out',
+      lastError: 'PROCESSING_TIMED_OUT',
     });
     await expect(
       prisma.assetFile.findUniqueOrThrow({ where: { id: states[3]!.fileId } }),
@@ -1757,7 +1803,7 @@ describe('Assets endpoints (e2e)', () => {
       prisma.assetFile.findUniqueOrThrow({ where: { id: states[5]!.fileId } }),
     ).resolves.toMatchObject({
       status: AssetFileStatus.FAILED,
-      lastError: 'processing timed out',
+      lastError: 'PROCESSING_TIMED_OUT',
     });
   });
   it('does not log signed URLs from processor errors', async () => {

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MediaConvertClient } from '@aws-sdk/client-mediaconvert';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
 import type { Env } from '../../config/env.schema.js';
 import { AssetType } from '../../generated/prisma/client.js';
 import {
@@ -12,6 +13,10 @@ import {
 import { NoPlaybackAssetProcessor } from './no-playback-asset-processors.js';
 import { MediaConvertVideoProcessor } from './mediaconvert-video-processor.js';
 
+// Bounds every MediaConvert call so a hung socket cannot stall the poller or the complete request.
+const MEDIACONVERT_CONNECTION_TIMEOUT_MS = 5_000;
+const MEDIACONVERT_REQUEST_TIMEOUT_MS = 15_000;
+
 export function createMediaConvertClient(options: {
   region: string;
   accessKeyId?: string;
@@ -19,6 +24,10 @@ export function createMediaConvertClient(options: {
 }): MediaConvertClient {
   return new MediaConvertClient({
     region: options.region,
+    requestHandler: new NodeHttpHandler({
+      connectionTimeout: MEDIACONVERT_CONNECTION_TIMEOUT_MS,
+      requestTimeout: MEDIACONVERT_REQUEST_TIMEOUT_MS,
+    }),
     ...(options.accessKeyId &&
       options.secretAccessKey && {
         credentials: {
