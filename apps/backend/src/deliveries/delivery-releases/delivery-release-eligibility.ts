@@ -5,10 +5,7 @@ type ReleaseEligibility = {
   audience: LessonAudience;
 };
 
-/**
- * Returns the reason a lesson cannot be released, or undefined when it is eligible: the "releasable"
- * half of docs/entitlements.md#released-lesson-accessibility. Stricter than servable on purpose.
- */
+/** Returns the reason a lesson cannot be released, or undefined when it is eligible. */
 export function getLessonReleaseIneligibilityReason(
   lesson: ReleaseEligibility,
   moduleStatus: ContentStatus,

@@ -1,10 +1,7 @@
 import { AssignmentStatus, Prisma } from '../generated/prisma/client.js';
 import { servableContentSql } from '../entitlement/status-rules.js';
 
-/**
- * Returns the shared SQL filter for released student-visible lessons and progress: the "servable" half
- * of docs/entitlements.md#released-lesson-accessibility. The caller joins the release row.
- */
+/** Returns the shared SQL filter for released student-visible lessons and progress. */
 export function releasedStudentLessonFilter() {
   return Prisma.sql`
     ${servableContentSql('l')}
