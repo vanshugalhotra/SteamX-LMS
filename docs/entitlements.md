@@ -82,6 +82,24 @@ so renaming an enum value breaks compilation instead of leaving a stale string i
 - **Proof:** `status-rules.spec.ts` asserts each fragment's SQL and binds; `test/db/status-rules.db-spec.ts`
   seeds every enum value and checks each fragment selects the same rows as the literal it replaced.
 
+## Released lesson accessibility
+
+A released lesson is accessible while it is ACTIVE, or ARCHIVED after it was released. Archiving never
+takes it away; only un-releasing does.
+
+- **Releasable** (new release allowed): lesson ACTIVE, module ACTIVE, audience STUDENT.
+  `getLessonReleaseIneligibilityReason`; DB: `guard_delivery_lesson_release`.
+- **Servable** (existing release still counts): released; lesson, module and course ACTIVE or ARCHIVED;
+  audience STUDENT. `releasedStudentLessonFilter`; DB: `guard_lesson_completion`.
+
+Differences:
+
+- An ARCHIVED lesson cannot be newly released, but one released earlier stays accessible and keeps
+  counting in progress.
+- The teacher's release outline shows only ACTIVE lessons, so an archived released lesson is not listed there.
+- Lesson content and the completion trigger check the lesson's status only, not its module or course.
+  The curriculum triggers keep a released lesson's parents non-DRAFT.
+
 ## Deliberate differences
 
 - **Inactive accounts get 401**, not 409: login and every request return the same generic 401, so a

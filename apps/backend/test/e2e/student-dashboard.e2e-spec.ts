@@ -1051,6 +1051,50 @@ describe('Student dashboard (e2e)', () => {
     expect(card?.completedLessons).toBeLessThanOrEqual(card?.releasedLessons ?? 0);
   });
 
+  it('keeps a completed lesson accessible and counted after it is archived', async () => {
+    const courseId = await createCourse(fixture.schoolA.school.id, 'Archive after completion');
+    const deliveryId = await createDelivery(fixture.schoolA.school.id, courseId, 'Archived lesson');
+    await enroll(deliveryId, fixture.schoolA.school.id, fixture.schoolA.student.id);
+    const moduleId = await createModule(courseId, 'Module', 1);
+    const kept = await createLesson(courseId, moduleId, 'Kept lesson', 1);
+    const archived = await createLesson(courseId, moduleId, 'Archived lesson', 2);
+    for (const lesson of [kept, archived]) {
+      await release(deliveryId, lesson.id, fixture.schoolA.school.id, courseId);
+      await request(app.getHttpServer())
+        .put(`/api/v1/learning/deliveries/${deliveryId}/lessons/${lesson.id}/completion`)
+        .set('Origin', origin)
+        .set('Cookie', studentCookie)
+        .expect(200);
+    }
+
+    await prisma.lesson.update({
+      where: { id: archived.id },
+      data: { status: ContentStatus.ARCHIVED },
+    });
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/learning/deliveries/${deliveryId}/lessons/${archived.id}/content`)
+      .set('Cookie', studentCookie)
+      .expect(200);
+    const progress = await request(app.getHttpServer())
+      .get(`/api/v1/learning/deliveries/${deliveryId}/progress`)
+      .set('Cookie', studentCookie)
+      .expect(200);
+    expect(progress.body).toMatchObject({ totalLessons: 2, completedLessons: 2 });
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/student/courses')
+      .set('Cookie', studentCookie)
+      .expect(200);
+    const [card] = response.body as StudentCourseResponseDto[];
+    expect(card).toMatchObject({
+      deliveryId,
+      state: 'UP_TO_DATE',
+      completedLessons: 2,
+      releasedLessons: 2,
+      progressPercent: 100,
+    });
+  });
+
   it('filters ended and inaccessible enrollments, deliveries, schools, and courses', async () => {
     const activeCourse = await createCourse(fixture.schoolA.school.id, 'A Active course');
     const expiredCourse = await createCourse(fixture.schoolA.school.id, 'B Expired course');
