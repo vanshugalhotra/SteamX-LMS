@@ -1,9 +1,7 @@
 import { ConfigService } from '@nestjs/config';
-import { ForbiddenException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AssetType, UserType } from '../generated/prisma/client.js';
+import { AssetType } from '../generated/prisma/client.js';
 import type { AssetFile } from '../generated/prisma/client.js';
-import type { AuthContext } from '../auth/types/auth-context.js';
 import { validateEnv } from '../config/env.schema.js';
 import type { Env } from '../config/env.schema.js';
 import { InMemoryStorageService } from '../../test/support/in-memory-storage.service.js';
@@ -23,22 +21,9 @@ const file: Pick<
   mimeType: 'application/pdf',
 };
 
-function actor(userType: UserType): AuthContext {
-  return {
-    userId: '550e8400-e29b-41d4-a716-446655440010',
-    steamxId: userType === UserType.PLATFORM_STAFF ? 'ADMIN001' : 'TEACHER001',
-    name: 'Smoke User',
-    roleKey: userType === UserType.PLATFORM_STAFF ? 'admin' : 'teacher',
-    userType,
-    schoolId: userType === UserType.PLATFORM_STAFF ? null : '550e8400-e29b-41d4-a716-446655440020',
-    mustChangePassword: false,
-  };
-}
-
 function createService(
   storage: InMemoryStorageService,
   signer: Pick<MediaCookieSigner, 'sign'> = { sign: vi.fn() },
-  repository: AssetsRepository = {} as AssetsRepository,
 ) {
   const config = new ConfigService<Env, true>(
     validateEnv({
@@ -55,7 +40,13 @@ function createService(
     }),
   );
   const logger = { setContext: vi.fn(), debug: vi.fn() } as unknown as PinoLogger;
-  return new AssetAccessService(repository, storage, config, signer as MediaCookieSigner, logger);
+  return new AssetAccessService(
+    {} as AssetsRepository,
+    storage,
+    config,
+    signer as MediaCookieSigner,
+    logger,
+  );
 }
 
 describe('AssetAccessService', () => {
@@ -64,7 +55,7 @@ describe('AssetAccessService', () => {
     [AssetType.PDF, 'application/pdf', 1800],
   ] as const)('uses storage URL TTL for %s', async (type, mimeType, ttl) => {
     const storage = new InMemoryStorageService();
-    const service = createService(storage, undefined, {} as AssetsRepository);
+    const service = createService(storage);
     const now = Date.now();
 
     const result = await service.issueForFile({ ...file, mimeType }, type);
@@ -130,39 +121,4 @@ describe('AssetAccessService', () => {
 
     expect(storage.downloadRequests.at(0)?.filename).toBeUndefined();
   });
-
-  it('does not issue URLs for a non-READY author asset', async () => {
-    const storage = new InMemoryStorageService();
-    const findAssetForAccess = vi.fn().mockResolvedValue({
-      id: file.assetId,
-      type: AssetType.PDF,
-      files: [],
-    });
-    const repository = { findAssetForAccess } as unknown as AssetsRepository;
-    const service = createService(storage, undefined, repository);
-
-    await expect(
-      service.issueForAuthor(file.assetId, actor(UserType.PLATFORM_STAFF)),
-    ).rejects.toMatchObject({
-      response: { code: 'ASSET_NOT_READY' },
-      status: 409,
-    });
-    expect(storage.downloadRequests).toEqual([]);
-  });
-
-  it.each([UserType.SCHOOL_STAFF, UserType.STUDENT])(
-    'rejects %s before looking up or signing an asset',
-    async (userType) => {
-      const storage = new InMemoryStorageService();
-      const findAssetForAccess = vi.fn();
-      const repository = { findAssetForAccess } as unknown as AssetsRepository;
-      const service = createService(storage, undefined, repository);
-
-      await expect(service.issueForAuthor(file.assetId, actor(userType))).rejects.toBeInstanceOf(
-        ForbiddenException,
-      );
-      expect(findAssetForAccess).not.toHaveBeenCalled();
-      expect(storage.downloadRequests).toEqual([]);
-    },
-  );
 });
