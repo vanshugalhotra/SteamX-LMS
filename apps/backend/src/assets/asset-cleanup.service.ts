@@ -1,10 +1,19 @@
-/** Removes abandoned upload attempts and then assets left with neither files nor lesson references. */
+/**
+ * Fails interrupted image/PDF processing, removes abandoned upload attempts, and then removes assets
+ * left with neither files nor lesson references.
+ */
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ASSET_STALE_FILE_AFTER_HOURS, CLEANUP_BATCH_SIZE } from '../config/app-constants.js';
+import {
+  ASSET_PROCESSING_TIMEOUT_MINUTES,
+  ASSET_STALE_FILE_AFTER_HOURS,
+  CLEANUP_BATCH_SIZE,
+} from '../config/app-constants.js';
+import { PROCESSING_TIMED_OUT } from './asset-rules.js';
 import { AssetsRepository } from './assets.repository.js';
 
 export interface AssetCleanupResult {
+  stuckProcessingFailed: number;
   staleFilesDeleted: number;
   ghostAssetsDeleted: number;
 }
@@ -19,10 +28,18 @@ export class AssetCleanupService {
   }
 
   /**
-   * Deletes one batch of stale files, then one batch of empty assets. File deletes queue their
+   * Fails one batch of stuck image/PDF processing (this unblocks replace and delete), then deletes
+   * one batch of stale files and one batch of empty assets. File deletes queue their
    * storage prefixes through the database trigger; the storage cleanup job removes the objects.
    */
   async run(): Promise<AssetCleanupResult> {
+    const processingCutoff = new Date(Date.now() - ASSET_PROCESSING_TIMEOUT_MINUTES * 60 * 1_000);
+    const stuckProcessingFailed = await this.assets.failStuckProcessingFiles(
+      processingCutoff,
+      CLEANUP_BATCH_SIZE,
+      PROCESSING_TIMED_OUT,
+    );
+
     const staleCutoff = new Date(Date.now() - ASSET_STALE_FILE_AFTER_HOURS * 60 * 60 * 1_000);
     const staleFilesDeleted = await this.assets.deleteStaleFiles(staleCutoff, CLEANUP_BATCH_SIZE);
 
@@ -39,6 +56,6 @@ export class AssetCleanupService {
       }
     }
 
-    return { staleFilesDeleted, ghostAssetsDeleted };
+    return { stuckProcessingFailed, staleFilesDeleted, ghostAssetsDeleted };
   }
 }

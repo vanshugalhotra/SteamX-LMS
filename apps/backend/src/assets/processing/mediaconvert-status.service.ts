@@ -8,13 +8,13 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { VIDEO_PROCESSING_TIMEOUT_MINUTES } from '../../config/app-constants.js';
 import { AssetFileStatus } from '../../generated/prisma/client.js';
+import { PROCESSING_TIMED_OUT } from '../asset-rules.js';
 import { AssetsRepository } from '../assets.repository.js';
 import type { ProcessingVideoFile } from '../assets.types.js';
 import { AssetsService } from '../assets.service.js';
 
 const PROCESSING_VIDEO_BATCH_SIZE = 20;
 const MEDIACONVERT_JOB_FAILED = 'MEDIACONVERT_JOB_FAILED';
-const PROCESSING_TIMED_OUT = 'PROCESSING_TIMED_OUT';
 
 export interface MediaConvertPollResult {
   checked: number;

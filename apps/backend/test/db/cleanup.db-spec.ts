@@ -5,7 +5,11 @@ import { AssetCleanupService } from '../../src/assets/asset-cleanup.service.js';
 import { buildOriginalKey } from '../../src/assets/asset-rules.js';
 import { AssetFileStatus, AssetType, BlockType } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { CLEANUP_BATCH_SIZE } from '../../src/config/app-constants.js';
+import {
+  ASSET_PROCESSING_TIMEOUT_MINUTES,
+  CLEANUP_BATCH_SIZE,
+} from '../../src/config/app-constants.js';
+import { AssetsRepository } from '../../src/assets/assets.repository.js';
 import { createTestApp, getTestStorageService } from '../support/create-test-app.js';
 import { InMemoryStorageService } from '../support/in-memory-storage.service.js';
 
@@ -68,7 +72,7 @@ describe('asset cleanup (database)', () => {
     storagePrefixes.length = 0;
   });
 
-  it('deletes stale abandoned files but preserves PROCESSING, recent, and READY files', async () => {
+  it('deletes stale abandoned files but preserves PROCESSING video, recent, and READY files', async () => {
     const nonReadyStatuses = [
       AssetFileStatus.UPLOADING,
       AssetFileStatus.UPLOADED,
@@ -90,9 +94,11 @@ describe('asset cleanup (database)', () => {
         return created;
       }),
     );
+    // The MediaConvert poller owns PROCESSING videos, so cleanup never touches them.
     const processing = await createAssetFile(
       AssetFileStatus.PROCESSING,
       new Date(Date.now() - 48 * 60 * 60 * 1_000),
+      AssetType.VIDEO,
     );
     await prisma.$executeRaw`
       UPDATE "asset_files"
@@ -140,9 +146,58 @@ describe('asset cleanup (database)', () => {
     ).resolves.not.toBeNull();
 
     await expect(assets.run()).resolves.toEqual({
+      stuckProcessingFailed: 0,
       staleFilesDeleted: 0,
       ghostAssetsDeleted: 0,
     });
+  });
+
+  // Image/PDF processing finishes inside the complete request; a PROCESSING row that outlives it
+  // would otherwise block replace and delete forever.
+  it('marks image and PDF files stuck in PROCESSING FAILED so the asset can be replaced again', async () => {
+    const overAnHourAgo = new Date(
+      Date.now() - (ASSET_PROCESSING_TIMEOUT_MINUTES + 1) * 60 * 1_000,
+    );
+    const backdate = async (fileId: string, at: Date) => prisma.$executeRaw`
+      UPDATE "asset_files" SET "updated_at" = ${at} WHERE "id" = ${fileId}::uuid
+    `;
+    const stuckImage = await createAssetFile(AssetFileStatus.PROCESSING);
+    const stuckPdf = await createAssetFile(AssetFileStatus.PROCESSING, undefined, AssetType.PDF);
+    const video = await createAssetFile(AssetFileStatus.PROCESSING, undefined, AssetType.VIDEO);
+    const recentImage = await createAssetFile(AssetFileStatus.PROCESSING);
+    for (const entry of [stuckImage, stuckPdf, video]) {
+      await backdate(entry.fileId, overAnHourAgo);
+    }
+    await backdate(recentImage.fileId, new Date(Date.now() - 30 * 60 * 1_000));
+
+    const result = await assets.run();
+
+    expect(result.stuckProcessingFailed).toBe(2);
+    for (const entry of [stuckImage, stuckPdf]) {
+      await expect(
+        prisma.assetFile.findUniqueOrThrow({ where: { id: entry.fileId } }),
+      ).resolves.toMatchObject({
+        status: AssetFileStatus.FAILED,
+        lastError: 'PROCESSING_TIMED_OUT',
+      });
+    }
+    for (const entry of [video, recentImage]) {
+      await expect(
+        prisma.assetFile.findUniqueOrThrow({ where: { id: entry.fileId } }),
+      ).resolves.toMatchObject({ status: AssetFileStatus.PROCESSING });
+    }
+
+    const newFileId = randomUUID().toLowerCase();
+    await expect(
+      app.get(AssetsRepository).replaceAssetFile({
+        id: newFileId,
+        assetId: stuckImage.assetId,
+        storageKey: buildOriginalKey(stuckImage.assetId, newFileId),
+        originalFilename: 'replacement.png',
+        mimeType: 'image/png',
+        sizeBytes: 16,
+      }),
+    ).resolves.toMatchObject({ status: 'created' });
   });
 
   it('applies the stale cutoff strictly with lt on either side of the boundary', async () => {
@@ -193,10 +248,10 @@ describe('asset cleanup (database)', () => {
     ).resolves.toBe(0);
   });
 
-  async function createEmptyAsset(): Promise<{ assetId: string }> {
+  async function createEmptyAsset(type: AssetType = AssetType.IMAGE): Promise<{ assetId: string }> {
     const assetId = randomUUID().toLowerCase();
     await prisma.asset.create({
-      data: { id: assetId, type: AssetType.IMAGE, title: `Cleanup ${assetId}` },
+      data: { id: assetId, type, title: `Cleanup ${assetId}` },
     });
     assetIds.push(assetId);
     return { assetId };
@@ -205,12 +260,13 @@ describe('asset cleanup (database)', () => {
   async function createAssetFile(
     status: AssetFileStatus,
     backdate?: Date,
+    type: AssetType = AssetType.IMAGE,
   ): Promise<{
     assetId: string;
     fileId: string;
     prefix: string;
   }> {
-    const { assetId } = await createEmptyAsset();
+    const { assetId } = await createEmptyAsset(type);
     const fileId = randomUUID().toLowerCase();
     const storageKey = buildOriginalKey(assetId, fileId);
     const prefix = `assets/${assetId}/${fileId}/`;

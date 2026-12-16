@@ -22,7 +22,8 @@ keys, buckets and the cleanup queue: [Storage](./storage.md).
    exists this returns `409 UPLOAD_NOT_COMPLETE`.
 3. `complete` checks the stored size, content type and leading bytes, then moves the file
    `UPLOADING -> UPLOADED -> PROCESSING`. Images and PDFs become `READY` in the same request. A
-   repeated `complete` returns the current state.
+   repeated `complete` returns the current state. If that request dies mid-way, asset cleanup marks
+   the image/PDF `FAILED` (`PROCESSING_TIMED_OUT`) after 60 minutes, so replace and delete work again.
 4. For videos, `complete` submits a MediaConvert job (480p and 720p HLS, 6 s segments) and the file
    stays `PROCESSING`. A poller checks jobs every 30 s and makes the file `READY`, or `FAILED` on job
    error or after 120 minutes. A timed-out job is cancelled first so that no output lands later.
@@ -51,10 +52,10 @@ error text is stored.
 
 Both run in every API task and are idempotent, so tasks need no coordination.
 
-| Job                          | Interval | Does                                                                                                                                  |
-| ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `mediaconvert-status-poller` | 30 s     | Up to 20 oldest `PROCESSING` videos: ready, fail, or cancel and fail on timeout. `MEDIACONVERT_POLL_ENABLED`.                         |
-| `asset-cleanup`              | 5 min    | Deletes non-`READY`, non-`PROCESSING` files untouched for 24 h, then assets with no files and no block references. `CLEANUP_ENABLED`. |
+| Job                          | Interval | Does                                                                                                                                                                                      |
+| ---------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mediaconvert-status-poller` | 30 s     | Up to 20 oldest `PROCESSING` videos: ready, fail, or cancel and fail on timeout. `MEDIACONVERT_POLL_ENABLED`.                                                                             |
+| `asset-cleanup`              | 5 min    | Fails image/PDF files `PROCESSING` for over 60 min, deletes non-`READY`, non-`PROCESSING` files untouched for 24 h, then assets with no files and no block references. `CLEANUP_ENABLED`. |
 
 S3 objects are removed by the storage job `storage-cleanup`, not by these jobs.
 

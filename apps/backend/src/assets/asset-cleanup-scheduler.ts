@@ -22,7 +22,10 @@ export class AssetCleanupScheduler implements OnApplicationBootstrap, OnApplicat
       run: async () => {
         const counts = await cleanup.run();
         return {
-          changed: counts.staleFilesDeleted > 0 || counts.ghostAssetsDeleted > 0,
+          changed:
+            counts.stuckProcessingFailed > 0 ||
+            counts.staleFilesDeleted > 0 ||
+            counts.ghostAssetsDeleted > 0,
           counts: { ...counts },
         };
       },

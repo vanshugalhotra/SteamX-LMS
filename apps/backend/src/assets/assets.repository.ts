@@ -316,6 +316,33 @@ export class AssetsRepository {
     return deleted.count;
   }
 
+  /**
+   * Marks up to `take` image/PDF files still PROCESSING since before `cutoff` as FAILED. Their
+   * processing runs inside the complete request, so these were interrupted; videos belong to the
+   * MediaConvert poller and are skipped.
+   */
+  async failStuckProcessingFiles(cutoff: Date, take: number, lastError: string): Promise<number> {
+    const stuckWhere = {
+      status: AssetFileStatus.PROCESSING,
+      updatedAt: { lt: cutoff },
+    } satisfies Prisma.AssetFileWhereInput;
+    const candidates = await this.prisma.assetFile.findMany({
+      where: { ...stuckWhere, asset: { type: { not: AssetType.VIDEO } } },
+      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+      take,
+      select: { id: true },
+    });
+    if (candidates.length === 0) {
+      return 0;
+    }
+    // Re-check the state so a file that finished since the read keeps its status.
+    const failed = await this.prisma.assetFile.updateMany({
+      where: { ...stuckWhere, id: { in: candidates.map(({ id }) => id) } },
+      data: { status: AssetFileStatus.FAILED, lastError },
+    });
+    return failed.count;
+  }
+
   /** Lists up to `take` assets that have neither files nor lesson references. */
   async findEmptyAssetIds(take: number): Promise<string[]> {
     const assets = await this.prisma.asset.findMany({
