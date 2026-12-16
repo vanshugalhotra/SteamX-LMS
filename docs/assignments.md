@@ -77,7 +77,8 @@ records together. Failed writes queue copied objects for cleanup. Resubmission r
 and queues their exact storage keys.
 
 Students and assigned teachers download files through separate authorized routes. The routes return
-short-lived URLs; submission metadata does not expose storage keys or permanent URLs.
+short-lived URLs; submission metadata does not expose storage keys or permanent URLs. Key layout,
+the pending/final tag lifecycle and cleanup timing are in [Storage](./storage.md).
 
 ## Teacher progress
 

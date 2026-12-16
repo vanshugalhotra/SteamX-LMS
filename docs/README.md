@@ -20,6 +20,7 @@ This index helps developers find the guide for the task they are working on.
 | Change persistence rules or a migration           | [Database](./architecture/database.md)                                                                                       |
 | Change lesson block content                       | [Lesson content](./architecture/lesson-content.md)                                                                           |
 | Work with assignments, grading, and submissions   | [Assignments](./assignments.md)                                                                                              |
+| Understand file storage, upload URLs, or cleanup  | [Storage](./storage.md)                                                                                                      |
 | Manage schools, status, delete or purge           | [Schools](./schools.md)                                                                                                      |
 | Manage class sections                             | [Class sections](./class-sections.md)                                                                                        |
 | Manage user accounts, status, reset or delete     | [Users](./users.md)                                                                                                          |

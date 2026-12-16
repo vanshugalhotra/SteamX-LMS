@@ -6,8 +6,12 @@ export const DB_STATEMENT_TIMEOUT_MILLISECONDS = 15_000;
 
 // Storage
 export const UPLOAD_URL_TTL_SECONDS = 900;
-export const UPLOAD_URL_LATE_PUT_GRACE_SECONDS = 5 * 60;
+// S3 accepts a PUT that started before URL expiry;
+export const UPLOAD_URL_LATE_PUT_GRACE_SECONDS = 60 * 60;
 export const DOWNLOAD_URL_TTL_SECONDS = 300;
+
+// Submissions
+export const MAX_SUBMISSION_FILE_BYTES = 25 * 1024 * 1024;
 
 // Assets
 export const ASSET_LIMITS_BYTES = {

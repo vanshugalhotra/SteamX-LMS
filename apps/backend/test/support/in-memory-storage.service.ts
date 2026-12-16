@@ -13,8 +13,10 @@ import {
   StorageService,
 } from '../../src/storage/storage.service.js';
 import {
+  assertSubmissionPromotion,
   assertValidKey,
   assertValidPrefix,
+  isPendingSubmissionKey,
   StorageInvalidArgumentError,
 } from '../../src/storage/storage-keys.js';
 
@@ -69,7 +71,7 @@ export class InMemoryStorageService extends StorageService {
       headers: {
         'Content-Type': contentType,
         'If-None-Match': '*',
-        ...(key.startsWith('submissions/') && key.includes('/pending/')
+        ...(isPendingSubmissionKey(key)
           ? { 'x-amz-tagging': 'submission-state=pending' as const }
           : {}),
       },
@@ -95,6 +97,7 @@ export class InMemoryStorageService extends StorageService {
   async copyObject(sourceKey: string, destinationKey: string): Promise<void> {
     assertValidKey(sourceKey);
     assertValidKey(destinationKey);
+    assertSubmissionPromotion(sourceKey, destinationKey);
     const source = this.objects.get(sourceKey);
     if (!source) {
       throw new StorageObjectNotFoundError(sourceKey);

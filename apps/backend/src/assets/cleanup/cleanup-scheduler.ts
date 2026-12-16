@@ -96,7 +96,6 @@ export class CleanupScheduler implements OnApplicationBootstrap, OnApplicationSh
           const counts = {
             queueDone: result.queue.done,
             queueFailed: result.queue.failed,
-            queueSkipped: result.queue.skipped,
             staleFilesDeleted: result.assets.staleFilesDeleted,
             ghostAssetsDeleted: result.assets.ghostAssetsDeleted,
             durationMs,

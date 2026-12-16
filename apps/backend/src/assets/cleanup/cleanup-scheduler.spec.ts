@@ -28,7 +28,7 @@ describe('CleanupScheduler', () => {
     const { scheduler, queue, assetCleanup } = await createScheduler(true);
 
     await expect(scheduler.runOnce()).resolves.toEqual({
-      queue: { done: 0, failed: 0, skipped: 0 },
+      queue: { done: 0, failed: 0 },
       assets: { staleFilesDeleted: 0, ghostAssetsDeleted: 0 },
     });
     expect(queue.drain.mock.invocationCallOrder[0]).toBeLessThan(
@@ -38,15 +38,14 @@ describe('CleanupScheduler', () => {
 
   it('runs the first tick after an interval and waits for each run before scheduling the next', async () => {
     vi.useFakeTimers();
-    let resolveFirstRun!: (value: { done: number; failed: number; skipped: number }) => void;
-    const firstRun = new Promise<{ done: number; failed: number; skipped: number }>((resolve) => {
+    let resolveFirstRun!: (value: { done: number; failed: number }) => void;
+    const firstRun = new Promise<{ done: number; failed: number }>((resolve) => {
       resolveFirstRun = resolve;
     });
     const { scheduler, queue } = await createScheduler(true, {
       drain: vi.fn().mockReturnValueOnce(firstRun).mockResolvedValue({
         done: 0,
         failed: 0,
-        skipped: 0,
       }),
     });
 
@@ -59,7 +58,7 @@ describe('CleanupScheduler', () => {
     await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
     expect(queue.drain).toHaveBeenCalledTimes(1);
 
-    resolveFirstRun({ done: 0, failed: 0, skipped: 0 });
+    resolveFirstRun({ done: 0, failed: 0 });
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
     expect(queue.drain).toHaveBeenCalledTimes(2);
@@ -72,7 +71,7 @@ describe('CleanupScheduler', () => {
       drain: vi
         .fn()
         .mockRejectedValueOnce(new Error('transient'))
-        .mockResolvedValue({ done: 0, failed: 0, skipped: 0 }),
+        .mockResolvedValue({ done: 0, failed: 0 }),
     });
 
     scheduler.start();
@@ -108,7 +107,7 @@ describe('CleanupScheduler', () => {
     idle.scheduler.stop();
 
     const work = await createScheduler(true, {
-      drain: vi.fn().mockResolvedValue({ done: 1, failed: 0, skipped: 0 }),
+      drain: vi.fn().mockResolvedValue({ done: 1, failed: 0 }),
     });
     work.scheduler.start();
     await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
@@ -126,8 +125,8 @@ describe('CleanupScheduler', () => {
 
   it('does not reschedule a tick that is still running when stopped', async () => {
     vi.useFakeTimers();
-    let resolveFirstRun!: (value: { done: number; failed: number; skipped: number }) => void;
-    const firstRun = new Promise<{ done: number; failed: number; skipped: number }>((resolve) => {
+    let resolveFirstRun!: (value: { done: number; failed: number }) => void;
+    const firstRun = new Promise<{ done: number; failed: number }>((resolve) => {
       resolveFirstRun = resolve;
     });
     const { scheduler, queue } = await createScheduler(true, {
@@ -137,7 +136,7 @@ describe('CleanupScheduler', () => {
     scheduler.start();
     await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
     scheduler.stop();
-    resolveFirstRun({ done: 0, failed: 0, skipped: 0 });
+    resolveFirstRun({ done: 0, failed: 0 });
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_SECONDS * 1_000);
 
@@ -160,7 +159,7 @@ describe('CleanupScheduler', () => {
   async function createScheduler(
     enabled: boolean,
     queueOverrides: { drain: ReturnType<typeof vi.fn> } = {
-      drain: vi.fn().mockResolvedValue({ done: 0, failed: 0, skipped: 0 }),
+      drain: vi.fn().mockResolvedValue({ done: 0, failed: 0 }),
     },
   ) {
     const assetCleanup = {

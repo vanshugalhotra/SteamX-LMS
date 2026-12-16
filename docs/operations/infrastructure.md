@@ -25,12 +25,8 @@ Foundation deletes all data.
 
 ## Storage
 
-Two private, versioned, HTTPS-only S3 buckets:
-
-- **media** — SPA build (`spa/`) and curriculum assets (`assets/<assetId>/<fileId>/...`)
-- **uploads** — student submissions (`submissions/<schoolId>/...`)
-
-Noncurrent versions expire after 30 days. Incomplete multipart uploads abort after 1 day.
+Foundation creates the `media` and `uploads` buckets. Their layout, access and lifecycle rules are
+described in [Storage](../storage.md).
 
 Local-development access is opt-in and disabled by default. Enable it with
 `pnpm --dir infra staging:deploy foundation --local-dev` (or

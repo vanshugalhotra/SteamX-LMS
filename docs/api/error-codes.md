@@ -36,7 +36,7 @@ may use `{ blockers }`; `STUDENT_NOT_FOUND` and `STUDENT_NOT_ACTIVE` use `{ stud
 - 409: state conflicts.
 - 422: only where already used.
 - 429: throttled requests.
-- 503: database dependency unavailable or timed out.
+- 503: database or file-storage dependency unavailable or timed out; safe to retry.
 - 500: generic unexpected failures.
 
 ## Catalogue
@@ -114,6 +114,7 @@ Statuses and modules below are derived from backend throw sites and the global f
 | `STEAMX_ID_NOT_RENAMABLE`                       |  No throw site | Kept for frontend compatibility.                                         | users (compatibility only)                                                                                             |
 | `STEAMX_ID_TAKEN`                               |            409 | The SteamX ID is already in use.                                         | users                                                                                                                  |
 | `STEAMX_ID_UNAVAILABLE`                         |            409 | A SteamX ID could not be allocated after retries.                        | users                                                                                                                  |
+| `STORAGE_UNAVAILABLE`                           |            503 | S3 was throttled, timed out or failed on its side; retry later.          | storage (assets, submissions)                                                                                          |
 | `STUDENT_NOT_ACTIVE`                            |            409 | The student must be active for enrollment.                               | deliveries                                                                                                             |
 | `STUDENT_NOT_FOUND`                             |            404 | A student is missing from the delivery school.                           | deliveries                                                                                                             |
 | `SUBMISSION_ALREADY_EXISTS`                     |            409 | A submission exists and resubmission is disabled.                        | learning                                                                                                               |

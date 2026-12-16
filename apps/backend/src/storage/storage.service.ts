@@ -19,7 +19,6 @@ export const MAX_SNIFF_BYTES = 4096; // Enough for magic-byte checks.
 
 // Keep download limits local to the storage abstraction.
 export const MAX_DOWNLOAD_URL_TTL_SECONDS = 12 * 60 * 60;
-export const MAX_SUBMISSION_FILE_BYTES = 25 * 1024 * 1024;
 
 /** Raised when an expected storage object does not exist. */
 export class StorageObjectNotFoundError extends Error {
@@ -48,7 +47,10 @@ export abstract class StorageService {
    */
   abstract createDownloadUrl(input: CreateDownloadUrlInput): Promise<CreateDownloadUrlResult>;
 
-  /** Copies an object within storage; source and destination must belong to the same bucket. */
+  /**
+   * Promotes a pending submission upload to its final key and retags it `submission-state=final`,
+   * so the bucket lifecycle rule no longer expires it. Any other source/destination pair is rejected.
+   */
   abstract copyObject(sourceKey: string, destinationKey: string): Promise<void>;
 
   /** Reads object size and content type; returns null only when the key is missing. */

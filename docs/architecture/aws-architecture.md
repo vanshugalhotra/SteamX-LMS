@@ -102,20 +102,7 @@ buckets, Node HTTP timeouts, and DB pool timeouts.
 
 ## Storage
 
-Both buckets are private, block public access, encrypted, and versioned. Expire noncurrent versions
-after 30 days; do not expire current objects.
-
-| Bucket    | Contents and access                                                                                                                                                                    |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `media`   | `spa/` frontend build and `assets/` uploads/HLS output. Served through CloudFront OAC. Keys use `assets/<assetId>/<fileId>/...`; HLS output is under `assets/<assetId>/<fileId>/hls/`. |
-| `uploads` | Student submission files; not behind CloudFront. API-issued presigned URLs only.                                                                                                       |
-
-Both buckets allow browser `PUT` CORS requests from `https://learn.thesteamx.com`. The task role
-may write only to `media/assets/` and the `uploads` bucket; the frontend deploy role may write only
-to `media/spa/`.
-
-**Retention:** Purged data can remain in S3 noncurrent versions for up to 30 days and in RDS backups
-for up to 14 days.
+Buckets, keys, access, lifecycle rules and retention: see [Storage](../storage.md).
 
 ## Video pipeline and playback
 

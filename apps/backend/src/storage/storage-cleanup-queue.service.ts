@@ -21,7 +21,6 @@ export interface StorageCleanupDrainOptions {
 export interface StorageCleanupDrainResult {
   done: number;
   failed: number;
-  skipped: number;
 }
 
 /** Drains delayed S3 deletion jobs and leaves failures pending for a later retry. */
@@ -120,6 +119,6 @@ export class StorageCleanupQueueService {
       }
     }
 
-    return { done, failed, skipped: 0 };
+    return { done, failed };
   }
 }
