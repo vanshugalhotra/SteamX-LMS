@@ -19,9 +19,11 @@ import { SchoolsService } from '../schools/schools.service.js';
 import { getPasswordPolicyViolations } from '../common/validators/password-policy.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import {
+  isForeignKeyViolation,
   isPrimaryKeyConflict,
-  isPrismaKnownError,
+  isSteamxIdUniqueViolation,
   throwConflictOnDuplicate,
+  throwNotFoundOnMissing,
 } from '../common/errors/prisma-error.js';
 import {
   isValidSteamxId as isValidAdminSteamxId,
@@ -43,7 +45,6 @@ import type { UserDetailRecord } from './users.types.js';
 import { SteamxIdService } from './steamx-id/steamx-id.service.js';
 import { isValidSteamxId as isValidSchoolSteamxId } from './steamx-id/steamx-id.js';
 import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
-import { isForeignKeyViolation, throwNotFoundOnMissing } from '../common/errors/prisma-error.js';
 
 /** Orchestrates user lifecycle rules across auth, tenancy, school, and profile modules. */
 @Injectable()
@@ -135,23 +136,10 @@ export class UsersService {
       if (isPrimaryKeyConflict(error)) {
         throw new ConflictException(API_ERROR.DUPLICATE_REQUEST);
       }
-      if (isPrismaKnownError(error) && error.code === 'P2002') {
-        const meta =
-          typeof error.meta === 'object' && error.meta !== null
-            ? (error.meta as Record<string, unknown>)
-            : {};
-        const target = meta.target;
-        const targets = Array.isArray(target) ? target : [target];
-        const metaText = JSON.stringify(error.meta).toLowerCase();
-        if (
-          targets.some((value) => typeof value === 'string' && /steamx.?id/i.test(value)) ||
-          metaText.includes('steamx_id') ||
-          metaText.includes('steamxid')
-        ) {
-          throw new ConflictException(API_ERROR.STEAMX_ID_TAKEN);
-        }
-        throw new ConflictException(API_ERROR.CONFLICT);
+      if (isSteamxIdUniqueViolation(error)) {
+        throw new ConflictException(API_ERROR.STEAMX_ID_TAKEN);
       }
+      throwConflictOnDuplicate(error, API_ERROR.CONFLICT);
       throw error;
     }
   }
@@ -421,6 +409,7 @@ export class UsersService {
    * @returns The updated user's public response.
    * @throws BadRequestException when the actor targets themself.
    * @throws NotFoundException when the user is missing or invisible.
+   * @throws ConflictException when deactivation would leave no active admin.
    */
   async updateStatus(
     actor: AuthContext,
@@ -435,7 +424,7 @@ export class UsersService {
       return toUserResponse(user);
     }
 
-    const updated = await this.users.updateStatus(where, body.status);
+    const updated = await this.users.updateStatus(user.id, where, body.status);
     if (!updated) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
@@ -481,19 +470,19 @@ export class UsersService {
    * Profile deletion is followed by user deletion in one transaction.
    * @param actor Authenticated platform-staff actor.
    * @param id User UUID.
-   * @throws ConflictException for self-delete, last-active-admin, or FK history.
+   * @throws BadRequestException for self-delete.
+   * @throws ConflictException for last-active-admin or FK history.
    * @throws NotFoundException when the user is missing or outside scope.
    */
   async delete(actor: AuthContext, id: string): Promise<void> {
     assertPlatformStaff(actor);
-    const scope = resolveSchoolScope(actor);
     const { user } = await this.findVisibleTarget(actor, id);
     if (user.id === actor.userId) {
       throw new BadRequestException(API_ERROR.CANNOT_DELETE_SELF);
     }
 
     try {
-      const deleted = await this.users.delete(id, scope);
+      const deleted = await this.users.delete(id);
       if (!deleted) {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }

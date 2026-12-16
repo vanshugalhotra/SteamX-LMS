@@ -9,6 +9,7 @@ import { USER_DETAIL_SELECT, USER_LIST_SELECT } from './users.types.js';
 import type { UserDetailRecord, UserListRecord } from './users.types.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { activeUserSql } from '../entitlement/status-rules.js';
+import { USER_ROLE_KEY } from '../auth/permissions.js';
 
 export type { UserDetailRecord, UserListRecord } from './users.types.js';
 
@@ -263,13 +264,45 @@ export class UsersRepository {
     });
   }
 
-  /** Changes a matching user's status and reloads the updated record. */
-  async updateStatus(
+  /**
+   * Changes a matching user's status and reloads the updated record.
+   * Deactivation locks the active admin rows first, so two concurrent deactivations cannot
+   * leave the platform without an active admin.
+   * @throws ConflictException LAST_ADMIN_CANNOT_BE_DEACTIVATED when the target is the only active admin.
+   */
+  updateStatus(
+    userId: string,
     where: Prisma.UserWhereInput,
     status: UserStatus,
   ): Promise<UserDetailRecord | null> {
-    const result = await this.prisma.user.updateMany({ where, data: { status } });
-    return result.count === 0 ? null : this.findById(where);
+    return this.prisma.$transaction(async (tx) => {
+      if (status === UserStatus.INACTIVE) {
+        const activeAdminIds = await this.lockActiveAdminIds(tx);
+        if (activeAdminIds.includes(userId) && activeAdminIds.length <= 1) {
+          throw new ConflictException(API_ERROR.LAST_ADMIN_CANNOT_BE_DEACTIVATED);
+        }
+      }
+      const result = await tx.user.updateMany({ where, data: { status } });
+      return result.count === 0 ? null : tx.user.findFirst({ where, select: USER_DETAIL_SELECT });
+    });
+  }
+
+  /**
+   * Locks active admin rows in id order and returns their ids. The fixed order makes concurrent
+   * callers queue instead of deadlocking, and a waiting caller re-reads the committed status.
+   */
+  private async lockActiveAdminIds(tx: Prisma.TransactionClient): Promise<string[]> {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT u."id"
+      FROM "users" u
+      JOIN "roles" r ON r."id" = u."role_id"
+      WHERE r."key" = ${USER_ROLE_KEY.ADMIN}
+        AND u."user_type" = 'PLATFORM_STAFF'
+        AND ${activeUserSql('u')}
+      ORDER BY u."id"
+      FOR UPDATE OF u
+    `);
+    return rows.map((row) => row.id);
   }
 
   /**
@@ -291,55 +324,33 @@ export class UsersRepository {
   }
 
   /**
-   * Deletes a matching school user's profile, then account, in one transaction.
+   * Deletes a user's profile, then account, in one transaction. Callers are platform staff only,
+   * so there is no school scope here.
    * FK RESTRICT on history tables is the backstop; no in-app history scan is performed.
+   * @throws ConflictException LAST_ADMIN_CANNOT_BE_DELETED when the target is the only active admin.
    */
-  delete(id: string, scope: string | undefined): Promise<boolean> {
+  delete(id: string): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      const locked =
-        scope === undefined
-          ? await tx.$queryRaw<
-              Array<{ id: string; userType: UserType; status: UserStatus; roleKey: string }>
-            >(Prisma.sql`
-              SELECT u."id", u."user_type" AS "userType", u."status", r."key" AS "roleKey"
-              FROM "users" u
-              JOIN "roles" r ON r."id" = u."role_id"
-              WHERE u."id" = ${id}::uuid
-              FOR UPDATE OF u
-            `)
-          : await tx.$queryRaw<
-              Array<{ id: string; userType: UserType; status: UserStatus; roleKey: string }>
-            >(Prisma.sql`
-              SELECT u."id", u."user_type" AS "userType", u."status", r."key" AS "roleKey"
-              FROM "users" u
-              JOIN "roles" r ON r."id" = u."role_id"
-              WHERE u."id" = ${id}::uuid AND u."school_id" = ${scope}::uuid
-              FOR UPDATE OF u
-            `);
-      if (locked.length === 0) {
-        return false;
-      }
-
-      const target = locked[0];
+      const [target] = await tx.$queryRaw<
+        Array<{ id: string; userType: UserType; status: UserStatus; roleKey: string }>
+      >(Prisma.sql`
+        SELECT u."id", u."user_type" AS "userType", u."status", r."key" AS "roleKey"
+        FROM "users" u
+        JOIN "roles" r ON r."id" = u."role_id"
+        WHERE u."id" = ${id}::uuid
+        FOR UPDATE OF u
+      `);
       if (!target) {
         return false;
       }
 
       if (
         target.userType === UserType.PLATFORM_STAFF &&
-        target.roleKey === 'admin' &&
+        target.roleKey === USER_ROLE_KEY.ADMIN &&
         target.status === UserStatus.ACTIVE
       ) {
-        const activeAdmins = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-          SELECT u."id"
-          FROM "users" u
-          JOIN "roles" r ON r."id" = u."role_id"
-          WHERE r."key" = 'admin'
-            AND u."user_type" = 'PLATFORM_STAFF'
-            AND ${activeUserSql('u')}
-          FOR UPDATE OF u
-        `);
-        if (activeAdmins.length <= 1) {
+        const activeAdminIds = await this.lockActiveAdminIds(tx);
+        if (activeAdminIds.length <= 1) {
           throw new ConflictException(API_ERROR.LAST_ADMIN_CANNOT_BE_DELETED);
         }
       }

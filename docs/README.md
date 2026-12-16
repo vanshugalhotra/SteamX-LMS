@@ -22,6 +22,7 @@ This index helps developers find the guide for the task they are working on.
 | Work with assignments, grading, and submissions   | [Assignments](./assignments.md)                                                                                              |
 | Manage schools, status, delete or purge           | [Schools](./schools.md)                                                                                                      |
 | Manage class sections                             | [Class sections](./class-sections.md)                                                                                        |
+| Manage user accounts, status, reset or delete     | [Users](./users.md)                                                                                                          |
 | Understand a recorded design choice               | [Decisions](./architecture/decisions.md)                                                                                     |
 | Interpret an API error                            | [API error codes](./api/error-codes.md)                                                                                      |
 | Plan retry behavior for mutating routes           | [Retry safety](./api/retry-safety.md)                                                                                        |

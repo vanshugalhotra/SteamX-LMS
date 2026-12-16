@@ -5,8 +5,10 @@ import {
   isForeignKeyViolation,
   isPrimaryKeyConflict,
   isPrismaKnownError,
+  isSteamxIdUniqueViolation,
   mapPrismaError,
   throwConflictOnDuplicate,
+  uniqueViolationTargets,
 } from './prisma-error.js';
 
 function createPrismaError(
@@ -34,6 +36,59 @@ describe('Prisma error helpers', () => {
     ).toBe(true);
     expect(isPrimaryKeyConflict(createPrismaError('P2002', { target: ['email'] }))).toBe(false);
     expect(isPrimaryKeyConflict(createPrismaError('P2002', { target: ['steamx_id'] }))).toBe(false);
+  });
+
+  it('treats an id target reported by both Prisma and the adapter as a primary-key conflict', () => {
+    expect(
+      isPrimaryKeyConflict(
+        createPrismaError('P2002', {
+          target: ['id'],
+          driverAdapterError: { cause: { constraint: { fields: ['id'] } } },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('reads unique-violation targets from Prisma target and adapter index or fields', () => {
+    expect(uniqueViolationTargets(createPrismaError('P2002', { target: ['steamx_id'] }))).toEqual([
+      'steamx_id',
+    ]);
+    expect(
+      uniqueViolationTargets(
+        createPrismaError('P2002', {
+          driverAdapterError: { cause: { constraint: { index: 'users_steamx_id_key' } } },
+        }),
+      ),
+    ).toEqual(['users_steamx_id_key']);
+    expect(
+      uniqueViolationTargets(
+        createPrismaError('P2002', {
+          driverAdapterError: { cause: { constraint: { fields: ['email'] } } },
+        }),
+      ),
+    ).toEqual(['email']);
+    expect(uniqueViolationTargets(createPrismaError('P2002'))).toEqual([]);
+    expect(uniqueViolationTargets(createPrismaError('P2025', { target: ['id'] }))).toBeUndefined();
+    expect(uniqueViolationTargets(new Error('ordinary error'))).toBeUndefined();
+  });
+
+  it('recognizes SteamX ID unique violations only', () => {
+    expect(isSteamxIdUniqueViolation(createPrismaError('P2002', { target: ['steamxId'] }))).toBe(
+      true,
+    );
+    expect(
+      isSteamxIdUniqueViolation(
+        createPrismaError('P2002', {
+          driverAdapterError: { cause: { constraint: { fields: ['steamx_id'] } } },
+        }),
+      ),
+    ).toBe(true);
+    expect(isSteamxIdUniqueViolation(createPrismaError('P2002', { target: ['email'] }))).toBe(
+      false,
+    );
+    expect(isSteamxIdUniqueViolation(createPrismaError('P2003', { target: ['steamx_id'] }))).toBe(
+      false,
+    );
   });
 
   it('does not identify unrelated errors as primary-key conflicts', () => {

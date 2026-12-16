@@ -78,10 +78,9 @@ export class UsersController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a user with no history' })
   @ApiNoContentResponse({ description: 'User and any profile deleted.' })
-  @ApiBadRequestResponse({ description: 'The user ID is not a UUID.' })
+  @ApiBadRequestResponse({ description: 'The user ID is not a UUID, or CANNOT_DELETE_SELF.' })
   @ApiConflictResponse({
-    description:
-      'CANNOT_DELETE_SELF, LAST_ADMIN_CANNOT_BE_DELETED, or USER_HAS_HISTORY prevents deletion.',
+    description: 'LAST_ADMIN_CANNOT_BE_DELETED or USER_HAS_HISTORY prevents deletion.',
   })
   @ApiNotFoundResponse({ description: 'User not found or not visible.' })
   delete(@CurrentAuth() actor: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
@@ -147,7 +146,7 @@ export class UsersController {
     description: 'Query parameters are invalid.',
   })
   @ApiNotFoundResponse({
-    description: 'Requested school is not visible to the caller.',
+    description: 'School staff requested a school other than their own.',
   })
   findMany(
     @CurrentAuth() actor: AuthContext,
@@ -203,7 +202,12 @@ export class UsersController {
   @Patch(':id/status')
   @ApiOperation({ summary: 'Change a user status' })
   @ApiOkResponse({ description: 'User status updated.', type: UserResponseDto })
-  @ApiBadRequestResponse({ description: 'The user ID or status is invalid.' })
+  @ApiBadRequestResponse({
+    description: 'The user ID or status is invalid, or CANNOT_DEACTIVATE_SELF.',
+  })
+  @ApiConflictResponse({
+    description: 'LAST_ADMIN_CANNOT_BE_DEACTIVATED: the target is the only active admin.',
+  })
   @ApiNotFoundResponse({ description: 'User not found or not visible.' })
   updateStatus(
     @CurrentAuth() actor: AuthContext,
@@ -245,7 +249,7 @@ export class UsersController {
   @ApiNoContentResponse({ description: 'Password reset; the user must change it after login.' })
   @ApiBadRequestResponse({
     description:
-      'The user ID or password is invalid, this is a self-reset, or the target is unmanageable.',
+      'The user ID or password is invalid, or CANNOT_RESET_OWN_PASSWORD for a self-reset.',
   })
   @ApiNotFoundResponse({ description: 'User not found or not visible.' })
   resetPassword(

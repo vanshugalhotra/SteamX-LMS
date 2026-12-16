@@ -1,7 +1,7 @@
 /** Allocates unique SteamX IDs by retrying only collisions on the ID constraint. */
 import { randomInt } from 'node:crypto';
 import { ConflictException, Injectable } from '@nestjs/common';
-import { isPrismaKnownError } from '../../common/errors/prisma-error.js';
+import { isSteamxIdUniqueViolation } from '../../common/errors/prisma-error.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { buildSteamxId } from './steamx-id.js';
 
@@ -40,44 +40,4 @@ export class SteamxIdService {
   private generateCandidate(schoolCode: string, name: string): string {
     return buildSteamxId(schoolCode, name, randomInt);
   }
-}
-
-/** Recognizes only Prisma uniqueness failures whose target is the SteamX ID column/index. */
-function isSteamxIdUniqueViolation(error: unknown): boolean {
-  if (!isPrismaKnownError(error) || error.code !== 'P2002') {
-    return false;
-  }
-
-  const meta = error.meta;
-  if (!isRecord(meta)) {
-    return false;
-  }
-
-  const target = 'target' in meta ? meta.target : undefined;
-  const targets = Array.isArray(target) ? target : [target];
-  if (targets.some((value) => typeof value === 'string' && /steamx.?id/i.test(value))) {
-    return true;
-  }
-
-  if (!('driverAdapterError' in meta) || !isRecord(meta.driverAdapterError)) {
-    return false;
-  }
-  const adapterError = meta.driverAdapterError;
-  if (!('cause' in adapterError) || !isRecord(adapterError.cause)) {
-    return false;
-  }
-  const cause = adapterError.cause;
-  if (!('constraint' in cause) || !isRecord(cause.constraint)) {
-    return false;
-  }
-
-  return (
-    'index' in cause.constraint &&
-    typeof cause.constraint.index === 'string' &&
-    /steamx.?id/i.test(cause.constraint.index)
-  );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }
