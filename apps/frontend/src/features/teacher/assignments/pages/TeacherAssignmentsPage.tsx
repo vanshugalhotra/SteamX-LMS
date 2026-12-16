@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
-import { CalendarDays, ClipboardList, Eye, EyeOff } from 'lucide-react';
+import { CalendarDays, ClipboardList, Eye, EyeOff, Pencil } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -180,6 +180,7 @@ export function TeacherAssignmentsPage() {
                             size="sm"
                             className="rounded-lg"
                           >
+                            <Pencil className="size-3.5" aria-hidden="true" />
                             Grade submissions
                           </ButtonLink>
                         )}

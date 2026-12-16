@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react';
 import { useLocation, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -107,9 +108,10 @@ export function TeacherAssignmentDetailPage() {
         </BrandBackdrop>
         <section aria-label="Assignment metadata">
           {!detail.contentEditable && (
-            <Alert>
-              Content editing is locked for this assignment. Open the edit page to change permitted
-              title, description, due date, and resubmission settings.
+            <Alert variant="info" className="mb-4">
+              This assignment’s structure is locked after publication or a submission to protect
+              student work. You can still update its title, description, due date, and resubmission
+              settings from Edit.
             </Alert>
           )}
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -120,6 +122,7 @@ export function TeacherAssignmentDetailPage() {
                 size="sm"
                 className="rounded-lg"
               >
+                <Pencil className="size-3.5" aria-hidden="true" />
                 Grade submissions
               </ButtonLink>
             )}

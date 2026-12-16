@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import {
+  fetchAllTeacherSubmissions,
   fetchDeliveryAssignment,
   fetchTeacherSubmission,
   fetchTeacherSubmissionFileDownload,
@@ -17,6 +18,7 @@ import { TeacherSubmissionRosterPage } from './TeacherSubmissionRosterPage';
 import { formatSubmissionFileSize } from '../submission-file-size';
 
 vi.mock('../api/api', () => ({
+  fetchAllTeacherSubmissions: vi.fn(),
   fetchDeliveryAssignment: vi.fn(),
   fetchTeacherSubmissions: vi.fn(),
   fetchTeacherSubmission: vi.fn(),
@@ -25,6 +27,7 @@ vi.mock('../api/api', () => ({
 }));
 
 const mockedFetchAssignment = vi.mocked(fetchDeliveryAssignment);
+const mockedFetchAllSubmissions = vi.mocked(fetchAllTeacherSubmissions);
 const mockedFetchRoster = vi.mocked(fetchTeacherSubmissions);
 const mockedFetchDetail = vi.mocked(fetchTeacherSubmission);
 const mockedFetchDownload = vi.mocked(fetchTeacherSubmissionFileDownload);
@@ -147,33 +150,66 @@ function renderAt(path: string) {
 beforeEach(() => {
   mockedFetchAssignment.mockReset();
   mockedFetchAssignment.mockResolvedValue(assignment);
+  mockedFetchAllSubmissions.mockReset();
+  mockedFetchAllSubmissions.mockResolvedValue([
+    {
+      studentId: 'student-1',
+      name: 'Aarav Mehta',
+      steamxId: 'SX-101',
+      submissionId: 'submission-1',
+      state: 'GRADED',
+      submittedAt: '2026-12-19T10:15:00.000Z',
+      isLate: true,
+      grade: { percent: 90, level: 'A', letter: 'A' },
+    },
+  ]);
   mockedFetchRoster.mockReset();
-  mockedFetchRoster.mockResolvedValue({
-    items: [
-      {
-        studentId: 'student-1',
-        name: 'Aarav Mehta',
-        steamxId: 'SX-101',
-        submissionId: 'submission-1',
-        state: 'GRADED',
-        submittedAt: '2026-12-19T10:15:00.000Z',
-        isLate: true,
-        grade: { percent: 90, level: 'A', letter: 'A' },
-      },
-      {
-        studentId: 'student-2',
-        name: 'Diya Kapoor',
-        steamxId: 'SX-102',
-        submissionId: null,
-        state: 'NOT_SUBMITTED',
-        submittedAt: null,
-        isLate: false,
-        grade: null,
-      },
-    ],
-    page: 1,
-    limit: 20,
-    total: 2,
+  const gradedRow = {
+    studentId: 'student-1',
+    name: 'Aarav Mehta',
+    steamxId: 'SX-101',
+    submissionId: 'submission-1',
+    state: 'GRADED' as const,
+    submittedAt: '2026-12-19T10:15:00.000Z',
+    isLate: true,
+    grade: { percent: 90, level: 'A', letter: 'A' },
+  };
+  const notSubmittedRow = {
+    studentId: 'student-2',
+    name: 'Diya Kapoor',
+    steamxId: 'SX-102',
+    submissionId: null,
+    state: 'NOT_SUBMITTED' as const,
+    submittedAt: null,
+    isLate: false,
+    grade: null,
+  };
+  mockedFetchRoster.mockImplementation((_deliveryId, _assignmentId, params) => {
+    if (params.state === 'SUBMITTED') {
+      return Promise.resolve({ items: [], page: params.page, limit: params.limit, total: 0 });
+    }
+    if (params.state === 'GRADED') {
+      return Promise.resolve({
+        items: [gradedRow],
+        page: params.page,
+        limit: params.limit,
+        total: 1,
+      });
+    }
+    if (params.state === 'NOT_SUBMITTED') {
+      return Promise.resolve({
+        items: [notSubmittedRow],
+        page: params.page,
+        limit: params.limit,
+        total: 1,
+      });
+    }
+    return Promise.resolve({
+      items: [gradedRow, notSubmittedRow],
+      page: params.page,
+      limit: params.limit,
+      total: 2,
+    });
   });
   mockedFetchDetail.mockReset();
   mockedFetchDetail.mockResolvedValue(detail);
@@ -193,6 +229,24 @@ describe('Teacher submission review', () => {
     expect(screen.getAllByText('Late').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Not submitted').length).toBeGreaterThan(0);
 
+    await user.click(screen.getByRole('button', { name: 'Not submitted' }));
+    await waitFor(() => {
+      expect(mockedFetchRoster).toHaveBeenCalledWith(
+        'delivery-1',
+        'assignment-1',
+        expect.objectContaining({ page: 1, limit: 20, state: 'NOT_SUBMITTED' }),
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: 'To grade' }));
+    await waitFor(() => {
+      expect(mockedFetchRoster).toHaveBeenCalledWith(
+        'delivery-1',
+        'assignment-1',
+        expect.objectContaining({ page: 1, limit: 20, state: 'SUBMITTED' }),
+      );
+    });
+
     await user.click(screen.getByRole('button', { name: 'Graded' }));
     await waitFor(() => {
       expect(mockedFetchRoster).toHaveBeenCalledWith(
@@ -209,11 +263,54 @@ describe('Teacher submission review', () => {
   it('renders text and choice answers, unknown item answers safely, and file metadata', async () => {
     renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
 
-    expect(await screen.findByText(/The sensor detects distance/)).toBeInTheDocument();
+    const textAnswer = await screen.findByText(/The sensor detects distance/);
+    expect(textAnswer).toBeInTheDocument();
+    expect(textAnswer).toHaveClass('bg-teal-50');
     expect(screen.getByText('Motor')).toBeInTheDocument();
     expect(screen.getByText('diagram.pdf')).toBeInTheDocument();
     expect(screen.getByText(/application\/pdf.*1\.5 KB/)).toBeInTheDocument();
     expect(screen.queryByText('Unknown item answer')).not.toBeInTheDocument();
+  });
+
+  it('shows backend-provided rubric levels beside each rubric criterion', async () => {
+    const grade = detail.submission.grade;
+    if (!grade) throw new Error('Expected the review fixture to include a grade.');
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      assignment: {
+        ...detail.assignment,
+        rubric: [
+          { name: 'Understanding', description: 'Explains the concept.' },
+          { name: 'Clarity', description: 'Communicates clearly.' },
+        ],
+      },
+      submission: {
+        ...detail.submission,
+        grade: {
+          ...grade,
+          rubricLevels: ['4', '3-'],
+        },
+      },
+    });
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    expect(await screen.findByLabelText('Score: level 4')).toHaveTextContent('Level 4');
+    expect(screen.getByLabelText('Score: level 3-')).toHaveTextContent('Level 3-');
+  });
+
+  it('uses the shared searchable dropdown for overall grade levels', async () => {
+    const user = userEvent.setup();
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      submission: { ...detail.submission, state: 'SUBMITTED', grade: null },
+    });
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    const gradeLevel = await screen.findByRole('combobox', { name: 'Overall grade level' });
+    await user.click(gradeLevel);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: '4+' }));
+    expect(gradeLevel).toHaveValue('4+');
   });
 
   it('searches students in the submission roster', async () => {
@@ -223,6 +320,44 @@ describe('Teacher submission review', () => {
     const search = await screen.findByRole('searchbox', { name: 'Search students' });
     await user.type(search, 'Aarav');
     expect(screen.queryByText('Diya Kapoor')).not.toBeInTheDocument();
+  });
+
+  it('navigates between submitted students from the selected-student header', async () => {
+    const user = userEvent.setup();
+    mockedFetchRoster.mockResolvedValue({
+      items: [
+        {
+          studentId: 'student-1',
+          name: 'Aarav Mehta',
+          steamxId: 'SX-101',
+          submissionId: 'submission-1',
+          state: 'GRADED',
+          submittedAt: '2026-12-19T10:15:00.000Z',
+          isLate: false,
+          grade: { percent: 90, level: 'A', letter: 'A' },
+        },
+        {
+          studentId: 'student-3',
+          name: 'Kabir Shah',
+          steamxId: 'SX-103',
+          submissionId: 'submission-2',
+          state: 'SUBMITTED',
+          submittedAt: '2026-12-19T11:15:00.000Z',
+          isLate: false,
+          grade: null,
+        },
+      ],
+      page: 1,
+      limit: 20,
+      total: 2,
+    });
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    expect(await screen.findByText('1 of 2')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next student' }));
+    await waitFor(() => {
+      expect(mockedFetchDetail).toHaveBeenCalledWith('delivery-1', 'assignment-1', 'submission-2');
+    });
   });
 
   it('requests a fresh authorized download and handles unauthorized and expired links', async () => {
@@ -354,9 +489,12 @@ describe('Teacher submission review', () => {
     });
     renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
 
-    expect((await screen.findAllByText('Submitted')).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText('Not graded')).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText('Unknown')).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('heading', { name: 'Aarav Mehta' })).toBeInTheDocument();
+    expect(screen.getAllByText('To grade').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Auto-graded')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Grade returned/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(screen.queryByText(/Draft saved/)).not.toBeInTheDocument();
   });
 
   it('formats file metadata and rejects missing or invalid file sizes', () => {
