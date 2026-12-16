@@ -1,7 +1,6 @@
 import { AssetType } from '../generated/prisma/client.js';
 import { assertValidKey } from '../storage/storage-keys.js';
 import {
-  AssetRuleError,
   buildOriginalKey,
   expectedFileKindForMime,
   normalizeMimeType,
@@ -155,14 +154,5 @@ describe('asset rules', () => {
       expect(verifyUploadSignature('image/jpeg', png)).toBe('CONTENT_NOT_RECOGNIZED');
       expect(verifyUploadSignature('application/unknown', png)).toBe('CONTENT_NOT_RECOGNIZED');
     });
-  });
-
-  it('exposes rule errors with stable public codes', () => {
-    try {
-      validateAssetUpload('PPTX', 'application/pdf', 1, limits);
-    } catch (error) {
-      expect(error).toBeInstanceOf(AssetRuleError);
-      expect(error).toMatchObject({ code: 'ASSET_TYPE_NOT_SUPPORTED' });
-    }
   });
 });

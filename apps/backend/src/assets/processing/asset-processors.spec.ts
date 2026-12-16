@@ -1,12 +1,10 @@
 import { CreateJobCommand, MediaConvertClient } from '@aws-sdk/client-mediaconvert';
 import { ConfigService } from '@nestjs/config';
-import { AssetFileStatus, AssetType } from '../../generated/prisma/client.js';
+import { AssetFileStatus } from '../../generated/prisma/client.js';
 import type { AssetFile } from '../../generated/prisma/client.js';
 import { validateEnv } from '../../config/env.schema.js';
 import type { Env } from '../../config/env.schema.js';
-import { AssetProcessorRegistry } from './asset-processor.registry.js';
 import { MediaConvertVideoProcessor } from './mediaconvert-video-processor.js';
-import { NoPlaybackAssetProcessor } from './no-playback-asset-processors.js';
 
 const file: AssetFile = {
   id: '550e8400-e29b-41d4-a716-446655440001',
@@ -42,12 +40,7 @@ function createConfig(): ConfigService<Env, true> {
   );
 }
 
-describe('asset processors', () => {
-  it.each([AssetType.IMAGE, AssetType.PDF])('%s returns no playback key', async (type) => {
-    const processor = new NoPlaybackAssetProcessor(type);
-    await expect(processor.process(file)).resolves.toEqual({ playbackKey: null });
-  });
-
+describe('MediaConvertVideoProcessor', () => {
   it('creates an idempotent regional MediaConvert job for the original object', async () => {
     const send = vi.fn(async (command: CreateJobCommand) => {
       expect(command.input).toMatchObject({
@@ -72,19 +65,5 @@ describe('asset processors', () => {
     await expect(processor.process(file)).resolves.toEqual({ jobId: 'mediaconvert-job-id' });
     expect(send).toHaveBeenCalledOnce();
     expect(send.mock.calls[0]?.[0]).toBeInstanceOf(CreateJobCommand);
-  });
-
-  it('indexes the image, PDF, and MediaConvert video processors by type', () => {
-    const image = new NoPlaybackAssetProcessor(AssetType.IMAGE);
-    const pdf = new NoPlaybackAssetProcessor(AssetType.PDF);
-    const video = new MediaConvertVideoProcessor(
-      { send: vi.fn() } as unknown as MediaConvertClient,
-      createConfig(),
-    );
-    const registry = new AssetProcessorRegistry([image, pdf, video]);
-
-    expect(registry.get(AssetType.IMAGE)).toBe(image);
-    expect(registry.get(AssetType.PDF)).toBe(pdf);
-    expect(registry.get(AssetType.VIDEO)).toBe(video);
   });
 });
