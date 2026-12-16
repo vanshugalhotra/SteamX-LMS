@@ -4,6 +4,11 @@ import { PinoLogger } from 'nestjs-pino';
 import { AssignmentStatus, LessonAudience } from '../../generated/prisma/client.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
+import {
+  getPostgresCode,
+  getPrismaReason,
+  isPrismaKnownError,
+} from '../../common/errors/prisma-error.js';
 import { LessonsService } from '../../curriculum/lessons/lessons.service.js';
 import { assertPublishableBlueprint } from '../blueprint/blueprint.validator.js';
 import { toAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
@@ -52,12 +57,7 @@ export class AssignmentPublishingService {
       }
     }
 
-    const updated = await this.assignments.publish(
-      deliveryId,
-      assignmentId,
-      current.status,
-      current.publishedAt ?? new Date(),
-    );
+    const updated = await this.publishOrExplain(deliveryId, assignmentId, current);
     if (!updated) {
       const latest = await this.access.requireAssignment(deliveryId, assignmentId);
       if (latest.status === AssignmentStatus.PUBLISHED) {
@@ -70,6 +70,31 @@ export class AssignmentPublishingService {
       'Delivery assignment published',
     );
     return toDeliveryAssignmentDetailResponse(this.assignments, updated);
+  }
+
+  /** Maps the DB anchor-audience guard, reached when the lesson changed after the check above. */
+  private async publishOrExplain(
+    deliveryId: string,
+    assignmentId: string,
+    current: { status: AssignmentStatus; publishedAt: Date | null },
+  ) {
+    try {
+      return await this.assignments.publish(
+        deliveryId,
+        assignmentId,
+        current.status,
+        current.publishedAt ?? new Date(),
+      );
+    } catch (error) {
+      if (
+        isPrismaKnownError(error) &&
+        (error.code === 'P2004' || getPostgresCode(error) === '23000') &&
+        getPrismaReason(error).toLowerCase().includes('require a student anchor lesson')
+      ) {
+        throw new ConflictException(API_ERROR.ASSIGNMENT_LESSON_NOT_STUDENT_FACING);
+      }
+      throw error;
+    }
   }
 
   /** Hides a published assignment; repeated unpublishes succeed and DRAFT cannot be unpublished. */

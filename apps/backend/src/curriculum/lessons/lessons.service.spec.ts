@@ -32,7 +32,69 @@ describe('LessonsService', () => {
     );
   });
 
-  it('maps dependent-record delete violations to RESOURCE_IN_USE with lesson guidance', async () => {
+  it('returns the lesson without writing when the status is unchanged', async () => {
+    const { service, repository } = createService();
+    repository.findById.mockResolvedValue(withModule(lessonRecord, ContentStatus.ACTIVE));
+
+    await expect(
+      service.updateStatus(actor, lessonRecord.id, ContentStatus.DRAFT),
+    ).resolves.toMatchObject({ id: lessonRecord.id, status: ContentStatus.DRAFT });
+    expect(repository.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it('returns the latest lesson when a concurrent call already applied the status', async () => {
+    const { service, repository, logger } = createService();
+    repository.findById
+      .mockResolvedValueOnce(withModule(lessonRecord, ContentStatus.ACTIVE))
+      .mockResolvedValueOnce(
+        withModule({ ...lessonRecord, status: ContentStatus.ACTIVE }, ContentStatus.ACTIVE),
+      );
+    repository.updateStatus.mockResolvedValue(null);
+
+    await expect(
+      service.updateStatus(actor, lessonRecord.id, ContentStatus.ACTIVE),
+    ).resolves.toMatchObject({ status: ContentStatus.ACTIVE });
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the lesson was deleted', null, API_ERROR.NOT_FOUND],
+    [
+      'the module was archived',
+      withModule(lessonRecord, ContentStatus.ARCHIVED),
+      API_ERROR.PARENT_NOT_ACTIVE,
+    ],
+    [
+      'the lesson was archived',
+      withModule({ ...lessonRecord, status: ContentStatus.ARCHIVED }, ContentStatus.ACTIVE),
+      API_ERROR.INVALID_STATUS_TRANSITION,
+    ],
+  ])('re-reads after a lost compare-and-set when %s', async (_case, latest, expected) => {
+    const { service, repository } = createService();
+    repository.findById
+      .mockResolvedValueOnce(withModule(lessonRecord, ContentStatus.ACTIVE))
+      .mockResolvedValueOnce(latest);
+    repository.updateStatus.mockResolvedValue(null);
+
+    await expect(
+      service.updateStatus(actor, lessonRecord.id, ContentStatus.ACTIVE),
+    ).rejects.toMatchObject({ response: expected });
+  });
+
+  it.each([
+    [ContentStatus.ACTIVE, API_ERROR.PARENT_NOT_ACTIVE],
+    [ContentStatus.ARCHIVED, API_ERROR.INVALID_STATUS_TRANSITION],
+  ])('maps a status trigger violation on %s to its conflict', async (next, expected) => {
+    const { service, repository } = createService();
+    repository.findById.mockResolvedValue(withModule(lessonRecord, ContentStatus.ACTIVE));
+    repository.updateStatus.mockRejectedValue(statusTriggerError());
+
+    await expect(service.updateStatus(actor, lessonRecord.id, next)).rejects.toMatchObject({
+      response: expected,
+    });
+  });
+
+  it('maps dependent-record delete violations to RESOURCE_IN_USE', async () => {
     const { service, repository } = createService();
     repository.delete.mockRejectedValue(
       Object.assign(new Error('private database detail'), {
@@ -71,6 +133,18 @@ const lessonRecord: Lesson = {
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-01T00:00:00.000Z'),
 };
+
+function withModule(lesson: Lesson, moduleStatus: ContentStatus) {
+  return { ...lesson, module: { status: moduleStatus } };
+}
+
+function statusTriggerError() {
+  return Object.assign(new Error('private trigger detail'), {
+    name: 'PrismaClientKnownRequestError',
+    code: 'P2004',
+    meta: { driverAdapterError: { cause: { originalCode: '23000' } } },
+  });
+}
 
 function createService() {
   const repository = {

@@ -85,7 +85,6 @@ describe('Student assignment reads (e2e)', () => {
   let draftAssignmentId: string;
   let unreleasedAssignmentId: string;
   let archivedAssignmentId: string;
-  let teacherOnlyAssignmentId: string;
   let otherDeliveryAssignmentId: string;
   let courseAssignmentId: string;
   let foreignAssignmentId: string;
@@ -396,15 +395,7 @@ describe('Student assignment reads (e2e)', () => {
       dueAt: futureDueDate,
       blueprint: { items: [{ type: 'TEXT', prompt: 'Archived lesson.' }], rubric: null },
     });
-    teacherOnlyAssignmentId = await createPublishedAssignment({
-      title: 'Teacher-only lesson assignment',
-      lessonId: teacherOnlyLessonId,
-      dueAt: futureDueDate,
-      blueprint: {
-        items: [{ type: 'TEXT', prompt: 'Hidden after audience change.' }],
-        rubric: null,
-      },
-    });
+    // A published assignment cannot anchor a TEACHER_ONLY lesson (DB trigger), so none is created here.
     await prisma.lesson.update({
       where: { id: teacherOnlyLessonId },
       data: { audience: LessonAudience.TEACHER_ONLY },
@@ -883,7 +874,6 @@ describe('Student assignment reads (e2e)', () => {
       isLate: true,
     });
     expect(byId.has(unreleasedAssignmentId)).toBe(false);
-    expect(byId.has(teacherOnlyAssignmentId)).toBe(false);
     expect(byId.has(draftAssignmentId)).toBe(false);
     expect(byId.has(unpublishedAssignmentId)).toBe(true);
     expect(byId.has(courseAssignmentId)).toBe(true);
@@ -1895,8 +1885,6 @@ describe('Student assignment reads (e2e)', () => {
       where: { deliveryId, lessonId: archivedLessonId },
     });
     expectError(await getAssignment(archivedAssignmentId), 404, 'NOT_FOUND');
-
-    expectError(await getAssignment(teacherOnlyAssignmentId), 404, 'NOT_FOUND');
   });
 
   it('lists submission states and returns teacher-safe submission detail', async () => {

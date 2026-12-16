@@ -433,6 +433,38 @@ describe('assignment and submission database rules', () => {
     expect(result.rows[0]).toEqual({ title: 'Updated', allow_resubmission: true });
   });
 
+  it('keeps the anchor lesson of a published assignment student-facing', async () => {
+    const fixture = await createFixture();
+    await client.query(`UPDATE assignments SET module_id = NULL, lesson_id = $2 WHERE id = $1`, [
+      fixture.assignmentId,
+      fixture.lessonId,
+    ]);
+    await publish(fixture.assignmentId);
+
+    await expectFailure(
+      `UPDATE lessons SET audience = 'TEACHER_ONLY' WHERE id = $1`,
+      [fixture.lessonId],
+      '23000',
+      'trg_lessons_keep_published_anchor_student',
+    );
+    // Other lesson edits stay allowed while the assignment is published.
+    await client.query(`UPDATE lessons SET title = 'Renamed' WHERE id = $1`, [fixture.lessonId]);
+
+    await client.query(`UPDATE assignments SET status = 'UNPUBLISHED' WHERE id = $1`, [
+      fixture.assignmentId,
+    ]);
+    await client.query(`UPDATE lessons SET audience = 'TEACHER_ONLY' WHERE id = $1`, [
+      fixture.lessonId,
+    ]);
+
+    await expectFailure(
+      `UPDATE assignments SET status = 'PUBLISHED' WHERE id = $1`,
+      [fixture.assignmentId],
+      '23000',
+      'trg_assignments_require_student_anchor',
+    );
+  });
+
   it('requires unpublishing before editing rubric, anchor, items, or options', async () => {
     const fixture = await createFixture();
     const itemId = await createItem(fixture.assignmentId, 'SINGLE_CHOICE');
