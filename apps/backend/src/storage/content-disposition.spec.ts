@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { buildContentDisposition } from './content-disposition.js';
 
 describe('buildContentDisposition', () => {
-  it.each(['inline', 'attachment'] as const)(
-    'returns %s alone when there is no filename',
-    (disposition) => {
-      expect(buildContentDisposition(undefined, disposition)).toBe(disposition);
+  it.each([
+    [undefined, 'inline'],
+    ['inline', 'inline'],
+    ['attachment', 'attachment'],
+  ] as const)(
+    'returns the bare %s disposition when there is no filename',
+    (disposition, expected) => {
+      expect(buildContentDisposition(undefined, disposition)).toBe(expected);
     },
   );
-
-  it('defaults to inline when disposition is omitted', () => {
-    expect(buildContentDisposition()).toBe('inline');
-  });
 
   it('uses the requested disposition with a sanitized filename', () => {
     expect(buildContentDisposition('student report.pdf', 'attachment')).toBe(
@@ -45,11 +45,14 @@ describe('buildContentDisposition', () => {
     expect(encodedFilename).toBe(encodeURIComponent('😀'.repeat(150)));
   });
 
-  it('uses file for both filename forms when sanitizing removes the whole name', () => {
-    expect(buildContentDisposition('\u0000\u001f\u007f')).toBe(
-      `inline; filename="file"; filename*=UTF-8''file`,
-    );
-  });
+  it.each(['', '\u0000\u001f\u007f'])(
+    'uses file for both filename forms when nothing survives sanitizing (%j)',
+    (filename) => {
+      expect(buildContentDisposition(filename)).toBe(
+        `inline; filename="file"; filename*=UTF-8''file`,
+      );
+    },
+  );
 
   it.each(['नमस्ते.pdf', 'தமிழ்.pdf', '📘😀.pdf'])(
     'preserves Unicode names in filename* (%s)',
@@ -60,8 +63,8 @@ describe('buildContentDisposition', () => {
     },
   );
 
-  it.each(['', '   '])('uses file for an empty fallback from %j', (filename) => {
-    expect(buildContentDisposition(filename)).toContain('filename="file"');
+  it('uses file as the ASCII fallback for a whitespace-only name', () => {
+    expect(buildContentDisposition('   ')).toContain('filename="file"');
   });
 
   it('percent-encodes RFC 5987 special characters', () => {

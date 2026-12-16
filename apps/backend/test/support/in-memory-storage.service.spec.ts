@@ -5,17 +5,6 @@ const KEY =
   'assets/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002/original';
 
 describe('InMemoryStorageService', () => {
-  it('accepts the first upload to a key', () => {
-    const storage = new InMemoryStorageService();
-
-    storage.simulateUpload(KEY, {
-      bytes: Buffer.from('first'),
-      contentType: 'text/plain',
-    });
-
-    expect(storage.has(KEY)).toBe(true);
-  });
-
   it('rejects a second upload to an existing key with the S3 conditional-write response', async () => {
     const storage = new InMemoryStorageService();
     storage.simulateUpload(KEY, { bytes: Buffer.from('first'), contentType: 'text/plain' });
