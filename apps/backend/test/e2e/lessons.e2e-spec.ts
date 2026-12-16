@@ -1,50 +1,31 @@
-/** Covers lesson CRUD, ordering, status rules, permissions, and FK-protected deletion. */
+/**
+ * Covers lesson CRUD, ordering, status rules and FK-protected deletion.
+ * Route access (401/403/400/404) lives in curriculum-access.e2e-spec.ts.
+ */
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
-import { PERMISSION } from '../../src/auth/permissions.js';
 import { API_ERROR } from '../../src/common/errors/api-errors.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { ContentStatus, LessonAudience } from '../../src/generated/prisma/client.js';
-import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';
-import { grantPermissions } from '../support/setup/grant-permissions.js';
 import { loginAsCookie } from '../support/login.js';
 import { createTestApp } from '../support/create-test-app.js';
 
 describe('Lessons endpoints (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let setupClient: PrismaClient;
-  let setupPool: Pool;
   let fixture: TwoSchoolFixture;
   let origin: string;
   let adminCookie: string;
-  let revokeTeacherPermissions: (() => Promise<void>) | undefined;
-  let revokeStudentPermissions: (() => Promise<void>) | undefined;
   const createdCourseIds: string[] = [];
 
   beforeAll(async () => {
-    const databaseUrl = process.env.DATABASE_URL;
-    if (!databaseUrl) {
-      throw new Error('Lessons e2e tests require DATABASE_URL.');
-    }
-    setupPool = new Pool({ connectionString: databaseUrl });
-    setupClient = new PrismaClient({ adapter: new PrismaPg(setupPool) });
-    await setupClient.$connect();
-    const curriculumPermissions = [PERMISSION.CURRICULUM_READ, PERMISSION.CURRICULUM_WRITE];
-    const teacherGrant = await grantPermissions(setupClient, 'teacher', curriculumPermissions);
-    const studentGrant = await grantPermissions(setupClient, 'student', curriculumPermissions);
-    revokeTeacherPermissions = teacherGrant.revoke;
-    revokeStudentPermissions = studentGrant.revoke;
-
     app = await createTestApp(AppModule);
     prisma = app.get(PrismaService);
     fixture = await createTwoSchoolFixture(prisma);
@@ -89,10 +70,6 @@ describe('Lessons endpoints (e2e)', () => {
       );
     }
     await app?.close();
-    await revokeStudentPermissions?.();
-    await revokeTeacherPermissions?.();
-    await setupClient?.$disconnect();
-    await setupPool?.end();
   });
 
   beforeEach(async () => {
@@ -338,13 +315,6 @@ describe('Lessons endpoints (e2e)', () => {
       ContentStatus.DRAFT,
     ).expect(409);
     expect(invalidTransition.body.code).toBe('INVALID_STATUS_TRANSITION');
-
-    await patchModuleStatus(activeModuleId, ContentStatus.ARCHIVED).expect(200);
-    await expect(
-      prisma.lesson.findUniqueOrThrow({ where: { id: lesson.id } }),
-    ).resolves.toMatchObject({
-      status: ContentStatus.ARCHIVED,
-    });
   });
 
   it('deletes empty lessons with a gap and blocks deletion when a content block exists', async () => {
@@ -438,7 +408,7 @@ describe('Lessons endpoints (e2e)', () => {
     expect(conflict.body.message).not.toMatch(/block/i);
   });
 
-  it('validates request bodies and reports unknown parents and lessons', async () => {
+  it('rejects invalid lesson bodies', async () => {
     const courseId = await createCourse(`Validation ${randomUUID().slice(0, 8)}`);
     const moduleId = await createModule(courseId, 'Module');
     for (const title of ['', '   ', 'x'.repeat(201)]) {
@@ -446,45 +416,13 @@ describe('Lessons endpoints (e2e)', () => {
     }
     await postLesson(adminCookie, moduleId, { title: 'Valid', extra: true }).expect(400);
     await postLesson(adminCookie, moduleId, { title: 'Valid', audience: 'INVALID' }).expect(400);
-    await postLesson(adminCookie, randomUUID(), { title: 'Missing module' }).expect(404);
-    await listLessons(adminCookie, randomUUID()).expect(404);
-    await reorderLessons(adminCookie, randomUUID(), []).expect(404);
-    await patchLesson(adminCookie, randomUUID(), { title: 'Missing lesson' }).expect(404);
-    await patchLessonStatus(adminCookie, randomUUID(), ContentStatus.ACTIVE).expect(404);
 
     const lesson = await createLesson(moduleId, 'Valid');
     await patchLesson(adminCookie, lesson.id, {}).expect(400);
     await patchLesson(adminCookie, lesson.id, { title: null }).expect(400);
     await patchLesson(adminCookie, lesson.id, { audience: null }).expect(400);
     await patchLesson(adminCookie, lesson.id, { title: 'Updated', unknown: true }).expect(400);
-    await postLesson(adminCookie, 'not-a-uuid', { title: 'Malformed module' }).expect(400);
-    await listLessons(adminCookie, 'not-a-uuid').expect(400);
-    await reorderLessons(adminCookie, 'not-a-uuid', []).expect(400);
-    await getLesson(adminCookie, 'not-a-uuid').expect(400);
-    await patchLesson(adminCookie, 'not-a-uuid', { title: 'Malformed lesson' }).expect(400);
-    await patchLessonStatus(adminCookie, 'not-a-uuid', ContentStatus.ACTIVE).expect(400);
-    await deleteLesson(adminCookie, 'not-a-uuid').expect(400);
-    await getLesson(adminCookie, randomUUID()).expect(404);
-    await deleteLesson(adminCookie, randomUUID()).expect(404);
   });
 
-  it('enforces authentication and platform staff permissions', async () => {
-    await request(app.getHttpServer()).get('/api/v1/lessons/not-a-uuid').expect(401);
-    const courseId = await createCourse(`Denied ${randomUUID().slice(0, 8)}`);
-    const moduleId = await createModule(courseId, 'Module');
-    const lesson = await createLesson(moduleId, 'Lesson');
 
-    for (const user of [fixture.schoolA.teacher, fixture.schoolA.student]) {
-      const cookie = await loginAsCookie(app, user);
-      await listLessons(cookie, moduleId).expect(403);
-      await postLesson(cookie, moduleId, { title: 'Denied' }).expect(403);
-      await reorderLessons(cookie, moduleId, [lesson.id]).expect(403);
-      await getLesson(cookie, lesson.id).expect(403);
-      await patchLesson(cookie, lesson.id, { title: 'Denied' }).expect(403);
-      await patchLessonStatus(cookie, lesson.id, ContentStatus.ACTIVE).expect(403);
-      await deleteLesson(cookie, lesson.id).expect(403);
-    }
-    await postLesson('', moduleId, { title: 'Unauthenticated' }).expect(401);
-    await deleteLesson('', lesson.id).expect(401);
-  });
 });

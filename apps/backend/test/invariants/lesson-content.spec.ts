@@ -301,6 +301,21 @@ describe('Lesson content invariants', () => {
         },
       },
       {
+        // PostgreSQL jsonb cannot store U+0000; validation must reject it before the insert.
+        name: 'NUL character in text',
+        status: 400,
+        body: {
+          expectedVersion: version,
+          blocks: [
+            {
+              id: randomUUID(),
+              type: BlockType.ACCORDION,
+              content: { title: 'before\u0000after', body: { format: 'tiptap', doc: { type: 'doc' } } },
+            },
+          ],
+        },
+      },
+      {
         name: 'unsupported block type',
         status: 400,
         body: {

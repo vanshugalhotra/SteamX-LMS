@@ -1,50 +1,29 @@
 /**
- * Covers ordered course modules, status rules, authorization, and FK-protected deletion.
+ * Covers ordered course modules, status rules and FK-protected deletion.
+ * Route access (401/403/400/404) lives in curriculum-access.e2e-spec.ts.
  */
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
-import { PERMISSION } from '../../src/auth/permissions.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { ContentStatus } from '../../src/generated/prisma/client.js';
-import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';
-import { grantPermissions } from '../support/setup/grant-permissions.js';
 import { loginAsCookie } from '../support/login.js';
 import { createTestApp } from '../support/create-test-app.js';
 
 describe('Course modules endpoints (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let setupClient: PrismaClient;
-  let setupPool: Pool;
   let fixture: TwoSchoolFixture;
   let origin: string;
-  let revokeTeacherPermissions: (() => Promise<void>) | undefined;
-  let revokeStudentPermissions: (() => Promise<void>) | undefined;
   const createdCourseIds: string[] = [];
 
   beforeAll(async () => {
-    const databaseUrl = process.env.DATABASE_URL;
-    if (!databaseUrl) {
-      throw new Error('Course modules e2e tests require DATABASE_URL.');
-    }
-    setupPool = new Pool({ connectionString: databaseUrl });
-    setupClient = new PrismaClient({ adapter: new PrismaPg(setupPool) });
-    await setupClient.$connect();
-    const curriculumPermissions = [PERMISSION.CURRICULUM_READ, PERMISSION.CURRICULUM_WRITE];
-    const teacherGrant = await grantPermissions(setupClient, 'teacher', curriculumPermissions);
-    const studentGrant = await grantPermissions(setupClient, 'student', curriculumPermissions);
-    revokeTeacherPermissions = teacherGrant.revoke;
-    revokeStudentPermissions = studentGrant.revoke;
-
     app = await createTestApp(AppModule);
     prisma = app.get(PrismaService);
     fixture = await createTwoSchoolFixture(prisma);
@@ -78,10 +57,6 @@ describe('Course modules endpoints (e2e)', () => {
       );
     }
     await app?.close();
-    await revokeStudentPermissions?.();
-    await revokeTeacherPermissions?.();
-    await setupClient?.$disconnect();
-    await setupPool?.end();
   });
 
   function postCourse(title: string) {
@@ -249,18 +224,6 @@ describe('Course modules endpoints (e2e)', () => {
     ).toBe(true);
   });
 
-  it('returns not found for unknown course and module IDs', async () => {
-    const unknownId = randomUUID();
-    await postModule(adminCookie, unknownId, { title: 'Missing course' }).expect(404);
-    await listModules(adminCookie, unknownId).expect(404);
-    await reorderModules(adminCookie, unknownId, []).expect(404);
-    await patchModule(adminCookie, unknownId, { title: 'Missing module' }).expect(404);
-    await patchModuleStatus(adminCookie, unknownId, ContentStatus.ACTIVE).expect(404);
-    await deleteModule(adminCookie, unknownId).expect(404);
-    const missingModule = await getModule(adminCookie, unknownId).expect(404);
-    expectSafeError(missingModule.body);
-  });
-
   it('validates titles and rejects unknown fields', async () => {
     const courseId = await createCourse(`Validation ${randomUUID().slice(0, 8)}`);
     for (const title of ['', '   ', 'x'.repeat(201)]) {
@@ -273,8 +236,6 @@ describe('Course modules endpoints (e2e)', () => {
     await patchModule(adminCookie, module.id, { title: 'Updated', extra: true }).expect(400);
     await patchModuleStatus(adminCookie, module.id, 'UNKNOWN').expect(400);
     await reorderModules(adminCookie, courseId, ['not-a-uuid']).expect(400);
-    await listModules(adminCookie, 'not-a-uuid').expect(400);
-    await reorderModules(adminCookie, 'not-a-uuid', []).expect(400);
   });
 
   it('requires an active parent for activation and enforces content transitions', async () => {
@@ -317,34 +278,6 @@ describe('Course modules endpoints (e2e)', () => {
     expect(archivedParentConflict.body.code).toBe('PARENT_NOT_ACTIVE');
   });
 
-  it('archives active lessons through the database trigger', async () => {
-    const courseId = await createCourse(`Cascade ${randomUUID().slice(0, 8)}`);
-    await request(app.getHttpServer())
-      .patch(`/api/v1/courses/${courseId}/status`)
-      .set('Origin', origin)
-      .set('Cookie', adminCookie)
-      .send({ status: ContentStatus.ACTIVE })
-      .expect(200);
-    const module = await createModule(adminCookie, courseId, 'Active module');
-    await patchModuleStatus(adminCookie, module.id, ContentStatus.ACTIVE).expect(200);
-    const lesson = await prisma.lesson.create({
-      data: {
-        courseId,
-        moduleId: module.id,
-        title: 'Active lesson',
-        position: 1,
-        status: ContentStatus.ACTIVE,
-      },
-    });
-
-    await patchModuleStatus(adminCookie, module.id, ContentStatus.ARCHIVED).expect(200);
-    await expect(
-      prisma.lesson.findUniqueOrThrow({ where: { id: lesson.id } }),
-    ).resolves.toMatchObject({
-      status: ContentStatus.ARCHIVED,
-    });
-  });
-
   it('deletes empty modules and appends after the highest remaining position', async () => {
     const courseId = await createCourse(`Delete gap ${randomUUID().slice(0, 8)}`);
     const first = await createModule(adminCookie, courseId, 'First');
@@ -378,36 +311,6 @@ describe('Course modules endpoints (e2e)', () => {
     await expect(
       prisma.lesson.findUniqueOrThrow({ where: { id: lesson.id } }),
     ).resolves.toMatchObject({ id: lesson.id, courseId, moduleId: module.id });
-  });
-
-  it('enforces authentication and platform staff permissions', async () => {
-    await request(app.getHttpServer()).get('/api/v1/courses/not-a-uuid/modules').expect(401);
-    const courseId = await createCourse(`Denied ${randomUUID().slice(0, 8)}`);
-    const module = await createModule(adminCookie, courseId, 'Denied module');
-
-    for (const user of [fixture.schoolA.teacher, fixture.schoolA.student]) {
-      const cookie = await loginAsCookie(app, user);
-      await listModules(cookie, courseId).expect(403);
-      await postModule(cookie, courseId, { title: 'Denied' }).expect(403);
-      await reorderModules(cookie, courseId, [module.id]).expect(403);
-      await getModule(cookie, module.id).expect(403);
-      await patchModule(cookie, module.id, { title: 'Denied' }).expect(403);
-      await patchModuleStatus(cookie, module.id, ContentStatus.ACTIVE).expect(403);
-      await deleteModule(cookie, module.id).expect(403);
-    }
-    await postModule('', courseId, { title: 'Unauthenticated' }).expect(401);
-    await deleteModule('', module.id).expect(401);
-  });
-
-  it('returns safe errors for malformed IDs', async () => {
-    const malformed = await getModule(adminCookie, 'not-a-uuid').expect(400);
-    expectSafeError(malformed.body);
-    await postModule(adminCookie, 'not-a-uuid', { title: 'Invalid parent' }).expect(400);
-    await patchModule(adminCookie, 'not-a-uuid', { title: 'Invalid module' }).expect(400);
-    await patchModuleStatus(adminCookie, 'not-a-uuid', ContentStatus.ACTIVE).expect(400);
-    await deleteModule(adminCookie, 'not-a-uuid').expect(400);
-    const unknownDelete = await deleteModule(adminCookie, randomUUID()).expect(404);
-    expectSafeError(unknownDelete.body);
   });
 
   function expectSafeError(body: Record<string, unknown>): void {

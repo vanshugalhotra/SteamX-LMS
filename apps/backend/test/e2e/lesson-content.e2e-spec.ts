@@ -1,14 +1,15 @@
-/** Covers the lesson content read shape, referenced assets, ordering, and access boundary. */
+/**
+ * Covers the lesson content read shape, saves, versioning, concurrency and asset references.
+ * Per-rule validation lives in the unit specs; the "failed save changes nothing" table lives in
+ * test/invariants/lesson-content.spec.ts; route access lives in curriculum-access.e2e-spec.ts.
+ */
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
 import { vi } from 'vitest';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
-import { PERMISSION } from '../../src/auth/permissions.js';
 import {
   AssetFileStatus,
   AssetType,
@@ -16,7 +17,6 @@ import {
   ContentStatus,
   LessonAudience,
   Prisma,
-  PrismaClient,
 } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import type { Env } from '../../src/config/env.schema.js';
@@ -32,40 +32,19 @@ import {
   createTestCurriculumLesson,
 } from '../support/factories/curriculum.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';
-import { grantPermissions } from '../support/setup/grant-permissions.js';
 import { createTestApp } from '../support/create-test-app.js';
 import { loginAsCookie } from '../support/login.js';
 
 describe('Lesson content endpoint (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let setupClient: PrismaClient;
-  let setupPool: Pool;
   let fixture: TwoSchoolFixture;
   let origin: string;
   let adminCookie: string;
-  let revokeAdminPermissions: (() => Promise<void>) | undefined;
-  let revokeTeacherPermissions: (() => Promise<void>) | undefined;
-  let revokeStudentPermissions: (() => Promise<void>) | undefined;
   const createdCourseIds: string[] = [];
   const createdAssetIds: string[] = [];
 
   beforeAll(async () => {
-    const databaseUrl = process.env.DATABASE_URL;
-    if (!databaseUrl) {
-      throw new Error('Lesson content e2e tests require DATABASE_URL.');
-    }
-    setupPool = new Pool({ connectionString: databaseUrl });
-    setupClient = new PrismaClient({ adapter: new PrismaPg(setupPool) });
-    await setupClient.$connect();
-    const readerWriterPermissions = [PERMISSION.CURRICULUM_READ, PERMISSION.CURRICULUM_WRITE];
-    const teacherGrant = await grantPermissions(setupClient, 'teacher', readerWriterPermissions);
-    const studentGrant = await grantPermissions(setupClient, 'student', readerWriterPermissions);
-    const adminGrant = await grantPermissions(setupClient, 'admin', [PERMISSION.CURRICULUM_WRITE]);
-    revokeAdminPermissions = adminGrant.revoke;
-    revokeTeacherPermissions = teacherGrant.revoke;
-    revokeStudentPermissions = studentGrant.revoke;
-
     app = await createTestApp(AppModule);
     prisma = app.get(PrismaService);
     fixture = await createTwoSchoolFixture(prisma);
@@ -110,11 +89,6 @@ describe('Lesson content endpoint (e2e)', () => {
       );
     }
     await app?.close();
-    await revokeAdminPermissions?.();
-    await revokeStudentPermissions?.();
-    await revokeTeacherPermissions?.();
-    await setupClient?.$disconnect();
-    await setupPool?.end();
   });
 
   beforeEach(async () => {
@@ -646,7 +620,7 @@ describe('Lesson content endpoint (e2e)', () => {
     expect(await prisma.lessonBlock.count({ where: { lessonId } })).toBe(0);
   });
 
-  it('rejects stale versions and invalid request/content fields without changing stored data', async () => {
+  it('rejects a stale version with the current version and without changing stored data', async () => {
     const lessonId = await createLesson();
     const original = {
       id: randomUUID(),
@@ -664,24 +638,6 @@ describe('Lesson content endpoint (e2e)', () => {
       details: { currentVersion: 1 },
     });
 
-    for (const body of [
-      { blocks: [] },
-      { expectedVersion: -1, blocks: [] },
-      { expectedVersion: 0.5, blocks: [] },
-      { expectedVersion: '1', blocks: [] },
-      { expectedVersion: 1, blocks: [], extra: true },
-    ]) {
-      await putContent(adminCookie, lessonId, body).expect(400);
-    }
-
-    const invalid = await putContent(adminCookie, lessonId, {
-      expectedVersion: 1,
-      blocks: [{ id: randomUUID(), type: 'UNKNOWN', content: {} }],
-    }).expect(400);
-    expect(invalid.body).toMatchObject({
-      code: 'INVALID_LESSON_CONTENT',
-      details: [{ path: 'blocks[0].type', code: 'BLOCK_TYPE_NOT_SUPPORTED' }],
-    });
     expect(await prisma.lessonBlock.count({ where: { lessonId } })).toBe(1);
     expect(
       (await prisma.lesson.findUniqueOrThrow({ where: { id: lessonId } })).contentVersion,
@@ -711,150 +667,6 @@ describe('Lesson content endpoint (e2e)', () => {
       code: 'INVALID_LESSON_CONTENT',
       details: [{ path: 'blocks[0]', code: 'BLOCK_ID_IN_USE' }],
     });
-    expect(await prisma.lessonBlock.count({ where: { lessonId } })).toBe(0);
-    expect(
-      (await prisma.lesson.findUniqueOrThrow({ where: { id: lessonId } })).contentVersion,
-    ).toBe(0);
-  });
-
-  // PostgreSQL jsonb cannot store U+0000, so validation must reject it before the insert.
-  it('rejects NUL characters in every text field with a 400 instead of a database error', async () => {
-    const lessonId = await createLesson();
-    const assetId = await createAsset(AssetType.IMAGE, { fileStatus: AssetFileStatus.READY });
-    const nulText = 'before\u0000after';
-
-    const response = await putContent(adminCookie, lessonId, {
-      expectedVersion: 0,
-      blocks: [
-        {
-          id: randomUUID(),
-          type: BlockType.RICH_TEXT,
-          content: {
-            format: 'tiptap',
-            doc: {
-              type: 'doc',
-              content: [{ type: 'paragraph', content: [{ type: 'text', text: nulText }] }],
-            },
-          },
-        },
-        {
-          id: randomUUID(),
-          type: BlockType.ACCORDION,
-          content: { title: nulText, body: { format: 'tiptap', doc: { type: 'doc' } } },
-        },
-        {
-          id: randomUUID(),
-          type: BlockType.IMAGE,
-          assetId,
-          content: { alt: nulText, caption: nulText },
-        },
-      ],
-    }).expect(400);
-
-    expect(response.body).toMatchObject({ code: 'INVALID_LESSON_CONTENT' });
-    expect(response.body.details).toEqual(
-      expect.arrayContaining(
-        [
-          'blocks[0].content.doc.content[0].content[0].text',
-          'blocks[1].content.title',
-          'blocks[2].content.alt',
-          'blocks[2].content.caption',
-        ].map((path) => expect.objectContaining({ path, code: 'INVALID_CHARACTER' })),
-      ),
-    );
-    expect(await prisma.lessonBlock.count({ where: { lessonId } })).toBe(0);
-  });
-
-  it('rejects unsupported, nested, duplicate, oversized, malformed-link, and unknown-field blocks', async () => {
-    const lessonId = await createLesson();
-    const richText = (id: string) => ({
-      id,
-      type: BlockType.RICH_TEXT,
-      content: { format: 'tiptap', doc: { type: 'doc' } },
-    });
-    const duplicateId = randomUUID();
-    const cases: Array<{ blocks: object[]; code: string; path: string }> = [
-      {
-        blocks: [{ id: randomUUID(), type: BlockType.PPTX, content: {} }],
-        code: 'BLOCK_TYPE_NOT_SUPPORTED',
-        path: 'blocks[0].type',
-      },
-      {
-        blocks: [
-          {
-            id: randomUUID(),
-            type: BlockType.TWO_COLUMN,
-            content: {},
-            columns: [
-              {
-                id: randomUUID(),
-                type: BlockType.TWO_COLUMN,
-                content: {},
-                columns: [null, null],
-              },
-              null,
-            ],
-          },
-        ],
-        code: 'INVALID_CONTENT',
-        path: 'blocks[0].columns[0].type',
-      },
-      {
-        blocks: [richText(duplicateId), richText(duplicateId)],
-        code: 'DUPLICATE_ID',
-        path: 'blocks[1].id',
-      },
-      {
-        blocks: Array.from({ length: 101 }, () => richText(randomUUID())),
-        code: 'TOO_MANY_BLOCKS',
-        path: 'blocks[100]',
-      },
-      {
-        blocks: [
-          {
-            id: randomUUID(),
-            type: BlockType.RICH_TEXT,
-            content: {
-              format: 'tiptap',
-              doc: {
-                type: 'doc',
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [
-                      {
-                        type: 'text',
-                        text: 'Unsafe link',
-                        marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }],
-                      },
-                    ],
-                  },
-                ],
-              },
-            },
-          },
-        ],
-        code: 'INVALID_LINK',
-        path: 'blocks[0].content.doc.content[0].content[0].marks[0].attrs.href',
-      },
-      {
-        blocks: [{ ...richText(randomUUID()), unsupported: true }],
-        code: 'UNKNOWN_FIELD',
-        path: 'blocks[0].unsupported',
-      },
-    ];
-
-    for (const { blocks, code, path } of cases) {
-      const response = await putContent(adminCookie, lessonId, {
-        expectedVersion: 0,
-        blocks,
-      }).expect(400);
-      expect(response.body).toMatchObject({
-        code: 'INVALID_LESSON_CONTENT',
-        details: [expect.objectContaining({ code, path })],
-      });
-    }
-
     expect(await prisma.lessonBlock.count({ where: { lessonId } })).toBe(0);
     expect(
       (await prisma.lesson.findUniqueOrThrow({ where: { id: lessonId } })).contentVersion,
@@ -1086,30 +898,6 @@ describe('Lesson content endpoint (e2e)', () => {
         position: 1,
         contentVersion: 1,
       });
-    }
-  });
-
-  it('returns 400 for malformed IDs, 404 for unknown IDs, 401 without auth, and 403 with permissions for school roles', async () => {
-    const lessonId = await createLesson();
-    await getContent(adminCookie, randomUUID()).expect(404);
-    await getContent(adminCookie, 'not-a-uuid').expect(400);
-    await putContent(adminCookie, randomUUID(), { expectedVersion: 0, blocks: [] }).expect(404);
-    await putContent(adminCookie, 'not-a-uuid', { expectedVersion: 0, blocks: [] }).expect(400);
-    await request(app.getHttpServer()).get(`/api/v1/lessons/${lessonId}/content`).expect(401);
-    await request(app.getHttpServer())
-      .put(`/api/v1/lessons/${lessonId}/content`)
-      .set('Origin', origin)
-      .send({ expectedVersion: 0, blocks: [] })
-      .expect(401);
-
-    for (const user of [
-      fixture.schoolA.teacher,
-      fixture.schoolA.student,
-      fixture.schoolB.teacher,
-    ]) {
-      const cookie = await loginAsCookie(app, user);
-      await getContent(cookie, lessonId).expect(403);
-      await putContent(cookie, lessonId, { expectedVersion: 0, blocks: [] }).expect(403);
     }
   });
 });
