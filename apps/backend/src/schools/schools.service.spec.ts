@@ -75,6 +75,17 @@ describe('SchoolsService.delete', () => {
   });
 });
 
+describe('SchoolsService.onModuleInit', () => {
+  it('logs a missing purge grant without failing startup', async () => {
+    const repository = { canExecutePurge: vi.fn().mockResolvedValue(false) };
+    const logger = { setContext: vi.fn(), info: vi.fn(), error: vi.fn() };
+    const service = new SchoolsService(repository as unknown as SchoolsRepository, logger as never);
+
+    await expect(service.onModuleInit()).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledOnce();
+  });
+});
+
 const platformActor: AuthContext = {
   userId: 'admin-1',
   steamxId: 'ADMIN001',
