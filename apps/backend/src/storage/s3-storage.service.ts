@@ -112,18 +112,60 @@ function isInvalidRange(error: unknown): boolean {
   );
 }
 
+// Throttling, timeouts and S3-side faults clear up on their own; retrying is pointless for anything else.
+const TRANSIENT_S3_ERROR_NAMES = new Set([
+  'SlowDown',
+  'Throttling',
+  'ThrottlingException',
+  'RequestTimeout',
+  'TimeoutError',
+  'InternalError',
+  'ServiceUnavailable',
+]);
+// Listed explicitly: credential-provider errors also lack an HTTP status and must stay permanent.
+const TRANSIENT_NETWORK_ERROR_CODES = new Set([
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EPIPE',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+]);
+
+function isTransientS3Error(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+
+  const candidate = error as {
+    name?: string;
+    code?: string;
+    $fault?: string;
+    $metadata?: { httpStatusCode?: number };
+  };
+  const status = candidate.$metadata?.httpStatusCode;
+
+  return (
+    TRANSIENT_S3_ERROR_NAMES.has(candidate.name ?? '') ||
+    TRANSIENT_NETWORK_ERROR_CODES.has(candidate.code ?? '') ||
+    candidate.$fault === 'server' ||
+    status === 429 ||
+    (status !== undefined && status >= 500)
+  );
+}
+
 /**
- * Awaits an S3 request. Missing-object and range results pass through for the caller to interpret;
- * any other provider failure becomes a retryable 503 that keeps the SDK error only as `cause` for logs.
+ * Awaits an S3 request. Temporary failures become a retryable 503 that keeps the SDK error only as
+ * `cause` for logs. Everything else, including configuration errors such as AccessDenied or
+ * NoSuchBucket, is rethrown unchanged, so the caller can handle "missing" and the rest stays a 500.
  */
 async function sendToS3<T>(request: Promise<T>): Promise<T> {
   try {
     return await request;
   } catch (error) {
-    if (isMissingObject(error) || isInvalidRange(error)) {
-      throw error;
+    if (isTransientS3Error(error)) {
+      throw new ServiceUnavailableException(API_ERROR.STORAGE_UNAVAILABLE, { cause: error });
     }
-    throw new ServiceUnavailableException(API_ERROR.STORAGE_UNAVAILABLE, { cause: error });
+    throw error;
   }
 }
 

@@ -6,7 +6,7 @@ export const DB_STATEMENT_TIMEOUT_MILLISECONDS = 15_000;
 
 // Storage
 export const UPLOAD_URL_TTL_SECONDS = 900;
-// S3 accepts a PUT that started before URL expiry; 60 minutes covers a 1 GiB video at ~2.4 Mbps.
+// S3 accepts a PUT that started before URL expiry;
 export const UPLOAD_URL_LATE_PUT_GRACE_SECONDS = 60 * 60;
 export const DOWNLOAD_URL_TTL_SECONDS = 300;
 

@@ -278,6 +278,34 @@ describe('S3StorageService provider failures', () => {
     expect((error as HttpException).cause).toBe(outage);
   });
 
+  it.each([
+    ['throttling', makeS3Error('SlowDown', 503)],
+    ['an S3 server error', makeS3Error('InternalError', 500)],
+    ['an S3 request timeout', makeS3Error('RequestTimeout', 400)],
+    ['a client timeout', makeS3Error('TimeoutError')],
+    ['a dropped connection', Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })],
+  ])('treats %s as a temporary outage (503)', async (_case, failure) => {
+    const { service, send } = createService();
+    send.mockRejectedValueOnce(failure);
+
+    await expect(service.head(KEY)).rejects.toMatchObject({ status: 503, cause: failure });
+  });
+
+  // Retrying cannot fix configuration errors, so they stay unexpected 500s instead of 503s.
+  it.each([
+    ['AccessDenied', 403],
+    ['NoSuchBucket', 404],
+    ['InvalidAccessKeyId', 403],
+    ['SignatureDoesNotMatch', 403],
+    ['CredentialsProviderError', undefined],
+  ])('rethrows permanent error %s unchanged', async (name, status) => {
+    const { service, send } = createService();
+    const failure = makeS3Error(name, status);
+    send.mockRejectedValueOnce(failure);
+
+    await expect(service.head(KEY)).rejects.toBe(failure);
+  });
+
   it('maps a missing copy source to StorageObjectNotFoundError', async () => {
     const { service, send } = createService();
     send.mockRejectedValueOnce(makeS3Error('NoSuchKey', 404));
@@ -300,14 +328,14 @@ describe('S3StorageService object operations', () => {
     expect(command.input).toMatchObject({ Bucket: UPLOADS_BUCKET, Key: SUBMISSION_KEY });
   });
 
-  it('returns null when HEAD reports a missing object and fails other errors as unavailable', async () => {
+  it('returns null when HEAD reports a missing object and rethrows other errors', async () => {
     const { service, send } = createService();
     send.mockRejectedValueOnce(makeS3Error('NotFound', 404));
     await expect(service.head(KEY)).resolves.toBeNull();
 
-    const failure = new Error('S3 unavailable');
+    const failure = new Error('unexpected failure');
     send.mockRejectedValueOnce(failure);
-    await expect(service.head(KEY)).rejects.toMatchObject({ cause: failure });
+    await expect(service.head(KEY)).rejects.toBe(failure);
     const command = send.mock.calls[0]?.[0] as HeadObjectCommand;
     expect(command).toBeInstanceOf(HeadObjectCommand);
     expect(command.input.Bucket).toBe(MEDIA_BUCKET);
@@ -318,7 +346,7 @@ describe('S3StorageService object operations', () => {
     const missingBucket = makeS3Error('NoSuchBucket', 404);
     send.mockRejectedValueOnce(missingBucket);
 
-    await expect(service.head(KEY)).rejects.toMatchObject({ status: 503, cause: missingBucket });
+    await expect(service.head(KEY)).rejects.toBe(missingBucket);
   });
 
   it('does not translate a missing bucket during byte reads to a missing object', async () => {
@@ -326,10 +354,7 @@ describe('S3StorageService object operations', () => {
     const missingBucket = makeS3Error('NoSuchBucket', 404);
     send.mockRejectedValueOnce(missingBucket);
 
-    await expect(service.readFirstBytes(KEY, 1)).rejects.toMatchObject({
-      status: 503,
-      cause: missingBucket,
-    });
+    await expect(service.readFirstBytes(KEY, 1)).rejects.toBe(missingBucket);
   });
 
   it('reads only the requested byte range', async () => {

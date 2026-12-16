@@ -30,8 +30,10 @@ they stay in the database and only appear in `Content-Disposition`. Responses ne
 - Download URLs are presigned `GET`s, issued only after the caller's auth, role, school and
   subscription checks. TTL is set per caller (5–30 minutes; hard cap 12 hours). Submission files use
   `attachment`.
-- S3 failures and timeouts (5 s connect, 15 s socket) return `503 STORAGE_UNAVAILABLE`, which is
-  safe to retry. A missing object is handled by the caller, for example
+- Temporary S3 failures (throttling, timeouts with 5 s connect / 15 s socket limits, dropped
+  connections, S3 5xx) return `503 STORAGE_UNAVAILABLE`, which is safe to retry. Configuration
+  errors (access denied, missing bucket, bad credentials) return `500 INTERNAL_ERROR`, because a
+  retry cannot fix them. A missing object is handled by the caller, for example
   `409 SUBMISSION_UPLOAD_NOT_COMPLETE`.
 
 ## Submission file lifecycle
