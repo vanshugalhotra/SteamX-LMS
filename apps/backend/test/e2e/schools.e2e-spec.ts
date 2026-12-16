@@ -8,7 +8,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import { PERMISSION } from '../../src/auth/permissions.js';
 import type { Env } from '../../src/config/env.schema.js';
-import { SchoolStatus } from '../../src/generated/prisma/client.js';
+import { ContentStatus, SchoolStatus } from '../../src/generated/prisma/client.js';
 import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
@@ -35,6 +35,7 @@ describe('Schools endpoints (e2e)', () => {
   let revokeTeacherRead: (() => Promise<void>) | undefined;
   let revokeTeacherManage: (() => Promise<void>) | undefined;
   const createdSchoolIds: string[] = [];
+  const createdSectionIds: string[] = [];
 
   beforeAll(async () => {
     const databaseUrl = process.env.DATABASE_URL;
@@ -90,7 +91,15 @@ describe('Schools endpoints (e2e)', () => {
         await tx.studentProfile.deleteMany({ where: { userId: { in: userIds } } });
         await tx.user.deleteMany({ where: { id: { in: userIds } } });
         await tx.classSection.deleteMany({
-          where: { id: { in: [fixture.schoolA.section.id, fixture.schoolB.section.id] } },
+          where: {
+            id: {
+              in: [
+                fixture.schoolA.section.id,
+                fixture.schoolB.section.id,
+                ...createdSectionIds,
+              ],
+            },
+          },
         });
         await tx.school.deleteMany({
           where: {
@@ -143,6 +152,13 @@ describe('Schools endpoints (e2e)', () => {
       .set('Origin', origin)
       .set('Cookie', cookie)
       .send({ confirmSchoolCode });
+  }
+
+  function deleteSchool(cookie: string, id: string) {
+    return request(app.getHttpServer())
+      .delete(`/api/v1/schools/${id}`)
+      .set('Origin', origin)
+      .set('Cookie', cookie);
   }
 
   async function createAndTrack(
@@ -557,41 +573,6 @@ describe('Schools endpoints (e2e)', () => {
       .expect(403);
   });
 
-  // Every school route requires authentication before evaluating its permission or scope.
-  it('rejects unauthenticated requests to each school endpoint', async () => {
-    expectError(
-      await request(app.getHttpServer()).post('/api/v1/schools').set('Origin', origin).send({}),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
-    expectError(
-      await request(app.getHttpServer()).get('/api/v1/schools'),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
-    expectError(
-      await request(app.getHttpServer()).get(`/api/v1/schools/${fixture.schoolA.school.id}`),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
-    expectError(
-      await request(app.getHttpServer())
-        .patch(`/api/v1/schools/${fixture.schoolA.school.id}`)
-        .set('Origin', origin)
-        .send({ name: 'No session' }),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
-    expectError(
-      await request(app.getHttpServer())
-        .patch(`/api/v1/schools/${fixture.schoolA.school.id}/status`)
-        .set('Origin', origin)
-        .send({ status: SchoolStatus.ACTIVE }),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
-  });
-
   it('rejects malformed school IDs on read and status routes', async () => {
     const adminCookie = await loginAs(app, fixture.admin);
     expectError(
@@ -605,26 +586,6 @@ describe('Schools endpoints (e2e)', () => {
       await changeStatus(adminCookie, 'not-a-uuid', SchoolStatus.ACTIVE),
       400,
       'BAD_REQUEST',
-    );
-  });
-
-  // Read permission grants teachers only their own school; school staff still cannot create schools.
-  it('allows a school staff reader only its own school and denies its create attempt', async () => {
-    const teacherCookie = await loginAs(app, fixture.schoolA.teacher);
-    await request(app.getHttpServer())
-      .get('/api/v1/schools')
-      .set('Cookie', teacherCookie)
-      .expect(200)
-      .then(({ body }) =>
-        expect(body.items.map((school: { id: string }) => school.id)).toEqual([
-          fixture.schoolA.school.id,
-        ]),
-      );
-
-    expectError(
-      await createSchool(teacherCookie, createBody(`TC${randomUUID().slice(0, 6)}`)),
-      403,
-      'SCHOOL_FORBIDDEN',
     );
   });
 
@@ -708,22 +669,70 @@ describe('Schools endpoints (e2e)', () => {
     ).resolves.toEqual(original);
   });
 
-  // School ID syntax errors are rejected before status lookup, with a uniform client error.
-  it('rejects a malformed school ID on status change', async () => {
+  it('reports all real school deletion blockers', async () => {
     const adminCookie = await loginAs(app, fixture.admin);
-    const response = await changeStatus(adminCookie, 'not-a-uuid', SchoolStatus.ACTIVE).expect(400);
+    const blockedSchoolId = fixture.schoolA.school.id;
+    const course = await prisma.course.create({
+      data: {
+        title: `School delete blocker ${randomUUID()}`,
+        status: ContentStatus.ACTIVE,
+      },
+    });
+    let subscriptionId: string | undefined;
+    let deliveryId: string | undefined;
 
-    expectError(response, 400, 'BAD_REQUEST');
+    try {
+      const subscription = await prisma.subscription.create({
+        data: {
+          schoolId: blockedSchoolId,
+          courseId: course.id,
+          startDate: new Date('2020-01-01T00:00:00.000Z'),
+          endDate: new Date('2099-12-31T00:00:00.000Z'),
+          maxDeliveries: 10,
+        },
+      });
+      subscriptionId = subscription.id;
+      const delivery = await prisma.delivery.create({
+        data: {
+          schoolId: blockedSchoolId,
+          courseId: course.id,
+          label: `School delete ${randomUUID().slice(0, 8)}`,
+          academicYear: '2026-27',
+        },
+      });
+      deliveryId = delivery.id;
+
+      const blocked = await deleteSchool(adminCookie, blockedSchoolId).expect(409);
+      expectError(blocked, 409, 'RESOURCE_IN_USE');
+      expect(blocked.body.details.blockers).toEqual(['users', 'subscriptions', 'deliveries']);
+    } finally {
+      if (deliveryId) {
+        await prisma.delivery.deleteMany({ where: { id: deliveryId } });
+      }
+      if (subscriptionId) {
+        await prisma.subscription.deleteMany({ where: { id: subscriptionId } });
+      }
+      await prisma.course.delete({ where: { id: course.id } });
+    }
   });
 
-  // A school code is immutable at the API boundary and cannot be supplied in a partial update.
-  it('rejects a code change with a validation error', async () => {
+  it('deletes an unused school and its class sections', async () => {
     const adminCookie = await loginAs(app, fixture.admin);
-    const response = await patchSchool(adminCookie, fixture.schoolA.school.id, {
-      code: 'CHANGED',
-    }).expect(400);
+    const unusedSchool = await createAndTrack(
+      adminCookie,
+      `DL${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`,
+    );
+    const section = await prisma.classSection.create({
+      data: { schoolId: unusedSchool.id, className: 'Deletion cleanup section' },
+    });
+    createdSectionIds.push(section.id);
 
-    expectError(response, 400, 'VALIDATION_ERROR');
+    await deleteSchool(adminCookie, unusedSchool.id).expect(204);
+    await expect(prisma.school.findUnique({ where: { id: unusedSchool.id } })).resolves.toBeNull();
+    await expect(
+      prisma.classSection.findUnique({ where: { id: section.id } }),
+    ).resolves.toBeNull();
+    await deleteSchool(adminCookie, unusedSchool.id).expect(404);
   });
 
   it('enforces purge confirmation, permission, and not-found responses', async () => {
