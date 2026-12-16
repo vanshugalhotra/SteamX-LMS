@@ -44,13 +44,11 @@ describe('AssetCleanupScheduler', () => {
 
   async function createScheduler(enabled: boolean) {
     const cleanup = {
-      run: vi
-        .fn()
-        .mockResolvedValue({
-          stuckProcessingFailed: 0,
-          staleFilesDeleted: 1,
-          ghostAssetsDeleted: 0,
-        }),
+      run: vi.fn().mockResolvedValue({
+        stuckProcessingFailed: 0,
+        staleFilesDeleted: 1,
+        ghostAssetsDeleted: 0,
+      }),
     };
     const logger = {
       setContext: vi.fn(),
