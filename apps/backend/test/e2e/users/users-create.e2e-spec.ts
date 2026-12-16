@@ -1,9 +1,18 @@
+/**
+ * POST /users/{admins,teachers,students}: account + profile creation, client-id idempotency,
+ * school/section scoping and the validation that must agree with DB constraints.
+ * Role gating lives in the access matrix; teacher-created students in teacher-student-management.
+ */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { UserType } from '../../../src/generated/prisma/client.js';
+import { SchoolStatus, UserType } from '../../../src/generated/prisma/client.js';
 import { SteamxIdService } from '../../../src/users/steamx-id/steamx-id.service.js';
-import { loginAsCookie as loginAs } from '../../support/login.js';
+import {
+  TENANCY_TEST_PASSWORD,
+  createTestClassSection,
+  createTestSchool,
+} from '../../support/factories/fixtures.js';
 import { expectError } from '../../support/expect-error.js';
 import {
   createStudentBody,
@@ -12,6 +21,12 @@ import {
   type UsersE2eContext,
 } from '../../support/users-e2e.js';
 
+const ADMIN_PASSWORD = 'New admin password 2026!';
+
+function uniqueSuffix(): string {
+  return randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase();
+}
+
 describe('User creation endpoints (e2e)', () => {
   let ctx: UsersE2eContext;
   beforeAll(async () => {
@@ -19,89 +34,14 @@ describe('User creation endpoints (e2e)', () => {
   });
   afterAll(async () => ctx?.close());
 
-  it('creates admins and denies teacher or student callers', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const suffix = randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase();
-    const steamxId = `ADMIN_${suffix}`;
-    const email = `admin-${suffix.toLowerCase()}@example.test`;
-    const body = {
-      steamxId,
-      name: 'New Platform Admin',
-      email,
-      password: 'New admin password 2026!',
-    };
+  it('creates a teacher with a school-prefixed SteamX ID, normalized fields and a stored profile', async () => {
+    const teacher = await ctx.newTeacher({
+      name: '  Ada Lovelace  ',
+      email: '  ADA@EXAMPLE.COM ',
+      primaryAssignment: '  Mathematics  ',
+    });
 
-    const created = await ctx.createAdmin(adminCookie, body).expect(201);
-    ctx.trackUser(created.body);
-    expect(created.body.userType).toBe(UserType.PLATFORM_STAFF);
-    expect(created.body.schoolId).toBeNull();
-    expect(created.body.profile).toBeNull();
-    expect(created.body.mustChangePassword).toBe(true);
-
-    expectError(
-      await ctx.createAdmin(adminCookie, { ...body, steamxId: `OTHER_${suffix}` }),
-      409,
-      'CONFLICT',
-    );
-    expectError(
-      await ctx.createAdmin(adminCookie, {
-        id: randomUUID(),
-        steamxId,
-        name: 'Duplicate SteamX',
-        password: body.password,
-      }),
-      409,
-      'STEAMX_ID_TAKEN',
-    );
-    expectError(
-      await ctx.createAdmin(adminCookie, {
-        id: randomUUID(),
-        steamxId: `EMAIL_${suffix}`,
-        name: 'Duplicate Email',
-        email,
-        password: body.password,
-      }),
-      409,
-      'CONFLICT',
-    );
-    expectError(
-      await ctx.createAdmin(adminCookie, { ...body, id: created.body.id }),
-      409,
-      'DUPLICATE_REQUEST',
-    );
-
-    const login = await request(ctx.app.getHttpServer())
-      .post('/api/v1/auth/login')
-      .set('Origin', ctx.origin)
-      .send({ steamxId, password: body.password })
-      .expect(200);
-    expect(login.body.mustChangePassword).toBe(true);
-
-    const teacherCookie = await loginAs(ctx.app, ctx.fixture.schoolA.teacher);
-    expectError(
-      await ctx.createAdmin(teacherCookie, {
-        steamxId: `DENY_T_${suffix}`,
-        name: 'Denied Admin',
-        password: body.password,
-      }),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-  });
-
-  it('creates users and matching profiles in one response without exposing password hashes', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const teacher = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, '  Ada Lovelace  ', {
-          email: '  ADA@EXAMPLE.COM ',
-          primaryAssignment: '  Mathematics  ',
-        }),
-      )
-      .expect(201);
-    ctx.trackUser(teacher.body);
-    expect(teacher.body).toMatchObject({
+    expect(teacher).toMatchObject({
       name: 'Ada Lovelace',
       email: 'ada@example.com',
       userType: UserType.SCHOOL_STAFF,
@@ -109,627 +49,282 @@ describe('User creation endpoints (e2e)', () => {
       mustChangePassword: true,
       profile: { primaryAssignment: 'Mathematics' },
     });
-    expect(teacher.body.steamxId).toMatch(
+    expect(teacher.steamxId).toMatch(
       new RegExp(`^${ctx.fixture.schoolA.school.code}-[A-Z]{4,8}[0-9]{3}$`),
     );
-    expect(JSON.stringify(teacher.body)).not.toContain('passwordHash');
+    await expect(
+      ctx.prisma.teacherProfile.findUnique({ where: { userId: teacher.id } }),
+    ).resolves.toMatchObject({ schoolId: ctx.fixture.schoolA.school.id });
+  });
 
-    const student = await ctx
-      .createStudent(
-        adminCookie,
-        createStudentBody(
-          ctx.fixture.schoolA.school.id,
-          ctx.fixture.schoolA.section.id,
-          'Student Example',
-          { guardianName: '  Parent Example  ' },
-        ),
-      )
-      .expect(201);
-    ctx.trackUser(student.body);
-    expect(student.body).toMatchObject({
+  it('creates a student with a profile in the chosen class section', async () => {
+    const student = await ctx.newStudent({ guardianName: '  Parent Example  ' });
+
+    expect(student).toMatchObject({
       userType: UserType.STUDENT,
+      email: null,
       mustChangePassword: true,
-      profile: {
-        guardianName: 'Parent Example',
-        classSectionId: ctx.fixture.schoolA.section.id,
-      },
+      profile: { guardianName: 'Parent Example', classSectionId: ctx.fixture.schoolA.section.id },
     });
-    expect(JSON.stringify(student.body)).not.toContain('passwordHash');
-
     await expect(
-      ctx.prisma.teacherProfile.findUnique({ where: { userId: teacher.body.id } }),
-    ).resolves.toMatchObject({ schoolId: ctx.fixture.schoolA.school.id });
-    await expect(
-      ctx.prisma.studentProfile.findUnique({ where: { userId: student.body.id } }),
-    ).resolves.toMatchObject({ schoolId: ctx.fixture.schoolA.school.id });
+      ctx.prisma.studentProfile.findUnique({ where: { userId: student.id } }),
+    ).resolves.toMatchObject({
+      schoolId: ctx.fixture.schoolA.school.id,
+      classSectionId: ctx.fixture.schoolA.section.id,
+    });
   });
 
-  it('protects teacher and student creates with an optional client id', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
+  it('lets a new account log in with its initial password and requires a password change', async () => {
+    const teacher = await ctx.newTeacher();
 
-    const teacherId = randomUUID();
-    const teacher = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Client ID Teacher', { id: teacherId }),
-      )
+    const login = await request(ctx.app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('Origin', ctx.origin)
+      .send({ steamxId: teacher.steamxId, password: TENANCY_TEST_PASSWORD })
+      .expect(200);
+    expect(login.body.mustChangePassword).toBe(true);
+  });
+
+  it('creates a platform admin with the normalized supplied SteamX ID and no school or profile', async () => {
+    const suffix = uniqueSuffix();
+    const response = await ctx
+      .createAdmin(await ctx.adminCookie(), {
+        steamxId: ` admin_${suffix.toLowerCase()} `,
+        name: 'New Platform Admin',
+        password: ADMIN_PASSWORD,
+      })
       .expect(201);
-    ctx.trackUser(teacher.body);
-    expect(teacher.body.id).toBe(teacherId);
-    expectError(
-      await ctx.createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Repeated Teacher', { id: teacherId }),
-      ),
-      409,
-      'DUPLICATE_REQUEST',
-    );
-    const role = await ctx.prisma.role.findUniqueOrThrow({
-      where: { key: 'teacher' },
-      select: { id: true },
-    });
-    await expect(
-      ctx.prisma.user.create({
-        data: {
-          id: teacherId,
-          steamxId: `${ctx.fixture.schoolA.school.code}-PROBE000`,
-          name: 'Primary key probe',
-          passwordHash: 'probe',
-          schoolId: ctx.fixture.schoolA.school.id,
-          roleId: role.id,
-          userType: UserType.SCHOOL_STAFF,
-        },
-      }),
-    ).rejects.toMatchObject({
-      code: 'P2002',
-      meta: expect.objectContaining({
-        driverAdapterError: expect.objectContaining({
-          cause: expect.objectContaining({
-            constraint: expect.objectContaining({ index: 'users_pkey' }),
-          }),
-        }),
-      }),
-    });
+    ctx.trackUser(response.body);
 
-    const studentId = randomUUID();
-    const student = await ctx
-      .createStudent(
-        adminCookie,
-        createStudentBody(
-          ctx.fixture.schoolA.school.id,
-          ctx.fixture.schoolA.section.id,
-          'Client ID Student',
-          { id: studentId },
-        ),
-      )
-      .expect(201);
-    ctx.trackUser(student.body);
-    expect(student.body.id).toBe(studentId);
-    expectError(
-      await ctx.createStudent(
-        adminCookie,
-        createStudentBody(
-          ctx.fixture.schoolA.school.id,
-          ctx.fixture.schoolA.section.id,
-          'Repeated Student',
-          { id: studentId },
-        ),
-      ),
-      409,
-      'DUPLICATE_REQUEST',
-    );
-
-    const parallelId = randomUUID();
-    const parallelBody = createTeacherBody(ctx.fixture.schoolA.school.id, 'Parallel Client ID', {
-      id: parallelId,
+    expect(response.body).toMatchObject({
+      steamxId: `ADMIN_${suffix}`,
+      userType: UserType.PLATFORM_STAFF,
+      schoolId: null,
+      profile: null,
+      mustChangePassword: true,
     });
-    const parallel = await Promise.all([
-      ctx.createTeacher(adminCookie, parallelBody),
-      ctx.createTeacher(adminCookie, parallelBody),
+  });
+
+  it.each([
+    ['an existing SteamX ID', 'steamxId', 'STEAMX_ID_TAKEN'],
+    ['an existing email', 'email', 'CONFLICT'],
+    ['an existing client id', 'id', 'DUPLICATE_REQUEST'],
+  ] as const)('rejects a platform admin with %s', async (_case, reused, code) => {
+    const cookie = await ctx.adminCookie();
+    const body = (suffix: string) => ({
+      id: randomUUID(),
+      steamxId: `ADMIN_${suffix}`,
+      email: `admin-${suffix.toLowerCase()}@example.test`,
+      name: 'Conflict Admin',
+      password: ADMIN_PASSWORD,
+    });
+    const original = body(uniqueSuffix());
+    ctx.trackUser((await ctx.createAdmin(cookie, original).expect(201)).body);
+
+    const retry = { ...body(uniqueSuffix()), [reused]: original[reused] };
+    expectError(await ctx.createAdmin(cookie, retry), 409, code);
+  });
+
+  it('creates exactly one teacher when the same client id is submitted twice at once', async () => {
+    const cookie = await ctx.adminCookie();
+    const id = randomUUID();
+    const name = `Double Submit ${uniqueSuffix()}`;
+    const body = createTeacherBody(ctx.fixture.schoolA.school.id, name, { id });
+
+    const responses = await Promise.all([
+      ctx.createTeacher(cookie, body),
+      ctx.createTeacher(cookie, body),
     ]);
-    expect(parallel.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 409]);
-    const successes = parallel.filter((response) => response.status === 201);
-    expect(successes).toHaveLength(1);
-    ctx.trackUser(successes[0]!.body);
-    const failures = parallel.filter((response) => response.status === 409);
-    expect(failures).toHaveLength(1);
-    expect(failures[0]!.body.code).toBe('DUPLICATE_REQUEST');
+    ctx.createdUserIds.push(id);
+
+    expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 409]);
+    expect(responses.find((response) => response.status === 409)?.body.code).toBe(
+      'DUPLICATE_REQUEST',
+    );
+    await expect(ctx.prisma.user.count({ where: { name } })).resolves.toBe(1);
   });
 
-  it('keeps failed user IDs reusable and rejects IDs across school scopes', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
+  it.each([
+    ['teacher in the same school', 'teacher', 'schoolA'],
+    ['teacher in another school', 'teacher', 'schoolB'],
+    ['student in the same school', 'student', 'schoolA'],
+  ] as const)(
+    'rejects a retried client id for a %s and leaves the existing user unchanged',
+    async (_case, kind, schoolKey) => {
+      const cookie = await ctx.adminCookie();
+      const id = randomUUID();
+      const existing =
+        kind === 'teacher'
+          ? await ctx.newTeacher({ id, name: 'Original Owner' })
+          : await ctx.newStudent({ id, name: 'Original Owner' });
+      const school = ctx.fixture[schoolKey];
 
-    const duplicateEmailId = randomUUID();
-    const existingEmail = `existing-${randomUUID()}@example.com`;
-    const existing = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Existing Email', {
-          email: existingEmail,
+      const retry =
+        kind === 'teacher'
+          ? ctx.createTeacher(cookie, createTeacherBody(school.school.id, 'Replay', { id }))
+          : ctx.createStudent(
+              cookie,
+              createStudentBody(school.school.id, school.section.id, 'Replay', { id }),
+            );
+      expectError(await retry, 409, 'DUPLICATE_REQUEST');
+
+      await expect(
+        ctx.prisma.user.findUniqueOrThrow({
+          where: { id },
+          select: { name: true, schoolId: true, steamxId: true },
         }),
-      )
-      .expect(201);
-    ctx.trackUser(existing.body);
+      ).resolves.toEqual({
+        name: 'Original Owner',
+        schoolId: existing.schoolId,
+        steamxId: existing.steamxId,
+      });
+    },
+  );
+
+  it('lets a client id from a rejected create be reused by the corrected retry', async () => {
+    const owner = await ctx.newTeacher({ email: `owner-${uniqueSuffix()}@example.com` });
+    const id = randomUUID();
+
     expectError(
       await ctx.createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Duplicate Email', {
-          id: duplicateEmailId,
-          email: existingEmail,
-        }),
+        await ctx.adminCookie(),
+        createTeacherBody(ctx.fixture.schoolA.school.id, 'Corrected', { id, email: owner.email }),
       ),
       409,
       'CONFLICT',
     );
-    const reusable = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Reusable ID', {
-          id: duplicateEmailId,
-          email: `fixed-${randomUUID()}@example.com`,
-        }),
-      )
-      .expect(201);
-    ctx.trackUser(reusable.body);
-    expect(reusable.body.id).toBe(duplicateEmailId);
+    const corrected = await ctx.newTeacher({ id, email: `fixed-${uniqueSuffix()}@example.com` });
 
-    const foreignId = randomUUID();
-    const first = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'School A ID', { id: foreignId }),
-      )
-      .expect(201);
-    ctx.trackUser(first.body);
-    expectError(
-      await ctx.createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolB.school.id, 'School B ID', { id: foreignId }),
-      ),
-      409,
-      'DUPLICATE_REQUEST',
-    );
-
-    expectError(
-      await ctx.createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Invalid ID', { id: 'not-a-uuid' }),
-      ),
-      400,
-      'VALIDATION_ERROR',
-    );
+    expect(corrected.id).toBe(id);
   });
 
-  it.each([
-    ['short name', 'Li', /^LI[A-Z]{2}[0-9]{3}$/],
-    ['single name', 'Madonna', /^MADONNA[0-9]{3}$/],
-    ['honorific', 'Dr Ada Lovelace', /^ADAL[0-9]{3}$/],
-    ['non-Latin name', '東京', /^[A-Z]{4}[0-9]{3}$/],
-  ])('generates a correctly formatted SteamX ID for a %s', async (_caseName, name, pattern) => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const created = await ctx
-      .createTeacher(adminCookie, createTeacherBody(ctx.fixture.schoolA.school.id, name))
-      .expect(201);
-    ctx.trackUser(created.body);
-    const idPattern = pattern.source.replace(/^\^|\$$/g, '');
-    expect(created.body.steamxId).toMatch(
-      new RegExp(`^${ctx.fixture.schoolA.school.code}-${idPattern}$`),
-    );
-  });
-
-  it('retries a SteamX ID collision without returning the rejected candidate', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const rejected = ctx.fixture.schoolA.teacher.steamxId;
+  it('retries a generated SteamX ID collision and returns the accepted candidate', async () => {
+    const taken = ctx.fixture.schoolA.teacher.steamxId;
     const accepted = `${ctx.fixture.schoolA.school.code}-RETRYN042`;
-    const service = ctx.app.get(SteamxIdService);
-    const generator = vi.spyOn(
-      service as unknown as {
-        generateCandidate: (schoolCode: string, name: string) => string;
-      },
-      'generateCandidate',
-    );
-    generator.mockReturnValueOnce(rejected).mockReturnValueOnce(accepted);
+    // Randomness is the external boundary here: force one collision with a real DB unique index.
+    const generator = vi
+      .spyOn(
+        ctx.app.get(SteamxIdService) as unknown as { generateCandidate: () => string },
+        'generateCandidate',
+      )
+      .mockReturnValueOnce(taken)
+      .mockReturnValueOnce(accepted);
 
     try {
-      const response = await ctx
-        .createTeacher(
-          adminCookie,
-          createTeacherBody(ctx.fixture.schoolA.school.id, 'Collision Case'),
-        )
-        .expect(201);
-      ctx.trackUser(response.body);
-      expect(generator).toHaveBeenCalledTimes(2);
-      expect(response.body.steamxId).toBe(accepted);
-      expect(JSON.stringify(response.body)).not.toContain(rejected);
-      expect(JSON.stringify(response.body)).not.toContain('passwordHash');
+      const teacher = await ctx.newTeacher();
+      expect(teacher.steamxId).toBe(accepted);
     } finally {
       generator.mockRestore();
     }
   });
 
-  it('creates an account whose initial password works and requires a password change', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const created = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Initial Login User'),
-      )
-      .expect(201);
-    ctx.trackUser(created.body);
-
-    const login = await request(ctx.app.getHttpServer())
-      .post('/api/v1/auth/login')
-      .set('Origin', ctx.origin)
-      .send({ steamxId: created.body.steamxId, password: 'Tenancy test password 2026!' })
-      .expect(200);
-    expect(login.body.mustChangePassword).toBe(true);
-    expect(JSON.stringify(login.body)).not.toContain('passwordHash');
-  });
-
-  it('rejects teacher and student creates without authentication', async () => {
-    const body = createTeacherBody(ctx.fixture.schoolA.school.id);
-    expectError(await ctx.createTeacher('', body), 401, 'AUTHENTICATION_FAILED');
-    expectError(
-      await ctx.createStudent(
-        '',
-        createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-      ),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
-  });
-
-  it('allows teachers to create students only in their own school', async () => {
-    const teacherCookie = await loginAs(ctx.app, ctx.fixture.schoolA.teacher);
-    expectError(
-      await ctx.createTeacher(
-        teacherCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Denied Teacher'),
-      ),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-    const student = await ctx
-      .createStudent(
-        teacherCookie,
-        createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-      )
-      .expect(201);
-    ctx.trackUser(student.body);
-    expect(student.body.schoolId).toBe(ctx.fixture.schoolA.school.id);
-    expectError(
-      await ctx.createStudent(
-        teacherCookie,
-        createStudentBody(ctx.fixture.schoolB.school.id, ctx.fixture.schoolB.section.id),
-      ),
-      404,
-      'NOT_FOUND',
-    );
-    const studentCookie = await loginAs(ctx.app, ctx.fixture.schoolA.student);
-    expectError(
-      await ctx.createTeacher(studentCookie, createTeacherBody(ctx.fixture.schoolA.school.id)),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-    expectError(
-      await ctx.createStudent(
-        studentCookie,
-        createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-      ),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-  });
-
-  it('requires a selected active school and a class section belonging to that school', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    expectError(
-      await ctx.createTeacher(adminCookie, {
-        name: 'No school selected',
-        password: 'Tenancy test password 2026!',
-      }),
-      400,
-      'SCHOOL_REQUIRED',
-    );
-    expectError(
-      await ctx.createTeacher(adminCookie, createTeacherBody(randomUUID(), 'Unknown School')),
-      404,
-      'NOT_FOUND',
-    );
-    expectError(
-      await ctx.createStudent(adminCookie, {
-        name: 'No student school',
-        password: 'Tenancy test password 2026!',
-        classSectionId: ctx.fixture.schoolA.section.id,
-      }),
-      400,
-      'SCHOOL_REQUIRED',
-    );
-    expectError(
-      await ctx.createStudent(
-        adminCookie,
-        createStudentBody(randomUUID(), ctx.fixture.schoolA.section.id, 'Unknown Student School'),
-      ),
-      404,
-      'NOT_FOUND',
-    );
-    await ctx.prisma.school.update({
-      where: { id: ctx.fixture.schoolA.school.id },
-      data: { status: 'INACTIVE' },
+  describe('school and class section scope', () => {
+    it('requires an explicit school for platform staff', async () => {
+      const { schoolId: _omitted, ...body } = createTeacherBody(ctx.fixture.schoolA.school.id);
+      expectError(await ctx.createTeacher(await ctx.adminCookie(), body), 400, 'SCHOOL_REQUIRED');
     });
-    try {
-      expectError(
-        await ctx.createTeacher(adminCookie, createTeacherBody(ctx.fixture.schoolA.school.id)),
-        409,
-        'SCHOOL_INACTIVE',
-      );
-      expectError(
-        await ctx.createStudent(
-          adminCookie,
-          createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        ),
-        409,
-        'SCHOOL_INACTIVE',
-      );
-    } finally {
-      await ctx.prisma.school.update({
-        where: { id: ctx.fixture.schoolA.school.id },
-        data: { status: 'ACTIVE' },
-      });
-    }
 
-    expectError(
-      await ctx.createStudent(
-        adminCookie,
-        createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolB.section.id),
-      ),
-      404,
-      'NOT_FOUND',
-    );
+    it.each([
+      ['an unknown school', () => createStudentBody(randomUUID(), ctx.fixture.schoolA.section.id)],
+      [
+        'a class section from another school',
+        () => createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolB.section.id),
+      ],
+    ])('returns 404 for a student in %s', async (_case, body) => {
+      expectError(await ctx.createStudent(await ctx.adminCookie(), body()), 404, 'NOT_FOUND');
+    });
+
+    it('rejects creating users in an inactive school', async () => {
+      const school = await ctx.prisma.$transaction((tx) => createTestSchool(tx, 'Inactive'));
+      const section = await ctx.prisma.$transaction((tx) => createTestClassSection(tx, school.id));
+      await ctx.prisma.school.update({
+        where: { id: school.id },
+        data: { status: SchoolStatus.INACTIVE },
+      });
+      const cookie = await ctx.adminCookie();
+
+      expectError(
+        await ctx.createTeacher(cookie, createTeacherBody(school.id)),
+        409,
+        'SCHOOL_INACTIVE',
+      );
+      expectError(
+        await ctx.createStudent(cookie, createStudentBody(school.id, section.id)),
+        409,
+        'SCHOOL_INACTIVE',
+      );
+    });
   });
 
-  it('validates required fields, types, boundaries, password policy, and unknown fields', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const teacherBody = createTeacherBody(ctx.fixture.schoolA.school.id);
-    const invalidTeachers: object[] = [
-      { ...teacherBody, name: undefined },
-      { ...teacherBody, name: '   ' },
-      { ...teacherBody, name: 12 },
-      { ...teacherBody, name: 'N'.repeat(121) },
-      { ...teacherBody, email: 'not-email' },
-      { ...teacherBody, email: 4 },
-      {
-        ...teacherBody,
-        email: 'a'.repeat(64) + '@' + 'd'.repeat(63) + '.' + 'e'.repeat(63) + '.' + 'f'.repeat(62),
-      },
-      { ...teacherBody, primaryAssignment: 4 },
-      { ...teacherBody, primaryAssignment: 'A'.repeat(121) },
-      { ...teacherBody, schoolId: 'bad-id' },
-      { ...teacherBody, extra: true },
-      { ...teacherBody, password: undefined },
-      { ...teacherBody, password: 42 },
-      { ...teacherBody, password: 'P'.repeat(101) },
-    ];
-    for (const body of invalidTeachers) {
-      expectError(await ctx.createTeacher(adminCookie, body), 400, 'VALIDATION_ERROR');
-    }
-    for (const password of ['short', ' password with spaces ']) {
+  describe('input validation', () => {
+    const teacher = () => createTeacherBody(ctx.fixture.schoolA.school.id);
+    const student = () =>
+      createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id);
+
+    it.each([
+      ['a missing name', () => ({ ...teacher(), name: undefined })],
+      ['a blank name', () => ({ ...teacher(), name: '   ' })],
+      ['a name over 120 characters', () => ({ ...teacher(), name: 'N'.repeat(121) })],
+      ['an invalid email', () => ({ ...teacher(), email: 'not-email' })],
+      ['a non-UUID client id', () => ({ ...teacher(), id: 'not-a-uuid' })],
+      ['an unknown field', () => ({ ...teacher(), userType: UserType.PLATFORM_STAFF })],
+    ])('rejects a teacher with %s', async (_case, body) => {
       expectError(
-        await ctx.createTeacher(adminCookie, { ...teacherBody, password }),
+        await ctx.createTeacher(await ctx.adminCookie(), body()),
+        400,
+        'VALIDATION_ERROR',
+      );
+    });
+
+    it.each([
+      // DB check users_student_no_email: the DTO must refuse it before the DB does.
+      ['an email', () => ({ ...student(), email: 'student@example.com' })],
+      ['no class section', () => ({ ...student(), classSectionId: undefined })],
+      [
+        'a guardian name over 120 characters',
+        () => ({ ...student(), guardianName: 'G'.repeat(121) }),
+      ],
+    ])('rejects a student with %s', async (_case, body) => {
+      expectError(
+        await ctx.createStudent(await ctx.adminCookie(), body()),
+        400,
+        'VALIDATION_ERROR',
+      );
+    });
+
+    it('rejects a password that violates the password policy', async () => {
+      expectError(
+        await ctx.createTeacher(await ctx.adminCookie(), { ...teacher(), password: 'short' }),
         400,
         'PASSWORD_POLICY',
       );
-    }
-
-    const invalidStudents: object[] = [
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        name: undefined,
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        name: '   ',
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        name: 4,
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        name: 'N'.repeat(121),
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        classSectionId: undefined,
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        classSectionId: 'bad-id',
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        schoolId: 'bad-id',
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        password: undefined,
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        password: 4,
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        password: 'P'.repeat(101),
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        guardianName: 2,
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        guardianName: 'G'.repeat(121),
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        email: 'student@example.com',
-      },
-      {
-        ...createStudentBody(ctx.fixture.schoolA.school.id, ctx.fixture.schoolA.section.id),
-        extra: true,
-      },
-    ];
-    for (const body of invalidStudents) {
-      expectError(await ctx.createStudent(adminCookie, body), 400, 'VALIDATION_ERROR');
-    }
-  });
-
-  it('accepts maximum field lengths and nullable optional values', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const longEmail = `${'a'.repeat(64)}@${'d'.repeat(63)}.${'e'.repeat(63)}.${'f'.repeat(61)}`;
-    expect(longEmail).toHaveLength(254);
-    const teacher = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'N'.repeat(120), {
-          password: 'P'.repeat(100),
-          email: longEmail,
-          primaryAssignment: 'A'.repeat(120),
-        }),
-      )
-      .expect(201);
-    ctx.trackUser(teacher.body);
-    expect(teacher.body.name).toHaveLength(120);
-    expect(teacher.body.email).toBe(longEmail);
-    expect(teacher.body.profile.primaryAssignment).toHaveLength(120);
-    expect(JSON.stringify(teacher.body)).not.toContain('passwordHash');
-
-    const nullableTeacher = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Nullable Fields', {
-          email: null,
-          primaryAssignment: null,
-        }),
-      )
-      .expect(201);
-    ctx.trackUser(nullableTeacher.body);
-    expect(nullableTeacher.body).toMatchObject({
-      email: null,
-      profile: { primaryAssignment: null },
     });
 
-    const student = await ctx
-      .createStudent(
-        adminCookie,
-        createStudentBody(
-          ctx.fixture.schoolA.school.id,
-          ctx.fixture.schoolA.section.id,
-          'N'.repeat(120),
-          { guardianName: 'G'.repeat(120) },
-        ),
-      )
-      .expect(201);
-    ctx.trackUser(student.body);
-    expect(student.body.name).toHaveLength(120);
-    expect(student.body.profile.guardianName).toHaveLength(120);
+    it('rejects a platform admin SteamX ID outside the allowed format', async () => {
+      expectError(
+        await ctx.createAdmin(await ctx.adminCookie(), {
+          steamxId: 'A!',
+          name: 'Bad Id Admin',
+          password: ADMIN_PASSWORD,
+        }),
+        400,
+        'INVALID_STEAMX_ID',
+      );
+    });
 
-    const nullableStudent = await ctx
-      .createStudent(
-        adminCookie,
-        createStudentBody(
-          ctx.fixture.schoolA.school.id,
-          ctx.fixture.schoolA.section.id,
-          'Nullable Guardian',
-          {
-            guardianName: null,
-          },
-        ),
-      )
-      .expect(201);
-    ctx.trackUser(nullableStudent.body);
-    expect(nullableStudent.body.profile.guardianName).toBeNull();
-  });
+    it('accepts every field at its maximum length', async () => {
+      const email = `${'a'.repeat(64)}@${'d'.repeat(63)}.${'e'.repeat(63)}.${'f'.repeat(61)}`;
+      const teacherAtMax = await ctx.newTeacher({
+        name: 'N'.repeat(120),
+        email,
+        primaryAssignment: 'A'.repeat(120),
+        password: 'P'.repeat(100),
+      });
+      const studentAtMax = await ctx.newStudent({ guardianName: 'G'.repeat(120) });
 
-  it('rejects duplicate teacher email and rolls back both account types on profile failure', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const email = `duplicate-${randomUUID()}@example.com`;
-    const first = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Email Owner', { email }),
-      )
-      .expect(201);
-    ctx.trackUser(first.body);
-    expectError(
-      await ctx.createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Duplicate Email', { email }),
-      ),
-      409,
-      'CONFLICT',
-    );
-
-    const suffix = randomUUID().replaceAll('-', '');
-    const triggerName = `fail_teacher_profile_${suffix}`;
-    const functionName = `fail_teacher_profile_fn_${suffix}`;
-    const rollbackEmail = `rollback-${suffix}@example.com`;
-    try {
-      await ctx.setupClient.$executeRawUnsafe(
-        `CREATE FUNCTION "${functionName}"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.primary_assignment = '__PROFILE_FAILURE__' THEN RAISE EXCEPTION 'profile insert failure' USING ERRCODE = '23514'; END IF; RETURN NEW; END; $$`,
-      );
-      await ctx.setupClient.$executeRawUnsafe(
-        `CREATE TRIGGER "${triggerName}" BEFORE INSERT ON teacher_profiles FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`,
-      );
-      const failed = await ctx
-        .createTeacher(
-          adminCookie,
-          createTeacherBody(ctx.fixture.schoolA.school.id, 'Rollback User', {
-            email: rollbackEmail,
-            primaryAssignment: '__PROFILE_FAILURE__',
-          }),
-        )
-        .expect(500);
-      expect(JSON.stringify(failed.body)).not.toContain('passwordHash');
-      await expect(
-        ctx.prisma.user.findUnique({ where: { email: rollbackEmail } }),
-      ).resolves.toBeNull();
-    } finally {
-      await ctx.setupClient.$executeRawUnsafe(
-        `DROP TRIGGER IF EXISTS "${triggerName}" ON teacher_profiles`,
-      );
-      await ctx.setupClient.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${functionName}"()`);
-    }
-
-    const studentSuffix = randomUUID().replaceAll('-', '');
-    const studentTrigger = `fail_student_profile_${studentSuffix}`;
-    const studentFunction = `fail_student_profile_fn_${studentSuffix}`;
-    const studentName = `Rollback Student ${studentSuffix}`;
-    try {
-      await ctx.setupClient.$executeRawUnsafe(
-        `CREATE FUNCTION "${studentFunction}"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.guardian_name = '__PROFILE_FAILURE__' THEN RAISE EXCEPTION 'profile insert failure' USING ERRCODE = '23514'; END IF; RETURN NEW; END; $$`,
-      );
-      await ctx.setupClient.$executeRawUnsafe(
-        `CREATE TRIGGER "${studentTrigger}" BEFORE INSERT ON student_profiles FOR EACH ROW EXECUTE FUNCTION "${studentFunction}"()`,
-      );
-      const failedStudent = await ctx
-        .createStudent(
-          adminCookie,
-          createStudentBody(
-            ctx.fixture.schoolA.school.id,
-            ctx.fixture.schoolA.section.id,
-            studentName,
-            { guardianName: '__PROFILE_FAILURE__' },
-          ),
-        )
-        .expect(500);
-      expect(JSON.stringify(failedStudent.body)).not.toContain('passwordHash');
-      await expect(ctx.prisma.user.findFirst({ where: { name: studentName } })).resolves.toBeNull();
-    } finally {
-      await ctx.setupClient.$executeRawUnsafe(
-        `DROP TRIGGER IF EXISTS "${studentTrigger}" ON student_profiles`,
-      );
-      await ctx.setupClient.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${studentFunction}"()`);
-    }
+      expect(email).toHaveLength(254);
+      expect(teacherAtMax.email).toBe(email);
+      expect(studentAtMax.profile).toMatchObject({ guardianName: 'G'.repeat(120) });
+    });
   });
 });

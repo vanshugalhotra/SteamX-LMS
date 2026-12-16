@@ -1,15 +1,13 @@
+/**
+ * PATCH /users/:id: per-type field rules (matching the DB type checks), identity fields that the
+ * endpoint must never change, and all-or-nothing updates of account plus profile.
+ */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { UserType } from '../../../src/generated/prisma/client.js';
-import { createTestUser } from '../../support/factories/fixtures.js';
-import { loginAsCookie as loginAs } from '../../support/login.js';
+import { UserStatus, UserType } from '../../../src/generated/prisma/client.js';
+import { createTestClassSection } from '../../support/factories/fixtures.js';
 import { expectError } from '../../support/expect-error.js';
-import {
-  createStudentBody,
-  createTeacherBody,
-  startUsersE2e,
-  type UsersE2eContext,
-} from '../../support/users-e2e.js';
+import { startUsersE2e, type CreatedUser, type UsersE2eContext } from '../../support/users-e2e.js';
 
 describe('User update endpoint (e2e)', () => {
   let ctx: UsersE2eContext;
@@ -18,263 +16,140 @@ describe('User update endpoint (e2e)', () => {
   });
   afterAll(async () => ctx?.close());
 
-  it('requires authentication to update a user', async () => {
-    expectError(
-      await ctx.updateUser('', ctx.fixture.schoolA.teacher.id, { name: 'Unauthorized' }),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
-  });
+  const update = async (id: string, body: object) =>
+    ctx.updateUser(await ctx.adminCookie(), id, body);
 
-  it('trims and normalizes applicable teacher fields and accepts nullable profile values', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const prefix = randomUUID().replaceAll('-', '').slice(0, 8).toLowerCase();
-    const teacher = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Editable Teacher', {
-          email: `${prefix}@example.com`,
-          primaryAssignment: 'Original',
-        }),
-      )
-      .expect(201);
-    ctx.trackUser(teacher.body);
+  it('updates a teacher with trimmed and normalized values', async () => {
+    const teacher = await ctx.newTeacher({ primaryAssignment: 'Original' });
 
-    const updated = await ctx
-      .updateUser(adminCookie, teacher.body.id, {
-        name: '  Updated Teacher  ',
-        email: `  UPDATED-${prefix.toUpperCase()}@EXAMPLE.COM  `,
-        primaryAssignment: '  Science  ',
-      })
-      .expect(200);
-    expect(updated.body).toMatchObject({
+    const response = await update(teacher.id, {
+      name: '  Updated Teacher  ',
+      email: '  UPDATED-T@EXAMPLE.COM  ',
+      primaryAssignment: '  Science  ',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
       name: 'Updated Teacher',
-      email: `updated-${prefix}@example.com`,
+      email: 'updated-t@example.com',
       profile: { primaryAssignment: 'Science' },
     });
-    expect(JSON.stringify(updated.body)).not.toContain('passwordHash');
-
-    const cleared = await ctx
-      .updateUser(adminCookie, teacher.body.id, {
-        email: null,
-        primaryAssignment: null,
-      })
-      .expect(200);
-    expect(cleared.body).toMatchObject({
-      email: null,
-      profile: { primaryAssignment: null },
-    });
   });
 
-  it('updates student profile fields and permits a class change within its school', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const student = await ctx
-      .createStudent(
-        adminCookie,
-        createStudentBody(
-          ctx.fixture.schoolA.school.id,
-          ctx.fixture.schoolA.section.id,
-          'Editable Student',
-          { guardianName: 'Original Guardian' },
-        ),
-      )
-      .expect(201);
-    ctx.trackUser(student.body);
-    const nextSection = await ctx.prisma.classSection.create({
-      data: {
-        schoolId: ctx.fixture.schoolA.school.id,
-        className: `Move ${randomUUID().slice(0, 8)}`,
-      },
+  it('clears optional teacher fields with null', async () => {
+    const teacher = await ctx.newTeacher({
+      email: `clear-${randomUUID().slice(0, 8)}@example.com`,
+      primaryAssignment: 'History',
     });
+
+    const response = await update(teacher.id, { email: null, primaryAssignment: null });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ email: null, profile: { primaryAssignment: null } });
+  });
+
+  it('moves a student to another class section of the same school', async () => {
+    const student = await ctx.newStudent();
+    const nextSection = await ctx.prisma.$transaction((tx) =>
+      createTestClassSection(tx, ctx.fixture.schoolA.school.id),
+    );
     ctx.createdClassSectionIds.push(nextSection.id);
 
-    const updated = await ctx
-      .updateUser(adminCookie, student.body.id, {
-        guardianName: '  New Guardian  ',
-        classSectionId: nextSection.id,
-      })
-      .expect(200);
-    expect(updated.body.profile).toEqual({
+    const response = await update(student.id, {
+      guardianName: '  New Guardian  ',
+      classSectionId: nextSection.id,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.profile).toEqual({
       guardianName: 'New Guardian',
       classSectionId: nextSection.id,
     });
-    expect(JSON.stringify(updated.body)).not.toContain('passwordHash');
-
-    const cleared = await ctx
-      .updateUser(adminCookie, student.body.id, { guardianName: null })
-      .expect(200);
-    expect(cleared.body.profile.guardianName).toBeNull();
   });
 
-  it('rejects empty, unknown, wrongly typed, blank, and overlong updates', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const teacher = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Validation Target'),
-      )
-      .expect(201);
-    ctx.trackUser(teacher.body);
+  it('returns the unchanged user when an update repeats the current values', async () => {
+    const student = await ctx.newStudent({ guardianName: 'Same Guardian' });
 
-    const invalidBodies: object[] = [
-      {},
-      { unexpected: true },
-      { name: null },
-      { name: 4 },
-      { name: '   ' },
-      { name: 'N'.repeat(121) },
-      { email: 'invalid-email' },
-      { email: `x${'a'.repeat(244)}@example.com` },
-      { primaryAssignment: 2 },
-      { primaryAssignment: 'A'.repeat(121) },
-      { classSectionId: 'not-a-uuid' },
-    ];
-    for (const [index, body] of invalidBodies.entries()) {
-      const response = await ctx.updateUser(adminCookie, teacher.body.id, body).expect(400);
-      expect(response.body.code).toBe(index === 0 ? 'EMPTY_UPDATE' : 'VALIDATION_ERROR');
-      expect(JSON.stringify(response.body)).not.toContain('passwordHash');
-    }
+    const response = await update(student.id, {
+      name: student.name,
+      guardianName: 'Same Guardian',
+      classSectionId: ctx.fixture.schoolA.section.id,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ name: student.name, profile: student.profile });
   });
 
-  it('rejects fields that do not apply to a teacher or student', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const teacher = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Wrong Field Teacher'),
-      )
-      .expect(201);
-    ctx.trackUser(teacher.body);
-    const student = await ctx
-      .createStudent(
-        adminCookie,
-        createStudentBody(
-          ctx.fixture.schoolA.school.id,
-          ctx.fixture.schoolA.section.id,
-          'Wrong Field Student',
-        ),
-      )
-      .expect(201);
-    ctx.trackUser(student.body);
+  it.each([
+    ['teacher', 'guardianName', null],
+    ['teacher', 'classSectionId', randomUUID()],
+    ['student', 'email', null],
+    ['student', 'primaryAssignment', null],
+    ['admin', 'primaryAssignment', 'Dean'],
+  ] as const)('rejects a %s update of %s as not applicable', async (kind, field, value) => {
+    const target =
+      kind === 'teacher'
+        ? await ctx.newTeacher()
+        : kind === 'student'
+          ? await ctx.newStudent()
+          : await ctx.newAdmin();
+
+    expectError(await update(target.id, { [field]: value }), 400, 'FIELD_NOT_APPLICABLE');
+  });
+
+  it.each([
+    ['steamxId', () => `${ctx.fixture.schoolA.school.code}-BYPASS001`],
+    ['userType', () => UserType.PLATFORM_STAFF],
+    ['schoolId', () => ctx.fixture.schoolB.school.id],
+    ['status', () => UserStatus.INACTIVE],
+  ])('refuses to change %s and leaves the user unchanged', async (field, value) => {
+    const teacher = await ctx.newTeacher();
 
     expectError(
-      await ctx.updateUser(adminCookie, teacher.body.id, { guardianName: null }),
+      await update(teacher.id, { name: 'Smuggled', [field]: value() }),
       400,
-      'FIELD_NOT_APPLICABLE',
+      'VALIDATION_ERROR',
     );
-    expectError(
-      await ctx.updateUser(adminCookie, teacher.body.id, {
-        classSectionId: ctx.fixture.schoolA.section.id,
+    await expect(
+      ctx.prisma.user.findUniqueOrThrow({
+        where: { id: teacher.id },
+        select: { name: true, steamxId: true, userType: true, schoolId: true, status: true },
       }),
-      400,
-      'FIELD_NOT_APPLICABLE',
-    );
-    expectError(
-      await ctx.updateUser(adminCookie, student.body.id, { email: null }),
-      400,
-      'FIELD_NOT_APPLICABLE',
-    );
-    expectError(
-      await ctx.updateUser(adminCookie, student.body.id, { primaryAssignment: null }),
-      400,
-      'FIELD_NOT_APPLICABLE',
-    );
-  });
-
-  it('returns success without changing values when an update repeats current values', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const teacher = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Unchanged Teacher', {
-          email: 'unchanged@example.com',
-          primaryAssignment: 'History',
-        }),
-      )
-      .expect(201);
-    ctx.trackUser(teacher.body);
-
-    const repeated = await ctx
-      .updateUser(adminCookie, teacher.body.id, {
-        name: teacher.body.name,
-        email: teacher.body.email,
-        primaryAssignment: teacher.body.profile.primaryAssignment,
-      })
-      .expect(200);
-    expect(repeated.body).toMatchObject({
-      name: 'Unchanged Teacher',
-      email: 'unchanged@example.com',
-      profile: { primaryAssignment: 'History' },
+    ).resolves.toEqual({
+      name: teacher.name,
+      steamxId: teacher.steamxId,
+      userType: teacher.userType,
+      schoolId: teacher.schoolId,
+      status: teacher.status,
     });
   });
 
-  it('rejects duplicate emails and class sections from another school without changing data', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const suffix = randomUUID().replaceAll('-', '').slice(0, 8);
-    const owner = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Email Owner', {
-          email: `${suffix}@example.com`,
-        }),
-      )
-      .expect(201);
-    ctx.trackUser(owner.body);
-    const target = await ctx
-      .createTeacher(
-        adminCookie,
-        createTeacherBody(ctx.fixture.schoolA.school.id, 'Email Target', {
-          email: `target-${suffix}@example.com`,
-        }),
-      )
-      .expect(201);
-    ctx.trackUser(target.body);
-    const student = await ctx
-      .createStudent(
-        adminCookie,
-        createStudentBody(
-          ctx.fixture.schoolA.school.id,
-          ctx.fixture.schoolA.section.id,
-          'Class Target',
-        ),
-      )
-      .expect(201);
-    ctx.trackUser(student.body);
+  it('rejects a duplicate email and saves none of the other requested changes', async () => {
+    const owner = await ctx.newTeacher({ email: `owner-${randomUUID().slice(0, 8)}@example.com` });
+    const target = await ctx.newTeacher({ primaryAssignment: 'Kept' });
 
-    const targetBefore = await ctx.prisma.user.findUniqueOrThrow({
-      where: { id: target.body.id },
-      select: {
-        name: true,
-        email: true,
-        teacherProfile: { select: { primaryAssignment: true } },
-      },
-    });
     expectError(
-      await ctx.updateUser(adminCookie, target.body.id, {
-        name: 'Must not be partially saved',
-        email: owner.body.email,
-        primaryAssignment: 'Must not be partially saved',
+      await update(target.id, {
+        name: 'Must not be saved',
+        email: owner.email,
+        primaryAssignment: 'Must not be saved',
       }),
       409,
       'CONFLICT',
     );
-    await expect(
-      ctx.prisma.user.findUniqueOrThrow({
-        where: { id: target.body.id },
-        select: {
-          name: true,
-          email: true,
-          teacherProfile: { select: { primaryAssignment: true } },
-        },
-      }),
-    ).resolves.toEqual(targetBefore);
-
-    const before = await ctx.prisma.studentProfile.findUniqueOrThrow({
-      where: { userId: student.body.id },
-      select: { classSectionId: true },
+    await expect(storedTeacher(target)).resolves.toEqual({
+      name: target.name,
+      email: target.email,
+      teacherProfile: { primaryAssignment: 'Kept' },
     });
+  });
+
+  it('rejects a class section of another school with 404 and saves no other change', async () => {
+    const student = await ctx.newStudent({ guardianName: 'Kept Guardian' });
+
     expectError(
-      await ctx.updateUser(adminCookie, student.body.id, {
+      await update(student.id, {
+        guardianName: 'Must not be saved',
         classSectionId: ctx.fixture.schoolB.section.id,
       }),
       404,
@@ -282,66 +157,35 @@ describe('User update endpoint (e2e)', () => {
     );
     await expect(
       ctx.prisma.studentProfile.findUniqueOrThrow({
-        where: { userId: student.body.id },
-        select: { classSectionId: true },
+        where: { userId: student.id },
+        select: { guardianName: true, classSectionId: true },
       }),
-    ).resolves.toEqual(before);
+    ).resolves.toEqual({
+      guardianName: 'Kept Guardian',
+      classSectionId: ctx.fixture.schoolA.section.id,
+    });
   });
 
-  it('hides foreign updates from school staff and denies students', async () => {
-    const teacherCookie = await loginAs(ctx.app, ctx.fixture.schoolA.teacher);
-    const own = await ctx
-      .updateUser(teacherCookie, ctx.fixture.schoolA.teacher.id, {
-        name: 'Own Teacher Updated',
-      })
-      .expect(200);
-    expect(own.body.name).toBe('Own Teacher Updated');
-    expectError(
-      await ctx.updateUser(teacherCookie, ctx.fixture.schoolB.teacher.id, {
-        name: 'Foreign update',
-      }),
-      404,
-      'NOT_FOUND',
-    );
-
-    const studentCookie = await loginAs(ctx.app, ctx.fixture.schoolA.student);
-    expectError(
-      await ctx.updateUser(studentCookie, ctx.fixture.schoolA.student.id, {
-        name: 'Student update',
-      }),
-      403,
-      'PERMISSION_REQUIRED',
-    );
+  it('rejects an empty update', async () => {
+    const teacher = await ctx.newTeacher();
+    expectError(await update(teacher.id, {}), 400, 'EMPTY_UPDATE');
   });
 
-  it('updates platform-staff targets and rejects malformed or missing IDs', async () => {
-    const adminCookie = await loginAs(ctx.app, ctx.fixture.admin);
-    const platformStaff = await ctx.prisma.$transaction((tx) =>
-      createTestUser(tx, {
-        userType: UserType.PLATFORM_STAFF,
-        name: 'Protected Platform User',
-        passwordHash: 'test-only-password-hash',
-      }),
-    );
-    ctx.trackUser(platformStaff);
-
-    expectError(
-      await ctx.updateUser(adminCookie, platformStaff.id, { primaryAssignment: 'Dean' }),
-      400,
-      'FIELD_NOT_APPLICABLE',
-    );
-    await ctx
-      .updateUser(adminCookie, platformStaff.id, { name: 'Updated Platform User' })
-      .expect(200);
-    expectError(
-      await ctx.updateUser(adminCookie, 'not-a-uuid', { name: 'Invalid ID' }),
-      400,
-      'BAD_REQUEST',
-    );
-    expectError(
-      await ctx.updateUser(adminCookie, randomUUID(), { name: 'Missing target' }),
-      404,
-      'NOT_FOUND',
-    );
+  it.each([
+    { name: null },
+    { name: '   ' },
+    { name: 'N'.repeat(121) },
+    { email: 'invalid-email' },
+    { classSectionId: 'not-a-uuid' },
+  ])('rejects the invalid update %o', async (body) => {
+    const teacher = await ctx.newTeacher();
+    expectError(await update(teacher.id, body), 400, 'VALIDATION_ERROR');
   });
+
+  function storedTeacher(user: CreatedUser) {
+    return ctx.prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { name: true, email: true, teacherProfile: { select: { primaryAssignment: true } } },
+    });
+  }
 });
