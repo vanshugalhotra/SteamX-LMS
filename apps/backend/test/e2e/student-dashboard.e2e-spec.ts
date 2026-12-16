@@ -228,7 +228,8 @@ describe('Student dashboard (e2e)', () => {
               : index === 5
                 ? { moduleId: hiddenModuleId }
                 : index === 6
-                  ? { lessonId: teacherOnlyLesson.id }
+                  ? // A TEACHER_ONLY anchor cannot be published (DB trigger); use another hidden anchor.
+                    { moduleId: hiddenModuleId }
                   : index === 7
                     ? { lessonId: draftLesson.id }
                     : index === 9
