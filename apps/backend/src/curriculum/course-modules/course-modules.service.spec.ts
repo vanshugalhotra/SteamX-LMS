@@ -43,6 +43,70 @@ describe('CourseModulesService', () => {
     );
   });
 
+  it('returns the module without writing when the status is unchanged', async () => {
+    const { service, repository } = createService();
+
+    await expect(
+      service.updateStatus(actor, moduleRecord.id, ContentStatus.DRAFT),
+    ).resolves.toMatchObject({ id: moduleRecord.id, status: ContentStatus.DRAFT });
+    expect(repository.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it('returns the latest module when a concurrent call already applied the status', async () => {
+    const { service, repository, logger } = createService();
+    repository.findById.mockResolvedValueOnce(withCourse(moduleRecord, ContentStatus.ACTIVE));
+    repository.findById.mockResolvedValueOnce(
+      withCourse({ ...moduleRecord, status: ContentStatus.ACTIVE }, ContentStatus.ACTIVE),
+    );
+    repository.updateStatus.mockResolvedValue(null);
+
+    await expect(
+      service.updateStatus(actor, moduleRecord.id, ContentStatus.ACTIVE),
+    ).resolves.toMatchObject({ status: ContentStatus.ACTIVE });
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the module was deleted', null, API_ERROR.NOT_FOUND],
+    [
+      'the course was archived',
+      withCourse(moduleRecord, ContentStatus.ARCHIVED),
+      API_ERROR.PARENT_NOT_ACTIVE,
+    ],
+    [
+      'the module was archived',
+      withCourse({ ...moduleRecord, status: ContentStatus.ARCHIVED }, ContentStatus.ACTIVE),
+      API_ERROR.INVALID_STATUS_TRANSITION,
+    ],
+  ])('re-reads after a lost compare-and-set when %s', async (_case, latest, expected) => {
+    const { service, repository } = createService();
+    repository.findById.mockResolvedValueOnce(withCourse(moduleRecord, ContentStatus.ACTIVE));
+    repository.findById.mockResolvedValueOnce(latest);
+    repository.updateStatus.mockResolvedValue(null);
+
+    await expect(
+      service.updateStatus(actor, moduleRecord.id, ContentStatus.ACTIVE),
+    ).rejects.toMatchObject({ response: expected });
+  });
+
+  it.each([
+    [ContentStatus.ACTIVE, API_ERROR.PARENT_NOT_ACTIVE],
+    [ContentStatus.ARCHIVED, API_ERROR.INVALID_STATUS_TRANSITION],
+  ])('maps a status trigger violation on %s to its conflict', async (next, expected) => {
+    const { service, repository } = createService();
+    repository.updateStatus.mockRejectedValue(
+      Object.assign(new Error('private trigger detail'), {
+        name: 'PrismaClientKnownRequestError',
+        code: 'P2004',
+        meta: { driverAdapterError: { cause: { originalCode: '23000' } } },
+      }),
+    );
+
+    await expect(service.updateStatus(actor, moduleRecord.id, next)).rejects.toMatchObject({
+      response: expected,
+    });
+  });
+
   it('maps foreign-key delete violations to RESOURCE_IN_USE', async () => {
     const { service, repository } = createService();
     repository.delete.mockRejectedValue(
@@ -92,6 +156,10 @@ const moduleRecord: CourseModuleRecord = {
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-01T00:00:00.000Z'),
 };
+
+function withCourse(module: CourseModuleRecord, courseStatus: ContentStatus) {
+  return { ...module, course: { status: courseStatus } };
+}
 
 function createService() {
   const repository = {

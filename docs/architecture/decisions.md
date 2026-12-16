@@ -58,11 +58,8 @@ See [Request checks](./request-checks.md) for how these fit together.
 
 ## Curriculum and assets
 
-- **Content status:** Context: content statuses are DRAFT, ACTIVE, and ARCHIVED. Decision: no
-  transition returns to DRAFT; archiving a parent archives active descendants, not drafts.
-  Consequence: restoring a parent does not restore its archived children.
-- **Ordering:** Context: sibling positions are unique. Decision: reorder calls supply the complete
-  child ID set. Consequence: partial reorder requests are rejected.
+- **Content status and ordering:** recorded in [Curriculum](../curriculum.md#status) (no return to
+  DRAFT, archive cascade without restore, complete-set reorder).
 - **Lesson content saves:** Context: content is a versioned block tree. Decision: save the full tree
   in one transaction. Consequence: changed stale versions fail, while normalized no-op retries do
   not increment the version.

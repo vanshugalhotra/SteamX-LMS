@@ -182,7 +182,8 @@ export const API_ERROR = {
   ...defineErrors({
     // Curriculum
     INVALID_ORDER: 'The supplied IDs must include every item in the parent exactly once',
-    PARENT_NOT_ACTIVE: notActive('Parent course'),
+    // Shared by module (parent = course) and lesson (parent = module) activation.
+    PARENT_NOT_ACTIVE: notActive('Parent'),
     INVALID_STATUS_TRANSITION: 'The requested content status transition is not allowed',
     INVALID_LESSON_CONTENT: 'Lesson content is invalid',
     VERSION_CONFLICT: 'Lesson content has changed since it was read',

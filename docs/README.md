@@ -18,6 +18,7 @@ This index helps developers find the guide for the task they are working on.
 | Check whether a course is usable now              | [Entitlements](./entitlements.md)                                                                                            |
 | Understand rate limits, WAF, or pool backpressure | [Rate-limiting strategy](./architecture/rate-limiting-strategy.md)                                                           |
 | Change persistence rules or a migration           | [Database](./architecture/database.md)                                                                                       |
+| Author courses, modules, lessons or their status  | [Curriculum](./curriculum.md)                                                                                                |
 | Change lesson block content                       | [Lesson content](./architecture/lesson-content.md)                                                                           |
 | Work with assignments, grading, and submissions   | [Assignments](./assignments.md)                                                                                              |
 | Upload, replace, or serve library assets          | [Assets](./assets.md)                                                                                                        |

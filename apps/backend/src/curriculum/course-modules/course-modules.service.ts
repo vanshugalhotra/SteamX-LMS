@@ -7,16 +7,11 @@ import {
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus } from '../../generated/prisma/client.js';
-import {
-  getPostgresCode,
-  isForeignKeyViolation,
-  isPrismaKnownError,
-  throwNotFoundOnMissing,
-} from '../../common/errors/prisma-error.js';
+import { isForeignKeyViolation, throwNotFoundOnMissing } from '../../common/errors/prisma-error.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
-import { canTransitionContentStatus } from '../content-status.js';
+import { changeContentStatus } from '../content-status.js';
 import type { CreateCourseModuleDto } from './dto/create-course-module.dto.js';
 import type { CourseModuleResponseDto } from './dto/course-module-response.dto.js';
 import type { ReorderCourseModulesDto } from './dto/reorder-course-modules.dto.js';
@@ -144,61 +139,24 @@ export class CourseModulesService {
     status: ContentStatus,
   ): Promise<CourseModuleResponseDto> {
     assertPlatformStaff(actor);
-    const current = await this.modules.findById(id);
-    if (!current) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
-    }
-    if (current.status === status) {
-      return toCourseModuleResponse(current);
-    }
-    if (!canTransitionContentStatus(current.status, status)) {
-      throw new ConflictException(API_ERROR.INVALID_STATUS_TRANSITION);
-    }
-    if (status === ContentStatus.ACTIVE && current.course.status !== ContentStatus.ACTIVE) {
-      throw new ConflictException(API_ERROR.PARENT_NOT_ACTIVE);
-    }
-
-    try {
-      const module = await this.modules.updateStatus(id, current.status, status);
-      if (!module) {
-        const latest = await this.modules.findById(id);
-        if (!latest) {
-          throw new NotFoundException(API_ERROR.NOT_FOUND);
-        }
-        if (latest.status === status) {
-          return toCourseModuleResponse(latest);
-        }
-        if (status === ContentStatus.ACTIVE && latest.course.status !== ContentStatus.ACTIVE) {
-          throw new ConflictException(API_ERROR.PARENT_NOT_ACTIVE);
-        }
-        throw new ConflictException(API_ERROR.INVALID_STATUS_TRANSITION);
-      }
-
+    const { record, previous } = await changeContentStatus({
+      next: status,
+      load: () => this.modules.findById(id),
+      write: (current) => this.modules.updateStatus(id, current, status),
+      parentStatus: (module) => module.course.status,
+    });
+    if (previous) {
       this.logger.info(
         {
           actorId: actor.userId,
-          moduleId: module.id,
-          oldStatus: current.status,
-          newStatus: module.status,
+          moduleId: record.id,
+          oldStatus: previous,
+          newStatus: record.status,
         },
         'Course module status changed',
       );
-      return toCourseModuleResponse(module);
-    } catch (error) {
-      if (
-        isPrismaKnownError(error) &&
-        (error.code === 'P2004' ||
-          getPostgresCode(error) === '23000' ||
-          getPostgresCode(error) === '23514')
-      ) {
-        throw new ConflictException(
-          status === ContentStatus.ACTIVE
-            ? API_ERROR.PARENT_NOT_ACTIVE
-            : API_ERROR.INVALID_STATUS_TRANSITION,
-        );
-      }
-      throw error;
     }
+    return toCourseModuleResponse(record);
   }
 
   // ─────────────────────────────────────────
