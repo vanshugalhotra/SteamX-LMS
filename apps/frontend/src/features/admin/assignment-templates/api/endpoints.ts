@@ -1,5 +1,6 @@
+import { ASSIGNMENT_TEMPLATE_ENDPOINTS as SHARED_ENDPOINTS } from '@/features/assignments/api/endpoints';
+
 export const ASSIGNMENT_TEMPLATE_ENDPOINTS = {
-  list: '/assignment-templates',
-  byId: (id: string) => `/assignment-templates/${id}`,
-  status: (id: string) => `/assignment-templates/${id}/status`,
+  ...SHARED_ENDPOINTS,
+  status: (id: string) => `${SHARED_ENDPOINTS.byId(id)}/status`,
 } as const;

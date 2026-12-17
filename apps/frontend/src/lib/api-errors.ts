@@ -7,6 +7,7 @@ export const API_ERROR_CODE = {
   NOT_FOUND: 'NOT_FOUND',
   UNAUTHORIZED: 'UNAUTHORIZED',
   FORBIDDEN: 'FORBIDDEN',
+  PERMISSION_REQUIRED: 'PERMISSION_REQUIRED',
   PASSWORD_CHANGE_REQUIRED: 'PASSWORD_CHANGE_REQUIRED',
   ORIGIN_NOT_ALLOWED: 'ORIGIN_NOT_ALLOWED',
   CONFLICT: 'CONFLICT',
@@ -83,6 +84,8 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   NOT_FOUND: "We couldn't find what you were looking for.",
   UNAUTHORIZED: 'Your session has expired. Please log in again.',
   FORBIDDEN: "You don't have access to this.",
+  PERMISSION_REQUIRED:
+    'Your account is missing the permission required for this action. Ask an administrator to review your access.',
   PASSWORD_CHANGE_REQUIRED: 'You need to change your password before continuing.',
   ORIGIN_NOT_ALLOWED: 'This app is not allowed to talk to the server. Please contact support.',
   CONFLICT: 'This already exists.',

@@ -9,7 +9,7 @@ import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
-import { useAssignmentDefaults } from '@/features/admin/assignment-templates/queries';
+import { useAssignmentDefaults } from '@/features/assignments/queries';
 import { fetchTeacherSubmissionFileDownload } from '../api/api';
 import { useGradeTeacherSubmission, useTeacherSubmission } from '../queries';
 import { formatSubmissionFileSize } from '../submission-file-size';

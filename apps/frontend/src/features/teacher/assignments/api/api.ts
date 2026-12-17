@@ -3,6 +3,7 @@ import type { Paginated } from '@/lib/pagination';
 import { DELIVERY_ASSIGNMENT_ENDPOINTS, TEACHER_SUBMISSION_ENDPOINTS } from './endpoints';
 import type {
   CreateDeliveryAssignmentPayload,
+  CreateDeliveryAssignmentFromTemplatePayload,
   DeliveryAssignmentDetail,
   DeliveryAssignmentListParams,
   DeliveryAssignmentSummary,
@@ -69,6 +70,19 @@ export function createDeliveryAssignment(
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+export function createDeliveryAssignmentFromTemplate(
+  deliveryId: string,
+  payload: CreateDeliveryAssignmentFromTemplatePayload,
+) {
+  return apiFetch<DeliveryAssignmentDetail>(
+    DELIVERY_ASSIGNMENT_ENDPOINTS.fromTemplate(deliveryId),
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
 }
 
 export function updateDeliveryAssignment(

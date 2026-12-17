@@ -2,6 +2,14 @@ import { useCallback, useMemo, useState, type SubmitEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { AssignmentBlueprintEditor } from '@/features/assignments/components/AssignmentBlueprintEditor';
+import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
+import { useAssignmentDefaults } from '@/features/assignments/queries';
+import type {
+  AssignmentDefaults,
+  AssignmentRubricCategory,
+} from '@/features/assignments/model/types';
+import type { ClientBlueprintItem } from '@/features/assignments/model/blueprint';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
@@ -15,37 +23,226 @@ import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useCreateDeliveryAssignment } from '../queries';
 
+function validateBlueprint(
+  items: ClientBlueprintItem[],
+  rubric: AssignmentRubricCategory[] | null,
+  defaults: AssignmentDefaults,
+) {
+  const errors: Record<string, string> = {};
+  const { limits } = defaults;
+  if (items.length === 0) errors.blueprint = 'Add at least one blueprint item';
+  if (items.length > limits.maxItems) {
+    errors.blueprint = `Use at most ${String(limits.maxItems)} blueprint items`;
+  }
+  const types = new Set(items.map((item) => item.type));
+  if (types.has('SINGLE_CHOICE') && (types.has('TEXT') || types.has('FILE_UPLOAD'))) {
+    errors.blueprint = 'Single-choice items cannot be mixed with text or file-upload items';
+  }
+  items.forEach((item, index) => {
+    const key = `item-${String(index)}`;
+    if (!item.prompt.trim()) errors[`${key}-prompt`] = 'Enter a prompt';
+    else if (item.prompt.length > limits.promptMaxLength) {
+      errors[`${key}-prompt`] = `Use at most ${String(limits.promptMaxLength)} characters`;
+    } else if (/<\/?[a-z][^>]*>/i.test(item.prompt)) {
+      errors[`${key}-prompt`] = 'Use plain text, not HTML';
+    }
+
+    if (item.type === 'SINGLE_CHOICE') {
+      if (item.options.length < limits.options.min) {
+        errors[`${key}-options`] = `Add at least ${String(limits.options.min)} options`;
+      } else if (item.options.length > limits.options.max) {
+        errors[`${key}-options`] = `Use at most ${String(limits.options.max)} options`;
+      }
+      if (item.options.filter((option) => option.isCorrect).length !== 1) {
+        errors[`${key}-correct`] = 'Select exactly one correct answer';
+      }
+      item.options.forEach((option, optionIndex) => {
+        const optionKey = `${key}-option-${String(optionIndex)}`;
+        if (!option.text.trim()) errors[optionKey] = 'Enter option text';
+        else if (option.text.length > limits.options.textMaxLength) {
+          errors[optionKey] = `Use at most ${String(limits.options.textMaxLength)} characters`;
+        } else if (/<\/?[a-z][^>]*>/i.test(option.text)) {
+          errors[optionKey] = 'Use plain text, not HTML';
+        }
+      });
+    } else if (item.type === 'TEXT') {
+      const maxLength = item.config?.maxLength ?? limits.text.maxLength;
+      if (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > limits.text.maxLength) {
+        errors[`${key}-config`] =
+          `Use a text limit from 1 to ${String(limits.text.maxLength)} characters`;
+      }
+    } else {
+      const { maxFiles, maxSizeMb, allowedTypes } = item.config;
+      if (
+        !Number.isInteger(maxFiles) ||
+        maxFiles < limits.fileUpload.minFiles ||
+        maxFiles > limits.fileUpload.maxFiles
+      ) {
+        errors[`${key}-files`] =
+          `Use ${String(limits.fileUpload.minFiles)}–${String(limits.fileUpload.maxFiles)} files`;
+      }
+      if (
+        !Number.isInteger(maxSizeMb) ||
+        maxSizeMb < limits.fileUpload.minSizeMb ||
+        maxSizeMb > limits.fileUpload.maxSizeMb
+      ) {
+        errors[`${key}-size`] =
+          `Use ${String(limits.fileUpload.minSizeMb)}–${String(limits.fileUpload.maxSizeMb)} MiB`;
+      }
+      if (
+        allowedTypes.length === 0 ||
+        allowedTypes.some((type) => !limits.fileUpload.allowedTypes.includes(type))
+      ) {
+        errors[`${key}-types`] = 'Select supported file types';
+      }
+    }
+  });
+
+  if (rubric) {
+    if (types.has('SINGLE_CHOICE'))
+      errors.rubric = 'A rubric is unavailable for single-choice items';
+    if (rubric.length !== defaults.rubric.size) {
+      errors.rubric = `A rubric must have ${String(defaults.rubric.size)} categories`;
+    }
+    rubric.forEach((category, index) => {
+      if (!category.name.trim()) errors[`rubric-${String(index)}-name`] = 'Enter a category name';
+      else if (category.name.trim().length > limits.rubric.nameMaxLength) {
+        errors[`rubric-${String(index)}-name`] =
+          `Use at most ${String(limits.rubric.nameMaxLength)} characters`;
+      }
+      if ((category.description ?? '').length > limits.rubric.descriptionMaxLength) {
+        errors[`rubric-${String(index)}-description`] =
+          `Use at most ${String(limits.rubric.descriptionMaxLength)} characters`;
+      }
+    });
+  }
+  return errors;
+}
+
+function mapServerBlueprintErrors(fields: Record<string, string>) {
+  const metadata: Record<string, string> = {};
+  const blueprint: Record<string, string> = {};
+  for (const [field, message] of Object.entries(fields)) {
+    if (['title', 'description', 'dueAt', 'moduleId', 'lessonId'].includes(field)) {
+      metadata[field] = message;
+      continue;
+    }
+    const optionMatch = /^blueprint\.items\.(\d+)\.options\.(\d+)\.text$/.exec(field);
+    if (optionMatch) {
+      blueprint[`item-${optionMatch[1]}-option-${optionMatch[2]}`] = message;
+      continue;
+    }
+    const configMatch =
+      /^blueprint\.items\.(\d+)\.config\.(maxLength|maxFiles|maxSizeMb|allowedTypes)(?:\.\d+)?$/.exec(
+        field,
+      );
+    if (configMatch) {
+      const key =
+        configMatch[2] === 'maxLength'
+          ? 'config'
+          : configMatch[2] === 'maxFiles'
+            ? 'files'
+            : configMatch[2] === 'maxSizeMb'
+              ? 'size'
+              : 'types';
+      blueprint[`item-${configMatch[1]}-${key}`] = message;
+      continue;
+    }
+    const itemMatch = /^blueprint\.items\.(\d+)\.(prompt|options|config)$/.exec(field);
+    if (itemMatch) {
+      const [, itemIndex, part] = itemMatch;
+      const key =
+        part === 'prompt'
+          ? `item-${itemIndex}-prompt`
+          : part === 'options'
+            ? `item-${itemIndex}-options`
+            : `item-${itemIndex}-config`;
+      blueprint[key] = message;
+      continue;
+    }
+    const rubricMatch = /^blueprint\.rubric\.(\d+)\.(name|description)$/.exec(field);
+    if (rubricMatch) {
+      blueprint[`rubric-${rubricMatch[1]}-${rubricMatch[2]}`] = message;
+    } else if (field.startsWith('blueprint.rubric')) {
+      blueprint.rubric = message;
+    } else if (field.startsWith('blueprint')) {
+      blueprint.blueprint = message;
+    }
+  }
+  return { metadata, blueprint };
+}
+
 export function TeacherAssignmentCreatePage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const delivery = useDelivery(id);
   const outline = useDeliveryReleaseOutline(id);
+  const defaults = useAssignmentDefaults();
   const create = useCreateDeliveryAssignment();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueAt, setDueAt] = useState('');
   const [allowResubmission, setAllowResubmission] = useState(false);
+  const [blueprintItems, setBlueprintItems] = useState<ClientBlueprintItem[]>([]);
+  const [rubric, setRubric] = useState<AssignmentRubricCategory[] | null>(null);
   const [moduleId, setModuleId] = useState('');
   const [lessonId, setLessonId] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [blueprintErrors, setBlueprintErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  const validate = () => {
+  const validate = (assignmentDefaults: AssignmentDefaults) => {
     const next: Record<string, string> = {};
     if (!title.trim()) next.title = 'Enter a title';
-    else if (title.trim().length > 200) next.title = 'Use at most 200 characters';
-    if (description.length > 2000) next.description = 'Use at most 2000 characters';
+    else if (title.trim().length > assignmentDefaults.limits.titleMaxLength) {
+      next.title = `Use at most ${String(assignmentDefaults.limits.titleMaxLength)} characters`;
+    }
+    if (description.length > assignmentDefaults.limits.descriptionMaxLength) {
+      next.description = `Use at most ${String(assignmentDefaults.limits.descriptionMaxLength)} characters`;
+    }
     if (dueAt && Number.isNaN(new Date(dueAt).getTime())) next.dueAt = 'Enter a valid due date';
     if (moduleId && lessonId) next.lessonId = 'Choose a module or a lesson, not both';
+    const nextBlueprintErrors = validateBlueprint(blueprintItems, rubric, assignmentDefaults);
     setFieldErrors(next);
-    return Object.keys(next).length === 0;
+    setBlueprintErrors(nextBlueprintErrors);
+    return Object.keys(next).length === 0 && Object.keys(nextBlueprintErrors).length === 0;
   };
 
   const onSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
     setFormError(null);
-    if (!id || !validate()) return;
+    if (!id || !defaults.data || !validate(defaults.data)) return;
     try {
+      const items = blueprintItems.map((item) => {
+        if (item.type === 'SINGLE_CHOICE') {
+          return {
+            type: item.type,
+            prompt: item.prompt.trim(),
+            options: item.options.map((option) => ({
+              text: option.text.trim(),
+              isCorrect: option.isCorrect,
+            })),
+          };
+        }
+        if (item.type === 'TEXT') {
+          return {
+            type: item.type,
+            prompt: item.prompt.trim(),
+            config: {
+              maxLength: item.config?.maxLength ?? defaults.data.limits.text.maxLength,
+            },
+          };
+        }
+        return {
+          type: item.type,
+          prompt: item.prompt.trim(),
+          config: {
+            maxFiles: item.config.maxFiles,
+            maxSizeMb: item.config.maxSizeMb,
+            allowedTypes: item.config.allowedTypes,
+          },
+        };
+      });
       const created = await create.mutateAsync({
         deliveryId: id,
         payload: {
@@ -55,8 +252,12 @@ export function TeacherAssignmentCreatePage() {
           ...(moduleId ? { moduleId } : {}),
           ...(lessonId ? { lessonId } : {}),
           blueprint: {
-            items: [],
-            rubric: null,
+            items,
+            rubric:
+              rubric?.map((category) => ({
+                name: category.name.trim(),
+                description: category.description?.trim() ?? null,
+              })) ?? null,
             allowResubmission,
           },
         },
@@ -65,9 +266,10 @@ export function TeacherAssignmentCreatePage() {
         state: { from: PATHS.teacher.deliveryAssignments(id) },
       });
     } catch (error) {
-      const serverFields = getFieldErrors(error);
-      setFieldErrors(serverFields);
-      if (!Object.keys(serverFields).length) setFormError(getErrorMessage(error));
+      const mapped = mapServerBlueprintErrors(getFieldErrors(error));
+      setFieldErrors(mapped.metadata);
+      setBlueprintErrors(mapped.blueprint);
+      setFormError(getErrorMessage(error));
     }
   };
 
@@ -105,7 +307,7 @@ export function TeacherAssignmentCreatePage() {
   } else if (delivery.isError) {
     const status = delivery.error instanceof ApiError ? delivery.error.status : 0;
     content = (
-      <div role="alert" className="space-y-3">
+      <div className="space-y-3">
         <Alert>
           {status === 404
             ? 'Delivery not found.'
@@ -128,6 +330,21 @@ export function TeacherAssignmentCreatePage() {
           : 'Assignments require an active subscription.'}
       </Alert>
     );
+  } else if (defaults.isPending) {
+    content = (
+      <p role="status" className="p-8 text-center text-sm">
+        Loading assignment defaults…
+      </p>
+    );
+  } else if (defaults.isError) {
+    content = (
+      <div className="space-y-3">
+        <Alert>We couldn&apos;t load assignment defaults.</Alert>
+        <Button variant="secondary" onClick={() => void defaults.refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
   } else {
     content = (
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
@@ -141,7 +358,7 @@ export function TeacherAssignmentCreatePage() {
                 onChange={(event) => {
                   setTitle(event.currentTarget.value);
                 }}
-                maxLength={200}
+                maxLength={defaults.data.limits.titleMaxLength}
                 disabled={create.isPending}
                 autoFocus
               />
@@ -155,7 +372,7 @@ export function TeacherAssignmentCreatePage() {
                 onChange={(event) => {
                   setDescription(event.currentTarget.value);
                 }}
-                maxLength={2000}
+                maxLength={defaults.data.limits.descriptionMaxLength}
                 rows={5}
                 disabled={create.isPending}
               />
@@ -187,13 +404,39 @@ export function TeacherAssignmentCreatePage() {
             Allow resubmission
           </label>
         </FormSection>
+        <AssignmentBlueprintEditor
+          items={blueprintItems}
+          onChange={(items) => {
+            setBlueprintItems(items);
+            if (items.some((item) => item.type === 'SINGLE_CHOICE')) setRubric(null);
+          }}
+          defaults={defaults.data}
+          busy={create.isPending}
+          archived={false}
+          errors={blueprintErrors}
+        />
+        <AssignmentRubricEditor
+          enabled={rubric !== null}
+          categories={rubric ?? defaults.data.rubric.categories}
+          onEnabledChange={(enabled) => {
+            setRubric(
+              enabled ? defaults.data.rubric.categories.map((category) => ({ ...category })) : null,
+            );
+          }}
+          onChange={setRubric}
+          defaults={defaults.data}
+          busy={create.isPending}
+          archived={false}
+          blockedByChoice={blueprintItems.some((item) => item.type === 'SINGLE_CHOICE')}
+          errors={blueprintErrors}
+        />
         <FormSection title="Course anchor" accent="teal">
           {outline.isPending ? (
             <p role="status" className="text-sm text-gray-600">
               Loading course anchors…
             </p>
           ) : outline.isError ? (
-            <div className="space-y-2" role="alert">
+            <div className="space-y-2">
               <Alert>We couldn&apos;t load course anchors.</Alert>
               <Button variant="secondary" type="button" onClick={() => void outline.refetch()}>
                 Retry

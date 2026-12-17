@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { studentCourseKeys, studentDeliveryKeys } from '@/features/student/queries';
 import {
   createDeliveryAssignment,
+  createDeliveryAssignmentFromTemplate,
   deleteDeliveryAssignment,
   fetchAllTeacherSubmissions,
   fetchDeliveryAssignment,
@@ -15,6 +16,7 @@ import {
 } from './api/api';
 import type {
   CreateDeliveryAssignmentPayload,
+  CreateDeliveryAssignmentFromTemplatePayload,
   DeliveryAssignmentListParams,
   GradeTeacherSubmissionPayload,
   TeacherSubmissionListParams,
@@ -153,6 +155,20 @@ export function useCreateDeliveryAssignment() {
       deliveryId: string;
       payload: CreateDeliveryAssignmentPayload;
     }) => createDeliveryAssignment(deliveryId, payload),
+    onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+  });
+}
+
+export function useCreateDeliveryAssignmentFromTemplate() {
+  const invalidate = useAssignmentMutationInvalidation();
+  return useMutation({
+    mutationFn: ({
+      deliveryId,
+      payload,
+    }: {
+      deliveryId: string;
+      payload: CreateDeliveryAssignmentFromTemplatePayload;
+    }) => createDeliveryAssignmentFromTemplate(deliveryId, payload),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
   });
 }

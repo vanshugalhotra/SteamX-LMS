@@ -1,42 +1,23 @@
 import { apiFetch } from '@/lib/api-client';
+import {
+  buildAssignmentTemplateListSearchParams,
+  fetchAssignmentDefaults,
+  fetchAssignmentTemplate,
+  fetchAssignmentTemplates,
+} from '@/features/assignments/api/api';
 import { ASSIGNMENT_TEMPLATE_ENDPOINTS } from './endpoints';
+import type { AssignmentTemplateStatus, AssignmentTemplateSummary } from '../model/types';
 import type {
-  AssignmentDefaults,
-  AssignmentTemplateListParams,
-  AssignmentTemplateListResponse,
-  AssignmentTemplateStatus,
-  AssignmentTemplateSummary,
-} from '../model/types';
-import type {
-  AssignmentTemplate,
   CreateAssignmentTemplatePayload,
   UpdateAssignmentTemplatePayload,
 } from '../model/types';
 
-export function buildAssignmentTemplateListSearchParams(params: AssignmentTemplateListParams) {
-  const search = new URLSearchParams({
-    page: String(params.page),
-    limit: String(params.limit),
-  });
-  if (params.courseId) search.set('courseId', params.courseId);
-  if (params.moduleId) search.set('moduleId', params.moduleId);
-  if (params.lessonId) search.set('lessonId', params.lessonId);
-  if (params.status) search.set('status', params.status);
-  return search;
-}
-
-/** GET /assignment-templates. The list response intentionally contains no blueprint data. */
-export function fetchAssignmentTemplates(params: AssignmentTemplateListParams) {
-  const search = buildAssignmentTemplateListSearchParams(params);
-  return apiFetch<AssignmentTemplateListResponse>(
-    `${ASSIGNMENT_TEMPLATE_ENDPOINTS.list}?${search.toString()}`,
-  );
-}
-
-/** GET /assignment-templates/:id */
-export function fetchAssignmentTemplate(id: string) {
-  return apiFetch<AssignmentTemplate>(ASSIGNMENT_TEMPLATE_ENDPOINTS.byId(id));
-}
+export {
+  buildAssignmentTemplateListSearchParams,
+  fetchAssignmentDefaults,
+  fetchAssignmentTemplate,
+  fetchAssignmentTemplates,
+};
 
 /** POST /assignment-templates */
 export function createAssignmentTemplate(payload: CreateAssignmentTemplatePayload) {
@@ -60,9 +41,4 @@ export function updateAssignmentTemplateStatus(id: string, status: AssignmentTem
     method: 'PATCH',
     body: JSON.stringify({ status }),
   });
-}
-
-/** GET /assignments/defaults */
-export function fetchAssignmentDefaults() {
-  return apiFetch<AssignmentDefaults>('/assignments/defaults');
 }
