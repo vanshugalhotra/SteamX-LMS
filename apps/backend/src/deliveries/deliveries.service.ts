@@ -103,12 +103,13 @@ export class DeliveriesService {
     body: UpdateDeliveryLabelDto,
   ): Promise<DeliveryResponseDto> {
     const scope = resolveSchoolScope(actor);
-    if (!(await this.deliveries.findById(id, scope, deliveryVisibility(actor)))) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
-    }
-
     try {
-      const delivery = await this.deliveries.updateLabel(id, scope, body.label);
+      const delivery = await this.deliveries.updateLabel(
+        id,
+        scope,
+        deliveryVisibility(actor),
+        body.label,
+      );
       if (!delivery) {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }
@@ -181,13 +182,7 @@ export class DeliveriesService {
     if (!delivery) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
-    const [activity] = await this.courseEntitlement.getCourseAccessibility([
-      { schoolId: delivery.schoolId, courseId: delivery.courseId },
-    ]);
-    if (!activity) {
-      throw new Error('Expected delivery subscription activity to exist');
-    }
-    return toDeliveryResponse(delivery, activity.accessible);
+    return this.toResponse(delivery);
   }
 
   // ─────────────────────────────────────────
@@ -215,9 +210,6 @@ export class DeliveriesService {
       return this.toResponse(current);
     }
     if (body.status === DeliveryStatus.ACTIVE) {
-      if (!(await this.deliveries.findCourse(current.courseId))) {
-        throw new NotFoundException(API_ERROR.NOT_FOUND);
-      }
       // Same activation rule as create, so an INACTIVE school is rejected here too (409 SCHOOL_INACTIVE).
       await this.assertActivatable(current.schoolId, current.courseId);
     }

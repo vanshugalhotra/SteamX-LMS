@@ -32,7 +32,7 @@ export class DeliveriesRepository {
 
   // -------------------- Course lookups --------------------
   /**
-   * Loads the course fields used to validate delivery creation and activation.
+   * Loads the course fields used to tell a missing course (404) from an inactive one on create.
    * @param courseId Course UUID.
    * @returns The course summary, or null when it does not exist.
    */
@@ -134,19 +134,21 @@ export class DeliveriesRepository {
   }
 
   /**
-   * Updates a delivery label under school scope and reloads the updated record.
+   * Updates a delivery label under school scope and actor visibility, then reloads the updated record.
    * @param id Delivery UUID.
    * @param scope Resolved school UUID, or undefined for platform-wide access.
+   * @param visibility Predicate from deliveryVisibility(actor).
    * @param label New label.
-   * @returns The updated delivery, or null when missing or out of scope.
+   * @returns The updated delivery, or null when missing, out of scope, or not visible.
    */
   async updateLabel(
     id: string,
     scope: string | undefined,
+    visibility: Prisma.DeliveryWhereInput,
     label: string,
   ): Promise<DeliveryRecord | null> {
     const result = await this.prisma.delivery.updateMany({
-      where: { id, ...schoolFilter(scope) },
+      where: { id, ...schoolFilter(scope), ...visibility },
       data: { label },
     });
     return result.count === 0 ? null : this.reloadAfterWrite(id);

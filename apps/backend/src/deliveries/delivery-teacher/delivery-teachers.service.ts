@@ -8,10 +8,10 @@ import { resolveSchoolScope } from '../../access/school-scope.js';
 import { assigneeBlocker } from '../../entitlement/account-rules.js';
 import { deliveryStatusBlocker } from '../../entitlement/delivery-entitlement.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
-import type { CreateDeliveryTeacherDto } from '../dto/create-delivery-teacher.dto.js';
-import type { DeliveryTeacherListQueryDto } from '../dto/delivery-teacher-list-query.dto.js';
-import type { DeliveryTeacherResponseDto } from '../dto/delivery-teacher-response.dto.js';
-import { toDeliveryTeacherResponse } from '../deliveries.mapper.js';
+import type { CreateDeliveryTeacherDto } from './create-delivery-teacher.dto.js';
+import type { DeliveryTeacherListQueryDto } from './delivery-teacher-list-query.dto.js';
+import type { DeliveryTeacherResponseDto } from './delivery-teacher-response.dto.js';
+import { toDeliveryTeacherResponse } from './delivery-teachers.mapper.js';
 import { DeliveryTeachersRepository } from './delivery-teachers.repository.js';
 
 /**

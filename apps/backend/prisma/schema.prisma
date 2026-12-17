@@ -569,9 +569,9 @@ model DeliveryTeacher {
   assignedBy User?          @relation("DeliveryTeacherAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   removedBy  User?          @relation("DeliveryTeacherRemovedBy", fields: [removedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   // [IDX]   UNIQUE (delivery_id, teacher_id) WHERE removed_at IS NULL  -> one active stint per teacher per delivery.
-  // [IDX]   Replace (teacher_id, removed_at) with partial (teacher_id, delivery_id) WHERE removed_at IS NULL (auth hot path).
-  // [CHECK] removed_at IS NULL OR removed_at >= assigned_at; removed_by_id IS NULL OR removed_at IS NOT NULL
-  // [TRG]   INSERT: teacher user.status ACTIVE, delivery ACTIVE; G2 on assigned_by/removed_by. Re-adding = new row (history of stints).
+  // [RULE]  No trigger: ACTIVE teacher and ACTIVE delivery are checked in TS only. A race can leave a stint on an
+  //         INACTIVE delivery or teacher; harmless, since delivery writes and login re-check status.
+  // [RULE]  Re-adding = new row (history of stints).
   // [RULE]  Grades/submissions hang off delivery, never teacher => replacement inherits everything.
 
   @@index([deliveryId])

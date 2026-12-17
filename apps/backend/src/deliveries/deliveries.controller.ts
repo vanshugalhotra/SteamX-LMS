@@ -73,7 +73,7 @@ export class DeliveriesController {
    * @param body Requested school, course, label, and academic year.
    * @returns The created delivery with derived fields.
    * @throws NotFoundException for unavailable or out-of-scope records.
-   * @throws ConflictException for an inactive course, duplicate delivery, or reached delivery cap.
+   * @throws ConflictException for an inactive school or course, duplicate delivery, or reached delivery cap.
    * @throws ForbiddenException when the school has no current course subscription.
    */
   @RequirePermission(PERMISSION.DELIVERY_MANAGE)
@@ -82,8 +82,13 @@ export class DeliveriesController {
   @ApiCreatedResponse({ description: 'Delivery created.', type: DeliveryResponseDto })
   @ApiBadRequestResponse({ description: 'Delivery details are invalid.' })
   @ApiNotFoundResponse({ description: 'School or course not found.' })
+  @ApiForbiddenResponse({
+    description:
+      'Permission missing, or the school has no current course subscription (SUBSCRIPTION_EXPIRED).',
+  })
   @ApiConflictResponse({
-    description: 'Course is inactive, delivery limit is reached, or delivery already exists.',
+    description:
+      'SCHOOL_INACTIVE, COURSE_NOT_ACTIVE, DELIVERY_LIMIT_REACHED, or DELIVERY_ALREADY_EXISTS.',
   })
   create(
     @CurrentAuth() actor: AuthContext,
@@ -165,7 +170,7 @@ export class DeliveriesController {
    * @param body Target delivery status.
    * @returns The updated delivery with current subscription state.
    * @throws NotFoundException when missing or outside school scope.
-   * @throws ConflictException for an inactive course or reached delivery cap.
+   * @throws ConflictException for an inactive school or course, or reached delivery cap.
    * @throws ForbiddenException when the school has no current course subscription.
    */
   @RequirePermission(PERMISSION.DELIVERY_MANAGE)
@@ -174,8 +179,13 @@ export class DeliveriesController {
   @ApiOkResponse({ description: 'Delivery status updated.', type: DeliveryResponseDto })
   @ApiBadRequestResponse({ description: 'The delivery ID or status is invalid.' })
   @ApiNotFoundResponse({ description: 'Delivery not found.' })
+  @ApiForbiddenResponse({
+    description:
+      'Permission missing, or reactivation without a current course subscription (SUBSCRIPTION_EXPIRED).',
+  })
   @ApiConflictResponse({
-    description: 'Course is inactive or the delivery limit is reached.',
+    description:
+      'Reactivation only: SCHOOL_INACTIVE, COURSE_NOT_ACTIVE, or DELIVERY_LIMIT_REACHED.',
   })
   updateStatus(
     @CurrentAuth() actor: AuthContext,

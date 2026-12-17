@@ -26,10 +26,10 @@ import { RequirePermission } from '../../auth/decorators/require-permission.deco
 import { PERMISSION } from '../../auth/permissions.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { ApiProtectedController } from '../../common/decorators/api-protected-controller.decorator.js';
-import { CreateDeliveryTeacherDto } from '../dto/create-delivery-teacher.dto.js';
-import { DeliveryTeacherListQueryDto } from '../dto/delivery-teacher-list-query.dto.js';
-import { DeliveryTeacherListResponseDto } from '../dto/delivery-teacher-response.dto.js';
-import { DeliveryTeacherResponseDto } from '../dto/delivery-teacher-response.dto.js';
+import { CreateDeliveryTeacherDto } from './create-delivery-teacher.dto.js';
+import { DeliveryTeacherListQueryDto } from './delivery-teacher-list-query.dto.js';
+import { DeliveryTeacherListResponseDto } from './delivery-teacher-response.dto.js';
+import { DeliveryTeacherResponseDto } from './delivery-teacher-response.dto.js';
 import { DeliveryTeachersService } from './delivery-teachers.service.js';
 
 /**
