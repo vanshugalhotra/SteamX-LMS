@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
@@ -8,20 +8,24 @@ import { AsyncSelect, type AsyncSearchResult } from '@/components/ui/async-selec
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
-import { getErrorMessage } from '@/lib/api-errors';
+import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import { useAssignmentDefaults } from '@/features/admin/assignment-templates/queries';
 import { fetchTeacherSubmissionFileDownload } from '../api/api';
 import { useGradeTeacherSubmission, useTeacherSubmission } from '../queries';
 import { formatSubmissionFileSize } from '../submission-file-size';
 
-const GRADE_LEVELS = ['4+', '4', '4-', '3+', '3', '3-', '2+', '2', '2-', '1+', '1', '1-', 'R'];
-
-function searchGradeLevels(search: string): AsyncSearchResult {
+function searchGradeLevels(
+  search: string,
+  levels: { code: string; letter: string }[],
+): AsyncSearchResult {
   const query = search.trim().toLowerCase();
   return {
-    options: GRADE_LEVELS.filter((level) => level.toLowerCase().includes(query)).map((level) => ({
-      value: level,
-      label: level,
-    })),
+    options: levels
+      .filter(
+        ({ code, letter }) =>
+          code.toLowerCase().includes(query) || letter.toLowerCase().includes(query),
+      )
+      .map(({ code }) => ({ value: code, label: code })),
     isPending: false,
     isError: false,
   };
@@ -70,7 +74,9 @@ export function TeacherSubmissionReviewContent({
   const navigate = useNavigate();
   const submissionId = submissionIdProp ?? routeSubmissionId;
   const submission = useTeacherSubmission(id, assignmentId, submissionId);
+  const defaults = useAssignmentDefaults();
   const gradeSubmission = useGradeTeacherSubmission();
+  const submittingGrade = useRef(false);
   const [downloadMessage, setDownloadMessage] = useState('');
   const [gradeError, setGradeError] = useState('');
   const [overallLevel, setOverallLevel] = useState('');
@@ -125,6 +131,7 @@ export function TeacherSubmissionReviewContent({
     const status = submission.error instanceof ApiError ? submission.error.status : 0;
     content = (
       <div role="alert" className="space-y-3">
+        {gradeError && <Alert>{gradeError}</Alert>}
         <Alert>
           {status === 404
             ? 'Submission not found.'
@@ -144,11 +151,19 @@ export function TeacherSubmissionReviewContent({
     const orderedItems = [...detail.assignment.items].sort((a, b) => a.position - b.position);
     const hasRubric = Array.isArray(detail.assignment.rubric);
     const isAutoGraded =
+      !hasRubric &&
       detail.assignment.items.length > 0 &&
       detail.assignment.items.every((item) => item.type === 'SINGLE_CHOICE');
     const effectiveOverallLevel = overallLevel || (detail.submission.grade?.level ?? '');
     const effectiveFeedback = feedback ?? detail.submission.grade?.feedback ?? '';
     const canEditGrade = detail.submission.grade === null || editingGrade;
+    const gradeLevels = defaults.data?.gradeLevels ?? [];
+    const gradeEditorKey = [
+      detail.submission.id,
+      detail.submission.grade?.gradedAt ?? 'ungraded',
+      detail.submission.grade?.level ?? '',
+      detail.submission.grade?.rubricLevels?.join(',') ?? '',
+    ].join('-');
     const effectiveRubricLevels =
       rubricLevels.length === (detail.assignment.rubric?.length ?? 0)
         ? rubricLevels
@@ -156,7 +171,17 @@ export function TeacherSubmissionReviewContent({
           Array.from({ length: detail.assignment.rubric?.length ?? 0 }, () => ''));
 
     async function returnGrade() {
+      if (submittingGrade.current || gradeSubmission.isPending) return;
       setGradeError('');
+      const feedbackLimit = defaults.data?.limits.feedback.maxLength;
+      if (feedbackLimit === undefined) {
+        setGradeError('Grade defaults are unavailable. Reload them before grading.');
+        return;
+      }
+      if (effectiveFeedback.length > feedbackLimit) {
+        setGradeError(`Feedback must be ${String(feedbackLimit)} characters or fewer.`);
+        return;
+      }
       const payload = hasRubric
         ? {
             submittedAt: detail.submission.submittedAt,
@@ -169,7 +194,11 @@ export function TeacherSubmissionReviewContent({
             feedback: effectiveFeedback.trim() ? effectiveFeedback.trim() : null,
           };
 
-      if (hasRubric && effectiveRubricLevels.length !== detail.assignment.rubric?.length) {
+      if (
+        hasRubric &&
+        (effectiveRubricLevels.length !== detail.assignment.rubric?.length ||
+          effectiveRubricLevels.some((level) => !level))
+      ) {
         setGradeError('Select a grade level for every rubric item.');
         return;
       }
@@ -178,6 +207,7 @@ export function TeacherSubmissionReviewContent({
         return;
       }
 
+      submittingGrade.current = true;
       try {
         await gradeSubmission.mutateAsync({
           deliveryId: id,
@@ -185,14 +215,33 @@ export function TeacherSubmissionReviewContent({
           submissionId,
           payload,
         });
+        setEditingGrade(false);
+        setOverallLevel('');
+        setRubricLevels([]);
+        setFeedback(null);
       } catch (error) {
-        if (error instanceof ApiError && error.status === 409) {
-          setGradeError('The submission changed or this assignment is graded automatically.');
-        } else if (error instanceof ApiError && error.status === 403) {
-          setGradeError('You are not authorized to grade this submission.');
+        if (hasErrorCode(error, API_ERROR_CODE.SUBMISSION_CHANGED)) {
+          await submission.refetch();
+          setOverallLevel('');
+          setRubricLevels([]);
+          setFeedback(null);
+          setEditingGrade(false);
+          setGradeError(
+            'This submission changed while you were grading. It has been refreshed; review it before grading again.',
+          );
         } else {
-          setGradeError(getErrorMessage(error));
+          const fieldErrors = getFieldErrors(error);
+          setGradeError(
+            Object.values(fieldErrors)[0] ??
+              getErrorMessage(error, {
+                ASSIGNMENT_AUTO_GRADED:
+                  'Multiple-choice assignments are auto-graded and cannot be graded manually.',
+                SUBMISSION_GRADE_INVALID: 'The grade is invalid. Review the grade and try again.',
+              }),
+          );
         }
+      } finally {
+        submittingGrade.current = false;
       }
     }
 
@@ -233,9 +282,7 @@ export function TeacherSubmissionReviewContent({
                 {detail.submission.state === 'GRADED' ? 'Graded' : 'To grade'}
               </Badge>
               {detail.submission.isLate && <Badge variant="danger">Late</Badge>}
-              {isAutoGraded && detail.submission.grade && (
-                <Badge variant="neutral">Auto-graded</Badge>
-              )}
+              {isAutoGraded && <Badge variant="neutral">Auto-graded</Badge>}
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -431,12 +478,13 @@ export function TeacherSubmissionReviewContent({
                         </span>
                       )}
                       <AsyncSelect
+                        key={`${gradeEditorKey}-${String(index)}`}
                         aria-label={`Grade level for ${item.name}`}
-                        disabled={!canEditGrade}
+                        disabled={!canEditGrade || defaults.isPending || defaults.isError}
                         value={effectiveRubricLevels[index] ?? ''}
                         initialLabel={effectiveRubricLevels[index] ?? ''}
                         placeholder="Select level"
-                        useSearch={searchGradeLevels}
+                        useSearch={(search) => searchGradeLevels(search, gradeLevels)}
                         onChange={(level) => {
                           const next = [...effectiveRubricLevels];
                           next[index] = level;
@@ -450,12 +498,13 @@ export function TeacherSubmissionReviewContent({
                 <label className="mt-4 grid max-w-xs gap-1 text-xs font-semibold">
                   Overall level
                   <AsyncSelect
+                    key={gradeEditorKey}
                     aria-label="Overall grade level"
-                    disabled={!canEditGrade}
+                    disabled={!canEditGrade || defaults.isPending || defaults.isError}
                     value={effectiveOverallLevel}
                     initialLabel={effectiveOverallLevel}
                     placeholder="Select level"
-                    useSearch={searchGradeLevels}
+                    useSearch={(search) => searchGradeLevels(search, gradeLevels)}
                     onChange={(level) => {
                       setOverallLevel(level);
                     }}
@@ -467,6 +516,7 @@ export function TeacherSubmissionReviewContent({
                 <textarea
                   rows={3}
                   disabled={!canEditGrade}
+                  maxLength={defaults.data?.limits.feedback.maxLength}
                   value={effectiveFeedback}
                   onChange={(event) => {
                     setFeedback(event.target.value);
@@ -475,6 +525,19 @@ export function TeacherSubmissionReviewContent({
                   className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-normal disabled:bg-gray-50"
                 />
               </label>
+              {defaults.isPending && (
+                <p role="status" className="mt-3 text-xs text-gray-600">
+                  Loading grade defaults…
+                </p>
+              )}
+              {defaults.isError && (
+                <div className="mt-3 space-y-2" role="alert">
+                  <Alert>We couldn&apos;t load grade defaults.</Alert>
+                  <Button variant="secondary" size="sm" onClick={() => void defaults.refetch()}>
+                    Retry grade defaults
+                  </Button>
+                </div>
+              )}
               {gradeError && <Alert className="mt-3">{gradeError}</Alert>}
             </section>
           )}
@@ -510,7 +573,12 @@ export function TeacherSubmissionReviewContent({
                 <Button
                   variant="brand"
                   size="sm"
-                  disabled={gradeSubmission.isPending}
+                  disabled={
+                    gradeSubmission.isPending ||
+                    defaults.isPending ||
+                    defaults.isError ||
+                    !detail.submission.submittedAt
+                  }
                   onClick={() => {
                     void returnGrade();
                   }}
