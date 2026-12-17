@@ -9,6 +9,7 @@ vi.mock('@/lib/query-client', () => ({ queryClient: { query } }));
 import {
   changePasswordLoader,
   guestOnlyLoader,
+  homeLoader,
   protectedLoader,
   roleProtectedLoader,
 } from './loaders';
@@ -20,6 +21,15 @@ const redirectTarget = (result: unknown) => (result as Response).headers.get('Lo
 describe('auth route guards', () => {
   beforeEach(() => {
     query.mockReset();
+  });
+
+  it('redirects root guests to login and authenticated users to their role home', async () => {
+    query.mockResolvedValueOnce(null);
+    expect(redirectTarget(homeLoader())).toBe(PATHS.login);
+    expect(await guestOnlyLoader()).toBeNull();
+
+    query.mockResolvedValueOnce(profile(false, 'teacher'));
+    expect(redirectTarget(await guestOnlyLoader())).toBe(PATHS.teacher.deliveries);
   });
 
   describe('protectedLoader', () => {

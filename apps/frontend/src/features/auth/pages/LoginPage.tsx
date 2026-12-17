@@ -12,6 +12,7 @@ import { useLogin } from '../queries';
 import { loginSchema, type LoginValues } from '../model/schemas';
 import { getErrorMessage, type ErrorOverrides } from '@/lib/api-errors';
 import { Spinner } from '@/components/ui/spinner';
+import { env } from '@/lib/env';
 
 const LOGIN_ERRORS: ErrorOverrides = {
   UNAUTHORIZED: 'We couldn’t sign you in. Check your SteamX ID and password, or ask your teacher.',
@@ -29,6 +30,7 @@ function isSessionExpired(state: unknown) {
 export function LoginPage() {
   const navigate = useNavigate();
   const login = useLogin();
+  const marketingUrl = env.VITE_MARKETING_URL;
   const {
     register,
     handleSubmit,
@@ -121,6 +123,14 @@ export function LoginPage() {
       <p className="mt-5.5 border-t border-gray-200 pt-4.5 text-[13px] text-gray-600">
         Need help signing in? Ask your teacher.
       </p>
+      {marketingUrl && (
+        <a
+          href={marketingUrl}
+          className="mt-5 inline-block text-sm font-medium text-teal-800 underline underline-offset-4 hover:text-teal-900"
+        >
+          Back to website
+        </a>
+      )}
     </AuthLayout>
   );
 }

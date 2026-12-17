@@ -4,8 +4,6 @@ const STUDENT_BASE = '/steamx/student';
 
 export const PATHS = {
   home: '/',
-  about: '/about',
-  contact: '/contact',
   login: '/login',
   changePassword: '/change-password',
   admin: {
