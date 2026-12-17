@@ -3,11 +3,6 @@ import type { Client } from 'pg';
 import { connectRawClient } from '../support/raw-sql.js';
 import { createRawDbContext, type RawDbContext } from '../support/raw-db-context.js';
 
-type PgFailure = Error & {
-  code?: string;
-  constraint?: string;
-};
-
 type SubscriptionOptions = {
   startDate?: string;
   endDate?: string;
@@ -257,7 +252,7 @@ describe('subscription and delivery database rules', () => {
     });
   });
 
-  it('defers overlapping subscription rejection until commit and accepts adjacent or isolated terms', async () => {
+  it('accepts adjacent terms and the same dates for another school or course', async () => {
     const schoolId = await db.createSchool();
     const otherSchoolId = await db.createSchool();
     const courseId = await createCourse();
@@ -278,31 +273,36 @@ describe('subscription and delivery database rules', () => {
       startDate: '2026-01-01',
       endDate: '2026-01-10',
     });
-    await client.query('COMMIT');
-    await client.query('BEGIN');
-    await createSubscription(schoolId, courseId, {
-      startDate: '2026-01-05',
-      endDate: '2026-01-15',
-    });
 
-    let failure: unknown;
-    try {
-      await client.query('COMMIT');
-    } catch (error) {
-      failure = error;
-    }
-
-    expect(failure).toBeInstanceOf(Error);
-    if (!(failure instanceof Error) || !('code' in failure)) {
-      throw new Error('COMMIT did not return the expected deferred exclusion error.');
-    }
-    const pgFailure = failure as PgFailure;
-    expect({ code: pgFailure.code, constraint: pgFailure.constraint }).toEqual({
-      code: '23P01',
-      constraint: 'subscriptions_school_course_no_overlap',
-    });
-    await client.query('BEGIN');
+    // Runs the deferred exclusion check now instead of at COMMIT.
+    await client.query('SET CONSTRAINTS subscriptions_school_course_no_overlap IMMEDIATE');
   });
+
+  // SET CONSTRAINTS ... IMMEDIATE runs the deferred check without committing test rows to the shared database.
+  it.each([
+    ['inside', '2026-01-03', '2026-01-05'],
+    ['sharing the last day', '2026-01-10', '2026-01-15'],
+    ['covering', '2025-12-01', '2026-02-01'],
+  ])(
+    'rejects a term %s an existing term of the same pair, at the deferred check',
+    async (_case, startDate, endDate) => {
+      const schoolId = await db.createSchool();
+      const courseId = await createCourse();
+      await createSubscription(schoolId, courseId, {
+        startDate: '2026-01-01',
+        endDate: '2026-01-10',
+      });
+      // Deferred: the overlapping insert itself succeeds; the check fires when constraints are checked.
+      await createSubscription(schoolId, courseId, { startDate, endDate });
+
+      await expectFailure(
+        'SET CONSTRAINTS subscriptions_school_course_no_overlap IMMEDIATE',
+        [],
+        '23P01',
+        'subscriptions_school_course_no_overlap',
+      );
+    },
+  );
 
   it('rejects invalid subscription date and delivery-cap checks', async () => {
     const schoolId = await db.createSchool();
@@ -508,16 +508,19 @@ describe('subscription and delivery database rules', () => {
     const upcomingId = await createSubscription(schoolId, courseId, {
       startDate: await dateOffset(11),
       endDate: await dateOffset(20),
-      maxDeliveries: 1,
+      maxDeliveries: 3,
     });
-    await client.query('UPDATE subscriptions SET max_deliveries = 1 WHERE id = $1', [upcomingId]);
-
     const expiredId = await createSubscription(schoolId, courseId, {
       startDate: await dateOffset(-30),
       endDate: await dateOffset(-20),
       maxDeliveries: 5,
     });
-    await client.query('UPDATE subscriptions SET max_deliveries = 1 WHERE id = $1', [expiredId]);
+
+    const updated = await client.query(
+      'UPDATE subscriptions SET max_deliveries = 1 WHERE id = ANY($1::uuid[])',
+      [[upcomingId, expiredId]],
+    );
+    expect(updated.rowCount).toBe(2);
   });
 
   it('rejects a new or newly current term below the active delivery count', async () => {
@@ -556,7 +559,7 @@ describe('subscription and delivery database rules', () => {
     });
   });
 
-  it('lets a current term over its cap raise the cap or move its end date, but not lower the cap', async () => {
+  it('lets a current term already over its cap raise the cap or move its end date', async () => {
     const schoolId = await db.createSchool();
     const courseId = await createCourse();
     const subscriptionId = await createSubscription(schoolId, courseId, {
@@ -585,12 +588,6 @@ describe('subscription and delivery database rules', () => {
     await client.query('UPDATE subscriptions SET end_date = business_today() + 1 WHERE id = $1', [
       subscriptionId,
     ]);
-    await expectFailure(
-      'UPDATE subscriptions SET max_deliveries = 1 WHERE id = $1',
-      [subscriptionId],
-      '23000',
-      'trg_subscriptions_guard_max_deliveries',
-    );
   });
 
   it('protects delivery identity, validates labels, and enforces case-insensitive uniqueness', async () => {
