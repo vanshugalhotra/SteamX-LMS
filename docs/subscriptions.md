@@ -18,7 +18,8 @@ the service, so teachers and students get 403 before any lookup. There are no sc
   409 `SUBSCRIPTION_OVERLAP`. `end_date >= start_date`: 400 `SUBSCRIPTION_INVALID_DATE_RANGE`.
 - `schoolId`, `courseId` and `startDate` never change after creation.
 - `retainedUntil` = latest end date for the pair + 2 years (informational). `activeDeliveries` counts
-  ACTIVE deliveries for the pair.
+  the pair's ACTIVE deliveries today. Only the current (ACTIVE) term has it; it is `null` on
+  UPCOMING and EXPIRED terms, because their cap doesn't govern today's deliveries.
 
 ## Lifecycle
 
@@ -34,8 +35,8 @@ the service, so teachers and students get 403 before any lookup. There are no sc
   today, an expired term extended into today, or a lowered cap on the current term. Raising a cap,
   or changing an upcoming or expired term, is never checked.
 - **Rollover**: when an upcoming term with a lower cap becomes current, existing deliveries stay
-  ACTIVE. New or reactivated deliveries are blocked until the count is under the cap. The response
-  shows `activeDeliveries` next to `maxDeliveries`, so a pair over its cap is visible.
+  ACTIVE. New or reactivated deliveries are blocked until the count is under the cap. That current
+  term then shows `activeDeliveries` above `maxDeliveries`, the only over-cap case the API reports.
 - **Revoke** (`POST /subscriptions/:id/revoke`): a term starting today or later is deleted. A
   current term ends yesterday. An expired term returns 409 `SUBSCRIPTION_ALREADY_ENDED`.
 - **Renew** (`POST /subscriptions/:id/renew`): creates a new term for the same pair. `startDate`
