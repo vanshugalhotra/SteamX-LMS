@@ -28,11 +28,16 @@ export function calculateRetainedUntil(latestEndDate: string | null): string | n
   return latestEndDate === null ? null : addDateYears(latestEndDate, 2);
 }
 
+/** Formats a stored DATE column (read back as UTC midnight) as YYYY-MM-DD. */
+export function toDateOnly(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
 /** Adds calendar days to a YYYY-MM-DD date without local-time conversion. */
 export function addDateDays(date: string, days: number): string {
   const [year, month, day] = date.split('-').map(Number);
   const result = new Date(Date.UTC(year!, month! - 1, day! + days));
-  return result.toISOString().slice(0, 10);
+  return toDateOnly(result);
 }
 
 function addDateYears(date: string, years: number): string {

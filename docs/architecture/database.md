@@ -67,6 +67,7 @@ All foreign keys use `ON DELETE RESTRICT` / `ON UPDATE RESTRICT`.
 - **SQL CHECK:** delivery labels are trimmed and 1..100 characters.
 - **Service and SQL:** subscription grants/renewals and delivery activation require an ACTIVE course; the delivery trigger also enforces this for inserts and reactivation.
 - **SQL trigger:** `max_deliveries` counts ACTIVE labeled groups for each school/course across years. The trigger locks the current subscription row while counting, serializing concurrent use of the cap.
+- **SQL trigger:** `trg_subscriptions_guard_max_deliveries` checks the cap only for the current term: on insert, when an update makes a term current, or when it lowers a current term's cap. Upcoming and expired terms aren't checked, and a lower cap rolling over leaves existing deliveries ACTIVE.
 - **SQL trigger:** enrollment insert/reactivation requires a same-school active student, an ACTIVE delivery, and current course access; current class section does not affect enrollment or access. Status/end-date consistency is also constrained.
 - **SQL trigger:** a release requires an in-scope actor, ACTIVE delivery and module, an ACTIVE STUDENT-audience lesson, and current course access.
 - **SQL triggers:** lesson completions require an ACTIVE enrollment, a release, an ACTIVE or ARCHIVED STUDENT lesson, and current course access; completions are insert-only, with deletes handled by `purge_student()` in the retention issue.

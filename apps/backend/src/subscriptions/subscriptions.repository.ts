@@ -121,35 +121,37 @@ export class SubscriptionsRepository {
   }
 
   /**
-   * Updates a term and checks its delivery cap in the same transaction.
+   * Updates a term in one transaction. Moving the end date later
+   * extends access, so it rechecks grant eligibility like create and renew; moving it earlier does not.
    * @param id Subscription ID.
    * @param data End date and/or delivery cap changes.
-   * @returns The updated term, or a missing/cap-exceeded result.
+   * @returns The updated term, or a missing or eligibility failure.
    */
   update(
     id: string,
     data: UpdateSubscriptionDto,
-  ): Promise<{ record: SubscriptionRecord } | { missing: true } | { capExceeded: true }> {
+  ): Promise<{ record: SubscriptionRecord } | { missing: true } | SubscriptionEligibilityError> {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.subscription.findUnique({
         where: { id },
-        select: { schoolId: true, courseId: true, startDate: true },
+        select: { schoolId: true, courseId: true, endDate: true },
       });
       if (!current) {
         return { missing: true };
       }
 
-      const activeDeliveryCount = await tx.delivery.count({
-        where: {
-          schoolId: current.schoolId,
-          courseId: current.courseId,
-          status: 'ACTIVE',
-        },
-      });
-      if (data.maxDeliveries !== undefined && data.maxDeliveries < activeDeliveryCount) {
-        return { capExceeded: true };
+      if (data.endDate !== undefined && dateValue(data.endDate) > current.endDate) {
+        const eligibility = await this.checkGrantEligibility(
+          tx,
+          current.schoolId,
+          current.courseId,
+        );
+        if (eligibility) {
+          return eligibility;
+        }
       }
 
+      // trg_subscriptions_guard_max_deliveries alone enforces the cap; the service maps its error.
       await tx.subscription.update({
         where: { id },
         data: {
@@ -166,50 +168,25 @@ export class SubscriptionsRepository {
   }
 
   /**
-   * Deletes a future term or changes the end date of a current term atomically.
+   * Applies the service's revoke decision: deletes a term starting today or later, or moves a current
+   * term's end date. Each is one statement, so no lock is needed.
    * @param id Subscription ID.
    * @param decision Service-selected revoke operation.
-   * @returns The removed or updated term, or null when it no longer exists.
+   * @returns False when the term no longer exists.
    */
-  revoke(
+  async revoke(
     id: string,
     decision: { action: 'DELETE' } | { action: 'END'; endDate: string },
-  ): Promise<SubscriptionRecord | null> {
-    return this.prisma.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-        SELECT "id" FROM "subscriptions" WHERE "id" = ${id}::uuid FOR UPDATE
-      `);
-      if (locked.length === 0) {
-        return null;
-      }
-
-      const current = await tx.subscription.findUnique({
-        where: { id },
-        select: { schoolId: true, courseId: true },
-      });
-      if (!current) {
-        return null;
-      }
-
-      if (decision.action === 'DELETE') {
-        const record = await tx.subscription.findUniqueOrThrow({
-          where: { id },
-          select: SUBSCRIPTION_SELECT,
-        });
-        await tx.subscription.delete({ where: { id } });
-        return record;
-      }
-
-      await tx.subscription.update({
-        where: { id },
-        data: { endDate: dateValue(decision.endDate) },
-      });
-      const record = await tx.subscription.findUniqueOrThrow({
-        where: { id },
-        select: SUBSCRIPTION_SELECT,
-      });
-      return record;
+  ): Promise<boolean> {
+    if (decision.action === 'DELETE') {
+      const { count } = await this.prisma.subscription.deleteMany({ where: { id } });
+      return count > 0;
+    }
+    const { count } = await this.prisma.subscription.updateMany({
+      where: { id },
+      data: { endDate: dateValue(decision.endDate) },
     });
+    return count > 0;
   }
 
   /**

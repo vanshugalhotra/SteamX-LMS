@@ -55,15 +55,22 @@ export class SubscriptionsController {
    * @param body School, course, date range, and delivery cap.
    * @returns The created term with derived status and summary fields.
    * @throws BadRequestException for an invalid date range; NotFoundException for missing records.
-   * @throws ConflictException for inactive records or overlapping terms.
+   * @throws ConflictException for inactive records, overlapping terms, or a term starting today
+   *   whose cap is below active deliveries.
    */
   @RequirePermission(PERMISSION.SUBSCRIPTION_MANAGE)
   @Post()
   @ApiOperation({ summary: 'Grant a course subscription to a school' })
   @ApiCreatedResponse({ description: 'Subscription granted.', type: SubscriptionResponseDto })
   @ApiBadRequestResponse({ description: 'Request data or date range is invalid.' })
-  @ApiNotFoundResponse({ description: 'School or course not found.' })
-  @ApiConflictResponse({ description: 'Course is inactive or subscription dates overlap.' })
+  @ApiNotFoundResponse({
+    description: 'School or course not found; `details[0].field` names `schoolId` or `courseId`.',
+  })
+  @ApiConflictResponse({
+    description:
+      'School or course is inactive, subscription dates overlap, or a term starting today has a ' +
+      'cap below active deliveries.',
+  })
   create(
     @CurrentAuth() actor: AuthContext,
     @Body() body: CreateSubscriptionDto,
@@ -125,7 +132,8 @@ export class SubscriptionsController {
    * @param body New end date and/or delivery cap.
    * @returns The updated term with derived fields.
    * @throws BadRequestException for an empty or invalid update; NotFoundException if missing.
-   * @throws ConflictException for an inactive course, overlap, or a cap below active deliveries.
+   * @throws ConflictException for overlap, a cap below active deliveries, or an inactive school
+   *   or course when the end date moves later.
    */
   @RequirePermission(PERMISSION.SUBSCRIPTION_MANAGE)
   @Patch(':id')
@@ -134,7 +142,9 @@ export class SubscriptionsController {
   @ApiBadRequestResponse({ description: 'The ID, body, or date range is invalid.' })
   @ApiNotFoundResponse({ description: 'Subscription not found.' })
   @ApiConflictResponse({
-    description: 'The updated dates overlap or the delivery cap is below active deliveries.',
+    description:
+      'The updated dates overlap, the delivery cap is below active deliveries, or a later end ' +
+      'date was requested while the school or course is inactive.',
   })
   update(
     @CurrentAuth() actor: AuthContext,
@@ -176,7 +186,8 @@ export class SubscriptionsController {
    * @param body End date and optional start date or delivery cap.
    * @returns The new term with derived fields.
    * @throws BadRequestException for an invalid date range; NotFoundException if the source is missing.
-   * @throws ConflictException for inactive records or overlapping terms.
+   * @throws ConflictException for inactive records, overlapping terms, or a term starting today
+   *   whose cap is below active deliveries.
    */
   @RequirePermission(PERMISSION.SUBSCRIPTION_MANAGE)
   @Post(':id/renew')
@@ -187,7 +198,11 @@ export class SubscriptionsController {
   })
   @ApiBadRequestResponse({ description: 'The ID, body, or date range is invalid.' })
   @ApiNotFoundResponse({ description: 'Subscription not found.' })
-  @ApiConflictResponse({ description: 'Course is inactive or subscription dates overlap.' })
+  @ApiConflictResponse({
+    description:
+      'School or course is inactive, subscription dates overlap, or a term starting today has a ' +
+      'cap below active deliveries.',
+  })
   renew(
     @CurrentAuth() actor: AuthContext,
     @Param('id', ParseUUIDPipe) id: string,

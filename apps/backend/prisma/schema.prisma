@@ -515,7 +515,8 @@ model Subscription {
   // [EXCL]  EXCLUDE USING gist (school_id WITH =, course_id WITH =, daterange(start_date, end_date, '[]') WITH &&)
   //         DEFERRABLE INITIALLY DEFERRED  [needs btree_gist]. One term per school-course, no overlap.
   // [TRG]   school_id, course_id immutable. INSERT requires course ACTIVE.
-  // [TRG]   BEFORE UPDATE OF max_deliveries: lock this row, reject if new cap < count(ACTIVE deliveries for school+course).
+  // [TRG]   BEFORE INSERT/UPDATE OF max_deliveries, start_date, end_date: only for the term covering today,
+  //         reject if it is new/newly current or its cap is lowered and cap < count(ACTIVE deliveries school+course).
   // [RULE]  Validity = start_date <= today <= end_date in business timezone. Renewal = new row.
   // [RULE]  Retained/purge-eligible = DERIVED: max(end_date) + 2 years (G3). Nothing stored.
 

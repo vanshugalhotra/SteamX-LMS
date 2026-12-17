@@ -21,12 +21,13 @@ import type { RenewSubscriptionDto } from './dto/renew-subscription.dto.js';
 import type { SubscriptionListQueryDto } from './dto/subscription-list-query.dto.js';
 import type { SubscriptionResponseDto } from './dto/subscription-response.dto.js';
 import type { UpdateSubscriptionDto } from './dto/update-subscription.dto.js';
-import { addDateDays, decideSubscriptionRevoke } from './subscription-rules.js';
+import { addDateDays, decideSubscriptionRevoke, toDateOnly } from './subscription-rules.js';
 import { toSubscriptionResponse } from './subscriptions.mapper.js';
 import { SubscriptionsRepository } from './subscriptions.repository.js';
 import type {
   SubscriptionEligibilityError,
   SubscriptionRecord,
+  SubscriptionSummary,
 } from './subscriptions.repository.js';
 
 /**
@@ -101,16 +102,9 @@ export class SubscriptionsService {
       summaries.map((summary) => [`${summary.schoolId}:${summary.courseId}`, summary]),
     );
     return paginate(
-      items.map((item) => {
-        const summary = summaryByPair.get(`${item.schoolId}:${item.courseId}`);
-        if (!summary) {
-          throw new Error('Expected subscription page summary to exist');
-        }
-        return toSubscriptionResponse(item, today, {
-          retainedUntil: summary.latestEndDate,
-          activeDeliveries: summary.activeDeliveries,
-        });
-      }),
+      items.map((item) =>
+        withSummary(item, today, summaryByPair.get(`${item.schoolId}:${item.courseId}`)),
+      ),
       query.page,
       query.limit,
       total,
@@ -164,17 +158,15 @@ export class SubscriptionsService {
     if (!current) {
       throw new NotFoundException(API_ERROR.SUBSCRIPTION_NOT_FOUND);
     }
-    const currentStart = current.startDate.toISOString().slice(0, 10);
-    this.assertDateRange(currentStart, body.endDate ?? current.endDate.toISOString().slice(0, 10));
+    const currentStart = toDateOnly(current.startDate);
+    this.assertDateRange(currentStart, body.endDate ?? toDateOnly(current.endDate));
 
     try {
       const result = await this.subscriptions.update(id, body);
       if ('missing' in result) {
         throw new NotFoundException(API_ERROR.SUBSCRIPTION_NOT_FOUND);
       }
-      if ('capExceeded' in result) {
-        throw new ConflictException(API_ERROR.DELIVERY_CAP_BELOW_ACTIVE);
-      }
+      this.throwEligibilityError(result);
 
       this.logger.info(
         {
@@ -210,24 +202,24 @@ export class SubscriptionsService {
     if (!current) {
       throw new NotFoundException(API_ERROR.SUBSCRIPTION_NOT_FOUND);
     }
-    const currentStart = current.startDate.toISOString().slice(0, 10);
-    const currentEnd = current.endDate.toISOString().slice(0, 10);
+    const currentStart = toDateOnly(current.startDate);
+    const currentEnd = toDateOnly(current.endDate);
     const decision = decideSubscriptionRevoke(currentStart, currentEnd, today);
     if (decision.action === 'REJECT') {
       throw new ConflictException(API_ERROR.SUBSCRIPTION_ALREADY_ENDED);
     }
 
-    const subscription = await this.subscriptions.revoke(id, decision);
-    if (!subscription) {
+    const revoked = await this.subscriptions.revoke(id, decision);
+    if (!revoked) {
       throw new NotFoundException(API_ERROR.SUBSCRIPTION_NOT_FOUND);
     }
     this.logger.info(
       {
         actorId: actor.userId,
         action: 'revoke',
-        subscriptionId: subscription.id,
-        schoolId: subscription.schoolId,
-        courseId: subscription.courseId,
+        subscriptionId: current.id,
+        schoolId: current.schoolId,
+        courseId: current.courseId,
       },
       'Subscription revoked',
     );
@@ -256,7 +248,7 @@ export class SubscriptionsService {
     if (!current) {
       throw new NotFoundException(API_ERROR.SUBSCRIPTION_NOT_FOUND);
     }
-    const startDate = body.startDate ?? addDateDays(current.endDate.toISOString().slice(0, 10), 1);
+    const startDate = body.startDate ?? addDateDays(toDateOnly(current.endDate), 1);
     this.assertDateRange(startDate, body.endDate);
 
     try {
@@ -289,21 +281,21 @@ export class SubscriptionsService {
 
   /**
    * Converts a repository eligibility result to its corresponding API exception.
-   * @param result Created term or failed school/course eligibility result.
+   * @param result Write result or failed school/course eligibility result.
    * @throws NotFoundException when the school or course is missing.
    * @throws ConflictException when the school or course is inactive.
    */
-  private throwEligibilityError(
-    result: SubscriptionRecord | SubscriptionEligibilityError,
-  ): asserts result is SubscriptionRecord {
+  private throwEligibilityError<T extends object>(
+    result: T | SubscriptionEligibilityError,
+  ): asserts result is T {
     if ('schoolNotFound' in result) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
+      throw new NotFoundException(missingField('schoolId', 'School not found'));
     }
     if ('schoolInactive' in result) {
       throw new ConflictException(API_ERROR.SCHOOL_INACTIVE);
     }
     if ('courseNotFound' in result) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
+      throw new NotFoundException(missingField('courseId', 'Course not found'));
     }
     if ('courseNotActive' in result) {
       throw new ConflictException(API_ERROR.COURSE_NOT_ACTIVE);
@@ -329,19 +321,13 @@ export class SubscriptionsService {
    * @returns The subscription response.
    */
   private async toResponse(
-    subscription: Parameters<typeof toSubscriptionResponse>[0],
+    subscription: SubscriptionRecord,
     today: string,
   ): Promise<SubscriptionResponseDto> {
     const [summary] = await this.subscriptions.findDerivedFieldsBySchoolCourse([
       { schoolId: subscription.schoolId, courseId: subscription.courseId },
     ]);
-    if (!summary) {
-      throw new Error('Expected subscription summary to exist');
-    }
-    return toSubscriptionResponse(subscription, today, {
-      retainedUntil: summary.latestEndDate,
-      activeDeliveries: summary.activeDeliveries,
-    });
+    return withSummary(subscription, today, summary);
   }
 
   /**
@@ -374,4 +360,21 @@ export class SubscriptionsService {
       }
     }
   }
+}
+
+/** Maps a term with its pair summary; the summary query returns a row for every requested pair. */
+function withSummary(
+  subscription: SubscriptionRecord,
+  today: string,
+  summary: SubscriptionSummary | undefined,
+): SubscriptionResponseDto {
+  if (!summary) {
+    throw new Error('Expected subscription summary to exist');
+  }
+  return toSubscriptionResponse(subscription, today, summary);
+}
+
+/** Keeps the shared NOT_FOUND code and names the missing body field so clients can tell which id failed. */
+function missingField(field: 'schoolId' | 'courseId', message: string) {
+  return { ...API_ERROR.NOT_FOUND, details: [{ field, errors: [message] }] };
 }

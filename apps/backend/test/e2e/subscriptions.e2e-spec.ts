@@ -265,11 +265,22 @@ describe('Subscriptions endpoints (e2e)', () => {
       maxDeliveries: 2,
     };
 
-    expectError(
-      await createSubscription(adminCookie, { ...base, schoolId: randomUUID() }),
-      404,
-      'NOT_FOUND',
-    );
+    const unknownSchool = await createSubscription(adminCookie, {
+      ...base,
+      schoolId: randomUUID(),
+    });
+    expectError(unknownSchool, 404, 'NOT_FOUND');
+    expect(unknownSchool.body.details).toEqual([
+      { field: 'schoolId', errors: ['School not found'] },
+    ]);
+    const unknownCourse = await createSubscription(adminCookie, {
+      ...base,
+      courseId: randomUUID(),
+    });
+    expectError(unknownCourse, 404, 'NOT_FOUND');
+    expect(unknownCourse.body.details).toEqual([
+      { field: 'courseId', errors: ['Course not found'] },
+    ]);
     expectError(
       await createSubscription(adminCookie, { ...base, courseId: draftCourse.id }),
       409,
@@ -424,6 +435,89 @@ describe('Subscriptions endpoints (e2e)', () => {
     await patchSubscription(adminCookie, subscription.id, {
       unexpected: true,
     }).expect(400);
+  });
+
+  it('applies the delivery cap to the current term only', async () => {
+    const course = await createActiveCourse();
+    const current = await grant(
+      course.id,
+      { startDate: addDateDays(today, -5), endDate: addDateDays(today, 10) },
+      fixture.schoolA.school.id,
+      2,
+    );
+    await createActiveDelivery(course.id);
+    await createActiveDelivery(course.id);
+
+    // Next year's term may be lowered while this year's term is full.
+    const nextYear = await renewSubscription(adminCookie, current.id, {
+      endDate: addDateDays(today, 40),
+      maxDeliveries: 2,
+    }).expect(201);
+    const lowered = await patchSubscription(adminCookie, nextYear.body.id, {
+      maxDeliveries: 1,
+    }).expect(200);
+    expect(lowered.body.maxDeliveries).toBe(1);
+
+    // A term that starts today can't begin below the deliveries already running.
+    await revokeSubscription(adminCookie, nextYear.body.id).expect(204);
+    await revokeSubscription(adminCookie, current.id).expect(204);
+    expectError(
+      await createSubscription(adminCookie, {
+        schoolId: fixture.schoolA.school.id,
+        courseId: course.id,
+        startDate: today,
+        endDate: addDateDays(today, 30),
+        maxDeliveries: 1,
+      }),
+      409,
+      'DELIVERY_CAP_BELOW_ACTIVE',
+    );
+    await grant(course.id, { startDate: today, endDate: addDateDays(today, 30) }, undefined, 2);
+  });
+
+  it('rechecks grant eligibility when a patch extends the end date', async () => {
+    const course = await createActiveCourse();
+    const expired = await grant(course.id, {
+      startDate: addDateDays(today, -10),
+      endDate: addDateDays(today, -5),
+    });
+    await prisma.course.update({
+      where: { id: course.id },
+      data: { status: ContentStatus.ARCHIVED },
+    });
+    expectError(
+      await patchSubscription(adminCookie, expired.id, { endDate: addDateDays(today, 30) }),
+      409,
+      'COURSE_NOT_ACTIVE',
+    );
+    // Correcting a mistake by moving the end date earlier stays allowed.
+    const shortened = await patchSubscription(adminCookie, expired.id, {
+      endDate: addDateDays(today, -6),
+    }).expect(200);
+    expect(shortened.body.endDate).toBe(addDateDays(today, -6));
+
+    const schoolCourse = await createActiveCourse();
+    const schoolTerm = await grant(
+      schoolCourse.id,
+      { startDate: addDateDays(today, -10), endDate: addDateDays(today, -5) },
+      fixture.schoolB.school.id,
+    );
+    await prisma.school.update({
+      where: { id: fixture.schoolB.school.id },
+      data: { status: SchoolStatus.INACTIVE },
+    });
+    try {
+      expectError(
+        await patchSubscription(adminCookie, schoolTerm.id, { endDate: addDateDays(today, 30) }),
+        409,
+        'SCHOOL_INACTIVE',
+      );
+    } finally {
+      await prisma.school.update({
+        where: { id: fixture.schoolB.school.id },
+        data: { status: SchoolStatus.ACTIVE },
+      });
+    }
   });
 
   it('revokes started, future, and already-ended subscriptions correctly', async () => {
