@@ -114,17 +114,10 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
             <PortalIcon name="assignments" />
             <span className={cn(compact && 'lg:sr-only')}>Assignments</span>
           </NavLink>
-          <span
-            aria-disabled="true"
-            className={cn(
-              navItemClass,
-              'cursor-not-allowed opacity-50',
-              compact && 'lg:size-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0',
-            )}
-          >
+          <NavLink to={PATHS.student.grades} className={navClass} onClick={onClose}>
             <PortalIcon name="grades" />
             <span className={cn(compact && 'lg:sr-only')}>Grades</span>
-          </span>
+          </NavLink>
         </nav>
 
         <StudentSidebarFooter compact={compact} />

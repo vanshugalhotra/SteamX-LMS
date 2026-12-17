@@ -24,6 +24,7 @@ function renderLayout() {
             element={<h1 tabIndex={-1}>Dashboard content</h1>}
           />
           <Route path={PATHS.student.courses} element={<h1 tabIndex={-1}>Courses content</h1>} />
+          <Route path={PATHS.student.grades} element={<h1 tabIndex={-1}>Grades content</h1>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -89,6 +90,22 @@ describe('StudentLayout navigation', () => {
     expect(openButton).toHaveFocus();
     expect(document.getElementById('student-main')).not.toHaveAttribute('inert');
     expect(document.body).not.toHaveStyle({ overflow: 'hidden' });
+  });
+
+  it('exposes Grades in student navigation and keyboard page search', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+
+    expect(screen.getByRole('link', { name: 'Grades' })).toHaveAttribute(
+      'href',
+      PATHS.student.grades,
+    );
+    const search = screen.getByRole('combobox', { name: 'Search or jump to a page' });
+    await user.type(search, 'Grades');
+    await user.keyboard('{ArrowDown}{Enter}');
+
+    expect(await screen.findByRole('heading', { name: 'Grades content' })).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'Grades' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('offers a skip link first and focuses the page heading after route navigation', async () => {

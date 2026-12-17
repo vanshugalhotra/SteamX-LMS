@@ -8,6 +8,7 @@ import type {
   StudentLearningLessonContent,
   StudentLearningOutline,
   StudentLearningProgress,
+  StudentAssignmentGrades,
 } from '../model/types';
 import type {
   StudentAssignmentDetail,
@@ -35,6 +36,11 @@ export function fetchStudentCourses(page = 1) {
 /** GET /learning/deliveries/:id/outline; returns only lessons visible to this student. */
 export function fetchStudentDeliveryOutline(deliveryId: string) {
   return apiFetch<StudentLearningOutline>(LEARNING_ENDPOINTS.deliveryOutline(deliveryId));
+}
+
+/** GET /learning/deliveries/:id/grades; returns this student's graded work and server average. */
+export function fetchStudentAssignmentGrades(deliveryId: string) {
+  return apiFetch<StudentAssignmentGrades>(LEARNING_ENDPOINTS.deliveryGrades(deliveryId));
 }
 
 /** GET /learning/deliveries/:id/progress; returns this student's released-lesson progress. */

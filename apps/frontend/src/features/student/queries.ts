@@ -4,6 +4,7 @@ import {
   fetchStudentCourses,
   fetchStudentDeliveryOutline,
   fetchStudentDeliveryProgress,
+  fetchStudentAssignmentGrades,
   fetchStudentLessonAssetAccess,
   fetchStudentLessonContent,
   fetchAllStudentAssignments,
@@ -13,14 +14,17 @@ import {
 } from './api/api';
 import type {
   StudentAssignmentStatusFilter,
+  StudentAssignmentGrades,
   StudentAssignmentSummary,
   StudentLearningCourse,
+  StudentLearningOutline,
   StudentSubmissionPayload,
 } from './model/types';
 
 export const studentCourseKeys = {
   all: ['student-learning-courses'] as const,
   page: (page: number) => [...studentCourseKeys.all, page] as const,
+  allCourses: () => [...studentCourseKeys.all, 'all'] as const,
 };
 
 export const studentDeliveryKeys = {
@@ -48,6 +52,41 @@ export const studentAssignmentKeys = {
   detail: (deliveryId: string, assignmentId: string) =>
     [...studentAssignmentKeys.all, 'detail', deliveryId, assignmentId] as const,
 };
+
+export const studentGradeKeys = {
+  all: ['student-grade-history'] as const,
+  delivery: (deliveryId: string) => [...studentGradeKeys.all, deliveryId] as const,
+};
+
+export interface StudentGradeHistory {
+  grades: StudentAssignmentGrades;
+  assignments: StudentAssignmentSummary[];
+  outline: StudentLearningOutline;
+}
+
+export function useAllStudentCourses() {
+  return useQuery({
+    queryKey: studentCourseKeys.allCourses(),
+    queryFn: fetchAllStudentCourses,
+    retry: false,
+  });
+}
+
+export function useStudentGradeHistory(deliveryId: string, enabled = true) {
+  return useQuery({
+    queryKey: studentGradeKeys.delivery(deliveryId),
+    queryFn: async (): Promise<StudentGradeHistory> => {
+      const [grades, assignments, outline] = await Promise.all([
+        fetchStudentAssignmentGrades(deliveryId),
+        fetchAllStudentAssignments(deliveryId),
+        fetchStudentDeliveryOutline(deliveryId),
+      ]);
+      return { grades, assignments, outline };
+    },
+    enabled: Boolean(deliveryId && enabled),
+    retry: false,
+  });
+}
 
 export interface StudentAssignmentListContext {
   deliveryId: string;

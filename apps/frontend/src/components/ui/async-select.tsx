@@ -28,6 +28,7 @@ export interface AsyncSelectProps {
   initialLabel?: string;
   excludeValues?: readonly string[];
   placeholder?: string;
+  className?: string;
   maxLength?: number;
   disabled?: boolean;
   'aria-label'?: string;
@@ -45,6 +46,7 @@ export function AsyncSelect({
   initialLabel = '',
   excludeValues = [],
   placeholder,
+  className,
   maxLength = 120,
   disabled,
   ...aria
@@ -107,7 +109,7 @@ export function AsyncSelect({
         maxLength={maxLength}
         placeholder={placeholder}
         disabled={disabled}
-        className="h-10.5 pr-10"
+        className={cn('h-10.5 pr-10', className)}
         onClick={() => {
           setOpen(true);
         }}

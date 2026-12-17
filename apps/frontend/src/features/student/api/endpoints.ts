@@ -2,6 +2,7 @@ export const LEARNING_ENDPOINTS = {
   courses: '/learning/courses',
   deliveryOutline: (deliveryId: string) => `/learning/deliveries/${deliveryId}/outline`,
   deliveryProgress: (deliveryId: string) => `/learning/deliveries/${deliveryId}/progress`,
+  deliveryGrades: (deliveryId: string) => `/learning/deliveries/${deliveryId}/grades`,
   lessonContent: (deliveryId: string, lessonId: string) =>
     `/learning/deliveries/${deliveryId}/lessons/${lessonId}/content`,
   lessonCompletion: (deliveryId: string, lessonId: string) =>
