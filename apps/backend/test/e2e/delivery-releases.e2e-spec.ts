@@ -1,174 +1,112 @@
+/**
+ * HTTP behavior of lesson releases (outline, release, un-release, module release) on a real database.
+ * Each test makes its own course, subscription and delivery; role and scope status codes live in
+ * the access matrix, and what students see once a lesson is released lives in the learning tests.
+ */
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
-import { PERMISSION } from '../../src/auth/permissions.js';
 import type { Env } from '../../src/config/env.schema.js';
+import { DeliveryReleasesRepository } from '../../src/deliveries/delivery-releases/delivery-releases.repository.js';
 import {
   ContentStatus,
   DeliveryStatus,
   LessonAudience,
-  PrismaClient,
 } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import {
+  createDeliveryRow,
+  createSubscribedCourse,
+  endSubscription,
+} from '../support/factories/deliveries.js';
 import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
-import { cleanupFixtures } from '../support/setup/cleanup.js';
 import { createTestApp } from '../support/create-test-app.js';
 import { expectError } from '../support/expect-error.js';
 import { loginAsCookie } from '../support/login.js';
-import { grantPermissions } from '../support/setup/grant-permissions.js';
 
-describe('Delivery release endpoints (e2e)', () => {
+type Delivery = { deliveryId: string; courseId: string; subscriptionId: string };
+type OutlineModule = {
+  id: string;
+  releaseState: string;
+  releasedCount: number;
+  releasableLessonCount: number;
+  lessons: { id: string; releasable: boolean; released: boolean }[];
+};
+
+describe('Delivery releases API (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let setupClient: PrismaClient;
-  let setupPool: Pool;
   let fixture: TwoSchoolFixture;
   let origin: string;
   let adminCookie: string;
-  let teacherCookie: string;
-  let peerTeacherCookie: string;
-  let studentCookie: string;
-  let subscriptionId: string;
-  let courseId: string;
-  let deliverySequence = 0;
-  let modulePosition = 0;
-  const createdCourseIds: string[] = [];
-  const createdModulePositions = new Map<string, number>();
-  const revokeTeacherPermission: (() => Promise<void>)[] = [];
+  let schoolA: string;
 
+  // The test database is reset per file, so nothing needs teardown.
   beforeAll(async () => {
-    const databaseUrl = process.env.DATABASE_URL;
-    if (!databaseUrl) {
-      throw new Error('Delivery release e2e tests require DATABASE_URL.');
-    }
-    setupPool = new Pool({ connectionString: databaseUrl });
-    setupClient = new PrismaClient({ adapter: new PrismaPg(setupPool) });
-    await setupClient.$connect();
-    revokeTeacherPermission.push(
-      (await grantPermissions(setupClient, 'teacher', [PERMISSION.RELEASE_MANAGE])).revoke,
-    );
-
     app = await createTestApp(AppModule);
     prisma = app.get(PrismaService);
-    const config = app.get<ConfigService<Env, true>>(ConfigService);
-    origin = config.get('CORS_ORIGINS', { infer: true })[0] ?? '';
-    if (!origin) {
-      throw new Error('Delivery release e2e tests require a configured CORS_ORIGINS entry.');
-    }
-
+    origin =
+      app.get<ConfigService<Env, true>>(ConfigService).get('CORS_ORIGINS', { infer: true })[0] ??
+      '';
     fixture = await createTwoSchoolFixture(prisma);
-    const course = await prisma.course.create({
-      data: { title: `Release e2e ${randomUUID()}`, status: ContentStatus.ACTIVE },
-      select: { id: true },
-    });
-    courseId = course.id;
-    createdCourseIds.push(courseId);
-    const subscription = await prisma.subscription.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        courseId,
-        startDate: new Date('2000-01-01T00:00:00.000Z'),
-        endDate: new Date('2099-12-31T00:00:00.000Z'),
-        maxDeliveries: 1000,
-      },
-      select: { id: true },
-    });
-    subscriptionId = subscription.id;
-    [adminCookie, teacherCookie, peerTeacherCookie, studentCookie] = await Promise.all([
-      loginAsCookie(app, fixture.admin),
-      loginAsCookie(app, fixture.schoolA.teacher),
-      loginAsCookie(app, fixture.schoolB.teacher),
-      loginAsCookie(app, fixture.schoolA.student),
-    ]);
+    schoolA = fixture.schoolA.school.id;
+    adminCookie = await loginAsCookie(app, fixture.admin);
   });
 
   afterAll(async () => {
-    if (fixture) {
-      const schoolIds = [fixture.schoolA.school.id, fixture.schoolB.school.id];
-      await prisma.$transaction(async (tx) => {
-        await tx.deliveryLessonRelease.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.deliveryTeacher.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.deliveryEnrollment.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.delivery.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.subscription.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.lesson.deleteMany({ where: { courseId: { in: createdCourseIds } } });
-        await tx.module.deleteMany({ where: { courseId: { in: createdCourseIds } } });
-        await tx.course.deleteMany({ where: { id: { in: createdCourseIds } } });
-      });
-      await cleanupFixtures(
-        prisma,
-        [
-          fixture.admin.id,
-          fixture.schoolA.teacher.id,
-          fixture.schoolA.student.id,
-          fixture.schoolB.teacher.id,
-          fixture.schoolB.student.id,
-        ],
-        schoolIds,
-        [fixture.schoolA.section.id, fixture.schoolB.section.id],
-      );
-    }
     await app?.close();
-    for (const revoke of revokeTeacherPermission) {
-      await revoke();
-    }
-    await setupClient?.$disconnect();
-    await setupPool?.end();
   });
 
-  async function createDelivery(status: DeliveryStatus = DeliveryStatus.ACTIVE): Promise<string> {
-    deliverySequence += 1;
-    const delivery = await prisma.delivery.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        courseId,
-        label: `Release group ${randomUUID()}`,
-        academicYear: `${2500 + deliverySequence}-01`,
-        status,
-      },
-      select: { id: true },
-    });
-    return delivery.id;
+  // -------------------- Helpers --------------------
+
+  function call(method: 'get' | 'put' | 'post' | 'delete', path: string) {
+    return request(app.getHttpServer())
+      [method](`/api/v1/deliveries${path}`)
+      .set('Origin', origin)
+      .set('Cookie', adminCookie);
   }
 
-  async function createModule(
+  const outline = async (deliveryId: string) =>
+    (await call('get', `/${deliveryId}/releases`)).body.modules as OutlineModule[];
+  const release = (deliveryId: string, lessonId: string) =>
+    call('put', `/${deliveryId}/releases/lessons/${lessonId}`);
+  const unrelease = (deliveryId: string, lessonId: string) =>
+    call('delete', `/${deliveryId}/releases/lessons/${lessonId}`);
+  const releaseModule = (deliveryId: string, moduleId: string) =>
+    call('post', `/${deliveryId}/releases/modules/${moduleId}`);
+
+  /** A fresh school A delivery of a new course under its own current subscription. */
+  async function newDelivery(): Promise<Delivery> {
+    const { courseId, subscriptionId } = await createSubscribedCourse(prisma, schoolA);
+    const deliveryId = await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
+    return { deliveryId, courseId, subscriptionId };
+  }
+
+  async function newModule(
+    courseId: string,
+    position: number,
     status: ContentStatus = ContentStatus.ACTIVE,
-    forCourseId = courseId,
-  ): Promise<string> {
-    modulePosition += 1;
+  ) {
     const module = await prisma.module.create({
-      data: {
-        courseId: forCourseId,
-        title: `Release module ${randomUUID()}`,
-        position: modulePosition,
-        status,
-      },
+      data: { courseId, title: `Module ${position}`, position, status },
       select: { id: true },
     });
-    createdModulePositions.set(module.id, 0);
     return module.id;
   }
 
-  async function createLesson(
+  async function newLesson(
+    courseId: string,
     moduleId: string,
-    options: {
-      status?: ContentStatus;
-      audience?: LessonAudience;
-      forCourseId?: string;
-    } = {},
-  ): Promise<string> {
-    const position = (createdModulePositions.get(moduleId) ?? 0) + 1;
-    createdModulePositions.set(moduleId, position);
+    position: number,
+    options: { status?: ContentStatus; audience?: LessonAudience } = {},
+  ) {
     const lesson = await prisma.lesson.create({
       data: {
+        courseId,
         moduleId,
-        courseId: options.forCourseId ?? courseId,
-        title: `Release lesson ${randomUUID()}`,
+        title: `Lesson ${position}`,
         position,
         status: options.status ?? ContentStatus.ACTIVE,
         audience: options.audience ?? LessonAudience.STUDENT,
@@ -178,384 +116,323 @@ describe('Delivery release endpoints (e2e)', () => {
     return lesson.id;
   }
 
-  function getReleases(cookie: string, deliveryId: string) {
-    return request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/releases`)
-      .set('Cookie', cookie);
-  }
-
-  function releaseLesson(cookie: string, deliveryId: string, lessonId: string) {
-    return request(app.getHttpServer())
-      .put(`/api/v1/deliveries/${deliveryId}/releases/lessons/${lessonId}`)
-      .set('Origin', origin)
-      .set('Cookie', cookie);
-  }
-
-  function unreleaseLesson(cookie: string, deliveryId: string, lessonId: string) {
-    return request(app.getHttpServer())
-      .delete(`/api/v1/deliveries/${deliveryId}/releases/lessons/${lessonId}`)
-      .set('Origin', origin)
-      .set('Cookie', cookie);
-  }
-
-  function releaseModule(cookie: string, deliveryId: string, moduleId: string) {
-    return request(app.getHttpServer())
-      .post(`/api/v1/deliveries/${deliveryId}/releases/modules/${moduleId}`)
-      .set('Origin', origin)
-      .set('Cookie', cookie);
-  }
-
-  function assignTeacher(deliveryId: string) {
-    return request(app.getHttpServer())
-      .post(`/api/v1/deliveries/${deliveryId}/teachers`)
-      .set('Origin', origin)
-      .set('Cookie', adminCookie)
-      .send({ teacherId: fixture.schoolA.teacher.id });
-  }
-
-  it('requires authentication and release.manage and hides deliveries outside teacher assignment scope', async () => {
-    const deliveryId = await createDelivery();
-    await prisma.subscription.create({
-      data: {
-        schoolId: fixture.schoolB.school.id,
-        courseId,
-        startDate: new Date('2000-01-01T00:00:00.000Z'),
-        endDate: new Date('2099-12-31T00:00:00.000Z'),
-        maxDeliveries: 1000,
-      },
+  async function releaseRow(d: Delivery, lessonId: string): Promise<void> {
+    await prisma.deliveryLessonRelease.create({
+      data: { schoolId: schoolA, deliveryId: d.deliveryId, courseId: d.courseId, lessonId },
     });
-    const otherSchoolDelivery = await prisma.delivery.create({
-      data: {
-        schoolId: fixture.schoolB.school.id,
-        courseId,
-        label: `Foreign release group ${randomUUID()}`,
-        academicYear: '2600-01',
-        status: DeliveryStatus.ACTIVE,
-      },
-      select: { id: true },
+  }
+
+  function storedReleases(deliveryId: string) {
+    return prisma.deliveryLessonRelease.findMany({
+      where: { deliveryId },
+      select: { lessonId: true, releasedAt: true },
     });
-    expectError(await getReleases('', deliveryId), 401, 'AUTHENTICATION_FAILED');
-    expectError(await getReleases(studentCookie, deliveryId), 403, 'PERMISSION_REQUIRED');
-    expectError(
-      await releaseLesson(studentCookie, deliveryId, randomUUID()),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-    expectError(
-      await unreleaseLesson(studentCookie, deliveryId, randomUUID()),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-    expectError(
-      await releaseModule(studentCookie, deliveryId, randomUUID()),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-    const notAssignedCalls = [
-      () => getReleases(teacherCookie, deliveryId),
-      () => releaseLesson(teacherCookie, deliveryId, randomUUID()),
-      () => unreleaseLesson(teacherCookie, deliveryId, randomUUID()),
-      () => releaseModule(teacherCookie, deliveryId, randomUUID()),
-    ];
-    for (const call of notAssignedCalls) {
-      expectError(await call(), 404, 'NOT_FOUND');
-    }
+  }
 
-    const crossSchoolCalls = [
-      () => getReleases(peerTeacherCookie, deliveryId),
-      () => releaseLesson(peerTeacherCookie, deliveryId, randomUUID()),
-      () => unreleaseLesson(peerTeacherCookie, deliveryId, randomUUID()),
-      () => releaseModule(peerTeacherCookie, deliveryId, randomUUID()),
-    ];
-    for (const call of crossSchoolCalls) {
-      expectError(await call(), 404, 'NOT_FOUND');
-    }
+  /** Puts the delivery in a state where new release writes are refused. */
+  const blockers = [
+    [
+      'the subscription has ended',
+      (d: Delivery) => endSubscription(prisma, d.subscriptionId),
+      403,
+      'SUBSCRIPTION_EXPIRED',
+    ],
+    [
+      'the delivery is INACTIVE',
+      async (d: Delivery) => {
+        await prisma.delivery.update({
+          where: { id: d.deliveryId },
+          data: { status: DeliveryStatus.INACTIVE },
+        });
+      },
+      409,
+      'DELIVERY_NOT_ACTIVE',
+    ],
+  ] as const;
 
-    const anonymousCalls = [
-      () => getReleases('', deliveryId),
-      () => releaseLesson('', deliveryId, randomUUID()),
-      () => unreleaseLesson('', deliveryId, randomUUID()),
-      () => releaseModule('', deliveryId, randomUUID()),
-    ];
-    for (const call of anonymousCalls) {
-      expectError(await call(), 401, 'AUTHENTICATION_FAILED');
-    }
+  // -------------------- Outline --------------------
 
-    await getReleases(adminCookie, otherSchoolDelivery.id).expect(200);
-    expectError(await getReleases(teacherCookie, otherSchoolDelivery.id), 404, 'NOT_FOUND');
-    await assignTeacher(deliveryId).expect(201);
-    await getReleases(teacherCookie, deliveryId).expect(200);
+  it('lists ACTIVE modules and lessons in position order and marks teacher-only lessons not releasable', async () => {
+    const d = await newDelivery();
+    const first = await newModule(d.courseId, 1);
+    const student = await newLesson(d.courseId, first, 1);
+    const teacherOnly = await newLesson(d.courseId, first, 2, {
+      audience: LessonAudience.TEACHER_ONLY,
+    });
+    await newLesson(d.courseId, first, 3, { status: ContentStatus.DRAFT });
+    await newLesson(d.courseId, first, 4, { status: ContentStatus.ARCHIVED });
+    const draftModule = await newModule(d.courseId, 2, ContentStatus.DRAFT);
+    await newLesson(d.courseId, draftModule, 1, { status: ContentStatus.DRAFT });
+    const last = await newModule(d.courseId, 3);
+
+    const modules = await outline(d.deliveryId);
+
+    expect(modules.map(({ id }) => id)).toEqual([first, last]);
+    expect(modules[0]!.lessons.map(({ id, releasable }) => ({ id, releasable }))).toEqual([
+      { id: student, releasable: true },
+      { id: teacherOnly, releasable: false },
+    ]);
   });
 
-  it('lists only active content and derives lesson and module release state', async () => {
-    const deliveryId = await createDelivery();
-    const activeModuleId = await createModule();
-    const firstLessonId = await createLesson(activeModuleId);
-    const secondLessonId = await createLesson(activeModuleId);
-    const teacherOnlyLessonId = await createLesson(activeModuleId, {
-      audience: LessonAudience.TEACHER_ONLY,
-    });
-    const draftLessonId = await createLesson(activeModuleId, { status: ContentStatus.DRAFT });
-    const archivedLessonId = await createLesson(activeModuleId, {
-      status: ContentStatus.ARCHIVED,
-    });
-    const draftModuleId = await createModule(ContentStatus.DRAFT);
-    const draftModuleLessonId = await createLesson(draftModuleId, {
-      status: ContentStatus.DRAFT,
-    });
-    const teacherOnlyModuleId = await createModule();
-    const onlyTeacherLessonId = await createLesson(teacherOnlyModuleId, {
-      audience: LessonAudience.TEACHER_ONLY,
-    });
+  it('derives a module release state from its releasable lessons only', async () => {
+    const d = await newDelivery();
+    const moduleId = await newModule(d.courseId, 1);
+    const first = await newLesson(d.courseId, moduleId, 1);
+    const second = await newLesson(d.courseId, moduleId, 2);
+    await newLesson(d.courseId, moduleId, 3, { audience: LessonAudience.TEACHER_ONLY });
+    const state = async () => {
+      const [module] = await outline(d.deliveryId);
+      return [module!.releaseState, module!.releasedCount, module!.releasableLessonCount];
+    };
 
-    const initial = await getReleases(adminCookie, deliveryId).expect(200);
-    expect(initial.body.modules.map(({ id }: { id: string }) => id)).toEqual([
-      activeModuleId,
-      teacherOnlyModuleId,
-    ]);
-    expect(initial.body.modules[0]).toMatchObject({
-      releaseState: 'NONE',
-      releasedCount: 0,
-      releasableLessonCount: 2,
-    });
-    expect(initial.body.modules[0].lessons.map(({ id }: { id: string }) => id)).toEqual([
-      firstLessonId,
-      secondLessonId,
-      teacherOnlyLessonId,
-    ]);
-    expect(initial.body.modules[0].lessons[2]).toMatchObject({
-      audience: LessonAudience.TEACHER_ONLY,
-      released: false,
-      releasedAt: null,
-      releasable: false,
-    });
-    expect(initial.body.modules[1]).toMatchObject({
-      id: teacherOnlyModuleId,
-      releaseState: 'NONE',
-      releasableLessonCount: 0,
-    });
-    expect(await releaseModule(adminCookie, deliveryId, teacherOnlyModuleId)).toMatchObject({
-      status: 200,
-      body: {
-        moduleId: teacherOnlyModuleId,
-        newlyReleased: 0,
-        alreadyReleased: 0,
-        skippedNotReleasable: 1,
-      },
-    });
-    expect(
-      initial.body.modules.flatMap(({ lessons }: { lessons: { id: string }[] }) =>
-        lessons.map(({ id }) => id),
-      ),
-    ).not.toContain(draftLessonId);
-    expect(
-      initial.body.modules.flatMap(({ lessons }: { lessons: { id: string }[] }) =>
-        lessons.map(({ id }) => id),
-      ),
-    ).not.toContain(archivedLessonId);
-    expect(initial.body.modules.map(({ id }: { id: string }) => id)).not.toContain(draftModuleId);
-    expect(initial.body.modules.map(({ id }: { id: string }) => id)).not.toContain(
-      draftModuleLessonId,
-    );
-    expect(initial.body.modules[1].lessons[0].id).toBe(onlyTeacherLessonId);
-
-    const first = await releaseLesson(adminCookie, deliveryId, firstLessonId).expect(200);
-    expect(first.body).toMatchObject({ lessonId: firstLessonId, released: true });
-    expect(new Date(first.body.releasedAt).toISOString()).toBe(first.body.releasedAt);
-    const second = await releaseLesson(adminCookie, deliveryId, firstLessonId).expect(200);
-    expect(second.body.releasedAt).toBe(first.body.releasedAt);
-    expect(
-      await prisma.deliveryLessonRelease.count({ where: { deliveryId, lessonId: firstLessonId } }),
-    ).toBe(1);
-    const partial = await getReleases(adminCookie, deliveryId).expect(200);
-    expect(partial.body.modules[0]).toMatchObject({
-      releaseState: 'PARTIAL',
-      releasedCount: 1,
-      releasableLessonCount: 2,
-    });
-    await releaseLesson(adminCookie, deliveryId, secondLessonId).expect(200);
-    const all = await getReleases(adminCookie, deliveryId).expect(200);
-    expect(all.body.modules[0].releaseState).toBe('ALL');
-
-    const newLessonId = await createLesson(activeModuleId);
-    const newLessonOutline = await getReleases(adminCookie, deliveryId).expect(200);
-    expect(newLessonOutline.body.modules[0]).toMatchObject({
-      releaseState: 'PARTIAL',
-      releasableLessonCount: 3,
-      releasedCount: 2,
-    });
-    expect(
-      newLessonOutline.body.modules[0].lessons.find(({ id }: { id: string }) => id === newLessonId),
-    ).toMatchObject({ released: false, releasable: true });
-
-    await unreleaseLesson(adminCookie, deliveryId, firstLessonId).expect(204);
-    await unreleaseLesson(adminCookie, deliveryId, firstLessonId).expect(204);
-    const afterRemoval = await getReleases(adminCookie, deliveryId).expect(200);
-    expect(
-      afterRemoval.body.modules[0].lessons.find(({ id }: { id: string }) => id === firstLessonId),
-    ).toMatchObject({ released: false, releasedAt: null });
+    expect(await state()).toEqual(['NONE', 0, 2]);
+    await releaseRow(d, first);
+    expect(await state()).toEqual(['PARTIAL', 1, 2]);
+    await releaseRow(d, second);
+    expect(await state()).toEqual(['ALL', 2, 2]);
   });
 
-  it('rejects ineligible lessons and hides lessons from other courses', async () => {
-    const deliveryId = await createDelivery();
-    const activeModuleId = await createModule();
-    const teacherOnlyLessonId = await createLesson(activeModuleId, {
-      audience: LessonAudience.TEACHER_ONLY,
-    });
-    const draftLessonId = await createLesson(activeModuleId, { status: ContentStatus.DRAFT });
-    const archivedLessonId = await createLesson(activeModuleId, {
-      status: ContentStatus.ARCHIVED,
-    });
-    const inactiveModuleId = await createModule(ContentStatus.DRAFT);
-    const inactiveModuleLessonId = await createLesson(inactiveModuleId, {
-      status: ContentStatus.DRAFT,
-    });
-    const otherCourse = await prisma.course.create({
-      data: { title: `Other release course ${randomUUID()}`, status: ContentStatus.ACTIVE },
-      select: { id: true },
-    });
-    createdCourseIds.push(otherCourse.id);
-    const otherModuleId = await createModule(ContentStatus.ACTIVE, otherCourse.id);
-    const otherLessonId = await createLesson(otherModuleId, { forCourseId: otherCourse.id });
+  // -------------------- Release one lesson --------------------
 
-    const ineligibleCases: { lessonId: string; reason: string }[] = [
-      { lessonId: teacherOnlyLessonId, reason: 'TEACHER_ONLY' },
-      { lessonId: draftLessonId, reason: 'LESSON_DRAFT' },
-      { lessonId: archivedLessonId, reason: 'LESSON_ARCHIVED' },
-      { lessonId: inactiveModuleLessonId, reason: 'MODULE_NOT_ACTIVE' },
-    ];
-    for (const { lessonId, reason } of ineligibleCases) {
-      const response = await releaseLesson(adminCookie, deliveryId, lessonId);
+  it('releases a lesson and keeps the original releasedAt when released again', async () => {
+    const d = await newDelivery();
+    const lessonId = await newLesson(d.courseId, await newModule(d.courseId, 1), 1);
+
+    const first = await release(d.deliveryId, lessonId);
+    const repeat = await release(d.deliveryId, lessonId);
+
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({ lessonId, released: true });
+    expect(repeat.body.releasedAt).toBe(first.body.releasedAt);
+    expect(await storedReleases(d.deliveryId)).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      'a teacher-only lesson',
+      'TEACHER_ONLY',
+      ContentStatus.ACTIVE,
+      {
+        audience: LessonAudience.TEACHER_ONLY,
+      },
+    ],
+    ['a DRAFT lesson', 'LESSON_DRAFT', ContentStatus.ACTIVE, { status: ContentStatus.DRAFT }],
+    [
+      'an ARCHIVED lesson',
+      'LESSON_ARCHIVED',
+      ContentStatus.ACTIVE,
+      {
+        status: ContentStatus.ARCHIVED,
+      },
+    ],
+    [
+      'a lesson in a DRAFT module',
+      'MODULE_NOT_ACTIVE',
+      ContentStatus.DRAFT,
+      {
+        status: ContentStatus.DRAFT,
+      },
+    ],
+  ] as const)(
+    'refuses to release %s with 409 LESSON_NOT_RELEASABLE',
+    async (_case, reason, moduleStatus, lessonOptions) => {
+      const d = await newDelivery();
+      const moduleId = await newModule(d.courseId, 1, moduleStatus);
+      const lessonId = await newLesson(d.courseId, moduleId, 1, lessonOptions);
+
+      const response = await release(d.deliveryId, lessonId);
+
       expectError(response, 409, 'LESSON_NOT_RELEASABLE');
       expect(response.body.details).toEqual({ reason });
-    }
-    expectError(
-      await releaseLesson(adminCookie, deliveryId, otherLessonId),
-      404,
-      'LESSON_NOT_FOUND',
-    );
-    expectError(
-      await unreleaseLesson(adminCookie, deliveryId, otherLessonId),
-      404,
-      'LESSON_NOT_FOUND',
-    );
-    expectError(
-      await releaseModule(adminCookie, deliveryId, inactiveModuleId),
-      409,
-      'MODULE_NOT_ACTIVE',
-    );
-    expect(activeModuleId).toBeTruthy();
+      expect(await storedReleases(d.deliveryId)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['PUT a lesson', 'lesson', 'LESSON_NOT_FOUND'],
+    ['DELETE a lesson', 'unrelease', 'LESSON_NOT_FOUND'],
+    ['POST a module', 'module', 'MODULE_NOT_FOUND'],
+  ] as const)('returns 404 when asked to %s from another course', async (_case, action, code) => {
+    const d = await newDelivery();
+    const other = await newDelivery();
+    const otherModule = await newModule(other.courseId, 1);
+    const otherLesson = await newLesson(other.courseId, otherModule, 1);
+
+    const response =
+      action === 'lesson'
+        ? await release(d.deliveryId, otherLesson)
+        : action === 'unrelease'
+          ? await unrelease(d.deliveryId, otherLesson)
+          : await releaseModule(d.deliveryId, otherModule);
+
+    expectError(response, 404, code);
   });
 
-  it('bulk releases only eligible module lessons and is idempotent', async () => {
-    const deliveryId = await createDelivery();
-    const moduleId = await createModule();
-    const alreadyReleasedId = await createLesson(moduleId);
-    await createLesson(moduleId);
-    await createLesson(moduleId, { audience: LessonAudience.TEACHER_ONLY });
-    await createLesson(moduleId, { status: ContentStatus.DRAFT });
-    await createLesson(moduleId, { status: ContentStatus.ARCHIVED });
-    await releaseLesson(adminCookie, deliveryId, alreadyReleasedId).expect(200);
+  // -------------------- Release a module --------------------
 
-    const result = await releaseModule(adminCookie, deliveryId, moduleId).expect(200);
-    expect(result.body).toEqual({
+  it('releases the eligible lessons of a module and counts only lessons the outline shows', async () => {
+    const d = await newDelivery();
+    const moduleId = await newModule(d.courseId, 1);
+    const released = await newLesson(d.courseId, moduleId, 1);
+    const fresh = await newLesson(d.courseId, moduleId, 2);
+    await newLesson(d.courseId, moduleId, 3, { audience: LessonAudience.TEACHER_ONLY });
+    await newLesson(d.courseId, moduleId, 4, { status: ContentStatus.DRAFT });
+    const archivedAfterRelease = await newLesson(d.courseId, moduleId, 5);
+    await releaseRow(d, released);
+    await releaseRow(d, archivedAfterRelease);
+    await prisma.lesson.update({
+      where: { id: archivedAfterRelease },
+      data: { status: ContentStatus.ARCHIVED },
+    });
+
+    const response = await releaseModule(d.deliveryId, moduleId);
+
+    expect(response.body).toEqual({
       moduleId,
       newlyReleased: 1,
       alreadyReleased: 1,
-      skippedNotReleasable: 3,
+      skippedNotReleasable: 1,
     });
-    const repeated = await releaseModule(adminCookie, deliveryId, moduleId).expect(200);
-    expect(repeated.body).toEqual({
-      moduleId,
-      newlyReleased: 0,
-      alreadyReleased: 2,
-      skippedNotReleasable: 3,
-    });
-    expect(await prisma.deliveryLessonRelease.count({ where: { deliveryId } })).toBe(2);
+    expect((await storedReleases(d.deliveryId)).map(({ lessonId }) => lessonId).sort()).toEqual(
+      [released, fresh, archivedAfterRelease].sort(),
+    );
   });
 
-  it('gates lesson and module release by subscription but allows reads and cleanup, then works after renewal', async () => {
-    const deliveryId = await createDelivery();
-    const moduleId = await createModule();
-    const lessonId = await createLesson(moduleId);
-    await assignTeacher(deliveryId).expect(201);
-    await releaseLesson(adminCookie, deliveryId, lessonId).expect(200);
-    const [yesterday] = await prisma.$queryRaw<{ yesterday: string }[]>`
-      SELECT (business_today() - 1)::text AS yesterday
-    `;
-    if (!yesterday) {
-      throw new Error('business_today() did not return a date');
-    }
-    await prisma.subscription.update({
-      where: { id: subscriptionId },
-      data: { endDate: new Date(`${yesterday.yesterday}T00:00:00.000Z`) },
-    });
+  it('inserts nothing when the same module release is repeated', async () => {
+    const d = await newDelivery();
+    const moduleId = await newModule(d.courseId, 1);
+    await newLesson(d.courseId, moduleId, 1);
+    await newLesson(d.courseId, moduleId, 2);
+    await releaseModule(d.deliveryId, moduleId);
 
-    expectError(
-      await releaseLesson(adminCookie, deliveryId, lessonId),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    );
-    expectError(
-      await releaseLesson(teacherCookie, deliveryId, lessonId),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    );
-    expectError(
-      await releaseModule(adminCookie, deliveryId, moduleId),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    );
-    expectError(
-      await releaseModule(teacherCookie, deliveryId, moduleId),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    );
-    await getReleases(adminCookie, deliveryId).expect(200);
-    await getReleases(teacherCookie, deliveryId).expect(200);
-    await unreleaseLesson(teacherCookie, deliveryId, lessonId).expect(204);
+    const repeat = await releaseModule(d.deliveryId, moduleId);
 
-    const renewed = await request(app.getHttpServer())
-      .post(`/api/v1/subscriptions/${subscriptionId}/renew`)
-      .set('Origin', origin)
-      .set('Cookie', adminCookie)
-      .send({ endDate: '2099-12-31' })
-      .expect(201);
-    expect(renewed.body.id).not.toBe(subscriptionId);
-    await releaseLesson(adminCookie, deliveryId, lessonId).expect(200);
+    expect(repeat.body).toMatchObject({ newlyReleased: 0, alreadyReleased: 2 });
+    expect(await storedReleases(d.deliveryId)).toHaveLength(2);
   });
 
-  it('allows outline reads and cleanup on inactive deliveries but rejects release writes', async () => {
-    const deliveryId = await createDelivery();
-    const moduleId = await createModule();
-    const lessonId = await createLesson(moduleId);
-    await releaseLesson(adminCookie, deliveryId, lessonId).expect(200);
-    await prisma.delivery.update({
-      where: { id: deliveryId },
-      data: { status: DeliveryStatus.INACTIVE },
-    });
-    await getReleases(adminCookie, deliveryId).expect(200);
-    await unreleaseLesson(adminCookie, deliveryId, lessonId).expect(204);
-    expectError(await releaseLesson(adminCookie, deliveryId, lessonId), 409, 'DELIVERY_NOT_ACTIVE');
-    expectError(await releaseModule(adminCookie, deliveryId, moduleId), 409, 'DELIVERY_NOT_ACTIVE');
+  it('refuses to release a DRAFT module with 409 MODULE_NOT_ACTIVE', async () => {
+    const d = await newDelivery();
+    const moduleId = await newModule(d.courseId, 1, ContentStatus.DRAFT);
+
+    expectError(await releaseModule(d.deliveryId, moduleId), 409, 'MODULE_NOT_ACTIVE');
   });
 
-  it('allows removing a release after its lesson is archived', async () => {
-    const deliveryId = await createDelivery();
-    const moduleId = await createModule();
-    const lessonId = await createLesson(moduleId);
-    await assignTeacher(deliveryId).expect(201);
-    await releaseLesson(adminCookie, deliveryId, lessonId).expect(200);
+  // -------------------- Un-release --------------------
+
+  it('un-releases a lesson, and a repeat is a 204 no-op', async () => {
+    const d = await newDelivery();
+    const lessonId = await newLesson(d.courseId, await newModule(d.courseId, 1), 1);
+    await releaseRow(d, lessonId);
+
+    expect((await unrelease(d.deliveryId, lessonId)).status).toBe(204);
+    expect((await unrelease(d.deliveryId, lessonId)).status).toBe(204);
+    expect(await storedReleases(d.deliveryId)).toEqual([]);
+  });
+
+  it('un-releases a lesson that was archived after its release', async () => {
+    const d = await newDelivery();
+    const lessonId = await newLesson(d.courseId, await newModule(d.courseId, 1), 1);
+    await releaseRow(d, lessonId);
     await prisma.lesson.update({
       where: { id: lessonId },
       data: { status: ContentStatus.ARCHIVED },
     });
 
-    await unreleaseLesson(teacherCookie, deliveryId, lessonId).expect(204);
-    expect(
-      await prisma.deliveryLessonRelease.findUnique({
-        where: { deliveryId_lessonId: { deliveryId, lessonId } },
-      }),
-    ).toBeNull();
+    expect((await unrelease(d.deliveryId, lessonId)).status).toBe(204);
+    expect(await storedReleases(d.deliveryId)).toEqual([]);
   });
+
+  // -------------------- Subscription and delivery gating --------------------
+
+  it.each(
+    blockers.flatMap(([blocked, block, status, code]) =>
+      (['lesson', 'module'] as const).map(
+        (target) => [target, blocked, block, status, code] as const,
+      ),
+    ),
+  )('refuses to release a %s when %s', async (target, _blocked, block, status, code) => {
+    const d = await newDelivery();
+    const moduleId = await newModule(d.courseId, 1);
+    const lessonId = await newLesson(d.courseId, moduleId, 1);
+    await block(d);
+
+    const response =
+      target === 'lesson'
+        ? await release(d.deliveryId, lessonId)
+        : await releaseModule(d.deliveryId, moduleId);
+
+    expectError(response, status, code);
+    expect(await storedReleases(d.deliveryId)).toEqual([]);
+  });
+
+  it.each(blockers)('still reads the outline and un-releases when %s', async (_case, block) => {
+    const d = await newDelivery();
+    const lessonId = await newLesson(d.courseId, await newModule(d.courseId, 1), 1);
+    await releaseRow(d, lessonId);
+    await block(d);
+
+    expect((await call('get', `/${d.deliveryId}/releases`)).status).toBe(200);
+    expect((await unrelease(d.deliveryId, lessonId)).status).toBe(204);
+  });
+
+  it.each([
+    [
+      'the delivery is set INACTIVE',
+      async (d: Delivery, _lessonId: string) => {
+        await prisma.delivery.update({
+          where: { id: d.deliveryId },
+          data: { status: DeliveryStatus.INACTIVE },
+        });
+      },
+      409,
+      'DELIVERY_NOT_ACTIVE',
+      undefined,
+    ],
+    [
+      'the lesson is archived',
+      async (_d: Delivery, lessonId: string) => {
+        await prisma.lesson.update({
+          where: { id: lessonId },
+          data: { status: ContentStatus.ARCHIVED },
+        });
+      },
+      409,
+      'LESSON_NOT_RELEASABLE',
+      { reason: 'LESSON_NO_LONGER_RELEASABLE' },
+    ],
+    [
+      'the subscription ends',
+      (d: Delivery, _lessonId: string) => endSubscription(prisma, d.subscriptionId),
+      403,
+      'SUBSCRIPTION_EXPIRED',
+      undefined,
+    ],
+  ] as const)(
+    'returns a domain error, not 500, when %s after the pre-checks',
+    async (_case, change, status, code, details) => {
+      const d = await newDelivery();
+      const lessonId = await newLesson(d.courseId, await newModule(d.courseId, 1), 1);
+      const repository = app.get(DeliveryReleasesRepository);
+      const findLesson = repository.findLesson.bind(repository);
+      // The change commits after the app's checks, so only the DB trigger sees it.
+      const race = vi.spyOn(repository, 'findLesson').mockImplementationOnce((async (
+        courseId: string,
+        forLessonId: string,
+      ) => {
+        const lesson = await findLesson(courseId, forLessonId);
+        await change(d, lessonId);
+        return lesson;
+      }) as unknown as typeof repository.findLesson);
+
+      try {
+        const response = await release(d.deliveryId, lessonId);
+        expectError(response, status, code);
+        expect(response.body.details).toEqual(details);
+      } finally {
+        race.mockRestore();
+      }
+      expect(await storedReleases(d.deliveryId)).toEqual([]);
+    },
+  );
 });

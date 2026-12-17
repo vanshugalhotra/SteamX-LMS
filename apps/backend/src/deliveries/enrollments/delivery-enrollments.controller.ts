@@ -53,6 +53,7 @@ export class DeliveryEnrollmentsController {
    * @param id Delivery UUID.
    * @param body Student IDs to enroll.
    * @returns Counts of newly enrolled, reactivated, and already-active students.
+   * @throws ForbiddenException SUBSCRIPTION_EXPIRED when the course subscription is not current.
    */
   @RequirePermission(PERMISSION.ENROLLMENT_MANAGE)
   @Post(':id/enrollments')
@@ -62,6 +63,7 @@ export class DeliveryEnrollmentsController {
   @ApiBadRequestResponse({ description: 'The delivery ID or student IDs are invalid.' })
   @ApiNotFoundResponse({ description: 'Delivery or one or more students not found.' })
   @ApiConflictResponse({ description: 'DELIVERY_NOT_ACTIVE or STUDENT_NOT_ACTIVE.' })
+  @ApiForbiddenResponse({ description: 'Permission denied or SUBSCRIPTION_EXPIRED.' })
   enroll(
     @CurrentAuth() actor: AuthContext,
     @Param('id', ParseUUIDPipe) id: string,

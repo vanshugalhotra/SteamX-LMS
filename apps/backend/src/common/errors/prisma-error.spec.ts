@@ -2,6 +2,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import {
   getPostgresCode,
   getPrismaReason,
+  isDbGuardViolation,
   isForeignKeyViolation,
   isPrimaryKeyConflict,
   isPrismaKnownError,
@@ -188,6 +189,33 @@ describe('Prisma error helpers', () => {
       ),
     ).toBe(true);
     expect(isForeignKeyViolation(createPrismaError('P2010'))).toBe(false);
+  });
+
+  it('recognizes DB guard (trigger) violations from Prisma P2004 or PostgreSQL 23000', () => {
+    expect(isDbGuardViolation(createPrismaError('P2004'))).toBe(true);
+    expect(
+      isDbGuardViolation(
+        createPrismaError('P2010', { driverAdapterError: { cause: { originalCode: '23000' } } }),
+      ),
+    ).toBe(true);
+    expect(
+      isDbGuardViolation({
+        name: 'DriverAdapterError',
+        cause: { kind: 'postgres', code: '23000' },
+      }),
+    ).toBe(true);
+  });
+
+  it('does not treat other database errors as DB guard violations', () => {
+    expect(isDbGuardViolation(createPrismaError('P2002'))).toBe(false);
+    expect(
+      isDbGuardViolation(
+        createPrismaError('P2010', { driverAdapterError: { cause: { originalCode: '23514' } } }),
+      ),
+    ).toBe(false);
+    expect(isDbGuardViolation(new Error('delivery_enrollments require an ACTIVE student'))).toBe(
+      false,
+    );
   });
 
   it('returns the last non-empty trimmed message line', () => {
