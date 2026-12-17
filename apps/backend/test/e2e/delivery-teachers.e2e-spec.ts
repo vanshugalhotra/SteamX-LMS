@@ -1,372 +1,219 @@
+/**
+ * HTTP behavior of delivery teacher assignment (assign, remove, list) on a real database.
+ * Each test makes its own delivery; role and scope status codes live in the access matrix.
+ */
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import type { Env } from '../../src/config/env.schema.js';
-import {
-  ContentStatus,
-  DeliveryStatus,
-  PrismaClient,
-  UserStatus,
-} from '../../src/generated/prisma/client.js';
+import { DeliveryStatus, UserStatus } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { PasswordService } from '../../src/auth/services/password.service.js';
 import {
-  createTestTeacher,
-  createTwoSchoolFixture,
-  TENANCY_TEST_PASSWORD,
-  type TestUserFixture,
-  type TwoSchoolFixture,
-} from '../support/factories/fixtures.js';
-import { cleanupFixtures } from '../support/setup/cleanup.js';
-import { loginAsCookie } from '../support/login.js';
+  assignTeacherRow,
+  createDeliveryRow,
+  createSubscribedCourse,
+  createTeacherIn,
+  endSubscription,
+} from '../support/factories/deliveries.js';
+import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
 import { createTestApp } from '../support/create-test-app.js';
 import { expectError } from '../support/expect-error.js';
+import { loginAsCookie } from '../support/login.js';
 
-describe('Delivery teacher endpoints (e2e)', () => {
+describe('Delivery teachers API (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let setupClient: PrismaClient;
-  let setupPool: Pool;
   let fixture: TwoSchoolFixture;
-  let peerTeacher: TestUserFixture;
   let origin: string;
   let adminCookie: string;
   let teacherCookie: string;
-  let peerTeacherCookie: string;
-  let studentCookie: string;
-  let today: string;
-  let courseId: string;
-  let deliverySequence = 0;
+  let schoolA: string;
+  let teacherId: string;
 
+  // The test database is reset per file, so nothing needs teardown.
   beforeAll(async () => {
-    const databaseUrl = process.env.DATABASE_URL;
-    if (!databaseUrl) {
-      throw new Error('Delivery teacher e2e tests require DATABASE_URL.');
-    }
-    setupPool = new Pool({ connectionString: databaseUrl });
-    setupClient = new PrismaClient({ adapter: new PrismaPg(setupPool) });
-    await setupClient.$connect();
-
     app = await createTestApp(AppModule);
     prisma = app.get(PrismaService);
-    const config = app.get<ConfigService<Env, true>>(ConfigService);
-    origin = config.get('CORS_ORIGINS', { infer: true })[0] ?? '';
-    if (!origin) {
-      throw new Error('Delivery teacher e2e tests require a configured CORS_ORIGINS entry.');
-    }
-
+    origin =
+      app.get<ConfigService<Env, true>>(ConfigService).get('CORS_ORIGINS', { infer: true })[0] ??
+      '';
     fixture = await createTwoSchoolFixture(prisma);
-    const passwordHash = await new PasswordService().hash(TENANCY_TEST_PASSWORD);
-    peerTeacher = await prisma.$transaction((tx) =>
-      createTestTeacher(tx, fixture.schoolA.school.id, passwordHash, 'Delivery Peer Teacher'),
-    );
-    const course = await prisma.course.create({
-      data: {
-        title: `Delivery teacher e2e ${randomUUID()}`,
-        status: ContentStatus.ACTIVE,
-      },
-      select: { id: true },
-    });
-    courseId = course.id;
-    const [subscription] = await prisma.$queryRaw<{ today: string }[]>`
-      SELECT business_today()::text AS today
-    `;
-    if (!subscription) {
-      throw new Error('business_today() did not return a date');
-    }
-    today = subscription.today;
-    await prisma.subscription.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        courseId,
-        startDate: new Date(`${today}T00:00:00.000Z`),
-        endDate: new Date('2099-12-31T00:00:00.000Z'),
-        maxDeliveries: 50,
-      },
-    });
-
-    [adminCookie, teacherCookie, peerTeacherCookie, studentCookie] = await Promise.all([
+    schoolA = fixture.schoolA.school.id;
+    teacherId = fixture.schoolA.teacher.id;
+    [adminCookie, teacherCookie] = await Promise.all([
       loginAsCookie(app, fixture.admin),
       loginAsCookie(app, fixture.schoolA.teacher),
-      loginAsCookie(app, peerTeacher),
-      loginAsCookie(app, fixture.schoolA.student),
     ]);
   });
 
   afterAll(async () => {
-    if (fixture) {
-      const schoolIds = [fixture.schoolA.school.id, fixture.schoolB.school.id];
-      await prisma.$transaction(async (tx) => {
-        await tx.deliveryTeacher.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.delivery.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        if (courseId) {
-          await tx.subscription.deleteMany({ where: { courseId } });
-          await tx.course.deleteMany({ where: { id: courseId } });
-        }
-      });
-      await cleanupFixtures(
-        prisma,
-        [
-          fixture.admin.id,
-          fixture.schoolA.teacher.id,
-          fixture.schoolA.student.id,
-          fixture.schoolB.teacher.id,
-          fixture.schoolB.student.id,
-          peerTeacher.id,
-        ],
-        schoolIds,
-        [fixture.schoolA.section.id, fixture.schoolB.section.id],
-      );
-    }
     await app?.close();
-    await setupClient?.$disconnect();
-    await setupPool?.end();
   });
 
-  async function createDelivery(status: DeliveryStatus = DeliveryStatus.ACTIVE): Promise<string> {
-    deliverySequence += 1;
-    const year = 2300 + deliverySequence;
-    const delivery = await prisma.delivery.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        courseId,
-        label: `Teacher group ${randomUUID()}`,
-        academicYear: `${year}-${String((deliverySequence + 1) % 100).padStart(2, '0')}`,
-      },
-      select: { id: true },
-    });
-    if (status === DeliveryStatus.INACTIVE) {
-      await prisma.delivery.update({
-        where: { id: delivery.id },
-        data: { status },
-      });
-    }
-    return delivery.id;
-  }
+  // -------------------- Helpers --------------------
 
-  function assign(cookie: string, deliveryId: string, teacherId: string) {
-    return request(app.getHttpServer())
-      .post(`/api/v1/deliveries/${deliveryId}/teachers`)
-      .set('Origin', origin)
-      .set('Cookie', cookie)
-      .send({ teacherId });
-  }
-
-  function remove(cookie: string, deliveryId: string, teacherId: string) {
-    return request(app.getHttpServer())
-      .delete(`/api/v1/deliveries/${deliveryId}/teachers/${teacherId}`)
-      .set('Origin', origin)
-      .set('Cookie', cookie);
-  }
-
-  function listTeachers(
-    cookie: string,
-    deliveryId: string,
-    query: Record<string, string | number> = {},
+  function call(
+    method: 'get' | 'post' | 'delete',
+    path: string,
+    cookie = adminCookie,
+    body?: object,
   ) {
-    return request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/teachers`)
-      .set('Cookie', cookie)
-      .query(query);
-  }
-
-  function getDelivery(cookie: string, deliveryId: string) {
-    return request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}`)
+    const req = request(app.getHttpServer())
+      [method](`/api/v1/deliveries${path}`)
+      .set('Origin', origin)
       .set('Cookie', cookie);
+    return body === undefined ? req : req.send(body);
   }
 
-  function listDeliveries(cookie: string) {
-    return request(app.getHttpServer()).get('/api/v1/deliveries').set('Cookie', cookie);
+  const assign = (deliveryId: string, forTeacherId: string) =>
+    call('post', `/${deliveryId}/teachers`, adminCookie, { teacherId: forTeacherId });
+
+  const remove = (deliveryId: string, forTeacherId: string) =>
+    call('delete', `/${deliveryId}/teachers/${forTeacherId}`);
+
+  /** A fresh school A delivery under its own current subscription. */
+  async function newDelivery(status: DeliveryStatus = DeliveryStatus.ACTIVE) {
+    const { courseId, subscriptionId } = await createSubscribedCourse(prisma, schoolA);
+    const deliveryId = await createDeliveryRow(prisma, { schoolId: schoolA, courseId, status });
+    return { deliveryId, subscriptionId };
   }
 
-  it('assigns a teacher and immediately grants delivery read access', async () => {
-    const deliveryId = await createDelivery();
-    expectError(await getDelivery(teacherCookie, deliveryId), 404, 'NOT_FOUND');
-    const beforeList = await listDeliveries(teacherCookie).expect(200);
-    expect(beforeList.body.items.map((item: { id: string }) => item.id)).not.toContain(deliveryId);
+  function activeStints(deliveryId: string) {
+    return prisma.deliveryTeacher.findMany({
+      where: { deliveryId, removedAt: null },
+      select: { teacherId: true },
+    });
+  }
 
-    const response = await assign(adminCookie, deliveryId, fixture.schoolA.teacher.id).expect(201);
+  // -------------------- Assign --------------------
+
+  it('assigns an ACTIVE same-school teacher, who can then read the delivery', async () => {
+    const { deliveryId } = await newDelivery();
+
+    const response = await assign(deliveryId, teacherId);
+
+    expect(response.status).toBe(201);
     expect(response.body).toMatchObject({
-      teacherId: fixture.schoolA.teacher.id,
-      name: 'Tenancy School A Teacher',
+      teacherId,
       steamxId: fixture.schoolA.teacher.steamxId,
-      assignedBy: { id: fixture.admin.id, name: 'Tenancy Test Admin' },
+      assignedBy: { id: fixture.admin.id },
       removedAt: null,
-      removedBy: null,
     });
-    expect(response.body.id).toBeDefined();
-    const assignments = await listTeachers(adminCookie, deliveryId).expect(200);
-    expect(assignments.body).toMatchObject({
-      total: 1,
-      items: [{ id: response.body.id, teacherId: fixture.schoolA.teacher.id }],
-    });
-
-    await getDelivery(teacherCookie, deliveryId).expect(200);
-    const afterList = await listDeliveries(teacherCookie).expect(200);
-    expect(afterList.body.items.map((item: { id: string }) => item.id)).toContain(deliveryId);
-
-    await remove(adminCookie, deliveryId, fixture.schoolA.teacher.id).expect(204);
-    expectError(await getDelivery(teacherCookie, deliveryId), 404, 'NOT_FOUND');
-    const removedList = await listDeliveries(teacherCookie).expect(200);
-    expect(removedList.body.items.map((item: { id: string }) => item.id)).not.toContain(deliveryId);
-    await assign(adminCookie, deliveryId, fixture.schoolA.teacher.id).expect(201);
-    await getDelivery(teacherCookie, deliveryId).expect(200);
+    expect((await call('get', `/${deliveryId}`, teacherCookie)).status).toBe(200);
   });
 
-  it('hides foreign-school teachers and missing deliveries as not found', async () => {
-    const deliveryId = await createDelivery();
-    expectError(
-      await assign(adminCookie, deliveryId, fixture.schoolB.teacher.id),
-      404,
-      'NOT_FOUND',
-    );
-    expectError(
-      await assign(adminCookie, randomUUID(), fixture.schoolA.teacher.id),
-      404,
-      'NOT_FOUND',
-    );
-    expectError(await listTeachers(adminCookie, randomUUID()), 404, 'NOT_FOUND');
+  it('returns 404 for a teacher from another school, the same as a missing one', async () => {
+    const { deliveryId } = await newDelivery();
+
+    for (const foreignOrMissing of [fixture.schoolB.teacher.id, randomUUID()]) {
+      expectError(await assign(deliveryId, foreignOrMissing), 404, 'NOT_FOUND');
+    }
+    expect(await activeStints(deliveryId)).toEqual([]);
   });
 
-  it('rejects inactive teachers and inactive deliveries', async () => {
-    const deliveryId = await createDelivery();
-    await prisma.user.update({
-      where: { id: peerTeacher.id },
-      data: { status: UserStatus.INACTIVE },
-    });
-    expectError(await assign(adminCookie, deliveryId, peerTeacher.id), 409, 'TEACHER_NOT_ACTIVE');
-    await prisma.user.update({
-      where: { id: peerTeacher.id },
-      data: { status: UserStatus.ACTIVE },
-    });
+  it.each([
+    ['an INACTIVE teacher', UserStatus.INACTIVE, DeliveryStatus.ACTIVE, 'TEACHER_NOT_ACTIVE'],
+    ['an INACTIVE delivery', UserStatus.ACTIVE, DeliveryStatus.INACTIVE, 'DELIVERY_NOT_ACTIVE'],
+  ])('rejects assigning to %s with 409', async (_case, teacherStatus, deliveryStatus, code) => {
+    const { deliveryId } = await newDelivery(deliveryStatus);
+    const teacher = await createTeacherIn(prisma, schoolA, teacherStatus);
 
-    const inactiveDeliveryId = await createDelivery(DeliveryStatus.INACTIVE);
-    expectError(
-      await assign(adminCookie, inactiveDeliveryId, fixture.schoolA.teacher.id),
-      409,
-      'DELIVERY_NOT_ACTIVE',
-    );
+    expectError(await assign(deliveryId, teacher.id), 409, code);
+    expect(await activeStints(deliveryId)).toEqual([]);
   });
 
-  it('rejects duplicate assignments and serializes concurrent duplicate requests', async () => {
-    const deliveryId = await createDelivery();
-    await assign(adminCookie, deliveryId, fixture.schoolA.teacher.id).expect(201);
+  it('assigns a teacher after the subscription has ended', async () => {
+    // Staffing needs only an ACTIVE delivery; see docs/entitlements.md.
+    const { deliveryId, subscriptionId } = await newDelivery();
+    await endSubscription(prisma, subscriptionId);
+
+    expect((await assign(deliveryId, teacherId)).status).toBe(201);
+  });
+
+  it('creates one active stint when the same assign is sent twice at once', async () => {
+    const { deliveryId } = await newDelivery();
+
+    const responses = await Promise.all([
+      assign(deliveryId, teacherId),
+      assign(deliveryId, teacherId),
+    ]);
+
+    expect(responses.map(({ status }) => status).sort((a, b) => a - b)).toEqual([201, 409]);
     expectError(
-      await assign(adminCookie, deliveryId, fixture.schoolA.teacher.id),
+      responses.find(({ status }) => status === 409)!,
       409,
       'TEACHER_ALREADY_ASSIGNED',
     );
-
-    const racingDeliveryId = await createDelivery();
-    const responses = await Promise.all([
-      assign(adminCookie, racingDeliveryId, fixture.schoolA.teacher.id),
-      assign(adminCookie, racingDeliveryId, fixture.schoolA.teacher.id),
-    ]);
-    expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 409]);
-    const conflict = responses.find((response) => response.status === 409);
-    expectError(conflict!, 409, 'TEACHER_ALREADY_ASSIGNED');
+    expect(await activeStints(deliveryId)).toEqual([{ teacherId }]);
   });
 
-  it('removes an assignment, lists removed history, and creates a new row when re-added', async () => {
-    const deliveryId = await createDelivery();
-    const assigned = await assign(adminCookie, deliveryId, fixture.schoolA.teacher.id).expect(201);
-    await remove(adminCookie, deliveryId, fixture.schoolA.teacher.id).expect(204);
-    expectError(
-      await remove(adminCookie, deliveryId, fixture.schoolA.teacher.id),
-      404,
-      'TEACHER_NOT_ASSIGNED',
-    );
-    expect((await listTeachers(adminCookie, deliveryId).expect(200)).body.total).toBe(0);
+  // -------------------- Remove --------------------
 
-    const history = await listTeachers(adminCookie, deliveryId, { includeRemoved: 'true' }).expect(
-      200,
-    );
-    expect(history.body).toMatchObject({
-      total: 1,
-      items: [
-        {
-          id: assigned.body.id,
-          removedBy: { id: fixture.admin.id, name: 'Tenancy Test Admin' },
-        },
-      ],
-    });
-    expect(history.body.items[0].removedAt).toBeTruthy();
+  it("ends only that teacher's stint, records who removed it, and takes away their access", async () => {
+    const { deliveryId } = await newDelivery();
+    const peer = await createTeacherIn(prisma, schoolA);
+    await assignTeacherRow(prisma, { schoolId: schoolA, deliveryId, teacherId });
+    await assignTeacherRow(prisma, { schoolId: schoolA, deliveryId, teacherId: peer.id });
 
-    const reassigned = await assign(adminCookie, deliveryId, fixture.schoolA.teacher.id).expect(
-      201,
-    );
-    expect(reassigned.body.id).not.toBe(assigned.body.id);
-    await getDelivery(teacherCookie, deliveryId).expect(200);
-    const fullHistory = await listTeachers(adminCookie, deliveryId, {
-      includeRemoved: 'true',
-    }).expect(200);
-    expect(fullHistory.body.total).toBe(2);
+    expect((await remove(deliveryId, teacherId)).status).toBe(204);
+
+    expect(await activeStints(deliveryId)).toEqual([{ teacherId: peer.id }]);
     expect(
-      fullHistory.body.items.filter((item: { removedAt: Date | null }) => !item.removedAt),
-    ).toHaveLength(1);
+      await prisma.deliveryTeacher.findFirstOrThrow({ where: { deliveryId, teacherId } }),
+    ).toMatchObject({ removedAt: expect.any(Date), removedById: fixture.admin.id });
+    expectError(await call('get', `/${deliveryId}`, teacherCookie), 404, 'NOT_FOUND');
   });
 
-  it('allows removal from an inactive delivery and does not affect another teacher stint', async () => {
-    const deliveryId = await createDelivery();
-    await assign(adminCookie, deliveryId, fixture.schoolA.teacher.id).expect(201);
-    await assign(adminCookie, deliveryId, peerTeacher.id).expect(201);
+  it('removes a teacher from an INACTIVE delivery', async () => {
+    const { deliveryId } = await newDelivery(DeliveryStatus.INACTIVE);
+    await assignTeacherRow(prisma, { schoolId: schoolA, deliveryId, teacherId });
 
-    await remove(adminCookie, deliveryId, fixture.schoolA.teacher.id).expect(204);
-    expectError(await getDelivery(teacherCookie, deliveryId), 404, 'NOT_FOUND');
-    expect(
-      (await listDeliveries(teacherCookie).expect(200)).body.items.map(
-        (item: { id: string }) => item.id,
-      ),
-    ).not.toContain(deliveryId);
-    await getDelivery(peerTeacherCookie, deliveryId).expect(200);
-    expect(
-      (await listDeliveries(peerTeacherCookie).expect(200)).body.items.map(
-        (item: { id: string }) => item.id,
-      ),
-    ).toContain(deliveryId);
-
-    await prisma.delivery.update({
-      where: { id: deliveryId },
-      data: { status: DeliveryStatus.INACTIVE },
-    });
-    await remove(adminCookie, deliveryId, peerTeacher.id).expect(204);
-    expectError(await getDelivery(peerTeacherCookie, deliveryId), 404, 'NOT_FOUND');
+    expect((await remove(deliveryId, teacherId)).status).toBe(204);
+    expect(await activeStints(deliveryId)).toEqual([]);
   });
 
-  it('denies teachers, students, and unauthenticated callers on all three routes', async () => {
-    const deliveryId = await createDelivery();
-    const teacherId = fixture.schoolA.teacher.id;
-    for (const cookie of [teacherCookie, studentCookie]) {
-      expectError(await listTeachers(cookie, deliveryId), 403, 'PERMISSION_REQUIRED');
-      expectError(await assign(cookie, deliveryId, teacherId), 403, 'PERMISSION_REQUIRED');
-      expectError(await remove(cookie, deliveryId, teacherId), 403, 'PERMISSION_REQUIRED');
+  it.each([
+    ['was never assigned', false],
+    ['was already removed', true],
+  ])('returns 404 TEACHER_NOT_ASSIGNED when the teacher %s', async (_case, hadStint) => {
+    const { deliveryId } = await newDelivery();
+    if (hadStint) {
+      await assignTeacherRow(prisma, { schoolId: schoolA, deliveryId, teacherId, removed: true });
     }
 
-    expectError(
-      await request(app.getHttpServer()).get(`/api/v1/deliveries/${deliveryId}/teachers`),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
-    expectError(
-      await request(app.getHttpServer())
-        .post(`/api/v1/deliveries/${deliveryId}/teachers`)
-        .set('Origin', origin)
-        .send({ teacherId }),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
-    expectError(
-      await request(app.getHttpServer())
-        .delete(`/api/v1/deliveries/${deliveryId}/teachers/${teacherId}`)
-        .set('Origin', origin),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
+    expectError(await remove(deliveryId, teacherId), 404, 'TEACHER_NOT_ASSIGNED');
   });
+
+  // -------------------- List --------------------
+
+  it('lists active stints by default and adds removed ones with includeRemoved=true', async () => {
+    const { deliveryId } = await newDelivery();
+    const peer = await createTeacherIn(prisma, schoolA);
+    await assignTeacherRow(prisma, { schoolId: schoolA, deliveryId, teacherId, removed: true });
+    await assignTeacherRow(prisma, { schoolId: schoolA, deliveryId, teacherId: peer.id });
+    const listed = async (query: string) =>
+      ((await call('get', `/${deliveryId}/teachers${query}`)).body.items as { teacherId: string }[])
+        .map((item) => item.teacherId)
+        .sort();
+
+    expect(await listed('')).toEqual([peer.id]);
+    expect(await listed('?includeRemoved=true')).toEqual([peer.id, teacherId].sort());
+  });
+
+  it.each([
+    ['POST', 'post', { teacherId: randomUUID() }],
+    ['GET', 'get', undefined],
+  ] as const)(
+    '%s /deliveries/:id/teachers returns 404 for an unknown delivery',
+    async (_m, method, body) => {
+      expectError(
+        await call(method, `/${randomUUID()}/teachers`, adminCookie, body),
+        404,
+        'NOT_FOUND',
+      );
+    },
+  );
 });

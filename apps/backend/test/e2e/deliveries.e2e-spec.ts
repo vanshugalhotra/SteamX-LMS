@@ -1,8 +1,11 @@
+/**
+ * HTTP behavior of the deliveries API (create, status, rename, read, delete) on a real database.
+ * Each test makes its own course and subscription, so tests never share a term or a cap.
+ * Role and scope status codes for every route live in the access matrix (access-matrix.ts).
+ */
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
@@ -13,881 +16,502 @@ import {
   DeliveryStatus,
   EnrollmentStatus,
   LessonAudience,
-  PrismaClient,
   SchoolStatus,
 } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { addDateDays } from '../../src/subscriptions/subscription-rules.js';
-import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
-import { cleanupFixtures } from '../support/setup/cleanup.js';
-import { loginAsCookie } from '../support/login.js';
+import {
+  addSubscription,
+  assignTeacherRow,
+  createDeliveryRow,
+  createSubscribedCourse,
+  endSubscription,
+} from '../support/factories/deliveries.js';
+import {
+  createTestSchool,
+  createTwoSchoolFixture,
+  type TwoSchoolFixture,
+} from '../support/factories/fixtures.js';
 import { createTestApp } from '../support/create-test-app.js';
 import { expectError } from '../support/expect-error.js';
+import { loginAsCookie } from '../support/login.js';
 
-describe('Deliveries endpoints (e2e)', () => {
+type Method = 'get' | 'post' | 'patch' | 'delete';
+
+describe('Deliveries API (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let setupClient: PrismaClient;
-  let setupPool: Pool;
   let fixture: TwoSchoolFixture;
   let origin: string;
   let adminCookie: string;
   let teacherACookie: string;
   let teacherBCookie: string;
-  let studentCookie: string;
-  let today: string;
-  const createdCourseIds: string[] = [];
+  let schoolA: string;
 
+  // The test database is reset per file, so nothing needs teardown.
   beforeAll(async () => {
-    const databaseUrl = process.env.DATABASE_URL;
-    if (!databaseUrl) {
-      throw new Error('Deliveries e2e tests require DATABASE_URL.');
-    }
-    setupPool = new Pool({ connectionString: databaseUrl });
-    setupClient = new PrismaClient({ adapter: new PrismaPg(setupPool) });
-    await setupClient.$connect();
-
     app = await createTestApp(AppModule);
     prisma = app.get(PrismaService);
-    const config = app.get<ConfigService<Env, true>>(ConfigService);
-    origin = config.get('CORS_ORIGINS', { infer: true })[0] ?? '';
-    if (!origin) {
-      throw new Error('Deliveries e2e tests require a configured CORS_ORIGINS entry.');
-    }
-
+    origin =
+      app.get<ConfigService<Env, true>>(ConfigService).get('CORS_ORIGINS', { infer: true })[0] ??
+      '';
     fixture = await createTwoSchoolFixture(prisma);
-    [adminCookie, teacherACookie, teacherBCookie, studentCookie, today] = await Promise.all([
+    schoolA = fixture.schoolA.school.id;
+    [adminCookie, teacherACookie, teacherBCookie] = await Promise.all([
       loginAsCookie(app, fixture.admin),
       loginAsCookie(app, fixture.schoolA.teacher),
       loginAsCookie(app, fixture.schoolB.teacher),
-      loginAsCookie(app, fixture.schoolA.student),
-      getToday(),
     ]);
   });
 
   afterAll(async () => {
-    if (fixture) {
-      const schoolIds = [fixture.schoolA.school.id, fixture.schoolB.school.id];
-      await prisma.$transaction(async (tx) => {
-        await tx.deliveryEnrollment.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.assignment.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.deliveryLessonRelease.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.deliveryTeacher.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.delivery.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.subscription.deleteMany({ where: { schoolId: { in: schoolIds } } });
-        await tx.lesson.deleteMany({ where: { courseId: { in: createdCourseIds } } });
-        await tx.module.deleteMany({ where: { courseId: { in: createdCourseIds } } });
-        await tx.course.deleteMany({ where: { id: { in: createdCourseIds } } });
-      });
-      await cleanupFixtures(
-        prisma,
-        [
-          fixture.admin.id,
-          fixture.schoolA.teacher.id,
-          fixture.schoolA.student.id,
-          fixture.schoolB.teacher.id,
-          fixture.schoolB.student.id,
-        ],
-        schoolIds,
-        [fixture.schoolA.section.id, fixture.schoolB.section.id],
-      );
-    }
     await app?.close();
-    await setupClient?.$disconnect();
-    await setupPool?.end();
   });
 
-  async function getToday(): Promise<string> {
-    const [row] = await prisma.$queryRaw<{ today: string }[]>`
-      SELECT business_today()::text AS today
-    `;
-    if (!row) {
-      throw new Error('business_today() did not return a date');
-    }
-    return row.today;
-  }
+  // -------------------- Helpers --------------------
 
-  async function createCourse(status: ContentStatus = ContentStatus.ACTIVE): Promise<string> {
-    const course = await prisma.course.create({
-      data: { title: `Delivery course ${randomUUID()}`, status },
-      select: { id: true },
-    });
-    createdCourseIds.push(course.id);
-    return course.id;
-  }
-
-  async function createSubscription(
-    schoolId: string,
-    courseId: string,
-    options: { startDate?: string; endDate?: string; maxDeliveries?: number } = {},
-  ): Promise<string> {
-    const id = randomUUID();
-    await prisma.$executeRaw`
-      INSERT INTO subscriptions
-        (id, school_id, course_id, start_date, end_date, max_deliveries, updated_at)
-      VALUES
-        (${id}::uuid, ${schoolId}::uuid, ${courseId}::uuid,
-         ${options.startDate ?? today}::date, ${options.endDate ?? addDateDays(today, 30)}::date,
-         ${options.maxDeliveries ?? 5}, now())
-    `;
-    return id;
-  }
-
-  function createDelivery(
-    cookie: string,
-    options: {
-      schoolId?: string;
-      courseId: string;
-      academicYear: string;
-      label?: string;
-    },
-  ) {
-    return request(app.getHttpServer())
-      .post('/api/v1/deliveries')
-      .set('Origin', origin)
-      .set('Cookie', cookie)
-      .send({
-        schoolId: options.schoolId ?? fixture.schoolA.school.id,
-        courseId: options.courseId,
-        academicYear: options.academicYear,
-        label: options.label ?? `Delivery ${randomUUID()}`,
-      });
-  }
-
-  function listDeliveries(cookie: string, query: Record<string, string | number> = {}) {
-    return request(app.getHttpServer())
-      .get('/api/v1/deliveries')
-      .set('Cookie', cookie)
-      .query(query);
-  }
-
-  function getDelivery(cookie: string, id: string) {
-    return request(app.getHttpServer()).get(`/api/v1/deliveries/${id}`).set('Cookie', cookie);
-  }
-
-  function updateDeliveryStatus(cookie: string, id: string, status: DeliveryStatus) {
-    return request(app.getHttpServer())
-      .patch(`/api/v1/deliveries/${id}/status`)
-      .set('Origin', origin)
-      .set('Cookie', cookie)
-      .send({ status });
-  }
-
-  function updateDeliveryLabel(cookie: string, id: string, label: string) {
-    return request(app.getHttpServer())
-      .patch(`/api/v1/deliveries/${id}`)
-      .set('Origin', origin)
-      .set('Cookie', cookie)
-      .send({ label });
-  }
-
-  function deleteDelivery(cookie: string, id: string) {
-    return request(app.getHttpServer())
-      .delete(`/api/v1/deliveries/${id}`)
+  function call(method: Method, path: string, cookie = adminCookie, body?: object) {
+    const req = request(app.getHttpServer())
+      [method](`/api/v1/deliveries${path}`)
       .set('Origin', origin)
       .set('Cookie', cookie);
+    return body === undefined ? req : req.send(body);
   }
 
-  async function createDirectDelivery(
-    schoolId: string,
-    courseId: string,
-    label: string,
-    academicYear: string,
-    status: DeliveryStatus = DeliveryStatus.ACTIVE,
-  ): Promise<{ id: string }> {
-    return prisma.delivery.create({
-      data: { schoolId, courseId, label, academicYear, status },
-      select: { id: true },
-    });
-  }
-
-  it('creates deliveries and enforces the active delivery cap on create and reactivation', async () => {
-    const courseId = await createCourse();
-    await createSubscription(fixture.schoolA.school.id, courseId, { maxDeliveries: 2 });
-
-    const first = await createDelivery(adminCookie, {
+  function createBody(courseId: string, overrides: Record<string, unknown> = {}) {
+    return {
+      schoolId: schoolA,
       courseId,
       academicYear: '2030-31',
-      label: 'Grade 5 Blue',
-    }).expect(201);
-    expect(first.body).toMatchObject({
-      schoolId: fixture.schoolA.school.id,
+      label: `Group ${randomUUID().slice(0, 8)}`,
+      ...overrides,
+    };
+  }
+
+  function itemIds(response: request.Response): string[] {
+    return (response.body.items as { id: string }[]).map(({ id }) => id);
+  }
+
+  async function storedStatus(deliveryId: string) {
+    return (await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryId } })).status;
+  }
+
+  // -------------------- Create --------------------
+
+  it('creates an ACTIVE delivery with a trimmed label and a derived displayName', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
+
+    const response = await call('post', '', adminCookie, createBody(courseId, { label: ' Blue ' }));
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      schoolId: schoolA,
       course: { id: courseId },
-      label: 'Grade 5 Blue',
+      label: 'Blue',
       academicYear: '2030-31',
       status: DeliveryStatus.ACTIVE,
-      displayName: `${first.body.course.title} - Grade 5 Blue - 2030-31`,
+      displayName: `${response.body.course.title} - Blue - 2030-31`,
       subscriptionActive: true,
     });
-    expect(first.body).not.toHaveProperty('courseId');
-    expect(first.body).not.toHaveProperty('classSectionId');
-    expect(first.body).not.toHaveProperty('classSection');
-
-    const second = await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2030-31',
-      label: 'Grade 5 Green',
-    }).expect(201);
-    const atCap = await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2032-33',
-      label: 'Grade 6',
-    });
-    expectError(atCap, 409, 'DELIVERY_LIMIT_REACHED');
-    expect(atCap.body.message).toContain('2/2');
-    // Pins the exact cap message and used/max details produced on create.
-    expect(atCap.body.message).toBe('Active delivery limit reached (2/2 used)');
-
-    await updateDeliveryStatus(adminCookie, first.body.id, DeliveryStatus.INACTIVE).expect(200);
-    await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2032-33',
-      label: 'Grade 6',
-    }).expect(201);
-    expectError(
-      await updateDeliveryStatus(adminCookie, first.body.id, DeliveryStatus.ACTIVE),
-      409,
-      'DELIVERY_LIMIT_REACHED',
-    );
-    await updateDeliveryStatus(adminCookie, second.body.id, DeliveryStatus.ACTIVE).expect(200);
   });
 
-  it('requires a current subscription for platform admins, including on reactivation, and renewals restore access', async () => {
-    const expiredCourseId = await createCourse();
-    const expiredSubscriptionId = await createSubscription(
-      fixture.schoolA.school.id,
-      expiredCourseId,
-      { startDate: addDateDays(today, -10), endDate: addDateDays(today, -1) },
-    );
+  it.each([
+    // forbidNonWhitelisted is what blocks mass assignment of fields like status.
+    ['an unknown field', { status: 'INACTIVE' }],
+    ['a malformed academic year', { academicYear: '26-27' }],
+  ])('rejects a create body with %s', async (_case, overrides) => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
     expectError(
-      await createDelivery(adminCookie, { courseId: expiredCourseId, academicYear: '2030-31' }),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    );
-
-    const noSubscriptionCourseId = await createCourse();
-    expectError(
-      await createDelivery(adminCookie, {
-        courseId: noSubscriptionCourseId,
-        academicYear: '2030-31',
-      }),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    );
-
-    const upcomingCourseId = await createCourse();
-    await createSubscription(fixture.schoolA.school.id, upcomingCourseId, {
-      startDate: addDateDays(today, 2),
-    });
-    expectError(
-      await createDelivery(adminCookie, { courseId: upcomingCourseId, academicYear: '2030-31' }),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    );
-
-    const activeCourseId = await createCourse();
-    const activeSubscriptionId = await createSubscription(
-      fixture.schoolA.school.id,
-      activeCourseId,
-      { startDate: addDateDays(today, -10) },
-    );
-    const delivery = await createDelivery(adminCookie, {
-      courseId: activeCourseId,
-      academicYear: '2030-31',
-    }).expect(201);
-    await prisma.subscription.update({
-      where: { id: activeSubscriptionId },
-      data: { endDate: new Date(`${addDateDays(today, -1)}T00:00:00.000Z`) },
-    });
-    await updateDeliveryStatus(adminCookie, delivery.body.id, DeliveryStatus.INACTIVE).expect(200);
-    expectError(
-      await updateDeliveryStatus(adminCookie, delivery.body.id, DeliveryStatus.ACTIVE),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    );
-
-    const renewed = await request(app.getHttpServer())
-      .post(`/api/v1/subscriptions/${expiredSubscriptionId}/renew`)
-      .set('Origin', origin)
-      .set('Cookie', adminCookie)
-      .send({ endDate: addDateDays(today, 30) })
-      .expect(201);
-    expect(renewed.body.status).toBe('ACTIVE');
-    await createDelivery(adminCookie, {
-      courseId: expiredCourseId,
-      academicYear: '2030-31',
-    }).expect(201);
-  });
-
-  it('rejects duplicate delivery labels and inactive courses, but permits another year', async () => {
-    const courseId = await createCourse();
-    await createSubscription(fixture.schoolA.school.id, courseId);
-    const created = await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2030-31',
-      label: ' Science ',
-    }).expect(201);
-    expect(created.body.label).toBe('Science');
-    expectError(
-      await createDelivery(adminCookie, {
-        courseId,
-        academicYear: '2030-31',
-        label: 'science',
-      }),
-      409,
-      'DELIVERY_ALREADY_EXISTS',
-    );
-    await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2030-31',
-      label: '',
-    }).expect(400);
-    await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2031-32',
-      label: 'Science',
-    }).expect(201);
-    expectError(
-      await request(app.getHttpServer())
-        .post('/api/v1/deliveries')
-        .set('Origin', origin)
-        .set('Cookie', adminCookie)
-        .send({
-          schoolId: fixture.schoolA.school.id,
-          courseId,
-          academicYear: '2033-34',
-          label: 'Science',
-          unknown: true,
-        }),
+      await call('post', '', adminCookie, createBody(courseId, overrides)),
       400,
       'VALIDATION_ERROR',
     );
+  });
 
-    for (const status of [ContentStatus.DRAFT, ContentStatus.ARCHIVED]) {
-      const inactiveCourseId = await createCourse(status);
+  it.each(['schoolId', 'courseId'])('returns 404 when %s is unknown', async (field) => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
+    expectError(
+      await call('post', '', adminCookie, createBody(courseId, { [field]: randomUUID() })),
+      404,
+      'NOT_FOUND',
+    );
+  });
+
+  it.each([ContentStatus.DRAFT, ContentStatus.ARCHIVED])(
+    'rejects a %s course with 409 COURSE_NOT_ACTIVE',
+    async (status) => {
+      const course = await prisma.course.create({
+        data: { title: `Inactive course ${randomUUID()}`, status },
+      });
       expectError(
-        await createDelivery(adminCookie, {
-          courseId: inactiveCourseId,
-          academicYear: '2030-31',
-        }),
+        await call('post', '', adminCookie, createBody(course.id)),
         409,
         'COURSE_NOT_ACTIVE',
       );
-    }
-  });
+    },
+  );
 
-  it('returns 404 for an unknown school or course', async () => {
-    const courseId = await createCourse();
-    await createSubscription(fixture.schoolA.school.id, courseId);
+  it.each([
+    ['ended', { from: -30, to: -1 }],
+    ['not started', { from: 2, to: 30 }],
+  ])('returns 403 SUBSCRIPTION_EXPIRED when the only term has %s', async (_case, term) => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA, term);
     expectError(
-      await createDelivery(adminCookie, {
-        schoolId: randomUUID(),
-        courseId,
-        academicYear: '2030-31',
-      }),
-      404,
-      'NOT_FOUND',
-    );
-    expectError(
-      await createDelivery(adminCookie, {
-        courseId: randomUUID(),
-        academicYear: '2030-31',
-      }),
-      404,
-      'NOT_FOUND',
+      await call('post', '', adminCookie, createBody(courseId)),
+      403,
+      'SUBSCRIPTION_EXPIRED',
     );
   });
 
-  it('distinguishes labels case-insensitively within school, course, and year', async () => {
-    const courseId = await createCourse();
-    await createSubscription(fixture.schoolA.school.id, courseId);
-    await createSubscription(fixture.schoolB.school.id, courseId);
-    const sameSchool = await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2034-35',
-      label: 'Advanced',
-    }).expect(201);
-    const otherLabel = await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2034-35',
-      label: 'Foundation',
-    }).expect(201);
-    const otherYear = await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2035-36',
-      label: 'Advanced',
-    }).expect(201);
-    const otherSchool = await createDelivery(adminCookie, {
-      schoolId: fixture.schoolB.school.id,
-      courseId,
-      academicYear: '2034-35',
-      label: 'Advanced',
-    }).expect(201);
-
-    expect(
-      new Set([sameSchool.body.id, otherLabel.body.id, otherYear.body.id, otherSchool.body.id])
-        .size,
-    ).toBe(4);
-  });
-
-  it('renames inactive deliveries without subscription access and derives displayName', async () => {
-    const courseId = await createCourse();
-    const subscriptionId = await createSubscription(fixture.schoolA.school.id, courseId, {
-      startDate: addDateDays(today, -10),
-    });
-    const delivery = await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2036-37',
-      label: 'Original',
-    }).expect(201);
-    await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2036-37',
-      label: 'Reserved',
-    }).expect(201);
-    await updateDeliveryStatus(adminCookie, delivery.body.id, DeliveryStatus.INACTIVE).expect(200);
-    await prisma.subscription.update({
-      where: { id: subscriptionId },
-      data: { endDate: new Date(`${addDateDays(today, -1)}T00:00:00.000Z`) },
-    });
-
-    const renamed = await updateDeliveryLabel(adminCookie, delivery.body.id, ' Renamed ').expect(
-      200,
-    );
-    expect(renamed.body).toMatchObject({
-      label: 'Renamed',
-      status: DeliveryStatus.INACTIVE,
-      subscriptionActive: false,
-      displayName: `${delivery.body.course.title} - Renamed - 2036-37`,
+  it('returns 403 SUBSCRIPTION_EXPIRED when the school never subscribed to the course', async () => {
+    const course = await prisma.course.create({
+      data: { title: `Unsubscribed ${randomUUID()}`, status: ContentStatus.ACTIVE },
     });
     expectError(
-      await updateDeliveryLabel(adminCookie, delivery.body.id, 'rEsErVeD'),
+      await call('post', '', adminCookie, createBody(course.id)),
+      403,
+      'SUBSCRIPTION_EXPIRED',
+    );
+  });
+
+  it('rejects a label already used in the same school, course and year, ignoring case', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
+    await createDeliveryRow(prisma, {
+      schoolId: schoolA,
+      courseId,
+      label: 'Science',
+      academicYear: '2030-31',
+    });
+
+    expectError(
+      await call('post', '', adminCookie, createBody(courseId, { label: 'sCIENCE' })),
       409,
       'DELIVERY_ALREADY_EXISTS',
     );
-    expectError(
-      await updateDeliveryLabel(teacherACookie, delivery.body.id, 'Teacher'),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-    expectError(await updateDeliveryLabel(adminCookie, randomUUID(), 'Missing'), 404, 'NOT_FOUND');
-    expectError(
-      await updateDeliveryLabel(adminCookie, delivery.body.id, '   '),
-      400,
-      'VALIDATION_ERROR',
-    );
   });
 
-  it('rejects delivery creation for an inactive school', async () => {
-    const courseId = await createCourse();
-    await createSubscription(fixture.schoolB.school.id, courseId);
-    await prisma.school.update({
-      where: { id: fixture.schoolB.school.id },
-      data: { status: SchoolStatus.INACTIVE },
+  it.each([
+    ['another academic year', () => ({ academicYear: '2031-32' })],
+    ['another school', () => ({ schoolId: fixture.schoolB.school.id })],
+  ])('allows the same label in %s', async (_case, overrides) => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
+    await addSubscription(prisma, fixture.schoolB.school.id, courseId);
+    await createDeliveryRow(prisma, {
+      schoolId: schoolA,
+      courseId,
+      label: 'Science',
+      academicYear: '2030-31',
     });
-    try {
-      expectError(
-        await createDelivery(adminCookie, {
-          schoolId: fixture.schoolB.school.id,
-          courseId,
-          academicYear: '2030-31',
-          label: 'School B group',
-        }),
-        409,
-        'SCHOOL_INACTIVE',
-      );
-    } finally {
-      await prisma.school.update({
-        where: { id: fixture.schoolB.school.id },
-        data: { status: SchoolStatus.ACTIVE },
-      });
-    }
+
+    const response = await call(
+      'post',
+      '',
+      adminCookie,
+      createBody(courseId, { ...overrides(), label: 'Science' }),
+    );
+
+    expect(response.status).toBe(201);
   });
 
-  it('rejects delivery reactivation for an inactive school, the same as creation', async () => {
-    const courseId = await createCourse();
-    await createSubscription(fixture.schoolB.school.id, courseId);
-    const delivery = await createDelivery(adminCookie, {
+  it('rejects a create beyond the cap of ACTIVE deliveries and reports used/max', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA, { maxDeliveries: 1 });
+    await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
+
+    const response = await call('post', '', adminCookie, createBody(courseId));
+
+    expectError(response, 409, 'DELIVERY_LIMIT_REACHED');
+    expect(response.body.message).toBe('Active delivery limit reached (1/1 used)');
+  });
+
+  it('gives the last slot to one of two concurrent creates and 409 to the other', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA, { maxDeliveries: 1 });
+
+    const responses = await Promise.all([
+      call('post', '', adminCookie, createBody(courseId)),
+      call('post', '', adminCookie, createBody(courseId)),
+    ]);
+
+    expect(responses.map(({ status }) => status).sort((a, b) => a - b)).toEqual([201, 409]);
+    expectError(
+      responses.find(({ status }) => status === 409)!,
+      409,
+      'DELIVERY_LIMIT_REACHED',
+    );
+    expect(await prisma.delivery.count({ where: { courseId } })).toBe(1);
+  });
+
+  // -------------------- Status --------------------
+
+  it.each(['create', 'reactivate'] as const)(
+    'rejects %s for an INACTIVE school with 409 SCHOOL_INACTIVE',
+    async (action) => {
+      // Own school, so deactivating it cannot affect other tests.
+      const school = await prisma.$transaction((tx) => createTestSchool(tx, 'Inactive school'));
+      const { courseId } = await createSubscribedCourse(prisma, school.id);
+      const deliveryId = await createDeliveryRow(prisma, {
+        schoolId: school.id,
+        courseId,
+        status: DeliveryStatus.INACTIVE,
+      });
+      await prisma.school.update({
+        where: { id: school.id },
+        data: { status: SchoolStatus.INACTIVE },
+      });
+
+      const response =
+        action === 'create'
+          ? await call('post', '', adminCookie, createBody(courseId, { schoolId: school.id }))
+          : await call('patch', `/${deliveryId}/status`, adminCookie, { status: 'ACTIVE' });
+
+      expectError(response, 409, 'SCHOOL_INACTIVE');
+      expect(await storedStatus(deliveryId)).toBe(DeliveryStatus.INACTIVE);
+    },
+  );
+
+  it('deactivates a delivery after its subscription has ended', async () => {
+    const { courseId, subscriptionId } = await createSubscribedCourse(prisma, schoolA);
+    const deliveryId = await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
+    await endSubscription(prisma, subscriptionId);
+
+    const response = await call('patch', `/${deliveryId}/status`, adminCookie, {
+      status: 'INACTIVE',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ status: 'INACTIVE', subscriptionActive: false });
+  });
+
+  it('rejects reactivation after the subscription has ended with 403 SUBSCRIPTION_EXPIRED', async () => {
+    const { courseId, subscriptionId } = await createSubscribedCourse(prisma, schoolA);
+    const deliveryId = await createDeliveryRow(prisma, {
+      schoolId: schoolA,
+      courseId,
+      status: DeliveryStatus.INACTIVE,
+    });
+    await endSubscription(prisma, subscriptionId);
+
+    expectError(
+      await call('patch', `/${deliveryId}/status`, adminCookie, { status: 'ACTIVE' }),
+      403,
+      'SUBSCRIPTION_EXPIRED',
+    );
+    expect(await storedStatus(deliveryId)).toBe(DeliveryStatus.INACTIVE);
+  });
+
+  it('rejects reactivation when other ACTIVE deliveries already fill the cap', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA, { maxDeliveries: 1 });
+    const inactiveId = await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
+    await prisma.delivery.update({
+      where: { id: inactiveId },
+      data: { status: DeliveryStatus.INACTIVE },
+    });
+    // Succeeds only because INACTIVE deliveries do not count toward the cap.
+    await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
+
+    expectError(
+      await call('patch', `/${inactiveId}/status`, adminCookie, { status: 'ACTIVE' }),
+      409,
+      'DELIVERY_LIMIT_REACHED',
+    );
+  });
+
+  // -------------------- Rename --------------------
+
+  it('renames an INACTIVE delivery after its subscription ended and re-derives displayName', async () => {
+    const { courseId, subscriptionId } = await createSubscribedCourse(prisma, schoolA);
+    const deliveryId = await createDeliveryRow(prisma, {
+      schoolId: schoolA,
+      courseId,
+      status: DeliveryStatus.INACTIVE,
+      academicYear: '2036-37',
+    });
+    await endSubscription(prisma, subscriptionId);
+
+    const response = await call('patch', `/${deliveryId}`, adminCookie, { label: ' Renamed ' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      label: 'Renamed',
+      displayName: `${response.body.course.title} - Renamed - 2036-37`,
+    });
+  });
+
+  it('rejects a rename to a label another delivery uses, ignoring case', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
+    await createDeliveryRow(prisma, { schoolId: schoolA, courseId, label: 'Reserved' });
+    const deliveryId = await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
+
+    expectError(
+      await call('patch', `/${deliveryId}`, adminCookie, { label: 'rEsErVeD' }),
+      409,
+      'DELIVERY_ALREADY_EXISTS',
+    );
+  });
+
+  // -------------------- Read --------------------
+
+  it('lists to a teacher only the deliveries where they hold an active assignment', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
+    await addSubscription(prisma, fixture.schoolB.school.id, courseId);
+    const teacherId = fixture.schoolA.teacher.id;
+    const assigned = await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
+    const removed = await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
+    await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
+    const foreign = await createDeliveryRow(prisma, {
       schoolId: fixture.schoolB.school.id,
       courseId,
-      academicYear: '2030-31',
-      label: 'School B reactivation',
-    }).expect(201);
-    await updateDeliveryStatus(adminCookie, delivery.body.id, DeliveryStatus.INACTIVE).expect(200);
-    await prisma.school.update({
-      where: { id: fixture.schoolB.school.id },
-      data: { status: SchoolStatus.INACTIVE },
     });
-    try {
-      expectError(
-        await updateDeliveryStatus(adminCookie, delivery.body.id, DeliveryStatus.ACTIVE),
-        409,
-        'SCHOOL_INACTIVE',
-      );
-      const stored = await prisma.delivery.findUniqueOrThrow({
-        where: { id: delivery.body.id },
-        select: { status: true },
-      });
-      expect(stored.status).toBe(DeliveryStatus.INACTIVE);
-    } finally {
-      await prisma.school.update({
-        where: { id: fixture.schoolB.school.id },
-        data: { status: SchoolStatus.ACTIVE },
-      });
-    }
-    await updateDeliveryStatus(adminCookie, delivery.body.id, DeliveryStatus.ACTIVE).expect(200);
+    await assignTeacherRow(prisma, { schoolId: schoolA, deliveryId: assigned, teacherId });
+    await assignTeacherRow(prisma, {
+      schoolId: schoolA,
+      deliveryId: removed,
+      teacherId,
+      removed: true,
+    });
+    await assignTeacherRow(prisma, {
+      schoolId: fixture.schoolB.school.id,
+      deliveryId: foreign,
+      teacherId: fixture.schoolB.teacher.id,
+    });
+
+    const response = await call('get', `?courseId=${courseId}`, teacherACookie);
+
+    expect(response.status).toBe(200);
+    expect(itemIds(response)).toEqual([assigned]);
   });
 
-  it('filters and paginates results with subscription activity derived per school-course pair', async () => {
-    const activeCourseId = await createCourse();
-    await createSubscription(fixture.schoolA.school.id, activeCourseId);
-    const first = await createDelivery(adminCookie, {
-      courseId: activeCourseId,
-      academicYear: '2030-31',
-      label: 'First',
-    }).expect(201);
-    const second = await createDelivery(adminCookie, {
-      courseId: activeCourseId,
-      academicYear: '2031-32',
-      label: 'Second',
-    }).expect(201);
-    await updateDeliveryStatus(adminCookie, second.body.id, DeliveryStatus.INACTIVE).expect(200);
-
-    const expiredCourseId = await createCourse();
-    const expiredSubscriptionId = await createSubscription(
-      fixture.schoolA.school.id,
-      expiredCourseId,
-      { startDate: addDateDays(today, -10) },
-    );
-    const expiredDelivery = await createDelivery(adminCookie, {
-      courseId: expiredCourseId,
-      academicYear: '2032-33',
-      label: 'Expired',
-    }).expect(201);
-    await prisma.subscription.update({
-      where: { id: expiredSubscriptionId },
-      data: { endDate: new Date(`${addDateDays(today, -1)}T00:00:00.000Z`) },
-    });
-
-    const pageOne = await listDeliveries(adminCookie, {
-      courseId: activeCourseId,
-      page: 1,
-      limit: 1,
-    }).expect(200);
-    expect(pageOne.body).toMatchObject({ page: 1, limit: 1, total: 2 });
-    expect(pageOne.body.items).toHaveLength(1);
-    const pageTwo = await listDeliveries(adminCookie, {
-      courseId: activeCourseId,
-      page: 2,
-      limit: 1,
-    }).expect(200);
-    expect(pageTwo.body.items).toHaveLength(1);
-    const all = [...pageOne.body.items, ...pageTwo.body.items] as {
-      id: string;
-      subscriptionActive: boolean;
-      createdAt: string;
-    }[];
-    expect(Date.parse(all[0]!.createdAt)).toBeGreaterThanOrEqual(Date.parse(all[1]!.createdAt));
-    expect(all.find(({ id }) => id === first.body.id)?.subscriptionActive).toBe(true);
-    expect(all.find(({ id }) => id === second.body.id)?.subscriptionActive).toBe(true);
-    expect(
-      (await listDeliveries(adminCookie, { courseId: expiredCourseId })).body.items.find(
-        ({ id }: { id: string }) => id === expiredDelivery.body.id,
-      )?.subscriptionActive,
-    ).toBe(false);
-
-    expect(
-      (await listDeliveries(adminCookie, { courseId: activeCourseId })).body.items.map(
-        (item: { id: string }) => item.id,
-      ),
-    ).toEqual(expect.arrayContaining([first.body.id, second.body.id]));
-    expect(
-      (
-        await listDeliveries(adminCookie, {
-          courseId: activeCourseId,
-          academicYear: '2030-31',
-        })
-      ).body.items.map((item: { id: string }) => item.id),
-    ).toEqual([first.body.id]);
-    expect(
-      (
-        await listDeliveries(adminCookie, {
-          courseId: activeCourseId,
-          status: 'INACTIVE',
-        })
-      ).body.items.map((item: { id: string }) => item.id),
-    ).toEqual([second.body.id]);
+  it("returns 404 when a teacher asks for another school's deliveries", async () => {
+    expectError(await call('get', `?schoolId=${schoolA}`, teacherBCookie), 404, 'NOT_FOUND');
   });
 
-  it('limits teacher visibility to active assignments and denies cross-school access', async () => {
-    const courseId = await createCourse();
-    await createSubscription(fixture.schoolA.school.id, courseId);
-    await createSubscription(fixture.schoolB.school.id, courseId);
-    const assigned = await createDirectDelivery(
-      fixture.schoolA.school.id,
+  it('filters the list by course, academic year and status', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
+    const match = await createDeliveryRow(prisma, {
+      schoolId: schoolA,
       courseId,
-      'Assigned',
-      '2030-31',
-    );
-    const removed = await createDirectDelivery(
-      fixture.schoolA.school.id,
-      courseId,
-      'Removed',
-      '2031-32',
-    );
-    const otherSchool = await createDirectDelivery(
-      fixture.schoolB.school.id,
-      courseId,
-      'Foreign',
-      '2030-31',
-    );
-    await prisma.deliveryTeacher.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        deliveryId: assigned.id,
-        teacherId: fixture.schoolA.teacher.id,
-      },
+      academicYear: '2030-31',
     });
-    await prisma.deliveryTeacher.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        deliveryId: removed.id,
-        teacherId: fixture.schoolA.teacher.id,
-        removedAt: new Date(),
-      },
-    });
-    await prisma.deliveryTeacher.create({
-      data: {
-        schoolId: fixture.schoolB.school.id,
-        deliveryId: otherSchool.id,
-        teacherId: fixture.schoolB.teacher.id,
-      },
+    await createDeliveryRow(prisma, { schoolId: schoolA, courseId, academicYear: '2031-32' });
+    await createDeliveryRow(prisma, {
+      schoolId: schoolA,
+      courseId,
+      academicYear: '2030-31',
+      status: DeliveryStatus.INACTIVE,
     });
 
-    const list = await listDeliveries(teacherACookie).expect(200);
-    expect(list.body.items.map((item: { id: string }) => item.id)).toContain(assigned.id);
-    expect(list.body.items.map((item: { id: string }) => item.id)).not.toContain(removed.id);
-    expect(list.body.items.map((item: { id: string }) => item.id)).not.toContain(otherSchool.id);
-    await getDelivery(teacherACookie, assigned.id).expect(200);
-    expectError(await getDelivery(teacherACookie, removed.id), 404, 'NOT_FOUND');
-    expectError(await getDelivery(teacherACookie, otherSchool.id), 404, 'NOT_FOUND');
+    const response = await call('get', `?courseId=${courseId}&academicYear=2030-31&status=ACTIVE`);
+
+    expect(itemIds(response)).toEqual([match]);
+  });
+
+  it('reports subscriptionActive from each delivery’s own school-course pair', async () => {
+    const current = await createSubscribedCourse(prisma, schoolA);
+    const ended = await createSubscribedCourse(prisma, schoolA);
+    const currentDelivery = await createDeliveryRow(prisma, {
+      schoolId: schoolA,
+      courseId: current.courseId,
+    });
+    const endedDelivery = await createDeliveryRow(prisma, {
+      schoolId: schoolA,
+      courseId: ended.courseId,
+    });
+    await endSubscription(prisma, ended.subscriptionId);
+
+    const response = await call('get', `?schoolId=${schoolA}&limit=100`);
+    const activeById = new Map(
+      (response.body.items as { id: string; subscriptionActive: boolean }[]).map((item) => [
+        item.id,
+        item.subscriptionActive,
+      ]),
+    );
+
+    expect(activeById.get(currentDelivery)).toBe(true);
+    expect(activeById.get(endedDelivery)).toBe(false);
+  });
+
+  it.each([
+    ['GET /deliveries/:id', 'get', '', undefined],
+    ['PATCH /deliveries/:id', 'patch', '', { label: 'Missing' }],
+    ['PATCH /deliveries/:id/status', 'patch', '/status', { status: 'INACTIVE' }],
+    ['DELETE /deliveries/:id', 'delete', '', undefined],
+  ] as const)('%s returns 404 for an unknown delivery', async (_route, method, suffix, body) => {
     expectError(
-      await listDeliveries(teacherBCookie, { schoolId: fixture.schoolA.school.id }),
+      await call(method, `/${randomUUID()}${suffix}`, adminCookie, body),
       404,
       'NOT_FOUND',
     );
-    expectError(await getDelivery(teacherBCookie, assigned.id), 404, 'NOT_FOUND');
-
-    expectError(
-      await createDelivery(teacherACookie, { courseId, academicYear: '2032-33' }),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-    expectError(
-      await updateDeliveryStatus(teacherACookie, assigned.id, DeliveryStatus.INACTIVE),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-    expectError(
-      await request(app.getHttpServer())
-        .patch(`/api/v1/deliveries/${assigned.id}`)
-        .set('Origin', origin)
-        .set('Cookie', teacherACookie)
-        .send({ label: 'Teacher rename' }),
-      403,
-      'PERMISSION_REQUIRED',
-    );
   });
 
-  it('denies students on every delivery route and unauthenticated callers before authorization', async () => {
-    const courseId = await createCourse();
-    await createSubscription(fixture.schoolA.school.id, courseId);
-    const delivery = await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2030-31',
-    }).expect(201);
+  // -------------------- Delete --------------------
 
-    expectError(
-      await createDelivery(studentCookie, { courseId, academicYear: '2031-32' }),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-    expectError(await listDeliveries(studentCookie), 403, 'PERMISSION_REQUIRED');
-    expectError(await getDelivery(studentCookie, delivery.body.id), 403, 'PERMISSION_REQUIRED');
-    expectError(
-      await updateDeliveryStatus(studentCookie, delivery.body.id, DeliveryStatus.INACTIVE),
-      403,
-      'PERMISSION_REQUIRED',
-    );
-
-    const anonymousPost = await request(app.getHttpServer())
-      .post('/api/v1/deliveries')
-      .set('Origin', origin)
-      .send({
-        schoolId: fixture.schoolA.school.id,
-        courseId,
-        academicYear: '2032-33',
-        label: 'Anonymous',
-      });
-    expectError(anonymousPost, 401, 'AUTHENTICATION_FAILED');
-    expectError(
-      await request(app.getHttpServer()).get('/api/v1/deliveries'),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
-    expectError(
-      await request(app.getHttpServer()).get(`/api/v1/deliveries/${delivery.body.id}`),
-      401,
-      'AUTHENTICATION_FAILED',
-    );
-    const anonymousPatch = await request(app.getHttpServer())
-      .patch(`/api/v1/deliveries/${delivery.body.id}/status`)
-      .set('Origin', origin)
-      .send({ status: DeliveryStatus.INACTIVE });
-    expectError(anonymousPatch, 401, 'AUTHENTICATION_FAILED');
-  });
-
-  it('deletes empty deliveries and reports enrollment or assignment blockers', async () => {
-    const courseId = await createCourse();
-    const subscriptionId = await createSubscription(fixture.schoolA.school.id, courseId, {
-      maxDeliveries: 1,
-    });
-    const empty = await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2040-41',
-      label: 'Empty',
-    }).expect(201);
-    await prisma.deliveryTeacher.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        deliveryId: empty.body.id,
-        teacherId: fixture.schoolA.teacher.id,
-      },
+  it('deletes an unused delivery together with its teacher stints and lesson releases', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
+    const deliveryId = await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
+    await assignTeacherRow(prisma, {
+      schoolId: schoolA,
+      deliveryId,
+      teacherId: fixture.schoolA.teacher.id,
     });
     const module = await prisma.module.create({
-      data: {
-        courseId,
-        title: 'Delete module',
-        position: 1,
-        status: ContentStatus.ACTIVE,
-      },
+      data: { courseId, title: 'Module', position: 1, status: ContentStatus.ACTIVE },
     });
     const lesson = await prisma.lesson.create({
       data: {
         moduleId: module.id,
         courseId,
-        title: 'Delete lesson release',
+        title: 'Lesson',
         position: 1,
         status: ContentStatus.ACTIVE,
         audience: LessonAudience.STUDENT,
       },
     });
     await prisma.deliveryLessonRelease.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        deliveryId: empty.body.id,
-        lessonId: lesson.id,
-        courseId,
-        releasedById: fixture.admin.id,
-      },
-    });
-    await deleteDelivery(adminCookie, empty.body.id).expect(204);
-    expect(await prisma.delivery.findUnique({ where: { id: empty.body.id } })).toBeNull();
-    expect(await prisma.deliveryTeacher.count({ where: { deliveryId: empty.body.id } })).toBe(0);
-    expect(await prisma.deliveryLessonRelease.count({ where: { deliveryId: empty.body.id } })).toBe(
-      0,
-    );
-
-    const replacement = await createDelivery(adminCookie, {
-      courseId,
-      academicYear: '2041-42',
-      label: 'Replacement',
-    }).expect(201);
-    await deleteDelivery(adminCookie, replacement.body.id).expect(204);
-    await prisma.subscription.update({
-      where: { id: subscriptionId },
-      data: { maxDeliveries: 5 },
+      data: { schoolId: schoolA, deliveryId, lessonId: lesson.id, courseId },
     });
 
-    const active = await createDirectDelivery(
-      fixture.schoolA.school.id,
-      courseId,
-      'Active enrollment',
-      '2042-43',
-    );
-    await prisma.deliveryEnrollment.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        deliveryId: active.id,
-        studentId: fixture.schoolA.student.id,
-      },
-    });
-    const activeConflict = await deleteDelivery(adminCookie, active.id).expect(409);
-    expect(activeConflict.body.code).toBe('RESOURCE_IN_USE');
-    expect(activeConflict.body.details).toEqual({ enrollments: 1, assignments: 0 });
-    expect(activeConflict.body.message).not.toContain('assignment(s)');
+    expect((await call('delete', `/${deliveryId}`)).status).toBe(204);
 
-    const removed = await createDirectDelivery(
-      fixture.schoolA.school.id,
-      courseId,
-      'Removed enrollment',
-      '2043-44',
-    );
-    const removedEnrollment = await prisma.deliveryEnrollment.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        deliveryId: removed.id,
-        studentId: fixture.schoolA.student.id,
-      },
-    });
-    await prisma.deliveryEnrollment.update({
-      where: { id: removedEnrollment.id },
-      data: {
-        status: EnrollmentStatus.REMOVED,
-        endedAt: new Date(),
-        endedById: fixture.admin.id,
-      },
-    });
-    const removedConflict = await deleteDelivery(adminCookie, removed.id).expect(409);
-    expect(removedConflict.body.details).toEqual({ enrollments: 1, assignments: 0 });
-
-    const draft = await createDirectDelivery(
-      fixture.schoolA.school.id,
-      courseId,
-      'Draft assignment',
-      '2044-45',
-      DeliveryStatus.INACTIVE,
-    );
-    await prisma.assignment.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        deliveryId: draft.id,
-        courseId,
-        title: 'Draft blocker',
-        status: AssignmentStatus.DRAFT,
-        createdById: fixture.admin.id,
-      },
-    });
-    const draftConflict = await deleteDelivery(adminCookie, draft.id).expect(409);
-    expect(draftConflict.body.details).toEqual({ enrollments: 0, assignments: 1 });
-    expect(draftConflict.body.message).not.toContain('enrollment(s)');
-
-    expectError(await deleteDelivery(adminCookie, randomUUID()), 404, 'NOT_FOUND');
-    expectError(await deleteDelivery(adminCookie, active.id), 409, 'RESOURCE_IN_USE');
-    expectError(await deleteDelivery(teacherACookie, active.id), 403, 'PERMISSION_REQUIRED');
-    expectError(await deleteDelivery(studentCookie, active.id), 403, 'PERMISSION_REQUIRED');
+    expect(await prisma.delivery.count({ where: { id: deliveryId } })).toBe(0);
+    expect(await prisma.deliveryTeacher.count({ where: { deliveryId } })).toBe(0);
+    expect(await prisma.deliveryLessonRelease.count({ where: { deliveryId } })).toBe(0);
   });
 
-  it('serializes competing creates for the last available delivery slot', async () => {
-    const courseId = await createCourse();
-    await createSubscription(fixture.schoolA.school.id, courseId, { maxDeliveries: 1 });
-    const responses = await Promise.all([
-      createDelivery(adminCookie, { courseId, academicYear: '2030-31' }),
-      createDelivery(adminCookie, { courseId, academicYear: '2031-32' }),
-    ]);
-    expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 409]);
-    const conflict = responses.find((response) => response.status === 409);
-    expect(conflict).toBeDefined();
-    expectError(conflict!, 409, 'DELIVERY_LIMIT_REACHED');
-  });
+  it.each([
+    ['an ACTIVE enrollment', 'active', { enrollments: 1, assignments: 0 }],
+    ['a REMOVED enrollment', 'removed', { enrollments: 1, assignments: 0 }],
+    ['a DRAFT assignment', 'assignment', { enrollments: 0, assignments: 1 }],
+  ] as const)(
+    'refuses to delete a delivery with %s and reports the blocking counts',
+    async (_case, blocker, details) => {
+      const { courseId } = await createSubscribedCourse(prisma, schoolA);
+      const deliveryId = await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
+      if (blocker === 'assignment') {
+        await prisma.assignment.create({
+          data: {
+            schoolId: schoolA,
+            deliveryId,
+            courseId,
+            title: 'Draft blocker',
+            status: AssignmentStatus.DRAFT,
+            createdById: fixture.admin.id,
+          },
+        });
+      } else {
+        const enrollment = await prisma.deliveryEnrollment.create({
+          data: { schoolId: schoolA, deliveryId, studentId: fixture.schoolA.student.id },
+        });
+        if (blocker === 'removed') {
+          await prisma.deliveryEnrollment.update({
+            where: { id: enrollment.id },
+            data: { status: EnrollmentStatus.REMOVED, endedAt: new Date() },
+          });
+        }
+      }
+
+      const response = await call('delete', `/${deliveryId}`);
+
+      expectError(response, 409, 'RESOURCE_IN_USE');
+      expect(response.body.details).toEqual(details);
+      expect(await prisma.delivery.count({ where: { id: deliveryId } })).toBe(1);
+    },
+  );
 });

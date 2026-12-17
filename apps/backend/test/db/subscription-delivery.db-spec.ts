@@ -788,6 +788,57 @@ describe('subscription and delivery database rules', () => {
     }
   });
 
+  it('rejects release writes without current course access or an in-scope actor', async () => {
+    const expired = await createLessonCompletionFixture();
+    await client.query(
+      `DELETE FROM delivery_lesson_releases
+       WHERE delivery_id = $1 AND lesson_id = $2`,
+      [expired.deliveryId, expired.lessonId],
+    );
+    await client.query(
+      `UPDATE subscriptions
+       SET start_date = business_today() - 1,
+           end_date = business_today() - 1
+       WHERE id = $1`,
+      [expired.subscriptionId],
+    );
+    await expectFailure(
+      `INSERT INTO delivery_lesson_releases
+         (delivery_id, lesson_id, school_id, course_id)
+       VALUES ($1, $2, $3, $4)`,
+      [expired.deliveryId, expired.lessonId, expired.schoolId, expired.courseId],
+      '23000',
+      'trg_delivery_lesson_releases_validate',
+    );
+
+    const outOfScope = await createLessonCompletionFixture();
+    await client.query(
+      `DELETE FROM delivery_lesson_releases
+       WHERE delivery_id = $1 AND lesson_id = $2`,
+      [outOfScope.deliveryId, outOfScope.lessonId],
+    );
+    const otherSchoolId = await db.createSchool();
+    const otherSchoolActorId = await db.createUser({
+      userType: 'SCHOOL_STAFF',
+      roleKey: 'teacher',
+      schoolId: otherSchoolId,
+    });
+    await expectFailure(
+      `INSERT INTO delivery_lesson_releases
+         (delivery_id, lesson_id, school_id, course_id, released_by_id)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        outOfScope.deliveryId,
+        outOfScope.lessonId,
+        outOfScope.schoolId,
+        outOfScope.courseId,
+        otherSchoolActorId,
+      ],
+      '23000',
+      'trg_delivery_lesson_releases_validate',
+    );
+  });
+
   it('accepts a valid lesson completion and an archived lesson released earlier', async () => {
     const validFixture = await createLessonCompletionFixture();
     await insertLessonCompletion(validFixture);
