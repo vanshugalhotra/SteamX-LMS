@@ -35,6 +35,9 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage(apiError(409, 'SCHOOL_CODE_EXISTS'))).toBe(
       'This school code is already in use.',
     );
+    expect(getErrorMessage(apiError(403, API_ERROR_CODE.PERMISSION_REQUIRED))).toBe(
+      'Your account is missing the permission required for this action. Ask an administrator to review your access.',
+    );
     expect(getErrorMessage(apiError(409, API_ERROR_CODE.TEACHER_ALREADY_ASSIGNED))).toBe(
       'This teacher is already assigned to this delivery.',
     );

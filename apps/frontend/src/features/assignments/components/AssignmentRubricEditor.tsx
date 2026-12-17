@@ -13,9 +13,11 @@ interface Props {
   archived: boolean;
   blockedByChoice: boolean;
   errors: Record<string, string>;
+  toggleLabel?: string;
+  description?: string;
 }
 
-export function AssignmentTemplateRubricEditor({
+export function AssignmentRubricEditor({
   enabled,
   categories,
   onEnabledChange,
@@ -25,6 +27,8 @@ export function AssignmentTemplateRubricEditor({
   archived,
   blockedByChoice,
   errors,
+  toggleLabel = 'Include rubric',
+  description = 'Optional. Four categories used to review Text and File upload work.',
 }: Props) {
   const disabled = busy || archived || blockedByChoice;
 
@@ -33,9 +37,7 @@ export function AssignmentTemplateRubricEditor({
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-[17px] font-bold text-brand-navy">Rubric</h2>
-          <p className="mt-1 text-[13px] text-gray-500">
-            Optional. Four categories used to review Text and File upload work.
-          </p>
+          <p className="mt-1 text-[13px] text-gray-500">{description}</p>
         </div>
         <label className="flex min-h-10 shrink-0 cursor-pointer items-center gap-2.5 text-[13.5px] font-semibold text-brand-navy">
           <input
@@ -43,7 +45,7 @@ export function AssignmentTemplateRubricEditor({
             role="switch"
             checked={enabled}
             disabled={disabled}
-            aria-label="Include rubric"
+            aria-label={toggleLabel}
             className={`relative h-6.5 w-11 appearance-none rounded-full border-0 outline-none transition-colors before:absolute before:left-0.75 before:top-0.75 before:size-5 before:rounded-full before:bg-white before:shadow-sm before:transition-transform before:content-[''] checked:before:translate-x-4.5 ${
               enabled ? 'bg-brand-navy' : 'bg-[#D6D4E3]'
             } ${disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer'} focus-visible:ring-4 focus-visible:ring-[#2F6BFF]/40`}
@@ -51,7 +53,7 @@ export function AssignmentTemplateRubricEditor({
               onEnabledChange(event.target.checked);
             }}
           />
-          Include rubric
+          {toggleLabel}
         </label>
       </div>
       {blockedByChoice && (

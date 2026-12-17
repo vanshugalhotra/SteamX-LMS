@@ -3,6 +3,7 @@ import { apiFetch } from '@/lib/api-client';
 import {
   buildDeliveryAssignmentListSearchParams,
   createDeliveryAssignment,
+  createDeliveryAssignmentFromTemplate,
   deleteDeliveryAssignment,
   fetchAllDeliveryAssignments,
   fetchDeliveryAssignment,
@@ -79,6 +80,39 @@ describe('delivery assignment API', () => {
         blueprint: { items: [], rubric: null, allowResubmission: true },
       }),
     });
+  });
+
+  it('creates a template copy with only supported overrides', async () => {
+    await createDeliveryAssignmentFromTemplate('delivery-1', {
+      templateId: 'template-1',
+      title: 'Adjusted assignment',
+      dueAt: '2026-12-20T10:00:00.000Z',
+      allowResubmission: true,
+      rubric: [
+        { name: 'Knowledge', description: null },
+        { name: 'Thinking', description: null },
+        { name: 'Application', description: null },
+        { name: 'Communication', description: null },
+      ],
+    });
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      '/deliveries/delivery-1/assignments/from-template',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          templateId: 'template-1',
+          title: 'Adjusted assignment',
+          dueAt: '2026-12-20T10:00:00.000Z',
+          allowResubmission: true,
+          rubric: [
+            { name: 'Knowledge', description: null },
+            { name: 'Thinking', description: null },
+            { name: 'Application', description: null },
+            { name: 'Communication', description: null },
+          ],
+        }),
+      },
+    );
   });
 
   it('patches only permitted editable metadata', async () => {

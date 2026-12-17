@@ -22,13 +22,13 @@ import {
   useUpdateAssignmentTemplate,
   useUpdateAssignmentTemplateStatus,
 } from '../queries';
-import { AssignmentTemplateBlueprintEditor } from './AssignmentTemplateBlueprintEditor';
+import { AssignmentBlueprintEditor } from '@/features/assignments/components/AssignmentBlueprintEditor';
 import {
   normalizeBlueprintItems,
   normalizeRubric,
   type ClientBlueprintItem,
 } from '../model/blueprint';
-import { AssignmentTemplateRubricEditor } from './AssignmentTemplateRubricEditor';
+import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
 import {
   AssignmentTemplateStudentPreview,
   type StudentPreviewItem,
@@ -671,7 +671,7 @@ export function AssignmentTemplateForm({
                 />
               )}
               {defaults.isError && (
-                <section className="rounded-[20px] border border-gray-200 bg-white p-[22px]">
+                <section className="rounded-[20px] border border-gray-200 bg-white p-5.5">
                   <Alert>We couldn&apos;t load assignment defaults.</Alert>
                   <Button
                     type="button"
@@ -685,7 +685,7 @@ export function AssignmentTemplateForm({
               )}
               {defaults.data && (
                 <>
-                  <AssignmentTemplateBlueprintEditor
+                  <AssignmentBlueprintEditor
                     items={blueprintItems as ClientBlueprintItem[]}
                     onChange={(items) => {
                       setValue('blueprint.items', items, {
@@ -701,7 +701,7 @@ export function AssignmentTemplateForm({
                     archived={archived}
                     errors={blueprintErrors}
                   />
-                  <AssignmentTemplateRubricEditor
+                  <AssignmentRubricEditor
                     enabled={blueprintRubric !== null && blueprintRubric !== undefined}
                     categories={
                       blueprintRubric ??

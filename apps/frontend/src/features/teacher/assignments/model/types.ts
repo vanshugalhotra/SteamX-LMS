@@ -1,3 +1,8 @@
+import type {
+  AssignmentBlueprintItem,
+  AssignmentRubricCategory,
+} from '@/features/assignments/model/types';
+
 export type DeliveryAssignmentStatus = 'DRAFT' | 'UNPUBLISHED' | 'PUBLISHED';
 export type DeliveryAssignmentStatusFilter = 'ALL' | DeliveryAssignmentStatus;
 export type DeliveryAssignmentItemType = 'SINGLE_CHOICE' | 'TEXT' | 'FILE_UPLOAD';
@@ -59,21 +64,19 @@ export interface CreateDeliveryAssignmentPayload {
   moduleId?: string;
   lessonId?: string;
   blueprint?: {
-    items: (
-      | { type: 'TEXT'; prompt: string; config: { maxLength: number } }
-      | {
-          type: 'FILE_UPLOAD';
-          prompt: string;
-          config: {
-            maxFiles: number;
-            maxSizeMb: number;
-            allowedTypes: ('PDF' | 'IMAGE' | 'PRESENTATION')[];
-          };
-        }
-    )[];
-    rubric: DeliveryAssignmentRubricItem[] | null;
+    items: AssignmentBlueprintItem[];
+    rubric: AssignmentRubricCategory[] | null;
     allowResubmission: boolean;
   };
+}
+
+export interface CreateDeliveryAssignmentFromTemplatePayload {
+  templateId: string;
+  title?: string;
+  description?: string | null;
+  dueAt?: string | null;
+  allowResubmission?: boolean;
+  rubric?: AssignmentRubricCategory[];
 }
 
 export interface UpdateDeliveryAssignmentPayload {

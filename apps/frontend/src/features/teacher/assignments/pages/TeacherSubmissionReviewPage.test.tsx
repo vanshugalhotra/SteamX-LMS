@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
-import { fetchAssignmentDefaults } from '@/features/admin/assignment-templates/api/api';
+import { fetchAssignmentDefaults } from '@/features/assignments/api/api';
 import {
   fetchAllTeacherSubmissions,
   fetchDeliveryAssignment,
@@ -14,7 +14,7 @@ import {
   fetchTeacherSubmissions,
   gradeTeacherSubmission,
 } from '../api/api';
-import type { AssignmentDefaults } from '@/features/admin/assignment-templates/model/types';
+import type { AssignmentDefaults } from '@/features/assignments/model/types';
 import type { DeliveryAssignmentDetail, TeacherSubmissionDetail } from '../model/types';
 import { TeacherSubmissionRosterPage } from './TeacherSubmissionRosterPage';
 import { formatSubmissionFileSize } from '../submission-file-size';
@@ -27,7 +27,8 @@ vi.mock('../api/api', () => ({
   fetchTeacherSubmissionFileDownload: vi.fn(),
   gradeTeacherSubmission: vi.fn(),
 }));
-vi.mock('@/features/admin/assignment-templates/api/api', () => ({
+vi.mock('@/features/assignments/api/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/assignments/api/api')>()),
   fetchAssignmentDefaults: vi.fn(),
 }));
 
@@ -159,6 +160,8 @@ const assignmentDefaults: AssignmentDefaults = {
     { code: 'R', letter: 'F' },
   ],
   limits: {
+    titleMaxLength: 200,
+    descriptionMaxLength: 2000,
     maxItems: 50,
     promptMaxLength: 5000,
     options: { min: 2, max: 6, textMaxLength: 500 },
