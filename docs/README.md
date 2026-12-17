@@ -25,6 +25,7 @@ This index helps developers find the guide for the task they are working on.
 | Understand file storage, upload URLs, or cleanup  | [Storage](./storage.md)                                                                                                      |
 | Manage schools, status, delete or purge           | [Schools](./schools.md)                                                                                                      |
 | Grant, change, revoke or renew subscriptions      | [Subscriptions](./subscriptions.md)                                                                                          |
+| Create deliveries or assign their teachers        | [Deliveries](./deliveries.md)                                                                                                |
 | Manage class sections                             | [Class sections](./class-sections.md)                                                                                        |
 | Manage user accounts, status, reset or delete     | [Users](./users.md)                                                                                                          |
 | Understand a recorded design choice               | [Decisions](./architecture/decisions.md)                                                                                     |

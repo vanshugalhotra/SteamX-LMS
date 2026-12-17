@@ -3,9 +3,7 @@ import type {
   DeliveryEnrollmentRecord,
   EnrollableStudentRecord,
 } from './enrollments/delivery-enrollments.repository.js';
-import type { DeliveryTeacherRecord } from './delivery-teacher/delivery-teachers.repository.js';
 import type { DeliveryResponseDto } from './dto/delivery-response.dto.js';
-import type { DeliveryTeacherResponseDto } from './dto/delivery-teacher-response.dto.js';
 import type { DeliveryEnrollmentResponseDto } from './enrollments/dto/delivery-enrollment-response.dto.js';
 import type { EnrollableStudentResponseDto } from './enrollments/dto/enrollable-student-response.dto.js';
 
@@ -30,26 +28,6 @@ export function toDeliveryResponse(
     subscriptionActive,
     createdAt: delivery.createdAt,
     updatedAt: delivery.updatedAt,
-  };
-}
-
-/**
- * Shapes one teacher assignment for the delivery teacher API.
- * @param assignment Stored assignment with teacher and actor display fields.
- * @returns The public teacher assignment response.
- */
-export function toDeliveryTeacherResponse(
-  assignment: DeliveryTeacherRecord,
-): DeliveryTeacherResponseDto {
-  return {
-    id: assignment.id,
-    teacherId: assignment.teacherId,
-    name: assignment.teacher.user.name,
-    steamxId: assignment.teacher.user.steamxId,
-    assignedAt: assignment.assignedAt,
-    assignedBy: assignment.assignedBy,
-    removedAt: assignment.removedAt,
-    removedBy: assignment.removedBy,
   };
 }
 
