@@ -10,6 +10,10 @@ export async function guestOnlyLoader() {
   return session ? redirect(getPostLoginPath(session)) : null;
 }
 
+export function homeLoader() {
+  return redirect(PATHS.login);
+}
+
 export async function changePasswordLoader() {
   const session = await queryClient.query(sessionQueryOptions);
   if (!session) return redirect(PATHS.login);

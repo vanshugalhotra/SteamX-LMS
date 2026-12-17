@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
+import { env } from '@/lib/env';
 import { PATHS } from '@/lib/paths';
 import { SESSION_EXPIRED } from '../model/redirects';
 
@@ -43,6 +44,7 @@ async function fillAndSubmit(steamxId: string, password: string) {
 describe('LoginPage', () => {
   beforeEach(() => {
     loginApi.mockReset();
+    env.VITE_MARKETING_URL = undefined;
   });
 
   it('does not call the API when the form is empty', async () => {
@@ -115,5 +117,22 @@ describe('LoginPage', () => {
   it('does not show the notice on a normal visit', () => {
     renderLogin();
     expect(screen.queryByText(/session has expired/)).not.toBeInTheDocument();
+  });
+
+  it('shows a link back to the configured marketing site', () => {
+    env.VITE_MARKETING_URL = 'https://thesteamx.com';
+    renderLogin();
+
+    expect(screen.getByRole('link', { name: 'Back to website' })).toHaveAttribute(
+      'href',
+      'https://thesteamx.com',
+    );
+  });
+
+  it('hides the marketing link when no URL is configured', () => {
+    env.VITE_MARKETING_URL = '';
+    renderLogin();
+
+    expect(screen.queryByRole('link', { name: 'Back to website' })).not.toBeInTheDocument();
   });
 });
