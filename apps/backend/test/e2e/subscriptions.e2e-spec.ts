@@ -193,7 +193,7 @@ describe('Subscriptions endpoints (e2e)', () => {
       endDate: string;
       maxDeliveries: number;
       retainedUntil: string;
-      activeDeliveries: number;
+      activeDeliveries: number | null;
       status: string;
     };
   }
@@ -457,10 +457,16 @@ describe('Subscriptions endpoints (e2e)', () => {
       maxDeliveries: 1,
     }).expect(200);
     expect(lowered.body.maxDeliveries).toBe(1);
+    // The pair's count describes today, so only the current term reports it.
+    expect(nextYear.body.activeDeliveries).toBeNull();
+    expect(lowered.body.activeDeliveries).toBeNull();
 
     // A term that starts today can't begin below the deliveries already running.
     await revokeSubscription(adminCookie, nextYear.body.id).expect(204);
     await revokeSubscription(adminCookie, current.id).expect(204);
+    const ended = await getSubscription(adminCookie, current.id).expect(200);
+    expect(ended.body.status).toBe('EXPIRED');
+    expect(ended.body.activeDeliveries).toBeNull();
     expectError(
       await createSubscription(adminCookie, {
         schoolId: fixture.schoolA.school.id,

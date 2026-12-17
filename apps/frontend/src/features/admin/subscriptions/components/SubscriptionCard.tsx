@@ -30,7 +30,10 @@ interface SubscriptionCardProps {
 export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
   const [revokeOpen, setRevokeOpen] = useState(false);
   const revoke = useRevokeSubscription();
-  const usage = Math.min(100, (subscription.activeDeliveries / subscription.maxDeliveries) * 100);
+  // Only the current term reports usage; other terms' caps don't apply to today's deliveries.
+  const { activeDeliveries, maxDeliveries } = subscription;
+  const usage =
+    activeDeliveries === null ? null : Math.min(100, (activeDeliveries / maxDeliveries) * 100);
   const term = `${formatSubscriptionDate(subscription.startDate)} – ${formatSubscriptionDate(subscription.endDate)}`;
   const confirmRevoke = async () => {
     try {
@@ -71,23 +74,26 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
         <div className="flex flex-wrap items-center gap-2">
           <SubscriptionStatusBadge status={subscription.status} />
           <span className="rounded-full bg-brand-chip px-2.5 py-1 text-[10px] font-semibold text-brand-navy">
-            {String(subscription.activeDeliveries)} of {String(subscription.maxDeliveries)}{' '}
-            deliveries
+            {activeDeliveries === null
+              ? `Up to ${String(maxDeliveries)} ${maxDeliveries === 1 ? 'delivery' : 'deliveries'}`
+              : `${String(activeDeliveries)} of ${String(maxDeliveries)} deliveries`}
           </span>
         </div>
-        <div
-          role="progressbar"
-          aria-label="Active deliveries used"
-          aria-valuemin={0}
-          aria-valuemax={subscription.maxDeliveries}
-          aria-valuenow={subscription.activeDeliveries}
-          className="h-1.5 overflow-hidden rounded-full bg-brand-chip"
-        >
+        {usage !== null && (
           <div
-            className="h-full rounded-full bg-brand-teal"
-            style={{ width: `${String(usage)}%` }}
-          />
-        </div>
+            role="progressbar"
+            aria-label="Active deliveries used"
+            aria-valuemin={0}
+            aria-valuemax={maxDeliveries}
+            aria-valuenow={activeDeliveries ?? undefined}
+            className="h-1.5 overflow-hidden rounded-full bg-brand-chip"
+          >
+            <div
+              className="h-full rounded-full bg-brand-teal"
+              style={{ width: `${String(usage)}%` }}
+            />
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <ButtonLink
             to={PATHS.admin.subscriptionEdit(subscription.id)}

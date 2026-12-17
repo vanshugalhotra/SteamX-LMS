@@ -101,8 +101,19 @@ describe('SubscriptionCard actions', () => {
   });
 
   it('does not offer revoke for expired subscriptions', () => {
-    renderCard({ ...subscription, status: 'EXPIRED' });
+    renderCard({ ...subscription, status: 'EXPIRED', activeDeliveries: null });
 
     expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
+  });
+
+  it('shows usage only for the current term', () => {
+    const { unmount } = renderCard();
+    expect(screen.getByText('2 of 4 deliveries')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Active deliveries used' })).toBeInTheDocument();
+    unmount();
+
+    renderCard({ ...subscription, status: 'UPCOMING', maxDeliveries: 1, activeDeliveries: null });
+    expect(screen.getByText('Up to 1 delivery')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 });

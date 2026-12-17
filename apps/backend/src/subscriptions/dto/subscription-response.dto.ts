@@ -40,8 +40,12 @@ export class SubscriptionResponseDto {
   retainedUntil!: string | null;
 
   @ApiProperty({
+    type: 'integer',
     minimum: 0,
-    description: 'Number of ACTIVE deliveries for this school and course.',
+    nullable: true,
+    description:
+      'ACTIVE deliveries for this school and course today. Only on the current (ACTIVE) term; ' +
+      'null for UPCOMING and EXPIRED terms.',
   })
-  activeDeliveries!: number;
+  activeDeliveries!: number | null;
 }

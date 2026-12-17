@@ -1,6 +1,6 @@
 import type { SubscriptionRecord, SubscriptionSummary } from './subscriptions.repository.js';
 import type { SubscriptionResponseDto } from './dto/subscription-response.dto.js';
-import { deriveSubscriptionStatus } from '../entitlement/subscription-term.js';
+import { deriveSubscriptionStatus, SubscriptionStatus } from '../entitlement/subscription-term.js';
 import { calculateRetainedUntil, toDateOnly } from './subscription-rules.js';
 
 /**
@@ -15,6 +15,11 @@ export function toSubscriptionResponse(
   today: string,
   summary: Pick<SubscriptionSummary, 'latestEndDate' | 'activeDeliveries'>,
 ): SubscriptionResponseDto {
+  const status = deriveSubscriptionStatus(
+    toDateOnly(subscription.startDate),
+    toDateOnly(subscription.endDate),
+    today,
+  );
   return {
     id: subscription.id,
     schoolId: subscription.schoolId,
@@ -25,12 +30,9 @@ export function toSubscriptionResponse(
     endDate: toDateOnly(subscription.endDate),
     maxDeliveries: subscription.maxDeliveries,
     createdAt: subscription.createdAt,
-    status: deriveSubscriptionStatus(
-      toDateOnly(subscription.startDate),
-      toDateOnly(subscription.endDate),
-      today,
-    ),
+    status,
     retainedUntil: calculateRetainedUntil(summary.latestEndDate),
-    activeDeliveries: summary.activeDeliveries,
+    // The count is the pair's today; next to another term's cap it would read as a broken limit.
+    activeDeliveries: status === SubscriptionStatus.ACTIVE ? summary.activeDeliveries : null,
   };
 }

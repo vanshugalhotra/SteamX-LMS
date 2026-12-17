@@ -14,7 +14,8 @@ export interface Subscription {
   createdAt: string;
   status: SubscriptionStatus;
   retainedUntil: string | null;
-  activeDeliveries: number;
+  /** Only on the current (ACTIVE) term; null for UPCOMING and EXPIRED. */
+  activeDeliveries: number | null;
 }
 
 export interface SubscriptionListParams {
