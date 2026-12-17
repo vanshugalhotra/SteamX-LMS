@@ -17,7 +17,11 @@ const RELEASE_OUTLINE_SELECT = {
 const RELEASE_MODULE_SELECT = {
   id: true,
   status: true,
-  lessons: { select: { id: true, status: true, audience: true } },
+  // Same lesson set as the outline, so skipped counts only lessons the teacher can see.
+  lessons: {
+    where: { status: ContentStatus.ACTIVE },
+    select: { id: true, status: true, audience: true },
+  },
 } satisfies Prisma.ModuleSelect;
 
 /** Stores release outline reads and delivery lesson release writes. */

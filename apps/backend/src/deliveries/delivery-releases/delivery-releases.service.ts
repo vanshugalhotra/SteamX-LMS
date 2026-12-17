@@ -11,7 +11,7 @@ import { API_ERROR } from '../../common/errors/api-errors.js';
 import {
   getPostgresCode,
   getPrismaReason,
-  isPrismaKnownError,
+  isDbGuardViolation,
 } from '../../common/errors/prisma-error.js';
 import { DeliveryEntitlementService } from '../../entitlement/delivery-entitlement.service.js';
 import { DeliveryAccessService } from '../../access/delivery-access.service.js';
@@ -59,13 +59,11 @@ export class DeliveryReleasesService {
         ).length;
         const releasableLessonCount = eligibleLessons.length;
         const releaseState: ModuleReleaseState =
-          releasableLessonCount === 0
+          releasedCount === 0
             ? 'NONE'
-            : releasedCount === 0
-              ? 'NONE'
-              : releasedCount === releasableLessonCount
-                ? 'ALL'
-                : 'PARTIAL';
+            : releasedCount === releasableLessonCount
+              ? 'ALL'
+              : 'PARTIAL';
         return {
           id: module.id,
           title: module.title,
@@ -252,12 +250,7 @@ export class DeliveryReleasesService {
    * @throws ForbiddenException when course access is no longer current.
    */
   private mapReleaseWriteError(error: unknown): void {
-    const postgresCode = getPostgresCode(error);
-    if (
-      !(isPrismaKnownError(error) && error.code === 'P2004') &&
-      postgresCode !== '23000' &&
-      postgresCode !== '23514'
-    ) {
+    if (!isDbGuardViolation(error) && getPostgresCode(error) !== '23514') {
       return;
     }
     const reason = getPrismaReason(error).toLowerCase();
