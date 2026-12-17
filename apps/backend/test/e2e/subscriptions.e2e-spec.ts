@@ -265,11 +265,22 @@ describe('Subscriptions endpoints (e2e)', () => {
       maxDeliveries: 2,
     };
 
-    expectError(
-      await createSubscription(adminCookie, { ...base, schoolId: randomUUID() }),
-      404,
-      'NOT_FOUND',
-    );
+    const unknownSchool = await createSubscription(adminCookie, {
+      ...base,
+      schoolId: randomUUID(),
+    });
+    expectError(unknownSchool, 404, 'NOT_FOUND');
+    expect(unknownSchool.body.details).toEqual([
+      { field: 'schoolId', errors: ['School not found'] },
+    ]);
+    const unknownCourse = await createSubscription(adminCookie, {
+      ...base,
+      courseId: randomUUID(),
+    });
+    expectError(unknownCourse, 404, 'NOT_FOUND');
+    expect(unknownCourse.body.details).toEqual([
+      { field: 'courseId', errors: ['Course not found'] },
+    ]);
     expectError(
       await createSubscription(adminCookie, { ...base, courseId: draftCourse.id }),
       409,
@@ -424,6 +435,51 @@ describe('Subscriptions endpoints (e2e)', () => {
     await patchSubscription(adminCookie, subscription.id, {
       unexpected: true,
     }).expect(400);
+  });
+
+  it('rechecks grant eligibility when a patch extends the end date', async () => {
+    const course = await createActiveCourse();
+    const expired = await grant(course.id, {
+      startDate: addDateDays(today, -10),
+      endDate: addDateDays(today, -5),
+    });
+    await prisma.course.update({
+      where: { id: course.id },
+      data: { status: ContentStatus.ARCHIVED },
+    });
+    expectError(
+      await patchSubscription(adminCookie, expired.id, { endDate: addDateDays(today, 30) }),
+      409,
+      'COURSE_NOT_ACTIVE',
+    );
+    // Correcting a mistake by moving the end date earlier stays allowed.
+    const shortened = await patchSubscription(adminCookie, expired.id, {
+      endDate: addDateDays(today, -6),
+    }).expect(200);
+    expect(shortened.body.endDate).toBe(addDateDays(today, -6));
+
+    const schoolCourse = await createActiveCourse();
+    const schoolTerm = await grant(
+      schoolCourse.id,
+      { startDate: addDateDays(today, -10), endDate: addDateDays(today, -5) },
+      fixture.schoolB.school.id,
+    );
+    await prisma.school.update({
+      where: { id: fixture.schoolB.school.id },
+      data: { status: SchoolStatus.INACTIVE },
+    });
+    try {
+      expectError(
+        await patchSubscription(adminCookie, schoolTerm.id, { endDate: addDateDays(today, 30) }),
+        409,
+        'SCHOOL_INACTIVE',
+      );
+    } finally {
+      await prisma.school.update({
+        where: { id: fixture.schoolB.school.id },
+        data: { status: SchoolStatus.ACTIVE },
+      });
+    }
   });
 
   it('revokes started, future, and already-ended subscriptions correctly', async () => {

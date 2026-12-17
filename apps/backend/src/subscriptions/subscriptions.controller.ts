@@ -62,8 +62,12 @@ export class SubscriptionsController {
   @ApiOperation({ summary: 'Grant a course subscription to a school' })
   @ApiCreatedResponse({ description: 'Subscription granted.', type: SubscriptionResponseDto })
   @ApiBadRequestResponse({ description: 'Request data or date range is invalid.' })
-  @ApiNotFoundResponse({ description: 'School or course not found.' })
-  @ApiConflictResponse({ description: 'Course is inactive or subscription dates overlap.' })
+  @ApiNotFoundResponse({
+    description: 'School or course not found; `details[0].field` names `schoolId` or `courseId`.',
+  })
+  @ApiConflictResponse({
+    description: 'School or course is inactive, or subscription dates overlap.',
+  })
   create(
     @CurrentAuth() actor: AuthContext,
     @Body() body: CreateSubscriptionDto,
@@ -125,7 +129,8 @@ export class SubscriptionsController {
    * @param body New end date and/or delivery cap.
    * @returns The updated term with derived fields.
    * @throws BadRequestException for an empty or invalid update; NotFoundException if missing.
-   * @throws ConflictException for an inactive course, overlap, or a cap below active deliveries.
+   * @throws ConflictException for overlap, a cap below active deliveries, or an inactive school
+   *   or course when the end date moves later.
    */
   @RequirePermission(PERMISSION.SUBSCRIPTION_MANAGE)
   @Patch(':id')
@@ -134,7 +139,9 @@ export class SubscriptionsController {
   @ApiBadRequestResponse({ description: 'The ID, body, or date range is invalid.' })
   @ApiNotFoundResponse({ description: 'Subscription not found.' })
   @ApiConflictResponse({
-    description: 'The updated dates overlap or the delivery cap is below active deliveries.',
+    description:
+      'The updated dates overlap, the delivery cap is below active deliveries, or a later end ' +
+      'date was requested while the school or course is inactive.',
   })
   update(
     @CurrentAuth() actor: AuthContext,
@@ -187,7 +194,9 @@ export class SubscriptionsController {
   })
   @ApiBadRequestResponse({ description: 'The ID, body, or date range is invalid.' })
   @ApiNotFoundResponse({ description: 'Subscription not found.' })
-  @ApiConflictResponse({ description: 'Course is inactive or subscription dates overlap.' })
+  @ApiConflictResponse({
+    description: 'School or course is inactive, or subscription dates overlap.',
+  })
   renew(
     @CurrentAuth() actor: AuthContext,
     @Param('id', ParseUUIDPipe) id: string,

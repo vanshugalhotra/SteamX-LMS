@@ -9,7 +9,8 @@ there is no structured detail.
 { "statusCode": 404, "code": "NOT_FOUND", "message": "Resource not found", "requestId": "..." }
 ```
 
-`VALIDATION_ERROR` details are an array of field paths and validation messages:
+`VALIDATION_ERROR` details are an array of field paths and validation messages. Subscription grant
+`NOT_FOUND` uses the same shape to name the missing id (`schoolId` or `courseId`):
 
 ```json
 [{ "field": "profile.email", "errors": ["Email must be valid."] }]
@@ -111,7 +112,7 @@ Statuses and modules below are derived from backend throw sites and the global f
 | `SCHOOL_INACTIVE`                               |            409 | The school must be active for this operation.                            | common, subscriptions                                                                                                  |
 | `SCHOOL_NOT_INACTIVE`                           |            409 | The school must be inactive before purge.                                | schools                                                                                                                |
 | `SCHOOL_PURGE_PERMISSION_REQUIRED`              |            403 | The database role lacks permission to purge a school.                    | schools                                                                                                                |
-| `SCHOOL_REQUIRED`                               |            400 | The operation requires a school.                                         | common, subscriptions                                                                                                  |
+| `SCHOOL_REQUIRED`                               |            400 | The operation requires a school.                                         | common                                                                                                                 |
 | `STEAMX_ID_NOT_RENAMABLE`                       |  No throw site | Kept for frontend compatibility.                                         | users (compatibility only)                                                                                             |
 | `STEAMX_ID_TAKEN`                               |            409 | The SteamX ID is already in use.                                         | users                                                                                                                  |
 | `STEAMX_ID_UNAVAILABLE`                         |            409 | A SteamX ID could not be allocated after retries.                        | users                                                                                                                  |
@@ -124,7 +125,7 @@ Statuses and modules below are derived from backend throw sites and the global f
 | `SUBMISSION_INVALID`                            |            422 | Submission answers failed validation.                                    | learning                                                                                                               |
 | `SUBMISSION_UPLOAD_NOT_COMPLETE`                |            409 | The uploaded file is not ready yet.                                      | learning                                                                                                               |
 | `SUBSCRIPTION_ALREADY_ENDED`                    |            409 | The subscription has already ended.                                      | subscriptions                                                                                                          |
-| `SUBSCRIPTION_EXPIRED`                          |            403 | The school's subscription is not active.                                 | deliveries, subscriptions                                                                                              |
+| `SUBSCRIPTION_EXPIRED`                          |            403 | The school's subscription is not active.                                 | deliveries                                                                                                             |
 | `SUBSCRIPTION_INVALID_DATE_RANGE`               |            400 | The end date is before the start date.                                   | subscriptions                                                                                                          |
 | `SUBSCRIPTION_NOT_FOUND`                        |            404 | The subscription is missing from scope.                                  | subscriptions                                                                                                          |
 | `SUBSCRIPTION_OVERLAP`                          |            409 | Subscription dates overlap for the school and course.                    | subscriptions                                                                                                          |
