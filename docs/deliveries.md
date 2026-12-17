@@ -53,11 +53,39 @@ cap. The school check runs in the app only.
 - Grades and submissions belong to the delivery, not the teacher, so a replacement teacher sees
   everything.
 
+## Enrollments
+
+Routes need `enrollment.manage` and the same delivery scope as above.
+
+- **Enroll** (`POST /deliveries/:id/enrollments`, up to 500 IDs, duplicates processed once): the
+  delivery must be usable (409 `DELIVERY_NOT_ACTIVE`, 403 `SUBSCRIPTION_EXPIRED`). Every student must
+  be in the delivery's school (else 404 `STUDENT_NOT_FOUND`) and ACTIVE (409 `STUDENT_NOT_ACTIVE`).
+  All or nothing, in one transaction. Returns `enrolled`, `reactivated` and `alreadyEnrolled` counts.
+- **Re-enroll** flips the same row back to ACTIVE, so submissions and completions stay attached.
+- **Remove** (`DELETE /deliveries/:id/enrollments/:studentId`): sets REMOVED and keeps the row. Not
+  gated by delivery status or subscription. No enrollment is 404 `ENROLLMENT_NOT_FOUND`; COMPLETED is
+  409 `ENROLLMENT_NOT_ACTIVE`.
+- The enrollment trigger repeats the student, delivery and course-access checks; if state changes
+  after the pre-checks, the same error codes are returned.
+
+## Releases
+
+Routes need `release.manage`. The outline (`GET /deliveries/:id/releases`) lists ACTIVE modules and
+lessons only. A lesson is releasable when it and its module are ACTIVE and its audience is STUDENT
+(else 409 `LESSON_NOT_RELEASABLE` with a `reason`). Release (`PUT .../lessons/:lessonId`) keeps the
+first `releasedAt`. Module release (`POST .../modules/:moduleId`) counts only ACTIVE lessons:
+`newlyReleased`, `alreadyReleased`, and `skippedNotReleasable` (teacher-only). Un-release
+(`DELETE .../lessons/:lessonId`) is ungated and keeps completions. Release writes need a usable
+delivery, as enroll does.
+
 ## Retry safety
 
 Create and assign repeat as 409. Rename and status are idempotent. Remove and delete repeat as 404.
+Enroll, release and module release return counts or the original timestamp on repeat. Enrollment
+removal and un-release repeat as 204.
 
 ## Audit logging
 
 Create, rename, status change, delete, assign and remove log `actorId`, `deliveryId` and, where
-known, `schoolId`, `courseId` and `teacherId`.
+known, `schoolId`, `courseId` and `teacherId`. Enroll logs counts; enrollment removal logs
+`studentId` once (not on a repeat). Releases log `lessonId` or `moduleId` with counts.

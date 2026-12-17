@@ -14,6 +14,8 @@ import {
   LessonAudience,
   PrismaClient,
 } from '../../src/generated/prisma/client.js';
+import { DeliveryReleasesRepository } from '../../src/deliveries/delivery-releases/delivery-releases.repository.js';
+import { DeliveryEntitlementService } from '../../src/entitlement/delivery-entitlement.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';
@@ -455,23 +457,30 @@ describe('Delivery release endpoints (e2e)', () => {
     await createLesson(moduleId, { audience: LessonAudience.TEACHER_ONLY });
     await createLesson(moduleId, { status: ContentStatus.DRAFT });
     await createLesson(moduleId, { status: ContentStatus.ARCHIVED });
+    const archivedAfterReleaseId = await createLesson(moduleId);
     await releaseLesson(adminCookie, deliveryId, alreadyReleasedId).expect(200);
+    await releaseLesson(adminCookie, deliveryId, archivedAfterReleaseId).expect(200);
+    await prisma.lesson.update({
+      where: { id: archivedAfterReleaseId },
+      data: { status: ContentStatus.ARCHIVED },
+    });
 
+    // Counts cover only the ACTIVE lessons the outline shows; DRAFT and ARCHIVED are not "skipped".
     const result = await releaseModule(adminCookie, deliveryId, moduleId).expect(200);
     expect(result.body).toEqual({
       moduleId,
       newlyReleased: 1,
       alreadyReleased: 1,
-      skippedNotReleasable: 3,
+      skippedNotReleasable: 1,
     });
     const repeated = await releaseModule(adminCookie, deliveryId, moduleId).expect(200);
     expect(repeated.body).toEqual({
       moduleId,
       newlyReleased: 0,
       alreadyReleased: 2,
-      skippedNotReleasable: 3,
+      skippedNotReleasable: 1,
     });
-    expect(await prisma.deliveryLessonRelease.count({ where: { deliveryId } })).toBe(2);
+    expect(await prisma.deliveryLessonRelease.count({ where: { deliveryId } })).toBe(3);
   });
 
   it('gates lesson and module release by subscription but allows reads and cleanup, then works after renewal', async () => {
@@ -538,6 +547,62 @@ describe('Delivery release endpoints (e2e)', () => {
     await unreleaseLesson(adminCookie, deliveryId, lessonId).expect(204);
     expectError(await releaseLesson(adminCookie, deliveryId, lessonId), 409, 'DELIVERY_NOT_ACTIVE');
     expectError(await releaseModule(adminCookie, deliveryId, moduleId), 409, 'DELIVERY_NOT_ACTIVE');
+  });
+
+  it('maps release trigger rejections from a race to domain errors, not 500', async () => {
+    const entitlement = app.get(DeliveryEntitlementService);
+    const repository = app.get(DeliveryReleasesRepository);
+    const assertWritable = entitlement.assertDeliveryWritable.bind(entitlement);
+    const findLesson = repository.findLesson.bind(repository);
+    const moduleId = await createModule();
+
+    // Delivery set INACTIVE after the app check passed.
+    const inactiveDeliveryId = await createDelivery();
+    const deliveryRace = vi
+      .spyOn(entitlement, 'assertDeliveryWritable')
+      .mockImplementationOnce(async (delivery) => {
+        await assertWritable(delivery);
+        await prisma.delivery.update({
+          where: { id: inactiveDeliveryId },
+          data: { status: DeliveryStatus.INACTIVE },
+        });
+      });
+    try {
+      expectError(
+        await releaseLesson(adminCookie, inactiveDeliveryId, await createLesson(moduleId)),
+        409,
+        'DELIVERY_NOT_ACTIVE',
+      );
+    } finally {
+      deliveryRace.mockRestore();
+    }
+
+    // Lesson archived after the app eligibility check.
+    const deliveryId = await createDelivery();
+    const lessonId = await createLesson(moduleId);
+    const lessonRace = vi
+      .spyOn(repository, 'findLesson')
+      // findLesson returns a Prisma query promise; the service only awaits it.
+      .mockImplementationOnce((async (forCourseId: string, forLessonId: string) => {
+        const lesson = await findLesson(forCourseId, forLessonId);
+        await prisma.lesson.update({
+          where: { id: lessonId },
+          data: { status: ContentStatus.ARCHIVED },
+        });
+        return lesson;
+      }) as unknown as typeof repository.findLesson);
+    try {
+      const response = await releaseLesson(adminCookie, deliveryId, lessonId);
+      expectError(response, 409, 'LESSON_NOT_RELEASABLE');
+      expect(response.body.details).toEqual({ reason: 'LESSON_NO_LONGER_RELEASABLE' });
+    } finally {
+      lessonRace.mockRestore();
+    }
+    expect(
+      await prisma.deliveryLessonRelease.count({
+        where: { deliveryId: { in: [inactiveDeliveryId, deliveryId] } },
+      }),
+    ).toBe(0);
   });
 
   it('allows removing a release after its lesson is archived', async () => {

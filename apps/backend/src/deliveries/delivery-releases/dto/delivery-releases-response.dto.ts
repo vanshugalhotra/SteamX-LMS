@@ -75,6 +75,10 @@ export class DeliveryModuleReleaseResponseDto {
   @ApiProperty({ minimum: 0 })
   alreadyReleased!: number;
 
-  @ApiProperty({ minimum: 0 })
+  @ApiProperty({
+    minimum: 0,
+    description:
+      'ACTIVE lessons left unreleased because they are teacher-only. DRAFT and ARCHIVED lessons are not counted.',
+  })
   skippedNotReleasable!: number;
 }

@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { PinoLogger } from 'nestjs-pino';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import request from 'supertest';
@@ -13,9 +14,12 @@ import {
   ContentStatus,
   DeliveryStatus,
   EnrollmentStatus,
+  Prisma,
   PrismaClient,
   UserStatus,
 } from '../../src/generated/prisma/client.js';
+import { DeliveryEnrollmentsRepository } from '../../src/deliveries/enrollments/delivery-enrollments.repository.js';
+import { DeliveryEntitlementService } from '../../src/entitlement/delivery-entitlement.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import {
   createTestStudent,
@@ -541,6 +545,134 @@ describe('Delivery enrollment endpoints (e2e)', () => {
     });
     expectError(await enroll(adminCookie, deliveryId, [student.id]), 409, 'DELIVERY_NOT_ACTIVE');
     await removeEnrollment(adminCookie, deliveryId, student.id).expect(204);
+  });
+
+  it('logs which student was removed, once, and not on a repeated removal', async () => {
+    const deliveryId = await createDelivery();
+    const student = await createStudent();
+    await enroll(adminCookie, deliveryId, [student.id]).expect(200);
+    const info = vi.spyOn(PinoLogger.prototype, 'info');
+    const removalLogs = () =>
+      info.mock.calls.filter(
+        ([fields]) => (fields as { action?: string } | undefined)?.action === 'remove',
+      );
+    try {
+      await removeEnrollment(adminCookie, deliveryId, student.id).expect(204);
+      expect(removalLogs()).toEqual([
+        [
+          expect.objectContaining({ deliveryId, studentId: student.id }),
+          'Delivery enrollment removed',
+        ],
+      ]);
+
+      await removeEnrollment(adminCookie, deliveryId, student.id).expect(204);
+      expect(removalLogs()).toHaveLength(1);
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it('maps enrollment trigger rejections from a race to domain errors, not 500', async () => {
+    const entitlement = app.get(DeliveryEntitlementService);
+    const repository = app.get(DeliveryEnrollmentsRepository);
+    const assertWritable = entitlement.assertDeliveryWritable.bind(entitlement);
+    const findStudents = repository.findStudents.bind(repository);
+
+    // Delivery set INACTIVE after the app check passed.
+    const inactiveDeliveryId = await createDelivery();
+    const deliveryRace = vi
+      .spyOn(entitlement, 'assertDeliveryWritable')
+      .mockImplementationOnce(async (delivery) => {
+        await assertWritable(delivery);
+        await prisma.delivery.update({
+          where: { id: inactiveDeliveryId },
+          data: { status: DeliveryStatus.INACTIVE },
+        });
+      });
+    try {
+      expectError(
+        await enroll(adminCookie, inactiveDeliveryId, [(await createStudent()).id]),
+        409,
+        'DELIVERY_NOT_ACTIVE',
+      );
+    } finally {
+      deliveryRace.mockRestore();
+    }
+
+    // Student deactivated after the in-transaction status read.
+    const deliveryId = await createDelivery();
+    const student = await createStudent();
+    const studentRace = vi
+      .spyOn(repository, 'findStudents')
+      // findStudents returns a Prisma query promise; the service only awaits it.
+      .mockImplementationOnce((async (
+        tx: Prisma.TransactionClient,
+        schoolId: string,
+        studentIds: string[],
+      ) => {
+        const students = await findStudents(tx, schoolId, studentIds);
+        await prisma.user.update({
+          where: { id: student.id },
+          data: { status: UserStatus.INACTIVE },
+        });
+        return students;
+      }) as unknown as typeof repository.findStudents);
+    try {
+      expectError(await enroll(adminCookie, deliveryId, [student.id]), 409, 'STUDENT_NOT_ACTIVE');
+    } finally {
+      studentRace.mockRestore();
+    }
+
+    // Term ended after the app check passed; uses its own course so other tests keep access.
+    const raceCourse = await prisma.course.create({
+      data: { title: `Enrollment race ${randomUUID()}`, status: ContentStatus.ACTIVE },
+      select: { id: true },
+    });
+    const raceSubscription = await prisma.subscription.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        courseId: raceCourse.id,
+        startDate: new Date('2000-01-01T00:00:00.000Z'),
+        endDate: new Date('2099-12-31T00:00:00.000Z'),
+        maxDeliveries: 1,
+      },
+      select: { id: true },
+    });
+    const raceDelivery = await prisma.delivery.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        courseId: raceCourse.id,
+        label: 'Enrollment race group',
+        academicYear: '2400-01',
+      },
+      select: { id: true },
+    });
+    const termRace = vi
+      .spyOn(entitlement, 'assertDeliveryWritable')
+      .mockImplementationOnce(async (delivery) => {
+        await assertWritable(delivery);
+        await prisma.$executeRaw`
+          UPDATE subscriptions SET end_date = business_today() - 1
+          WHERE id = ${raceSubscription.id}::uuid
+        `;
+      });
+    try {
+      expectError(
+        await enroll(adminCookie, raceDelivery.id, [(await createStudent()).id]),
+        403,
+        'SUBSCRIPTION_EXPIRED',
+      );
+    } finally {
+      termRace.mockRestore();
+      await prisma.delivery.delete({ where: { id: raceDelivery.id } });
+      await prisma.subscription.delete({ where: { id: raceSubscription.id } });
+      await prisma.course.delete({ where: { id: raceCourse.id } });
+    }
+    expect(
+      await prisma.deliveryEnrollment.count({
+        where: { deliveryId: { in: [inactiveDeliveryId, deliveryId, raceDelivery.id] } },
+      }),
+    ).toBe(0);
   });
 
   it('serializes concurrent enrollment requests without creating duplicate rows', async () => {

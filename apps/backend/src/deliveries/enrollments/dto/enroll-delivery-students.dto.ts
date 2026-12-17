@@ -7,7 +7,7 @@ export class EnrollDeliveryStudentsDto {
     format: 'uuid',
     minItems: 1,
     maxItems: 500,
-    uniqueItems: true,
+    description: 'Duplicate IDs are accepted and processed once.',
   })
   @IsArray()
   @ArrayMinSize(1)

@@ -1,8 +1,14 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { EnrollmentStatus, Prisma } from '../../generated/prisma/client.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
+import { getPrismaReason, isDbGuardViolation } from '../../common/errors/prisma-error.js';
 import { paginate } from '../../common/pagination/paginate.js';
 import { assigneeBlocker } from '../../entitlement/account-rules.js';
 import { DeliveryEntitlementService } from '../../entitlement/delivery-entitlement.service.js';
@@ -47,9 +53,15 @@ export class DeliveryEnrollmentsService {
     deliveryId: string,
     studentIds: string[],
   ): Promise<EnrollmentCountsResponseDto> {
-    const delivery = await this.loadDelivery(actor, deliveryId);
+    const delivery = await this.deliveryAccess.load(actor, deliveryId);
     await this.deliveryEntitlement.assertDeliveryWritable(delivery);
-    const counts = await this.enrollStudents(delivery, [...new Set(studentIds)], actor.userId);
+    let counts: EnrollmentCountsResponseDto;
+    try {
+      counts = await this.enrollStudents(delivery, [...new Set(studentIds)], actor.userId);
+    } catch (error) {
+      this.mapEnrollmentWriteError(error);
+      throw error;
+    }
     this.logEnrollment(actor, delivery.id, delivery.schoolId, counts);
     return counts;
   }
@@ -70,7 +82,7 @@ export class DeliveryEnrollmentsService {
     deliveryId: string,
     query: DeliveryEnrollmentListQueryDto,
   ): Promise<DeliveryEnrollmentListResponseDto> {
-    const delivery = await this.loadDelivery(actor, deliveryId);
+    const delivery = await this.deliveryAccess.load(actor, deliveryId);
     const { items, total } = await this.enrollments.findMany(
       delivery.id,
       delivery.schoolId,
@@ -98,7 +110,7 @@ export class DeliveryEnrollmentsService {
     deliveryId: string,
     query: EnrollableStudentQueryDto,
   ): Promise<EnrollableStudentListResponseDto> {
-    const delivery = await this.loadDelivery(actor, deliveryId);
+    const delivery = await this.deliveryAccess.load(actor, deliveryId);
     const { items, total } = await this.enrollments.findEnrollable(
       enrollableStudents(actor, delivery.schoolId),
       delivery.id,
@@ -120,7 +132,7 @@ export class DeliveryEnrollmentsService {
    * @throws ConflictException when the enrollment is completed.
    */
   async remove(actor: AuthContext, deliveryId: string, studentId: string): Promise<void> {
-    const delivery = await this.loadDelivery(actor, deliveryId);
+    const delivery = await this.deliveryAccess.load(actor, deliveryId);
     const [removed] = await this.enrollments.removeActive(
       delivery.id,
       delivery.schoolId,
@@ -135,32 +147,25 @@ export class DeliveryEnrollmentsService {
       if (existing.status === EnrollmentStatus.COMPLETED) {
         throw new ConflictException(API_ERROR.ENROLLMENT_NOT_ACTIVE);
       }
+      // Already REMOVED: a retry, so nothing new to log.
+      return;
     }
+    // Re-enrolling clears ended_by/ended_at, so this log is the lasting record of who removed whom.
     this.logger.info(
       {
         actorId: actor.userId,
         action: 'remove',
         deliveryId: delivery.id,
         schoolId: delivery.schoolId,
+        studentId,
       },
       'Delivery enrollment removed',
     );
   }
 
   // ─────────────────────────────────────────
-  // Delivery access and transaction helpers
+  // Transaction helpers
   // ─────────────────────────────────────────
-
-  /**
-   * Loads the delivery in actor scope and applies the active teacher-stint filter.
-   * @param actor Authenticated actor.
-   * @param deliveryId Requested delivery ID.
-   * @returns The delivery if it is visible to the actor.
-   * @throws NotFoundException when missing, outside school scope, or not assigned to the teacher.
-   */
-  private async loadDelivery(actor: AuthContext, deliveryId: string) {
-    return this.deliveryAccess.load(actor, deliveryId);
-  }
 
   /**
    * Validates every requested profile in the delivery's school before writing enrollments.
@@ -216,10 +221,6 @@ export class DeliveryEnrollmentsService {
     studentIds: string[],
     actorId: string,
   ): Promise<EnrollmentCountsResponseDto> {
-    if (studentIds.length === 0) {
-      return { enrolled: 0, reactivated: 0, alreadyEnrolled: 0 };
-    }
-
     const existing = await this.enrollments.findExisting(
       tx,
       delivery.id,
@@ -261,6 +262,29 @@ export class DeliveryEnrollmentsService {
       reactivated,
       alreadyEnrolled: studentIds.length - enrolled - reactivated,
     };
+  }
+
+  /**
+   * Maps the enrollment trigger's rejections to the errors the pre-checks give. They are reached only
+   * when the delivery, student or term changes between the pre-check and the write.
+   * @param error Error raised while writing enrollments.
+   * @throws ConflictException when the student or delivery is no longer ACTIVE.
+   * @throws ForbiddenException when course access is no longer current.
+   */
+  private mapEnrollmentWriteError(error: unknown): void {
+    if (!isDbGuardViolation(error)) {
+      return;
+    }
+    const reason = getPrismaReason(error).toLowerCase();
+    if (reason.includes('delivery_enrollments require an active student')) {
+      throw new ConflictException(API_ERROR.STUDENT_NOT_ACTIVE);
+    }
+    if (reason.includes('delivery_enrollments require an active delivery')) {
+      throw new ConflictException(API_ERROR.DELIVERY_NOT_ACTIVE);
+    }
+    if (reason.includes('delivery_enrollments require current course access')) {
+      throw new ForbiddenException(API_ERROR.SUBSCRIPTION_EXPIRED);
+    }
   }
 
   /**

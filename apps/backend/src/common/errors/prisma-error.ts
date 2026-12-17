@@ -82,6 +82,16 @@ export function isForeignKeyViolation(error: unknown): boolean {
   );
 }
 
+/**
+ * Identifies a rejection raised by a DB guard trigger. Triggers RAISE with integrity_constraint_violation
+ * (23000), which Prisma reports as P2004 or as the adapter's PostgreSQL code. Callers match the message.
+ */
+export function isDbGuardViolation(error: unknown): boolean {
+  return (
+    (isPrismaKnownError(error) && error.code === 'P2004') || getPostgresCode(error) === '23000'
+  );
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
