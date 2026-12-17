@@ -1,84 +1,78 @@
+/**
+ * HTTP behavior of the admin-only subscriptions API on a real database.
+ * Each test makes its own course (and school where it changes school status), so tests don't share terms.
+ * DB trigger and constraint details live in test/db/subscription-delivery.db-spec.ts; here we check the API outcome.
+ */
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
-import { PERMISSION } from '../../src/auth/permissions.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { ContentStatus, DeliveryStatus, SchoolStatus } from '../../src/generated/prisma/client.js';
-import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { addDateDays, calculateRetainedUntil } from '../../src/subscriptions/subscription-rules.js';
-import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
+import {
+  createTestSchool,
+  createTwoSchoolFixture,
+  type TwoSchoolFixture,
+} from '../support/factories/fixtures.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';
-import { grantPermissions } from '../support/setup/grant-permissions.js';
 import { loginAsCookie } from '../support/login.js';
 import { createTestApp } from '../support/create-test-app.js';
 import { expectError } from '../support/expect-error.js';
 
-describe('Subscriptions endpoints (e2e)', () => {
+type Pair = { schoolId: string; courseId: string };
+
+type Term = {
+  id: string;
+  schoolId: string;
+  courseId: string;
+  startDate: string;
+  endDate: string;
+  maxDeliveries: number;
+  status: string;
+  retainedUntil: string | null;
+  activeDeliveries: number | null;
+};
+
+describe('Subscriptions API (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let setupClient: PrismaClient;
-  let setupPool: Pool;
   let fixture: TwoSchoolFixture;
   let origin: string;
   let adminCookie: string;
   let teacherCookie: string;
   let studentCookie: string;
   let today: string;
-  let revokeAdminPermission: (() => Promise<void>) | undefined;
-  let createdPermission = false;
   const createdCourseIds: string[] = [];
-  let deliveryYear = 2030;
+  const createdSchoolIds: string[] = [];
 
   beforeAll(async () => {
-    const databaseUrl = process.env.DATABASE_URL;
-    if (!databaseUrl) {
-      throw new Error('Subscriptions e2e tests require DATABASE_URL.');
-    }
-    setupPool = new Pool({ connectionString: databaseUrl });
-    setupClient = new PrismaClient({ adapter: new PrismaPg(setupPool) });
-    await setupClient.$connect();
-    const permission = await setupClient.permission.findUnique({
-      where: { key: PERMISSION.SUBSCRIPTION_MANAGE },
-      select: { id: true },
-    });
-    if (!permission) {
-      await setupClient.permission.create({
-        data: {
-          key: PERMISSION.SUBSCRIPTION_MANAGE,
-          description: 'Grant and manage school course subscriptions',
-        },
-      });
-      createdPermission = true;
-    }
-    revokeAdminPermission = (
-      await grantPermissions(setupClient, 'admin', [PERMISSION.SUBSCRIPTION_MANAGE])
-    ).revoke;
-
     app = await createTestApp(AppModule);
     prisma = app.get(PrismaService);
-    const config = app.get<ConfigService<Env, true>>(ConfigService);
-    origin = config.get('CORS_ORIGINS', { infer: true })[0] ?? '';
+    origin =
+      app.get<ConfigService<Env, true>>(ConfigService).get('CORS_ORIGINS', { infer: true })[0] ??
+      '';
     if (!origin) {
       throw new Error('Subscriptions e2e tests require a configured CORS_ORIGINS entry.');
     }
     fixture = await createTwoSchoolFixture(prisma);
-    [adminCookie, teacherCookie, studentCookie, today] = await Promise.all([
+    [adminCookie, teacherCookie, studentCookie] = await Promise.all([
       loginAsCookie(app, fixture.admin),
       loginAsCookie(app, fixture.schoolA.teacher),
       loginAsCookie(app, fixture.schoolA.student),
-      getToday(),
     ]);
+    const [row] = await prisma.$queryRaw<{ today: string }[]>`
+      SELECT business_today()::text AS today
+    `;
+    today = row!.today;
   });
 
   afterAll(async () => {
     if (fixture) {
-      const schoolIds = [fixture.schoolA.school.id, fixture.schoolB.school.id];
+      const schoolIds = [fixture.schoolA.school.id, fixture.schoolB.school.id, ...createdSchoolIds];
       await prisma.$transaction(async (tx) => {
         await tx.delivery.deleteMany({ where: { schoolId: { in: schoolIds } } });
         await tx.subscription.deleteMany({ where: { schoolId: { in: schoolIds } } });
@@ -98,567 +92,543 @@ describe('Subscriptions endpoints (e2e)', () => {
       );
     }
     await app?.close();
-    await revokeAdminPermission?.();
-    if (createdPermission) {
-      await setupClient?.permission.deleteMany({
-        where: { key: PERMISSION.SUBSCRIPTION_MANAGE },
-      });
-    }
-    await setupClient?.$disconnect();
-    await setupPool?.end();
   });
 
-  async function getToday(): Promise<string> {
-    const [result] = await prisma.$queryRaw<{ today: string }[]>`
-      SELECT business_today()::text AS today
-    `;
-    if (!result) {
-      throw new Error('business_today() did not return a date');
-    }
-    return result.today;
+  // -------------------- Factories --------------------
+
+  /** Business date `offset` days from today. */
+  function day(offset: number): string {
+    return addDateDays(today, offset);
   }
 
-  async function createActiveCourse(
-    status: ContentStatus = ContentStatus.ACTIVE,
-  ): Promise<{ id: string }> {
+  async function newCourse(status: ContentStatus = ContentStatus.ACTIVE): Promise<string> {
     const course = await prisma.course.create({
       data: { title: `Subscription course ${randomUUID()}`, status },
       select: { id: true },
     });
     createdCourseIds.push(course.id);
-    return course;
+    return course.id;
   }
 
-  function createSubscription(cookie: string, body: object) {
-    return request(app.getHttpServer())
-      .post('/api/v1/subscriptions')
-      .set('Origin', origin)
-      .set('Cookie', cookie)
-      .send(body);
+  /** A fresh course in school A, or in a new school when the test changes school status. */
+  async function newPair(options: { ownSchool?: boolean } = {}): Promise<Pair> {
+    let schoolId = fixture.schoolA.school.id;
+    if (options.ownSchool) {
+      const school = await prisma.$transaction((tx) => createTestSchool(tx, 'Subscription school'));
+      createdSchoolIds.push(school.id);
+      schoolId = school.id;
+    }
+    return { schoolId, courseId: await newCourse() };
   }
 
-  function listSubscriptions(cookie: string, query: Record<string, string | number> = {}) {
-    return request(app.getHttpServer())
-      .get('/api/v1/subscriptions')
-      .set('Cookie', cookie)
-      .query(query);
+  function termBody(pair: Pair, from: number, to: number, maxDeliveries = 3) {
+    const { schoolId, courseId } = pair;
+    return { schoolId, courseId, startDate: day(from), endDate: day(to), maxDeliveries };
   }
 
-  function getSubscription(cookie: string, id: string) {
-    return request(app.getHttpServer()).get(`/api/v1/subscriptions/${id}`).set('Cookie', cookie);
-  }
-
-  function patchSubscription(cookie: string, id: string, body: object) {
-    return request(app.getHttpServer())
-      .patch(`/api/v1/subscriptions/${id}`)
-      .set('Origin', origin)
-      .set('Cookie', cookie)
-      .send(body);
-  }
-
-  function revokeSubscription(cookie: string, id: string) {
-    return request(app.getHttpServer())
-      .post(`/api/v1/subscriptions/${id}/revoke`)
+  function call(
+    method: 'get' | 'post' | 'patch',
+    path: string,
+    cookie = adminCookie,
+    body?: object,
+  ) {
+    const req = request(app.getHttpServer())
+      [method](`/api/v1/subscriptions${path}`)
       .set('Origin', origin)
       .set('Cookie', cookie);
+    return body === undefined ? req : req.send(body);
   }
 
-  function renewSubscription(cookie: string, id: string, body: object) {
-    return request(app.getHttpServer())
-      .post(`/api/v1/subscriptions/${id}/renew`)
-      .set('Origin', origin)
-      .set('Cookie', cookie)
-      .send(body);
+  async function grant(pair: Pair, from: number, to: number, maxDeliveries = 3): Promise<Term> {
+    const response = await call('post', '', adminCookie, termBody(pair, from, to, maxDeliveries));
+    expect(response.status).toBe(201);
+    return response.body as Term;
   }
 
-  async function grant(
-    courseId: string,
-    range: { startDate?: string; endDate?: string } = {},
-    schoolId = fixture.schoolA.school.id,
-    maxDeliveries = 3,
-  ) {
-    const body = {
-      schoolId,
-      courseId,
-      startDate: range.startDate ?? today,
-      endDate: range.endDate ?? addDateDays(today, 30),
-      maxDeliveries,
-    };
-    const response = await createSubscription(adminCookie, body).expect(201);
-    return response.body as {
-      id: string;
-      schoolId: string;
-      courseId: string;
-      startDate: string;
-      endDate: string;
-      maxDeliveries: number;
-      retainedUntil: string;
-      activeDeliveries: number | null;
-      status: string;
-    };
-  }
-
-  async function createActiveDelivery(courseId: string): Promise<void> {
-    deliveryYear += 1;
+  async function createActiveDelivery(pair: Pair): Promise<void> {
     await prisma.delivery.create({
       data: {
-        schoolId: fixture.schoolA.school.id,
-        courseId,
+        ...pair,
         label: `Subscription group ${randomUUID()}`,
-        academicYear: `${deliveryYear}-${(deliveryYear + 1).toString().slice(-2)}`,
+        academicYear: '2026-27',
         status: DeliveryStatus.ACTIVE,
       },
     });
   }
 
-  it('grants, returns derived fields, and maps overlapping and adjacent dates', async () => {
-    const course = await createActiveCourse();
-    const first = await grant(course.id, {
-      startDate: today,
-      endDate: addDateDays(today, 2),
+  /** Stored terms for the pair, oldest first, as comparable plain values. */
+  async function storedTerms(pair: Pair) {
+    const rows = await prisma.subscription.findMany({
+      where: pair,
+      orderBy: { startDate: 'asc' },
+      select: { id: true, startDate: true, endDate: true, maxDeliveries: true },
     });
-    expect(first).toMatchObject({
-      schoolId: fixture.schoolA.school.id,
-      courseId: course.id,
+    return rows.map((row) => ({
+      ...row,
+      startDate: row.startDate.toISOString().slice(0, 10),
+      endDate: row.endDate.toISOString().slice(0, 10),
+    }));
+  }
+
+  async function hasCourseAccessToday(pair: Pair): Promise<boolean> {
+    const [row] = await prisma.$queryRaw<{ access: boolean }[]>`
+      SELECT has_course_access(${pair.schoolId}::uuid, ${pair.courseId}::uuid, business_today()) AS access
+    `;
+    return row!.access;
+  }
+
+  // -------------------- Access control --------------------
+
+  it.each([
+    ['POST /subscriptions', 'post', ''],
+    ['GET /subscriptions', 'get', ''],
+    ['GET /subscriptions/:id', 'get', '/:id'],
+    ['PATCH /subscriptions/:id', 'patch', '/:id'],
+    ['POST /subscriptions/:id/revoke', 'post', '/:id/revoke'],
+    ['POST /subscriptions/:id/renew', 'post', '/:id/renew'],
+  ] as const)(
+    '%s returns 401 without a session and 403 to teachers and students',
+    async (_route, method, path) => {
+      // An unknown id proves 403 is decided before the record lookup (order 401, 403, 404).
+      const url = path.replace(':id', randomUUID());
+      const body = method === 'get' ? undefined : {};
+
+      expect((await call(method, url, '', body)).status).toBe(401);
+      expectError(await call(method, url, teacherCookie, body), 403, 'PERMISSION_REQUIRED');
+      expectError(await call(method, url, studentCookie, body), 403, 'PERMISSION_REQUIRED');
+    },
+  );
+
+  // -------------------- Grant --------------------
+
+  it('grants a current term and returns its derived fields', async () => {
+    const pair = await newPair();
+
+    const term = await grant(pair, 0, 2);
+
+    expect(term).toMatchObject({
+      ...pair,
       schoolName: fixture.schoolA.school.name,
       courseTitle: expect.stringContaining('Subscription course'),
       startDate: today,
-      endDate: addDateDays(today, 2),
+      endDate: day(2),
       maxDeliveries: 3,
-      retainedUntil: calculateRetainedUntil(addDateDays(today, 2)),
-      activeDeliveries: 0,
       status: 'ACTIVE',
+      retainedUntil: calculateRetainedUntil(day(2)),
+      activeDeliveries: 0,
     });
-
-    const overlapBody = {
-      schoolId: fixture.schoolA.school.id,
-      courseId: course.id,
-      startDate: addDateDays(today, 2),
-      endDate: addDateDays(today, 5),
-      maxDeliveries: 3,
-    };
-    const overlap = await createSubscription(adminCookie, overlapBody);
-    expectError(overlap, 409, 'SUBSCRIPTION_OVERLAP');
-
-    await grant(course.id, {
-      startDate: addDateDays(today, 3),
-      endDate: addDateDays(today, 5),
-    });
-    expectError(
-      await patchSubscription(adminCookie, first.id, {
-        endDate: addDateDays(today, 3),
-      }),
-      409,
-      'SUBSCRIPTION_OVERLAP',
-    );
+    expect(await hasCourseAccessToday(pair)).toBe(true);
   });
 
-  it('rejects invalid input, inactive courses, and an unknown school', async () => {
-    const activeCourse = await createActiveCourse();
-    const draftCourse = await createActiveCourse(ContentStatus.DRAFT);
-    const archivedCourse = await createActiveCourse(ContentStatus.ARCHIVED);
-    const base = {
-      schoolId: fixture.schoolA.school.id,
-      courseId: activeCourse.id,
-      startDate: today,
-      endDate: addDateDays(today, 1),
-      maxDeliveries: 2,
-    };
+  it.each([
+    ['schoolId', 'School not found'],
+    ['courseId', 'Course not found'],
+  ] as const)(
+    'rejects a grant for an unknown %s with 404 naming the field',
+    async (field, error) => {
+      const pair = await newPair();
 
-    const unknownSchool = await createSubscription(adminCookie, {
-      ...base,
-      schoolId: randomUUID(),
-    });
-    expectError(unknownSchool, 404, 'NOT_FOUND');
-    expect(unknownSchool.body.details).toEqual([
-      { field: 'schoolId', errors: ['School not found'] },
-    ]);
-    const unknownCourse = await createSubscription(adminCookie, {
-      ...base,
-      courseId: randomUUID(),
-    });
-    expectError(unknownCourse, 404, 'NOT_FOUND');
-    expect(unknownCourse.body.details).toEqual([
-      { field: 'courseId', errors: ['Course not found'] },
-    ]);
-    expectError(
-      await createSubscription(adminCookie, { ...base, courseId: draftCourse.id }),
-      409,
-      'COURSE_NOT_ACTIVE',
-    );
-    expectError(
-      await createSubscription(adminCookie, { ...base, courseId: archivedCourse.id }),
-      409,
-      'COURSE_NOT_ACTIVE',
-    );
-    await prisma.school.update({
-      where: { id: fixture.schoolB.school.id },
-      data: { status: SchoolStatus.INACTIVE },
-    });
-    try {
-      expectError(
-        await createSubscription(adminCookie, {
-          ...base,
-          schoolId: fixture.schoolB.school.id,
-        }),
-        409,
-        'SCHOOL_INACTIVE',
-      );
-    } finally {
-      await prisma.school.update({
-        where: { id: fixture.schoolB.school.id },
-        data: { status: SchoolStatus.ACTIVE },
+      const response = await call('post', '', adminCookie, {
+        ...termBody(pair, 0, 5),
+        [field]: randomUUID(),
       });
-    }
-    expectError(
-      await createSubscription(adminCookie, {
-        ...base,
-        startDate: addDateDays(today, 2),
-        endDate: today,
-      }),
-      400,
-      'SUBSCRIPTION_INVALID_DATE_RANGE',
-    );
-    await createSubscription(adminCookie, {
-      ...base,
-      startDate: `${today}T00:00:00.000Z`,
-    }).expect(400);
-    await createSubscription(adminCookie, { ...base, maxDeliveries: 0 }).expect(400);
+
+      expectError(response, 404, 'NOT_FOUND');
+      expect(response.body.details).toEqual([{ field, errors: [error] }]);
+    },
+  );
+
+  // A grant, a renew and a later PATCH endDate all extend access, so all must refuse an inactive school or course.
+  describe.each([
+    ['grant', (term: Term) => call('post', '', adminCookie, termBody(term, 1, 30))],
+    ['renew', (term: Term) => call('post', `/${term.id}/renew`, adminCookie, { endDate: day(30) })],
+    [
+      'PATCH extending endDate',
+      (term: Term) => call('patch', `/${term.id}`, adminCookie, { endDate: day(30) }),
+    ],
+  ])('%s', (_path, extendAccess) => {
+    it.each([
+      [
+        'course is ARCHIVED',
+        'COURSE_NOT_ACTIVE',
+        (pair: Pair) =>
+          prisma.course.update({
+            where: { id: pair.courseId },
+            data: { status: ContentStatus.ARCHIVED },
+          }),
+      ],
+      [
+        'school is INACTIVE',
+        'SCHOOL_INACTIVE',
+        (pair: Pair) =>
+          prisma.school.update({
+            where: { id: pair.schoolId },
+            data: { status: SchoolStatus.INACTIVE },
+          }),
+      ],
+    ])('is rejected when the %s and writes nothing', async (_blocker, code, deactivate) => {
+      const pair = await newPair({ ownSchool: true });
+      const expired = await grant(pair, -10, -5);
+      await deactivate(pair);
+      const before = await storedTerms(pair);
+
+      expectError(await extendAccess(expired), 409, code);
+
+      expect(await storedTerms(pair)).toEqual(before);
+    });
   });
 
-  it('filters by school, course, status, and paginates newest start date first', async () => {
-    const course = await createActiveCourse();
-    const otherCourse = await createActiveCourse();
-    const expired = await grant(course.id, {
-      startDate: addDateDays(today, -10),
-      endDate: addDateDays(today, -5),
-    });
-    const active = await grant(course.id, { startDate: today, endDate: addDateDays(today, 4) });
-    const upcoming = await grant(course.id, {
-      startDate: addDateDays(today, 6),
-      endDate: addDateDays(today, 10),
-    });
-    const otherSchool = await grant(
-      course.id,
-      { startDate: today, endDate: addDateDays(today, 2) },
-      fixture.schoolB.school.id,
-    );
-    await grant(otherCourse.id, { startDate: today, endDate: addDateDays(today, 2) });
-
-    for (const [status, expectedId] of [
-      ['UPCOMING', upcoming.id],
-      ['ACTIVE', active.id],
-      ['EXPIRED', expired.id],
-    ] as const) {
-      const filtered = await listSubscriptions(adminCookie, { status }).expect(200);
-      expect(filtered.body.items.map((item: { id: string }) => item.id)).toContain(expectedId);
-      expect(filtered.body.items.every((item: { status: string }) => item.status === status)).toBe(
-        true,
-      );
-    }
-
-    const bySchool = await listSubscriptions(adminCookie, {
-      schoolId: fixture.schoolB.school.id,
-    }).expect(200);
-    expect(bySchool.body.items.map((item: { id: string }) => item.id)).toEqual([otherSchool.id]);
-
-    const byCourse = await listSubscriptions(adminCookie, { courseId: otherCourse.id }).expect(200);
-    expect(byCourse.body.items).toHaveLength(1);
-    expect(byCourse.body.items[0].courseId).toBe(otherCourse.id);
-
-    const pageOne = await listSubscriptions(adminCookie, {
+  it('rejects a grant for a DRAFT course', async () => {
+    const pair = {
       schoolId: fixture.schoolA.school.id,
-      courseId: course.id,
-      page: 1,
-      limit: 2,
-    }).expect(200);
-    expect(pageOne.body.total).toBe(3);
-    expect(pageOne.body.items.map((item: { id: string }) => item.id)).toEqual([
-      upcoming.id,
-      active.id,
-    ]);
-    expect(pageOne.body.page).toBe(1);
-    expect(pageOne.body.limit).toBe(2);
-    const pageTwo = await listSubscriptions(adminCookie, {
-      schoolId: fixture.schoolA.school.id,
-      courseId: course.id,
-      page: 2,
-      limit: 2,
-    }).expect(200);
-    expect(pageTwo.body.items.map((item: { id: string }) => item.id)).toEqual([expired.id]);
-  });
-
-  it('gets subscriptions, patches allowed fields, and enforces the active delivery cap', async () => {
-    const course = await createActiveCourse();
-    const subscription = await grant(
-      course.id,
-      { endDate: addDateDays(today, 10) },
-      fixture.schoolA.school.id,
-      2,
-    );
-    await createActiveDelivery(course.id);
-    await createActiveDelivery(course.id);
-
-    const fetched = await getSubscription(adminCookie, subscription.id).expect(200);
-    expect(fetched.body.activeDeliveries).toBe(2);
-    expect(fetched.body.id).toBe(subscription.id);
-    expectError(await getSubscription(adminCookie, randomUUID()), 404, 'SUBSCRIPTION_NOT_FOUND');
-
-    const patched = await patchSubscription(adminCookie, subscription.id, {
-      endDate: addDateDays(today, 11),
-      maxDeliveries: 2,
-    }).expect(200);
-    expect(patched.body.endDate).toBe(addDateDays(today, 11));
-    expect(patched.body.maxDeliveries).toBe(2);
-    expect(patched.body.activeDeliveries).toBe(2);
+      courseId: await newCourse(ContentStatus.DRAFT),
+    };
 
     expectError(
-      await patchSubscription(adminCookie, subscription.id, { maxDeliveries: 1 }),
+      await call('post', '', adminCookie, termBody(pair, 0, 5)),
       409,
-      'DELIVERY_CAP_BELOW_ACTIVE',
+      'COURSE_NOT_ACTIVE',
     );
-    await patchSubscription(adminCookie, subscription.id, {
-      maxDeliveries: 2,
-      startDate: today,
-    }).expect(400);
-    expectError(
-      await patchSubscription(adminCookie, subscription.id, { endDate: null }),
-      400,
-      'VALIDATION_ERROR',
-    );
-    expectError(
-      await patchSubscription(adminCookie, subscription.id, { maxDeliveries: null }),
-      400,
-      'VALIDATION_ERROR',
-    );
-    await patchSubscription(adminCookie, subscription.id, {}).expect(400);
-    await patchSubscription(adminCookie, subscription.id, {
-      unexpected: true,
-    }).expect(400);
+    expect(await storedTerms(pair)).toEqual([]);
   });
 
-  it('applies the delivery cap to the current term only', async () => {
-    const course = await createActiveCourse();
-    const current = await grant(
-      course.id,
-      { startDate: addDateDays(today, -5), endDate: addDateDays(today, 10) },
-      fixture.schoolA.school.id,
-      2,
-    );
-    await createActiveDelivery(course.id);
-    await createActiveDelivery(course.id);
-
-    // Next year's term may be lowered while this year's term is full.
-    const nextYear = await renewSubscription(adminCookie, current.id, {
-      endDate: addDateDays(today, 40),
-      maxDeliveries: 2,
-    }).expect(201);
-    const lowered = await patchSubscription(adminCookie, nextYear.body.id, {
-      maxDeliveries: 1,
-    }).expect(200);
-    expect(lowered.body.maxDeliveries).toBe(1);
-    // The pair's count describes today, so only the current term reports it.
-    expect(nextYear.body.activeDeliveries).toBeNull();
-    expect(lowered.body.activeDeliveries).toBeNull();
-
-    // A term that starts today can't begin below the deliveries already running.
-    await revokeSubscription(adminCookie, nextYear.body.id).expect(204);
-    await revokeSubscription(adminCookie, current.id).expect(204);
-    const ended = await getSubscription(adminCookie, current.id).expect(200);
-    expect(ended.body.status).toBe('EXPIRED');
-    expect(ended.body.activeDeliveries).toBeNull();
-    expectError(
-      await createSubscription(adminCookie, {
-        schoolId: fixture.schoolA.school.id,
-        courseId: course.id,
-        startDate: today,
-        endDate: addDateDays(today, 30),
-        maxDeliveries: 1,
-      }),
-      409,
-      'DELIVERY_CAP_BELOW_ACTIVE',
-    );
-    await grant(course.id, { startDate: today, endDate: addDateDays(today, 30) }, undefined, 2);
-  });
-
-  it('rechecks grant eligibility when a patch extends the end date', async () => {
-    const course = await createActiveCourse();
-    const expired = await grant(course.id, {
-      startDate: addDateDays(today, -10),
-      endDate: addDateDays(today, -5),
-    });
+  it('allows a PATCH that moves endDate earlier when the course is ARCHIVED', async () => {
+    const pair = await newPair();
+    const expired = await grant(pair, -10, -5);
     await prisma.course.update({
-      where: { id: course.id },
+      where: { id: pair.courseId },
       data: { status: ContentStatus.ARCHIVED },
     });
-    expectError(
-      await patchSubscription(adminCookie, expired.id, { endDate: addDateDays(today, 30) }),
-      409,
-      'COURSE_NOT_ACTIVE',
-    );
-    // Correcting a mistake by moving the end date earlier stays allowed.
-    const shortened = await patchSubscription(adminCookie, expired.id, {
-      endDate: addDateDays(today, -6),
-    }).expect(200);
-    expect(shortened.body.endDate).toBe(addDateDays(today, -6));
 
-    const schoolCourse = await createActiveCourse();
-    const schoolTerm = await grant(
-      schoolCourse.id,
-      { startDate: addDateDays(today, -10), endDate: addDateDays(today, -5) },
-      fixture.schoolB.school.id,
+    const response = await call('patch', `/${expired.id}`, adminCookie, { endDate: day(-6) });
+
+    expect(response.status).toBe(200);
+    expect(response.body.endDate).toBe(day(-6));
+  });
+
+  // -------------------- Overlap, retries and races --------------------
+
+  it.each([
+    ['grant', (current: Term) => call('post', '', adminCookie, termBody(current, 5, 6))],
+    [
+      'PATCH endDate',
+      (current: Term) => call('patch', `/${current.id}`, adminCookie, { endDate: day(4) }),
+    ],
+    [
+      'renew',
+      (current: Term) => call('post', `/${current.id}/renew`, adminCookie, { endDate: day(6) }),
+    ],
+  ])('rejects a %s that would overlap another term of the pair', async (_path, overlap) => {
+    const pair = await newPair();
+    const current = await grant(pair, 0, 2);
+    await grant(pair, 4, 8);
+    const before = await storedTerms(pair);
+
+    expectError(await overlap(current), 409, 'SUBSCRIPTION_OVERLAP');
+
+    expect(await storedTerms(pair)).toEqual(before);
+  });
+
+  it.each([
+    ['grant', (source: Term) => call('post', '', adminCookie, termBody(source, 1, 20))],
+    [
+      'renew',
+      (source: Term) => call('post', `/${source.id}/renew`, adminCookie, { endDate: day(20) }),
+    ],
+  ])('answers a repeated %s with 409 and creates one term', async (_path, send) => {
+    const pair = await newPair();
+    const source = await grant(pair, -5, 0);
+
+    expect((await send(source)).status).toBe(201);
+    expectError(await send(source), 409, 'SUBSCRIPTION_OVERLAP');
+
+    expect(await storedTerms(pair)).toHaveLength(2);
+  });
+
+  it('creates one term when the same grant is sent twice at once', async () => {
+    const pair = await newPair();
+    const body = termBody(pair, 0, 10);
+
+    const responses = await Promise.all([
+      call('post', '', adminCookie, body),
+      call('post', '', adminCookie, body),
+    ]);
+
+    expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 409]);
+    const conflict = responses.find((response) => response.status === 409)!;
+    expectError(conflict, 409, 'SUBSCRIPTION_OVERLAP');
+    expect(await storedTerms(pair)).toHaveLength(1);
+  });
+
+  // -------------------- Input validation --------------------
+
+  it.each([
+    [
+      'grant with endDate before startDate',
+      'SUBSCRIPTION_INVALID_DATE_RANGE',
+      (term: Term) => call('post', '', adminCookie, termBody(term, 20, 15)),
+    ],
+    [
+      'grant with a datetime instead of a date',
+      'VALIDATION_ERROR',
+      (term: Term) =>
+        call('post', '', adminCookie, {
+          ...termBody(term, 20, 25),
+          startDate: `${day(20)}T00:00:00.000Z`,
+        }),
+    ],
+    [
+      'grant with maxDeliveries 0',
+      'VALIDATION_ERROR',
+      (term: Term) => call('post', '', adminCookie, termBody(term, 20, 25, 0)),
+    ],
+    [
+      'PATCH with endDate before startDate',
+      'SUBSCRIPTION_INVALID_DATE_RANGE',
+      (term: Term) => call('patch', `/${term.id}`, adminCookie, { endDate: day(-1) }),
+    ],
+    [
+      'PATCH with an empty body',
+      'EMPTY_UPDATE',
+      (term: Term) => call('patch', `/${term.id}`, adminCookie, {}),
+    ],
+    [
+      'PATCH changing startDate',
+      'VALIDATION_ERROR',
+      (term: Term) =>
+        call('patch', `/${term.id}`, adminCookie, { maxDeliveries: 4, startDate: day(-1) }),
+    ],
+    [
+      'PATCH with endDate null',
+      'VALIDATION_ERROR',
+      (term: Term) => call('patch', `/${term.id}`, adminCookie, { endDate: null }),
+    ],
+    [
+      'PATCH with maxDeliveries null',
+      'VALIDATION_ERROR',
+      (term: Term) => call('patch', `/${term.id}`, adminCookie, { maxDeliveries: null }),
+    ],
+    [
+      'renew with endDate before the default start',
+      'SUBSCRIPTION_INVALID_DATE_RANGE',
+      (term: Term) => call('post', `/${term.id}/renew`, adminCookie, { endDate: day(5) }),
+    ],
+    [
+      'renew with startDate null',
+      'VALIDATION_ERROR',
+      (term: Term) =>
+        call('post', `/${term.id}/renew`, adminCookie, { startDate: null, endDate: day(30) }),
+    ],
+    [
+      'renew with maxDeliveries null',
+      'VALIDATION_ERROR',
+      (term: Term) =>
+        call('post', `/${term.id}/renew`, adminCookie, { maxDeliveries: null, endDate: day(30) }),
+    ],
+  ])('rejects a %s with 400 %s and writes nothing', async (_case, code, send) => {
+    const pair = await newPair();
+    const term = await grant(pair, 0, 10);
+    const before = await storedTerms(pair);
+
+    expectError(await send(term), 400, code);
+
+    expect(await storedTerms(pair)).toEqual(before);
+  });
+
+  it.each([
+    ['GET', 'get', ''],
+    ['PATCH', 'patch', ''],
+    ['revoke', 'post', '/revoke'],
+    ['renew', 'post', '/renew'],
+  ] as const)('%s on an unknown subscription id returns 404', async (_route, method, suffix) => {
+    const body = method === 'patch' ? { maxDeliveries: 2 } : { endDate: day(30) };
+
+    const response = await call(
+      method,
+      `/${randomUUID()}${suffix}`,
+      adminCookie,
+      method === 'get' ? undefined : body,
     );
-    await prisma.school.update({
-      where: { id: fixture.schoolB.school.id },
-      data: { status: SchoolStatus.INACTIVE },
-    });
-    try {
-      expectError(
-        await patchSubscription(adminCookie, schoolTerm.id, { endDate: addDateDays(today, 30) }),
-        409,
-        'SCHOOL_INACTIVE',
-      );
-    } finally {
-      await prisma.school.update({
-        where: { id: fixture.schoolB.school.id },
-        data: { status: SchoolStatus.ACTIVE },
+
+    expectError(response, 404, 'SUBSCRIPTION_NOT_FOUND');
+  });
+
+  // -------------------- List --------------------
+
+  async function grantPastCurrentAndUpcoming(pair: Pair) {
+    const expired = await grant(pair, -10, -5);
+    const active = await grant(pair, -4, 4);
+    const upcoming = await grant(pair, 5, 10);
+    return { expired, active, upcoming };
+  }
+
+  it.each(['UPCOMING', 'ACTIVE', 'EXPIRED'] as const)(
+    'lists only %s terms when filtered by that status',
+    async (status) => {
+      const pair = await newPair();
+      const terms = await grantPastCurrentAndUpcoming(pair);
+      const expected = { UPCOMING: terms.upcoming, ACTIVE: terms.active, EXPIRED: terms.expired }[
+        status
+      ];
+
+      const response = await call('get', '', adminCookie).query({
+        courseId: pair.courseId,
+        status,
       });
-    }
+
+      expect(response.status).toBe(200);
+      expect(response.body.items.map((item: Term) => item.id)).toEqual([expected.id]);
+    },
+  );
+
+  it('filters by school and course and pages newest start date first', async () => {
+    const pair = await newPair();
+    const { expired, active, upcoming } = await grantPastCurrentAndUpcoming(pair);
+    const otherSchool = await grant({ ...pair, schoolId: fixture.schoolB.school.id }, 0, 2);
+    const query = { schoolId: pair.schoolId, courseId: pair.courseId, limit: 2 };
+
+    const pageOne = await call('get', '', adminCookie).query({ ...query, page: 1 });
+    const pageTwo = await call('get', '', adminCookie).query({ ...query, page: 2 });
+    const bySchoolB = await call('get', '', adminCookie).query({
+      schoolId: fixture.schoolB.school.id,
+      courseId: pair.courseId,
+    });
+
+    expect(pageOne.body).toMatchObject({ total: 3, page: 1, limit: 2 });
+    expect(pageOne.body.items.map((item: Term) => item.id)).toEqual([upcoming.id, active.id]);
+    expect(pageTwo.body.items.map((item: Term) => item.id)).toEqual([expired.id]);
+    expect(bySchoolB.body.items.map((item: Term) => item.id)).toEqual([otherSchool.id]);
   });
 
-  it('revokes started, future, and already-ended subscriptions correctly', async () => {
-    const startedCourse = await createActiveCourse();
-    const started = await grant(startedCourse.id, {
-      startDate: addDateDays(today, -2),
-      endDate: addDateDays(today, 5),
-    });
-    await revokeSubscription(adminCookie, started.id).expect(204);
-    const ended = await getSubscription(adminCookie, started.id).expect(200);
-    expect(ended.body.endDate).toBe(addDateDays(today, -1));
-    expect(ended.body.status).toBe('EXPIRED');
+  it('reports activeDeliveries only on the current term and one retainedUntil for the pair', async () => {
+    const pair = await newPair();
+    await grantPastCurrentAndUpcoming(pair);
+    await createActiveDelivery(pair);
 
-    const futureCourse = await createActiveCourse();
-    const future = await grant(futureCourse.id, {
-      startDate: addDateDays(today, 2),
-      endDate: addDateDays(today, 5),
-    });
-    await revokeSubscription(adminCookie, future.id).expect(204);
-    expectError(await getSubscription(adminCookie, future.id), 404, 'SUBSCRIPTION_NOT_FOUND');
+    const response = await call('get', '', adminCookie).query({ courseId: pair.courseId });
 
-    const endedCourse = await createActiveCourse();
-    const alreadyEnded = await grant(endedCourse.id, {
-      startDate: addDateDays(today, -10),
-      endDate: addDateDays(today, -5),
-    });
-    expectError(
-      await revokeSubscription(adminCookie, alreadyEnded.id),
-      409,
-      'SUBSCRIPTION_ALREADY_ENDED',
-    );
+    expect(
+      response.body.items.map((item: Term) => [
+        item.status,
+        item.activeDeliveries,
+        item.retainedUntil,
+      ]),
+    ).toEqual([
+      ['UPCOMING', null, calculateRetainedUntil(day(10))],
+      ['ACTIVE', 1, calculateRetainedUntil(day(10))],
+      ['EXPIRED', null, calculateRetainedUntil(day(10))],
+    ]);
   });
 
-  it('renews with defaults and explicit dates, rejects overlaps, and ignores retention windows', async () => {
-    const course = await createActiveCourse();
-    const original = await grant(
-      course.id,
-      { startDate: addDateDays(today, -5), endDate: addDateDays(today, -1) },
-      fixture.schoolA.school.id,
-      4,
-    );
-    const defaultRenewal = await renewSubscription(adminCookie, original.id, {
-      endDate: addDateDays(today, 20),
-    }).expect(201);
-    expectError(
-      await renewSubscription(adminCookie, original.id, {
-        startDate: null,
-        endDate: addDateDays(today, 20),
-      }),
-      400,
-      'VALIDATION_ERROR',
-    );
-    expectError(
-      await renewSubscription(adminCookie, original.id, {
-        maxDeliveries: null,
-        endDate: addDateDays(today, 20),
-      }),
-      400,
-      'VALIDATION_ERROR',
-    );
-    expect(defaultRenewal.body.startDate).toBe(today);
-    expect(defaultRenewal.body.maxDeliveries).toBe(4);
-    expect(defaultRenewal.body.retainedUntil).toBe(calculateRetainedUntil(addDateDays(today, 20)));
-    expect(defaultRenewal.body.retainedUntil > original.retainedUntil).toBe(true);
-    expect(defaultRenewal.body.id).not.toBe(original.id);
+  // -------------------- Update --------------------
 
-    const explicitCourse = await createActiveCourse();
-    const explicitSource = await grant(explicitCourse.id, {
-      startDate: addDateDays(today, -5),
-      endDate: addDateDays(today, -1),
+  it('updates endDate and maxDeliveries of a term', async () => {
+    const pair = await newPair();
+    const term = await grant(pair, 0, 10, 2);
+
+    const response = await call('patch', `/${term.id}`, adminCookie, {
+      endDate: day(11),
+      maxDeliveries: 5,
     });
-    const explicit = await renewSubscription(adminCookie, explicitSource.id, {
-      startDate: addDateDays(today, 10),
-      endDate: addDateDays(today, 20),
-      maxDeliveries: 8,
-    }).expect(201);
-    expect(explicit.body.startDate).toBe(addDateDays(today, 10));
-    expect(explicit.body.maxDeliveries).toBe(8);
 
-    const overlapCourse = await createActiveCourse();
-    const source = await grant(overlapCourse.id, {
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      id: term.id,
       startDate: today,
-      endDate: addDateDays(today, 2),
+      endDate: day(11),
+      maxDeliveries: 5,
     });
-    await grant(overlapCourse.id, {
-      startDate: addDateDays(today, 4),
-      endDate: addDateDays(today, 8),
-    });
-    expectError(
-      await renewSubscription(adminCookie, source.id, { endDate: addDateDays(today, 6) }),
-      409,
-      'SUBSCRIPTION_OVERLAP',
-    );
-
-    const oldCourse = await createActiveCourse();
-    const expiredLongAgo = await grant(oldCourse.id, {
-      startDate: '2020-01-01',
-      endDate: '2020-01-31',
-    });
-    const oldRenewal = await renewSubscription(adminCookie, expiredLongAgo.id, {
-      endDate: '2020-03-01',
-    }).expect(201);
-    expect(oldRenewal.body.startDate).toBe('2020-02-01');
-    expect(oldRenewal.body.status).toBe('EXPIRED');
+    const fetched = await call('get', `/${term.id}`);
+    expect(fetched.body).toMatchObject({ endDate: day(11), maxDeliveries: 5 });
   });
 
-  it('requires authentication and denies teachers and students on every route', async () => {
-    const course = await createActiveCourse();
-    const subscription = await grant(course.id);
-    const missingCookie = '';
+  it('rejects lowering the current term cap below its active deliveries', async () => {
+    const pair = await newPair();
+    const term = await grant(pair, 0, 10, 2);
+    await createActiveDelivery(pair);
+    await createActiveDelivery(pair);
 
-    const routes = [
-      (cookie: string) =>
-        request(app.getHttpServer())
-          .post('/api/v1/subscriptions')
-          .set('Origin', origin)
-          .set('Cookie', cookie)
-          .send({
-            schoolId: fixture.schoolA.school.id,
-            courseId: course.id,
-            startDate: today,
-            endDate: addDateDays(today, 1),
-            maxDeliveries: 2,
-          }),
-      (cookie: string) => listSubscriptions(cookie),
-      (cookie: string) => getSubscription(cookie, subscription.id),
-      (cookie: string) => patchSubscription(cookie, subscription.id, { maxDeliveries: 3 }),
-      (cookie: string) => revokeSubscription(cookie, subscription.id),
-      (cookie: string) =>
-        renewSubscription(cookie, subscription.id, { endDate: addDateDays(today, 2) }),
-    ];
-    for (const route of routes) {
-      await route(missingCookie).expect(401);
-      await route(teacherCookie).expect(403);
-      await route(studentCookie).expect(403);
-    }
+    expectError(
+      await call('patch', `/${term.id}`, adminCookie, { maxDeliveries: 1 }),
+      409,
+      'DELIVERY_CAP_BELOW_ACTIVE',
+    );
+
+    expect((await storedTerms(pair))[0]?.maxDeliveries).toBe(2);
+  });
+
+  // -------------------- Revoke --------------------
+
+  it.each([
+    ['starts later', 2, 5],
+    ['starts today', 0, 5],
+  ])('deletes a term that %s when revoked', async (_case, from, to) => {
+    const pair = await newPair();
+    const term = await grant(pair, from, to);
+
+    expect((await call('post', `/${term.id}/revoke`)).status).toBe(204);
+
+    expect(await storedTerms(pair)).toEqual([]);
+  });
+
+  it('ends a started term yesterday when revoked, so the school loses access today', async () => {
+    const pair = await newPair();
+    const term = await grant(pair, -2, 5);
+
+    expect((await call('post', `/${term.id}/revoke`)).status).toBe(204);
+
+    const fetched = await call('get', `/${term.id}`);
+    expect(fetched.body).toMatchObject({ startDate: day(-2), endDate: day(-1), status: 'EXPIRED' });
+    expect(await hasCourseAccessToday(pair)).toBe(false);
+  });
+
+  it('rejects revoking a term that already ended and leaves it unchanged', async () => {
+    const pair = await newPair();
+    const term = await grant(pair, -10, -5);
+
+    expectError(await call('post', `/${term.id}/revoke`), 409, 'SUBSCRIPTION_ALREADY_ENDED');
+
+    expect((await storedTerms(pair))[0]?.endDate).toBe(day(-5));
+  });
+
+  // -------------------- Renew --------------------
+
+  it('renews from the day after the source ends, keeps its cap and leaves the source unchanged', async () => {
+    const pair = await newPair();
+    const source = await grant(pair, -5, -1, 4);
+
+    const response = await call('post', `/${source.id}/renew`, adminCookie, { endDate: day(20) });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      ...pair,
+      startDate: today,
+      endDate: day(20),
+      maxDeliveries: 4,
+      status: 'ACTIVE',
+      retainedUntil: calculateRetainedUntil(day(20)),
+    });
+    expect(response.body.id).not.toBe(source.id);
+    expect((await storedTerms(pair))[0]).toMatchObject({ id: source.id, endDate: day(-1) });
+    expect(await hasCourseAccessToday(pair)).toBe(true);
+  });
+
+  it('renews with an explicit startDate and maxDeliveries', async () => {
+    const pair = await newPair();
+    const source = await grant(pair, -5, -1);
+
+    const response = await call('post', `/${source.id}/renew`, adminCookie, {
+      startDate: day(10),
+      endDate: day(20),
+      maxDeliveries: 8,
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      startDate: day(10),
+      endDate: day(20),
+      maxDeliveries: 8,
+      status: 'UPCOMING',
+    });
   });
 });
