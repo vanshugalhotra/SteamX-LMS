@@ -67,6 +67,14 @@ describe('subscription and delivery database rules', () => {
     return id;
   }
 
+  async function dateOffset(days: number): Promise<string> {
+    const result = await client.query<{ day: string }>(
+      'SELECT (business_today() + $1::int)::text AS day',
+      [days],
+    );
+    return result.rows[0]!.day;
+  }
+
   async function createDelivery(
     schoolId: string,
     courseId: string,
@@ -478,6 +486,105 @@ describe('subscription and delivery database rules', () => {
     await createDelivery(schoolId, courseId, 'Cap delivery one');
     await createDelivery(schoolId, courseId, 'Cap delivery two');
 
+    await expectFailure(
+      'UPDATE subscriptions SET max_deliveries = 1 WHERE id = $1',
+      [subscriptionId],
+      '23000',
+      'trg_subscriptions_guard_max_deliveries',
+    );
+  });
+
+  it('ignores the delivery cap on upcoming and expired terms', async () => {
+    const schoolId = await db.createSchool();
+    const courseId = await createCourse();
+    await createSubscription(schoolId, courseId, {
+      startDate: await dateOffset(-5),
+      endDate: await dateOffset(10),
+      maxDeliveries: 2,
+    });
+    await createDelivery(schoolId, courseId, 'Current one');
+    await createDelivery(schoolId, courseId, 'Current two');
+
+    const upcomingId = await createSubscription(schoolId, courseId, {
+      startDate: await dateOffset(11),
+      endDate: await dateOffset(20),
+      maxDeliveries: 1,
+    });
+    await client.query('UPDATE subscriptions SET max_deliveries = 1 WHERE id = $1', [upcomingId]);
+
+    const expiredId = await createSubscription(schoolId, courseId, {
+      startDate: await dateOffset(-30),
+      endDate: await dateOffset(-20),
+      maxDeliveries: 5,
+    });
+    await client.query('UPDATE subscriptions SET max_deliveries = 1 WHERE id = $1', [expiredId]);
+  });
+
+  it('rejects a new or newly current term below the active delivery count', async () => {
+    const schoolId = await db.createSchool();
+    const courseId = await createCourse();
+    const pastId = await createSubscription(schoolId, courseId, {
+      startDate: await dateOffset(-10),
+      endDate: await dateOffset(10),
+      maxDeliveries: 2,
+    });
+    await createDelivery(schoolId, courseId, 'Rollover one');
+    await createDelivery(schoolId, courseId, 'Rollover two');
+    await client.query(
+      'UPDATE subscriptions SET end_date = business_today() - 1, max_deliveries = 1 WHERE id = $1',
+      [pastId],
+    );
+
+    await expectFailure(
+      `INSERT INTO subscriptions
+         (id, school_id, course_id, start_date, end_date, max_deliveries, updated_at)
+       VALUES ($1, $2, $3, business_today(), business_today() + 5, 1, now())`,
+      [randomUUID(), schoolId, courseId],
+      '23000',
+      'trg_subscriptions_guard_max_deliveries',
+    );
+    await expectFailure(
+      'UPDATE subscriptions SET end_date = business_today() + 5 WHERE id = $1',
+      [pastId],
+      '23000',
+      'trg_subscriptions_guard_max_deliveries',
+    );
+    await createSubscription(schoolId, courseId, {
+      startDate: await dateOffset(0),
+      endDate: await dateOffset(5),
+      maxDeliveries: 2,
+    });
+  });
+
+  it('lets a current term over its cap raise the cap or move its end date, but not lower the cap', async () => {
+    const schoolId = await db.createSchool();
+    const courseId = await createCourse();
+    const subscriptionId = await createSubscription(schoolId, courseId, {
+      startDate: await dateOffset(-5),
+      endDate: await dateOffset(10),
+      maxDeliveries: 3,
+    });
+    await createDelivery(schoolId, courseId, 'Over cap one');
+    await createDelivery(schoolId, courseId, 'Over cap two');
+    await createDelivery(schoolId, courseId, 'Over cap three');
+    // Simulates a lower-cap term rolling over to current; time can't pass inside a test.
+    // Test files run one at a time and the transaction is rolled back, so the lock is local.
+    await client.query(
+      'ALTER TABLE subscriptions DISABLE TRIGGER trg_subscriptions_guard_max_deliveries',
+    );
+    await client.query('UPDATE subscriptions SET max_deliveries = 1 WHERE id = $1', [
+      subscriptionId,
+    ]);
+    await client.query(
+      'ALTER TABLE subscriptions ENABLE TRIGGER trg_subscriptions_guard_max_deliveries',
+    );
+
+    await client.query('UPDATE subscriptions SET max_deliveries = 2 WHERE id = $1', [
+      subscriptionId,
+    ]);
+    await client.query('UPDATE subscriptions SET end_date = business_today() + 1 WHERE id = $1', [
+      subscriptionId,
+    ]);
     await expectFailure(
       'UPDATE subscriptions SET max_deliveries = 1 WHERE id = $1',
       [subscriptionId],

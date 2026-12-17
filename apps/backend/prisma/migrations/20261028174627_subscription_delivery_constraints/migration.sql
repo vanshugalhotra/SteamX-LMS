@@ -61,17 +61,27 @@ BEFORE UPDATE OF school_id, course_id ON subscriptions
 FOR EACH ROW
 EXECUTE FUNCTION reject_column_change('school_id', 'course_id');
 
+-- max_deliveries caps ACTIVE deliveries while its term is the current one. Only a change that makes the
+-- current term worse is checked: a new or newly current term, or a lowered cap. Upcoming and expired
+-- terms are not checked; a lower cap that rolls over to current leaves existing deliveries ACTIVE and
+-- guard_delivery_subscription blocks new ones until the count is under the cap.
 CREATE FUNCTION guard_subscription_max_deliveries()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 DECLARE
+  today date := business_today();
   active_delivery_count bigint;
 BEGIN
-  PERFORM 1
-  FROM subscriptions
-  WHERE id = NEW.id
-  FOR UPDATE;
+  IF NOT (NEW.start_date <= today AND today <= NEW.end_date) THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE'
+     AND OLD.start_date <= today AND today <= OLD.end_date
+     AND NEW.max_deliveries >= OLD.max_deliveries THEN
+    RETURN NEW;
+  END IF;
 
   SELECT count(*)
   INTO active_delivery_count
@@ -91,7 +101,7 @@ END;
 $$;
 
 CREATE TRIGGER trg_subscriptions_guard_max_deliveries
-BEFORE UPDATE OF max_deliveries ON subscriptions
+BEFORE INSERT OR UPDATE OF max_deliveries, start_date, end_date ON subscriptions
 FOR EACH ROW
 EXECUTE FUNCTION guard_subscription_max_deliveries();
 

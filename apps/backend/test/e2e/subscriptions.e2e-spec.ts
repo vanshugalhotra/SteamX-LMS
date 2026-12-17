@@ -437,6 +437,44 @@ describe('Subscriptions endpoints (e2e)', () => {
     }).expect(400);
   });
 
+  it('applies the delivery cap to the current term only', async () => {
+    const course = await createActiveCourse();
+    const current = await grant(
+      course.id,
+      { startDate: addDateDays(today, -5), endDate: addDateDays(today, 10) },
+      fixture.schoolA.school.id,
+      2,
+    );
+    await createActiveDelivery(course.id);
+    await createActiveDelivery(course.id);
+
+    // Next year's term may be lowered while this year's term is full.
+    const nextYear = await renewSubscription(adminCookie, current.id, {
+      endDate: addDateDays(today, 40),
+      maxDeliveries: 2,
+    }).expect(201);
+    const lowered = await patchSubscription(adminCookie, nextYear.body.id, {
+      maxDeliveries: 1,
+    }).expect(200);
+    expect(lowered.body.maxDeliveries).toBe(1);
+
+    // A term that starts today can't begin below the deliveries already running.
+    await revokeSubscription(adminCookie, nextYear.body.id).expect(204);
+    await revokeSubscription(adminCookie, current.id).expect(204);
+    expectError(
+      await createSubscription(adminCookie, {
+        schoolId: fixture.schoolA.school.id,
+        courseId: course.id,
+        startDate: today,
+        endDate: addDateDays(today, 30),
+        maxDeliveries: 1,
+      }),
+      409,
+      'DELIVERY_CAP_BELOW_ACTIVE',
+    );
+    await grant(course.id, { startDate: today, endDate: addDateDays(today, 30) }, undefined, 2);
+  });
+
   it('rechecks grant eligibility when a patch extends the end date', async () => {
     const course = await createActiveCourse();
     const expired = await grant(course.id, {

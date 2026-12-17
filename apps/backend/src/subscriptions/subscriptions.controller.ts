@@ -55,7 +55,8 @@ export class SubscriptionsController {
    * @param body School, course, date range, and delivery cap.
    * @returns The created term with derived status and summary fields.
    * @throws BadRequestException for an invalid date range; NotFoundException for missing records.
-   * @throws ConflictException for inactive records or overlapping terms.
+   * @throws ConflictException for inactive records, overlapping terms, or a term starting today
+   *   whose cap is below active deliveries.
    */
   @RequirePermission(PERMISSION.SUBSCRIPTION_MANAGE)
   @Post()
@@ -66,7 +67,9 @@ export class SubscriptionsController {
     description: 'School or course not found; `details[0].field` names `schoolId` or `courseId`.',
   })
   @ApiConflictResponse({
-    description: 'School or course is inactive, or subscription dates overlap.',
+    description:
+      'School or course is inactive, subscription dates overlap, or a term starting today has a ' +
+      'cap below active deliveries.',
   })
   create(
     @CurrentAuth() actor: AuthContext,
@@ -183,7 +186,8 @@ export class SubscriptionsController {
    * @param body End date and optional start date or delivery cap.
    * @returns The new term with derived fields.
    * @throws BadRequestException for an invalid date range; NotFoundException if the source is missing.
-   * @throws ConflictException for inactive records or overlapping terms.
+   * @throws ConflictException for inactive records, overlapping terms, or a term starting today
+   *   whose cap is below active deliveries.
    */
   @RequirePermission(PERMISSION.SUBSCRIPTION_MANAGE)
   @Post(':id/renew')
@@ -195,7 +199,9 @@ export class SubscriptionsController {
   @ApiBadRequestResponse({ description: 'The ID, body, or date range is invalid.' })
   @ApiNotFoundResponse({ description: 'Subscription not found.' })
   @ApiConflictResponse({
-    description: 'School or course is inactive, or subscription dates overlap.',
+    description:
+      'School or course is inactive, subscription dates overlap, or a term starting today has a ' +
+      'cap below active deliveries.',
   })
   renew(
     @CurrentAuth() actor: AuthContext,

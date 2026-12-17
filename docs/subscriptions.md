@@ -28,10 +28,14 @@ the service, so teachers and students get 403 before any lookup. There are no sc
 - **Update** (`PATCH /subscriptions/:id`): `endDate` and/or `maxDeliveries`. This is a correction
   tool. Moving `endDate` later extends access, so it rechecks the grant rules above. Moving it
   earlier is always allowed. Empty body: 400 `EMPTY_UPDATE`.
-- **Delivery cap**: the trigger `trg_subscriptions_guard_max_deliveries` is the only check. On
-  update, the cap can't drop below the pair's current ACTIVE deliveries: 409
-  `DELIVERY_CAP_BELOW_ACTIVE`. It counts the whole pair, whichever term is edited, and it doesn't run
-  on insert (open finding F2 in `.audit/subscriptions`).
+- **Delivery cap**: `max_deliveries` limits the pair's ACTIVE deliveries while its term is the
+  current one. The trigger `trg_subscriptions_guard_max_deliveries` is the only check. It returns 409
+  `DELIVERY_CAP_BELOW_ACTIVE` only when a change makes the current term worse: a new term starting
+  today, an expired term extended into today, or a lowered cap on the current term. Raising a cap,
+  or changing an upcoming or expired term, is never checked.
+- **Rollover**: when an upcoming term with a lower cap becomes current, existing deliveries stay
+  ACTIVE. New or reactivated deliveries are blocked until the count is under the cap. The response
+  shows `activeDeliveries` next to `maxDeliveries`, so a pair over its cap is visible.
 - **Revoke** (`POST /subscriptions/:id/revoke`): a term starting today or later is deleted. A
   current term ends yesterday. An expired term returns 409 `SUBSCRIPTION_ALREADY_ENDED`.
 - **Renew** (`POST /subscriptions/:id/renew`): creates a new term for the same pair. `startDate`
