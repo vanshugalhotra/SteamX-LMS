@@ -13,6 +13,7 @@ import {
   showStudentGrade,
   STUDENT_SUBMISSION_STATE,
   submissionState,
+  toStudentSafeAssignmentItem,
 } from '../../../assignments/assignment-student-rules.js';
 import type {
   StudentAssignmentDetailSubmissionDto,
@@ -83,18 +84,6 @@ export function toStudentAssignmentDetail(
               assignment.items.filter((item) => item.type === 'SINGLE_CHOICE').map(({ id }) => id),
             ),
           }),
-  };
-}
-
-/** Maps an assignment item without exposing option correctness or other authoring fields. */
-export function toStudentSafeAssignmentItem(item: StudentAssignmentDetailRecord['items'][number]) {
-  return {
-    id: item.id,
-    position: item.position,
-    type: item.type,
-    prompt: item.prompt,
-    config: item.config,
-    options: item.options.map(({ id, position, text }) => ({ id, position, text })),
   };
 }
 

@@ -2509,6 +2509,12 @@ describe('Student assignment reads (e2e)', () => {
       409,
       'DELIVERY_NOT_ACTIVE',
     );
+    // Delivery state is answered before the submission lookup, as in other assignment writes.
+    expectError(
+      await gradeReview(submittedAssignmentId, randomUUID(), gradeBody),
+      409,
+      'DELIVERY_NOT_ACTIVE',
+    );
     await prisma.delivery.update({
       where: { id: deliveryId },
       data: { status: DeliveryStatus.ACTIVE },
@@ -2522,6 +2528,11 @@ describe('Student assignment reads (e2e)', () => {
     await getReviewDetail(submittedAssignmentId, submission.id).expect(200);
     expectError(
       await gradeReview(submittedAssignmentId, submission.id, gradeBody),
+      403,
+      'SUBSCRIPTION_EXPIRED',
+    );
+    expectError(
+      await gradeReview(submittedAssignmentId, randomUUID(), gradeBody),
       403,
       'SUBSCRIPTION_EXPIRED',
     );

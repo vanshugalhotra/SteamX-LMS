@@ -1,5 +1,5 @@
 /** Pure student assignment state rules shared by read and submission workflows. */
-import { SubmissionStatus } from '../generated/prisma/client.js';
+import { SubmissionStatus, type ItemType, type Prisma } from '../generated/prisma/client.js';
 
 export const STUDENT_SUBMISSION_STATE = {
   NOT_SUBMITTED: 'NOT_SUBMITTED',
@@ -73,4 +73,28 @@ export function showStudentGrade(
     submission.gradedById !== null ||
     revealCorrectness(assignment.allowResubmission, assignment.dueAt, now)
   );
+}
+
+type StudentSafeItemSource = {
+  id: string;
+  position: number;
+  type: ItemType;
+  prompt: string;
+  config: Prisma.JsonValue | null;
+  options: ReadonlyArray<{ id: string; position: number; text: string }>;
+};
+
+/**
+ * Maps an assignment item to the shape students and grading teachers see. Fields are picked one by
+ * one so option correctness and authoring data never pass through, whatever the caller selected.
+ */
+export function toStudentSafeAssignmentItem(item: StudentSafeItemSource) {
+  return {
+    id: item.id,
+    position: item.position,
+    type: item.type,
+    prompt: item.prompt,
+    config: item.config,
+    options: item.options.map(({ id, position, text }) => ({ id, position, text })),
+  };
 }
