@@ -20,26 +20,37 @@ export function releasedStudentLessonFilter() {
   `;
 }
 
-/** Returns the shared SQL predicate for student-visible assignments. */
-export function studentAssignmentVisibilityWhere(deliveryId: string, assignmentId?: string) {
-  const lessonFilter = releasedStudentLessonFilter();
+/**
+ * The assignments row at `alias` is visible to students of its own delivery: PUBLISHED, and a lesson anchor
+ * must be released there and student-visible. Delivery scoping is the caller's job.
+ * @throws Error when the alias is not a plain lower-case identifier.
+ */
+export function studentVisibleAssignmentSql(alias: string) {
+  const a = sqlAlias(alias);
   return Prisma.sql`
-    a.delivery_id = ${deliveryId}::uuid
-    AND a.status = ${AssignmentStatus.PUBLISHED}::assignment_status
+    ${a}.status = ${AssignmentStatus.PUBLISHED}::assignment_status
     AND (
-      a.lesson_id IS NULL
+      ${a}.lesson_id IS NULL
       OR EXISTS (
         SELECT 1
         FROM delivery_lesson_releases r
         JOIN lessons l
           ON l.id = r.lesson_id
          AND l.course_id = r.course_id
-        WHERE r.delivery_id = a.delivery_id
-          AND r.lesson_id = a.lesson_id
-          AND r.course_id = a.course_id
-          AND ${lessonFilter}
+        WHERE r.delivery_id = ${a}.delivery_id
+          AND r.lesson_id = ${a}.lesson_id
+          AND r.course_id = ${a}.course_id
+          AND ${releasedStudentLessonFilter()}
       )
     )
+  `;
+}
+
+/** Returns the shared SQL predicate for student-visible assignments of one delivery. */
+export function studentAssignmentVisibilityWhere(deliveryId: string, assignmentId?: string) {
+  return Prisma.sql`
+    a.delivery_id = ${deliveryId}::uuid
+    AND ${studentVisibleAssignmentSql('a')}
     ${assignmentId === undefined ? Prisma.empty : Prisma.sql`AND a.id = ${assignmentId}::uuid`}
   `;
 }

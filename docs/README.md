@@ -33,7 +33,7 @@ This index helps developers find the guide for the task they are working on.
 | Understand a recorded design choice               | [Decisions](./architecture/decisions.md)                                                                                     |
 | Interpret an API error                            | [API error codes](./api/error-codes.md)                                                                                      |
 | Plan retry behavior for mutating routes           | [Retry safety](./api/retry-safety.md)                                                                                        |
-| Understand admin dashboard KPIs                   | [Admin dashboard](./api/dashboard.md)                                                                                        |
+| Understand admin, teacher and student dashboards  | [Dashboard](./dashboard.md)                                                                                                  |
 | Run tests or write API/workflow tests             | [Testing](./testing/testing.md), [API testing](./testing/api-testing.md), [workflow testing](./testing/workflows-testing.md) |
 | Load manual test data                             | [Testing seed data](./testing/testing-seed-data.md)                                                                          |
 | Deploy the current CDK stack                      | [Infrastructure](./operations/infrastructure.md)                                                                             |

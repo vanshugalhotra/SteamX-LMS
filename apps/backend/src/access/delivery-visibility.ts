@@ -1,6 +1,6 @@
 /**
  * Canonical "active delivery assignment" rule and the delivery predicate built from it.
- * dashboard.repository.ts restates this rule in raw SQL; keep both in step.
+ * dashboard/admin and dashboard/teacher repositories restate this rule in raw SQL; keep them in step.
  */
 import { ForbiddenException } from '@nestjs/common';
 import { UserType, type Prisma } from '../generated/prisma/client.js';
