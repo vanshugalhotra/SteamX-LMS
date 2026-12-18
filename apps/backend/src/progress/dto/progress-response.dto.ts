@@ -82,10 +82,13 @@ export class ProgressAssignmentDto {
   @ApiProperty({ enum: ['NOT_SUBMITTED', 'SUBMITTED', 'GRADED'] })
   status!: 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
 
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'Submitted work: submitted after the due date snapshot. Not submitted: true when the due date has passed, the same as isOverdue.',
+  })
   isLate!: boolean;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'True only when nothing was submitted and the due date has passed.' })
   isOverdue!: boolean;
 
   @ApiProperty({ format: 'date-time', nullable: true })

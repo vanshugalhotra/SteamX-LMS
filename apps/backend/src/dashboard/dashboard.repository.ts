@@ -36,7 +36,7 @@ import {
   SUBSCRIPTION_NOTICE_DAYS,
   STUDENTS_ATTENTION_LIMIT,
 } from './dashboard.constants.js';
-import { releasedStudentLessonFilter } from '../learning/learning-visibility.js';
+import { releasedStudentLessonFilter } from '../entitlement/learning-visibility.js';
 import type {
   AdminSummary,
   AttentionList,

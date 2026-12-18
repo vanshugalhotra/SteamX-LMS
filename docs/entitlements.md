@@ -90,7 +90,8 @@ takes it away; only un-releasing does.
 - **Releasable** (new release allowed): lesson ACTIVE, module ACTIVE, audience STUDENT.
   `getLessonReleaseIneligibilityReason`; DB: `guard_delivery_lesson_release`.
 - **Servable** (existing release still counts): released; lesson, module and course ACTIVE or ARCHIVED;
-  audience STUDENT. `releasedStudentLessonFilter`; DB: `guard_lesson_completion`.
+  audience STUDENT. `releasedStudentLessonFilter` (`entitlement/learning-visibility.ts`); DB:
+  `guard_lesson_completion`.
 
 Differences:
 

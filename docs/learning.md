@@ -36,7 +36,7 @@ Runs in this order; each step answers before the next:
 
 ## Visible lessons and counts
 
-`releasedStudentLessonFilter` (`learning-visibility.ts`) defines a student-visible lesson: released,
+`releasedStudentLessonFilter` (`entitlement/learning-visibility.ts`) defines a student-visible lesson: released,
 audience STUDENT, and lesson, module and course ACTIVE or ARCHIVED. The course list, outline and
 progress all use it, so their totals agree. Unreleasing a lesson hides it at once; its completion
 rows stay but stop counting.

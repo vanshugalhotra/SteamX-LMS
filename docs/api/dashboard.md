@@ -50,7 +50,7 @@ active student account.
 Progress, release counts, and nudge calculations use the shared released-student lesson rule:
 released lessons with STUDENT audience and ACTIVE or ARCHIVED status, whose module and course are
 also ACTIVE or ARCHIVED. The rule is defined by `releasedStudentLessonFilter()` in
-`apps/backend/src/learning/learning-visibility.ts` and is shared by student and teacher dashboard
+`apps/backend/src/entitlement/learning-visibility.ts` and is shared by student and teacher dashboard
 queries. Each enrolled student's completed/total ratio is averaged, treating a student with no
 released lessons as 0%, then rounded once to the nearest whole percent. A `RUNNING_OUT` nudge
 requires at least 80% of enrolled-student/released-lesson pairs to be complete and at least one

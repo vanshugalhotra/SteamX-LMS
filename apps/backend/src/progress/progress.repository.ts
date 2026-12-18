@@ -4,7 +4,7 @@ import { EnrollmentStatus, Prisma, SubmissionStatus } from '../generated/prisma/
 import {
   releasedStudentLessonFilter,
   studentAssignmentVisibilityWhere,
-} from '../learning/learning-visibility.js';
+} from '../entitlement/learning-visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export type ProgressStudentRecord = {
@@ -35,24 +35,32 @@ export type ProgressLessonRecord = {
   completedAt: Date | null;
 };
 
+/** Submission columns are all NULL when the student has no submission (LEFT JOIN miss). */
 export type ProgressAssignmentRecord = {
   id: string;
   title: string;
   dueAt: Date | null;
-  status: SubmissionStatus | null;
-  submittedAt: Date | null;
-  dueAtAtSubmission: Date | null;
-  gradePercent: number | null;
-};
+} & (
+  | { status: null; submittedAt: null; dueAtAtSubmission: null; gradePercent: null }
+  | {
+      status: SubmissionStatus;
+      submittedAt: Date;
+      dueAtAtSubmission: Date | null;
+      gradePercent: number | null;
+    }
+);
 
-type ProgressStudentPageRow = {
-  studentId: string | null;
-  name: string | null;
-  steamxId: string | null;
-  className: string | null;
-  sectionName: string | null;
-  total: number;
-};
+/** An empty page returns one totals row whose student columns are all NULL. */
+type ProgressStudentPageRow = { total: number } & (
+  | { studentId: null }
+  | {
+      studentId: string;
+      name: string;
+      steamxId: string;
+      className: string;
+      sectionName: string;
+    }
+);
 
 /** Owns read-only progress data access for the teacher progress feature. */
 @Injectable()
@@ -111,28 +119,19 @@ export class ProgressRepository {
     `);
 
     const total = rows[0]?.total ?? 0;
-    const items = rows.flatMap((row) => {
-      if (row.studentId === null) {
-        return [];
-      }
-      if (
-        row.name === null ||
-        row.steamxId === null ||
-        row.className === null ||
-        row.sectionName === null
-      ) {
-        throw new Error('Expected complete student identity for a delivery enrollment.');
-      }
-      return [
-        {
-          id: row.studentId,
-          name: row.name,
-          steamxId: row.steamxId,
-          className: row.className,
-          sectionName: row.sectionName,
-        },
-      ];
-    });
+    const items = rows.flatMap((row) =>
+      row.studentId === null
+        ? []
+        : [
+            {
+              id: row.studentId,
+              name: row.name,
+              steamxId: row.steamxId,
+              className: row.className,
+              sectionName: row.sectionName,
+            },
+          ],
+    );
 
     return { items, total };
   }

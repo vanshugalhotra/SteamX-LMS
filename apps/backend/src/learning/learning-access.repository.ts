@@ -11,7 +11,7 @@ import type { PaginationQueryDto } from '../common/pagination/pagination-query.d
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ASSET_ACCESS_SELECT } from '../assets/assets.types.js';
 import { SERVABLE_CONTENT_STATUSES } from '../entitlement/status-rules.js';
-import { releasedStudentLessonFilter } from './learning-visibility.js';
+import { releasedStudentLessonFilter } from '../entitlement/learning-visibility.js';
 
 const LEARNING_DELIVERY_SELECT = {
   id: true,
