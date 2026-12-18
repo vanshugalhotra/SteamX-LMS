@@ -123,8 +123,9 @@ Differences:
 
 - Admin writes to an inactive school's deliveries (enrollments, releases, assignments, grading) are
   still allowed. Adding the school to "delivery usable" would return 409 `SCHOOL_INACTIVE` there.
-- Trigger-message to error mapping, done in 4 places: `deliveries.service.ts`,
-  `delivery-releases.service.ts` and `delivery-enrollments.service.ts` map to 403 `SUBSCRIPTION_EXPIRED`. `submission-errors.ts`
+- Trigger-message to error mapping, done in 5 places: `deliveries.service.ts`,
+  `delivery-releases.service.ts`, `delivery-enrollments.service.ts` and `learning.service.ts` (lesson
+  completion; its other trigger rejections stay 404) map to 403 `SUBSCRIPTION_EXPIRED`. `submission-errors.ts`
   (`isSubmissionGuardViolation`) groups an expired subscription with the other submission guard
   failures, and `student-submissions.service.ts` returns **404 `NOT_FOUND`** for all of them. Normally
   the pre-check in `LearningAccessService` returns 403 first, so the 404 only happens if the term

@@ -24,7 +24,10 @@ the service, so teachers and students get 403 before any lookup. There are no sc
 ## Lifecycle
 
 - **Grant** (`POST /subscriptions`): the school must be ACTIVE (409 `SCHOOL_INACTIVE`) and the course
-  ACTIVE (409 `COURSE_NOT_ACTIVE`). Both rows are locked `FOR SHARE` during the insert. A missing
+  ACTIVE (409 `COURSE_NOT_ACTIVE`). Both rows are locked `FOR SHARE` during the insert. Grant, renew
+  and a later `endDate` first take a transaction advisory lock on the school-course pair, so
+  concurrent overlapping writes wait and get 409 instead of deadlocking in the commit-time
+  overlap check. A missing
   school or course returns 404 `NOT_FOUND` with `details[0].field` = `schoolId` or `courseId`.
 - **Update** (`PATCH /subscriptions/:id`): `endDate` and/or `maxDeliveries`. This is a correction
   tool. Moving `endDate` later extends access, so it rechecks the grant rules above. Moving it

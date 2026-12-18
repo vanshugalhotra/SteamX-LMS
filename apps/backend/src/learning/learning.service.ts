@@ -2,11 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { UserType } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
-import {
-  getPostgresCode,
-  getPrismaReason,
-  isPrismaKnownError,
-} from '../common/errors/prisma-error.js';
+import { getPrismaReason, isDbGuardViolation } from '../common/errors/prisma-error.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
@@ -114,7 +110,8 @@ export class LearningService {
     lessonId: string,
   ): Promise<LearningLessonCompletionResponseDto> {
     const access = await this.access.assertLessonAccess(auth, deliveryId, lessonId);
-    if (access.studentId === undefined || access.lesson === undefined) {
+    // Role grants are DB rows, so do not rely on only students holding lesson.complete.
+    if (access.studentId === undefined) {
       throw new ForbiddenException(API_ERROR.FORBIDDEN);
     }
 
@@ -128,12 +125,12 @@ export class LearningService {
         courseId: access.courseId,
       });
     } catch (error) {
+      // Reached only when state changes after the access check; the trigger is the final authority.
       const reason = getPrismaReason(error).toLowerCase();
-      if (
-        isPrismaKnownError(error) &&
-        (error.code === 'P2004' || getPostgresCode(error) === '23000') &&
-        reason.includes('lesson_completions require')
-      ) {
+      if (isDbGuardViolation(error) && reason.includes('lesson_completions require')) {
+        if (reason.includes('current course access')) {
+          throw new ForbiddenException(API_ERROR.SUBSCRIPTION_EXPIRED);
+        }
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }
       throw error;
@@ -166,12 +163,9 @@ export class LearningService {
     deliveryId: string,
     lessonId: string,
   ): Promise<LearningLessonContentResponseDto> {
-    const result = await this.access.assertLessonAccess(auth, deliveryId, lessonId);
-    if (!result.lesson) {
-      throw new Error('Expected lesson access details for a lesson content read.');
-    }
-    const tree = await this.lessonContent.findTreeByLessonId(result.lesson.id);
-    return toLearningLessonContent(result.lesson.id, tree);
+    const { lesson } = await this.access.assertLessonAccess(auth, deliveryId, lessonId);
+    const tree = await this.lessonContent.findTreeByLessonId(lesson.id);
+    return toLearningLessonContent(lesson.id, tree);
   }
 
   /** Issues a short-lived URL only for a READY asset referenced by an accessible lesson. */

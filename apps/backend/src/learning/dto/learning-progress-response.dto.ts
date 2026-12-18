@@ -6,7 +6,7 @@ export class LearningProgressAssignmentCountsDto {
 
   @ApiProperty({
     minimum: 0,
-    description: 'Assignments with no submission; ASG-4 calls this state NOT_SUBMITTED.',
+    description: 'Assignments with no submission yet.',
   })
   pending!: number;
 

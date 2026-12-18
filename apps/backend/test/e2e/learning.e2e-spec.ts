@@ -32,6 +32,8 @@ import { createTestApp } from '../support/create-test-app.js';
 import { loginAsCookie } from '../support/login.js';
 import { createTestAsset, createTestAssetFile } from '../support/factories/assets.js';
 import { createTestAssetWithReadyFile } from '../support/factories/curriculum.js';
+import { expectError } from '../support/expect-error.js';
+import { LearningAccessRepository } from '../../src/learning/learning-access.repository.js';
 
 type LearningDeliverySet = {
   firstYear: string;
@@ -617,6 +619,16 @@ describe('Student learning navigation (e2e)', () => {
     `;
   }
 
+  async function restoreSubscription(schoolId: string, courseId: string): Promise<void> {
+    await prisma.$executeRaw`
+      UPDATE subscriptions
+      SET start_date = business_today(),
+          end_date = business_today() + 30
+      WHERE school_id = ${schoolId}::uuid
+        AND course_id = ${courseId}::uuid
+    `;
+  }
+
   function getCourses(cookie: string, query: Record<string, string | number> = {}) {
     return request(app.getHttpServer())
       .get('/api/v1/learning/courses')
@@ -1048,6 +1060,58 @@ describe('Student learning navigation (e2e)', () => {
       });
     }
   });
+
+  it.each([
+    [
+      'the subscription ends',
+      () => expireSubscription(fixture.schoolA.school.id, alphaCourseId),
+      403,
+      'SUBSCRIPTION_EXPIRED',
+    ],
+    [
+      'the lesson is unreleased',
+      async () => {
+        await prisma.deliveryLessonRelease.deleteMany({
+          where: { deliveryId: deliveries.firstYear, lessonId: unreleasedLessonId },
+        });
+      },
+      404,
+      'NOT_FOUND',
+    ],
+  ] as const)(
+    'maps the completion trigger rejection when %s after the pre-checks',
+    async (_case, change, status, code) => {
+      await releaseLesson(deliveries.firstYear, unreleasedLessonId).expect(200);
+      const repository = app.get(LearningAccessRepository);
+      const insert = repository.completeStudentLesson.bind(repository);
+      // The change commits after the app's checks, so only the DB trigger sees it.
+      const race = vi
+        .spyOn(repository, 'completeStudentLesson')
+        .mockImplementationOnce(async (input) => {
+          await change();
+          return insert(input);
+        });
+
+      try {
+        expectError(
+          await completeLesson(studentCookie, deliveries.firstYear, unreleasedLessonId),
+          status,
+          code,
+        );
+        expect(
+          await prisma.lessonCompletion.count({
+            where: { deliveryId: deliveries.firstYear, lessonId: unreleasedLessonId },
+          }),
+        ).toBe(0);
+      } finally {
+        race.mockRestore();
+        await restoreSubscription(fixture.schoolA.school.id, alphaCourseId);
+        await prisma.deliveryLessonRelease.deleteMany({
+          where: { deliveryId: deliveries.firstYear, lessonId: unreleasedLessonId },
+        });
+      }
+    },
+  );
 
   it('returns 403 for teacher and platform staff, and 401 without authentication', async () => {
     await getCourses(teacherCookie).expect(403);

@@ -345,20 +345,40 @@ describe('Subscriptions API (e2e)', () => {
     expect(await storedTerms(pair)).toHaveLength(2);
   });
 
-  it('creates one term when the same grant is sent twice at once', async () => {
-    const pair = await newPair();
-    const body = termBody(pair, 0, 10);
+  // Overlapping inserts used to deadlock in the deferred no-overlap check (500); grants are now serialized.
+  it.each([
+    [
+      'grant',
+      async (pair: Pair) => {
+        const body = termBody(pair, 0, 10);
+        return () => call('post', '', adminCookie, body);
+      },
+      1,
+    ],
+    [
+      'renew',
+      async (pair: Pair) => {
+        const source = await grant(pair, -5, 0);
+        return () => call('post', `/${source.id}/renew`, adminCookie, { endDate: day(20) });
+      },
+      2,
+    ],
+  ] as const)(
+    'creates one term when the same %s is sent twice at once',
+    async (_case, prepare, expectedTerms) => {
+      const pair = await newPair();
+      const send = await prepare(pair);
 
-    const responses = await Promise.all([
-      call('post', '', adminCookie, body),
-      call('post', '', adminCookie, body),
-    ]);
+      const responses = await Promise.all([send(), send()]);
 
-    expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 409]);
-    const conflict = responses.find((response) => response.status === 409)!;
-    expectError(conflict, 409, 'SUBSCRIPTION_OVERLAP');
-    expect(await storedTerms(pair)).toHaveLength(1);
-  });
+      expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([
+        201, 409,
+      ]);
+      const conflict = responses.find((response) => response.status === 409)!;
+      expectError(conflict, 409, 'SUBSCRIPTION_OVERLAP');
+      expect(await storedTerms(pair)).toHaveLength(expectedTerms);
+    },
+  );
 
   // -------------------- Input validation --------------------
 
