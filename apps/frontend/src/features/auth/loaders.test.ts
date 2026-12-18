@@ -29,7 +29,7 @@ describe('auth route guards', () => {
     expect(await guestOnlyLoader()).toBeNull();
 
     query.mockResolvedValueOnce(profile(false, 'teacher'));
-    expect(redirectTarget(await guestOnlyLoader())).toBe(PATHS.teacher.deliveries);
+    expect(redirectTarget(await guestOnlyLoader())).toBe(PATHS.teacher.dashboard);
   });
 
   describe('protectedLoader', () => {
@@ -86,9 +86,9 @@ describe('auth route guards', () => {
   });
 
   describe('roleProtectedLoader', () => {
-    it('sends teachers away from admin routes to their deliveries', async () => {
+    it('sends teachers away from admin routes to their dashboard', async () => {
       query.mockResolvedValue(profile(false, 'teacher'));
-      expect(redirectTarget(await roleProtectedLoader('admin')())).toBe(PATHS.teacher.deliveries);
+      expect(redirectTarget(await roleProtectedLoader('admin')())).toBe(PATHS.teacher.dashboard);
     });
 
     it('sends admins away from teacher routes to the admin dashboard', async () => {
@@ -98,7 +98,7 @@ describe('auth route guards', () => {
 
     it('sends non-students away from student routes to their own home', async () => {
       query.mockResolvedValue(profile(false, 'teacher'));
-      expect(redirectTarget(await roleProtectedLoader('student')())).toBe(PATHS.teacher.deliveries);
+      expect(redirectTarget(await roleProtectedLoader('student')())).toBe(PATHS.teacher.dashboard);
     });
 
     it('allows a student through and sends students home to the dashboard', async () => {

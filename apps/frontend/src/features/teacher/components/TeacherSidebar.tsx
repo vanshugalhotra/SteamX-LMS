@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 export function TeacherSidebar() {
   const [compact, setCompact] = useState(false);
   const { pathname } = useLocation();
+  const isDashboardPath = pathname === PATHS.teacher.dashboard;
   const assignmentsPath = PATHS.teacher.assignments;
   const isAssignmentsPath =
     pathname === PATHS.teacher.assignments ||
@@ -30,7 +31,7 @@ export function TeacherSidebar() {
       <div className="flex flex-col gap-3 p-4 lg:sticky lg:top-0 lg:h-svh lg:p-6">
         <div className="flex items-center justify-between gap-3">
           <Link
-            to={PATHS.teacher.deliveries}
+            to={PATHS.teacher.dashboard}
             aria-label="Teacher home"
             className={cn('group', compact && 'lg:mx-auto')}
           >
@@ -54,6 +55,20 @@ export function TeacherSidebar() {
           aria-label="Teacher"
           className="flex gap-1 overflow-x-auto pb-1 lg:mt-2 lg:flex-col lg:overflow-visible"
         >
+          <Link
+            to={PATHS.teacher.dashboard}
+            aria-current={isDashboardPath ? 'page' : undefined}
+            className={cn(
+              navItemClass,
+              'shrink-0 whitespace-nowrap',
+              compact &&
+                'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
+              isDashboardPath ? navActiveClass : navIdleClass,
+            )}
+          >
+            <PortalIcon name="dashboard" />
+            <span className={cn(compact && 'lg:sr-only')}>Dashboard</span>
+          </Link>
           <Link
             to={PATHS.teacher.deliveries}
             aria-current={isDeliveriesPath ? 'page' : undefined}

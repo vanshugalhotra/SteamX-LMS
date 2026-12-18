@@ -312,6 +312,14 @@ export const router = createBrowserRouter([
         },
         children: [
           {
+            path: PATHS.teacher.dashboard,
+            lazy: async () => {
+              const { TeacherDashboardPage } =
+                await import('@/features/teacher/dashboard/pages/TeacherDashboardPage');
+              return { Component: TeacherDashboardPage };
+            },
+          },
+          {
             path: PATHS.teacher.deliveries,
             lazy: async () => {
               const { TeacherDeliveriesPage } =
@@ -391,7 +399,7 @@ export const router = createBrowserRouter([
               return { Component: TeacherAssignmentDetailPage };
             },
           },
-          { path: PATHS.teacher.base, loader: () => redirect(PATHS.teacher.deliveries) },
+          { path: PATHS.teacher.base, loader: () => redirect(PATHS.teacher.dashboard) },
         ],
       },
       {
