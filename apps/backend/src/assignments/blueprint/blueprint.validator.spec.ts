@@ -243,15 +243,14 @@ describe('assignment blueprint shape validation', () => {
     expect(shapeErrors(blueprint([textItem({ prompt: 'Is 3 < 5 and 7 > 2?' })]))).toEqual([]);
   });
 
-  // A teacher's 1 MB create-assignment body must not block the event loop: zod keeps checking after
-  // max() fails, and the old lookahead pattern backtracked O(n^2) on unclosed "<a" runs (~6 s here).
+  // One teacher request must not block the event loop: zod still runs the HTML check on an
+  // oversized prompt, and the old backtracking pattern took ~6 s on this input.
   it('checks an oversized unclosed-tag prompt in linear time', () => {
-    const input = blueprint([textItem({ prompt: '<a'.repeat(80_000) })]);
-
     const startedAt = performance.now();
-    shapeErrors(input);
+    const errors = shapeErrors(blueprint([textItem({ prompt: '<a'.repeat(80_000) })]));
 
     expect(performance.now() - startedAt).toBeLessThan(500);
+    expect(errors).toContain('items.0.prompt:too_big');
   });
 
   it('trims prompts, option text, rubric names, and rubric descriptions', () => {
