@@ -28,7 +28,6 @@ export type SubscriptionRecord = Prisma.SubscriptionGetPayload<{
 export type SubscriptionSummary = {
   schoolId: string;
   courseId: string;
-  latestEndDate: string | null;
   activeDeliveries: number;
 };
 
@@ -272,7 +271,7 @@ export class SubscriptionsRepository {
   }
 
   /**
-   * Loads the latest term end date and active delivery count for each unique pair.
+   * Loads the active delivery count for each unique pair.
    * @param pairs School-course pairs to summarize.
    * @returns One summary for each unique pair.
    */
@@ -293,12 +292,6 @@ export class SubscriptionsRepository {
     );
     return this.prisma.$queryRaw<SubscriptionSummary[]>(Prisma.sql`
       WITH page_pairs(school_id, course_id) AS (VALUES ${values}),
-      subscription_stats AS (
-        SELECT s.school_id, s.course_id, MAX(s.end_date)::text AS "latestEndDate"
-        FROM subscriptions s
-        JOIN page_pairs p ON p.school_id = s.school_id AND p.course_id = s.course_id
-        GROUP BY s.school_id, s.course_id
-      ),
       delivery_stats AS (
         SELECT d.school_id, d.course_id,
           COUNT(*) FILTER (WHERE ${activeDeliverySql('d')})::int AS active_deliveries
@@ -308,10 +301,8 @@ export class SubscriptionsRepository {
       )
       SELECT p.school_id::text AS "schoolId",
         p.course_id::text AS "courseId",
-        ss."latestEndDate",
         COALESCE(ds.active_deliveries, 0)::int AS "activeDeliveries"
       FROM page_pairs p
-      LEFT JOIN subscription_stats ss USING (school_id, course_id)
       LEFT JOIN delivery_stats ds USING (school_id, course_id)
     `);
   }

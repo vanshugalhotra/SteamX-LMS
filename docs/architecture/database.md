@@ -73,7 +73,7 @@ All foreign keys use `ON DELETE RESTRICT` / `ON UPDATE RESTRICT`.
 - **SQL triggers:** lesson completions require an ACTIVE enrollment, a release, an ACTIVE or ARCHIVED STUDENT lesson, and current course access; completions are insert-only, with deletes handled by `purge_student()` in the retention issue.
 - **SQL partial unique index:** only one active teacher stint is allowed per delivery/teacher pair; removed stints remain as history.
 - **Seeded permissions and role grants:** roles, permission descriptions, and role grants are defined in the reference-data migration; the complete matrix is in [Auth & tenancy](../auth-tenancy.md). `submission.submit` is granted to students only and `submission.grade` to teachers only.
-- **Service-derived state:** subscription `status`/expired state and `retainedUntil` are calculated from dates and are never stored as subscription columns.
+- **Service-derived state:** subscription `status`/expired state is calculated from dates and is never stored as subscription columns.
 
 `business_today()` currently uses the hard-coded `Asia/Kolkata` timezone.
 

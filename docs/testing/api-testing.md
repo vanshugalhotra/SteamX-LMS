@@ -184,7 +184,7 @@ date-only `YYYY-MM-DD`; subscription status, active-delivery count, and retentio
 
 ### `GET /subscriptions`
 
-- [auto] When listing -> expect pagination and newest `startDate` first, with derived status, `retainedUntil`, and `activeDeliveries`.
+- [auto] When listing -> expect pagination and newest `startDate` first, with derived status and `activeDeliveries`.
 - [auto] When `schoolId`, `courseId`, or `status` (`UPCOMING`, `ACTIVE`, `EXPIRED`) is supplied -> expect the matching records only.
 - [auto] When page and limit are supplied -> expect the stable requested slice.
 
