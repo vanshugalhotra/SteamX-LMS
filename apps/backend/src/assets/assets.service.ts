@@ -17,7 +17,7 @@ import type { AuthContext } from '../auth/types/auth-context.js';
 import { ASSET_LIMITS_BYTES } from '../config/app-constants.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { isForeignKeyViolation } from '../common/errors/prisma-error.js';
-import { StorageService } from '../storage/storage.service.js';
+import { StorageObjectNotFoundError, StorageService } from '../storage/storage.service.js';
 import {
   AssetRuleError,
   buildOriginalKey,
@@ -52,6 +52,10 @@ import type { MakeReadyInput } from './assets.types.js';
 import type { AssetSummary } from './assets.types.js';
 
 const UUID_SCHEMA = z.uuid();
+const UPLOAD_NOT_COMPLETE = {
+  code: 'UPLOAD_NOT_COMPLETE',
+  message: 'The uploaded file is not available yet. Retry completion after upload.',
+};
 
 /** Validates asset upload requests and coordinates database and object-storage work. */
 @Injectable()
@@ -338,10 +342,7 @@ export class AssetsService {
         { actorId: actor.userId, assetId: normalizedAssetId, fileId: normalizedFileId },
         'Asset upload has not reached storage yet',
       );
-      throw new ConflictException({
-        code: 'UPLOAD_NOT_COMPLETE',
-        message: 'The uploaded file is not available yet. Retry completion after upload.',
-      });
+      throw new ConflictException(UPLOAD_NOT_COMPLETE);
     }
 
     const limits = ASSET_LIMITS_BYTES;
@@ -357,7 +358,7 @@ export class AssetsService {
       return this.failUpload(file.id, AssetFileStatus.UPLOADING, headFailure);
     }
 
-    const bytes = await this.storage.readFirstBytes(file.storageKey, 16);
+    const bytes = await this.readUploadedBytes(file.storageKey);
     const signatureFailure = verifyUploadSignature(file.mimeType ?? '', bytes);
     if (signatureFailure) {
       return this.failUpload(file.id, AssetFileStatus.UPLOADING, signatureFailure);
@@ -447,6 +448,18 @@ export class AssetsService {
     return this.assets.transition(fileId, AssetFileStatus.PROCESSING, AssetFileStatus.FAILED, {
       lastError,
     });
+  }
+
+  /** Reads the signature bytes; an object removed after the HEAD check is still "not uploaded". */
+  private async readUploadedBytes(storageKey: string): Promise<Buffer> {
+    try {
+      return await this.storage.readFirstBytes(storageKey, 16);
+    } catch (error) {
+      if (error instanceof StorageObjectNotFoundError) {
+        throw new ConflictException(UPLOAD_NOT_COMPLETE);
+      }
+      throw error;
+    }
   }
 
   /** Marks the expected upload state as failed and returns the persisted file state. */

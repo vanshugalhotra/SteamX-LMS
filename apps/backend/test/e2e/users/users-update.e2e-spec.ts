@@ -135,7 +135,7 @@ describe('User update endpoint (e2e)', () => {
         primaryAssignment: 'Must not be saved',
       }),
       409,
-      'CONFLICT',
+      'EMAIL_TAKEN',
     );
     await expect(storedTeacher(target)).resolves.toEqual({
       name: target.name,

@@ -1371,6 +1371,29 @@ describe('Assets endpoints (e2e)', () => {
     expect(retried.body.status).toBe(AssetFileStatus.READY);
   });
 
+  it('returns UPLOAD_NOT_COMPLETE, not 500, when the object disappears after the HEAD check', async () => {
+    const created = await createAndUpload(AssetType.IMAGE, 'image/png', PNG_BYTES);
+    const storage = getTestStorageService(app);
+    const realRead = storage.readFirstBytes.bind(storage);
+    const vanish = vi
+      .spyOn(storage, 'readFirstBytes')
+      .mockImplementationOnce(async (key, length) => {
+        await storage.deleteObject(key);
+        return realRead(key, length);
+      });
+
+    try {
+      const response = await completeAssetFile(adminCookie, created.asset.id, created.file.id);
+      expect(response.status).toBe(409);
+      expect(response.body.code).toBe('UPLOAD_NOT_COMPLETE');
+    } finally {
+      vanish.mockRestore();
+    }
+    await expect(
+      prisma.assetFile.findUniqueOrThrow({ where: { id: created.file.id } }),
+    ).resolves.toMatchObject({ status: AssetFileStatus.UPLOADING });
+  });
+
   it.each([
     ['SIZE_MISMATCH', PNG_BYTES, { sizeBytes: PNG_BYTES.length + 1 }],
     ['TYPE_MISMATCH', PNG_BYTES, { contentType: 'image/jpeg' }],

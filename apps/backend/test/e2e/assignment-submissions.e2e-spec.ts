@@ -762,6 +762,34 @@ describe('Assignment submissions and grading (e2e)', () => {
     expect(await prisma.submission.count({ where: { assignmentId: assignment.id } })).toBe(0);
   });
 
+  it.each(['readFirstBytes', 'copyObject'] as const)(
+    'answers 409, not 500, when the pending upload disappears before %s',
+    async (method) => {
+      const assignment = await publishAssignment(fileBlueprint(1));
+      const itemId = assignment.items[0]!.id;
+      const pendingKey = await uploadPdf(assignment.id, itemId);
+      // HEAD already saw the object; it expires before the next storage call.
+      const real = (storage[method] as (...args: unknown[]) => Promise<unknown>).bind(storage);
+      const vanish = vi.spyOn(storage, method).mockImplementationOnce((async (
+        ...args: unknown[]
+      ) => {
+        await storage.deleteObject(pendingKey);
+        return real(...args);
+      }) as never);
+
+      try {
+        expectError(
+          await submitFiles(assignment.id, itemId, [pendingKey]),
+          409,
+          'SUBMISSION_UPLOAD_NOT_COMPLETE',
+        );
+      } finally {
+        vanish.mockRestore();
+      }
+      expect(await prisma.submission.count({ where: { assignmentId: assignment.id } })).toBe(0);
+    },
+  );
+
   it('queues already-copied objects when a later storage copy fails', async () => {
     const assignment = await publishAssignment(fileBlueprint(2));
     const itemId = assignment.items[0]!.id;

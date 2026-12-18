@@ -19,7 +19,7 @@ keys, buckets and the cleanup queue: [Storage](./storage.md).
 1. `POST /assets` (or `POST /assets/:id/files` to replace) validates type, MIME and size, creates an
    `UPLOADING` row and returns a presigned `PUT` (15 min).
 2. The client uploads, then calls `POST /assets/:id/files/:fileId/complete`. Before the object
-   exists this returns `409 UPLOAD_NOT_COMPLETE`.
+   exists, or if it disappears after the size check, this returns `409 UPLOAD_NOT_COMPLETE`.
 3. `complete` checks the stored size, content type and leading bytes, then moves the file
    `UPLOADING -> UPLOADED -> PROCESSING`. Images and PDFs become `READY` in the same request. A
    repeated `complete` returns the current state. If that request dies mid-way, asset cleanup marks

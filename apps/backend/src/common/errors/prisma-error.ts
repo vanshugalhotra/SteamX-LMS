@@ -125,6 +125,11 @@ export function isSteamxIdUniqueViolation(error: unknown): boolean {
   return (uniqueViolationTargets(error) ?? []).some((target) => /steamx.?id/i.test(target));
 }
 
+/** Identifies a unique violation on the email column or its index. */
+export function isEmailUniqueViolation(error: unknown): boolean {
+  return (uniqueViolationTargets(error) ?? []).some((target) => /email/i.test(target));
+}
+
 /** Identifies a primary-key uniqueness conflict without matching email or SteamX ID constraints. */
 export function isPrimaryKeyConflict(error: unknown): boolean {
   const targets = uniqueViolationTargets(error) ?? [];
