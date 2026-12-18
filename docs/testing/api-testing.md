@@ -21,7 +21,7 @@ health checks.
 
 Released student lessons share one rule: the lesson is ACTIVE or ARCHIVED with STUDENT audience,
 and its module and course are ACTIVE or ARCHIVED. Use `releasedStudentLessonFilter()` from
-`apps/backend/src/learning/learning-visibility.ts` rather than hand-writing status predicates.
+`apps/backend/src/entitlement/learning-visibility.ts` rather than hand-writing status predicates.
 
 ## Authentication
 

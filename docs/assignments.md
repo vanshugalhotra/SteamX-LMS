@@ -88,7 +88,7 @@ student-visible assignments as not submitted, submitted, or graded: PUBLISHED as
 not lesson-anchored or are anchored to an active/archived STUDENT lesson released to the delivery.
 This is an assignments read model shared with the student assignment visibility predicate. Grade
 averages include only graded work and give each assignment equal weight. These read routes do not
-require a current subscription.
+require a current subscription. Routes and fields are in [Progress](./progress.md).
 
 ## Answer privacy
 

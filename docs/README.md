@@ -22,6 +22,7 @@ This index helps developers find the guide for the task they are working on.
 | Change lesson block content                       | [Lesson content](./architecture/lesson-content.md)                                                                           |
 | Serve student/teacher learning reads, completion  | [Learning](./learning.md)                                                                                                    |
 | Work with assignments, grading, and submissions   | [Assignments](./assignments.md)                                                                                              |
+| Read teacher progress for a delivery              | [Progress](./progress.md)                                                                                                    |
 | Upload, replace, or serve library assets          | [Assets](./assets.md)                                                                                                        |
 | Understand file storage, upload URLs, or cleanup  | [Storage](./storage.md)                                                                                                      |
 | Manage schools, status, delete or purge           | [Schools](./schools.md)                                                                                                      |

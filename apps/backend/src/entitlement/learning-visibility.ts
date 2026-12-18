@@ -1,5 +1,6 @@
+/** Actor-free SQL rules for released student lessons and student-visible assignments; used by learning, progress and dashboard. */
 import { AssignmentStatus, Prisma } from '../generated/prisma/client.js';
-import { servableContentSql } from '../entitlement/status-rules.js';
+import { servableContentSql } from './status-rules.js';
 
 /** Returns the shared SQL filter for released student-visible lessons and progress. */
 export function releasedStudentLessonFilter() {

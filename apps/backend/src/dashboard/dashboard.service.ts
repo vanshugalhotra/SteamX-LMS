@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { VIDEO_PROCESSING_TIMEOUT_MINUTES } from '../config/app-constants.js';
-import { isLate } from '../learning/assignments/student-assignments/assignment-student-rules.js';
+import { isLate } from '../assignments/assignment-student-rules.js';
 import {
   DUE_SOON_DAYS,
   FEEDBACK_PREVIEW_CHARS,

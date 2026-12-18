@@ -507,6 +507,9 @@ describe('Teacher delivery progress (e2e)', () => {
     const removed = await getProgressList({ status: 'REMOVED' }).expect(200);
     expect(removed.body.total).toBe(1);
     expect(removed.body.items[0].id).toBe(removedStudent.id);
+    // A page past the end still reports the filtered total with no items.
+    const pastEnd = await getProgressList({ status: 'REMOVED', page: 2 }).expect(200);
+    expect(pastEnd.body).toEqual(expect.objectContaining({ items: [], total: 1, page: 2 }));
     expectError(await getProgressList({ limit: 101 }), 400, 'VALIDATION_ERROR');
     expectError(await getProgressList({ status: 'INVALID' }), 400, 'VALIDATION_ERROR');
 

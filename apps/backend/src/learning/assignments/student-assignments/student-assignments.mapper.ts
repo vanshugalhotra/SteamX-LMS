@@ -12,7 +12,7 @@ import {
   revealCorrectness,
   STUDENT_SUBMISSION_STATE,
   submissionState,
-} from './assignment-student-rules.js';
+} from '../../../assignments/assignment-student-rules.js';
 import type {
   StudentAssignmentDetailSubmissionDto,
   StudentAssignmentDetailResponseDto,

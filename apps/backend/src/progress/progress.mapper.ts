@@ -1,8 +1,5 @@
 import { averagePercent, gradeFromPercent } from '../grading/grade-scale.js';
-import {
-  isLate,
-  submissionState,
-} from '../learning/assignments/student-assignments/assignment-student-rules.js';
+import { isLate, submissionState } from '../assignments/assignment-student-rules.js';
 import type {
   ProgressAssignmentCountRecord,
   ProgressAssignmentRecord,
@@ -65,7 +62,7 @@ export function toProgressStudentDetail(
           ? null
           : {
               status: assignment.status,
-              submittedAt: requireSubmittedAt(assignment.submittedAt),
+              submittedAt: assignment.submittedAt,
               dueAtAtSubmission: assignment.dueAtAtSubmission,
             };
       const gradePercent = assignment.gradePercent;
@@ -82,11 +79,4 @@ export function toProgressStudentDetail(
       };
     }),
   };
-}
-
-function requireSubmittedAt(submittedAt: Date | null): Date {
-  if (submittedAt === null) {
-    throw new Error('Expected a submitted timestamp for a student assignment.');
-  }
-  return submittedAt;
 }
