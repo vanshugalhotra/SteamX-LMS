@@ -8,8 +8,8 @@
 //     It sets current_setting('steamx.purge', true) = 'on' transaction-locally so purge deletes are allowed.
 // G2. actor_in_scope(actor_id, school_id): actor is PLATFORM_STAFF or belongs to that school.
 //     Used by triggers on every *_by_id column (assigned/ended/released/graded/created by).
-// G3. STABLE SQL functions: has_course_access(school_id, course_id, at_date), can_purge(school_id, course_id).
-//     "Expired" and "Retained" are DERIVED from subscription dates, never stored (renewal restores access automatically).
+// G3. STABLE SQL function: has_course_access(school_id, course_id, at_date).
+//     "Expired" is DERIVED from subscription dates, never stored (renewal restores access automatically).
 // G4. AFTER DELETE triggers on asset_files enqueue their private object prefix; normal submission_file deletes enqueue storage keys.
 //     purge_school suppresses per-file enqueueing and adds one submissions/<school_id>/ prefix row instead.
 // G5. [NULLSET]: composite FKs with nullable columns are MATCH SIMPLE (any NULL = FK skipped).
@@ -518,7 +518,6 @@ model Subscription {
   // [TRG]   BEFORE INSERT/UPDATE OF max_deliveries, start_date, end_date: only for the term covering today,
   //         reject if it is new/newly current or its cap is lowered and cap < count(ACTIVE deliveries school+course).
   // [RULE]  Validity = start_date <= today <= end_date in business timezone. Renewal = new row.
-  // [RULE]  Retained/purge-eligible = DERIVED: max(end_date) + 2 years (G3). Nothing stored.
 
   @@index([schoolId, courseId, startDate, endDate]) // hot path: has_course_access()
   @@map("subscriptions")

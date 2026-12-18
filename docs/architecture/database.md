@@ -70,7 +70,7 @@ All foreign keys use `ON DELETE RESTRICT` / `ON UPDATE RESTRICT`.
 - **SQL trigger:** `trg_subscriptions_guard_max_deliveries` checks the cap only for the current term: on insert, when an update makes a term current, or when it lowers a current term's cap. Upcoming and expired terms aren't checked, and a lower cap rolling over leaves existing deliveries ACTIVE.
 - **SQL trigger:** enrollment insert/reactivation requires a same-school active student, an ACTIVE delivery, and current course access; current class section does not affect enrollment or access. Status/end-date consistency is also constrained.
 - **SQL trigger:** a release requires an in-scope actor, ACTIVE delivery and module, an ACTIVE STUDENT-audience lesson, and current course access.
-- **SQL triggers:** lesson completions require an ACTIVE enrollment, a release, an ACTIVE or ARCHIVED STUDENT lesson, and current course access; completions are insert-only, with deletes handled by `purge_student()` in the retention issue.
+- **SQL triggers:** lesson completions require an ACTIVE enrollment, a release, an ACTIVE or ARCHIVED STUDENT lesson, and current course access; completions are insert-only; only `purge_school()` deletes them.
 - **SQL partial unique index:** only one active teacher stint is allowed per delivery/teacher pair; removed stints remain as history.
 - **Seeded permissions and role grants:** roles, permission descriptions, and role grants are defined in the reference-data migration; the complete matrix is in [Auth & tenancy](../auth-tenancy.md). `submission.submit` is granted to students only and `submission.grade` to teachers only.
 - **Service-derived state:** subscription `status`/expired state is calculated from dates and is never stored as subscription columns.
@@ -93,7 +93,7 @@ For route-level behavior, see the [API testing guide](../testing/api-testing.md)
 ### Assignments & submissions
 
 - **Enforced by the database**
-  - Structural CHECKs, partial unique indexes, assignment/submission identity immutability, assignment rubric/anchor freeze after a submission, item/option freeze (until a retention purge exists), submission insert eligibility and timestamps, computed answer correctness, answer/file update rejection, and submission-file size/key checks.
+  - Structural CHECKs, partial unique indexes, assignment/submission identity immutability, assignment rubric/anchor freeze after a submission, item/option freeze, submission insert eligibility and timestamps, computed answer correctness, answer/file update rejection, and submission-file size/key checks.
 - **Enforced by the service (see [Assignments](../assignments.md))**
   - Publish checklist: active delivery, course access, at least one item, valid MCQ options (at least two and exactly one correct), all-MCQ or none, no rubric on MCQ, anchor lesson not `TEACHER_ONLY`, template and delivery in the same course, and creator/grader authorization.
   - Lifecycle: DRAFT is never published; PUBLISHED is visible to students; UNPUBLISHED was published and is hidden again. No PUBLISHED→DRAFT transition. Content edits (items, options, rubric, anchor) are allowed only when not PUBLISHED and no submission exists; while PUBLISHED, only title, description, due date, and resubmission setting may change.

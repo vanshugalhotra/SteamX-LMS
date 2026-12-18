@@ -173,7 +173,7 @@ Caller: platform `admin` with `curriculum.write`; deletes an unused global cours
 
 All six endpoints require platform staff with `subscription.manage`; missing authentication returns
 `401 AUTHENTICATION_FAILED`, and missing permission returns `403 PERMISSION_REQUIRED`. Dates are
-date-only `YYYY-MM-DD`; subscription status, active-delivery count, and retention date are derived.
+date-only `YYYY-MM-DD`; subscription status and active-delivery count are derived.
 
 ### `POST /subscriptions`
 
@@ -211,7 +211,6 @@ date-only `YYYY-MM-DD`; subscription status, active-delivery count, and retentio
 - [auto] When only `endDate` is supplied -> expect `201`, with start date one day after the source end date and the source delivery cap.
 - [auto] When explicit `startDate` and/or `maxDeliveries` are supplied -> expect `201` with those values.
 - [auto] When dates overlap another school-course subscription -> expect `409 SUBSCRIPTION_OVERLAP`.
-- [auto] When the source expired more than two years ago -> renewal remains allowed; no retention-window check is applied.
 
 ### Subscription access checks
 
