@@ -66,9 +66,10 @@ describe('toStudentCourseResponse', () => {
 describe('feedbackPreview', () => {
   it.each([
     ['missing feedback', null, null],
-    ['blank feedback', '   ', null],
+    ['blank feedback', ' \t\n ', null],
     ['feedback at the limit', ` ${'a'.repeat(120)} `, 'a'.repeat(120)],
     ['feedback over the limit', 'b'.repeat(121), `${'b'.repeat(120)}…`],
+    ['a cut that ends on spaces', `${'c'.repeat(119)}  d`, `${'c'.repeat(119)}…`],
   ])('returns a trimmed preview for %s', (_name, feedback, preview) => {
     expect(feedbackPreview(feedback)).toBe(preview);
   });
