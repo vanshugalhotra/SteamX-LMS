@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feedbackPreview } from './dashboard.service.js';
+import { feedbackPreview } from './student-dashboard.mapper.js';
 
 describe('feedbackPreview', () => {
   it('trims feedback and returns null for empty values', () => {

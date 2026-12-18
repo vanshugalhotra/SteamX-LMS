@@ -6,7 +6,9 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import { PasswordService } from '../../src/auth/services/password.service.js';
 import type { Env } from '../../src/config/env.schema.js';
+import type { TeacherStudentsAttentionResponseDto } from '../../src/dashboard/dto/teacher-students-attention-response.dto.js';
 import {
+  AssignmentStatus,
   ContentStatus,
   DeliveryStatus,
   EnrollmentStatus,
@@ -675,6 +677,43 @@ describe('Teacher dashboard deliveries (e2e)', () => {
     });
   });
 
+  it('omits the subscription end notice when the next term starts the day after', async () => {
+    const schoolId = fixture.schoolA.school.id;
+    const endsOn = addDateDays(today, 10);
+    const renewed = await createSubscriptionWithDeliveryForBoundary(endsOn, 'Renewed term');
+    const gapRenewed = await createSubscriptionWithDeliveryForBoundary(endsOn, 'Gap renewed term');
+    for (const [pair, startsOn] of [
+      [renewed, addDateDays(today, 11)],
+      [gapRenewed, addDateDays(today, 20)],
+    ] as const) {
+      await prisma.subscription.create({
+        data: {
+          schoolId,
+          courseId: pair.courseId,
+          startDate: dateValue(startsOn),
+          endDate: dateValue(addDateDays(today, 200)),
+          maxDeliveries: 20,
+        },
+      });
+      await prisma.deliveryTeacher.create({
+        data: { schoolId, deliveryId: pair.deliveryId, teacherId: fixture.schoolA.teacher.id },
+      });
+    }
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/teacher/deliveries')
+      .set('Cookie', teacherCookie)
+      .expect(200);
+    const notices = new Map(
+      (response.body as { deliveryId: string; subscriptionEndsOn: string | null }[]).map((item) => [
+        item.deliveryId,
+        item.subscriptionEndsOn,
+      ]),
+    );
+    expect(notices.get(renewed.deliveryId)).toBeNull();
+    expect(notices.get(gapRenewed.deliveryId)).toBe(endsOn);
+  });
+
   it('returns scoped inactive students and overdue students needing attention', async () => {
     const url = '/api/v1/dashboard/teacher/students-attention';
     await request(app.getHttpServer()).get(url).expect(401);
@@ -1151,6 +1190,65 @@ describe('Teacher dashboard deliveries (e2e)', () => {
         expect.objectContaining({ studentId: foreignStudent, deliveryId: deliveries.foreign }),
       ]),
     );
+  });
+
+  it('does not flag students as overdue for assignments they cannot see', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const schoolId = fixture.schoolA.school.id;
+    const studentContext = {
+      prisma,
+      school: fixture.schoolA,
+      passwordHash: await new PasswordService().hash(TENANCY_TEST_PASSWORD),
+      createdStudentIds,
+    };
+    const [releasedLesson, unreleasedLesson] = await prisma.lesson.findMany({
+      where: {
+        courseId: primaryCourseId,
+        status: ContentStatus.ACTIVE,
+        audience: LessonAudience.STUDENT,
+      },
+      orderBy: { position: 'asc' },
+      select: { id: true },
+      take: 2,
+    });
+    const deliveryId = await createDelivery(schoolId, primaryCourseId, 'Hidden overdue');
+    await prisma.deliveryTeacher.create({
+      data: { schoolId, deliveryId, teacherId: fixture.schoolA.teacher.id },
+    });
+    await addRelease(prisma, deliveryId, releasedLesson!.id, schoolId, primaryCourseId);
+    const student = await createStudent(studentContext, 'Hidden overdue student');
+    await enroll(prisma, schoolId, deliveryId, student, new Date(Date.now() - 30 * day));
+    await prisma.lessonCompletion.create({
+      data: {
+        schoolId,
+        deliveryId,
+        studentId: student,
+        lessonId: releasedLesson!.id,
+        courseId: primaryCourseId,
+      },
+    });
+    const hidden = await prisma.assignment.create({
+      data: {
+        schoolId,
+        deliveryId,
+        courseId: primaryCourseId,
+        lessonId: unreleasedLesson!.id,
+        title: 'Anchored to an unreleased lesson',
+        status: AssignmentStatus.PUBLISHED,
+        publishedAt: new Date(Date.now() - 2 * day),
+        dueAt: new Date(Date.now() - day),
+      },
+      select: { id: true },
+    });
+    assignmentIds.push(hidden.id);
+    assignmentDeliveryIds.set(hidden.id, deliveryId);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/teacher/students-attention')
+      .set('Cookie', teacherCookie)
+      .expect(200);
+    const items = (response.body as TeacherStudentsAttentionResponseDto).items;
+    expect(items.filter((item) => item.studentId === student)).toEqual([]);
   });
 
   it('orders inactive students by oldest activity and returns ten items with the full total', async () => {

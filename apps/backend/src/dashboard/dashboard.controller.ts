@@ -16,7 +16,9 @@ import { TeacherStudentsAttentionResponseDto } from './dto/teacher-students-atte
 import { StudentCourseResponseDto } from './dto/student-course-response.dto.js';
 import { StudentAssignmentsResponseDto } from './dto/student-assignments-response.dto.js';
 import { StudentRecentGradesResponseDto } from './dto/student-recent-grades-response.dto.js';
-import { DashboardService } from './dashboard.service.js';
+import { AdminDashboardService } from './admin/admin-dashboard.service.js';
+import { StudentDashboardService } from './student/student-dashboard.service.js';
+import { TeacherDashboardService } from './teacher/teacher-dashboard.service.js';
 
 @ApiTags('Dashboard')
 @ApiProtectedController()
@@ -25,7 +27,11 @@ import { DashboardService } from './dashboard.service.js';
 })
 @Controller({ path: 'dashboard' })
 export class DashboardController {
-  constructor(private readonly dashboard: DashboardService) {}
+  constructor(
+    private readonly admin: AdminDashboardService,
+    private readonly teacher: TeacherDashboardService,
+    private readonly student: StudentDashboardService,
+  ) {}
 
   // ─────────────────────────────────────────
   // GET /dashboard/admin/summary — Admin dashboard summary
@@ -35,7 +41,7 @@ export class DashboardController {
   @ApiOperation({ summary: 'Get admin dashboard summary' })
   @ApiOkResponse({ description: 'Admin dashboard KPI summary.', type: AdminSummaryResponseDto })
   getAdminSummary(): Promise<AdminSummaryResponseDto> {
-    return this.dashboard.getAdminSummary();
+    return this.admin.getSummary();
   }
 
   // ─────────────────────────────────────────
@@ -49,7 +55,7 @@ export class DashboardController {
     type: AdminAttentionResponseDto,
   })
   getAdminAttention(): Promise<AdminAttentionResponseDto> {
-    return this.dashboard.getAdminAttention();
+    return this.admin.getAttention();
   }
 
   // ─────────────────────────────────────────
@@ -65,7 +71,7 @@ export class DashboardController {
   })
   getTeacherDeliveries(@CurrentAuth() auth: AuthContext): Promise<TeacherDeliveryResponseDto[]> {
     const scope = this.teacherScope(auth);
-    return this.dashboard.getTeacherDeliveries(scope.teacherId, scope.schoolId);
+    return this.teacher.getDeliveries(scope.teacherId, scope.schoolId);
   }
 
   // ─────────────────────────────────────────
@@ -81,7 +87,7 @@ export class DashboardController {
   })
   getStudentCourses(@CurrentAuth() auth: AuthContext): Promise<StudentCourseResponseDto[]> {
     const scope = this.studentScope(auth);
-    return this.dashboard.getStudentCourses(scope.studentId, scope.schoolId);
+    return this.student.getCourses(scope.studentId, scope.schoolId);
   }
 
   // ─────────────────────────────────────────
@@ -91,12 +97,13 @@ export class DashboardController {
   @Get('student/assignments')
   @ApiOperation({ summary: "Get the authenticated student's assignments" })
   @ApiOkResponse({
-    description: 'Published, unsubmitted assignments in deliveries with current course access.',
+    description:
+      'Published, unsubmitted assignments in deliveries with current course access. An assignment anchored to a lesson appears only while that lesson is released and student-visible.',
     type: StudentAssignmentsResponseDto,
   })
   getStudentAssignments(@CurrentAuth() auth: AuthContext): Promise<StudentAssignmentsResponseDto> {
     const scope = this.studentScope(auth);
-    return this.dashboard.getStudentAssignments(scope.studentId, scope.schoolId);
+    return this.student.getAssignments(scope.studentId, scope.schoolId);
   }
 
   // ─────────────────────────────────────────
@@ -107,14 +114,14 @@ export class DashboardController {
   @ApiOperation({ summary: "Get the authenticated student's recent grades" })
   @ApiOkResponse({
     description:
-      'Recent graded submissions from deliveries with current course access. Auto-graded scores are omitted while resubmission is enabled and the due date has not passed.',
+      'Recent graded submissions from deliveries with current course access, for assignments the student can still open (published, lesson anchor released). Auto-graded scores are omitted while resubmission is enabled and the due date has not passed.',
     type: StudentRecentGradesResponseDto,
   })
   getStudentRecentGrades(
     @CurrentAuth() auth: AuthContext,
   ): Promise<StudentRecentGradesResponseDto> {
     const scope = this.studentScope(auth);
-    return this.dashboard.getStudentRecentGrades(scope.studentId, scope.schoolId);
+    return this.student.getRecentGrades(scope.studentId, scope.schoolId);
   }
 
   // ─────────────────────────────────────────
@@ -129,7 +136,7 @@ export class DashboardController {
   })
   getTeacherToGrade(@CurrentAuth() auth: AuthContext): Promise<TeacherToGradeResponseDto> {
     const scope = this.teacherScope(auth);
-    return this.dashboard.getTeacherToGrade(scope.teacherId, scope.schoolId);
+    return this.teacher.getToGrade(scope.teacherId, scope.schoolId);
   }
 
   // ─────────────────────────────────────────
@@ -145,7 +152,7 @@ export class DashboardController {
   })
   getTeacherAssignments(@CurrentAuth() auth: AuthContext): Promise<TeacherAssignmentsResponseDto> {
     const scope = this.teacherScope(auth);
-    return this.dashboard.getTeacherAssignments(scope.teacherId, scope.schoolId);
+    return this.teacher.getAssignments(scope.teacherId, scope.schoolId);
   }
 
   // ─────────────────────────────────────────
@@ -162,7 +169,7 @@ export class DashboardController {
     @CurrentAuth() auth: AuthContext,
   ): Promise<TeacherStudentsAttentionResponseDto> {
     const scope = this.teacherScope(auth);
-    return this.dashboard.getTeacherStudentsAttention(scope.teacherId, scope.schoolId);
+    return this.teacher.getStudentsAttention(scope.teacherId, scope.schoolId);
   }
 
   private teacherScope(auth: AuthContext): { teacherId: string; schoolId: string } {

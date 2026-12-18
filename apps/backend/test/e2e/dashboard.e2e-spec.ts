@@ -299,6 +299,54 @@ describe('Dashboard endpoints (e2e)', () => {
     ).toBe(false);
   });
 
+  it('does not flag a term as expiring when the next term starts the day after', async () => {
+    const schoolId = fixture.schoolA.school.id;
+    const [renewed, gapRenewed, notRenewed] = await Promise.all([
+      createActiveCourse(),
+      createActiveCourse(),
+      createActiveCourse(),
+    ]);
+    const endsOn = addDateDays(today, 10);
+    await Promise.all([
+      createSubscription(schoolId, renewed, addDateDays(today, -10), endsOn),
+      createSubscription(schoolId, renewed, addDateDays(today, 11), addDateDays(today, 200)),
+      createSubscription(schoolId, gapRenewed, addDateDays(today, -10), endsOn),
+      createSubscription(schoolId, gapRenewed, addDateDays(today, 20), addDateDays(today, 200)),
+      createSubscription(schoolId, notRenewed, addDateDays(today, -10), endsOn),
+    ]);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/admin/attention')
+      .set('Cookie', adminCookie)
+      .expect(200);
+    const expiringCourseIds = (
+      response.body.expiringSubscriptions.items as { courseId: string }[]
+    ).map(({ courseId }) => courseId);
+    expect(expiringCourseIds).toEqual(expect.arrayContaining([gapRenewed, notRenewed]));
+    expect(expiringCourseIds).not.toContain(renewed);
+  });
+
+  it('leaves archived assets out of the problem assets list', async () => {
+    const activeAssetId = await createTestAsset(prisma, { title: 'Dashboard failed active asset' });
+    const archivedAssetId = await createTestAsset(prisma, {
+      title: 'Dashboard failed archived asset',
+      status: ContentStatus.ARCHIVED,
+    });
+    assetIds.push(activeAssetId, archivedAssetId);
+    await createTestAssetFile(prisma, activeAssetId, AssetFileStatus.FAILED);
+    await createTestAssetFile(prisma, archivedAssetId, AssetFileStatus.FAILED);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/admin/attention')
+      .set('Cookie', adminCookie)
+      .expect(200);
+    const problemAssetIds = (response.body.problemAssets.items as { assetId: string }[]).map(
+      ({ assetId }) => assetId,
+    );
+    expect(problemAssetIds).toContain(activeAssetId);
+    expect(problemAssetIds).not.toContain(archivedAssetId);
+  });
+
   it('returns setup gaps, delivery caps, latest-file problems and cleanup queue state', async () => {
     const noDeliveryCourse = await createActiveCourse();
     const noTeacherCourse = await createActiveCourse();
