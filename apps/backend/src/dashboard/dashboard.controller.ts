@@ -6,7 +6,7 @@ import { PERMISSION } from '../auth/permissions.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { ApiProtectedController } from '../common/decorators/api-protected-controller.decorator.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
-import { UserType } from '../generated/prisma/client.js';
+import { resolveStudentScope } from '../access/school-scope.js';
 import { AdminAttentionResponseDto } from './dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from './dto/admin-summary-response.dto.js';
 import { TeacherDeliveryResponseDto } from './dto/teacher-delivery-response.dto.js';
@@ -180,9 +180,6 @@ export class DashboardController {
   }
 
   private studentScope(auth: AuthContext): { studentId: string; schoolId: string } {
-    if (auth.userType !== UserType.STUDENT || auth.schoolId === null) {
-      throw new ForbiddenException(API_ERROR.FORBIDDEN);
-    }
-    return { studentId: auth.userId, schoolId: auth.schoolId };
+    return resolveStudentScope(auth);
   }
 }

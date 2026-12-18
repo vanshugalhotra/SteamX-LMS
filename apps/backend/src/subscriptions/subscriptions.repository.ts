@@ -56,11 +56,10 @@ export class SubscriptionsRepository {
     query: SubscriptionListQueryDto,
     today: string,
   ): Promise<{ items: SubscriptionRecord[]; total: number }> {
-    const businessDate = dateValue(today);
     const where: Prisma.SubscriptionWhereInput = {
       ...(query.schoolId === undefined ? {} : { schoolId: query.schoolId }),
       ...(query.courseId === undefined ? {} : { courseId: query.courseId }),
-      ...(query.status === undefined ? {} : subscriptionStatusWhere(query.status, businessDate)),
+      ...(query.status === undefined ? {} : subscriptionStatusWhere(query.status, today)),
     };
     const orderBy = [
       { startDate: 'desc' },
@@ -308,6 +307,7 @@ export class SubscriptionsRepository {
   }
 }
 
+/** A YYYY-MM-DD request date as the value Prisma writes to a date column. */
 function dateValue(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
 }

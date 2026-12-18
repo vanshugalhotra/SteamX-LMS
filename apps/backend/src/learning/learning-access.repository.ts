@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import {
   AssetFileStatus,
   DeliveryStatus,
-  EnrollmentStatus,
   LessonAudience,
   Prisma,
 } from '../generated/prisma/client.js';
@@ -11,6 +10,10 @@ import type { PaginationQueryDto } from '../common/pagination/pagination-query.d
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ASSET_ACCESS_SELECT } from '../assets/assets.types.js';
 import { SERVABLE_CONTENT_STATUSES } from '../entitlement/status-rules.js';
+import {
+  activeStudentEnrollment,
+  hasActiveStudentEnrollment,
+} from '../access/delivery-visibility.js';
 import { releasedStudentLessonFilter } from '../entitlement/learning-visibility.js';
 
 const LEARNING_DELIVERY_SELECT = {
@@ -78,16 +81,13 @@ export type LearningLessonCompletionRecord = {
 export class LearningAccessRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Loads an active delivery only when the student has an active enrollment in it. */
-  findStudentDelivery(deliveryId: string, schoolId: string, studentId: string) {
+  /** Loads a delivery in the student's scope; the caller applies delivery usability (status, course access). */
+  findStudentDelivery(deliveryId: string, scope: { studentId: string; schoolId: string }) {
     return this.prisma.delivery.findFirst({
       where: {
         id: deliveryId,
-        schoolId,
-        status: DeliveryStatus.ACTIVE,
-        enrollments: {
-          some: { studentId, status: EnrollmentStatus.ACTIVE },
-        },
+        schoolId: scope.schoolId,
+        ...hasActiveStudentEnrollment(scope.studentId),
       },
       select: LEARNING_DELIVERY_SELECT,
     });
@@ -137,9 +137,9 @@ export class LearningAccessRepository {
   /** Loads one page of a student's active enrollments in active deliveries. */
   findStudentCourses(studentId: string, schoolId: string, query: PaginationQueryDto) {
     const where: Prisma.DeliveryEnrollmentWhereInput = {
-      studentId,
+      ...activeStudentEnrollment(studentId),
       schoolId,
-      status: EnrollmentStatus.ACTIVE,
+      // List display only: inactive deliveries are hidden; opening one is a 404 via learning access.
       delivery: { status: DeliveryStatus.ACTIVE },
     };
     const orderBy = [

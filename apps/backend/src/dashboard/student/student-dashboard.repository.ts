@@ -247,6 +247,7 @@ function studentDeliveriesCte(studentId: string, schoolId: string): Prisma.Sql {
        AND ${servableContentSql('course')}
       WHERE enrollment.student_id = ${studentId}::uuid
         AND enrollment.school_id = ${schoolId}::uuid
+        -- Active student enrollment; canonical rule: access/delivery-visibility.ts
         AND ${activeEnrollmentSql('enrollment')}
     )
   `;

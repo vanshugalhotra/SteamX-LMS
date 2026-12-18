@@ -73,7 +73,7 @@ describe('subscription entitlement guard', () => {
   });
 
   it.each([
-    "${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, asDate(today))}",
+    "${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, businessDateSql(today))}",
     "${courseAccessSql('d')} AS has_access",
     'AND s.end_date <= ${today}::date + ${EXPIRING_WINDOW_DAYS}::int',
     'AND latest.end_date >= ${today}::date - ${RECENTLY_EXPIRED_WINDOW_DAYS}::int',

@@ -1,9 +1,9 @@
 /**
- * Canonical "active delivery assignment" rule and the delivery predicate built from it.
- * dashboard/admin and dashboard/teacher repositories restate this rule in raw SQL; keep them in step.
+ * Canonical "active delivery assignment" (teachers) and "active student enrollment" (students) rules,
+ * and the delivery predicates built from them. The dashboard repositories restate both in raw SQL; keep them in step.
  */
 import { ForbiddenException } from '@nestjs/common';
-import { UserType, type Prisma } from '../generated/prisma/client.js';
+import { EnrollmentStatus, UserType, type Prisma } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 
@@ -15,6 +15,19 @@ export const activeDeliveryAssignment = {
 /** Deliveries where the teacher holds an active delivery assignment; rules about students and templates build on this. */
 export function hasActiveDeliveryAssignment(teacherId: string): Prisma.DeliveryWhereInput {
   return { teachers: { some: { teacherId, ...activeDeliveryAssignment } } };
+}
+
+/** Active student enrollment: an ACTIVE enrollment row. Completed and removed enrollments grant nothing. */
+export function activeStudentEnrollment(studentId: string): Prisma.DeliveryEnrollmentWhereInput {
+  return { studentId, status: EnrollmentStatus.ACTIVE };
+}
+
+/**
+ * Deliveries a student may read: an active student enrollment. Delivery status is entitlement
+ * (getDeliveryBlocker), not scope, so it is not part of this rule.
+ */
+export function hasActiveStudentEnrollment(studentId: string): Prisma.DeliveryWhereInput {
+  return { enrollments: { some: activeStudentEnrollment(studentId) } };
 }
 
 /**

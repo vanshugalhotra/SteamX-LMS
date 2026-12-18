@@ -2,7 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { UserType } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
-import { deliveryVisibility } from './delivery-visibility.js';
+import { deliveryVisibility, hasActiveStudentEnrollment } from './delivery-visibility.js';
 
 describe('deliveryVisibility', () => {
   // Teachers must only see deliveries where they hold an active (non-removed) assignment.
@@ -22,6 +22,15 @@ describe('deliveryVisibility', () => {
     expect(() => deliveryVisibility(auth(UserType.STUDENT, 'student-1'))).toThrow(
       ForbiddenException,
     );
+  });
+});
+
+describe('hasActiveStudentEnrollment', () => {
+  // Completed and removed enrollments must grant nothing; delivery status is left to entitlement.
+  it('requires an ACTIVE enrollment of the student and nothing about delivery status', () => {
+    expect(hasActiveStudentEnrollment('student-1')).toEqual({
+      enrollments: { some: { studentId: 'student-1', status: 'ACTIVE' } },
+    });
   });
 });
 

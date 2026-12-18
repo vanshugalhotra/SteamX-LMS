@@ -7,7 +7,7 @@ import {
 } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
-import { resolveSchoolScope } from '../access/school-scope.js';
+import { resolveStudentScope } from '../access/school-scope.js';
 import { DeliveryAccessService } from '../access/delivery-access.service.js';
 import { DeliveryEntitlementService } from '../entitlement/delivery-entitlement.service.js';
 import { LearningAccessRepository } from './learning-access.repository.js';
@@ -82,20 +82,15 @@ export class LearningAccessService {
 
   private async loadDelivery(auth: AuthContext, deliveryId: string): Promise<LoadedDelivery> {
     const role = this.getRole(auth);
-    const schoolId = resolveSchoolScope(auth);
-    if (schoolId === undefined) {
-      throw new NotFoundException(API_ERROR.NOT_FOUND);
-    }
-
     // Students require an active enrollment; teachers require an active assignment via DeliveryAccessService.
     const delivery =
       role === LEARNING_ROLE.STUDENT
-        ? await this.learning.findStudentDelivery(deliveryId, schoolId, auth.userId)
+        ? await this.learning.findStudentDelivery(deliveryId, resolveStudentScope(auth))
         : await this.deliveryAccess.load(auth, deliveryId);
     if (!delivery) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
-    return { role, schoolId, delivery };
+    return { role, schoolId: delivery.schoolId, delivery };
   }
 
   private async assertUsable(

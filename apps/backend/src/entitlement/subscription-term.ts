@@ -29,19 +29,32 @@ export function deriveSubscriptionStatus(
   return SubscriptionStatus.ACTIVE;
 }
 
-/** Prisma filter for terms in the given status on `today`. */
+/**
+ * Prisma filter for terms in the given status on `today`.
+ * @param today Business date (YYYY-MM-DD) from businessToday(); converted here so no caller passes a time of day.
+ */
 export function subscriptionStatusWhere(
   status: SubscriptionStatus,
-  today: Date,
+  today: string,
 ): Prisma.SubscriptionWhereInput {
+  // Date columns compare against midnight UTC of the business date.
+  const date = new Date(`${today}T00:00:00.000Z`);
   switch (status) {
     case SubscriptionStatus.UPCOMING:
-      return { startDate: { gt: today } };
+      return { startDate: { gt: date } };
     case SubscriptionStatus.ACTIVE:
-      return { startDate: { lte: today }, endDate: { gte: today } };
+      return { startDate: { lte: date }, endDate: { gte: date } };
     case SubscriptionStatus.EXPIRED:
-      return { endDate: { lt: today } };
+      return { endDate: { lt: date } };
   }
+}
+
+/**
+ * A business date (YYYY-MM-DD) read once from businessToday(), as a SQL date for the `at` argument,
+ * so every query in one response uses the same day.
+ */
+export function businessDateSql(today: string): Prisma.Sql {
+  return Prisma.sql`${today}::date`;
 }
 
 /**

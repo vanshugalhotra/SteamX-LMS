@@ -1,12 +1,11 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { UserType } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { getPrismaReason, isDbGuardViolation } from '../common/errors/prisma-error.js';
 import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
-import { resolveSchoolScope } from '../access/school-scope.js';
+import { resolveStudentScope } from '../access/school-scope.js';
 import { CourseEntitlementService } from '../entitlement/course-entitlement.service.js';
 import { LessonContentService } from '../curriculum/lesson-content/lesson-content.service.js';
 import { LearningAccessService } from './learning-access.service.js';
@@ -47,7 +46,7 @@ export class LearningService {
     auth: AuthContext,
     query: PaginationQueryDto,
   ): Promise<PaginationResponseDto<LearningCourseResponseDto>> {
-    const schoolId = this.getStudentSchoolId(auth);
+    const { schoolId } = resolveStudentScope(auth);
     const { items, total } = await this.learning.findStudentCourses(auth.userId, schoolId, query);
     const deliveryIds = items.map(({ deliveryId }) => deliveryId);
     const [{ totals, completions }, activity] = await Promise.all([
@@ -89,7 +88,7 @@ export class LearningService {
     auth: AuthContext,
     deliveryId: string,
   ): Promise<LearningOutlineResponseDto> {
-    const schoolId = this.getStudentSchoolId(auth);
+    const { schoolId } = resolveStudentScope(auth);
     const access = await this.access.assertDeliveryAccess(auth, deliveryId);
     const rows = await this.learning.findStudentOutline(
       access.deliveryId,
@@ -200,16 +199,5 @@ export class LearningService {
       }),
       cookies: signedAccess.cookies,
     };
-  }
-
-  private getStudentSchoolId(auth: AuthContext): string {
-    if (auth.userType !== UserType.STUDENT) {
-      throw new ForbiddenException(API_ERROR.FORBIDDEN);
-    }
-    const schoolId = resolveSchoolScope(auth);
-    if (schoolId === undefined) {
-      throw new ForbiddenException(API_ERROR.FORBIDDEN);
-    }
-    return schoolId;
   }
 }
