@@ -6,6 +6,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import { PasswordService } from '../../src/auth/services/password.service.js';
 import type { Env } from '../../src/config/env.schema.js';
+import type { TeacherAssignmentsResponseDto } from '../../src/dashboard/dto/teacher-assignments-response.dto.js';
 import type { TeacherStudentsAttentionResponseDto } from '../../src/dashboard/dto/teacher-students-attention-response.dto.js';
 import {
   AssignmentStatus,
@@ -1249,6 +1250,70 @@ describe('Teacher dashboard deliveries (e2e)', () => {
       .expect(200);
     const items = (response.body as TeacherStudentsAttentionResponseDto).items;
     expect(items.filter((item) => item.studentId === student)).toEqual([]);
+  });
+
+  it('leaves assignments students cannot see out of due-soon and overdue', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const schoolId = fixture.schoolA.school.id;
+    const [releasedLesson, unreleasedLesson] = await prisma.lesson.findMany({
+      where: {
+        courseId: primaryCourseId,
+        status: ContentStatus.ACTIVE,
+        audience: LessonAudience.STUDENT,
+      },
+      orderBy: { position: 'asc' },
+      select: { id: true },
+      take: 2,
+    });
+    const deliveryId = await createDelivery(schoolId, primaryCourseId, 'Hidden deadlines');
+    await prisma.deliveryTeacher.create({
+      data: { schoolId, deliveryId, teacherId: fixture.schoolA.teacher.id },
+    });
+    await addRelease(prisma, deliveryId, releasedLesson!.id, schoolId, primaryCourseId);
+    await enroll(
+      prisma,
+      schoolId,
+      deliveryId,
+      fixture.schoolA.student.id,
+      new Date(Date.now() - 30 * day),
+    );
+
+    const create = async (title: string, dueAt: Date, lessonId: string) => {
+      const assignment = await prisma.assignment.create({
+        data: {
+          schoolId,
+          deliveryId,
+          courseId: primaryCourseId,
+          lessonId,
+          title,
+          status: AssignmentStatus.PUBLISHED,
+          publishedAt: new Date(Date.now() - 2 * day),
+          dueAt,
+        },
+        select: { id: true },
+      });
+      assignmentIds.push(assignment.id);
+      assignmentDeliveryIds.set(assignment.id, deliveryId);
+      return assignment.id;
+    };
+    const soon = new Date(Date.now() + day);
+    const past = new Date(Date.now() - day);
+    const visibleSoon = await create('Visible soon', soon, releasedLesson!.id);
+    const visiblePast = await create('Visible past', past, releasedLesson!.id);
+    const hiddenSoon = await create('Hidden soon', soon, unreleasedLesson!.id);
+    const hiddenPast = await create('Hidden past', past, unreleasedLesson!.id);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/teacher/assignments')
+      .set('Cookie', teacherCookie)
+      .expect(200);
+    const body = response.body as TeacherAssignmentsResponseDto;
+    const dueSoonIds = body.dueSoon.items.map(({ assignmentId }) => assignmentId);
+    const overdueIds = body.overdue.items.map(({ assignmentId }) => assignmentId);
+    expect(dueSoonIds).toContain(visibleSoon);
+    expect(dueSoonIds).not.toContain(hiddenSoon);
+    expect(overdueIds).toContain(visiblePast);
+    expect(overdueIds).not.toContain(hiddenPast);
   });
 
   it('orders inactive students by oldest activity and returns ten items with the full total', async () => {

@@ -106,16 +106,22 @@ answer-level data are not included.
 
 `GET /api/v1/dashboard/teacher/to-grade` requires `dashboard.teacher` and returns submitted work
 from active enrollments of active students in the authenticated teacher's active deliveries. The
-submission's assignment status is not used as a filter. Multiple-choice submissions are excluded
+submission's assignment status and lesson release are not used as filters: a submission shows the
+student could open the work, and it still needs grading if the assignment is hidden later. Multiple-choice submissions are excluded
 because they are automatically graded. Results are ordered oldest-first and capped at 10; `total`
 is the full count. Lateness uses the submission's saved due-date snapshot.
 
 `GET /api/v1/dashboard/teacher/assignments` requires `dashboard.teacher` and returns three
 independently counted lists in those same deliveries:
 
-- `dueSoon`: published assignments due after the request time and within the next 7 days.
-- `overdue`: published assignments due within the previous 14 days that still have unsubmitted
+- `dueSoon`: student-visible assignments due after the request time and within the next 7 days.
+- `overdue`: student-visible assignments due within the previous 14 days that still have unsubmitted
   active-enrollment students.
+
+Student-visible uses the same rule as the student assignment list, so the teacher's deadlines match
+what students see and the students-needing-attention list. An assignment published on a lesson that
+is not yet released is not due for anyone, so it does not appear here. The teacher still sees it on
+the delivery's assignment page.
 - `drafts`: assignments whose status is `DRAFT`; `UNPUBLISHED` assignments are omitted.
 
 Enrollment and submission counts exclude inactive students and ended enrollments. Due-soon and

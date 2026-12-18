@@ -189,6 +189,7 @@ export class TeacherDashboardRepository {
     `);
   }
 
+  /** No visibility filter: a submission proves the student could open the work, and it must be graded even if the lesson is unreleased later. */
   getTeacherToGrade(teacherId: string, schoolId: string): Promise<TeacherToGradeRow[]> {
     return this.prisma.$queryRaw<TeacherToGradeRow[]>(Prisma.sql`
       WITH ${teacherDeliveriesCte(teacherId, schoolId)},
@@ -496,6 +497,7 @@ function activeEnrollmentsCte(): Prisma.Sql {
   `;
 }
 
+/** Deadlines students can act on: an assignment on an unreleased lesson is not due for anyone yet. */
 function teacherAssignmentCandidatesCte(predicate: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`
     candidate_assignments AS (
@@ -508,7 +510,7 @@ function teacherAssignmentCandidatesCte(predicate: Prisma.Sql): Prisma.Sql {
         td.course_title
       FROM assignments assignment
       JOIN teacher_deliveries td ON td.delivery_id = assignment.delivery_id
-      WHERE assignment.status = ${AssignmentStatus.PUBLISHED}::assignment_status
+      WHERE ${studentVisibleAssignmentSql('assignment')}
         AND ${predicate}
     )
   `;
