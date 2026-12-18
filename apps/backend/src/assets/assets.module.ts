@@ -5,6 +5,7 @@ import { AssetsController } from './assets.controller.js';
 import { AssetUsageRepository } from './asset-usage.repository.js';
 import { AssetsRepository } from './assets.repository.js';
 import { AssetsService } from './assets.service.js';
+import { AssetUploadsService } from './asset-uploads.service.js';
 import { AssetAccessService } from './asset-access.service.js';
 import { MediaCookieSigner } from './media-cookie-signer.js';
 import { AssetCleanupService } from './asset-cleanup.service.js';
@@ -21,6 +22,7 @@ import { MediaConvertStatusScheduler } from './processing/mediaconvert-status-sc
     AssetsRepository,
     AssetUsageRepository,
     AssetsService,
+    AssetUploadsService,
     AssetAccessService,
     MediaCookieSigner,
     AssetCleanupService,

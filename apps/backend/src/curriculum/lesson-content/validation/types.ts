@@ -2,8 +2,6 @@ import type { AssetType, BlockType } from '../../../generated/prisma/enums.js';
 
 export type Issue = { path: string; code: string; message: string };
 
-export type LessonContentInput = { blocks: unknown[] };
-
 export type NormalizedBlock = {
   id: string;
   type: BlockType;

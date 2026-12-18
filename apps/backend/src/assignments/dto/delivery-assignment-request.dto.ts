@@ -27,6 +27,7 @@ import type {
   AssignmentBlueprintInput,
   AssignmentRubricItem,
 } from '../blueprint/blueprint.schema.js';
+import { AssignmentDescription, AssignmentTitle } from './assignment-text-fields.js';
 import { OneAssignmentAnchorConstraint } from './one-assignment-anchor.constraint.js';
 
 /** Validates the optional rubric text supplied when copying a template. */
@@ -49,18 +50,10 @@ export class CreateDeliveryAssignmentDto {
   @IsUUID()
   id?: string;
 
-  @ApiProperty({ minLength: 1, maxLength: ASSIGNMENT_LIMITS.titleMaxLength })
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(ASSIGNMENT_LIMITS.titleMaxLength)
+  @AssignmentTitle()
   title!: string;
 
-  @ApiPropertyOptional({ maxLength: ASSIGNMENT_LIMITS.descriptionMaxLength, nullable: true })
-  @ValidateIf((_object, value) => value !== undefined && value !== null)
-  @Trim()
-  @IsString()
-  @MaxLength(ASSIGNMENT_LIMITS.descriptionMaxLength)
+  @AssignmentDescription()
   description?: string | null;
 
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
@@ -92,19 +85,10 @@ export class CreateDeliveryAssignmentFromTemplateDto {
   @IsUUID()
   templateId!: string;
 
-  @ApiPropertyOptional({ minLength: 1, maxLength: ASSIGNMENT_LIMITS.titleMaxLength })
-  @ValidateIf((_object, value) => value !== undefined)
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(ASSIGNMENT_LIMITS.titleMaxLength)
+  @AssignmentTitle({ optional: true })
   title?: string;
 
-  @ApiPropertyOptional({ maxLength: ASSIGNMENT_LIMITS.descriptionMaxLength, nullable: true })
-  @ValidateIf((_object, value) => value !== undefined && value !== null)
-  @Trim()
-  @IsString()
-  @MaxLength(ASSIGNMENT_LIMITS.descriptionMaxLength)
+  @AssignmentDescription()
   description?: string | null;
 
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
@@ -133,19 +117,10 @@ export class CreateDeliveryAssignmentFromTemplateDto {
 }
 
 export class UpdateDeliveryAssignmentDto {
-  @ApiPropertyOptional({ minLength: 1, maxLength: ASSIGNMENT_LIMITS.titleMaxLength })
-  @ValidateIf((_object, value) => value !== undefined)
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(ASSIGNMENT_LIMITS.titleMaxLength)
+  @AssignmentTitle({ optional: true })
   title?: string;
 
-  @ApiPropertyOptional({ maxLength: ASSIGNMENT_LIMITS.descriptionMaxLength, nullable: true })
-  @ValidateIf((_object, value) => value !== undefined && value !== null)
-  @Trim()
-  @IsString()
-  @MaxLength(ASSIGNMENT_LIMITS.descriptionMaxLength)
+  @AssignmentDescription()
   description?: string | null;
 
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })

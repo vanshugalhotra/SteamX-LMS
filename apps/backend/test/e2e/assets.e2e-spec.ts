@@ -25,7 +25,7 @@ import {
 } from '../../src/generated/prisma/client.js';
 import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { AssetsService } from '../../src/assets/assets.service.js';
+import { AssetsRepository } from '../../src/assets/assets.repository.js';
 import { AssetProcessorRegistry } from '../../src/assets/processing/asset-processor.registry.js';
 import { MediaConvertStatusService } from '../../src/assets/processing/mediaconvert-status.service.js';
 import { PERMISSION } from '../../src/auth/permissions.js';
@@ -1673,7 +1673,7 @@ describe('Assets endpoints (e2e)', () => {
       }
 
       await expect(
-        app.get(AssetsService).makeReady(replacement.id, {
+        app.get(AssetsRepository).makeReady(replacement.id, {
           sizeBytes: 20,
           mimeType: 'image/png',
           playbackKey: null,
@@ -1697,12 +1697,12 @@ describe('Assets endpoints (e2e)', () => {
     const second = await createDatabaseFile(assetId, AssetFileStatus.PROCESSING);
 
     const results = await Promise.all([
-      app.get(AssetsService).makeReady(first.id, {
+      app.get(AssetsRepository).makeReady(first.id, {
         sizeBytes: 16,
         mimeType: 'image/png',
         playbackKey: null,
       }),
-      app.get(AssetsService).makeReady(second.id, {
+      app.get(AssetsRepository).makeReady(second.id, {
         sizeBytes: 16,
         mimeType: 'image/png',
         playbackKey: null,

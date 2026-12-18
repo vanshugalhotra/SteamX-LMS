@@ -1,4 +1,5 @@
-/** Holds upload-type, declared-metadata, size, and content-signature validation rules. */
+/** Holds upload-type, declared-metadata, size, content-signature and asset ID rules. */
+import { z } from 'zod';
 import { AssetType } from '../generated/prisma/client.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import type { FileKind } from './file-signatures.js';
@@ -154,4 +155,11 @@ export function verifyUploadSignature(
 /** Keeps storage keys independent of client-controlled filenames. */
 export function buildOriginalKey(assetId: string, fileId: string): string {
   return `assets/${assetId}/${fileId}/original`;
+}
+
+const UUID_SCHEMA = z.uuid();
+
+/** Lowercases a valid UUID; returns null for malformed IDs so callers answer 404, as for a missing asset. */
+export function normalizeUuid(value: string): string | null {
+  return UUID_SCHEMA.safeParse(value).success ? value.toLowerCase() : null;
 }
