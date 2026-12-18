@@ -148,7 +148,8 @@ export class AssignmentTemplatesController {
   @ApiBadRequestResponse({ description: 'The template ID or status is invalid.' })
   @ApiNotFoundResponse({ description: 'Template not found.' })
   @ApiConflictResponse({
-    description: 'The blueprint is incomplete or the status transition is invalid.',
+    description:
+      'The blueprint is incomplete, the status transition is invalid, or the template changed while the request ran.',
   })
   updateStatus(
     @CurrentAuth() actor: AuthContext,
@@ -162,7 +163,7 @@ export class AssignmentTemplatesController {
   // DELETE /assignment-templates/:id — Delete an unused template
   // ─────────────────────────────────────────
 
-  /** Deletes an unused template; copies keep their source-template reference. */
+  /** Deletes a template that has no delivery copies; copies block deletion (FK restrict). */
   @RequirePermission(PERMISSION.ASSIGNMENT_TEMPLATE_MANAGE)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -170,7 +171,7 @@ export class AssignmentTemplatesController {
   @ApiNoContentResponse({ description: 'Template deleted.' })
   @ApiBadRequestResponse({ description: 'The template ID is not a UUID.' })
   @ApiNotFoundResponse({ description: 'Template not found.' })
-  @ApiConflictResponse({ description: 'The template is referenced by an assignment copy.' })
+  @ApiConflictResponse({ description: 'Templates with delivery copies cannot be deleted.' })
   async delete(
     @CurrentAuth() actor: AuthContext,
     @Param('id', ParseUUIDPipe) id: string,

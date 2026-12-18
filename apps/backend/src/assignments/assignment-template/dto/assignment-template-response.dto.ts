@@ -3,6 +3,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { ContentStatus } from '../../../generated/prisma/client.js';
 import { PaginationResponseDto } from '../../../common/pagination/pagination-response.dto.js';
 import { AssignmentBlueprintDto } from '../../blueprint/blueprint.dto.js';
+import { ASSIGNMENT_ITEM_TYPE, ASSIGNMENT_LIMITS } from '../../blueprint/constants.js';
 import type { AssignmentBlueprint, AssignmentItemType } from '../../blueprint/blueprint.schema.js';
 
 export class AssignmentTemplateSummaryDto {
@@ -18,7 +19,7 @@ export class AssignmentTemplateSummaryDto {
   @ApiProperty({ format: 'uuid', nullable: true })
   lessonId!: string | null;
 
-  @ApiProperty({ maxLength: 200 })
+  @ApiProperty({ maxLength: ASSIGNMENT_LIMITS.titleMaxLength })
   title!: string;
 
   @ApiProperty({ enum: ContentStatus })
@@ -27,7 +28,7 @@ export class AssignmentTemplateSummaryDto {
   @ApiProperty({ minimum: 0 })
   itemCount!: number;
 
-  @ApiProperty({ enum: ['SINGLE_CHOICE', 'TEXT', 'FILE_UPLOAD'], isArray: true })
+  @ApiProperty({ enum: ASSIGNMENT_ITEM_TYPE, isArray: true })
   itemTypes!: AssignmentItemType[];
 
   @ApiProperty()
@@ -44,7 +45,7 @@ export class AssignmentTemplateSummaryDto {
 }
 
 export class AssignmentTemplateResponseDto extends AssignmentTemplateSummaryDto {
-  @ApiProperty({ maxLength: 2000, nullable: true })
+  @ApiProperty({ maxLength: ASSIGNMENT_LIMITS.descriptionMaxLength, nullable: true })
   description!: string | null;
 
   @ApiProperty({ format: 'uuid', nullable: true })

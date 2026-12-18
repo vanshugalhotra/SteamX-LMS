@@ -79,6 +79,39 @@ describe('validateSubmissionPayload', () => {
     ).toContainEqual({ itemId: 'text', rule: 'answerTextMustBePlainText' });
   });
 
+  it.each(['</div>', 'a<br/>b', '<a href="x">link</a>', 'x <IMG src=y>'])(
+    'rejects the HTML tag in %s',
+    (answerText) => {
+      const longTextItem = { ...textItem, config: { maxLength: 50 } } as SubmissionItem;
+      expect(
+        validateSubmissionPayload([longTextItem], [{ itemId: 'text', answerText }]).problems,
+      ).toContainEqual({ itemId: 'text', rule: 'answerTextMustBePlainText' });
+    },
+  );
+
+  it('accepts comparison signs that are not tags', () => {
+    const longTextItem = { ...textItem, config: { maxLength: 50 } } as SubmissionItem;
+    expect(
+      validateSubmissionPayload([longTextItem], [{ itemId: 'text', answerText: 'a < b and c > d' }])
+        .problems,
+    ).toEqual([]);
+  });
+
+  // One student must not be able to block the event loop: the old pattern backtracked O(n^2) on
+  // unclosed "<a" runs, ~4.6 s for this payload.
+  it('checks 50 maximum-length unclosed-tag answers in linear time', () => {
+    const maxItem = { ...textItem, config: { maxLength: 20_000 } } as SubmissionItem;
+    const answers = Array.from({ length: 50 }, () => ({
+      itemId: 'text',
+      answerText: '<a'.repeat(10_000),
+    }));
+
+    const startedAt = performance.now();
+    validateSubmissionPayload([maxItem], answers);
+
+    expect(performance.now() - startedAt).toBeLessThan(500);
+  });
+
   it('collects several invalid item problems together with their item IDs', () => {
     const result = validateSubmissionPayload(
       [choiceItem, textItem],
@@ -98,6 +131,22 @@ describe('validateSubmissionPayload', () => {
         { itemId: 'text', rule: 'answerTextRequired' },
       ]),
     );
+  });
+
+  it('rejects an answer sent for a FILE_UPLOAD item instead of dropping it', () => {
+    const fileItem = {
+      id: 'file',
+      type: 'FILE_UPLOAD',
+      position: 2,
+      prompt: 'Upload.',
+      config: { maxFiles: 1, maxSizeMb: 1, allowedTypes: ['PDF'] },
+      options: [],
+    } as SubmissionItem;
+
+    expect(
+      validateSubmissionPayload([fileItem], [{ itemId: 'file', answerText: 'not a file' }]),
+    ).toEqual({ answers: [], problems: [{ itemId: 'file', rule: 'fileUploadAnswerNotAllowed' }] });
+    expect(validateSubmissionPayload([fileItem], [])).toEqual({ answers: [], problems: [] });
   });
 
   it('requires every assignment item and rejects answer selection for TEXT items', () => {

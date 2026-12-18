@@ -377,21 +377,8 @@ describe('Assignment invariants', () => {
     );
     assertStatus(submission, 200);
     assertNoTemplateKeys(submission.body);
-    expect(submission.body.grade).toMatchObject({
-      percent: 66.67,
-      level: '2',
-    });
-    expect(submission.body.grade.percent).toBeGreaterThanOrEqual(0);
-    expect(submission.body.grade.percent).toBeLessThanOrEqual(100);
-
-    const defaults = await api.send('GET', '/api/v1/assignments/defaults', {
-      cookie: teacherACookie,
-    });
-    assertStatus(defaults, 200);
-    const gradeLevel = defaults.body.gradeLevels.find(
-      (level: { code: string }) => level.code === submission.body.grade.level,
-    );
-    expect(submission.body.grade.letter).toBe(gradeLevel.letter);
+    // Resubmission is open before the deadline: the score would reveal answers, so it is not shown.
+    expect(submission.body).toMatchObject({ state: SubmissionStatus.GRADED, grade: null });
 
     const ownStoredSubmission = await api.prisma.submission.findUniqueOrThrow({
       where: {
@@ -438,6 +425,29 @@ describe('Assignment invariants', () => {
     });
     assertStatus(ownGrades, 200);
     assertNoTemplateKeys(ownGrades.body);
+    expect(ownGrades.body.items).toEqual([]);
+
+    await api.prisma.assignment.update({
+      where: { id: assignment.id },
+      data: { dueAt: new Date('2000-01-01T00:00:00.000Z') },
+    });
+    const ownAfterDeadline = await api.send(
+      'GET',
+      `/api/v1/learning/deliveries/${deliveryAId}/assignments/${assignment.id}`,
+      { cookie: studentACookie },
+    );
+    assertStatus(ownAfterDeadline, 200);
+    const revealedGrade = ownAfterDeadline.body.submission.grade;
+    expect(revealedGrade).toMatchObject({ percent: 66.67, level: '2' });
+    const defaults = await api.send('GET', '/api/v1/assignments/defaults', {
+      cookie: teacherACookie,
+    });
+    assertStatus(defaults, 200);
+    const gradeLevel = defaults.body.gradeLevels.find(
+      (level: { code: string }) => level.code === revealedGrade.level,
+    );
+    expect(revealedGrade.letter).toBe(gradeLevel.letter);
+
     const studentProgress = await api.send(
       'GET',
       `/api/v1/learning/deliveries/${deliveryAId}/progress`,

@@ -102,6 +102,10 @@ export class GradingController {
     return this.grading.findById(actor, deliveryId, assignmentId, submissionId);
   }
 
+  // ─────────────────────────────────────────
+  // GET /deliveries/:id/assignments/:assignmentId/submissions/:submissionId/files/:fileId/download — Download file
+  // ─────────────────────────────────────────
+
   /** Returns a short-lived attachment URL for a file in a teacher-visible submission. */
   @Get(':submissionId/files/:fileId/download')
   @Header('Cache-Control', 'private, no-store')

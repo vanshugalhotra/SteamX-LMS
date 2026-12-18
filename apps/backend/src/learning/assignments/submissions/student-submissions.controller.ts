@@ -50,6 +50,9 @@ import { StudentSubmissionsService } from './student-submissions.service.js';
 export class StudentSubmissionsController {
   constructor(private readonly submissions: StudentSubmissionsService) {}
 
+  // ─────────────────────────────────────────
+  // POST /learning/deliveries/:id/assignments/:assignmentId/items/:itemId/submission-files — Init upload
+  // ─────────────────────────────────────────
   /** Creates a direct-to-storage upload URL for one FILE_UPLOAD assignment item. */
   @Post(':assignmentId/items/:itemId/submission-files')
   @Header('Cache-Control', 'private, no-store')
@@ -78,6 +81,9 @@ export class StudentSubmissionsController {
     return this.submissions.createUpload(auth, deliveryId, assignmentId, itemId, body);
   }
 
+  // ─────────────────────────────────────────
+  // PUT /learning/deliveries/:id/assignments/:assignmentId/submission — Submit answers
+  // ─────────────────────────────────────────
   /** Creates or replaces this student's complete answer set. */
   @Put(':assignmentId/submission')
   @HttpCode(HttpStatus.OK)
@@ -86,7 +92,7 @@ export class StudentSubmissionsController {
   @ApiOperation({
     summary: "Submit or replace a student's assignment answers",
     description:
-      'Submits one answer for every text or multiple-choice item and a file list for every FILE_UPLOAD item. Files are staged directly in S3, verified by HEAD, copied to final keys, and committed atomically with answers. A changed submission replaces the prior full set only when allowResubmission is enabled, clearing any previous grade.',
+      'Submits one answer for every text or multiple-choice item and a file list for every FILE_UPLOAD item. Files are staged directly in S3, verified by HEAD, copied to final keys, and committed atomically with answers. A changed submission replaces the prior full set only when allowResubmission is enabled, clearing any previous grade. Multiple-choice work is auto-graded; its grade is null in responses while resubmission is enabled and the due date has not passed.',
   })
   @ApiOkResponse({ type: StudentAssignmentSubmissionDto })
   @ApiBadRequestResponse({ description: 'The request shape or either UUID is invalid.' })
@@ -109,6 +115,9 @@ export class StudentSubmissionsController {
     return this.submissions.submit(auth, deliveryId, assignmentId, body);
   }
 
+  // ─────────────────────────────────────────
+  // GET /learning/deliveries/:id/assignments/:assignmentId/submission/files/:fileId/download — Download own file
+  // ─────────────────────────────────────────
   /** Returns a short-lived attachment URL for a file in this student's own submission. */
   @Get(':assignmentId/submission/files/:fileId/download')
   @Header('Cache-Control', 'private, no-store')

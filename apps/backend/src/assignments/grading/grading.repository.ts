@@ -92,7 +92,6 @@ export class GradingRepository {
     query: { page: number; limit: number; state?: StudentSubmissionState },
   ): Promise<{ items: TeacherSubmissionListRecord[]; total: number; dueAt: Date | null } | null> {
     const stateFilter = listStateFilter(query.state);
-    const countFilter = listCountFilter(query.state);
     const rows = await this.prisma.$queryRaw<TeacherSubmissionListRecord[]>(Prisma.sql`
       SELECT
         u.id::text AS "studentId",
@@ -111,14 +110,14 @@ export class GradingRepository {
         AND s.student_id = e.student_id
       WHERE a.id = ${assignmentId}::uuid
         AND a.delivery_id = ${deliveryId}::uuid
-        ${stateFilter}
+        AND ${stateFilter}
       ORDER BY u.name ASC, u.id ASC
       LIMIT ${query.limit} OFFSET ${(query.page - 1) * query.limit}
     `);
     const [count] = await this.prisma.$queryRaw<{ total: number; dueAt: Date | null }[]>(
       Prisma.sql`
       SELECT
-        COUNT(e.student_id) FILTER (WHERE ${countFilter})::int AS total,
+        COUNT(e.student_id) FILTER (WHERE ${stateFilter})::int AS total,
         a.due_at AS "dueAt"
       FROM assignments a
       LEFT JOIN delivery_enrollments e
@@ -228,22 +227,8 @@ export class GradingRepository {
   }
 }
 
-/** Returns the SQL predicate used to filter page rows by submission state. */
+/** Returns the submission-state predicate shared by the page query and the total count. */
 function listStateFilter(state?: StudentSubmissionState) {
-  if (state === 'NOT_SUBMITTED') {
-    return Prisma.sql`AND s.id IS NULL`;
-  }
-  if (state === SubmissionStatus.SUBMITTED) {
-    return Prisma.sql`AND s.status = ${SubmissionStatus.SUBMITTED}`;
-  }
-  if (state === SubmissionStatus.GRADED) {
-    return Prisma.sql`AND s.status = ${SubmissionStatus.GRADED}`;
-  }
-  return Prisma.empty;
-}
-
-/** Returns the matching status predicate used inside the total-count aggregate. */
-function listCountFilter(state?: StudentSubmissionState) {
   if (state === 'NOT_SUBMITTED') {
     return Prisma.sql`s.id IS NULL`;
   }

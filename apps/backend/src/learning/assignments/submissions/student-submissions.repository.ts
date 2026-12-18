@@ -1,8 +1,8 @@
 /** Persists student submissions and replaces answers atomically. */
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma, SubmissionStatus } from '../../../generated/prisma/client.js';
-import { API_ERROR } from '../../../common/errors/api-errors.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import { SUBMISSION_GUARD_REJECTION, SubmissionRejectedError } from './submission-errors.js';
 import { isSameSubmissionContent } from './submission-rules.js';
 import type { NormalizedSubmissionAnswer } from './submission-rules.js';
 import { computeMcqGrade } from './submission-rules.js';
@@ -106,7 +106,7 @@ export class StudentSubmissionsRepository {
         select: { allowResubmission: true },
       });
       if (!assignment) {
-        throw new NotFoundException(API_ERROR.NOT_FOUND);
+        throw new SubmissionRejectedError(SUBMISSION_GUARD_REJECTION.NOT_AVAILABLE);
       }
 
       let submissionId: string;
@@ -142,7 +142,7 @@ export class StudentSubmissionsRepository {
           };
         }
         if (!assignment.allowResubmission) {
-          throw new ConflictException(API_ERROR.SUBMISSION_ALREADY_EXISTS);
+          throw new SubmissionRejectedError(SUBMISSION_GUARD_REJECTION.RESUBMISSION_DISABLED);
         }
 
         await tx.submissionAnswer.deleteMany({ where: { submissionId } });

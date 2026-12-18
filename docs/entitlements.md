@@ -125,12 +125,10 @@ Differences:
 - Admin writes to an inactive school's deliveries (enrollments, releases, assignments, grading) are
   still allowed. Adding the school to "delivery usable" would return 409 `SCHOOL_INACTIVE` there.
 - Trigger-message to error mapping, done in 5 places: `deliveries.service.ts`,
-  `delivery-releases.service.ts`, `delivery-enrollments.service.ts` and `learning.service.ts` (lesson
-  completion; its other trigger rejections stay 404) map to 403 `SUBSCRIPTION_EXPIRED`. `submission-errors.ts`
-  (`isSubmissionGuardViolation`) groups an expired subscription with the other submission guard
-  failures, and `student-submissions.service.ts` returns **404 `NOT_FOUND`** for all of them. Normally
-  the pre-check in `LearningAccessService` returns 403 first, so the 404 only happens if the term
-  lapses between the pre-check and the insert.
+  `delivery-releases.service.ts`, `delivery-enrollments.service.ts`, `learning.service.ts` (lesson
+  completion; its other trigger rejections stay 404) and `student-submissions.service.ts` (via
+  `submission-errors.ts`; its other trigger rejections stay 404, resubmission-disabled is 409) map to
+  403 `SUBSCRIPTION_EXPIRED`. These are reached only if state changes between the pre-check and the write.
 - Enrollments: `delivery-enrollments.service.ts` maps the enrollment trigger's three rejections
   (student, delivery, course access) to 409 `STUDENT_NOT_ACTIVE`, 409 `DELIVERY_NOT_ACTIVE` and 403
   `SUBSCRIPTION_EXPIRED`. They are reached only when state changes after the pre-checks; the trigger's

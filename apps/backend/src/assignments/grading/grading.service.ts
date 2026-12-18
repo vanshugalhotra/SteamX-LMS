@@ -22,7 +22,6 @@ import type {
   TeacherSubmissionFileDownloadDto,
 } from './dto/grading-response.dto.js';
 import { DeliveryAssignmentAccessService } from '../delivery/delivery-assignment-access.service.js';
-import { DeliveryEntitlementService } from '../../entitlement/delivery-entitlement.service.js';
 import { GradingRepository } from './grading.repository.js';
 import {
   computeGrade,
@@ -36,7 +35,6 @@ import {
 export class GradingService {
   constructor(
     private readonly access: DeliveryAssignmentAccessService,
-    private readonly deliveryEntitlement: DeliveryEntitlementService,
     private readonly grading: GradingRepository,
     private readonly courseEntitlement: CourseEntitlementService,
     private readonly storage: StorageService,
@@ -118,13 +116,12 @@ export class GradingService {
     submissionId: string,
     body: GradeSubmissionRequestDto,
   ): Promise<TeacherSubmissionDetailResponseDto> {
-    const delivery = await this.access.loadForRead(actor, deliveryId);
+    await this.access.loadForWrite(actor, deliveryId);
     const current = await this.grading.findDetail(deliveryId, assignmentId, submissionId);
     if (!current) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
 
-    await this.deliveryEntitlement.assertDeliveryWritable(delivery);
     const mode = resolveGradeMode(current.rubric, current.items);
     if (mode === GRADE_MODE.AUTO) {
       throw new ConflictException(API_ERROR.ASSIGNMENT_AUTO_GRADED);

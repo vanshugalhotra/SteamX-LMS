@@ -4,18 +4,18 @@ import {
   ASSIGNMENT_ITEM_TYPE,
   ASSIGNMENT_LIMITS,
   FILE_UPLOAD_TYPE,
+  HTML_TAG_PATTERN,
   RUBRIC_SIZE,
 } from './constants.js';
 
-const HTML_TAG_PATTERN = /^(?![\s\S]*<\/?[a-z][^>]*>)[\s\S]*$/i;
-
+// Zod still runs the HTML check after max() fails, so it must stay linear on oversized input.
 const plainText = (maxLength: number, label: string) =>
   z
     .string()
     .trim()
     .min(1, `${label} cannot be empty`)
     .max(maxLength, `${label} cannot be longer than ${maxLength} characters`)
-    .regex(HTML_TAG_PATTERN, `${label} must be plain text, not HTML`);
+    .refine((value) => !HTML_TAG_PATTERN.test(value), `${label} must be plain text, not HTML`);
 
 export const AssignmentBlueprintOptionSchema = z
   .object({

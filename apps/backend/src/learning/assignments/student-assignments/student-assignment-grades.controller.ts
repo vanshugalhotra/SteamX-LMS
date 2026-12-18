@@ -34,7 +34,7 @@ export class StudentAssignmentGradesController {
   @ApiOperation({
     summary: "Get a student's grades for a delivery",
     description:
-      'Returns graded submissions for visible PUBLISHED assignments, ordered by gradedAt descending. The result is not paginated; its size is bounded by the number of assignments in this delivery. The average is an equal-weight mean rounded by the grade scale.',
+      'Returns graded submissions for visible PUBLISHED assignments, ordered by gradedAt descending. An auto-graded (multiple-choice) score is omitted while resubmission is enabled and the due date has not passed. The result is not paginated; its size is bounded by the number of assignments in this delivery. The average is an equal-weight mean rounded by the grade scale.',
   })
   @ApiOkResponse({ type: StudentAssignmentGradesResponseDto })
   @ApiBadRequestResponse({ description: 'The delivery ID is not a UUID.' })

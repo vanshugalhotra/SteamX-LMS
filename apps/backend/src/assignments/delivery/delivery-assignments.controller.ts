@@ -22,7 +22,6 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
-  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { CurrentAuth } from '../../auth/decorators/current-auth.decorator.js';
 import { RequirePermission } from '../../auth/decorators/require-permission.decorator.js';
@@ -51,7 +50,6 @@ import { DeliveryAssignmentsService } from './delivery-assignments.service.js';
 @ApiForbiddenResponse({
   description: 'Requires assignment.manage; platform staff and students are denied.',
 })
-@ApiUnauthorizedResponse({ description: 'Authentication is required.' })
 @Controller({ path: 'deliveries/:id/assignments' })
 export class DeliveryAssignmentsController {
   constructor(
@@ -60,6 +58,10 @@ export class DeliveryAssignmentsController {
     private readonly edits: DeliveryAssignmentEditsService,
     private readonly publishing: AssignmentPublishingService,
   ) {}
+
+  // ─────────────────────────────────────────
+  // POST /deliveries/:id/assignments — Create a draft
+  // ─────────────────────────────────────────
 
   /** Creates an incomplete-capable DRAFT assignment from a teacher-supplied blueprint. */
   @Post()
@@ -79,6 +81,10 @@ export class DeliveryAssignmentsController {
     return this.assignments.create(actor, deliveryId, body);
   }
 
+  // ─────────────────────────────────────────
+  // POST /deliveries/:id/assignments/from-template — Copy a template
+  // ─────────────────────────────────────────
+
   /** Creates a DRAFT copy of an ACTIVE template in the delivery course. */
   @Post('from-template')
   @ApiOperation({ summary: 'Create a delivery assignment from a template' })
@@ -97,6 +103,10 @@ export class DeliveryAssignmentsController {
     return this.templateCopies.create(actor, deliveryId, body);
   }
 
+  // ─────────────────────────────────────────
+  // GET /deliveries/:id/assignments — List assignments
+  // ─────────────────────────────────────────
+
   /** Lists paginated assignment summaries without item or option content. */
   @Get()
   @ApiOperation({ summary: 'List assignments for a delivery' })
@@ -112,6 +122,10 @@ export class DeliveryAssignmentsController {
     return this.assignments.findMany(actor, deliveryId, query);
   }
 
+  // ─────────────────────────────────────────
+  // GET /deliveries/:id/assignments/:assignmentId — Read an assignment
+  // ─────────────────────────────────────────
+
   /** Reads the full assignment and omits template-copy answer keys. */
   @Get(':assignmentId')
   @ApiOperation({ summary: 'Get assignment details' })
@@ -126,6 +140,10 @@ export class DeliveryAssignmentsController {
   ): Promise<DeliveryAssignmentResponseDto> {
     return this.assignments.findById(actor, deliveryId, assignmentId);
   }
+
+  // ─────────────────────────────────────────
+  // PATCH /deliveries/:id/assignments/:assignmentId — Edit an assignment
+  // ─────────────────────────────────────────
 
   /** Applies metadata changes and replaces editable content as a whole. */
   @Patch(':assignmentId')
@@ -151,6 +169,10 @@ export class DeliveryAssignmentsController {
     return this.edits.update(actor, deliveryId, assignmentId, body);
   }
 
+  // ─────────────────────────────────────────
+  // POST /deliveries/:id/assignments/:assignmentId/publish — Publish
+  // ─────────────────────────────────────────
+
   /** Publishes a complete assignment; retries preserve its first publishedAt timestamp. */
   @Post(':assignmentId/publish')
   @HttpCode(HttpStatus.OK)
@@ -171,6 +193,10 @@ export class DeliveryAssignmentsController {
     return this.publishing.publish(actor, deliveryId, assignmentId);
   }
 
+  // ─────────────────────────────────────────
+  // POST /deliveries/:id/assignments/:assignmentId/unpublish — Unpublish
+  // ─────────────────────────────────────────
+
   /** Unpublishes an assignment without clearing its original publish timestamp. */
   @Post(':assignmentId/unpublish')
   @HttpCode(HttpStatus.OK)
@@ -187,6 +213,10 @@ export class DeliveryAssignmentsController {
   ): Promise<DeliveryAssignmentResponseDto> {
     return this.publishing.unpublish(actor, deliveryId, assignmentId);
   }
+
+  // ─────────────────────────────────────────
+  // DELETE /deliveries/:id/assignments/:assignmentId — Delete an unused assignment
+  // ─────────────────────────────────────────
 
   /** Deletes an assignment only when it has no submissions. */
   @Delete(':assignmentId')

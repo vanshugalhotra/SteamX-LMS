@@ -87,7 +87,8 @@ otherwise anchor IDs are `null`.
 
 `GET /api/v1/dashboard/student/recent-grades` requires `dashboard.student` and returns the
 authenticated student's latest 5 `GRADED` submissions in active enrolled deliveries with valid
-course access today. Results are ordered by grading time descending, then submission ID ascending.
+course access today. An auto-graded (multiple-choice) score is left out while its assignment allows
+resubmission and the due date has not passed. Results are ordered by grading time descending, then submission ID ascending.
 Each item includes the percentage and its level derived by the shared grading scale, a trimmed
 feedback preview capped at 120 characters, and whether it was auto-graded. Rubric levels and
 answer-level data are not included.

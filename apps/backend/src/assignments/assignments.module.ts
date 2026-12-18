@@ -12,7 +12,6 @@ import { DeliveryAssignmentsController } from './delivery/delivery-assignments.c
 import { DeliveryAssignmentsRepository } from './delivery/delivery-assignments.repository.js';
 import { DeliveryAssignmentsService } from './delivery/delivery-assignments.service.js';
 import { AssignmentsController } from './assignments.controller.js';
-import { AssignmentsService } from './assignments.service.js';
 import { AssignmentTemplatesController } from './assignment-template/assignment-templates.controller.js';
 import { AssignmentTemplatesRepository } from './assignment-template/assignment-templates.repository.js';
 import { AssignmentTemplatesService } from './assignment-template/assignment-templates.service.js';
@@ -29,7 +28,6 @@ import { GradingService } from './grading/grading.service.js';
     GradingController,
   ],
   providers: [
-    AssignmentsService,
     AssignmentTemplatesRepository,
     AssignmentTemplatesService,
     DeliveryAssignmentAccessService,
@@ -41,6 +39,5 @@ import { GradingService } from './grading/grading.service.js';
     GradingRepository,
     GradingService,
   ],
-  exports: [DeliveryAssignmentsService],
 })
 export class AssignmentsModule {}

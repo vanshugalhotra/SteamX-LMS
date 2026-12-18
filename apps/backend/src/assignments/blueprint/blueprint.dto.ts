@@ -1,6 +1,11 @@
 /** Swagger DTOs for the shared assignment blueprint format. */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ASSIGNMENT_LIMITS, ASSIGNMENT_ITEM_TYPE, FILE_UPLOAD_TYPE } from './constants.js';
+import {
+  ASSIGNMENT_LIMITS,
+  ASSIGNMENT_ITEM_TYPE,
+  FILE_UPLOAD_TYPE,
+  RUBRIC_SIZE,
+} from './constants.js';
 import type {
   AssignmentBlueprintInput,
   AssignmentBlueprintItemInput,
@@ -106,8 +111,8 @@ export class AssignmentBlueprintDto {
     type: AssignmentRubricItemDto,
     isArray: true,
     nullable: true,
-    minItems: 4,
-    maxItems: 4,
+    minItems: RUBRIC_SIZE,
+    maxItems: RUBRIC_SIZE,
     example: null,
   })
   rubric!: AssignmentBlueprintInput['rubric'];

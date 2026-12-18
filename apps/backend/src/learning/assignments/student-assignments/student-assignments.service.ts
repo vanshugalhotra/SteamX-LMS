@@ -37,8 +37,8 @@ export class StudentAssignmentsService {
       throw new ForbiddenException(API_ERROR.FORBIDDEN);
     }
 
-    const page = await this.assignments.findMany(access.deliveryId, access.studentId, query);
     const now = new Date();
+    const page = await this.assignments.findMany(access.deliveryId, access.studentId, query, now);
     return paginate(
       page.items.map((assignment) => toStudentAssignmentSummary(assignment, now)),
       query.page,
@@ -81,7 +81,8 @@ export class StudentAssignmentsService {
       throw new ForbiddenException(API_ERROR.FORBIDDEN);
     }
 
-    const records = await this.assignments.findGrades(access.deliveryId, access.studentId);
-    return toStudentAssignmentGrades(records, new Date());
+    const now = new Date();
+    const records = await this.assignments.findGrades(access.deliveryId, access.studentId, now);
+    return toStudentAssignmentGrades(records, now);
   }
 }

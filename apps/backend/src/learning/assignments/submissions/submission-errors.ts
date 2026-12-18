@@ -1,6 +1,8 @@
+/** Classifies submit rejections from the repository check, the DB triggers and the unique index. */
 import {
   getPostgresCode,
   getPrismaReason,
+  isDbGuardViolation,
   isPrismaKnownError,
 } from '../../../common/errors/prisma-error.js';
 
@@ -18,46 +20,40 @@ export function isSubmissionUniqueViolation(error: unknown): boolean {
   return target.includes('assignment') && target.includes('student');
 }
 
-export function isResubmissionDisabledViolation(error: unknown): boolean {
-  return (
-    getPostgresCode(error) === '23000' &&
-    collectErrorText(error).includes('assignment does not allow resubmission')
-  );
+export const SUBMISSION_GUARD_REJECTION = {
+  RESUBMISSION_DISABLED: 'RESUBMISSION_DISABLED',
+  COURSE_ACCESS_ENDED: 'COURSE_ACCESS_ENDED',
+  NOT_AVAILABLE: 'NOT_AVAILABLE',
+} as const;
+
+export type SubmissionGuardRejection =
+  (typeof SUBMISSION_GUARD_REJECTION)[keyof typeof SUBMISSION_GUARD_REJECTION];
+
+/** Raised by the repository when its in-transaction check rejects a submit before the triggers run. */
+export class SubmissionRejectedError extends Error {
+  constructor(readonly rejection: SubmissionGuardRejection) {
+    super(`Submission rejected: ${rejection}.`);
+    this.name = SubmissionRejectedError.name;
+  }
 }
 
-export function isSubmissionGuardViolation(error: unknown): boolean {
-  const text = collectErrorText(error);
-  return (
-    getPostgresCode(error) === '23000' &&
-    (text.includes('trg_submissions_validate_insert') ||
-      text.includes('submissions require a published assignment') ||
-      text.includes('submissions require an active enrollment') ||
-      text.includes('submissions require current course access'))
-  );
-}
-
-function collectErrorText(value: unknown, depth = 0): string {
-  if (depth > 4 || value === null || typeof value !== 'object') {
-    return '';
+/**
+ * Names the `guard_submission_insert` rejection (insert and resubmit triggers), or undefined for any
+ * other error. Messages are matched lowercased because the trigger text mixes case ("PUBLISHED").
+ */
+export function submissionGuardRejection(error: unknown): SubmissionGuardRejection | undefined {
+  if (!isDbGuardViolation(error)) {
+    return undefined;
   }
-  if (value instanceof Error) {
-    return `${value.message} ${collectErrorText(value.cause, depth + 1)}`;
+  const reason = getPrismaReason(error).toLowerCase();
+  if (reason.includes('assignment does not allow resubmission')) {
+    return SUBMISSION_GUARD_REJECTION.RESUBMISSION_DISABLED;
   }
-  const record = value as Record<string, unknown>;
-  const fields = [
-    'message',
-    'constraint',
-    'detail',
-    'cause',
-    'driverAdapterError',
-    'reason',
-    'meta',
-  ];
-  return fields
-    .map((field) => {
-      const entry = record[field];
-      return typeof entry === 'string' ? entry : collectErrorText(entry, depth + 1);
-    })
-    .join(' ')
-    .toLowerCase();
+  if (reason.includes('submissions require current course access')) {
+    return SUBMISSION_GUARD_REJECTION.COURSE_ACCESS_ENDED;
+  }
+  if (reason.includes('submissions require')) {
+    return SUBMISSION_GUARD_REJECTION.NOT_AVAILABLE;
+  }
+  return undefined;
 }

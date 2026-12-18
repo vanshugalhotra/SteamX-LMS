@@ -1,6 +1,7 @@
-/** Actor-free SQL rules for released student lessons and student-visible assignments; used by learning, progress and dashboard. */
+/** Actor-free SQL rules for released student lessons, student-visible assignments and grades; used by learning, progress and dashboard. */
 import { AssignmentStatus, Prisma } from '../generated/prisma/client.js';
 import { servableContentSql } from './status-rules.js';
+import { sqlAlias } from './subscription-term.js';
 
 /** Returns the shared SQL filter for released student-visible lessons and progress. */
 export function releasedStudentLessonFilter() {
@@ -41,4 +42,23 @@ export function studentAssignmentVisibilityWhere(deliveryId: string, assignmentI
     )
     ${assignmentId === undefined ? Prisma.empty : Prisma.sql`AND a.id = ${assignmentId}::uuid`}
   `;
+}
+
+/**
+ * SQL twin of `showStudentGrade` (assignment-student-rules.ts): a teacher grade always shows; an
+ * auto-graded score shows once resubmission is off or the due date has passed. `now` comes from the
+ * app so SQL and mapper reads agree.
+ */
+export function studentGradeVisibleSql(
+  assignmentAlias: string,
+  submissionAlias: string,
+  now: Date,
+) {
+  const a = sqlAlias(assignmentAlias);
+  const s = sqlAlias(submissionAlias);
+  return Prisma.sql`(
+    ${s}.graded_by_id IS NOT NULL
+    OR ${a}.allow_resubmission IS NOT TRUE
+    OR (${a}.due_at IS NOT NULL AND ${now}::timestamptz > ${a}.due_at)
+  )`;
 }

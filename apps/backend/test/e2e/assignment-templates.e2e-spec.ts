@@ -7,6 +7,7 @@ import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
+import { AssignmentTemplatesRepository } from '../../src/assignments/assignment-template/assignment-templates.repository.js';
 import { PERMISSION } from '../../src/auth/permissions.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { ContentStatus } from '../../src/generated/prisma/client.js';
@@ -351,6 +352,23 @@ describe('Assignment template endpoints (e2e)', () => {
     }).expect(400);
   });
 
+  it('enforces the title and description length limits on create and update', async () => {
+    const courseId = await createCourse('Template length limits');
+    const atLimit = await createTemplate(courseId, validTextBlueprint, {
+      title: 't'.repeat(200),
+      description: 'd'.repeat(2000),
+    });
+
+    await postTemplate(adminCookie, { courseId, title: 't'.repeat(201) }).expect(400);
+    await postTemplate(adminCookie, {
+      courseId,
+      title: 'Long',
+      description: 'd'.repeat(2001),
+    }).expect(400);
+    await patchTemplate(adminCookie, atLimit.id, { title: 't'.repeat(201) }).expect(400);
+    await patchTemplate(adminCookie, atLimit.id, { description: 'd'.repeat(2001) }).expect(400);
+  });
+
   it('serializes parallel template blueprint saves', async () => {
     const courseId = await createCourse('Parallel template saves');
     const template = await createTemplate(courseId, validTextBlueprint);
@@ -360,6 +378,38 @@ describe('Assignment template endpoints (e2e)', () => {
       patchTemplate(adminCookie, template.id, { blueprint: validChoiceBlueprint }),
     ]);
     expect(saves.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 200]);
+  });
+
+  it('rejects activation when the draft blueprint changes after the publish check read it', async () => {
+    const courseId = await createCourse('Template activation race');
+    const template = await createTemplate(courseId, validTextBlueprint);
+    const repository = app.get(AssignmentTemplatesRepository);
+    const findById = repository.findById.bind(repository);
+    // A draft save that is still incomplete commits after activation read the old, valid blueprint.
+    const race = vi.spyOn(repository, 'findById').mockImplementationOnce(async (id, visibility) => {
+      const current = await findById(id, visibility);
+      await setupClient.assignmentTemplate.update({
+        where: { id: template.id },
+        data: { blueprint: { items: [], rubric: null, allowResubmission: false } },
+      });
+      return current;
+    });
+
+    try {
+      const activation = await patchTemplateStatus(
+        adminCookie,
+        template.id,
+        ContentStatus.ACTIVE,
+      ).expect(409);
+      expect(activation.body.code).toBe('ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION');
+    } finally {
+      race.mockRestore();
+    }
+    const stored = await setupClient.assignmentTemplate.findUniqueOrThrow({
+      where: { id: template.id },
+      select: { status: true },
+    });
+    expect(stored.status).toBe(ContentStatus.DRAFT);
   });
 
   it('allows incomplete drafts, checks activation and active edits, and enforces lifecycle transitions', async () => {

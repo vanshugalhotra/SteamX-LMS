@@ -13,6 +13,12 @@ export const FILE_UPLOAD_TYPE = {
 
 export const RUBRIC_SIZE = 4;
 
+/**
+ * Plain-text rule shared by blueprint text and student answers: text is rejected when this matches.
+ * [^<>]* stops at the next '<', so the scan stays linear on unclosed tags (no backtracking blow-up).
+ */
+export const HTML_TAG_PATTERN = /<\/?[a-z][^<>]*>/i;
+
 export const DEFAULT_RUBRIC = [
   { name: 'Knowledge', description: null },
   { name: 'Thinking', description: null },

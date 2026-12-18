@@ -8,7 +8,9 @@ them and students submit work. See Swagger at `/api/docs` for endpoint fields an
 Templates belong to a course and are shared across schools. Platform admins manage them. Teachers
 may list and read ACTIVE templates of courses they teach (see [Access & scope](./access.md)). A template
 starts as `DRAFT`; it can be activated after its blueprint is complete, then archived and reactivated.
-An archived template cannot be edited. A template with delivery copies cannot be deleted.
+An archived template cannot be edited. A template with delivery copies cannot be deleted. A status
+change fails with 409 if the template was saved while the request ran, so activation never skips a
+blueprint edit.
 
 Blueprints support `SINGLE_CHOICE`, `TEXT`, and `FILE_UPLOAD` items. Multiple-choice assignments
 contain only multiple-choice items and cannot have a rubric. A rubric has four categories. Drafts
@@ -22,7 +24,9 @@ without changing its original publish time.
 
 Publishing requires an active delivery, a current course subscription, a due date, a valid blueprint,
 and a student-facing lesson if the assignment is lesson-anchored (also a DB trigger; the lesson then
-stays `STUDENT` while published, see [Curriculum](./curriculum.md#hierarchy)). A template copy must use an active
+stays `STUDENT` while published, see [Curriculum](./curriculum.md#hierarchy)). The due date and blueprint are
+checked again on the locked row, so an edit saved while a publish waits is validated too (409, never
+a partly checked publish). A template copy must use an active
 template from the delivery's course. It cannot be copied twice into the same delivery.
 
 Title, description, due date, and resubmission setting can be changed in any status. A published
@@ -96,4 +100,8 @@ Template blueprints and option answer keys are never returned to students. Teach
 `GET /assignment-templates/:id` for templates they can see (deliberate, client decision). Student-facing
 option objects never include `isCorrect`. Assignment detail may reveal correctness on the student's
 own multiple-choice answers after grading when resubmission is disabled or the due date has passed.
+The auto-graded score follows the same rule: while resubmission is enabled and the due date has not
+passed, the submission shows `GRADED` with `grade: null`, and grade lists and averages leave it out.
+Otherwise a student could change one answer per resubmit and read the score to find each correct
+option. Teacher grades are always shown.
 It never reveals another student's answers, files, or grades.

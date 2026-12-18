@@ -165,15 +165,7 @@ export class DeliveryAssignmentsRepository {
     rubric: AssignmentBlueprint['rubric'] | undefined,
   ): Promise<AssignmentDetailRecord | null> {
     return this.prisma.$transaction(async (tx) => {
-      const [locked] = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id"
-        FROM "assignments"
-        WHERE "id" = ${id}::uuid
-          AND "delivery_id" = ${deliveryId}::uuid
-          AND "status" = ${currentStatus}::"assignment_status"
-        FOR NO KEY UPDATE
-      `;
-      if (!locked) {
+      if (!(await this.lockAssignment(tx, deliveryId, id, currentStatus))) {
         return null;
       }
       if (items !== undefined) {
@@ -204,23 +196,21 @@ export class DeliveryAssignmentsRepository {
     });
   }
 
-  /** Changes a DRAFT or UNPUBLISHED assignment to PUBLISHED with a stable first timestamp. */
+  /**
+   * Changes a DRAFT or UNPUBLISHED assignment to PUBLISHED with a stable first timestamp.
+   * `assertPublishable` runs on the row read under the lock: an edit that committed after the
+   * caller's own checks is validated here before the status changes. Its error aborts the transaction.
+   */
   async publish(
     deliveryId: string,
     id: string,
     currentStatus: AssignmentStatus,
     publishedAt: Date,
+    assertPublishable: (assignment: AssignmentDetailRecord) => void,
   ): Promise<AssignmentDetailRecord | null> {
     return this.prisma.$transaction(async (tx) => {
-      const [locked] = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id"
-        FROM "assignments"
-        WHERE "id" = ${id}::uuid
-          AND "delivery_id" = ${deliveryId}::uuid
-          AND "status" = ${currentStatus}::"assignment_status"
-        FOR NO KEY UPDATE
-      `;
-      if (!locked) return null;
+      if (!(await this.lockAssignment(tx, deliveryId, id, currentStatus))) return null;
+      assertPublishable(await this.requireDetail(tx, id, deliveryId));
       const changed = await tx.assignment.updateMany({
         where: { id, deliveryId, status: currentStatus },
         data: { status: AssignmentStatus.PUBLISHED, publishedAt },
@@ -235,35 +225,18 @@ export class DeliveryAssignmentsRepository {
     id: string,
     currentStatus: AssignmentStatus,
   ): Promise<AssignmentDetailRecord | null> {
-    return this.prisma.$transaction(async (tx) => {
-      const [locked] = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id"
-        FROM "assignments"
-        WHERE "id" = ${id}::uuid
-          AND "delivery_id" = ${deliveryId}::uuid
-          AND "status" = ${currentStatus}::"assignment_status"
-        FOR NO KEY UPDATE
-      `;
-      if (!locked) return null;
-      const changed = await tx.assignment.updateMany({
-        where: { id, deliveryId, status: currentStatus },
-        data: { status: AssignmentStatus.UNPUBLISHED },
-      });
-      return changed.count === 0 ? null : this.requireDetail(tx, id, deliveryId);
+    // The status predicate makes the change atomic; a concurrent change leaves count 0.
+    const changed = await this.prisma.assignment.updateMany({
+      where: { id, deliveryId, status: currentStatus },
+      data: { status: AssignmentStatus.UNPUBLISHED },
     });
+    return changed.count === 0 ? null : this.findById(deliveryId, id);
   }
 
   /** Deletes options, items, and an assignment in one transaction when it has no submissions. */
   deleteIfUnused(deliveryId: string, id: string): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      const [locked] = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id"
-        FROM "assignments"
-        WHERE "id" = ${id}::uuid
-          AND "delivery_id" = ${deliveryId}::uuid
-        FOR NO KEY UPDATE
-      `;
-      if (!locked) return false;
+      if (!(await this.lockAssignment(tx, deliveryId, id))) return false;
       if ((await tx.submission.count({ where: { assignmentId: id } })) > 0) {
         return false;
       }
@@ -278,6 +251,32 @@ export class DeliveryAssignmentsRepository {
       const deleted = await tx.assignment.deleteMany({ where: { id, deliveryId } });
       return deleted.count > 0;
     });
+  }
+
+  /**
+   * Locks the assignment row (optionally only in `status`) for the rest of the transaction.
+   * FOR NO KEY UPDATE conflicts with the FOR SHARE the submission trigger takes, so a first
+   * submission cannot slip in while content is replaced or the assignment is deleted.
+   */
+  private async lockAssignment(
+    tx: Prisma.TransactionClient,
+    deliveryId: string,
+    id: string,
+    status?: AssignmentStatus,
+  ): Promise<boolean> {
+    const statusFilter =
+      status === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND "status" = ${status}::"assignment_status"`;
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id"
+      FROM "assignments"
+      WHERE "id" = ${id}::uuid
+        AND "delivery_id" = ${deliveryId}::uuid
+        ${statusFilter}
+      FOR NO KEY UPDATE
+    `;
+    return rows.length > 0;
   }
 
   /** Inserts each item with its options in the requested array order. */
@@ -318,15 +317,6 @@ export class DeliveryAssignmentsRepository {
     });
     if (!record) {
       throw new Error('Expected assignment to exist after a successful write.');
-    }
-    return record;
-  }
-
-  /** Loads the record after a successful conditional lifecycle update. */
-  private async findByIdOrThrow(deliveryId: string, id: string): Promise<AssignmentDetailRecord> {
-    const record = await this.findById(deliveryId, id);
-    if (!record) {
-      throw new Error('Expected assignment to exist after a successful status update.');
     }
     return record;
   }

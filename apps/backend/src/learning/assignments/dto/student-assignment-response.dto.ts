@@ -62,7 +62,12 @@ export class StudentAssignmentSummaryDto {
   })
   isLate!: boolean;
 
-  @ApiProperty({ type: StudentAssignmentGradeDto, nullable: true })
+  @ApiProperty({
+    type: StudentAssignmentGradeDto,
+    nullable: true,
+    description:
+      'null while ungraded, or while an auto-graded (multiple-choice) score is hidden: resubmission is enabled and the due date has not passed.',
+  })
   grade!: StudentAssignmentGradeDto | null;
 }
 
@@ -195,7 +200,12 @@ export class StudentAssignmentSubmissionDto {
   @ApiProperty({ type: [StudentAssignmentFileDto] })
   files!: StudentAssignmentFileDto[];
 
-  @ApiProperty({ type: StudentAssignmentDetailedGradeDto, nullable: true })
+  @ApiProperty({
+    type: StudentAssignmentDetailedGradeDto,
+    nullable: true,
+    description:
+      'null while ungraded, or while an auto-graded (multiple-choice) score is hidden: resubmission is enabled and the due date has not passed.',
+  })
   grade!: StudentAssignmentDetailedGradeDto | null;
 }
 

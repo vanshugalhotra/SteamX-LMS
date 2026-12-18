@@ -645,6 +645,12 @@ describe('Student assignment reads (e2e)', () => {
       .set('Cookie', cookie);
   }
 
+  function getStudentRecentGrades(cookie = studentCookie) {
+    return request(app.getHttpServer())
+      .get('/api/v1/dashboard/student/recent-grades')
+      .set('Cookie', cookie);
+  }
+
   function getGrades(cookie = studentCookie, targetDeliveryId = deliveryId) {
     return request(app.getHttpServer())
       .get(`/api/v1/learning/deliveries/${targetDeliveryId}/grades`)
@@ -1002,8 +1008,9 @@ describe('Student assignment reads (e2e)', () => {
   });
 
   it('hides MCQ correctness until a resubmission-enabled assignment passes its deadline', async () => {
+    const title = `Reveal correctness after the deadline ${randomUUID()}`;
     const assignmentId = await createPublishedAssignment({
-      title: 'Reveal correctness after the deadline',
+      title,
       dueAt: futureDueDate,
       blueprint: {
         allowResubmission: true,
@@ -1021,14 +1028,25 @@ describe('Student assignment reads (e2e)', () => {
       },
     });
     const [item] = await getAssignmentItems(assignmentId);
-    await submitAssignment(assignmentId, [
+    const submitted = await submitAssignment(assignmentId, [
       { itemId: item!.id, selectedOptionId: item!.options[1]!.id },
     ]).expect(200);
+    // The score is graded but hidden: with resubmission open it would reveal answers one change at a time.
+    expect(submitted.body).toMatchObject({ state: 'GRADED', grade: null });
 
     const beforeDeadline = await getAssignment(assignmentId).expect(200);
+    expect(beforeDeadline.body.submission).toMatchObject({ state: 'GRADED', grade: null });
     expect(beforeDeadline.body.submission.answers).toEqual([
       expect.objectContaining({ itemId: item!.id, isCorrect: null }),
     ]);
+    const listedBefore = await getAssignments({ limit: 100 }).expect(200);
+    expect(listedBefore.body.items).toContainEqual(
+      expect.objectContaining({ id: assignmentId, submissionState: 'GRADED', grade: null }),
+    );
+    const gradesBefore = await getGrades().expect(200);
+    expect(gradesBefore.body.items).not.toContainEqual(expect.objectContaining({ assignmentId }));
+    const recentBefore = await getStudentRecentGrades().expect(200);
+    expect(recentBefore.body.items).not.toContainEqual(expect.objectContaining({ assignmentId }));
 
     await prisma.assignment.update({
       where: { id: assignmentId },
@@ -1038,6 +1056,23 @@ describe('Student assignment reads (e2e)', () => {
     expect(afterDeadline.body.submission.answers).toEqual([
       expect.objectContaining({ itemId: item!.id, isCorrect: false }),
     ]);
+    expect(afterDeadline.body.submission.grade).toMatchObject({ percent: 0 });
+    const listedAfter = await getAssignments({ limit: 100 }).expect(200);
+    expect(listedAfter.body.items).toContainEqual(
+      expect.objectContaining({ id: assignmentId, grade: expect.objectContaining({ percent: 0 }) }),
+    );
+    const gradesAfter = await getGrades().expect(200);
+    expect(gradesAfter.body.items).toContainEqual(
+      expect.objectContaining({
+        assignmentId,
+        title,
+        grade: expect.objectContaining({ percent: 0 }),
+      }),
+    );
+    const recentAfter = await getStudentRecentGrades().expect(200);
+    expect(recentAfter.body.items).toContainEqual(
+      expect.objectContaining({ assignmentId, gradePercent: 0 }),
+    );
     expect(
       allJsonKeyPaths(afterDeadline.body)
         .filter((path) => path.endsWith('.isCorrect') || path.endsWith('.is_correct'))
@@ -1299,9 +1334,19 @@ describe('Student assignment reads (e2e)', () => {
     });
     await submitAssignment(mcqId, [mcqAnswer(0)]).expect(200);
     const regraded = await submitAssignment(mcqId, [mcqAnswer(1)]).expect(200);
-    expect(regraded.body).toMatchObject({
-      state: 'GRADED',
-      grade: { percent: 0, level: 'R', letter: 'F' },
+    // Resubmission is open before the deadline, so the new score is stored but not shown.
+    expect(regraded.body).toMatchObject({ state: 'GRADED', grade: null });
+    await expect(
+      prisma.submission.findUniqueOrThrow({
+        where: {
+          assignmentId_studentId: { assignmentId: mcqId, studentId: fixture.schoolA.student.id },
+        },
+        select: { status: true, gradePercent: true, gradedById: true },
+      }),
+    ).resolves.toEqual({
+      status: SubmissionStatus.GRADED,
+      gradePercent: new Prisma.Decimal(0),
+      gradedById: null,
     });
   });
 
@@ -1768,6 +1813,76 @@ describe('Student assignment reads (e2e)', () => {
       }),
     ).toBe(1);
   });
+
+  it.each([
+    ['first submit', 'assignment is unpublished', false, 404, 'NOT_FOUND'],
+    ['first submit', 'enrollment is removed', false, 404, 'NOT_FOUND'],
+    ['first submit', 'subscription ends', false, 403, 'SUBSCRIPTION_EXPIRED'],
+    ['resubmit', 'assignment is unpublished', true, 404, 'NOT_FOUND'],
+    ['resubmit', 'enrollment is removed', true, 404, 'NOT_FOUND'],
+    ['resubmit', 'subscription ends', true, 403, 'SUBSCRIPTION_EXPIRED'],
+  ] as const)(
+    'maps the submission trigger rejection on %s when the %s after the pre-checks',
+    async (_path, change, resubmit, status, code) => {
+      const assignmentId = await createPublishedAssignment({
+        title: `Trigger race ${randomUUID()}`,
+        dueAt: futureDueDate,
+        blueprint: {
+          allowResubmission: true,
+          items: [{ type: 'TEXT', prompt: 'Explain.' }],
+          rubric: null,
+        },
+      });
+      const [item] = await getAssignmentItems(assignmentId);
+      if (resubmit) {
+        await submitAssignment(assignmentId, [{ itemId: item!.id, answerText: 'First.' }]).expect(
+          200,
+        );
+      }
+      const repository = app.get(StudentSubmissionsRepository);
+      const submit = repository.submit.bind(repository);
+      // The change commits after the app's checks, so only the DB trigger sees it.
+      const race = vi.spyOn(repository, 'submit').mockImplementationOnce(async (input) => {
+        if (change === 'assignment is unpublished') {
+          await prisma.assignment.update({
+            where: { id: assignmentId },
+            data: { status: AssignmentStatus.UNPUBLISHED },
+          });
+        } else if (change === 'enrollment is removed') {
+          await prisma.deliveryEnrollment.update({
+            where: { id: ownEnrollmentId },
+            data: { status: EnrollmentStatus.REMOVED, endedAt: new Date() },
+          });
+        } else {
+          await prisma.$executeRaw`
+            UPDATE subscriptions
+            SET start_date = business_today() - 2, end_date = business_today() - 1
+            WHERE id = ${subscriptionId}::uuid
+          `;
+        }
+        return submit(input);
+      });
+
+      try {
+        expectError(
+          await submitAssignment(assignmentId, [{ itemId: item!.id, answerText: 'Changed.' }]),
+          status,
+          code,
+        );
+      } finally {
+        race.mockRestore();
+        await prisma.deliveryEnrollment.update({
+          where: { id: ownEnrollmentId },
+          data: { status: EnrollmentStatus.ACTIVE, endedAt: null },
+        });
+        await prisma.$executeRaw`
+          UPDATE subscriptions
+          SET start_date = business_today() - 1, end_date = business_today() + 30
+          WHERE id = ${subscriptionId}::uuid
+        `;
+      }
+    },
+  );
 
   it('keeps peer submissions private and matches student read visibility and access failures', async () => {
     const peerBefore = await prisma.submission.findUniqueOrThrow({
@@ -2394,6 +2509,12 @@ describe('Student assignment reads (e2e)', () => {
       409,
       'DELIVERY_NOT_ACTIVE',
     );
+    // Delivery state is answered before the submission lookup, as in other assignment writes.
+    expectError(
+      await gradeReview(submittedAssignmentId, randomUUID(), gradeBody),
+      409,
+      'DELIVERY_NOT_ACTIVE',
+    );
     await prisma.delivery.update({
       where: { id: deliveryId },
       data: { status: DeliveryStatus.ACTIVE },
@@ -2407,6 +2528,11 @@ describe('Student assignment reads (e2e)', () => {
     await getReviewDetail(submittedAssignmentId, submission.id).expect(200);
     expectError(
       await gradeReview(submittedAssignmentId, submission.id, gradeBody),
+      403,
+      'SUBSCRIPTION_EXPIRED',
+    );
+    expectError(
+      await gradeReview(submittedAssignmentId, randomUUID(), gradeBody),
       403,
       'SUBSCRIPTION_EXPIRED',
     );

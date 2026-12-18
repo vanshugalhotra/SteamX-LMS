@@ -13,17 +13,29 @@ import { LessonsService } from '../../curriculum/lessons/lessons.service.js';
 import { assertPublishableBlueprint } from '../blueprint/blueprint.validator.js';
 import { toAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
 import { DeliveryAssignmentAccessService } from './delivery-assignment-access.service.js';
-import { DeliveryEntitlementService } from '../../entitlement/delivery-entitlement.service.js';
 import type { DeliveryAssignmentResponseDto } from '../dto/delivery-assignment-response.dto.js';
 import { toDeliveryAssignmentDetailResponse } from './delivery-assignment-response.js';
-import { DeliveryAssignmentsRepository } from './delivery-assignments.repository.js';
+import {
+  DeliveryAssignmentsRepository,
+  type AssignmentDetailRecord,
+} from './delivery-assignments.repository.js';
+
+/**
+ * Publish rules on the assignment's own content. Checked before the write for the usual error
+ * order, then again under the row lock, because an edit may commit while the publish waits.
+ */
+function assertPublishableContent(assignment: AssignmentDetailRecord): void {
+  if (assignment.dueAt === null) {
+    throw new ConflictException(API_ERROR.ASSIGNMENT_DUE_DATE_REQUIRED);
+  }
+  assertPublishableBlueprint(toAssignmentBlueprint(assignment));
+}
 
 /** Publishes assignments only after delivery, subscription, due-date, blueprint, and lesson checks. */
 @Injectable()
 export class AssignmentPublishingService {
   constructor(
     private readonly access: DeliveryAssignmentAccessService,
-    private readonly deliveryEntitlement: DeliveryEntitlementService,
     private readonly assignments: DeliveryAssignmentsRepository,
     private readonly lessons: LessonsService,
     private readonly logger: PinoLogger,
@@ -37,16 +49,12 @@ export class AssignmentPublishingService {
     deliveryId: string,
     assignmentId: string,
   ): Promise<DeliveryAssignmentResponseDto> {
-    const delivery = await this.access.loadForRead(actor, deliveryId);
+    const delivery = await this.access.loadForWrite(actor, deliveryId);
     const current = await this.access.requireAssignment(deliveryId, assignmentId);
-    await this.deliveryEntitlement.assertDeliveryWritable(delivery);
     if (current.status === AssignmentStatus.PUBLISHED) {
       return toDeliveryAssignmentDetailResponse(this.assignments, current);
     }
-    if (current.dueAt === null) {
-      throw new ConflictException(API_ERROR.ASSIGNMENT_DUE_DATE_REQUIRED);
-    }
-    assertPublishableBlueprint(toAssignmentBlueprint(current));
+    assertPublishableContent(current);
     if (current.lessonId !== null) {
       const lesson = await this.lessons.findAssignmentAnchor(delivery.courseId, current.lessonId);
       if (!lesson) {
@@ -84,6 +92,7 @@ export class AssignmentPublishingService {
         assignmentId,
         current.status,
         current.publishedAt ?? new Date(),
+        assertPublishableContent,
       );
     } catch (error) {
       if (
@@ -103,9 +112,8 @@ export class AssignmentPublishingService {
     deliveryId: string,
     assignmentId: string,
   ): Promise<DeliveryAssignmentResponseDto> {
-    const delivery = await this.access.loadForRead(actor, deliveryId);
+    await this.access.loadForWrite(actor, deliveryId);
     const current = await this.access.requireAssignment(deliveryId, assignmentId);
-    await this.deliveryEntitlement.assertDeliveryWritable(delivery);
     if (current.status === AssignmentStatus.UNPUBLISHED) {
       return toDeliveryAssignmentDetailResponse(this.assignments, current);
     }

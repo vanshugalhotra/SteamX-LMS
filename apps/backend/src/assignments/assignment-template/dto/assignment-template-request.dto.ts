@@ -14,6 +14,7 @@ import { ContentStatus } from '../../../generated/prisma/client.js';
 import { PaginationQueryDto } from '../../../common/pagination/pagination-query.dto.js';
 import { Trim } from '../../../common/decorators/trim.decorator.js';
 import { AssignmentBlueprintDto } from '../../blueprint/blueprint.dto.js';
+import { ASSIGNMENT_LIMITS } from '../../blueprint/constants.js';
 import type { AssignmentBlueprintInput } from '../../blueprint/blueprint.schema.js';
 import { OneAssignmentAnchorConstraint } from '../../dto/one-assignment-anchor.constraint.js';
 
@@ -33,18 +34,22 @@ export class CreateAssignmentTemplateDto {
   @IsUUID()
   lessonId?: string;
 
-  @ApiProperty({ minLength: 1, maxLength: 200, example: 'Solar system review' })
+  @ApiProperty({
+    minLength: 1,
+    maxLength: ASSIGNMENT_LIMITS.titleMaxLength,
+    example: 'Solar system review',
+  })
   @Trim()
   @IsString()
   @IsNotEmpty()
-  @MaxLength(200)
+  @MaxLength(ASSIGNMENT_LIMITS.titleMaxLength)
   title!: string;
 
-  @ApiPropertyOptional({ maxLength: 2000, nullable: true })
+  @ApiPropertyOptional({ maxLength: ASSIGNMENT_LIMITS.descriptionMaxLength, nullable: true })
   @ValidateIf((_object, value) => value !== undefined && value !== null)
   @Trim()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(ASSIGNMENT_LIMITS.descriptionMaxLength)
   description?: string | null;
 
   @ApiPropertyOptional({
@@ -62,19 +67,19 @@ export class CreateAssignmentTemplateDto {
 }
 
 export class UpdateAssignmentTemplateDto {
-  @ApiPropertyOptional({ minLength: 1, maxLength: 200 })
+  @ApiPropertyOptional({ minLength: 1, maxLength: ASSIGNMENT_LIMITS.titleMaxLength })
   @ValidateIf((_object, value) => value !== undefined)
   @Trim()
   @IsString()
   @IsNotEmpty()
-  @MaxLength(200)
+  @MaxLength(ASSIGNMENT_LIMITS.titleMaxLength)
   title?: string;
 
-  @ApiPropertyOptional({ maxLength: 2000, nullable: true })
+  @ApiPropertyOptional({ maxLength: ASSIGNMENT_LIMITS.descriptionMaxLength, nullable: true })
   @ValidateIf((_object, value) => value !== undefined && value !== null)
   @Trim()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(ASSIGNMENT_LIMITS.descriptionMaxLength)
   description?: string | null;
 
   @ApiPropertyOptional({ type: AssignmentBlueprintDto })
