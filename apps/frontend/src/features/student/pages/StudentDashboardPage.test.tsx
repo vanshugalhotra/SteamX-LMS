@@ -263,7 +263,7 @@ describe('StudentDashboardPage', () => {
     const hero = container.querySelector('section.bg-brand-teal');
     const heroImage = hero?.querySelector('img[alt=""]');
     expect(hero?.className).toContain('overflow-visible');
-    expect(heroImage?.className).toContain('lg:top-[-2rem]');
+    expect(heroImage?.className).toContain('lg:top-8');
     expect(heroImage?.className).toContain('lg:h-60');
     expect(continueLink).toHaveAttribute(
       'href',
