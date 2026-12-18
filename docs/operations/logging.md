@@ -28,10 +28,14 @@ Rules:
 2. Each event is logged once. A 500 gives one `error` line from the exception filter (with the stack);
    its access-log line is `warn`. Prisma's own `error` event is turned off because it fires for every
    failed query, including the 409/404 cases; the thrown error is logged by whoever handles it.
-3. A failure that is retried automatically uses `RepeatedFailures` (`common/repeated-failures.ts`):
-   `warn` on the first failure, one `error` when it has been failing too long, `info` on recovery,
-   nothing in between. Thresholds: interval jobs 15 min, storage cleanup entry 6 h after `queuedAt`.
+3. A failure that is retried automatically goes through `RepeatedFailureLog`
+   (`logging/repeated-failure-log.ts`), which owns this rule so services only report failed/succeeded:
+   `warn` on the first failure, one `error` with `stuck: true` once it has failed too long, nothing in
+   between. Both lines share one message, so a query by `msg` finds both. Thresholds: interval jobs
+   15 min (plus an `info` "Scheduled job recovered"), storage cleanup entry 6 h after `queuedAt`.
    A MediaConvert poll has no stuck line; the 120 min processing timeout fails the file at `error`.
+   The readiness probe is not tracked: it logs `warn` per failed probe, which the alarm ignores, and a
+   database outage already raises `error` through requests and jobs.
 4. Dependency outages seen by users (`DATABASE_UNAVAILABLE`, `DATABASE_QUERY_TIMEOUT`,
    `STORAGE_UNAVAILABLE`) are `error`, sampled to one line per code per minute with `suppressedCount`.
    Every affected request still has its own `warn` access line with `requestId` for tracing.
@@ -48,9 +52,9 @@ are written as the same JSON shape to stderr (`logging/fatal-error.ts`), so the 
 
 | Dependency                      | Called from                                | How a failure is logged                                                                                                                                                             |
 | ------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL (Prisma + `pg` pool) | every repository, health, jobs             | Startup: one `fatal` "Fatal process error" naming PostgreSQL. Request: `error` (500, or sampled 503 with `dependency: postgres`). Job: `warn` then `error` when stuck. Idle client drop: `warn` (pg reconnects). Readiness probe: `warn` once per outage, `info` on recovery. Shutdown close failure: `warn`. |
-| S3                              | `S3StorageService`                         | Request: transient → sampled `error` 503 `dependency: s3`; permanent (AccessDenied, NoSuchBucket) → `error` 500. Cleanup queue: `warn` per entry, `error` "Storage cleanup entry is stuck". Missing object is not a failure. |
-| MediaConvert                    | video processor, status poller             | `CreateJob` failure: `error` "Asset processing failed". Job `ERROR`/`CANCELED` or timeout: `error` "Video processing failed" with `assetId`, `fileId`, `jobId`, `reason`, MediaConvert error code. `GetJob` failure: `warn` once per file. `CancelJob` failure: `warn`. |
+| PostgreSQL (Prisma + `pg` pool) | every repository, health, jobs             | Startup: one `fatal` "Fatal process error" naming PostgreSQL. Request: `error` (500, or sampled 503 with `dependency: postgres`). Job: `warn` then `error` when stuck. Idle client drop: `warn` (pg reconnects). Readiness probe: `warn` per failed probe. Shutdown close failure: `warn`. |
+| S3                              | `S3StorageService`                         | Request: transient → sampled `error` 503 `dependency: s3`; permanent (AccessDenied, NoSuchBucket) → `error` 500. Cleanup queue: "Storage cleanup entry failed", `warn` once per entry, `error` with `stuck: true` after 6 h. Missing object is not a failure. |
+| MediaConvert                    | video processor, status poller             | `CreateJob` failure: `error` "Asset processing failed". Job `ERROR`/`CANCELED` or timeout: `error` "Video processing failed" with `assetId`, `fileId`, `jobId`, `reason`, MediaConvert error code (full message in the AWS console by `jobId`). `GetJob` failure: `warn` once per file. `CancelJob` failure: `warn`. |
 | CloudFront cookie signing       | `MediaCookieSigner` (local crypto)          | A bad key throws; the request fails as a 500 at `error`.                                                                                                                             |
 | Argon2 (native module)          | `PasswordService`                          | Wrong password is silent. Malformed stored hash or a native failure: `error`; the login still fails with the generic 401.                                                         |
 | Secrets Manager                 | ECS task definition only, not app code     | Not visible in app logs: a failure stops the task before the app starts. Covered by ECS service events (INFRA-11).                                                                 |
@@ -70,8 +74,8 @@ message, the stack, nested causes, aggregated errors and copied SDK properties (
 | `Unhandled request error`                                       | `http-exception.filter.ts`               | Unexpected 500: a bug or an unmapped dependency error |
 | `Database connection pool exhausted` / `Database query timed out` / `Storage temporarily unavailable` | `http-exception.filter.ts` | Dependency outage seen by users (sampled)           |
 | access line with status 5xx                                     | `logging.module.ts`                      | Only for a 5xx that did not pass the filter        |
-| `Scheduled job keeps failing`                                   | `interval-job.ts`                        | A background job has failed for 15 min              |
-| `Storage cleanup entry is stuck`                                | `storage-cleanup-queue.service.ts`       | An S3 delete has failed for 6 h; data stays in S3   |
+| `Scheduled job failed` (`stuck: true`)                          | `interval-job.ts`                        | A background job has failed for 15 min              |
+| `Storage cleanup entry failed` (`stuck: true`)                  | `storage-cleanup-queue.service.ts`       | An S3 delete has failed for 6 h; data stays in S3   |
 | `Asset processing failed`                                       | `assets.service.ts`                      | Admin upload could not be processed                 |
 | `Video processing failed`                                       | `mediaconvert-status.service.ts`         | A validated video failed to transcode or timed out  |
 | `MediaConvert timed-out asset file could not be marked failed`  | `mediaconvert-status.service.ts`         | File stuck in PROCESSING                            |

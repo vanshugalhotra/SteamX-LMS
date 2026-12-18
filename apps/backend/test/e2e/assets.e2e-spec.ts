@@ -1593,7 +1593,7 @@ describe('Assets endpoints (e2e)', () => {
       expect(linesFor(warn, unreachableJob.fileId)).toEqual([
         [
           expect.objectContaining({ jobId: unreachableJob.jobId }),
-          'MediaConvert status poll failed; will retry',
+          'MediaConvert status poll failed',
         ],
       ]);
       expect(linesFor(error, unreachableJob.fileId)).toHaveLength(0);

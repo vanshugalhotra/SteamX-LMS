@@ -74,8 +74,13 @@ describe('IntervalJob', () => {
     expect(logger.warn).toHaveBeenCalledOnce();
     expect(logger.error).toHaveBeenCalledOnce();
     expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ job: 'test-job', failingForMs: 3 * INTERVAL_MS, repeats: 3 }),
-      'Scheduled job keeps failing',
+      expect.objectContaining({
+        job: 'test-job',
+        stuck: true,
+        failingForMs: 3 * INTERVAL_MS,
+        repeats: 3,
+      }),
+      'Scheduled job failed',
     );
     job.stop();
   });

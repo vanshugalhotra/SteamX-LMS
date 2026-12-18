@@ -1,6 +1,6 @@
 /**
  * Polls MediaConvert for in-flight video files. Each failed video gets one error line; a poll that
- * keeps failing for the same file is logged once (warn) until the file times out (error).
+ * keeps failing for the same file logs one warn, and the processing timeout then fails it at error.
  */
 import {
   CancelJobCommand,
@@ -11,9 +11,8 @@ import {
 } from '@aws-sdk/client-mediaconvert';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { RepeatedFailures } from '../../common/repeated-failures.js';
 import { VIDEO_PROCESSING_TIMEOUT_MINUTES } from '../../config/app-constants.js';
-import { scrubErrorText } from '../../logging/serialize-error.js';
+import { RepeatedFailureLog } from '../../logging/repeated-failure-log.js';
 import { AssetFileStatus } from '../../generated/prisma/client.js';
 import { PROCESSING_TIMED_OUT } from '../asset-rules.js';
 import { AssetsRepository } from '../assets.repository.js';
@@ -35,8 +34,7 @@ export interface MediaConvertPollResult {
 @Injectable()
 export class MediaConvertStatusService {
   private readonly timeoutMs: number;
-  // No stuck threshold: the processing timeout already ends a file whose polls keep failing.
-  private readonly pollFailures = new RepeatedFailures();
+  private readonly pollFailures: RepeatedFailureLog;
 
   constructor(
     private readonly client: MediaConvertClient,
@@ -46,6 +44,10 @@ export class MediaConvertStatusService {
   ) {
     this.timeoutMs = VIDEO_PROCESSING_TIMEOUT_MINUTES * 60 * 1_000;
     this.logger.setContext(MediaConvertStatusService.name);
+    // No stuck threshold: the processing timeout already fails a file whose polls keep failing.
+    this.pollFailures = new RepeatedFailureLog(logger, {
+      message: 'MediaConvert status poll failed',
+    });
   }
 
   /** Checks at most twenty oldest processing video files and isolates failures by file. */
@@ -70,7 +72,7 @@ export class MediaConvertStatusService {
           const madeReady = await this.makeReady(file);
           if (madeReady) result.completed += 1;
           else result.unchanged += 1;
-          this.pollFailures.resolve(file.id);
+          this.pollFailures.succeeded(file.id);
           continue;
         }
 
@@ -81,7 +83,7 @@ export class MediaConvertStatusService {
           } else {
             result.unchanged += 1;
           }
-          this.pollFailures.resolve(file.id);
+          this.pollFailures.succeeded(file.id);
           continue;
         }
 
@@ -91,7 +93,7 @@ export class MediaConvertStatusService {
         }
 
         result.unchanged += 1;
-        this.pollFailures.resolve(file.id);
+        this.pollFailures.succeeded(file.id);
       } catch (error) {
         result.errors += 1;
         await this.handlePollFailure(file, error, result);
@@ -112,12 +114,7 @@ export class MediaConvertStatusService {
   ): Promise<void> {
     const fields = this.fileFields(file);
     if (!this.isTimedOut(file)) {
-      if (this.pollFailures.record(file.id)?.kind === 'first') {
-        this.logger.warn(
-          { ...fields, err: pollError },
-          'MediaConvert status poll failed; will retry',
-        );
-      }
+      this.pollFailures.failed(file.id, { ...fields, err: pollError });
       return;
     }
 
@@ -160,14 +157,17 @@ export class MediaConvertStatusService {
       }
     }
     const failed = await this.assetService.failProcessing(file.id, PROCESSING_TIMED_OUT);
-    this.pollFailures.resolve(file.id);
+    this.pollFailures.succeeded(file.id);
     if (failed) {
       this.logVideoFailed(file, PROCESSING_TIMED_OUT, { pollError });
     }
     return failed;
   }
 
-  /** The upload has already passed type and signature checks, so a failed transcode needs a look. */
+  /**
+   * The upload has already passed type and signature checks, so a failed transcode needs a look.
+   * `jobId` finds the full job, including MediaConvert's message, in the AWS console.
+   */
   private logVideoFailed(
     file: ProcessingVideoFile,
     reason: string,
@@ -177,14 +177,9 @@ export class MediaConvertStatusService {
       {
         ...this.fileFields(file),
         reason,
-        ...(detail.job?.Status ? { jobStatus: detail.job.Status } : {}),
         ...(detail.job?.ErrorCode === undefined
           ? {}
           : { mediaConvertErrorCode: detail.job.ErrorCode }),
-        // MediaConvert messages can quote s3:// input paths; scrub them like any error text.
-        ...(detail.job?.ErrorMessage
-          ? { mediaConvertErrorMessage: scrubErrorText(detail.job.ErrorMessage) }
-          : {}),
         ...(detail.pollError === undefined ? {} : { err: detail.pollError }),
       },
       'Video processing failed',

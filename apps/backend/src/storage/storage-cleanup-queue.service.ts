@@ -5,7 +5,7 @@ import {
   UPLOAD_URL_LATE_PUT_GRACE_SECONDS,
   UPLOAD_URL_TTL_SECONDS,
 } from '../config/app-constants.js';
-import { RepeatedFailures } from '../common/repeated-failures.js';
+import { RepeatedFailureLog } from '../logging/repeated-failure-log.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from './storage.service.js';
 
@@ -33,7 +33,7 @@ export class StorageCleanupQueueService {
   private readonly uploadUrlTtlSeconds: number;
   /** Maximum queue entries fetched per page. */
   private readonly defaultBatchSize: number;
-  private readonly failures = new RepeatedFailures(ENTRY_STUCK_AFTER_MS);
+  private readonly failures: RepeatedFailureLog;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -44,6 +44,10 @@ export class StorageCleanupQueueService {
     this.uploadUrlTtlSeconds = UPLOAD_URL_TTL_SECONDS;
     this.defaultBatchSize = CLEANUP_BATCH_SIZE;
     this.logger.setContext(StorageCleanupQueueService.name);
+    this.failures = new RepeatedFailureLog(logger, {
+      message: 'Storage cleanup entry failed',
+      stuckAfterMs: ENTRY_STUCK_AFTER_MS,
+    });
   }
 
   /** Queues exact object keys for delayed cleanup after a failed storage/database operation. */
@@ -112,37 +116,25 @@ export class StorageCleanupQueueService {
         if (completion.count === 1) {
           done += 1;
         }
-        this.failures.resolve(entry.id);
+        this.failures.succeeded(entry.id);
       } catch (error) {
         failed += 1;
-        // Leave the row pending so the next scheduled drain can retry it.
-        this.reportFailure(entry, error);
+        // Leave the row pending so the next scheduled drain can retry it. Never log the key:
+        // submission keys identify schools and students.
+        this.failures.failed(
+          entry.id,
+          {
+            entryId: entry.id,
+            area: entry.objectKey.split('/', 1)[0],
+            isPrefix: entry.isPrefix,
+            err: error,
+          },
+          entry.queuedAt,
+        );
       }
     }
 
     return { done, failed };
-  }
-
-  /**
-   * A failed entry is retried every run, so only its first failure (warn) and the moment it counts
-   * as stuck (error) are logged. The key is never logged: submission keys identify schools and students.
-   */
-  private reportFailure(entry: QueueEntry, error: unknown): void {
-    const report = this.failures.record(entry.id, entry.queuedAt);
-    const fields = {
-      entryId: entry.id,
-      area: entry.objectKey.split('/', 1)[0],
-      isPrefix: entry.isPrefix,
-      err: error,
-    };
-    if (report?.kind === 'first') {
-      this.logger.warn(fields, 'Storage cleanup entry failed; will retry');
-    } else if (report?.kind === 'stuck') {
-      this.logger.error(
-        { ...fields, failingForMs: report.failingForMs, repeats: report.repeats },
-        'Storage cleanup entry is stuck',
-      );
-    }
   }
 }
 

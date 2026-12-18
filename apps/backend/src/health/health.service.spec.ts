@@ -5,15 +5,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { HealthService } from './health.service.js';
 
 describe('HealthService', () => {
-  it('reports the database as unavailable, warning once per outage and noting recovery', async () => {
+  it('reports the database as unavailable when its readiness check fails', async () => {
     const prisma = {
-      $transaction: vi
-        .fn()
-        .mockRejectedValueOnce(new Error('Database connection failed'))
-        .mockRejectedValueOnce(new Error('Database connection failed'))
-        .mockResolvedValue(undefined),
+      $transaction: vi.fn().mockRejectedValue(new Error('Database connection failed')),
     };
-    const logger = { setContext: vi.fn(), warn: vi.fn(), info: vi.fn() };
+    const logger = { setContext: vi.fn(), warn: vi.fn() };
     const moduleRef = await Test.createTestingModule({
       providers: [
         HealthService,
@@ -24,16 +20,9 @@ describe('HealthService', () => {
     const service = moduleRef.get(HealthService);
 
     await expect(service.isDatabaseReady()).resolves.toBe(false);
-    await expect(service.isDatabaseReady()).resolves.toBe(false);
-    expect(logger.warn).toHaveBeenCalledOnce();
     expect(logger.warn).toHaveBeenCalledWith(
       { err: expect.any(Error) },
       'Database readiness check failed',
-    );
-    await expect(service.isDatabaseReady()).resolves.toBe(true);
-    expect(logger.info).toHaveBeenCalledWith(
-      { failingForMs: expect.any(Number) },
-      'Database readiness check recovered',
     );
     await moduleRef.close();
   });

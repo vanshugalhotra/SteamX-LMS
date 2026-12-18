@@ -219,7 +219,7 @@ describe('storage cleanup queue (database)', () => {
       );
       expect(failureLog).toEqual([
         expect.objectContaining({ area: 'submissions', isPrefix: false, err: reason }),
-        'Storage cleanup entry failed; will retry',
+        'Storage cleanup entry failed',
       ]);
       expect(JSON.stringify(failureLog?.[0])).not.toContain(schoolId);
     });
@@ -245,7 +245,7 @@ describe('storage cleanup queue (database)', () => {
       expect(linesFor(errorLog.mock.calls, fresh.id)).toHaveLength(0);
       expect(linesFor(warnLog.mock.calls, old.id)).toHaveLength(0);
       expect(linesFor(errorLog.mock.calls, old.id)).toEqual([
-        [expect.objectContaining({ entryId: old.id }), 'Storage cleanup entry is stuck'],
+        [expect.objectContaining({ entryId: old.id, stuck: true }), 'Storage cleanup entry failed'],
       ]);
     });
   });
