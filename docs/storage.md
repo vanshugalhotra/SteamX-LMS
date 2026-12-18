@@ -59,8 +59,10 @@ they stay in the database and only appear in `Content-Disposition`. Responses ne
   it was queued (15-minute upload URL + 60-minute grace), because S3 accepts a `PUT` that started
   before its URL expired; this covers a 1 GiB video on a ~2.4 Mbps link.
 - Deletes are idempotent, so concurrent drains are safe. Failures stay pending and are retried every
-  run. The error log has the entry id, the 2-segment prefix and the S3 error code, never the full
-  submission key. Pending count and oldest entry appear on the admin dashboard.
+  run. A failing entry logs one `warn` on its first failure and one `error` ("Storage cleanup entry is
+  stuck") once it is 6 h past `queuedAt`; retries in between are silent. Lines carry the entry id,
+  `area` and the S3 error code, never the key or its school prefix. Pending count and oldest entry
+  appear on the admin dashboard.
 
 ## Retention
 

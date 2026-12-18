@@ -4,30 +4,15 @@ import { PinoLogger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { configureApp } from './configure-app.js';
 import type { Env } from './config/env.schema.js';
-import { scrubErrorText } from './logging/serialize-error.js';
+import { exitOnFatalError, toError } from './logging/fatal-error.js';
 
 export function registerProcessErrorHandlers(
   getLogger: () => PinoLogger<string> | undefined,
 ): void {
-  const exitAfterFlush = (error: Error): void => {
-    const logger = getLogger();
-    if (logger) {
-      logger.fatal({ err: error }, 'Fatal process error');
-      logger.logger.flush(() => process.exit(1));
-      return;
-    }
-    process.stderr.write(`Fatal process error ${error.name}: ${scrubErrorText(error.message)}\n`);
-    process.exit(1);
-  };
-
-  process.on('uncaughtException', (error) => exitAfterFlush(error));
-  process.on('unhandledRejection', (reason) => {
-    const error =
-      reason instanceof Error
-        ? reason
-        : new Error(typeof reason === 'string' ? reason : 'Unhandled rejection');
-    exitAfterFlush(error);
-  });
+  process.on('uncaughtException', (error) => exitOnFatalError(getLogger(), error));
+  process.on('unhandledRejection', (reason) =>
+    exitOnFatalError(getLogger(), toError(reason, 'Unhandled rejection')),
+  );
 }
 
 export function logStartup(
@@ -47,7 +32,13 @@ export function logStartup(
 }
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  // abortOnError: false sends module-construction failures to the catch below instead of Nest's
+  // plain-text log and exit; autoFlushLogs: false keeps Nest from printing that same error again.
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    autoFlushLogs: false,
+    abortOnError: false,
+  });
   configureApp(app);
 
   const config = app.get<ConfigService<Env, true>>(ConfigService);
@@ -63,18 +54,5 @@ let activeLogger: PinoLogger<string> | undefined;
 registerProcessErrorHandlers(() => activeLogger);
 
 bootstrap().catch((error: unknown) => {
-  const normalized =
-    error instanceof Error
-      ? error
-      : new Error(typeof error === 'string' ? error : 'Bootstrap failed');
-  const logger = activeLogger;
-  if (logger) {
-    logger.fatal({ err: normalized }, 'Fatal process error');
-    logger.logger.flush(() => process.exit(1));
-    return;
-  }
-  process.stderr.write(
-    `Fatal process error ${normalized.name}: ${scrubErrorText(normalized.message)}\n`,
-  );
-  process.exit(1);
+  exitOnFatalError(activeLogger, toError(error, 'Bootstrap failed'));
 });

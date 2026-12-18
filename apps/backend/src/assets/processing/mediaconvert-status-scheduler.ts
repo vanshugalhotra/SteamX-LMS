@@ -25,8 +25,9 @@ export class MediaConvertStatusScheduler implements OnApplicationBootstrap, OnAp
       logger,
       run: async () => {
         const counts = await status.run();
+        // Poll errors are logged per file by the service; they alone are not worth an info line every run.
         return {
-          changed: counts.completed > 0 || counts.failed > 0 || counts.errors > 0,
+          changed: counts.completed > 0 || counts.failed > 0,
           counts: { ...counts },
         };
       },

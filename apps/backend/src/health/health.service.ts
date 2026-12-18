@@ -1,15 +1,21 @@
 /** Performs time-bounded dependency checks for the readiness endpoint. */
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { RepeatedFailures } from '../common/repeated-failures.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const RESPONSE_TIMEOUT_MS = 2_000;
 const STATEMENT_TIMEOUT_MS = 1_500;
 const CONNECTION_WAIT_MS = 1_000;
+const DATABASE_CHECK = 'database';
 
 /** Runs bounded readiness checks for dependencies required to serve requests. */
 @Injectable()
 export class HealthService {
+  // Probes run every few seconds. A database outage is raised at error by failing requests and
+  // background jobs, so the probe only marks when readiness was lost and when it came back.
+  private readonly failures = new RepeatedFailures();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly logger: PinoLogger,
@@ -17,7 +23,7 @@ export class HealthService {
     this.logger.setContext(HealthService.name);
   }
 
-  /** Returns false and logs the failure when the database check fails or exceeds its deadline. */
+  /** Returns false when the database check fails or exceeds its deadline; logs only state changes. */
   async isDatabaseReady(): Promise<boolean> {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -30,9 +36,15 @@ export class HealthService {
       });
 
       await Promise.race([this.runDatabaseCheck(), timeout]);
+      const failingForMs = this.failures.resolve(DATABASE_CHECK);
+      if (failingForMs !== undefined) {
+        this.logger.info({ failingForMs }, 'Database readiness check recovered');
+      }
       return true;
     } catch (error) {
-      this.logger.warn({ err: error }, 'Database readiness check failed');
+      if (this.failures.record(DATABASE_CHECK)?.kind === 'first') {
+        this.logger.warn({ err: error }, 'Database readiness check failed');
+      }
       return false;
     } finally {
       if (timer !== undefined) {

@@ -17,19 +17,23 @@ describe('PrismaService', () => {
 
   const createLogger = () => new PinoLogger({ pinoHttp: { level: 'silent' } });
 
-  it('logs and preserves the connection error while closing its pool when PostgreSQL is unreachable', async () => {
+  // One event, one line: the failure is not logged here; main.ts logs it once at fatal, and the
+  // wrapped message names the dependency while keeping the driver error as the cause.
+  it('throws a named error with the connection error as cause, closes its pool, and does not log', async () => {
     const poolEnd = vi.spyOn(Pool.prototype, 'end');
     const logger = createLogger();
     const logError = vi.spyOn(logger, 'error');
     const prisma = new PrismaService(createConfig(), logger);
 
     try {
-      await expect(prisma.onModuleInit()).rejects.toThrow(/P1001|Can't reach database server/);
-      expect(poolEnd).toHaveBeenCalledOnce();
-      expect(logError).toHaveBeenCalledWith(
-        expect.objectContaining({ err: expect.anything() }),
-        'Failed to connect to PostgreSQL',
+      const error = await prisma.onModuleInit().catch((thrown: unknown) => thrown);
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toBe('Failed to connect to PostgreSQL');
+      expect(String((error as Error).cause)).toMatch(
+        /P1001|Can't reach database server|ECONNREFUSED/,
       );
+      expect(poolEnd).toHaveBeenCalledOnce();
+      expect(logError).not.toHaveBeenCalled();
     } finally {
       poolEnd.mockRestore();
       logError.mockRestore();

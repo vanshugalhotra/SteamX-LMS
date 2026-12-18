@@ -204,8 +204,8 @@ describe('storage cleanup queue (database)', () => {
     });
 
     // logging.md forbids submission storage keys in logs; the entry id is enough to find the row.
-    it('logs a failing entry by id and school prefix without the submission key', async () => {
-      const errorLog = vi.spyOn(PinoLogger.prototype, 'error');
+    it('warns about a failing entry by id and area without the submission key or school prefix', async () => {
+      const warnLog = vi.spyOn(PinoLogger.prototype, 'warn');
       const schoolId = uuid();
       const objectKey = `submissions/${schoolId}/${uuid()}/${uuid()}/file.pdf`;
       const entry = await queueEntry({ objectKey, isPrefix: false, queuedAt: eligibleAt() });
@@ -214,14 +214,39 @@ describe('storage cleanup queue (database)', () => {
 
       await queue.drain();
 
-      const failureLog = errorLog.mock.calls.find(
+      const failureLog = warnLog.mock.calls.find(
         ([fields]) => (fields as { entryId?: string }).entryId === entry.id,
       );
       expect(failureLog).toEqual([
-        expect.objectContaining({ prefix: `submissions/${schoolId}`, err: reason }),
-        'Storage cleanup entry failed and will be retried',
+        expect.objectContaining({ area: 'submissions', isPrefix: false, err: reason }),
+        'Storage cleanup entry failed; will retry',
       ]);
-      expect(JSON.stringify(failureLog?.[0])).not.toContain(objectKey);
+      expect(JSON.stringify(failureLog?.[0])).not.toContain(schoolId);
+    });
+
+    // A retried failure must not write a line per drain; "stuck" is the alarm-worthy signal.
+    it('logs a repeatedly failing entry once, and an old one once at error as stuck', async () => {
+      const warnLog = vi.spyOn(PinoLogger.prototype, 'warn');
+      const errorLog = vi.spyOn(PinoLogger.prototype, 'error');
+      const fresh = await queueEntry({ objectKey: assetPrefix(), queuedAt: eligibleAt() });
+      const old = await queueEntry({
+        objectKey: assetPrefix(),
+        queuedAt: new Date(Date.now() - 7 * 60 * 60 * 1_000),
+      });
+      storage.failDeletes(new Error('S3 unavailable'));
+
+      for (let run = 0; run < 3; run += 1) {
+        await queue.drain();
+      }
+
+      const linesFor = (calls: unknown[][], id: string) =>
+        calls.filter(([fields]) => (fields as { entryId?: string }).entryId === id);
+      expect(linesFor(warnLog.mock.calls, fresh.id)).toHaveLength(1);
+      expect(linesFor(errorLog.mock.calls, fresh.id)).toHaveLength(0);
+      expect(linesFor(warnLog.mock.calls, old.id)).toHaveLength(0);
+      expect(linesFor(errorLog.mock.calls, old.id)).toEqual([
+        [expect.objectContaining({ entryId: old.id }), 'Storage cleanup entry is stuck'],
+      ]);
     });
   });
 

@@ -27,6 +27,8 @@ keys, buckets and the cleanup queue: [Storage](./storage.md).
 4. For videos, `complete` submits a MediaConvert job (480p and 720p HLS, 6 s segments) and the file
    stays `PROCESSING`. A poller checks jobs every 30 s and makes the file `READY`, or `FAILED` on job
    error or after 120 minutes. A timed-out job is cancelled first so that no output lands later.
+   Each failed video logs one `error` ("Video processing failed") with asset, file, job and reason; a
+   `GetJob` call that keeps failing logs one `warn` per file until the timeout.
 5. If submitting the job fails (after the AWS SDK's own retries), the file becomes `FAILED` with
    `PROCESSING_FAILED`. The admin retries by uploading again (`POST /assets/:id/files`).
 

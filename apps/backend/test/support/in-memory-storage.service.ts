@@ -100,7 +100,7 @@ export class InMemoryStorageService extends StorageService {
     assertSubmissionPromotion(sourceKey, destinationKey);
     const source = this.objects.get(sourceKey);
     if (!source) {
-      throw new StorageObjectNotFoundError(sourceKey);
+      throw new StorageObjectNotFoundError();
     }
     this.objects.set(destinationKey, {
       bytes: Buffer.from(source.bytes),
@@ -125,7 +125,7 @@ export class InMemoryStorageService extends StorageService {
 
     const object = this.objects.get(key);
     if (!object) {
-      throw new StorageObjectNotFoundError(key);
+      throw new StorageObjectNotFoundError();
     }
     const bytes = Buffer.alloc(Math.min(length, object.sizeBytes));
     object.bytes.copy(bytes, 0, 0, bytes.length);
