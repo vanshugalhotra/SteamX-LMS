@@ -223,7 +223,8 @@ export class SubscriptionsRepository {
   }
 
   /**
-   * Locks the school and course rows while checking grant eligibility.
+   * Serializes grants for the school-course pair, then locks the school and course rows while checking
+   * grant eligibility. Every write that can add or extend a term must call this first.
    * @param tx Transaction used for the check.
    * @param schoolId School to validate.
    * @param courseId Course to validate.
@@ -234,6 +235,12 @@ export class SubscriptionsRepository {
     schoolId: string,
     courseId: string,
   ): Promise<SubscriptionEligibilityError | null> {
+    // One grant per school-course at a time. Without this, two overlapping inserts each wait on the
+    // other's row in the deferred no-overlap check at commit: a deadlock (500) instead of 23P01 (409).
+    await tx.$executeRaw`
+      SELECT pg_advisory_xact_lock(hashtextextended(${`subscription:${schoolId}:${courseId}`}, 0))
+    `;
+
     // Keep school and course status stable through the subscription insert in this transaction.
     const [school] = await tx.$queryRaw<{ status: SchoolStatus }[]>`
       SELECT status::text AS status
