@@ -8,11 +8,14 @@ import {
 import { addIssue, checkNoNulCharacter, isObject } from '../validation/helpers.js';
 import type { Issue } from '../validation/types.js';
 import {
-  ALLOWED_MARKS,
-  BLOCK_NODES,
+  DOC_RULE,
   DROPPED_LINK_ATTRIBUTES,
-  INLINE_NODES,
-  TEXT_ALIGNMENTS,
+  MARK_RULES,
+  NODE_RULES,
+  findRule,
+  type AttributeRule,
+  type MarkRule,
+  type NodeRule,
 } from './tiptap-whitelist.js';
 
 type RichNode = Record<string, unknown>;
@@ -22,31 +25,12 @@ type NodeTask = {
   key: 'content';
   index: number;
   indexPath: string;
-  parentType: string;
+  parentRule: NodeRule;
   depth: number;
-  textOnly: boolean;
 };
 
 function addInvalid(issues: Issue[], path: string): void {
   addIssue(issues, path, 'INVALID_CONTENT', 'Rich-text content is invalid.');
-}
-
-function allowsChild(parent: string, child: string): boolean {
-  if (parent === 'doc')
-    return [
-      'paragraph',
-      'heading',
-      'bulletList',
-      'orderedList',
-      'blockquote',
-      'codeBlock',
-      'horizontalRule',
-    ].includes(child);
-  if (parent === 'paragraph' || parent === 'heading') return INLINE_NODES.has(child);
-  if (parent === 'bulletList' || parent === 'orderedList') return child === 'listItem';
-  if (parent === 'listItem') return ['paragraph', 'bulletList', 'orderedList'].includes(child);
-  if (parent === 'blockquote') return ['paragraph', 'bulletList', 'orderedList'].includes(child);
-  return false;
 }
 
 function containsWhitespaceOrControl(value: string): boolean {
@@ -56,6 +40,65 @@ function containsWhitespaceOrControl(value: string): boolean {
     if (code !== undefined && (code <= 0x1f || (code >= 0x7f && code <= 0x9f))) return true;
   }
   return false;
+}
+
+function isValidAttribute(rule: AttributeRule, value: unknown): boolean {
+  switch (rule.kind) {
+    case 'oneOf':
+      return typeof value === 'string' && rule.values.has(value);
+    case 'integer':
+      return (
+        typeof value === 'number' &&
+        Number.isInteger(value) &&
+        value >= rule.min &&
+        value <= rule.max
+      );
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'pattern':
+      return (
+        typeof value === 'string' && value.length <= rule.maxLength && rule.pattern.test(value)
+      );
+  }
+}
+
+/**
+ * Keeps the node or mark attributes its rule allows. Null values are dropped because TipTap
+ * sends defaults as null; a required attribute must be present and non-null.
+ */
+function normalizeAttributes(
+  owner: Record<string, unknown>,
+  rule: NodeRule | MarkRule,
+  path: string,
+  issues: Issue[],
+  label: 'node' | 'mark',
+): Record<string, unknown> | undefined {
+  const source = owner.attrs;
+  if (source !== undefined && !isObject(source)) {
+    addInvalid(issues, `${path}.attrs`);
+    return undefined;
+  }
+  const normalized: Record<string, unknown> = {};
+  Object.entries(source ?? {}).forEach(([key, value]) => {
+    if (value === null) return;
+    const attributeRule = findRule(rule.attributes ?? {}, key);
+    if (!attributeRule) {
+      addIssue(
+        issues,
+        `${path}.attrs.${key}`,
+        'UNSUPPORTED_ATTRIBUTE',
+        `This ${label} attribute is not supported.`,
+      );
+    } else if (!isValidAttribute(attributeRule, value)) {
+      addInvalid(issues, `${path}.attrs.${key}`);
+    } else {
+      normalized[key] = value;
+    }
+  });
+  rule.requiredAttributes?.forEach((key) => {
+    if ((source?.[key] ?? null) === null) addInvalid(issues, `${path}.attrs.${key}`);
+  });
+  return Object.keys(normalized).length ? normalized : undefined;
 }
 
 function normalizeLink(href: unknown, path: string, issues: Issue[]): string | undefined {
@@ -85,6 +128,34 @@ function normalizeLink(href: unknown, path: string, issues: Issue[]): string | u
   return href;
 }
 
+/** Links keep only a validated `href`; TipTap's default target, rel and class are dropped. */
+function normalizeLinkAttributes(
+  mark: Record<string, unknown>,
+  path: string,
+  issues: Issue[],
+): Record<string, unknown> | undefined {
+  const attrs = mark.attrs;
+  if (attrs !== undefined && !isObject(attrs)) {
+    addInvalid(issues, `${path}.attrs`);
+    return undefined;
+  }
+  if (!attrs || !Object.hasOwn(attrs, 'href')) {
+    addIssue(issues, `${path}.attrs.href`, 'INVALID_LINK', 'Link href is required.');
+    return undefined;
+  }
+  Object.keys(attrs).forEach((key) => {
+    if (key === 'href' || DROPPED_LINK_ATTRIBUTES.has(key) || attrs[key] === null) return;
+    addIssue(
+      issues,
+      `${path}.attrs.${key}`,
+      'UNSUPPORTED_ATTRIBUTE',
+      'This mark attribute is not supported.',
+    );
+  });
+  const href = normalizeLink(attrs.href, `${path}.attrs.href`, issues);
+  return href === undefined ? undefined : { href };
+}
+
 function normalizeMarks(
   source: unknown,
   path: string,
@@ -102,7 +173,8 @@ function normalizeMarks(
       addInvalid(issues, markPath);
       return;
     }
-    if (!ALLOWED_MARKS.has(mark.type)) {
+    const rule = findRule(MARK_RULES, mark.type);
+    if (!rule) {
       addIssue(
         issues,
         `${markPath}.type`,
@@ -111,108 +183,23 @@ function normalizeMarks(
       );
       return;
     }
-    const attrs = isObject(mark.attrs) ? mark.attrs : undefined;
-    if (mark.attrs !== undefined && !attrs) {
-      addInvalid(issues, `${markPath}.attrs`);
-      return;
-    }
-    const allowedKeys = new Set(['type', ...(mark.attrs !== undefined ? ['attrs'] : [])]);
     Object.keys(mark).forEach((key) => {
-      if (!allowedKeys.has(key))
+      if (key !== 'type' && key !== 'attrs')
         addIssue(issues, `${markPath}.${key}`, 'INVALID_CONTENT', 'Unexpected mark field.');
     });
-    const normalized: Record<string, unknown> = { type: mark.type };
-    if (mark.type === 'link') {
-      if (!attrs || !Object.hasOwn(attrs, 'href')) {
-        addIssue(issues, `${markPath}.attrs.href`, 'INVALID_LINK', 'Link href is required.');
-      } else {
-        const href = normalizeLink(attrs.href, `${markPath}.attrs.href`, issues);
-        if (href !== undefined) normalized.attrs = { href };
-      }
-      if (attrs) {
-        Object.keys(attrs).forEach((key) => {
-          if (key === 'href' || DROPPED_LINK_ATTRIBUTES.has(key) || attrs[key] === null) return;
-          addIssue(
-            issues,
-            `${markPath}.attrs.${key}`,
-            'UNSUPPORTED_ATTRIBUTE',
-            'This mark attribute is not supported.',
-          );
-        });
-      }
-    } else if (attrs) {
-      Object.keys(attrs).forEach((key) => {
-        if (attrs[key] !== null) {
-          addIssue(
-            issues,
-            `${markPath}.attrs.${key}`,
-            'UNSUPPORTED_ATTRIBUTE',
-            'This mark attribute is not supported.',
-          );
-        }
-      });
-    }
-    if (!seen.has(mark.type)) {
-      seen.add(mark.type);
-      result.push(normalized);
-    }
+    const attrs =
+      mark.type === 'link'
+        ? normalizeLinkAttributes(mark, markPath, issues)
+        : normalizeAttributes(mark, rule, markPath, issues, 'mark');
+    if (seen.has(mark.type)) return;
+    seen.add(mark.type);
+    result.push(attrs ? { type: mark.type, attrs } : { type: mark.type });
   });
+  const clash = [...seen].some((type) =>
+    findRule(MARK_RULES, type)?.excludes?.some((excluded) => seen.has(excluded)),
+  );
+  if (clash) addInvalid(issues, path);
   return result.length ? result : undefined;
-}
-
-function normalizeAttributes(
-  node: Record<string, unknown>,
-  type: string,
-  path: string,
-  issues: Issue[],
-): Record<string, unknown> | undefined {
-  if (node.attrs === undefined) return undefined;
-  if (!isObject(node.attrs)) {
-    addInvalid(issues, `${path}.attrs`);
-    return undefined;
-  }
-  const normalized: Record<string, unknown> = {};
-  const allowed = new Set<string>();
-  if (type === 'heading') allowed.add('level');
-  if (type === 'orderedList') allowed.add('start');
-  if (type === 'codeBlock') allowed.add('language');
-  if (type === 'paragraph' || type === 'heading') allowed.add('textAlign');
-  Object.entries(node.attrs).forEach(([key, value]) => {
-    if (value === null) return;
-    if (!allowed.has(key)) {
-      addIssue(
-        issues,
-        `${path}.attrs.${key}`,
-        'UNSUPPORTED_ATTRIBUTE',
-        'This node attribute is not supported.',
-      );
-      return;
-    }
-    if (
-      key === 'level' &&
-      (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 3)
-    ) {
-      addInvalid(issues, `${path}.attrs.level`);
-      return;
-    }
-    if (key === 'start' && (typeof value !== 'number' || !Number.isInteger(value) || value < 1)) {
-      addInvalid(issues, `${path}.attrs.start`);
-      return;
-    }
-    if (
-      key === 'language' &&
-      (typeof value !== 'string' || value.length > 30 || !/^[a-z0-9+#-]*$/u.test(value))
-    ) {
-      addInvalid(issues, `${path}.attrs.language`);
-      return;
-    }
-    if (key === 'textAlign' && (typeof value !== 'string' || !TEXT_ALIGNMENTS.has(value))) {
-      addInvalid(issues, `${path}.attrs.textAlign`);
-      return;
-    }
-    normalized[key] = value;
-  });
-  return Object.keys(normalized).length ? normalized : undefined;
 }
 
 export function normalizeRichText(
@@ -254,9 +241,8 @@ export function normalizeRichText(
           key: 'content',
           index,
           indexPath: `[${index}]`,
-          parentType: 'doc',
+          parentRule: DOC_RULE,
           depth: 2,
-          textOnly: false,
         });
       }
     }
@@ -286,7 +272,8 @@ export function normalizeRichText(
       continue;
     }
     const type = task.source.type;
-    if (!BLOCK_NODES.has(type) && !INLINE_NODES.has(type)) {
+    const rule = findRule(NODE_RULES, type);
+    if (!rule) {
       addIssue(
         issues,
         `${nodePath}.type`,
@@ -295,16 +282,13 @@ export function normalizeRichText(
       );
       continue;
     }
-    if (!allowsChild(task.parentType, type) && !(task.textOnly && type === 'text')) {
+    if (!task.parentRule.children.includes(type)) {
       addInvalid(issues, nodePath);
       continue;
     }
     const output: RichNode = { type };
-    const attrs = normalizeAttributes(task.source, type, nodePath, issues);
+    const attrs = normalizeAttributes(task.source, rule, nodePath, issues, 'node');
     if (attrs) output.attrs = attrs;
-    if (type === 'heading' && attrs?.level === undefined) {
-      addInvalid(issues, `${nodePath}.attrs.level`);
-    }
     const allowedFields = new Set(['type']);
     if (task.source.attrs !== undefined) allowedFields.add('attrs');
     if (type === 'text') {
@@ -322,7 +306,7 @@ export function normalizeRichText(
       output.text = task.source.text;
       if (task.source.marks !== undefined) {
         allowedFields.add('marks');
-        if (task.textOnly) {
+        if (task.parentRule.textOnly) {
           if (!Array.isArray(task.source.marks) || task.source.marks.length > 0) {
             addInvalid(issues, `${nodePath}.marks`);
           }
@@ -331,18 +315,13 @@ export function normalizeRichText(
           if (marks) output.marks = marks;
         }
       }
-    } else if (type === 'hardBreak' || type === 'horizontalRule') {
-      // These nodes do not carry content or marks.
-    } else {
+    } else if (rule.children.length > 0) {
       if (task.source.content !== undefined) {
         allowedFields.add('content');
         if (!Array.isArray(task.source.content)) {
           addInvalid(issues, `${nodePath}.content`);
         } else {
-          if (
-            task.source.content.length === 0 &&
-            ['bulletList', 'orderedList', 'listItem', 'blockquote'].includes(type)
-          ) {
+          if (task.source.content.length === 0 && rule.requiresContent) {
             addInvalid(issues, `${nodePath}.content`);
           }
           output.content = [];
@@ -363,13 +342,12 @@ export function normalizeRichText(
               key: 'content',
               index,
               indexPath: `${task.indexPath}.content[${index}]`,
-              parentType: type,
+              parentRule: rule,
               depth: task.depth + 1,
-              textOnly: type === 'codeBlock',
             });
           }
         }
-      } else if (['bulletList', 'orderedList', 'listItem', 'blockquote'].includes(type)) {
+      } else if (rule.requiresContent) {
         addInvalid(issues, `${nodePath}.content`);
       }
     }

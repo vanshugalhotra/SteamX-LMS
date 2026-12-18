@@ -4,15 +4,17 @@ import type { BlockDefinition } from '../validation/types.js';
 import {
   addIssue,
   checkNoNulCharacter,
+  optionalChoice,
   recordContent,
   rejectUnknownFields,
 } from '../validation/helpers.js';
+import { ACCORDION_VARIANTS } from './display-options.js';
 
 export const accordionDefinition: BlockDefinition = {
   allowedInColumn: true,
   validateContent: (input, path, issues) => {
     const source = recordContent(input, path, issues);
-    rejectUnknownFields(source, ['title', 'body'], path, issues);
+    rejectUnknownFields(source, ['title', 'body', 'variant'], path, issues);
     let title = '';
     if (typeof source.title !== 'string') {
       addIssue(issues, `${path}.title`, 'INVALID_CONTENT', 'Accordion title is required.');
@@ -27,6 +29,8 @@ export const accordionDefinition: BlockDefinition = {
         );
       }
     }
-    return { title, body: normalizeRichText(source.body, `${path}.body`, issues) };
+    const body = normalizeRichText(source.body, `${path}.body`, issues);
+    const variant = optionalChoice(source.variant, `${path}.variant`, ACCORDION_VARIANTS, issues);
+    return variant === undefined ? { title, body } : { title, body, variant };
   },
 };
