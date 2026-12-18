@@ -3,7 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
@@ -581,6 +581,87 @@ describe('Delivery assignment endpoints (e2e)', () => {
     }
   });
 
+  /**
+   * Runs `edit` in an open DB transaction that holds the assignment row lock, starts a publish that
+   * reads the old committed row and then waits on that lock, and commits the edit only once the
+   * publish is blocked. This is the save-while-publishing race, on a real second connection.
+   */
+  async function publishDuringConcurrentEdit(
+    assignmentId: string,
+    edit: (client: PoolClient) => Promise<void>,
+  ) {
+    const client = await setupPool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('UPDATE assignments SET title = title WHERE id = $1', [assignmentId]);
+      await edit(client);
+      const publish = publishAssignment(assignmentId).then((response) => response);
+      await waitForBlockedAssignmentLock();
+      await client.query('COMMIT');
+      return await publish;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /** Polls on its own connection: pg_stat_activity is frozen inside an open transaction. */
+  async function waitForBlockedAssignmentLock(): Promise<void> {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const { rows } = await setupPool.query<{ waiting: number }>(
+        `SELECT count(*)::int AS waiting
+         FROM pg_stat_activity
+         WHERE datname = current_database()
+           AND wait_event_type = 'Lock'
+           AND query ILIKE '%FROM "assignments"%FOR NO KEY UPDATE%'`,
+      );
+      if ((rows[0]?.waiting ?? 0) > 0) {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error('Publish never waited on the assignment row lock.');
+  }
+
+  it('re-validates publish against content edited while the publish waited', async () => {
+    const clearedDueDate = await postAssignment({
+      title: 'Due date cleared mid-publish',
+      dueAt,
+      blueprint: choiceBlueprint,
+    }).expect(201);
+    assignmentIds.push(clearedDueDate.body.id);
+    const dueDateRace = await publishDuringConcurrentEdit(clearedDueDate.body.id, (client) =>
+      client
+        .query('UPDATE assignments SET due_at = NULL WHERE id = $1', [clearedDueDate.body.id])
+        .then(() => undefined),
+    );
+    expectError(dueDateRace, 409, 'ASSIGNMENT_DUE_DATE_REQUIRED');
+
+    const lostAnswerKey = await postAssignment({
+      title: 'Answer key removed mid-publish',
+      dueAt,
+      blueprint: choiceBlueprint,
+    }).expect(201);
+    assignmentIds.push(lostAnswerKey.body.id);
+    const blueprintRace = await publishDuringConcurrentEdit(lostAnswerKey.body.id, (client) =>
+      client
+        .query(
+          `UPDATE assignment_item_options SET is_correct = false
+           WHERE item_id IN (SELECT id FROM assignment_items WHERE assignment_id = $1)`,
+          [lostAnswerKey.body.id],
+        )
+        .then(() => undefined),
+    );
+    expectError(blueprintRace, 409, 'ASSIGNMENT_BLUEPRINT_INVALID');
+    const stored = await prisma.assignment.findUniqueOrThrow({
+      where: { id: lostAnswerKey.body.id },
+      select: { status: true },
+    });
+    expect(stored.status).toBe(AssignmentStatus.DRAFT);
+  });
+
   it('validates publish checklist order, retries lifecycle operations, and locks content', async () => {
     const noDueDate = await postAssignment({
       title: 'No due date',
@@ -779,6 +860,23 @@ describe('Delivery assignment endpoints (e2e)', () => {
       .expect(200);
     expectError(
       await patchAssignment(assignmentId, { title: 'Expired write' }),
+      403,
+      'SUBSCRIPTION_EXPIRED',
+    );
+    // Order 401, 403, 404: an expired school gets 403 even for an assignment id that does not exist.
+    const missingId = randomUUID();
+    expectError(
+      await patchAssignment(missingId, { title: 'Expired write' }),
+      403,
+      'SUBSCRIPTION_EXPIRED',
+    );
+    expectError(await publishAssignment(missingId), 403, 'SUBSCRIPTION_EXPIRED');
+    expectError(await unpublishAssignment(missingId), 403, 'SUBSCRIPTION_EXPIRED');
+    expectError(
+      await request(app.getHttpServer())
+        .delete(`/api/v1/deliveries/${deliveryId}/assignments/${missingId}`)
+        .set('Origin', origin)
+        .set('Cookie', teacherCookie),
       403,
       'SUBSCRIPTION_EXPIRED',
     );

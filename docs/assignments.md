@@ -22,7 +22,9 @@ without changing its original publish time.
 
 Publishing requires an active delivery, a current course subscription, a due date, a valid blueprint,
 and a student-facing lesson if the assignment is lesson-anchored (also a DB trigger; the lesson then
-stays `STUDENT` while published, see [Curriculum](./curriculum.md#hierarchy)). A template copy must use an active
+stays `STUDENT` while published, see [Curriculum](./curriculum.md#hierarchy)). The due date and blueprint are
+checked again on the locked row, so an edit saved while a publish waits is validated too (409, never
+a partly checked publish). A template copy must use an active
 template from the delivery's course. It cannot be copied twice into the same delivery.
 
 Title, description, due date, and resubmission setting can be changed in any status. A published

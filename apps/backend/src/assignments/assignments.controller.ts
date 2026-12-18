@@ -4,15 +4,12 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthenticatedOnly } from '../auth/decorators/authenticated-only.decorator.js';
 import { ApiProtectedController } from '../common/decorators/api-protected-controller.decorator.js';
 import { AssignmentDefaultsResponseDto } from './dto/assignment-defaults-response.dto.js';
-import { AssignmentsService } from './assignments.service.js';
+import { toAssignmentDefaultsResponse } from './assignments.mapper.js';
 
 @ApiTags('Assignments')
 @ApiProtectedController()
 @Controller({ path: 'assignments' })
 export class AssignmentsController {
-  /** Injects assignment rules and defaults. */
-  constructor(private readonly assignments: AssignmentsService) {}
-
   // ─────────────────────────────────────────
   // GET /assignments/defaults — Read shared defaults
   // ─────────────────────────────────────────
@@ -26,6 +23,6 @@ export class AssignmentsController {
     type: AssignmentDefaultsResponseDto,
   })
   getDefaults(): AssignmentDefaultsResponseDto {
-    return this.assignments.getDefaults();
+    return toAssignmentDefaultsResponse();
   }
 }
