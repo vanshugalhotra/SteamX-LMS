@@ -9,6 +9,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   renewedWithoutGapSql,
+  businessDateSql,
   subscriptionStatusSql,
   SubscriptionStatus,
 } from '../../entitlement/subscription-term.js';
@@ -141,7 +142,7 @@ export class TeacherDashboardRepository {
         JOIN subscriptions subscription
           ON subscription.school_id = td.school_id
          AND subscription.course_id = td.course_id
-        WHERE ${subscriptionStatusSql('subscription', SubscriptionStatus.ACTIVE, asDate(today))}
+        WHERE ${subscriptionStatusSql('subscription', SubscriptionStatus.ACTIVE, businessDateSql(today))}
           -- Reporting, not validity: only current terms ending inside the notice period.
           AND subscription.end_date <= ${today}::date + ${SUBSCRIPTION_NOTICE_DAYS}::int
           AND NOT ${renewedWithoutGapSql('subscription')}
@@ -446,11 +447,6 @@ export class TeacherDashboardRepository {
       LIMIT ${STUDENTS_ATTENTION_LIMIT}
     `);
   }
-}
-
-/** The business date the service read once, as a SQL date, so every query in a response uses the same day. */
-function asDate(today: string): Prisma.Sql {
-  return Prisma.sql`${today}::date`;
 }
 
 function teacherDeliveriesCte(teacherId: string, schoolId: string): Prisma.Sql {

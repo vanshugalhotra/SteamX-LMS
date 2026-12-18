@@ -12,6 +12,7 @@ import { USER_ROLE_KEY } from '../../auth/permissions.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   renewedWithoutGapSql,
+  businessDateSql,
   subscriptionStatusSql,
   subscriptionStatusWhere,
   SubscriptionStatus,
@@ -43,10 +44,7 @@ export class AdminDashboardRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async getAdminSummary(today: string): Promise<AdminSummary> {
-    const subscriptionValidity = subscriptionStatusWhere(
-      SubscriptionStatus.ACTIVE,
-      dateValue(today),
-    );
+    const subscriptionValidity = subscriptionStatusWhere(SubscriptionStatus.ACTIVE, today);
     const activeSchool = { is: { status: SchoolStatus.ACTIVE } };
 
     const [validSubscriptions, schoolsWithValidSubscription, activeTeachers, activeStudents] =
@@ -104,7 +102,7 @@ export class AdminDashboardRepository {
         FROM subscriptions s
         JOIN schools school ON school.id = s.school_id AND ${activeSchoolSql('school')}
         JOIN courses course ON course.id = s.course_id
-        WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, asDate(today))}
+        WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, businessDateSql(today))}
           -- Reporting, not validity: only current terms ending inside the expiring window.
           AND s.end_date <= ${today}::date + ${EXPIRING_WINDOW_DAYS}::int
           AND NOT ${renewedWithoutGapSql('s')}
@@ -139,7 +137,7 @@ export class AdminDashboardRepository {
         FROM latest_subscriptions latest
         JOIN schools school ON school.id = latest.school_id AND ${activeSchoolSql('school')}
         JOIN courses course ON course.id = latest.course_id
-        WHERE ${subscriptionStatusSql('latest', SubscriptionStatus.EXPIRED, asDate(today))}
+        WHERE ${subscriptionStatusSql('latest', SubscriptionStatus.EXPIRED, businessDateSql(today))}
           -- Reporting, not validity: only terms that ended inside the recently-expired window.
           AND latest.end_date >= ${today}::date - ${RECENTLY_EXPIRED_WINDOW_DAYS}::int
         )
@@ -163,7 +161,7 @@ export class AdminDashboardRepository {
         FROM subscriptions s
         JOIN schools school ON school.id = s.school_id AND ${activeSchoolSql('school')}
         JOIN courses course ON course.id = s.course_id
-        WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, asDate(today))}
+        WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, businessDateSql(today))}
           -- Reporting, not validity: give new terms a setup grace period before flagging them.
           AND s.start_date < ${today}::date - ${SETUP_GRACE_DAYS}::int
       ),
@@ -253,7 +251,7 @@ export class AdminDashboardRepository {
           ON delivery.school_id = s.school_id
           AND delivery.course_id = s.course_id
           AND ${activeDeliverySql('delivery')}
-        WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, asDate(today))}
+        WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, businessDateSql(today))}
         GROUP BY s.id, school.name, course.title
         HAVING count(delivery.id) >= s.max_deliveries
         )
@@ -338,13 +336,4 @@ export class AdminDashboardRepository {
       oldestQueuedAt: row.oldestQueuedAt,
     };
   }
-}
-
-function dateValue(value: string): Date {
-  return new Date(`${value}T00:00:00.000Z`);
-}
-
-/** The business date the service read once, as a SQL date, so every query in a response uses the same day. */
-function asDate(today: string): Prisma.Sql {
-  return Prisma.sql`${today}::date`;
 }

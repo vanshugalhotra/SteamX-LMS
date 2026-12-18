@@ -2,11 +2,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, SubmissionStatus } from '../../../generated/prisma/client.js';
 import {
+  revealCorrectness,
   studentAssignmentVisibilityWhere,
   studentGradeVisibleSql,
 } from '../../../entitlement/learning-visibility.js';
 import {
-  revealCorrectness,
   STUDENT_SUBMISSION_STATE,
   type StudentSubmissionState,
 } from '../../../assignments/assignment-student-rules.js';

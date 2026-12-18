@@ -38,7 +38,9 @@ depend on each other.
 
 The date window (`start_date <= date <= end_date`, both inclusive) is written once in
 `subscription-term.ts`, in three syntaxes (TS, Prisma `where`, raw SQL), plus `has_course_access` in
-the database. `businessToday()` is the one TS reader of the business date.
+the database. `businessToday()` is the one TS reader of the business date. Pass its `YYYY-MM-DD` string as is:
+`subscriptionStatusWhere(status, today)` converts it for Prisma, and `businessDateSql(today)` turns it into
+the `at` argument of the SQL helpers. Callers never build the date value themselves.
 
 - **Pair or row?** `courseAccessSql(alias)` asks about a school–course pair. `subscriptionStatusSql(alias, status)`
   asks about one subscriptions row; use it when the query needs that row's id, `end_date` or
@@ -97,6 +99,10 @@ takes it away; only un-releasing does.
 - **Student-visible assignment**: PUBLISHED, and a lesson anchor is servable in the assignment's delivery.
   `studentVisibleAssignmentSql(alias)` for any query; `studentAssignmentVisibilityWhere` wraps it for one
   delivery. Used by learning, progress and the student and teacher dashboards.
+- **Grade visible to its student**: a teacher grade always shows; an auto-graded score shows once
+  resubmission is off or the due date has passed (`revealCorrectness`, so the score cannot reveal answers
+  early). `showStudentGrade` (mappers) and `studentGradeVisibleSql` (queries) sit side by side in
+  `entitlement/learning-visibility.ts`; `test/db/grade-visibility.db-spec.ts` proves they agree. No DB pair.
 
 Differences:
 

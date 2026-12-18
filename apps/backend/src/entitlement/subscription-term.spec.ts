@@ -5,6 +5,7 @@ import {
   subscriptionStatusSql,
   subscriptionStatusWhere,
   SubscriptionStatus,
+  businessDateSql,
 } from './subscription-term.js';
 
 describe('subscription term', () => {
@@ -18,15 +19,16 @@ describe('subscription term', () => {
   });
 
   it('builds inclusive Prisma filters for each status', () => {
+    // The business date string becomes midnight UTC, the value date columns compare against.
     const today = new Date('2026-10-29T00:00:00.000Z');
-    expect(subscriptionStatusWhere(SubscriptionStatus.UPCOMING, today)).toEqual({
+    expect(subscriptionStatusWhere(SubscriptionStatus.UPCOMING, '2026-10-29')).toEqual({
       startDate: { gt: today },
     });
-    expect(subscriptionStatusWhere(SubscriptionStatus.ACTIVE, today)).toEqual({
+    expect(subscriptionStatusWhere(SubscriptionStatus.ACTIVE, '2026-10-29')).toEqual({
       startDate: { lte: today },
       endDate: { gte: today },
     });
-    expect(subscriptionStatusWhere(SubscriptionStatus.EXPIRED, today)).toEqual({
+    expect(subscriptionStatusWhere(SubscriptionStatus.EXPIRED, '2026-10-29')).toEqual({
       endDate: { lt: today },
     });
   });
@@ -48,7 +50,7 @@ describe('subscription term', () => {
     const sql = subscriptionStatusSql(
       'latest',
       SubscriptionStatus.ACTIVE,
-      Prisma.sql`${'2026-10-29'}::date`,
+      businessDateSql('2026-10-29'),
     );
     expect(sql.sql).toBe('(latest.start_date <= ?::date AND ?::date <= latest.end_date)');
     expect(sql.values).toEqual(['2026-10-29', '2026-10-29']);

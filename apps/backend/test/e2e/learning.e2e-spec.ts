@@ -812,6 +812,14 @@ describe('Student learning navigation (e2e)', () => {
     }
   });
 
+  // Student delivery scope is an ACTIVE enrollment: completed and removed ones read as missing.
+  it('returns 404 on delivery reads for completed and removed enrollments', async () => {
+    for (const deliveryId of [deliveries.completed, deliveries.removed]) {
+      await getOutline(studentCookie, deliveryId).expect(404);
+      await getProgress(studentCookie, deliveryId).expect(404);
+    }
+  });
+
   it('paginates learning courses with the complete matching total', async () => {
     const first = await getCourses(studentCookie, { page: 1, limit: 1 }).expect(200);
     const second = await getCourses(studentCookie, { page: 2, limit: 1 }).expect(200);

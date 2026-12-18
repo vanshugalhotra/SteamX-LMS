@@ -1,5 +1,5 @@
 /** Shared rules for deciding which school-owned records a caller may access. */
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UserType } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
@@ -38,4 +38,21 @@ export function resolveSchoolScope(
  */
 export function schoolFilter(scope: string | undefined): { schoolId: string } | {} {
   return scope === undefined ? {} : { schoolId: scope };
+}
+
+/**
+ * Scope for student-only reads: the student's own ID and school.
+ * @throws ForbiddenException for any other user type, before any record lookup.
+ * @throws NotFoundException when the student has no school (the users_school_scope check forbids it).
+ */
+export function resolveStudentScope(auth: AuthContext): { studentId: string; schoolId: string } {
+  if (auth.userType !== UserType.STUDENT) {
+    throw new ForbiddenException(API_ERROR.FORBIDDEN);
+  }
+  const schoolId = resolveSchoolScope(auth);
+  // Fail closed: an undefined scope would drop the school filter entirely.
+  if (schoolId === undefined) {
+    throw new NotFoundException(API_ERROR.NOT_FOUND);
+  }
+  return { studentId: auth.userId, schoolId };
 }

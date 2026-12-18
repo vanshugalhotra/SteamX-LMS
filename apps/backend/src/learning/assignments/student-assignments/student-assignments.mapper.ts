@@ -9,12 +9,11 @@ import {
 import {
   canSubmit,
   isLate,
-  revealCorrectness,
-  showStudentGrade,
   STUDENT_SUBMISSION_STATE,
   submissionState,
   toStudentSafeAssignmentItem,
 } from '../../../assignments/assignment-student-rules.js';
+import { revealCorrectness, showStudentGrade } from '../../../entitlement/learning-visibility.js';
 import type {
   StudentAssignmentDetailSubmissionDto,
   StudentAssignmentDetailResponseDto,

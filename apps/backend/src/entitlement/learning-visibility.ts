@@ -1,4 +1,4 @@
-/** Actor-free SQL rules for released student lessons, student-visible assignments and grades; used by learning, progress and dashboard. */
+/** Actor-free rules for released student lessons, student-visible assignments and grades; used by learning, progress and dashboard. */
 import { AssignmentStatus, Prisma } from '../generated/prisma/client.js';
 import { servableContentSql } from './status-rules.js';
 import { sqlAlias } from './subscription-term.js';
@@ -55,8 +55,33 @@ export function studentAssignmentVisibilityWhere(deliveryId: string, assignmentI
   `;
 }
 
+/** Reveals selected-answer correctness only when resubmission is disabled or the deadline passed. */
+export function revealCorrectness(
+  allowResubmission: boolean,
+  dueAt: Date | null,
+  now: Date,
+): boolean {
+  return !allowResubmission || (dueAt !== null && now > dueAt);
+}
+
 /**
- * SQL twin of `showStudentGrade` (assignment-student-rules.ts): a teacher grade always shows; an
+ * Shows a grade to its student. An auto-graded (MCQ) score follows `revealCorrectness`: while
+ * resubmission is open, the score would reveal which answers are right one change at a time.
+ * Teacher grades always show. SQL twin: `studentGradeVisibleSql` below; change both together.
+ */
+export function showStudentGrade(
+  assignment: { allowResubmission: boolean; dueAt: Date | null },
+  submission: { gradedById: string | null },
+  now: Date,
+): boolean {
+  return (
+    submission.gradedById !== null ||
+    revealCorrectness(assignment.allowResubmission, assignment.dueAt, now)
+  );
+}
+
+/**
+ * SQL twin of `showStudentGrade` above: a teacher grade always shows; an
  * auto-graded score shows once resubmission is off or the due date has passed. `now` comes from the
  * app so SQL and mapper reads agree.
  */

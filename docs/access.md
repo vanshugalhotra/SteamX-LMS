@@ -48,6 +48,8 @@ with no enrollment is visible to admins only.
 | ---------------------------- | ---------------------------- | --------------------------------------------------------------------- |
 | School scope                 | `school-scope.ts`            | `resolveSchoolScope` (404) + `schoolFilter`                           |
 | Active delivery assignment   | `delivery-visibility.ts`     | `activeDeliveryAssignment`, `deliveryVisibility(actor)` (403 student) |
+| Active student enrollment    | `delivery-visibility.ts`     | `activeStudentEnrollment`, `hasActiveStudentEnrollment`               |
+| Student self scope           | `school-scope.ts`            | `resolveStudentScope` (403 non-student) → `{ studentId, schoolId }`   |
 | Managed / enrollable student | `user-visibility.ts`         | `managedStudents`, `userManageVisibility`, `enrollableStudents`       |
 | User read                    | `user-visibility.ts`         | `userVisibility(actor)`                                               |
 | Template visibility          | `template-visibility.ts`     | `templateVisibility(actor)` (403 student)                             |
@@ -56,7 +58,9 @@ with no enrollment is visible to admins only.
 Each rule is one Prisma `where` fragment used both as the list filter and, with `{ id }` added, as
 the 404 check, so list and lookup cannot disagree. Combine fragments with `AND`; a spread lets a
 later `OR` overwrite one. Rules fail closed: each user type is handled explicitly.
-The dashboard's raw SQL (admin and teacher repositories) restates the active-delivery-assignment rule; change both together.
+The dashboard's raw SQL restates the active-delivery-assignment rule (admin and teacher repositories)
+and the active-student-enrollment rule (student repository); change them together. Delivery status is
+not part of student scope: learning reads apply it as entitlement (`getDeliveryBlocker`, 404).
 
 Subscription access is entitlement, not scope: it moved to `src/entitlement/` as
 `CourseEntitlementService` (403 `SUBSCRIPTION_EXPIRED`); see [Entitlements](./entitlements.md).
