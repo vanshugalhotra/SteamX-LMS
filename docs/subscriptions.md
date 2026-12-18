@@ -17,9 +17,8 @@ the service, so teachers and students get 403 before any lookup. There are no sc
 - One school-course pair can't have overlapping terms (DB exclusion constraint, checked at commit):
   409 `SUBSCRIPTION_OVERLAP`. `end_date >= start_date`: 400 `SUBSCRIPTION_INVALID_DATE_RANGE`.
 - `schoolId`, `courseId` and `startDate` never change after creation.
-- `retainedUntil` = latest end date for the pair + 2 years (informational). `activeDeliveries` counts
-  the pair's ACTIVE deliveries today. Only the current (ACTIVE) term has it; it is `null` on
-  UPCOMING and EXPIRED terms, because their cap doesn't govern today's deliveries.
+- `activeDeliveries` counts the pair's ACTIVE deliveries today. Only the current (ACTIVE) term has
+  it; it is `null` on UPCOMING and EXPIRED terms, because their cap doesn't govern today's deliveries.
 
 ## Lifecycle
 

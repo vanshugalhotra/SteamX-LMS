@@ -33,13 +33,6 @@ export class SubscriptionResponseDto {
   status!: SubscriptionStatus;
 
   @ApiProperty({
-    format: 'date',
-    nullable: true,
-    description: 'Latest school-course end date plus two years; informational only.',
-  })
-  retainedUntil!: string | null;
-
-  @ApiProperty({
     type: 'integer',
     minimum: 0,
     nullable: true,

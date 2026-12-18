@@ -48,7 +48,6 @@ const subscription: Subscription = {
   maxDeliveries: 4,
   createdAt: '2026-10-25T00:00:00.000Z',
   status: 'ACTIVE',
-  retainedUntil: '2029-06-30',
   activeDeliveries: 2,
 };
 
