@@ -46,6 +46,7 @@ export const PATHS = {
   },
   teacher: {
     base: TEACHER_BASE,
+    dashboard: `${TEACHER_BASE}/dashboard`,
     deliveries: `${TEACHER_BASE}/deliveries`,
     assignments: `${TEACHER_BASE}/assignments`,
     delivery: (id: string) => `${TEACHER_BASE}/deliveries/${id}`,

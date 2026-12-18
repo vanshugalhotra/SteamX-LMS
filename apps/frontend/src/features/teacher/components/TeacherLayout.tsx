@@ -58,10 +58,22 @@ export function TeacherLayout() {
                 <PortalSearch
                   items={[
                     {
+                      label: 'Dashboard',
+                      to: PATHS.teacher.dashboard,
+                      group: 'Teaching',
+                      icon: <PortalIcon name="dashboard" />,
+                    },
+                    {
                       label: 'My Deliveries',
                       to: PATHS.teacher.deliveries,
                       group: 'Teaching',
                       icon: <PortalIcon name="deliveries" />,
+                    },
+                    {
+                      label: 'Assignments',
+                      to: PATHS.teacher.assignments,
+                      group: 'Teaching',
+                      icon: <PortalIcon name="assignments" />,
                     },
                   ]}
                   placeholder="Search or jump to a page"

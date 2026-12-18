@@ -5,7 +5,7 @@ export const SESSION_EXPIRED = 'session-expired';
 
 /** Home page of a signed-in user. */
 export function getHomePath(profile: Pick<AuthProfile, 'roleKey'>) {
-  if (profile.roleKey === 'teacher') return PATHS.teacher.deliveries;
+  if (profile.roleKey === 'teacher') return PATHS.teacher.dashboard;
   if (profile.roleKey === 'admin') return PATHS.admin.dashboard;
   if (profile.roleKey === 'student') return PATHS.student.dashboard;
   return PATHS.home;

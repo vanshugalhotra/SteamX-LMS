@@ -20,6 +20,17 @@ function renderSidebar(pathname: string) {
 }
 
 describe('TeacherSidebar', () => {
+  it('shows Dashboard as the current page on the teacher dashboard', () => {
+    renderSidebar('/steamx/teacher/dashboard');
+
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      '/steamx/teacher/dashboard',
+    );
+    expect(screen.getByRole('link', { name: 'My Deliveries' })).not.toHaveAttribute('aria-current');
+  });
+
   it('routes My Assignments to the teacher workspace on the deliveries list', () => {
     renderSidebar('/steamx/teacher/deliveries');
 

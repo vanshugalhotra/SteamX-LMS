@@ -26,7 +26,7 @@ function renderLogin(state?: unknown) {
         <Routes>
           <Route path={PATHS.login} element={<LoginPage />} />
           <Route path={PATHS.admin.dashboard} element={<div>Dashboard home</div>} />
-          <Route path={PATHS.teacher.deliveries} element={<div>Teacher deliveries</div>} />
+          <Route path={PATHS.teacher.dashboard} element={<div>Teacher dashboard</div>} />
           <Route path={PATHS.changePassword} element={<div>Change password screen</div>} />
         </Routes>
       </MemoryRouter>
@@ -71,13 +71,13 @@ describe('LoginPage', () => {
     );
   });
 
-  it('sends a teacher to My Deliveries after sign in', async () => {
+  it('sends a teacher to the dashboard after sign in', async () => {
     loginApi.mockResolvedValue({ mustChangePassword: false, roleKey: 'teacher' });
     renderLogin();
 
     await fillAndSubmit('TCH-001', 'secret-pass');
 
-    expect(await screen.findByText('Teacher deliveries')).toBeInTheDocument();
+    expect(await screen.findByText('Teacher dashboard')).toBeInTheDocument();
   });
 
   it('goes to change-password when the account requires it', async () => {
