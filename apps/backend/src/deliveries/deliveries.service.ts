@@ -362,7 +362,11 @@ export class DeliveriesService {
       if (reason.includes('deliveries require a current subscription')) {
         throw new ForbiddenException(API_ERROR.SUBSCRIPTION_EXPIRED);
       }
-      if (reason.includes('deliveries require an active course')) {
+      // On insert, trg_deliveries_reject_archived_course fires before the subscription trigger.
+      if (
+        reason.includes('deliveries require an active course') ||
+        reason.includes('deliveries cannot reference an archived course')
+      ) {
         throw new ConflictException(API_ERROR.COURSE_NOT_ACTIVE);
       }
     }

@@ -19,6 +19,7 @@ import {
   SchoolStatus,
 } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { DeliveryEntitlementService } from '../../src/entitlement/delivery-entitlement.service.js';
 import {
   addSubscription,
   assignTeacherRow,
@@ -149,6 +150,27 @@ describe('Deliveries API (e2e)', () => {
       );
     },
   );
+
+  it('maps a course archived after the pre-check to 409 COURSE_NOT_ACTIVE, not 500', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
+    // The pre-check passes, then the course is archived before the insert: only the trigger sees it.
+    const precheck = vi
+      .spyOn(app.get(DeliveryEntitlementService), 'getActivationBlocker')
+      .mockResolvedValue(null);
+    try {
+      await prisma.course.update({
+        where: { id: courseId },
+        data: { status: ContentStatus.ARCHIVED },
+      });
+      expectError(
+        await call('post', '', adminCookie, createBody(courseId)),
+        409,
+        'COURSE_NOT_ACTIVE',
+      );
+    } finally {
+      precheck.mockRestore();
+    }
+  });
 
   it.each([
     ['ended', { from: -30, to: -1 }],
