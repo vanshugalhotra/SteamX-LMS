@@ -569,6 +569,34 @@ describe('Learning asset access endpoint (e2e)', () => {
     expectNoHiddenAssetFields(archived.body);
   });
 
+  it('signs the READY file and skips a newer replacement still uploading', async () => {
+    const asset = await createReadyAsset(AssetType.IMAGE);
+    const ready = await prisma.assetFile.findFirstOrThrow({
+      where: { assetId: asset.id, status: AssetFileStatus.READY },
+      select: { storageKey: true },
+    });
+    await createTestAssetFile(prisma, asset.id, AssetFileStatus.UPLOADING, 'image/png', {
+      createdAt: new Date(Date.now() + 60_000),
+    });
+    const { _max } = await prisma.lessonBlock.aggregate({
+      where: { lessonId: activeLessonId },
+      _max: { position: true },
+    });
+    const block = await createBlock(
+      activeLessonId,
+      BlockType.IMAGE,
+      asset.id,
+      (_max.position ?? 0) + 1,
+    );
+
+    try {
+      await getAssetAccess(studentCookie, deliveryId, activeLessonId, asset.id).expect(200);
+      expect(getTestStorageService(app).downloadRequests.at(-1)?.key).toBe(ready.storageKey);
+    } finally {
+      await prisma.lessonBlock.delete({ where: { id: block.id } });
+    }
+  });
+
   it('requires a READY asset block in the requested lesson and hides foreign resources', async () => {
     const wrongLesson = await getAssetAccess(
       studentCookie,

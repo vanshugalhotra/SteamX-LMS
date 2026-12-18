@@ -9,6 +9,7 @@ import {
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import type { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ASSET_ACCESS_SELECT } from '../assets/assets.types.js';
 import { SERVABLE_CONTENT_STATUSES } from '../entitlement/status-rules.js';
 import { releasedStudentLessonFilter } from './learning-visibility.js';
 
@@ -25,23 +26,6 @@ const LEARNING_LESSON_SELECT = {
   status: true,
   audience: true,
 } satisfies Prisma.LessonSelect;
-
-const LEARNING_SERVABLE_ASSET_SELECT = {
-  type: true,
-  files: {
-    where: { status: AssetFileStatus.READY },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: 1,
-    select: {
-      id: true,
-      assetId: true,
-      storageKey: true,
-      playbackKey: true,
-      originalFilename: true,
-      mimeType: true,
-    },
-  },
-} satisfies Prisma.AssetSelect;
 
 const STUDENT_COURSE_SELECT = {
   deliveryId: true,
@@ -127,7 +111,7 @@ export class LearningAccessRepository {
     });
   }
 
-  /** Loads a READY asset only when the requested lesson contains its block reference. */
+  /** Loads a READY asset referenced by the lesson; shares the file choice with admin preview. */
   async findServableAsset(lessonId: string, assetId: string) {
     const asset = await this.prisma.asset.findFirst({
       where: {
@@ -136,7 +120,7 @@ export class LearningAccessRepository {
         blocks: { some: { lessonId } },
         files: { some: { status: AssetFileStatus.READY } },
       },
-      select: LEARNING_SERVABLE_ASSET_SELECT,
+      select: ASSET_ACCESS_SELECT,
     });
     const file = asset?.files[0];
     return asset && file ? { type: asset.type, file } : null;

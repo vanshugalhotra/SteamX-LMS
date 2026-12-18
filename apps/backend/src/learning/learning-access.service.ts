@@ -1,5 +1,10 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ContentStatus, LessonAudience, UserType } from '../generated/prisma/client.js';
+import {
+  ContentStatus,
+  DeliveryStatus,
+  LessonAudience,
+  UserType,
+} from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { resolveSchoolScope } from '../access/school-scope.js';
@@ -14,19 +19,29 @@ const LEARNING_ROLE = {
 
 type LearningRole = (typeof LEARNING_ROLE)[keyof typeof LEARNING_ROLE];
 
-/** Trusted access data for a delivery or lesson learning read. */
+/** Trusted access data for a delivery learning read. `studentId` is set only for students. */
 export type LearningAccessResult = {
   role: LearningRole;
   schoolId: string;
   deliveryId: string;
   courseId: string;
   studentId?: string;
-  lesson?: {
+};
+
+/** Delivery access plus the lesson the caller may read. */
+export type LearningLessonAccessResult = LearningAccessResult & {
+  lesson: {
     id: string;
     moduleId: string;
     status: ContentStatus;
     audience: LessonAudience;
   };
+};
+
+type LoadedDelivery = {
+  role: LearningRole;
+  schoolId: string;
+  delivery: { id: string; courseId: string; status: DeliveryStatus };
 };
 
 /** Applies shared student and teacher access rules to learning reads. */
@@ -39,57 +54,54 @@ export class LearningAccessService {
   ) {}
 
   /** Checks whether the authenticated student or teacher can read this delivery. */
-  assertDeliveryAccess(auth: AuthContext, deliveryId: string): Promise<LearningAccessResult> {
-    return this.assertAccess(auth, deliveryId);
+  async assertDeliveryAccess(auth: AuthContext, deliveryId: string): Promise<LearningAccessResult> {
+    const loaded = await this.loadDelivery(auth, deliveryId);
+    return this.assertUsable(auth, loaded);
   }
 
   /** Checks delivery visibility and whether the authenticated user can read this lesson. */
-  assertLessonAccess(
+  async assertLessonAccess(
     auth: AuthContext,
     deliveryId: string,
     lessonId: string,
-  ): Promise<LearningAccessResult> {
-    return this.assertAccess(auth, deliveryId, lessonId);
+  ): Promise<LearningLessonAccessResult> {
+    const loaded = await this.loadDelivery(auth, deliveryId);
+    // Released student lessons were ACTIVE and database triggers prevent DRAFT parents.
+    const lesson = await this.learning.findLesson(
+      deliveryId,
+      loaded.delivery.courseId,
+      lessonId,
+      loaded.role,
+    );
+    if (!lesson) {
+      throw new NotFoundException(API_ERROR.NOT_FOUND);
+    }
+    const access = await this.assertUsable(auth, loaded);
+    return { ...access, lesson };
   }
 
-  private async assertAccess(
-    auth: AuthContext,
-    deliveryId: string,
-    lessonId?: string,
-  ): Promise<LearningAccessResult> {
+  private async loadDelivery(auth: AuthContext, deliveryId: string): Promise<LoadedDelivery> {
     const role = this.getRole(auth);
     const schoolId = resolveSchoolScope(auth);
     if (schoolId === undefined) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
 
-    let delivery;
     // Students require an active enrollment; teachers require an active assignment via DeliveryAccessService.
-    if (role === LEARNING_ROLE.STUDENT) {
-      delivery = await this.learning.findStudentDelivery(deliveryId, schoolId, auth.userId);
-    } else {
-      delivery = await this.deliveryAccess.load(auth, deliveryId);
-    }
-
+    const delivery =
+      role === LEARNING_ROLE.STUDENT
+        ? await this.learning.findStudentDelivery(deliveryId, schoolId, auth.userId)
+        : await this.deliveryAccess.load(auth, deliveryId);
     if (!delivery) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
+    return { role, schoolId, delivery };
+  }
 
-    let lesson: LearningAccessResult['lesson'];
-    if (lessonId !== undefined) {
-      // Released student lessons were ACTIVE and database triggers prevent DRAFT parents.
-      const lessonRecord = await this.learning.findLesson(
-        deliveryId,
-        delivery.courseId,
-        lessonId,
-        role,
-      );
-      if (!lessonRecord) {
-        throw new NotFoundException(API_ERROR.NOT_FOUND);
-      }
-      lesson = lessonRecord;
-    }
-
+  private async assertUsable(
+    auth: AuthContext,
+    { role, schoolId, delivery }: LoadedDelivery,
+  ): Promise<LearningAccessResult> {
     // Runs after the lesson lookup: an inactive delivery and a missing lesson are the same 404, so every
     // combination answers as before (pinned in learning.e2e-spec.ts). Reads hide: not ACTIVE is 404.
     const blocker = await this.deliveryEntitlement.getDeliveryBlocker({
@@ -112,9 +124,6 @@ export class LearningAccessService {
     };
     if (role === LEARNING_ROLE.STUDENT) {
       result.studentId = auth.userId;
-    }
-    if (lesson !== undefined) {
-      result.lesson = lesson;
     }
     return result;
   }

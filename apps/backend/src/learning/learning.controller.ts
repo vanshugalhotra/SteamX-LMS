@@ -118,7 +118,7 @@ export class LearningController {
   @ApiOperation({ summary: 'Get student delivery progress' })
   @ApiOkResponse({
     description:
-      'Released student lesson totals and completions grouped by module, plus visible assignment states. Assignment pending means there is no submission; ASG-4 calls this NOT_SUBMITTED.',
+      'Released student lesson totals and completions grouped by module, plus visible assignment states. Assignment pending means there is no submission yet.',
     type: LearningProgressResponseDto,
   })
   @ApiBadRequestResponse({ description: 'The delivery ID is not a UUID.' })
