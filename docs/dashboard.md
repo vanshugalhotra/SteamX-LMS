@@ -122,6 +122,7 @@ Student-visible uses the same rule as the student assignment list, so the teache
 what students see and the students-needing-attention list. An assignment published on a lesson that
 is not yet released is not due for anyone, so it does not appear here. The teacher still sees it on
 the delivery's assignment page.
+
 - `drafts`: assignments whose status is `DRAFT`; `UNPUBLISHED` assignments are omitted.
 
 Enrollment and submission counts exclude inactive students and ended enrollments. Due-soon and
