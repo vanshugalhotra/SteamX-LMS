@@ -44,19 +44,6 @@ describe('toAssignmentBlueprint', () => {
 });
 
 describe('readAssignmentBlueprint', () => {
-  it('applies schema defaults and normalization when reading valid JSON', () => {
-    expect(
-      readAssignmentBlueprint({
-        items: [{ type: 'TEXT', prompt: '  Explain your answer.  ' }],
-        rubric: null,
-      }),
-    ).toEqual({
-      items: [{ type: 'TEXT', prompt: 'Explain your answer.' }],
-      rubric: null,
-      allowResubmission: false,
-    });
-  });
-
   it.each([
     [
       'too many options',

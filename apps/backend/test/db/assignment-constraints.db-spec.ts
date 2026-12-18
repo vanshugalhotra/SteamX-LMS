@@ -38,6 +38,17 @@ describe('assignment and submission database rules', () => {
     await db.expectFailure(sql, values, { code, constraint });
   }
 
+  /** Expects a trigger rejection; the message tells apart the triggers that share code 23000. */
+  async function expectRejected(sql: string, values: unknown[], message: string): Promise<void> {
+    await db.expectFailure(sql, values, { code: '23000', message });
+  }
+
+  async function unpublish(assignmentId: string): Promise<void> {
+    await client.query(`UPDATE assignments SET status = 'UNPUBLISHED' WHERE id = $1`, [
+      assignmentId,
+    ]);
+  }
+
   async function createCourse(status = 'ACTIVE'): Promise<string> {
     const id = randomUUID();
     await client.query(
@@ -403,22 +414,35 @@ describe('assignment and submission database rules', () => {
     }
   });
 
-  it('freezes assignment rubric and anchor after a submission while allowing published edits', async () => {
+  it('freezes assignment rubric and anchor after the first submission, even once unpublished', async () => {
     const fixture = await createFixture();
     await publish(fixture.assignmentId);
     await createSubmission(fixture);
+    // Unpublished, so only the submission rule can reject the edit.
+    await unpublish(fixture.assignmentId);
+    const frozen = 'assignments rubric and anchor are frozen after the first submission';
 
-    await expectFailure(
+    await expectRejected(
       `UPDATE assignments SET rubric = '[{"name":"Rubric"}]'::jsonb WHERE id = $1`,
       [fixture.assignmentId],
+      frozen,
     );
-    await expectFailure(`UPDATE assignments SET module_id = NULL WHERE id = $1`, [
-      fixture.assignmentId,
-    ]);
-    await expectFailure(`UPDATE assignments SET lesson_id = $2 WHERE id = $1`, [
-      fixture.assignmentId,
-      fixture.lessonId,
-    ]);
+    await expectRejected(
+      `UPDATE assignments SET module_id = NULL WHERE id = $1`,
+      [fixture.assignmentId],
+      frozen,
+    );
+    await expectRejected(
+      `UPDATE assignments SET module_id = NULL, lesson_id = $2 WHERE id = $1`,
+      [fixture.assignmentId, fixture.lessonId],
+      frozen,
+    );
+  });
+
+  it('allows title, due date, and resubmission edits on a published assignment with submissions', async () => {
+    const fixture = await createFixture();
+    await publish(fixture.assignmentId);
+    await createSubmission(fixture);
 
     await client.query(
       `UPDATE assignments
@@ -470,36 +494,49 @@ describe('assignment and submission database rules', () => {
     const itemId = await createItem(fixture.assignmentId, 'SINGLE_CHOICE');
     const optionId = await createOption(itemId, 1, true);
     await publish(fixture.assignmentId);
+    const published = 'published assignments must be unpublished before editing';
 
-    await expectFailure(
+    await expectRejected(
       `UPDATE assignments SET rubric = '[{"name":"Rubric"}]'::jsonb WHERE id = $1`,
       [fixture.assignmentId],
+      published,
     );
-    await expectFailure(`UPDATE assignments SET module_id = NULL, lesson_id = $2 WHERE id = $1`, [
-      fixture.assignmentId,
-      fixture.lessonId,
-    ]);
-    await expectFailure(
+    await expectRejected(
+      `UPDATE assignments SET module_id = NULL, lesson_id = $2 WHERE id = $1`,
+      [fixture.assignmentId, fixture.lessonId],
+      published,
+    );
+    await expectRejected(
       `INSERT INTO assignment_items
          (id, assignment_id, position, type, prompt, updated_at)
        VALUES ($1, $2, 2, 'TEXT', 'New item', now())`,
       [randomUUID(), fixture.assignmentId],
+      published,
     );
-    await expectFailure(`UPDATE assignment_items SET prompt = 'Changed' WHERE id = $1`, [itemId]);
-    await expectFailure(`DELETE FROM assignment_items WHERE id = $1`, [itemId]);
-    await expectFailure(
+    await expectRejected(
+      `UPDATE assignment_items SET prompt = 'Changed' WHERE id = $1`,
+      [itemId],
+      published,
+    );
+    await expectRejected(`DELETE FROM assignment_items WHERE id = $1`, [itemId], published);
+    await expectRejected(
       `INSERT INTO assignment_item_options (id, item_id, position, text)
        VALUES ($1, $2, 2, 'New option')`,
       [randomUUID(), itemId],
+      published,
     );
-    await expectFailure(`UPDATE assignment_item_options SET text = 'Changed' WHERE id = $1`, [
-      optionId,
-    ]);
-    await expectFailure(`DELETE FROM assignment_item_options WHERE id = $1`, [optionId]);
+    await expectRejected(
+      `UPDATE assignment_item_options SET text = 'Changed' WHERE id = $1`,
+      [optionId],
+      published,
+    );
+    await expectRejected(
+      `DELETE FROM assignment_item_options WHERE id = $1`,
+      [optionId],
+      published,
+    );
 
-    await client.query(`UPDATE assignments SET status = 'UNPUBLISHED' WHERE id = $1`, [
-      fixture.assignmentId,
-    ]);
+    await unpublish(fixture.assignmentId);
     await client.query(
       `UPDATE assignments
        SET rubric = '[{"name":"Rubric"}]'::jsonb, module_id = NULL, lesson_id = $2
@@ -516,29 +553,45 @@ describe('assignment and submission database rules', () => {
     );
   });
 
-  it('freezes item and option changes after a submission but permits purge deletes', async () => {
+  it('freezes items and options after the first submission, even once unpublished, except for purge', async () => {
     const fixture = await createFixture();
     const itemId = await createItem(fixture.assignmentId, 'SINGLE_CHOICE');
     const optionId = await createOption(itemId, 1);
     await publish(fixture.assignmentId);
     await createSubmission(fixture);
+    // Unpublished, so only the submission rule can reject the edit.
+    await unpublish(fixture.assignmentId);
+    const itemsFrozen = 'assignment_items are frozen after the first submission';
+    const optionsFrozen = 'assignment_item_options are frozen after the first submission';
 
-    await expectFailure(
+    await expectRejected(
       `INSERT INTO assignment_items (id, assignment_id, position, type, prompt, updated_at)
        VALUES ($1, $2, 2, 'TEXT', 'New item', now())`,
       [randomUUID(), fixture.assignmentId],
+      itemsFrozen,
     );
-    await expectFailure(`UPDATE assignment_items SET prompt = 'Changed' WHERE id = $1`, [itemId]);
-    await expectFailure(`DELETE FROM assignment_items WHERE id = $1`, [itemId]);
-    await expectFailure(
+    await expectRejected(
+      `UPDATE assignment_items SET prompt = 'Changed' WHERE id = $1`,
+      [itemId],
+      itemsFrozen,
+    );
+    await expectRejected(`DELETE FROM assignment_items WHERE id = $1`, [itemId], itemsFrozen);
+    await expectRejected(
       `INSERT INTO assignment_item_options (id, item_id, position, text)
        VALUES ($1, $2, 2, 'New option')`,
       [randomUUID(), itemId],
+      optionsFrozen,
     );
-    await expectFailure(`UPDATE assignment_item_options SET text = 'Changed' WHERE id = $1`, [
-      optionId,
-    ]);
-    await expectFailure(`DELETE FROM assignment_item_options WHERE id = $1`, [optionId]);
+    await expectRejected(
+      `UPDATE assignment_item_options SET text = 'Changed' WHERE id = $1`,
+      [optionId],
+      optionsFrozen,
+    );
+    await expectRejected(
+      `DELETE FROM assignment_item_options WHERE id = $1`,
+      [optionId],
+      optionsFrozen,
+    );
 
     await client.query(`SET LOCAL steamx.purge = 'on'`);
     await client.query('DELETE FROM assignment_item_options WHERE id = $1', [optionId]);
@@ -547,7 +600,7 @@ describe('assignment and submission database rules', () => {
 
   it('rejects submission inserts for unpublished assignments, removed enrollment, or expired access', async () => {
     const unpublished = await createFixture();
-    await expectFailure(
+    await expectRejected(
       `INSERT INTO submissions (id, school_id, assignment_id, delivery_id, student_id, updated_at)
        VALUES ($1, $2, $3, $4, $5, now())`,
       [
@@ -557,6 +610,7 @@ describe('assignment and submission database rules', () => {
         unpublished.deliveryId,
         unpublished.studentId,
       ],
+      'submissions require a PUBLISHED assignment',
     );
 
     const removed = await createFixture();
@@ -567,10 +621,11 @@ describe('assignment and submission database rules', () => {
        WHERE delivery_id = $1 AND student_id = $2`,
       [removed.deliveryId, removed.studentId],
     );
-    await expectFailure(
+    await expectRejected(
       `INSERT INTO submissions (id, school_id, assignment_id, delivery_id, student_id, updated_at)
        VALUES ($1, $2, $3, $4, $5, now())`,
       [randomUUID(), removed.schoolId, removed.assignmentId, removed.deliveryId, removed.studentId],
+      'submissions require an ACTIVE enrollment',
     );
 
     const expired = await createFixture();
@@ -581,10 +636,11 @@ describe('assignment and submission database rules', () => {
        WHERE id = $1`,
       [expired.subscriptionId],
     );
-    await expectFailure(
+    await expectRejected(
       `INSERT INTO submissions (id, school_id, assignment_id, delivery_id, student_id, updated_at)
        VALUES ($1, $2, $3, $4, $5, now())`,
       [randomUUID(), expired.schoolId, expired.assignmentId, expired.deliveryId, expired.studentId],
+      'submissions require current course access',
     );
   });
 
@@ -628,9 +684,11 @@ describe('assignment and submission database rules', () => {
     const disabled = await createFixture();
     await publish(disabled.assignmentId);
     const disabledSubmission = await createSubmission(disabled);
-    await expectFailure(`UPDATE submissions SET submitted_at = now() WHERE id = $1`, [
-      disabledSubmission,
-    ]);
+    await expectRejected(
+      `UPDATE submissions SET submitted_at = now() WHERE id = $1`,
+      [disabledSubmission],
+      'assignment does not allow resubmission',
+    );
 
     const fixture = await createFixture();
     await publish(fixture.assignmentId);
@@ -639,11 +697,12 @@ describe('assignment and submission database rules', () => {
       fixture.assignmentId,
     ]);
 
-    await expectFailure(
+    await expectRejected(
       `UPDATE submissions
        SET status = 'GRADED', submitted_at = now(), graded_at = now(), grade_percent = 75
        WHERE id = $1`,
       [submissionId],
+      'resubmission must end in SUBMITTED status',
     );
 
     await client.query(
@@ -694,9 +753,11 @@ describe('assignment and submission database rules', () => {
        WHERE id = $1`,
       [unpublished.assignmentId],
     );
-    await expectFailure(`UPDATE submissions SET submitted_at = now() WHERE id = $1`, [
-      unpublishedSubmission,
-    ]);
+    await expectRejected(
+      `UPDATE submissions SET submitted_at = now() WHERE id = $1`,
+      [unpublishedSubmission],
+      'submissions require a PUBLISHED assignment',
+    );
 
     const removed = await createFixture();
     await publish(removed.assignmentId);
@@ -709,9 +770,11 @@ describe('assignment and submission database rules', () => {
        WHERE delivery_id = $1 AND student_id = $2`,
       [removed.deliveryId, removed.studentId],
     );
-    await expectFailure(`UPDATE submissions SET submitted_at = now() WHERE id = $1`, [
-      removedSubmission,
-    ]);
+    await expectRejected(
+      `UPDATE submissions SET submitted_at = now() WHERE id = $1`,
+      [removedSubmission],
+      'submissions require an ACTIVE enrollment',
+    );
 
     const expired = await createFixture();
     await publish(expired.assignmentId);
@@ -725,9 +788,11 @@ describe('assignment and submission database rules', () => {
        WHERE id = $1`,
       [expired.subscriptionId],
     );
-    await expectFailure(`UPDATE submissions SET submitted_at = now() WHERE id = $1`, [
-      expiredSubmission,
-    ]);
+    await expectRejected(
+      `UPDATE submissions SET submitted_at = now() WHERE id = $1`,
+      [expiredSubmission],
+      'submissions require current course access',
+    );
   });
 
   it('enforces every submission grading CHECK', async () => {
@@ -835,5 +900,69 @@ describe('assignment and submission database rules', () => {
     await expectFailure(`UPDATE submission_files SET filename = 'changed.pdf' WHERE id = $1`, [
       fileId,
     ]);
+  });
+
+  // Composite keys are the last line of school isolation: answers and files can only point at
+  // their own submission's school and assignment, and an option of their own item.
+  it('rejects answers and files that point at another school, assignment, or item', async () => {
+    const fixture = await createFixture();
+    const otherSchool = await createFixture();
+    const choiceItem = await createItem(fixture.assignmentId, 'SINGLE_CHOICE');
+    await createOption(choiceItem, 1, true);
+    const otherItem = await createItem(fixture.assignmentId, 'SINGLE_CHOICE', 2);
+    const otherItemOption = await createOption(otherItem, 1, true);
+    const otherAssignmentItem = await createItem(otherSchool.assignmentId);
+    await publish(fixture.assignmentId);
+    const submissionId = await createSubmission(fixture);
+
+    const answerSql = `INSERT INTO submission_answers
+        (id, school_id, submission_id, assignment_id, item_id, selected_option_id)
+      VALUES ($1, $2, $3, $4, $5, $6)`;
+    const fileSql = `INSERT INTO submission_files
+        (id, school_id, submission_id, assignment_id, item_id, storage_key, filename, mime_type, size_bytes)
+      VALUES ($1, $2, $3, $4, $5, $6, 'file.pdf', 'application/pdf', 1)`;
+    const foreignKey = '23503';
+
+    await expectFailure(
+      answerSql,
+      [randomUUID(), otherSchool.schoolId, submissionId, fixture.assignmentId, choiceItem, null],
+      foreignKey,
+    );
+    await expectFailure(
+      answerSql,
+      [
+        randomUUID(),
+        fixture.schoolId,
+        submissionId,
+        fixture.assignmentId,
+        otherAssignmentItem,
+        null,
+      ],
+      foreignKey,
+    );
+    await expectFailure(
+      answerSql,
+      [
+        randomUUID(),
+        fixture.schoolId,
+        submissionId,
+        fixture.assignmentId,
+        choiceItem,
+        otherItemOption,
+      ],
+      foreignKey,
+    );
+    await expectFailure(
+      fileSql,
+      [
+        randomUUID(),
+        otherSchool.schoolId,
+        submissionId,
+        fixture.assignmentId,
+        choiceItem,
+        `submissions/${otherSchool.schoolId}/final/${randomUUID()}`,
+      ],
+      foreignKey,
+    );
   });
 });

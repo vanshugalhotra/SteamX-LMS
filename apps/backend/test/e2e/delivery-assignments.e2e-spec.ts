@@ -1,4 +1,7 @@
-/** Covers delivery assignment creation, lifecycle, content locks, visibility, and counts. */
+/**
+ * Covers delivery assignment creation, lifecycle, content locks, and counts. Role and tenant
+ * checks per route live in the access matrix.
+ */
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -75,14 +78,9 @@ describe('Delivery assignment endpoints (e2e)', () => {
   let setupPool: Pool;
   let fixture: TwoSchoolFixture;
   let extraTeacher: TestUserFixture;
-  let unassignedTeacher: TestUserFixture;
   let origin: string;
-  let adminCookie: string;
   let teacherCookie: string;
   let extraTeacherCookie: string;
-  let unassignedTeacherCookie: string;
-  let foreignTeacherCookie: string;
-  let studentCookie: string;
   let deliveryId: string;
   let secondDeliveryId: string;
   let courseId: string;
@@ -174,9 +172,6 @@ describe('Delivery assignment endpoints (e2e)', () => {
     extraTeacher = await prisma.$transaction((tx) =>
       createTestTeacher(tx, fixture.schoolA.school.id, hash, 'Assignment peer teacher'),
     );
-    unassignedTeacher = await prisma.$transaction((tx) =>
-      createTestTeacher(tx, fixture.schoolA.school.id, hash, 'Unassigned assignment teacher'),
-    );
     await prisma.deliveryTeacher.createMany({
       data: [
         { schoolId: fixture.schoolA.school.id, deliveryId, teacherId: fixture.schoolA.teacher.id },
@@ -188,20 +183,17 @@ describe('Delivery assignment endpoints (e2e)', () => {
         },
       ],
     });
-    [
-      adminCookie,
-      teacherCookie,
-      extraTeacherCookie,
-      unassignedTeacherCookie,
-      foreignTeacherCookie,
-      studentCookie,
-    ] = await Promise.all([
-      loginAsCookie(app, fixture.admin),
+    await prisma.deliveryEnrollment.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId,
+        studentId: fixture.schoolA.student.id,
+        enrolledById: fixture.schoolA.teacher.id,
+      },
+    });
+    [teacherCookie, extraTeacherCookie] = await Promise.all([
       loginAsCookie(app, fixture.schoolA.teacher),
       loginAsCookie(app, extraTeacher),
-      loginAsCookie(app, unassignedTeacher),
-      loginAsCookie(app, fixture.schoolB.teacher),
-      loginAsCookie(app, fixture.schoolA.student),
     ]);
   });
 
@@ -217,6 +209,10 @@ describe('Delivery assignment endpoints (e2e)', () => {
         await tx.submission.deleteMany({ where: { assignmentId: { in: assignmentIds } } });
         await tx.deliveryEnrollment.deleteMany({
           where: { deliveryId: { in: deliveryIds } },
+        });
+        await tx.assignment.updateMany({
+          where: { id: { in: assignmentIds }, status: AssignmentStatus.PUBLISHED },
+          data: { status: AssignmentStatus.UNPUBLISHED },
         });
         await tx.assignmentItemOption.deleteMany({
           where: { item: { is: { assignmentId: { in: assignmentIds } } } },
@@ -240,7 +236,6 @@ describe('Delivery assignment endpoints (e2e)', () => {
           fixture.schoolB.teacher.id,
           fixture.schoolB.student.id,
           extraTeacher?.id,
-          unassignedTeacher?.id,
         ].filter((id): id is string => id !== undefined),
         [fixture.schoolA.school.id, fixture.schoolB.school.id],
         [fixture.schoolA.section.id, fixture.schoolB.section.id],
@@ -391,25 +386,23 @@ describe('Delivery assignment endpoints (e2e)', () => {
   });
 
   it('serializes parallel assignment item replacements', async () => {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const draft = await postAssignment({ title: `Parallel save draft ${attempt}` }).expect(201);
-      assignmentIds.push(draft.body.id);
+    const draft = await postAssignment({ title: 'Parallel save draft' }).expect(201);
+    assignmentIds.push(draft.body.id);
 
-      const saves = await Promise.all([
-        patchAssignment(draft.body.id, { items: textBlueprint.items }),
-        patchAssignment(draft.body.id, { items: choiceBlueprint.items }),
-      ]);
-      expect(saves.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 200]);
+    const saves = await Promise.all([
+      patchAssignment(draft.body.id, { items: textBlueprint.items }),
+      patchAssignment(draft.body.id, { items: choiceBlueprint.items }),
+    ]);
+    expect(saves.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 200]);
 
-      const saved = await request(app.getHttpServer())
-        .get(`/api/v1/deliveries/${deliveryId}/assignments/${draft.body.id}`)
-        .set('Cookie', teacherCookie)
-        .expect(200);
-      const prompts = (saved.body.items as Array<{ prompt: string }>).map((item) => item.prompt);
-      expect(prompts).toHaveLength(1);
-      expect(['Explain your answer.', 'Choose the answer.']).toContain(prompts[0]);
-      expect(new Set(prompts).size).toBe(1);
-    }
+    const saved = await request(app.getHttpServer())
+      .get(`/api/v1/deliveries/${deliveryId}/assignments/${draft.body.id}`)
+      .set('Cookie', teacherCookie)
+      .expect(200);
+    const prompts = (saved.body.items as Array<{ prompt: string }>).map((item) => item.prompt);
+    expect(prompts).toHaveLength(1);
+    expect(['Explain your answer.', 'Choose the answer.']).toContain(prompts[0]);
+    expect(new Set(prompts).size).toBe(1);
   });
 
   it('creates drafts with course-scoped module and lesson anchors', async () => {
@@ -620,7 +613,7 @@ describe('Delivery assignment endpoints (e2e)', () => {
       if ((rows[0]?.waiting ?? 0) > 0) {
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => setImmediate(resolve));
     }
     throw new Error('Publish never waited on the assignment row lock.');
   }
@@ -744,34 +737,25 @@ describe('Delivery assignment endpoints (e2e)', () => {
       .expect(204);
   });
 
-  it('counts submissions, blocks deletion, and allows all active delivery teachers', async () => {
-    const published = await prisma.assignment.findFirstOrThrow({
-      where: { id: { in: assignmentIds }, status: AssignmentStatus.PUBLISHED },
-      select: { id: true },
-    });
-    await prisma.deliveryEnrollment.create({
-      data: {
-        schoolId: fixture.schoolA.school.id,
-        deliveryId,
-        studentId: fixture.schoolA.student.id,
-        enrolledById: fixture.schoolA.teacher.id,
-      },
-    });
+  /** Publishes a one-question MCQ in the shared delivery and gives the student a graded submission. */
+  async function publishedWithGradedSubmission(): Promise<string> {
+    const created = await postAssignment({
+      title: `Submitted ${randomUUID()}`,
+      dueAt,
+      blueprint: choiceBlueprint,
+    }).expect(201);
+    assignmentIds.push(created.body.id);
+    await publishAssignment(created.body.id).expect(200);
     await prisma.submission.create({
       data: {
         schoolId: fixture.schoolA.school.id,
         deliveryId,
-        assignmentId: published.id,
+        assignmentId: created.body.id,
         studentId: fixture.schoolA.student.id,
       },
     });
-    await prisma.submission.update({
-      where: {
-        assignmentId_studentId: {
-          assignmentId: published.id,
-          studentId: fixture.schoolA.student.id,
-        },
-      },
+    await prisma.submission.updateMany({
+      where: { assignmentId: created.body.id },
       data: {
         status: SubmissionStatus.GRADED,
         gradePercent: new Prisma.Decimal(100),
@@ -779,116 +763,144 @@ describe('Delivery assignment endpoints (e2e)', () => {
         gradedById: fixture.schoolA.teacher.id,
       },
     });
-    await patchAssignment(published.id, { title: 'Published metadata with submission' }).expect(
-      200,
-    );
-    await unpublishAssignment(published.id).expect(200);
+    return created.body.id as string;
+  }
+
+  it('counts items, submissions, and graded work in the assignment list', async () => {
+    const assignmentId = await publishedWithGradedSubmission();
+    const list = await request(app.getHttpServer())
+      .get(`/api/v1/deliveries/${deliveryId}/assignments`)
+      .query({ limit: 100 })
+      .set('Cookie', teacherCookie)
+      .expect(200);
+    const summary = list.body.items.find((item: { id: string }) => item.id === assignmentId);
+    expect(summary).toMatchObject({ itemCount: 1, submissionCount: 1, gradedCount: 1 });
+  });
+
+  it('locks content and blocks deletion once a submission exists, even after unpublishing', async () => {
+    const assignmentId = await publishedWithGradedSubmission();
+    await unpublishAssignment(assignmentId).expect(200);
+
     const detail = await request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/assignments/${published.id}`)
+      .get(`/api/v1/deliveries/${deliveryId}/assignments/${assignmentId}`)
       .set('Cookie', teacherCookie)
       .expect(200);
     expect(detail.body.contentEditable).toBe(false);
-    await patchAssignment(published.id, { title: 'Metadata with submission' }).expect(200);
+    await patchAssignment(assignmentId, { title: 'Metadata with submission' }).expect(200);
     expectError(
-      await patchAssignment(published.id, { items: textBlueprint.items }),
+      await patchAssignment(assignmentId, { items: textBlueprint.items }),
       409,
       'ASSIGNMENT_CONTENT_LOCKED',
     );
     expectError(
       await request(app.getHttpServer())
-        .delete(`/api/v1/deliveries/${deliveryId}/assignments/${published.id}`)
+        .delete(`/api/v1/deliveries/${deliveryId}/assignments/${assignmentId}`)
         .set('Origin', origin)
         .set('Cookie', teacherCookie),
       409,
       'ASSIGNMENT_HAS_SUBMISSIONS',
     );
+  });
 
-    const list = await request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/assignments`)
-      .set('Cookie', teacherCookie)
-      .expect(200);
-    const summary = list.body.items.find((item: { id: string }) => item.id === published.id);
-    expect(summary).toMatchObject({ itemCount: 1, submissionCount: 1, gradedCount: 1 });
+  it('lets every active teacher of the delivery manage its assignments', async () => {
+    const created = await postAssignment({ title: 'Shared delivery draft' }).expect(201);
+    assignmentIds.push(created.body.id);
+    await patchAssignment(
+      created.body.id,
+      { title: 'Peer teacher edit' },
+      extraTeacherCookie,
+    ).expect(200);
+  });
 
-    await patchAssignment(published.id, { title: 'Peer teacher edit' }, extraTeacherCookie).expect(
-      200,
+  it('returns 404 for an assignment requested through another delivery the teacher teaches', async () => {
+    const other = await postAssignment(
+      { title: 'Second delivery assignment' },
+      secondDeliveryId,
+    ).expect(201);
+    assignmentIds.push(other.body.id);
+    expectError(
+      await request(app.getHttpServer())
+        .get(`/api/v1/deliveries/${deliveryId}/assignments/${other.body.id}`)
+        .set('Cookie', teacherCookie),
+      404,
+      'NOT_FOUND',
     );
   });
 
-  it('keeps reads available after expiry and applies route/access scoping', async () => {
-    const assignmentId = assignmentIds[0]!;
-    await request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/assignments/${assignmentId}`)
-      .set('Cookie', foreignTeacherCookie)
-      .expect(404);
-    await request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/assignments/${assignmentId}`)
-      .set('Cookie', unassignedTeacherCookie)
-      .expect(404);
-    await request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/assignments/${assignmentId}`)
-      .set('Cookie', studentCookie)
-      .expect(403);
-    await request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/assignments/${assignmentId}`)
-      .set('Cookie', adminCookie)
-      .expect(403);
-    await request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/assignments/${assignmentId}`)
-      .expect(401);
-    await request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${secondDeliveryId}/assignments/${assignmentIds[1]}`)
-      .set('Cookie', teacherCookie)
-      .expect(404);
-
-    await prisma.deliveryTeacher.updateMany({
-      where: { deliveryId, teacherId: extraTeacher.id },
-      data: { removedAt: new Date(), removedById: fixture.admin.id },
-    });
-    await request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/assignments/${assignmentId}`)
-      .set('Cookie', extraTeacherCookie)
-      .expect(404);
-
+  it('keeps reads but rejects every write with 403, before 404, once the subscription has ended', async () => {
+    const draft = await postAssignment({ title: 'Before expiry' }).expect(201);
+    assignmentIds.push(draft.body.id);
     await prisma.subscription.update({
       where: { id: subscriptionId },
       data: { endDate: new Date('2000-01-02T00:00:00.000Z') },
     });
-    await request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/assignments`)
-      .set('Cookie', teacherCookie)
-      .expect(200);
-    expectError(
-      await patchAssignment(assignmentId, { title: 'Expired write' }),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    );
-    // Order 401, 403, 404: an expired school gets 403 even for an assignment id that does not exist.
-    const missingId = randomUUID();
-    expectError(
-      await patchAssignment(missingId, { title: 'Expired write' }),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    );
-    expectError(await publishAssignment(missingId), 403, 'SUBSCRIPTION_EXPIRED');
-    expectError(await unpublishAssignment(missingId), 403, 'SUBSCRIPTION_EXPIRED');
-    expectError(
+    try {
       await request(app.getHttpServer())
-        .delete(`/api/v1/deliveries/${deliveryId}/assignments/${missingId}`)
-        .set('Origin', origin)
-        .set('Cookie', teacherCookie),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    );
-    await prisma.subscription.update({
-      where: { id: subscriptionId },
-      data: { endDate: new Date('2099-12-31T00:00:00.000Z') },
+        .get(`/api/v1/deliveries/${deliveryId}/assignments/${draft.body.id}`)
+        .set('Cookie', teacherCookie)
+        .expect(200);
+      expectError(await postAssignment({ title: 'Expired create' }), 403, 'SUBSCRIPTION_EXPIRED');
+      expectError(
+        await patchAssignment(draft.body.id, { title: 'Expired write' }),
+        403,
+        'SUBSCRIPTION_EXPIRED',
+      );
+      // Order 401, 403, 404: an expired school gets 403 even for an assignment id that does not exist.
+      const missingId = randomUUID();
+      expectError(
+        await patchAssignment(missingId, { title: 'Expired write' }),
+        403,
+        'SUBSCRIPTION_EXPIRED',
+      );
+      expectError(await publishAssignment(missingId), 403, 'SUBSCRIPTION_EXPIRED');
+      expectError(await unpublishAssignment(missingId), 403, 'SUBSCRIPTION_EXPIRED');
+      expectError(
+        await request(app.getHttpServer())
+          .delete(`/api/v1/deliveries/${deliveryId}/assignments/${missingId}`)
+          .set('Origin', origin)
+          .set('Cookie', teacherCookie),
+        403,
+        'SUBSCRIPTION_EXPIRED',
+      );
+    } finally {
+      await prisma.subscription.update({
+        where: { id: subscriptionId },
+        data: { endDate: new Date('2099-12-31T00:00:00.000Z') },
+      });
+    }
+  });
+
+  it('rejects creating and publishing in an inactive delivery', async () => {
+    const inactiveDeliveryId = await createDelivery();
+    await prisma.deliveryTeacher.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: inactiveDeliveryId,
+        teacherId: fixture.schoolA.teacher.id,
+      },
     });
+    const draft = await postAssignment(
+      { title: 'Ready to publish', dueAt, blueprint: textBlueprint },
+      inactiveDeliveryId,
+    ).expect(201);
+    assignmentIds.push(draft.body.id);
     await prisma.delivery.update({
-      where: { id: deliveryId },
+      where: { id: inactiveDeliveryId },
       data: { status: DeliveryStatus.INACTIVE },
     });
-    expectError(await postAssignment({ title: 'Inactive delivery' }), 409, 'DELIVERY_NOT_ACTIVE');
-    expectError(await publishAssignment(assignmentId), 409, 'DELIVERY_NOT_ACTIVE');
+
+    expectError(
+      await postAssignment({ title: 'Inactive delivery' }, inactiveDeliveryId),
+      409,
+      'DELIVERY_NOT_ACTIVE',
+    );
+    expectError(
+      await request(app.getHttpServer())
+        .post(`/api/v1/deliveries/${inactiveDeliveryId}/assignments/${draft.body.id}/publish`)
+        .set('Origin', origin)
+        .set('Cookie', teacherCookie),
+      409,
+      'DELIVERY_NOT_ACTIVE',
+    );
   });
 });

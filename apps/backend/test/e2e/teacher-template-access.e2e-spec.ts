@@ -46,8 +46,7 @@ type CookieKey =
   | 'peerTeacher'
   | 'removedTeacher'
   | 'inactiveDeliveryTeacher'
-  | 'otherSchoolTeacher'
-  | 'student';
+  | 'otherSchoolTeacher';
 
 describe('Teacher template and class-section access (e2e)', () => {
   let app: INestApplication<App>;
@@ -99,7 +98,6 @@ describe('Teacher template and class-section access (e2e)', () => {
       removedTeacher: removedTeacher!,
       inactiveDeliveryTeacher: inactiveDeliveryTeacher!,
       otherSchoolTeacher: fixture.schoolB.teacher,
-      student: fixture.schoolA.student,
     };
     for (const [key, user] of Object.entries(logins)) {
       cookies[key as CookieKey] = await loginAsCookie(app, user);
@@ -267,15 +265,6 @@ describe('Teacher template and class-section access (e2e)', () => {
     ]) {
       expect(await listIds(cookie)).toEqual([]);
     }
-  });
-
-  it('denies students both template reads with 403', async () => {
-    expectError(await get('/assignment-templates', cookies.student), 403, 'PERMISSION_REQUIRED');
-    expectError(
-      await get(`/assignment-templates/${templates.activeX}`, cookies.student),
-      403,
-      'PERMISSION_REQUIRED',
-    );
   });
 
   it('denies teachers every template write with 403', async () => {

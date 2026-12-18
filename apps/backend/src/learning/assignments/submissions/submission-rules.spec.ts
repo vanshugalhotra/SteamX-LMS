@@ -71,15 +71,7 @@ describe('validateSubmissionPayload', () => {
     });
   });
 
-  it('rejects HTML in an otherwise valid plain-text response', () => {
-    const longTextItem = { ...textItem, config: { maxLength: 20 } } as SubmissionItem;
-    expect(
-      validateSubmissionPayload([longTextItem], [{ itemId: 'text', answerText: '<p>x</p>' }])
-        .problems,
-    ).toContainEqual({ itemId: 'text', rule: 'answerTextMustBePlainText' });
-  });
-
-  it.each(['</div>', 'a<br/>b', '<a href="x">link</a>', 'x <IMG src=y>'])(
+  it.each(['<p>x</p>', '</div>', 'a<br/>b', '<a href="x">link</a>', 'x <IMG src=y>'])(
     'rejects the HTML tag in %s',
     (answerText) => {
       const longTextItem = { ...textItem, config: { maxLength: 50 } } as SubmissionItem;
