@@ -13,13 +13,13 @@
 
 A level says who has to act.
 
-| Level   | Meaning                                                               | Examples                                                                                     |
-| ------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `fatal` | The process is exiting.                                               | `Fatal process error` (startup failure, uncaught exception, unhandled rejection)             |
-| `error` | Our fault or a dependency's, and a human should look.                 | Unexpected 500, dependency outage, failed video, stuck job or cleanup entry                  |
-| `warn`  | Unusual but handled, or retried automatically. No action unless it repeats. | Every 4xx (access log), login failures, first failure of a retried job, slow query     |
-| `info`  | Normal business events.                                               | Created/updated/deleted records, completed jobs, recoveries                                  |
-| `debug` | Developer detail. Off in production.                                  | Idle job ticks, signed-URL issuance, S3 metadata reads                                       |
+| Level   | Meaning                                                                     | Examples                                                                           |
+| ------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `fatal` | The process is exiting.                                                     | `Fatal process error` (startup failure, uncaught exception, unhandled rejection)   |
+| `error` | Our fault or a dependency's, and a human should look.                       | Unexpected 500, dependency outage, failed video, stuck job or cleanup entry        |
+| `warn`  | Unusual but handled, or retried automatically. No action unless it repeats. | Every 4xx (access log), login failures, first failure of a retried job, slow query |
+| `info`  | Normal business events.                                                     | Created/updated/deleted records, completed jobs, recoveries                        |
+| `debug` | Developer detail. Off in production.                                        | Idle job ticks, signed-URL issuance, S3 metadata reads                             |
 
 Rules:
 
@@ -50,14 +50,14 @@ are written as the same JSON shape to stderr (`logging/fatal-error.ts`), so the 
 
 ## External dependencies
 
-| Dependency                      | Called from                                | How a failure is logged                                                                                                                                                             |
-| ------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL (Prisma + `pg` pool) | every repository, health, jobs             | Startup: one `fatal` "Fatal process error" naming PostgreSQL. Request: `error` (500, or sampled 503 with `dependency: postgres`). Job: `warn` then `error` when stuck. Idle client drop: `warn` (pg reconnects). Readiness probe: `warn` per failed probe. Shutdown close failure: `warn`. |
-| S3                              | `S3StorageService`                         | Request: transient → sampled `error` 503 `dependency: s3`; permanent (AccessDenied, NoSuchBucket) → `error` 500. Cleanup queue: "Storage cleanup entry failed", `warn` once per entry, `error` with `stuck: true` after 6 h. Missing object is not a failure. |
-| MediaConvert                    | video processor, status poller             | `CreateJob` failure: `error` "Asset processing failed". Job `ERROR`/`CANCELED` or timeout: `error` "Video processing failed" with `assetId`, `fileId`, `jobId`, `reason`, MediaConvert error code (full message in the AWS console by `jobId`). `GetJob` failure: `warn` once per file. `CancelJob` failure: `warn`. |
-| CloudFront cookie signing       | `MediaCookieSigner` (local crypto)          | A bad key throws; the request fails as a 500 at `error`.                                                                                                                             |
-| Argon2 (native module)          | `PasswordService`                          | Wrong password is silent. Malformed stored hash or a native failure: `error`; the login still fails with the generic 401.                                                         |
-| Secrets Manager                 | ECS task definition only, not app code     | Not visible in app logs: a failure stops the task before the app starts. Covered by ECS service events (INFRA-11).                                                                 |
+| Dependency                      | Called from                            | How a failure is logged                                                                                                                                                                                                                                                                                              |
+| ------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL (Prisma + `pg` pool) | every repository, health, jobs         | Startup: one `fatal` "Fatal process error" naming PostgreSQL. Request: `error` (500, or sampled 503 with `dependency: postgres`). Job: `warn` then `error` when stuck. Idle client drop: `warn` (pg reconnects). Readiness probe: `warn` per failed probe. Shutdown close failure: `warn`.                           |
+| S3                              | `S3StorageService`                     | Request: transient → sampled `error` 503 `dependency: s3`; permanent (AccessDenied, NoSuchBucket) → `error` 500. Cleanup queue: "Storage cleanup entry failed", `warn` once per entry, `error` with `stuck: true` after 6 h. Missing object is not a failure.                                                        |
+| MediaConvert                    | video processor, status poller         | `CreateJob` failure: `error` "Asset processing failed". Job `ERROR`/`CANCELED` or timeout: `error` "Video processing failed" with `assetId`, `fileId`, `jobId`, `reason`, MediaConvert error code (full message in the AWS console by `jobId`). `GetJob` failure: `warn` once per file. `CancelJob` failure: `warn`. |
+| CloudFront cookie signing       | `MediaCookieSigner` (local crypto)     | A bad key throws; the request fails as a 500 at `error`.                                                                                                                                                                                                                                                             |
+| Argon2 (native module)          | `PasswordService`                      | Wrong password is silent. Malformed stored hash or a native failure: `error`; the login still fails with the generic 401.                                                                                                                                                                                            |
+| Secrets Manager                 | ECS task definition only, not app code | Not visible in app logs: a failure stops the task before the app starts. Covered by ECS service events (INFRA-11).                                                                                                                                                                                                   |
 
 ## Must not be logged
 
@@ -69,20 +69,20 @@ message, the stack, nested causes, aggregated errors and copied SDK properties (
 
 ## Error-level lines (reviewed for OBS-1)
 
-| Message                                                         | Where                                    | Why a human should look                             |
-| --------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------- |
-| `Unhandled request error`                                       | `http-exception.filter.ts`               | Unexpected 500: a bug or an unmapped dependency error |
-| `Database connection pool exhausted` / `Database query timed out` / `Storage temporarily unavailable` | `http-exception.filter.ts` | Dependency outage seen by users (sampled)           |
-| access line with status 5xx                                     | `logging.module.ts`                      | Only for a 5xx that did not pass the filter        |
-| `Scheduled job failed` (`stuck: true`)                          | `interval-job.ts`                        | A background job has failed for 15 min              |
-| `Storage cleanup entry failed` (`stuck: true`)                  | `storage-cleanup-queue.service.ts`       | An S3 delete has failed for 6 h; data stays in S3   |
-| `Asset processing failed`                                       | `assets.service.ts`                      | Admin upload could not be processed                 |
-| `Video processing failed`                                       | `mediaconvert-status.service.ts`         | A validated video failed to transcode or timed out  |
-| `MediaConvert timed-out asset file could not be marked failed`  | `mediaconvert-status.service.ts`         | File stuck in PROCESSING                            |
-| `Password verification failed unexpectedly` (and dummy, non-Argon2id hash) | `password.service.ts`        | Corrupt stored hash or broken native module         |
-| `No role-permission mappings loaded`                            | `permissions.service.ts`                 | Every request would be denied                       |
-| `Database role cannot execute public.purge_school(uuid)`        | `schools.service.ts`                     | Missing grant; purge returns 403                    |
-| `Fatal process error` (fatal)                                   | `logging/fatal-error.ts`                 | Process is exiting                                  |
+| Message                                                                                               | Where                              | Why a human should look                               |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------- |
+| `Unhandled request error`                                                                             | `http-exception.filter.ts`         | Unexpected 500: a bug or an unmapped dependency error |
+| `Database connection pool exhausted` / `Database query timed out` / `Storage temporarily unavailable` | `http-exception.filter.ts`         | Dependency outage seen by users (sampled)             |
+| access line with status 5xx                                                                           | `logging.module.ts`                | Only for a 5xx that did not pass the filter           |
+| `Scheduled job failed` (`stuck: true`)                                                                | `interval-job.ts`                  | A background job has failed for 15 min                |
+| `Storage cleanup entry failed` (`stuck: true`)                                                        | `storage-cleanup-queue.service.ts` | An S3 delete has failed for 6 h; data stays in S3     |
+| `Asset processing failed`                                                                             | `assets.service.ts`                | Admin upload could not be processed                   |
+| `Video processing failed`                                                                             | `mediaconvert-status.service.ts`   | A validated video failed to transcode or timed out    |
+| `MediaConvert timed-out asset file could not be marked failed`                                        | `mediaconvert-status.service.ts`   | File stuck in PROCESSING                              |
+| `Password verification failed unexpectedly` (and dummy, non-Argon2id hash)                            | `password.service.ts`              | Corrupt stored hash or broken native module           |
+| `No role-permission mappings loaded`                                                                  | `permissions.service.ts`           | Every request would be denied                         |
+| `Database role cannot execute public.purge_school(uuid)`                                              | `schools.service.ts`               | Missing grant; purge returns 403                      |
+| `Fatal process error` (fatal)                                                                         | `logging/fatal-error.ts`           | Process is exiting                                    |
 
 ## Tracing a user report
 
