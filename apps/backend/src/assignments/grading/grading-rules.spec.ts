@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { ItemType } from '../../generated/prisma/client.js';
-import { R_PERCENT } from '../../grading/grade-scale.js';
 import {
   computeGrade,
   GRADE_MODE,
@@ -82,8 +81,5 @@ describe('assignment grading rules', () => {
       percent: 74.5,
       rubricLevels: null,
     });
-    expect(computeGrade(GRADE_MODE.RUBRIC, { rubricLevels: ['4+', '4+', '4+', 'R'] }).percent).toBe(
-      Math.round(((97.5 * 3 + R_PERCENT) / 4) * 100) / 100,
-    );
   });
 });

@@ -36,7 +36,7 @@ describe('IntervalJob', () => {
     job.stop();
   });
 
-  it('logs a failed run with job, runId and duration, and keeps scheduling', async () => {
+  it('warns on a failed run with job, runId and duration, and keeps scheduling', async () => {
     vi.useFakeTimers();
     const { job, run, logger } = createJob(
       vi.fn().mockRejectedValueOnce(new Error('transient')).mockResolvedValue(IDLE),
@@ -44,8 +44,9 @@ describe('IntervalJob', () => {
 
     job.start();
     await vi.advanceTimersByTimeAsync(INTERVAL_MS);
-    expect(logger.error).toHaveBeenCalledOnce();
-    expect(logger.error.mock.calls[0]?.[0]).toMatchObject({
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledOnce();
+    expect(logger.warn.mock.calls[0]?.[0]).toMatchObject({
       job: 'test-job',
       runId: expect.stringMatching(/^[0-9a-f]{8}$/i),
       err: expect.anything(),
@@ -54,6 +55,33 @@ describe('IntervalJob', () => {
 
     await vi.advanceTimersByTimeAsync(INTERVAL_MS);
     expect(run).toHaveBeenCalledTimes(2);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ job: 'test-job', failingForMs: expect.any(Number) }),
+      'Scheduled job recovered',
+    );
+    job.stop();
+  });
+
+  // One problem, one signal: a job failing every run must not write a line per run.
+  it('logs a job that keeps failing once at warn, then once at error when stuck', async () => {
+    vi.useFakeTimers();
+    const { job, logger } = createJob(vi.fn().mockRejectedValue(new Error('database down')));
+
+    job.start();
+    // 300 s interval: the 15 min threshold is reached three runs after the first failure.
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS * 10);
+
+    expect(logger.warn).toHaveBeenCalledOnce();
+    expect(logger.error).toHaveBeenCalledOnce();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        job: 'test-job',
+        stuck: true,
+        failingForMs: 3 * INTERVAL_MS,
+        repeats: 3,
+      }),
+      'Scheduled job failed',
+    );
     job.stop();
   });
 
@@ -124,6 +152,7 @@ describe('IntervalJob', () => {
     const logger = {
       debug: vi.fn(),
       info: vi.fn(),
+      warn: vi.fn(),
       error: vi.fn(),
       runInContext: vi.fn(async (fn: () => unknown) => await fn()),
     };

@@ -13,7 +13,8 @@ import { Logger } from 'nestjs-pino';
 import { isPgPoolTimeoutError, mapPrismaError } from '../errors/prisma-error.js';
 import { API_ERROR, HTTP_ERROR_CODES } from '../errors/api-errors.js';
 
-const POOL_TIMEOUT_WARNING_INTERVAL_MS = 60_000;
+// A dependency outage fails many requests at once; one error line per code per minute is enough.
+const DEPENDENCY_OUTAGE_LOG_INTERVAL_MS = 60_000;
 
 type ExceptionResponse = {
   code?: unknown;
@@ -70,14 +71,23 @@ function getExceptionResponse(exception: unknown): ExceptionResponse | undefined
 }
 
 // Dependency outages keep their code on the wire so clients can retry; other 5xx become INTERNAL_ERROR.
-const PUBLIC_SERVER_ERROR_CODES: ReadonlySet<unknown> = new Set([
-  API_ERROR.DATABASE_UNAVAILABLE.code,
-  API_ERROR.DATABASE_QUERY_TIMEOUT.code,
-  API_ERROR.STORAGE_UNAVAILABLE.code,
+const DEPENDENCY_OUTAGES: ReadonlyMap<unknown, { dependency: string; msg: string }> = new Map([
+  [
+    API_ERROR.DATABASE_UNAVAILABLE.code,
+    { dependency: 'postgres', msg: 'Database connection pool exhausted' },
+  ],
+  [
+    API_ERROR.DATABASE_QUERY_TIMEOUT.code,
+    { dependency: 'postgres', msg: 'Database query timed out' },
+  ],
+  [
+    API_ERROR.STORAGE_UNAVAILABLE.code,
+    { dependency: 's3', msg: 'Storage temporarily unavailable' },
+  ],
 ]);
 
 function isPublicServerErrorCode(code: unknown): boolean {
-  return PUBLIC_SERVER_ERROR_CODES.has(code);
+  return DEPENDENCY_OUTAGES.has(code);
 }
 
 function getMessage(
@@ -126,12 +136,14 @@ function getCode(exceptionResponse: ExceptionResponse | undefined, statusCode: n
 @Injectable()
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
-  private lastPoolTimeoutWarningAt: number | undefined;
-  private suppressedPoolTimeoutWarnings = 0;
+  private readonly outageLogState = new Map<string, { lastLoggedAt: number; suppressed: number }>();
 
   constructor(private readonly logger: Logger) {}
 
-  /** Logs unexpected server errors internally while withholding details from clients. */
+  /**
+   * Logs each server error once at error level (dependency outages sampled per code) while withholding
+   * details from clients. Client errors are not logged here; the access log records them at warn.
+   */
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const request = http.getRequest<Request>();
@@ -142,9 +154,6 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const requestId = request.id ?? randomUUID();
     const isPoolTimeout = isPgPoolTimeoutError(exception);
-    if (isPoolTimeout) {
-      this.logPoolTimeoutWarning(exception, requestId);
-    }
     const error = isPoolTimeout
       ? new ServiceUnavailableException(API_ERROR.DATABASE_UNAVAILABLE)
       : (mapPrismaError(exception) ?? exception);
@@ -160,15 +169,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.locals.errorCode = code;
     response.locals.statusCode = statusCode;
 
-    if (isServerError && !isPoolTimeout) {
+    if (isServerError) {
+      // Tells the access log this 5xx is already reported, so it does not log it again at error.
+      response.locals.serverErrorLogged = true;
       const originalError =
         exception instanceof Error ? exception : new Error('A non-Error value was thrown');
-      this.logger.error({
-        err: originalError,
+      this.logServerError(originalError, {
         requestId,
         code,
         statusCode,
-        msg: 'Unhandled request error',
+        method: request.method,
+        route: request.route?.path,
       });
     }
 
@@ -196,21 +207,36 @@ export class HttpExceptionFilter implements ExceptionFilter {
     });
   }
 
-  private logPoolTimeoutWarning(error: Error, requestId: unknown): void {
-    const now = Date.now();
-    if (
-      this.lastPoolTimeoutWarningAt !== undefined &&
-      now - this.lastPoolTimeoutWarningAt < POOL_TIMEOUT_WARNING_INTERVAL_MS
-    ) {
-      this.suppressedPoolTimeoutWarnings += 1;
+  private logServerError(
+    err: Error,
+    fields: {
+      requestId: unknown;
+      code: string;
+      statusCode: number;
+      method?: string;
+      route?: unknown;
+    },
+  ): void {
+    // nestjs-pino's Logger reads a trailing string argument as the context, so msg goes in the object.
+    const outage = DEPENDENCY_OUTAGES.get(fields.code);
+    if (!outage) {
+      this.logger.error({ err, ...fields, msg: 'Unhandled request error' });
       return;
     }
 
-    this.logger.warn(
-      { err: error, requestId, suppressedCount: this.suppressedPoolTimeoutWarnings },
-      'Database connection pool exhausted',
-    );
-    this.lastPoolTimeoutWarningAt = now;
-    this.suppressedPoolTimeoutWarnings = 0;
+    const now = Date.now();
+    const state = this.outageLogState.get(fields.code);
+    if (state && now - state.lastLoggedAt < DEPENDENCY_OUTAGE_LOG_INTERVAL_MS) {
+      state.suppressed += 1;
+      return;
+    }
+    this.logger.error({
+      err,
+      ...fields,
+      dependency: outage.dependency,
+      suppressedCount: state?.suppressed ?? 0,
+      msg: outage.msg,
+    });
+    this.outageLogState.set(fields.code, { lastLoggedAt: now, suppressed: 0 });
   }
 }

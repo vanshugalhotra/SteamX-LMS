@@ -2,6 +2,7 @@ import {
   ArgumentsHost,
   BadRequestException,
   HttpException,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
@@ -112,10 +113,12 @@ describe('HttpExceptionFilter', () => {
     expect(JSON.stringify(json.mock.calls)).not.toContain('private S3 detail');
   });
 
-  it('maps pool acquisition timeouts to a stable 503 and warns', () => {
-    const { filter, json, status, warn } = createFilter();
+  // Pool exhaustion is a dependency failure that users see, so it is logged at error, naming postgres.
+  it('maps pool acquisition timeouts to a stable 503 and logs one error naming the dependency', () => {
+    const { filter, json, status, logError, warn } = createFilter();
+    const host = createHost(json, status);
 
-    filter.catch(new Error('timeout exceeded when trying to connect'), createHost(json, status));
+    filter.catch(new Error('timeout exceeded when trying to connect'), host);
 
     expect(status).toHaveBeenCalledWith(503);
     expect(json).toHaveBeenCalledWith(
@@ -125,33 +128,72 @@ describe('HttpExceptionFilter', () => {
         requestId: 'request-id',
       }),
     );
-    expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ requestId: 'request-id', suppressedCount: 0 }),
-      'Database connection pool exhausted',
+    expect(warn).not.toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledOnce();
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: 'request-id',
+        dependency: 'postgres',
+        suppressedCount: 0,
+        msg: 'Database connection pool exhausted',
+      }),
     );
+    expect(responseOf(host).locals.serverErrorLogged).toBe(true);
   });
 
-  it('samples repeated pool-timeout warnings and reports suppressed failures', () => {
-    const { filter, json, status, warn } = createFilter();
+  it('samples repeated dependency-outage errors per code and reports suppressed failures', () => {
+    const { filter, json, status, logError } = createFilter();
     const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
-    const error = new Error('timeout exceeded when trying to connect');
+    const poolTimeout = new Error('timeout exceeded when trying to connect');
+    const storageDown = new ServiceUnavailableException(
+      { code: 'STORAGE_UNAVAILABLE', message: 'File storage temporarily unavailable' },
+      { cause: new Error('SlowDown') },
+    );
 
     try {
-      filter.catch(error, createHost(json, status));
-      filter.catch(error, createHost(json, status));
-      expect(warn).toHaveBeenCalledTimes(1);
+      filter.catch(poolTimeout, createHost(json, status));
+      filter.catch(poolTimeout, createHost(json, status));
+      filter.catch(storageDown, createHost(json, status));
+      expect(logError).toHaveBeenCalledTimes(2);
+      expect(logError).toHaveBeenLastCalledWith(
+        expect.objectContaining({ dependency: 's3', msg: 'Storage temporarily unavailable' }),
+      );
 
       now.mockReturnValue(70_000);
-      filter.catch(error, createHost(json, status));
+      filter.catch(poolTimeout, createHost(json, status));
 
-      expect(warn).toHaveBeenCalledTimes(2);
-      expect(warn).toHaveBeenLastCalledWith(
-        expect.objectContaining({ requestId: 'request-id', suppressedCount: 1 }),
-        'Database connection pool exhausted',
+      expect(logError).toHaveBeenCalledTimes(3);
+      expect(logError).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          requestId: 'request-id',
+          suppressedCount: 1,
+          msg: 'Database connection pool exhausted',
+        }),
       );
     } finally {
       now.mockRestore();
     }
+  });
+
+  it('logs every unexpected 500 once, with its message in msg', () => {
+    const { filter, json, status, logError } = createFilter();
+
+    filter.catch(new Error('bug'), createHost(json, status));
+    filter.catch(new Error('bug'), createHost(json, status));
+
+    expect(logError).toHaveBeenCalledTimes(2);
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'INTERNAL_ERROR', msg: 'Unhandled request error' }),
+    );
+  });
+
+  it('does not log client errors', () => {
+    const { filter, json, status, logError, warn } = createFilter();
+
+    filter.catch(new NotFoundException(), createHost(json, status));
+
+    expect(logError).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('preserves the statement-timeout error code in the response envelope', () => {
@@ -243,7 +285,11 @@ function createFilter() {
   const status = vi.fn().mockReturnThis();
   const json = vi.fn();
 
-  return { filter, status, json, warn };
+  return { filter, status, json, warn, logError };
+}
+
+function responseOf(host: ArgumentsHost) {
+  return host.switchToHttp().getResponse<{ locals: Record<string, unknown> }>();
 }
 
 function createHost(json: ReturnType<typeof vi.fn>, status: ReturnType<typeof vi.fn>) {

@@ -93,6 +93,11 @@ function isMissingObject(error: unknown): boolean {
   );
 }
 
+/** Logs name only the key's first segment: full keys identify schools and students. */
+function keyArea(key: string): string {
+  return key.split('/', 1)[0] ?? '';
+}
+
 /** S3 reports a range past the end of an empty object as HTTP 416 InvalidRange. */
 function isInvalidRange(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) {
@@ -223,7 +228,10 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
       ...(isPending ? { unhoistableHeaders: new Set(['x-amz-tagging']) } : {}),
     });
 
-    this.logger.debug({ operation: 'createUploadUrl', key, size: sizeBytes }, 'Created upload URL');
+    this.logger.debug(
+      { operation: 'createUploadUrl', area: keyArea(key), size: sizeBytes },
+      'Created upload URL',
+    );
     return {
       url,
       method: 'PUT' as const,
@@ -258,7 +266,10 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     });
     const url = await getSignedUrl(this.client, command, { expiresIn: expiresInSeconds });
 
-    this.logger.debug({ operation: 'createDownloadUrl', key }, 'Created download URL');
+    this.logger.debug(
+      { operation: 'createDownloadUrl', area: keyArea(key) },
+      'Created download URL',
+    );
     return {
       url,
       expiresAt: new Date(Date.now() + expiresInSeconds * 1_000),
@@ -275,9 +286,12 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
       );
       const sizeBytes = result.ContentLength ?? 0;
       if (result.ContentLength === undefined) {
-        this.logger.warn({ operation: 'head', key }, 'S3 returned no ContentLength');
+        this.logger.warn({ operation: 'head', area: keyArea(key) }, 'S3 returned no ContentLength');
       }
-      this.logger.debug({ operation: 'head', key, size: sizeBytes }, 'Read storage metadata');
+      this.logger.debug(
+        { operation: 'head', area: keyArea(key), size: sizeBytes },
+        'Read storage metadata',
+      );
       return {
         sizeBytes,
         contentType: result.ContentType ?? 'application/octet-stream',
@@ -313,7 +327,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
         ? Buffer.from(await result.Body.transformToByteArray())
         : Buffer.alloc(0);
       this.logger.debug(
-        { operation: 'readFirstBytes', key, size: bytes.length },
+        { operation: 'readFirstBytes', area: keyArea(key), size: bytes.length },
         'Read object bytes',
       );
       return bytes;
@@ -322,7 +336,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
         return Buffer.alloc(0);
       }
       if (isMissingObject(error)) {
-        throw new StorageObjectNotFoundError(key);
+        throw new StorageObjectNotFoundError();
       }
       throw error;
     }
@@ -377,7 +391,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     } while (continuationToken);
 
     this.logger.debug(
-      { operation: 'deleteByPrefix', key: prefix, size: deletedCount },
+      { operation: 'deleteByPrefix', area: keyArea(prefix), size: deletedCount },
       'Deleted storage objects',
     );
     return deletedCount;
@@ -413,7 +427,7 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
       );
     } catch (error) {
       if (isMissingObject(error)) {
-        throw new StorageObjectNotFoundError(sourceKey);
+        throw new StorageObjectNotFoundError();
       }
       throw error;
     }

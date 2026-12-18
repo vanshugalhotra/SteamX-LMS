@@ -55,7 +55,6 @@ API routes use `/api/v1`; health routes are `/health/live` and `/health/ready`. 
 - Idempotency keys for critical writes.
 - A persistent audit log for admin actions.
 - HLS video processing and streaming.
-- Data-retention purge workflows.
 - Error monitoring and alerting.
 
 ## Related guides

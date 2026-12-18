@@ -12,7 +12,7 @@ import { AppModule } from '../../src/app.module.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { ContentStatus, DeliveryStatus, SchoolStatus } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { addDateDays, calculateRetainedUntil } from '../../src/subscriptions/subscription-rules.js';
+import { addDateDays } from '../../src/subscriptions/subscription-rules.js';
 import {
   createTestSchool,
   createTwoSchoolFixture,
@@ -33,7 +33,6 @@ type Term = {
   endDate: string;
   maxDeliveries: number;
   status: string;
-  retainedUntil: string | null;
   activeDeliveries: number | null;
 };
 
@@ -214,7 +213,6 @@ describe('Subscriptions API (e2e)', () => {
       endDate: day(2),
       maxDeliveries: 3,
       status: 'ACTIVE',
-      retainedUntil: calculateRetainedUntil(day(2)),
       activeDeliveries: 0,
     });
     expect(await hasCourseAccessToday(pair)).toBe(true);
@@ -520,23 +518,17 @@ describe('Subscriptions API (e2e)', () => {
     expect(bySchoolB.body.items.map((item: Term) => item.id)).toEqual([otherSchool.id]);
   });
 
-  it('reports activeDeliveries only on the current term and one retainedUntil for the pair', async () => {
+  it('reports activeDeliveries only on the current term', async () => {
     const pair = await newPair();
     await grantPastCurrentAndUpcoming(pair);
     await createActiveDelivery(pair);
 
     const response = await call('get', '', adminCookie).query({ courseId: pair.courseId });
 
-    expect(
-      response.body.items.map((item: Term) => [
-        item.status,
-        item.activeDeliveries,
-        item.retainedUntil,
-      ]),
-    ).toEqual([
-      ['UPCOMING', null, calculateRetainedUntil(day(10))],
-      ['ACTIVE', 1, calculateRetainedUntil(day(10))],
-      ['EXPIRED', null, calculateRetainedUntil(day(10))],
+    expect(response.body.items.map((item: Term) => [item.status, item.activeDeliveries])).toEqual([
+      ['UPCOMING', null],
+      ['ACTIVE', 1],
+      ['EXPIRED', null],
     ]);
   });
 
@@ -626,7 +618,6 @@ describe('Subscriptions API (e2e)', () => {
       endDate: day(20),
       maxDeliveries: 4,
       status: 'ACTIVE',
-      retainedUntil: calculateRetainedUntil(day(20)),
     });
     expect(response.body.id).not.toBe(source.id);
     expect((await storedTerms(pair))[0]).toMatchObject({ id: source.id, endDate: day(-1) });

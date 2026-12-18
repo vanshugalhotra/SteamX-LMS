@@ -5,11 +5,14 @@ import {
   UPLOAD_URL_LATE_PUT_GRACE_SECONDS,
   UPLOAD_URL_TTL_SECONDS,
 } from '../config/app-constants.js';
+import { RepeatedFailureLog } from '../logging/repeated-failure-log.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from './storage.service.js';
 
 // Cap queue pages per run so a large backlog cannot keep one cleanup run busy indefinitely.
 const DEFAULT_MAX_BATCHES = 20;
+// Measured from queuedAt. A row is first eligible ~75 min after queueing, so this allows many retries.
+const ENTRY_STUCK_AFTER_MS = 6 * 60 * 60 * 1_000;
 
 /** Optional limits for one queue drain; omitted values use the configured batch size and default page cap. */
 export interface StorageCleanupDrainOptions {
@@ -30,6 +33,7 @@ export class StorageCleanupQueueService {
   private readonly uploadUrlTtlSeconds: number;
   /** Maximum queue entries fetched per page. */
   private readonly defaultBatchSize: number;
+  private readonly failures: RepeatedFailureLog;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -40,6 +44,10 @@ export class StorageCleanupQueueService {
     this.uploadUrlTtlSeconds = UPLOAD_URL_TTL_SECONDS;
     this.defaultBatchSize = CLEANUP_BATCH_SIZE;
     this.logger.setContext(StorageCleanupQueueService.name);
+    this.failures = new RepeatedFailureLog(logger, {
+      message: 'Storage cleanup entry failed',
+      stuckAfterMs: ENTRY_STUCK_AFTER_MS,
+    });
   }
 
   /** Queues exact object keys for delayed cleanup after a failed storage/database operation. */
@@ -67,7 +75,7 @@ export class StorageCleanupQueueService {
     let done = 0;
     let failed = 0;
     let cursorId: string | undefined;
-    const entriesToProcess: Array<{ id: string; objectKey: string; isPrefix: boolean }> = [];
+    const entriesToProcess: QueueEntry[] = [];
 
     // Read all selected pages before changing doneAt; otherwise completed rows leave the result set and
     // can shift later rows past the cursor, causing eligible work to be skipped until another drain.
@@ -108,17 +116,31 @@ export class StorageCleanupQueueService {
         if (completion.count === 1) {
           done += 1;
         }
+        this.failures.succeeded(entry.id);
       } catch (error) {
         failed += 1;
-        // Leave the row pending so the next scheduled drain can retry it.
-        const prefix = entry.objectKey.split('/').slice(0, 2).join('/');
-        this.logger.error(
-          { entryId: entry.id, prefix, err: error },
-          'Storage cleanup entry failed and will be retried',
+        // Leave the row pending so the next scheduled drain can retry it. Never log the key:
+        // submission keys identify schools and students.
+        this.failures.failed(
+          entry.id,
+          {
+            entryId: entry.id,
+            area: entry.objectKey.split('/', 1)[0],
+            isPrefix: entry.isPrefix,
+            err: error,
+          },
+          entry.queuedAt,
         );
       }
     }
 
     return { done, failed };
   }
+}
+
+interface QueueEntry {
+  id: string;
+  objectKey: string;
+  isPrefix: boolean;
+  queuedAt: Date;
 }

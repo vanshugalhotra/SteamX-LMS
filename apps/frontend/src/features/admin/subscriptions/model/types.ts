@@ -13,7 +13,6 @@ export interface Subscription {
   maxDeliveries: number;
   createdAt: string;
   status: SubscriptionStatus;
-  retainedUntil: string | null;
   /** Only on the current (ACTIVE) term; null for UPCOMING and EXPIRED. */
   activeDeliveries: number | null;
 }

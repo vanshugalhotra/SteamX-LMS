@@ -1,4 +1,5 @@
 /** S3StorageService against a faked S3 client (the external boundary) plus real presigning. */
+import { serializeError } from '../logging/serialize-error.js';
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
@@ -462,8 +463,7 @@ describe('S3StorageService provider failures', () => {
 
 describe('S3StorageService logging', () => {
   // logging.md forbids submission storage keys in logs; pending keys also contain the student id.
-  // Production bug: debug logs include `key` for every operation (s3-storage.service.ts).
-  it.skip('never logs a submission storage key', async () => {
+  it('never logs a submission storage key', async () => {
     const { service, send, logger } = createService();
     send.mockImplementation(async (command) => {
       if (command instanceof ListObjectsV2Command) {
@@ -486,12 +486,17 @@ describe('S3StorageService logging', () => {
     await service.head(FINAL_KEY);
     await service.readFirstBytes(FINAL_KEY, 1);
     await service.deleteObject(FINAL_KEY);
+    await service.deleteByPrefix(FINAL_KEY.slice(0, FINAL_KEY.lastIndexOf('/') + 1));
+    send.mockRejectedValueOnce(Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' }));
+    const notFound = await service.readFirstBytes(FINAL_KEY, 1).catch((error: unknown) => error);
 
     const logged = JSON.stringify([
+      serializeError(notFound as Error),
       ...Object.values(logger).map((fn) => fn.mock.calls),
       ...Object.values(presignLogger).map((fn) => fn.mock.calls),
     ]);
     expect(logged).not.toContain(PENDING_KEY);
     expect(logged).not.toContain(FINAL_KEY);
+    expect(logged).toContain('"area":"submissions"');
   });
 });

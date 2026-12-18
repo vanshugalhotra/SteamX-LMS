@@ -1,6 +1,6 @@
 # School purge runbook
 
-Deactivate the school first and confirm all subscriptions are expired by the school's business date. Purging is for the end of the school's retention period; the two-year window is policy only and no automatic purge exists.
+Deactivate the school first and confirm all subscriptions are expired by the school's business date. Purge is a manual Admin action; there is no retention period and no automatic purge.
 
 The purge is irreversible except through a database backup/PITR restore. It deletes the school's users, profiles, class sections, subscriptions, deliveries, releases, enrollments, teachers, completions, assignments, items, options, submissions, answers, files, and the school row. It does not delete courses, modules, lessons, lesson blocks, assets, asset files, or assignment templates. Platform staff are retained.
 
