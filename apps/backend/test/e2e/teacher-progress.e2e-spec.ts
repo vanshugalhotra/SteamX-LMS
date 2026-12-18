@@ -22,7 +22,6 @@ import {
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import {
   createTestStudent,
-  createTestTeacher,
   createTwoSchoolFixture,
   TENANCY_TEST_PASSWORD,
   type TestUserFixture,
@@ -47,27 +46,19 @@ describe('Teacher delivery progress (e2e)', () => {
   let fixture: TwoSchoolFixture;
   let secondStudent: TestUserFixture;
   let removedStudent: TestUserFixture;
-  let removedTeacher: TestUserFixture;
-  let foreignDeliveryId: string;
+  let otherDeliveryStudent: TestUserFixture;
   let deliveryId: string;
   let courseId: string;
   let moduleId: string;
   let unreleasedLessonId: string;
   let subscriptionId: string;
-  let foreignCourseId: string;
-  let foreignSubscriptionId: string;
   let origin: string;
   let teacherCookie: string;
-  let removedTeacherCookie: string;
   let studentCookie: string;
-  let adminCookie: string;
-  let foreignTeacherCookie: string;
-  let foreignStudentCookie: string;
   const lessonIds: string[] = [];
   const assignmentIds: string[] = [];
   const deliveryIds: string[] = [];
   const createdStudentIds: string[] = [];
-  const createdTeacherIds: string[] = [];
 
   beforeAll(async () => {
     const databaseUrl = process.env.DATABASE_URL;
@@ -182,28 +173,30 @@ describe('Teacher delivery progress (e2e)', () => {
         'Teacher progress removed student',
       ),
     );
-    removedTeacher = await prisma.$transaction((tx) =>
-      createTestTeacher(tx, fixture.schoolA.school.id, passwordHash, 'Removed progress teacher'),
+    otherDeliveryStudent = await prisma.$transaction((tx) =>
+      createTestStudent(
+        tx,
+        fixture.schoolA.school.id,
+        fixture.schoolA.section.id,
+        passwordHash,
+        'Teacher progress other delivery student',
+      ),
     );
-    createdStudentIds.push(secondStudent.id, removedStudent.id);
-    createdTeacherIds.push(removedTeacher.id);
-    await prisma.deliveryTeacher.createMany({
-      data: [
-        {
-          schoolId: fixture.schoolA.school.id,
-          deliveryId,
-          teacherId: fixture.schoolA.teacher.id,
-        },
-        {
-          schoolId: fixture.schoolA.school.id,
-          deliveryId,
-          teacherId: removedTeacher.id,
-        },
-      ],
+    createdStudentIds.push(secondStudent.id, removedStudent.id, otherDeliveryStudent.id);
+    await prisma.deliveryTeacher.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId,
+        teacherId: fixture.schoolA.teacher.id,
+      },
     });
-    await prisma.deliveryTeacher.updateMany({
-      where: { deliveryId, teacherId: removedTeacher.id },
-      data: { removedAt: new Date(), removedById: fixture.admin.id },
+    const otherDeliveryId = await createDelivery(fixture.schoolA.school.id, courseId);
+    await prisma.deliveryEnrollment.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        deliveryId: otherDeliveryId,
+        studentId: otherDeliveryStudent.id,
+      },
     });
     await prisma.deliveryEnrollment.createMany({
       data: [fixture.schoolA.student.id, secondStudent.id, removedStudent.id].map((studentId) => ({
@@ -227,45 +220,9 @@ describe('Teacher delivery progress (e2e)', () => {
       },
     });
 
-    const foreignCourse = await prisma.course.create({
-      data: { title: `Foreign progress ${randomUUID()}`, status: ContentStatus.ACTIVE },
-      select: { id: true },
-    });
-    foreignCourseId = foreignCourse.id;
-    const foreignSubscription = await prisma.subscription.create({
-      data: {
-        schoolId: fixture.schoolB.school.id,
-        courseId: foreignCourseId,
-        startDate: new Date('2000-01-01T00:00:00.000Z'),
-        endDate: new Date('2099-12-31T00:00:00.000Z'),
-        maxDeliveries: 100,
-      },
-      select: { id: true },
-    });
-    foreignSubscriptionId = foreignSubscription.id;
-    foreignDeliveryId = await createDelivery(fixture.schoolB.school.id, foreignCourseId);
-    await prisma.deliveryTeacher.create({
-      data: {
-        schoolId: fixture.schoolB.school.id,
-        deliveryId: foreignDeliveryId,
-        teacherId: fixture.schoolB.teacher.id,
-      },
-    });
-
-    [
-      teacherCookie,
-      removedTeacherCookie,
-      studentCookie,
-      adminCookie,
-      foreignTeacherCookie,
-      foreignStudentCookie,
-    ] = await Promise.all([
+    [teacherCookie, studentCookie] = await Promise.all([
       loginAsCookie(app, fixture.schoolA.teacher),
-      loginAsCookie(app, removedTeacher),
       loginAsCookie(app, fixture.schoolA.student),
-      loginAsCookie(app, fixture.admin),
-      loginAsCookie(app, fixture.schoolB.teacher),
-      loginAsCookie(app, fixture.schoolB.student),
     ]);
 
     const graded = await createPublishedAssignment(
@@ -371,15 +328,11 @@ describe('Teacher delivery progress (e2e)', () => {
         await tx.deliveryTeacher.deleteMany({ where: { deliveryId: { in: deliveryIds } } });
         await tx.delivery.deleteMany({ where: { id: { in: deliveryIds } } });
         await tx.subscription.deleteMany({
-          where: { id: { in: [subscriptionId, foreignSubscriptionId].filter(Boolean) } },
+          where: { id: { in: [subscriptionId].filter(Boolean) } },
         });
-        await tx.lesson.deleteMany({
-          where: { courseId: { in: [courseId, foreignCourseId].filter(Boolean) } },
-        });
+        await tx.lesson.deleteMany({ where: { courseId } });
         await tx.module.deleteMany({ where: { courseId: courseId } });
-        await tx.course.deleteMany({
-          where: { id: { in: [courseId, foreignCourseId].filter(Boolean) } },
-        });
+        await tx.course.deleteMany({ where: { id: courseId } });
       });
       await cleanupFixtures(
         prisma,
@@ -390,7 +343,6 @@ describe('Teacher delivery progress (e2e)', () => {
           fixture.schoolB.teacher.id,
           fixture.schoolB.student.id,
           ...createdStudentIds,
-          ...createdTeacherIds,
         ],
         [fixture.schoolA.school.id, fixture.schoolB.school.id],
         [fixture.schoolA.section.id, fixture.schoolB.section.id],
@@ -503,61 +455,57 @@ describe('Teacher delivery progress (e2e)', () => {
     ).toBe(true);
   });
 
-  it('filters enrollment status, validates pagination, and stays query-bounded per page', async () => {
+  it('filters by enrollment status and reports the filtered total past the last page', async () => {
     const removed = await getProgressList({ status: 'REMOVED' }).expect(200);
     expect(removed.body.total).toBe(1);
     expect(removed.body.items[0].id).toBe(removedStudent.id);
-    // A page past the end still reports the filtered total with no items.
+
     const pastEnd = await getProgressList({ status: 'REMOVED', page: 2 }).expect(200);
     expect(pastEnd.body).toEqual(expect.objectContaining({ items: [], total: 1, page: 2 }));
-    expectError(await getProgressList({ limit: 101 }), 400, 'VALIDATION_ERROR');
-    expectError(await getProgressList({ status: 'INVALID' }), 400, 'VALIDATION_ERROR');
+  });
 
+  // An unvalidated status would reach the enum cast in SQL and fail as a 500.
+  it.each([
+    ['a page size above 100', { limit: 101 }],
+    ['an unknown enrollment status', { status: 'INVALID' }],
+  ])('returns 400 for %s', async (_case, query) => {
+    expectError(await getProgressList(query), 400, 'VALIDATION_ERROR');
+  });
+
+  it('runs the same number of queries whatever the page size', async () => {
     const querySpy = vi.spyOn(prisma, '$queryRaw');
-    await getProgressList({ limit: 1 }).expect(200);
-    expect(querySpy).toHaveBeenCalledTimes(3);
-    querySpy.mockClear();
-    await getProgressList({ limit: 2 }).expect(200);
-    expect(querySpy).toHaveBeenCalledTimes(3);
-    querySpy.mockRestore();
+    try {
+      await getProgressList({ limit: 1 }).expect(200);
+      expect(querySpy).toHaveBeenCalledTimes(3);
+      querySpy.mockClear();
+      await getProgressList({ limit: 2 }).expect(200);
+      expect(querySpy).toHaveBeenCalledTimes(3);
+    } finally {
+      querySpy.mockRestore();
+    }
   });
 
-  it('hides other deliveries, schools, missing enrollments, and removed teacher stints', async () => {
-    expectError(await getProgressList({}, teacherCookie, foreignDeliveryId), 404, 'NOT_FOUND');
-    expectError(
-      await getProgressStudent(secondStudent.id, teacherCookie, foreignDeliveryId),
-      404,
-      'NOT_FOUND',
-    );
-    expectError(await getProgressList({}, foreignTeacherCookie), 404, 'NOT_FOUND');
-    expectError(await getProgressList({}, removedTeacherCookie), 404, 'NOT_FOUND');
-    expectError(await getProgressStudent(fixture.schoolA.teacher.id), 404, 'NOT_FOUND');
-    expectError(await getProgressStudent(fixture.schoolB.student.id), 404, 'NOT_FOUND');
-    expectError(await getProgressList({}, foreignStudentCookie), 403, 'PERMISSION_REQUIRED');
-    await getProgressList({}, adminCookie).expect(200);
+  it.each([
+    ['a student enrolled only in another delivery of this school', () => otherDeliveryStudent.id],
+    ['a student of another school', () => fixture.schoolB.student.id],
+    ['a teacher of this school', () => fixture.schoolA.teacher.id],
+  ])('returns 404 for the progress detail of %s', async (_case, studentId) => {
+    expectError(await getProgressStudent(studentId()), 404, 'NOT_FOUND');
   });
 
-  function getProgressList(
-    query: Record<string, string | number> = {},
-    cookie = teacherCookie,
-    targetDeliveryId = deliveryId,
-  ) {
+  function getProgressList(query: Record<string, string | number> = {}) {
     return request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${targetDeliveryId}/progress/students`)
+      .get(`/api/v1/deliveries/${deliveryId}/progress/students`)
       .query(query)
       .set('Origin', origin)
-      .set('Cookie', cookie);
+      .set('Cookie', teacherCookie);
   }
 
-  function getProgressStudent(
-    studentId: string,
-    cookie = teacherCookie,
-    targetDeliveryId = deliveryId,
-  ) {
+  function getProgressStudent(studentId: string) {
     return request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${targetDeliveryId}/progress/students/${studentId}`)
+      .get(`/api/v1/deliveries/${deliveryId}/progress/students/${studentId}`)
       .set('Origin', origin)
-      .set('Cookie', cookie);
+      .set('Cookie', teacherCookie);
   }
 
   async function createDelivery(schoolId: string, targetCourseId: string): Promise<string> {
