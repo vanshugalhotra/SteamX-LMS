@@ -18,7 +18,7 @@ import {
 import type { StudentCourseResponseDto } from '../../src/dashboard/dto/student-course-response.dto.js';
 import type { StudentAssignmentItemDto } from '../../src/dashboard/dto/student-assignments-response.dto.js';
 import type { StudentRecentGradeItemDto } from '../../src/dashboard/dto/student-recent-grades-response.dto.js';
-import { DashboardRepository } from '../../src/dashboard/dashboard.repository.js';
+import { StudentDashboardRepository } from '../../src/dashboard/student/student-dashboard.repository.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import {
   createTestStudent,
@@ -398,18 +398,18 @@ describe('Student dashboard (e2e)', () => {
         .set('Cookie', studentCookie)
         .expect(200);
       const body = response.body as { total: number; items: StudentAssignmentItemDto[] };
-      expect(body.total).toBe(11);
+      expect(body.total).toBe(10);
       expect(body.items.map(({ assignmentId }) => assignmentId)).toEqual([
         assignments[1],
         assignments[3],
         assignments[2],
         assignments[0],
-        assignments[7],
         assignments[8],
         assignments[6],
         assignments[5],
         assignments[4],
         assignments[9],
+        assignments[10],
       ]);
       expect(body.items.map(({ status }) => status)).toEqual([
         'OVERDUE',
@@ -420,9 +420,11 @@ describe('Student dashboard (e2e)', () => {
         'DUE_SOON',
         'DUE_SOON',
         'DUE_SOON',
-        'DUE_SOON',
+        'PENDING',
         'PENDING',
       ]);
+      // A lesson anchor students cannot open (here a DRAFT lesson) hides the assignment.
+      expect(body.items.map(({ assignmentId }) => assignmentId)).not.toContain(assignments[7]);
       expect(body.items[5]).toMatchObject({
         moduleId: null,
         lessonId: null,
@@ -432,14 +434,10 @@ describe('Student dashboard (e2e)', () => {
         lessonId: null,
       });
       expect(body.items[7]).toMatchObject({
-        moduleId: null,
-        lessonId: null,
-      });
-      expect(body.items[8]).toMatchObject({
         moduleId,
         lessonId: lesson.id,
       });
-      expect(body.items[9]).toMatchObject({
+      expect(body.items[8]).toMatchObject({
         moduleId,
         lessonId: null,
         dueAt: new Date(fixedNow.getTime() + 7 * DAY_MS + HOUR_MS).toISOString(),
@@ -457,9 +455,117 @@ describe('Student dashboard (e2e)', () => {
         ),
       ).toEqual([foreignAssignment]);
     });
+
+    it('lists only assignments the learning view lets the student open', async () => {
+      const schoolId = fixture.schoolA.school.id;
+      const overdue = new Date(Date.now() - HOUR_MS);
+      const courseId = await createCourse(schoolId, 'Assignment visibility');
+      const deliveryId = await createDelivery(schoolId, courseId, 'Visibility');
+      await enroll(deliveryId, schoolId, fixture.schoolA.student.id);
+      const moduleId = await createModule(courseId, 'Visibility module', 1);
+      const releasedLesson = await createLesson(courseId, moduleId, 'Released', 1);
+      const unreleasedLesson = await createLesson(courseId, moduleId, 'Unreleased', 2);
+      const draftLesson = await createLesson(courseId, moduleId, 'Draft', 3, ContentStatus.DRAFT);
+      const withdrawnLesson = await createLesson(courseId, moduleId, 'Release withdrawn', 4);
+      await release(deliveryId, releasedLesson.id, schoolId, courseId);
+      await release(deliveryId, withdrawnLesson.id, schoolId, courseId);
+
+      const create = (title: string, anchor?: { moduleId?: string; lessonId?: string }) =>
+        createDashboardAssignment(deliveryId, schoolId, courseId, title, overdue, anchor);
+      const visible = [
+        await create('Unanchored'),
+        await create('Module anchored', { moduleId }),
+        await create('Released lesson', { lessonId: releasedLesson.id }),
+      ];
+      await create('Unreleased lesson', { lessonId: unreleasedLesson.id });
+      await create('Draft lesson', { lessonId: draftLesson.id });
+      await create('Withdrawn release', { lessonId: withdrawnLesson.id });
+      await prisma.deliveryLessonRelease.delete({
+        where: { deliveryId_lessonId: { deliveryId, lessonId: withdrawnLesson.id } },
+      });
+
+      const [dashboard, learning] = await Promise.all([
+        request(app.getHttpServer())
+          .get('/api/v1/dashboard/student/assignments')
+          .set('Cookie', studentCookie)
+          .expect(200),
+        request(app.getHttpServer())
+          .get(`/api/v1/learning/deliveries/${deliveryId}/assignments`)
+          .set('Cookie', studentCookie)
+          .expect(200),
+      ]);
+      const dashboardBody = dashboard.body as { total: number; items: StudentAssignmentItemDto[] };
+      const learningIds = (learning.body as { items: { id: string }[] }).items.map(({ id }) => id);
+      const dashboardIds = dashboardBody.items.map(({ assignmentId }) => assignmentId);
+      expect(dashboardBody.total).toBe(visible.length);
+      expect([...dashboardIds].sort()).toEqual([...visible].sort());
+      expect([...learningIds].sort()).toEqual([...visible].sort());
+    });
   });
 
   describe('recent grades', () => {
+    it('hides grades of assignments the student can no longer open', async () => {
+      const schoolId = fixture.schoolA.school.id;
+      const courseId = await createCourse(schoolId, 'Hidden grades');
+      const deliveryId = await createDelivery(schoolId, courseId, 'Hidden grades');
+      await enroll(deliveryId, schoolId, fixture.schoolA.student.id);
+      const moduleId = await createModule(courseId, 'Grades module', 1);
+      const lesson = await createLesson(courseId, moduleId, 'Later unreleased', 1);
+      await release(deliveryId, lesson.id, schoolId, courseId);
+      const dueAt = new Date(Date.now() + DAY_MS);
+      const visible = await createDashboardAssignment(
+        deliveryId,
+        schoolId,
+        courseId,
+        'Visible',
+        dueAt,
+      );
+      const unpublished = await createDashboardAssignment(
+        deliveryId,
+        schoolId,
+        courseId,
+        'Unpublished after grading',
+        dueAt,
+      );
+      const unreleased = await createDashboardAssignment(
+        deliveryId,
+        schoolId,
+        courseId,
+        'Lesson unreleased after grading',
+        dueAt,
+        { lessonId: lesson.id },
+      );
+      for (const assignmentId of [visible, unpublished, unreleased]) {
+        await prisma.submission.create({
+          data: {
+            schoolId,
+            deliveryId,
+            assignmentId,
+            studentId: fixture.schoolA.student.id,
+            status: SubmissionStatus.GRADED,
+            gradePercent: 75,
+            gradedAt: new Date(),
+            gradedById: fixture.schoolA.teacher.id,
+            overallFeedback: 'Hidden feedback',
+          },
+        });
+      }
+      await prisma.assignment.update({
+        where: { id: unpublished },
+        data: { status: AssignmentStatus.UNPUBLISHED },
+      });
+      await prisma.deliveryLessonRelease.delete({
+        where: { deliveryId_lessonId: { deliveryId, lessonId: lesson.id } },
+      });
+
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/dashboard/student/recent-grades')
+        .set('Cookie', studentCookie)
+        .expect(200);
+      const items = (response.body as { items: StudentRecentGradeItemDto[] }).items;
+      expect(items.map(({ assignmentId }) => assignmentId)).toEqual([visible]);
+    });
+
     it('returns only the caller recent graded submissions with safe previews', async () => {
       const fixedNow = new Date();
       const courseId = await createCourse(fixture.schoolA.school.id, 'Recent grades');
@@ -791,7 +897,7 @@ describe('Student dashboard (e2e)', () => {
       });
       expect(
         await app
-          .get(DashboardRepository)
+          .get(StudentDashboardRepository)
           .findStudentRecentGrades(
             fixture.schoolB.student.id,
             fixture.schoolB.school.id,
@@ -1198,7 +1304,7 @@ describe('Student dashboard (e2e)', () => {
       .expect(200);
     expect(emptyResponse.body).toEqual([]);
 
-    const dashboardRepository = app.get(DashboardRepository);
+    const dashboardRepository = app.get(StudentDashboardRepository);
     const activeSchoolRows = await dashboardRepository.findStudentCourses(
       fixture.schoolB.student.id,
       fixture.schoolB.school.id,

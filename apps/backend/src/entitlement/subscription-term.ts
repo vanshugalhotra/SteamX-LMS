@@ -80,6 +80,23 @@ export function courseAccessSql(alias: string, at: Prisma.Sql = BUSINESS_TODAY):
 }
 
 /**
+ * Row-level SQL predicate: the subscriptions row at `alias` has a next term starting the day after it ends,
+ * so course access continues without a gap. Renew creates exactly that row by default.
+ * @param alias Table alias of a subscriptions row; a fixed identifier, never user input.
+ * @throws Error when the alias is not a plain lower-case identifier.
+ */
+export function renewedWithoutGapSql(alias: string): Prisma.Sql {
+  const ref = sqlAlias(alias);
+  return Prisma.sql`EXISTS (
+    SELECT 1
+    FROM subscriptions next_term
+    WHERE next_term.school_id = ${ref}.school_id
+      AND next_term.course_id = ${ref}.course_id
+      AND next_term.start_date = ${ref}.end_date + 1
+  )`;
+}
+
+/**
  * A table alias as raw SQL, for fragments built inside src/entitlement.
  * @throws Error when the alias is not a plain lower-case identifier.
  */

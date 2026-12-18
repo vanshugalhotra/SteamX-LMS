@@ -45,6 +45,8 @@ the database. `businessToday()` is the one TS reader of the business date.
   `max_deliveries`. Filtering rows by the pair check would also return the pair's expired rows.
 - **Reporting windows** (expiring in N days, recently expired, setup grace) stay in the dashboard as
   extra conditions on top of the gate, each commented as reporting, not validity.
+- **Renewed without a gap.** `renewedWithoutGapSql(alias)` is true when the next term starts the day after
+  the row's `end_date`. The dashboard's expiring alerts skip such terms.
 - **Reasons, not exceptions.** Account and delivery rules return a reason; each caller maps it to its
   documented response. `assertDeliveryWritable` is the one shared mapping, because every delivery write
   maps the same way. The pure rules in `account-rules.ts` have no DB access, so they also run inside the
@@ -92,6 +94,9 @@ takes it away; only un-releasing does.
 - **Servable** (existing release still counts): released; lesson, module and course ACTIVE or ARCHIVED;
   audience STUDENT. `releasedStudentLessonFilter` (`entitlement/learning-visibility.ts`); DB:
   `guard_lesson_completion`.
+- **Student-visible assignment**: PUBLISHED, and a lesson anchor is servable in the assignment's delivery.
+  `studentVisibleAssignmentSql(alias)` for any query; `studentAssignmentVisibilityWhere` wraps it for one
+  delivery. Used by learning, progress and the student and teacher dashboards.
 
 Differences:
 
