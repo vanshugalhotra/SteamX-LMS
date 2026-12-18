@@ -207,7 +207,7 @@ describe('Documented API workflows', () => {
         },
       }),
       409,
-      'CONFLICT',
+      'EMAIL_TAKEN',
     );
     const correctedEmailCreate = await createTeacher(admin, school.id, {
       name: duplicateEmailName,

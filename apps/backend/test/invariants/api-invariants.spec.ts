@@ -599,7 +599,7 @@ describe('Black-box API invariants', () => {
         },
       }),
       409,
-      'CONFLICT',
+      'EMAIL_TAKEN',
     );
     const failedCreateSearch = await api.send('GET', '/api/v1/users', {
       cookie: admin,
@@ -613,7 +613,7 @@ describe('Black-box API invariants', () => {
         body: { email: emailOwner.email, primaryAssignment: 'Must roll back' },
       }),
       409,
-      'CONFLICT',
+      'EMAIL_TAKEN',
     );
     const afterFailure = await api.send('GET', `/api/v1/users/${target.id}`, { cookie: admin });
     expect(afterFailure.body).toMatchObject({
