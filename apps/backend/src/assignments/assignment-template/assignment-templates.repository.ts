@@ -95,14 +95,17 @@ export class AssignmentTemplatesRepository {
     return result.count === 0 ? null : this.reloadAfterWrite(id);
   }
 
-  /** Updates status only if it still matches the value read by the service. */
+  /**
+   * Updates status only if the row is unchanged since the service read it. Matching updatedAt, not
+   * just status, keeps a concurrent draft blueprint save from slipping past the activation check.
+   */
   async updateStatus(
-    id: string,
-    currentStatus: ContentStatus,
+    current: Pick<AssignmentTemplate, 'id' | 'status' | 'updatedAt'>,
     status: ContentStatus,
   ): Promise<AssignmentTemplate | null> {
+    const { id } = current;
     const result = await this.prisma.assignmentTemplate.updateMany({
-      where: { id, status: currentStatus },
+      where: { id, status: current.status, updatedAt: current.updatedAt },
       data: { status },
     });
     return result.count === 0 ? null : this.reloadAfterWrite(id);

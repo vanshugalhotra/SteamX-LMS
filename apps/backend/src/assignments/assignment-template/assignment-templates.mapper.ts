@@ -1,6 +1,6 @@
 /** Maps template records to safe summary and admin detail response DTOs. */
 import type { AssignmentTemplate } from '../../generated/prisma/client.js';
-import { AssignmentBlueprintSchema } from '../blueprint/blueprint.schema.js';
+import { readAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
 import type { AssignmentBlueprint, AssignmentItemType } from '../blueprint/blueprint.schema.js';
 import type {
   AssignmentTemplateResponseDto,
@@ -53,13 +53,4 @@ function mapSummary(
 /** Returns the blueprint item types once each, preserving first-seen order. */
 function uniqueItemTypes(blueprint: AssignmentBlueprint): AssignmentItemType[] {
   return [...new Set(blueprint.items.map((item) => item.type))];
-}
-
-/** Reads persisted JSON only after validating it with the canonical blueprint schema. */
-export function readAssignmentBlueprint(value: unknown): AssignmentBlueprint {
-  const parsed = AssignmentBlueprintSchema.safeParse(value);
-  if (!parsed.success) {
-    throw new Error('Stored assignment template blueprint is invalid.');
-  }
-  return parsed.data;
 }

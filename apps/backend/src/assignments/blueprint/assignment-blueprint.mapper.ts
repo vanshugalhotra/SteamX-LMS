@@ -1,4 +1,4 @@
-/** Maps persisted assignment items to the canonical validated blueprint shape. */
+/** Reads stored template JSON and assignment rows into the canonical validated blueprint shape. */
 import { AssignmentBlueprintSchema } from './blueprint.schema.js';
 import type { AssignmentBlueprint } from './blueprint.schema.js';
 
@@ -13,9 +13,21 @@ type BlueprintRecord = {
   }[];
 };
 
+/**
+ * Validates stored blueprint data with the canonical schema.
+ * @throws Error (500) when stored data no longer matches the schema; that is a data bug, not user input.
+ */
+export function readAssignmentBlueprint(value: unknown): AssignmentBlueprint {
+  const parsed = AssignmentBlueprintSchema.safeParse(value);
+  if (!parsed.success) {
+    throw new Error('Stored assignment blueprint is invalid.');
+  }
+  return parsed.data;
+}
+
 /** Converts ordered assignment rows to the same blueprint shape used by template validation. */
 export function toAssignmentBlueprint(record: BlueprintRecord): AssignmentBlueprint {
-  return AssignmentBlueprintSchema.parse({
+  return readAssignmentBlueprint({
     allowResubmission: record.allowResubmission,
     rubric: record.rubric,
     items: record.items.map((item) => ({

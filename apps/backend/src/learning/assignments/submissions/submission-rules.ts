@@ -2,6 +2,7 @@
 import {
   ASSIGNMENT_ITEM_TYPE,
   ASSIGNMENT_LIMITS,
+  HTML_TAG_PATTERN,
 } from '../../../assignments/blueprint/constants.js';
 import { gradeFromPercent, mcqPercent } from '../../../grading/grade-scale.js';
 import type { StudentAssignmentDetailRecord } from '../student-assignments/student-assignments.repository.js';
@@ -20,9 +21,6 @@ export type NormalizedSubmissionAnswer = {
 
 export type SubmissionValidationProblem = { itemId: string; rule: string };
 export type SubmissionItem = StudentAssignmentDetailRecord['items'][number];
-
-// [^<>]* stops at the next '<', so the scan stays linear on unclosed tags (no backtracking blow-up).
-const HTML_TAG_PATTERN = /<\/?[a-z][^<>]*>/i;
 
 /** Collects every missing, duplicate, foreign, or incorrectly shaped item answer. */
 export function validateSubmissionPayload(

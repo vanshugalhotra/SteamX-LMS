@@ -6,7 +6,7 @@ import type { AuthContext } from '../../auth/types/auth-context.js';
 import { templateVisibility } from '../../access/template-visibility.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { throwConflictOnDuplicate } from '../../common/errors/prisma-error.js';
-import { readAssignmentBlueprint } from '../assignment-template/assignment-templates.mapper.js';
+import { readAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
 import { AssignmentTemplatesRepository } from '../assignment-template/assignment-templates.repository.js';
 import { parseAssignmentBlueprint } from '../blueprint/blueprint.validator.js';
 import { DeliveryAssignmentAccessService } from './delivery-assignment-access.service.js';

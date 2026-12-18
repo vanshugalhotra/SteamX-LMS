@@ -17,6 +17,7 @@ import type { PaginationResponseDto } from '../../common/pagination/pagination-r
 import { CourseModulesService } from '../../curriculum/course-modules/course-modules.service.js';
 import { CoursesService } from '../../curriculum/courses/courses.service.js';
 import { LessonsService } from '../../curriculum/lessons/lessons.service.js';
+import { readAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
 import {
   assertPublishableBlueprint,
   parseAssignmentBlueprint,
@@ -32,7 +33,6 @@ import type {
 } from './dto/assignment-template-response.dto.js';
 import {
   toAssignmentTemplateResponse,
-  readAssignmentBlueprint,
   toAssignmentTemplateSummary,
 } from './assignment-templates.mapper.js';
 import { AssignmentTemplatesRepository } from './assignment-templates.repository.js';
@@ -130,7 +130,7 @@ export class AssignmentTemplatesService {
     if (status === ContentStatus.ACTIVE) {
       assertPublishableBlueprint(readAssignmentBlueprint(current.blueprint));
     }
-    const updated = await this.templates.updateStatus(id, current.status, status);
+    const updated = await this.templates.updateStatus(current, status);
     if (!updated) {
       throw await this.updatedTemplateConflict(actor, id);
     }

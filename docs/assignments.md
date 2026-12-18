@@ -8,7 +8,9 @@ them and students submit work. See Swagger at `/api/docs` for endpoint fields an
 Templates belong to a course and are shared across schools. Platform admins manage them. Teachers
 may list and read ACTIVE templates of courses they teach (see [Access & scope](./access.md)). A template
 starts as `DRAFT`; it can be activated after its blueprint is complete, then archived and reactivated.
-An archived template cannot be edited. A template with delivery copies cannot be deleted.
+An archived template cannot be edited. A template with delivery copies cannot be deleted. A status
+change fails with 409 if the template was saved while the request ran, so activation never skips a
+blueprint edit.
 
 Blueprints support `SINGLE_CHOICE`, `TEXT`, and `FILE_UPLOAD` items. Multiple-choice assignments
 contain only multiple-choice items and cannot have a rubric. A rubric has four categories. Drafts
