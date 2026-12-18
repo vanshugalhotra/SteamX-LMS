@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { PinoLogger } from 'nestjs-pino';
 import { vi } from 'vitest';
 import {
   CancelJobCommand,
@@ -1552,6 +1553,55 @@ describe('Assets endpoints (e2e)', () => {
       status: AssetFileStatus.FAILED,
       lastError: 'PROCESSING_TIMED_OUT',
     });
+  });
+
+  // A failed video needs one line naming it; a poll that fails every interval must not log every time.
+  it('logs one error per failed video and one warning for a poll that keeps failing', async () => {
+    await failPendingVideoJobsForTest();
+    const files = await Promise.all(
+      Array.from({ length: 2 }, async () => {
+        const assetId = await createDatabaseAsset(AssetType.VIDEO);
+        const file = await createDatabaseFile(assetId, AssetFileStatus.PROCESSING, 'video/mp4');
+        const jobId = `signal-${file.id}`;
+        await prisma.assetFile.update({ where: { id: file.id }, data: { processingJobId: jobId } });
+        return { assetId, fileId: file.id, jobId };
+      }),
+    );
+    const [failedJob, unreachableJob] = files as [(typeof files)[0], (typeof files)[0]];
+    mediaConvertJobStatuses.set(failedJob.jobId, JobStatus.ERROR);
+    mediaConvertGetJobFailures.add(unreachableJob.jobId);
+    const warn = vi.spyOn(PinoLogger.prototype, 'warn');
+    const error = vi.spyOn(PinoLogger.prototype, 'error');
+
+    try {
+      for (let run = 0; run < 3; run += 1) {
+        await app.get(MediaConvertStatusService).run();
+      }
+
+      const linesFor = (spy: typeof warn, fileId: string) =>
+        spy.mock.calls.filter(([fields]) => (fields as { fileId?: string }).fileId === fileId);
+      expect(linesFor(error, failedJob.fileId)).toEqual([
+        [
+          expect.objectContaining({
+            assetId: failedJob.assetId,
+            jobId: failedJob.jobId,
+            reason: 'MEDIACONVERT_JOB_FAILED',
+          }),
+          'Video processing failed',
+        ],
+      ]);
+      expect(linesFor(warn, unreachableJob.fileId)).toEqual([
+        [
+          expect.objectContaining({ jobId: unreachableJob.jobId }),
+          'MediaConvert status poll failed',
+        ],
+      ]);
+      expect(linesFor(error, unreachableJob.fileId)).toHaveLength(0);
+    } finally {
+      mediaConvertGetJobFailures.delete(unreachableJob.jobId);
+      warn.mockRestore();
+      error.mockRestore();
+    }
   });
 
   it('handles concurrent completion requests with one processing winner', async () => {

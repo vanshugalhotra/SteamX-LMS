@@ -36,8 +36,9 @@ export class PermissionsService implements OnModuleInit {
       );
     }
 
+    // Every authenticated route would answer 403, so a human has to act: error, not warn.
     if (this.permissionsByRole.size === 0) {
-      this.logger.warn(
+      this.logger.error(
         'No role-permission mappings loaded — all permission checks will deny until restart with data.',
       );
     }

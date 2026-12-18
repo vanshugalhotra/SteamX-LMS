@@ -81,8 +81,11 @@ export function buildPinoHttpOptions(config: ConfigService<Env, true>): Record<s
         ...(typeof res.locals.errorCode === 'string' ? { errorCode: res.locals.errorCode } : {}),
       };
     },
+    // One error signal per 500: when the exception filter already logged it (with the stack), the
+    // access line is a warn record of the request, not a second error.
     customLogLevel: (_req: IncomingMessage, res: ServerResponse, error?: Error) => {
-      if (error || res.statusCode >= 500) return 'error';
+      const reported = (res as Partial<Response>).locals?.serverErrorLogged === true;
+      if (error || res.statusCode >= 500) return reported ? 'warn' : 'error';
       if (res.statusCode >= 400) return 'warn';
       return 'info';
     },

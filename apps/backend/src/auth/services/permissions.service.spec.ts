@@ -10,8 +10,8 @@ describe('PermissionsService', () => {
     vi.restoreAllMocks();
   });
 
-  it('warns when no role-permission mappings are loaded', async () => {
-    const logger = { setContext: vi.fn(), warn: vi.fn() };
+  it('logs an error when no role-permission mappings are loaded', async () => {
+    const logger = { setContext: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const repository = { findRolePermissions: vi.fn().mockResolvedValue([]) };
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -24,15 +24,15 @@ describe('PermissionsService', () => {
 
     await service.onModuleInit();
 
-    expect(logger.warn).toHaveBeenCalledWith(
+    expect(logger.error).toHaveBeenCalledWith(
       'No role-permission mappings loaded — all permission checks will deny until restart with data.',
     );
     expect(service.has('admin', PERMISSION.USER_PASSWORD_RESET)).toBe(false);
     await moduleRef.close();
   });
 
-  it('does not warn when role-permission mappings are loaded', async () => {
-    const logger = { setContext: vi.fn(), warn: vi.fn() };
+  it('does not log when role-permission mappings are loaded', async () => {
+    const logger = { setContext: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const repository = {
       findRolePermissions: vi.fn().mockResolvedValue([
         {
@@ -52,7 +52,7 @@ describe('PermissionsService', () => {
 
     await service.onModuleInit();
 
-    expect(logger.warn).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
     expect(service.has('admin', PERMISSION.USER_PASSWORD_RESET)).toBe(true);
     await moduleRef.close();
   });

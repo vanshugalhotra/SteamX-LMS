@@ -152,8 +152,12 @@ function normalizeBlock(
   };
 }
 
-/** Validates the lesson envelope and returns either a complete normalized tree or issues. */
-function validate(input: unknown): ValidationResult {
+/**
+ * Validates the lesson envelope and returns either a complete normalized tree or issues. An exception
+ * here is a validator bug, not bad input (the body is parsed JSON), so it is left to reach the global
+ * filter as a logged 500 instead of being reported to the author as invalid content.
+ */
+export function validateLessonContent(input: unknown): ValidationResult {
   const issues: Issue[] = [];
   if (!isObject(input) || !Array.isArray(input.blocks)) {
     return {
@@ -176,19 +180,6 @@ function validate(input: unknown): ValidationResult {
   }
   if (issues.length > 0) return { ok: false, issues };
   return { ok: true, blocks };
-}
-
-/** Public boundary: malformed input always produces issues instead of escaping as an exception. */
-export function validateLessonContent(input: unknown): ValidationResult {
-  try {
-    return validate(input);
-  } catch {
-    // Keep this validator total even if an unexpected runtime value throws during inspection.
-    return {
-      ok: false,
-      issues: [{ path: 'blocks', code: 'INVALID_CONTENT', message: 'Lesson content is invalid.' }],
-    };
-  }
 }
 
 /** Returns unique asset IDs from top-level blocks and column children. */

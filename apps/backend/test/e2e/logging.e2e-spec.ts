@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { IsEmail, IsString } from 'class-validator';
+import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import { App } from 'supertest/types.js';
 import request from 'supertest';
@@ -17,6 +18,7 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/configure-app.js';
 import { Public } from '../../src/auth/decorators/public.decorator.js';
 import { AuthenticatedOnly } from '../../src/auth/decorators/authenticated-only.decorator.js';
+import { ContentStatus } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { createTwoSchoolFixture, TENANCY_TEST_PASSWORD } from '../support/factories/fixtures.js';
 import { loginAsCookie } from '../support/login.js';
@@ -26,6 +28,15 @@ import type { Env } from '../../src/config/env.schema.js';
 import { PINO_HTTP_STREAM, setPinoHttpStreamForTests } from '../../src/logging/logging.module.js';
 import { buildPinoHttpOptions } from '../../src/logging/logging.module.js';
 import pino from 'pino';
+import { vi } from 'vitest';
+
+// ConfigModule reads LOG_LEVEL when AppModule is imported, and .env.test sets it to silent. Without
+// this hoisted override the capture stream stays empty and every "not logged" assertion passes vacuously.
+const previousLogLevel = vi.hoisted(() => {
+  const previous = process.env.LOG_LEVEL;
+  process.env.LOG_LEVEL = 'trace';
+  return previous;
+});
 
 class LoggingValidationBody {
   @IsString()
@@ -79,11 +90,8 @@ describe('Request logging (e2e)', () => {
   let stream: Writable;
   let adminCookie: string;
   let studentCookie: string;
-  let previousLogLevel: string | undefined;
 
   beforeAll(async () => {
-    previousLogLevel = process.env.LOG_LEVEL;
-    process.env.LOG_LEVEL = 'trace';
     streamChunks = [];
     stream = new Writable({
       write(chunk, _encoding, callback) {
@@ -216,6 +224,7 @@ describe('Request logging (e2e)', () => {
       .filter((line) => line.length > 0)
       .map((line) => JSON.parse(line) as Record<string, unknown>);
 
+    expect(lines.length).toBeGreaterThan(0);
     const serialized = JSON.stringify(lines);
     expect(serialized).not.toContain(TENANCY_TEST_PASSWORD);
     expect(serialized).not.toContain(wrongPassword);
@@ -358,6 +367,93 @@ describe('Request logging (e2e)', () => {
     expect(directSerialized).not.toMatch(
       /answerText|overallFeedback|filename|gradePercent|rubricLevels|feedback/i,
     );
+  });
+
+  // Level policy: error means a human should look. Routine client mistakes must never produce an
+  // error line (that includes Prisma's own error event on FK/unique/missing-row failures), and one
+  // 500 must produce exactly one error line.
+  it('logs no error line for client mistakes and exactly one for a 500', async () => {
+    const tag = '30000000-0000-4000-8000-0000000000';
+    const ids = {
+      wrongPassword: `${tag}01`,
+      validation: `${tag}02`,
+      blockedDelete: `${tag}03`,
+      missingDelete: `${tag}04`,
+      expiredSubscription: `${tag}05`,
+      forced500: `${tag}06`,
+    };
+    const usedCourse = await prisma.course.create({ data: { title: `Logging ${randomUUID()}` } });
+    await prisma.module.create({
+      data: { courseId: usedCourse.id, title: 'Module', position: 1 },
+    });
+    const unsubscribedCourse = await prisma.course.create({
+      data: { title: `Unsubscribed ${randomUUID()}`, status: ContentStatus.ACTIVE },
+    });
+    const firstLine = streamChunks.length;
+    const server = app.getHttpServer();
+
+    await request(server)
+      .post('/api/v1/auth/login')
+      .set('Origin', origin)
+      .set('X-Request-Id', ids.wrongPassword)
+      .send({ steamxId: fixture.admin.steamxId, password: 'wrong-password' })
+      .expect(401);
+    await request(server)
+      .post('/api/v1/test-logging/validation')
+      .set('Origin', origin)
+      .set('X-Request-Id', ids.validation)
+      .send({ password: 1, email: 'bad' })
+      .expect(400);
+    await request(server)
+      .delete(`/api/v1/courses/${usedCourse.id}`)
+      .set('Origin', origin)
+      .set('Cookie', adminCookie)
+      .set('X-Request-Id', ids.blockedDelete)
+      .expect(409);
+    await request(server)
+      .delete(`/api/v1/courses/${randomUUID()}`)
+      .set('Origin', origin)
+      .set('Cookie', adminCookie)
+      .set('X-Request-Id', ids.missingDelete)
+      .expect(404);
+    const expired = await request(server)
+      .post('/api/v1/deliveries')
+      .set('Origin', origin)
+      .set('Cookie', adminCookie)
+      .set('X-Request-Id', ids.expiredSubscription)
+      .send({
+        schoolId: fixture.schoolA.school.id,
+        courseId: unsubscribedCourse.id,
+        academicYear: '2030-31',
+        label: `Group ${randomUUID().slice(0, 8)}`,
+      })
+      .expect(403);
+    expect(expired.body.code).toBe('SUBSCRIPTION_EXPIRED');
+    await request(server)
+      .get('/api/v1/test-logging/forced-500')
+      .set('X-Request-Id', ids.forced500)
+      .expect(500);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    const lines = streamChunks
+      .slice(firstLine)
+      .join('')
+      .split(/\r?\n/)
+      .filter((line) => line.trim().length > 0)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    const alarmLines = lines.filter((line) => line.level === 'error' || line.level === 'fatal');
+
+    expect(alarmLines).toEqual([
+      expect.objectContaining({ requestId: ids.forced500, msg: 'Unhandled request error' }),
+    ]);
+    expect(
+      lines.filter((line) => line.requestId === ids.forced500 && line.statusCode === 500),
+    ).toEqual(expect.arrayContaining([expect.objectContaining({ level: 'warn' })]));
+
+    await prisma.module.deleteMany({ where: { courseId: usedCourse.id } });
+    await prisma.course.deleteMany({
+      where: { id: { in: [usedCourse.id, unsubscribedCourse.id] } },
+    });
   });
 
   afterAll(async () => {

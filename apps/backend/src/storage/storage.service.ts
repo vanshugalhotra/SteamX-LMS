@@ -20,10 +20,10 @@ export const MAX_SNIFF_BYTES = 4096; // Enough for magic-byte checks.
 // Keep download limits local to the storage abstraction.
 export const MAX_DOWNLOAD_URL_TTL_SECONDS = 12 * 60 * 60;
 
-/** Raised when an expected storage object does not exist. */
+/** Raised when an expected storage object does not exist. Carries no key: errors can reach logs. */
 export class StorageObjectNotFoundError extends Error {
-  constructor(key: string) {
-    super(`Storage object not found: ${key}`);
+  constructor() {
+    super('Storage object not found');
     this.name = StorageObjectNotFoundError.name;
   }
 }

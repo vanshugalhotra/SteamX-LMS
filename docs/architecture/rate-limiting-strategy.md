@@ -50,13 +50,13 @@ Defined in [throttling.module.ts](../../apps/backend/src/throttling/throttling.m
 
 Defined in [prisma.service.ts](../../apps/backend/src/prisma/prisma.service.ts), [app-constants.ts](../../apps/backend/src/config/app-constants.ts), and [health.service.ts](../../apps/backend/src/health/health.service.ts).
 
-| Setting                              | Source                               | Value                                        | Failure / behavior                                                                               |
-| ------------------------------------ | ------------------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Pool max connections                 | `DB_POOL_MAX`                        | `10` per task (`1`–`50`)                     | Limits concurrent DB work per task                                                               |
-| Connection acquire timeout           | `DB_CONNECTION_TIMEOUT_MILLISECONDS` | `5_000 ms`                                   | Returns `503 DATABASE_UNAVAILABLE`; pool-exhaustion `warn` log throttled to once per `60_000 ms` |
-| Query statement timeout              | `DB_STATEMENT_TIMEOUT_MILLISECONDS`  | `15_000 ms`                                  | Returns `503 DATABASE_QUERY_TIMEOUT`                                                             |
-| Idle connection / lifetime / idle tx | `prisma.service.ts`                  | `30_000 ms` / `1_800 s` / `30_000 ms`        | Reclaims idle or stuck transactions                                                              |
-| Readiness probe timeout              | `health.service.ts`                  | `2_000 ms` (`1_500 ms` SQL, `1_000 ms` wait) | Returns `503` without consuming long pool slots                                                  |
+| Setting                              | Source                               | Value                                        | Failure / behavior                                                                              |
+| ------------------------------------ | ------------------------------------ | -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Pool max connections                 | `DB_POOL_MAX`                        | `10` per task (`1`–`50`)                     | Limits concurrent DB work per task                                                              |
+| Connection acquire timeout           | `DB_CONNECTION_TIMEOUT_MILLISECONDS` | `5_000 ms`                                   | Returns `503 DATABASE_UNAVAILABLE`; pool-exhaustion `error` log sampled to once per `60_000 ms` |
+| Query statement timeout              | `DB_STATEMENT_TIMEOUT_MILLISECONDS`  | `15_000 ms`                                  | Returns `503 DATABASE_QUERY_TIMEOUT`                                                            |
+| Idle connection / lifetime / idle tx | `prisma.service.ts`                  | `30_000 ms` / `1_800 s` / `30_000 ms`        | Reclaims idle or stuck transactions                                                             |
+| Readiness probe timeout              | `health.service.ts`                  | `2_000 ms` (`1_500 ms` SQL, `1_000 ms` wait) | Returns `503` without consuming long pool slots                                                 |
 
 ## Known Limitations and Bewares
 

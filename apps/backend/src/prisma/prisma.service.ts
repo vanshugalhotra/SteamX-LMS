@@ -19,7 +19,7 @@ const MAX_LOGGED_SQL_LENGTH = 500;
 
 type PrismaEventClient = {
   $on(
-    event: 'warn' | 'error' | 'query',
+    event: 'warn' | 'query',
     callback: (event: { target?: string; query?: string; duration?: number }) => void,
   ): void;
 };
@@ -64,9 +64,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
     super({
       adapter: new PrismaPg(pool),
+      // No 'error' event: Prisma emits it for every failed query, including the unique and FK
+      // violations the app maps to 409/404. Real failures are thrown and logged once by the caller.
       log: [
         { emit: 'event', level: 'warn' },
-        { emit: 'event', level: 'error' },
         ...(['debug', 'trace'].includes(logLevel)
           ? [{ emit: 'event' as const, level: 'query' as const }]
           : []),
@@ -80,9 +81,6 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     eventClient.$on('warn', (event) => {
       this.logger.warn({ target: event.target }, 'Prisma warning');
     });
-    eventClient.$on('error', (event) => {
-      this.logger.error({ target: event.target }, 'Prisma error');
-    });
     eventClient.$on('query', (event) => {
       if (typeof event.duration !== 'number' || event.duration <= SLOW_QUERY_MS) return;
       if (typeof event.query !== 'string') return;
@@ -91,22 +89,25 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       this.logger.warn(fields, 'Slow Prisma query');
     });
 
-    // Without this listener, a dropped idle connection crashes the process.
+    // Without this listener, a dropped idle connection crashes the process. pg discards the client
+    // and the next query reconnects; if the database stays down, requests and jobs log at error.
     this.pool.on('error', (err) => {
-      this.logger.error({ err }, 'Idle PostgreSQL client error');
+      this.logger.warn({ err }, 'Idle PostgreSQL client error');
     });
   }
 
-  /** Fails application startup when the database cannot be reached. */
+  /**
+   * Fails application startup when the database cannot be reached. Not logged here: main.ts logs
+   * the startup failure once, and the wrapped message names the dependency.
+   */
   async onModuleInit(): Promise<void> {
     try {
       await this.$connect();
       await this.$queryRaw`SELECT 1`;
       this.logger.info('Connected to PostgreSQL');
     } catch (error) {
-      this.logger.error({ err: error }, 'Failed to connect to PostgreSQL');
       await this.close();
-      throw error;
+      throw new Error('Failed to connect to PostgreSQL', { cause: error });
     }
   }
 
@@ -116,17 +117,20 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     this.logger.info('Disconnected from PostgreSQL');
   }
 
-  /** Attempts both close operations so a Prisma disconnect failure does not leak the pool. */
+  /**
+   * Attempts both close operations so a Prisma disconnect failure does not leak the pool.
+   * Failures are warnings: the process is stopping and nothing is left to fix.
+   */
   private async close(): Promise<void> {
     try {
       await this.$disconnect();
     } catch (err) {
-      this.logger.error({ err }, 'Failed to disconnect Prisma');
+      this.logger.warn({ err }, 'Failed to disconnect Prisma');
     }
     try {
       await this.pool.end();
     } catch (err) {
-      this.logger.error({ err }, 'Failed to close PostgreSQL pool');
+      this.logger.warn({ err }, 'Failed to close PostgreSQL pool');
     }
   }
 }
