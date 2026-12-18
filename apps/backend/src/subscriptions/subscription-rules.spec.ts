@@ -1,8 +1,4 @@
-import {
-  addDateDays,
-  decideSubscriptionRevoke,
-  toDateOnly,
-} from './subscription-rules.js';
+import { addDateDays, decideSubscriptionRevoke, toDateOnly } from './subscription-rules.js';
 
 describe('subscription rules', () => {
   it.each([

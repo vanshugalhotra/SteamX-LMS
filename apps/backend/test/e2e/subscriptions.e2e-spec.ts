@@ -525,9 +525,7 @@ describe('Subscriptions API (e2e)', () => {
 
     const response = await call('get', '', adminCookie).query({ courseId: pair.courseId });
 
-    expect(
-      response.body.items.map((item: Term) => [item.status, item.activeDeliveries]),
-    ).toEqual([
+    expect(response.body.items.map((item: Term) => [item.status, item.activeDeliveries])).toEqual([
       ['UPCOMING', null],
       ['ACTIVE', 1],
       ['EXPIRED', null],
