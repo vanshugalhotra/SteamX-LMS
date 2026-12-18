@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api-client';
 import {
   completeStudentLesson,
+  fetchStudentAssignmentGrades,
   fetchStudentDeliveryOutline,
   fetchStudentDeliveryProgress,
   fetchStudentLessonAssetAccess,
@@ -19,6 +20,12 @@ beforeEach(() => {
 });
 
 describe('student delivery learning APIs', () => {
+  it("fetches this student's grades and server-computed average for a delivery", async () => {
+    await fetchStudentAssignmentGrades('delivery-1');
+
+    expect(mockedApiFetch).toHaveBeenCalledWith('/learning/deliveries/delivery-1/grades');
+  });
+
   it('fetches the student-scoped delivery outline', async () => {
     await fetchStudentDeliveryOutline('delivery-1');
 

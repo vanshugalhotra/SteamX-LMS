@@ -113,6 +113,26 @@ export interface StudentAssignmentGrade {
   letter: string;
 }
 
+export interface StudentAssignmentGradeRecord {
+  assignmentId: string;
+  title: string;
+  dueAt: string | null;
+  moduleId: string | null;
+  lessonId: string | null;
+  submittedAt: string;
+  isLate: boolean;
+  grade: StudentAssignmentGrade & {
+    rubricLevels: string[] | null;
+    feedback: string | null;
+    gradedAt: string;
+  };
+}
+
+export interface StudentAssignmentGrades {
+  average: (StudentAssignmentGrade & { gradedCount: number }) | null;
+  items: StudentAssignmentGradeRecord[];
+}
+
 export interface StudentAssignmentSummary {
   id: string;
   title: string;

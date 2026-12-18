@@ -68,6 +68,7 @@ export const PATHS = {
     dashboard: `${STUDENT_BASE}/dashboard`,
     courses: `${STUDENT_BASE}/courses`,
     assignments: `${STUDENT_BASE}/assignments`,
+    grades: `${STUDENT_BASE}/grades`,
     assignment: (deliveryId: string, assignmentId: string) =>
       `${STUDENT_BASE}/assignments/${deliveryId}/${assignmentId}`,
     course: (deliveryId: string) => `${STUDENT_BASE}/courses/${deliveryId}`,

@@ -149,6 +149,12 @@ export function StudentLayout() {
                 group: 'Student',
                 icon: <PortalIcon name="assignments" />,
               },
+              {
+                label: 'Grades',
+                to: PATHS.student.grades,
+                group: 'Student',
+                icon: <PortalIcon name="grades" />,
+              },
             ]}
             placeholder="Search or jump to a page"
             ariaLabel="Search or jump to a page"
