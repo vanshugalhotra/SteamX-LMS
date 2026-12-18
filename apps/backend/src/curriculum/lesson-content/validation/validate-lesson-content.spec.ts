@@ -325,4 +325,65 @@ describe('validateLessonContent', () => {
       expect(validateLessonContent(input).ok).toBe(false);
     },
   );
+
+  describe('display options', () => {
+    it('keeps valid options on image, video, two-column and accordion blocks', () => {
+      const result = validateLessonContent({
+        blocks: [
+          block(BlockType.IMAGE, 1, { assetId: id(40), content: { size: 'small' } }),
+          block(BlockType.VIDEO, 2, { assetId: id(41), content: { size: 'full' } }),
+          block(BlockType.TWO_COLUMN, 3, {
+            content: { gap: 'large', split: '33-67' },
+            columns: [null, null],
+          }),
+          block(BlockType.ACCORDION, 4, {
+            content: { title: 'Hint', body: richDoc, variant: 'hint' },
+          }),
+        ],
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.blocks.map((item) => item.content)).toEqual([
+        { size: 'small' },
+        { size: 'full' },
+        { gap: 'large', split: '33-67' },
+        { title: 'Hint', body: richDoc, variant: 'hint' },
+      ]);
+    });
+
+    it.each([
+      [block(BlockType.IMAGE, 1, { assetId: id(42), content: { size: 'huge' } }), 'size'],
+      [block(BlockType.VIDEO, 1, { assetId: id(43), content: { size: 50 } }), 'size'],
+      [block(BlockType.VIDEO, 1, { assetId: id(43), content: { size: null } }), 'size'],
+      [block(BlockType.TWO_COLUMN, 1, { content: { gap: '12px' }, columns: [null, null] }), 'gap'],
+      [
+        block(BlockType.TWO_COLUMN, 1, { content: { split: '40-60' }, columns: [null, null] }),
+        'split',
+      ],
+      [
+        block(BlockType.ACCORDION, 1, { content: { title: 'T', body: richDoc, variant: 'quiz' } }),
+        'variant',
+      ],
+    ])('rejects an invalid option %j', (item, field) => {
+      const result = validateLessonContent({ blocks: [item] });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.issues).toContainEqual(
+          expect.objectContaining({ code: 'INVALID_CONTENT', path: `blocks[0].content.${field}` }),
+        );
+      }
+    });
+
+    it('rejects options on blocks that do not support them', () => {
+      const result = validateLessonContent({
+        blocks: [block(BlockType.PDF, 1, { assetId: id(44), content: { size: 'small' } })],
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.issues).toContainEqual(
+          expect.objectContaining({ code: 'UNKNOWN_FIELD', path: 'blocks[0].content.size' }),
+        );
+      }
+    });
+  });
 });

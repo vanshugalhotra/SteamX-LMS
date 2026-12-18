@@ -18,6 +18,20 @@ const issueFor = (input: unknown) => {
   const result = lesson(input);
   return result.ok ? undefined : result.issues[0];
 };
+const paragraph = { type: 'paragraph', content: [{ type: 'text', text: 'x' }] };
+const markedText = (marks: unknown[]) => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text: 'x', marks }],
+});
+const cell = (type: string, attrs?: Record<string, unknown>) => ({
+  type,
+  ...(attrs ? { attrs } : {}),
+  content: [paragraph],
+});
+const table = (...cells: unknown[]) => ({
+  type: 'table',
+  content: [{ type: 'tableRow', content: cells }],
+});
 
 describe('TipTap rich-text normalizer', () => {
   it.each([
@@ -59,7 +73,7 @@ describe('TipTap rich-text normalizer', () => {
   it.each([
     [{ type: 'image' }, 'UNSUPPORTED_NODE'],
     [
-      { type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'highlight' }] }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'comment' }] }] },
       'UNSUPPORTED_MARK',
     ],
     [{ type: 'paragraph', attrs: { class: 'x' } }, 'UNSUPPORTED_ATTRIBUTE'],
@@ -243,5 +257,197 @@ describe('TipTap rich-text normalizer', () => {
     const result = lesson(input);
     expect(result.ok).toBe(true);
     if (result.ok) expect(validateLessonContent({ blocks: result.blocks })).toEqual(result);
+  });
+
+  describe('lesson builder elements', () => {
+    it.each([
+      ['superscript', [{ type: 'superscript' }]],
+      ['subscript', [{ type: 'subscript' }]],
+      ['highlight', [{ type: 'highlight', attrs: { color: 'yellow' } }]],
+      ['text color', [{ type: 'textStyle', attrs: { color: 'blue' } }]],
+    ])('accepts the %s mark', (_name, marks) => {
+      expect(lesson(document(markedText(marks))).ok).toBe(true);
+    });
+
+    it.each([
+      ['callout', { type: 'callout', attrs: { variant: 'warning' }, content: [paragraph] }],
+      [
+        'checklist',
+        {
+          type: 'taskList',
+          content: [{ type: 'taskItem', attrs: { checked: true }, content: [paragraph] }],
+        },
+      ],
+      [
+        'table with header and body rows',
+        {
+          type: 'table',
+          content: [
+            { type: 'tableRow', content: [cell('tableHeader'), cell('tableHeader')] },
+            { type: 'tableRow', content: [cell('tableCell'), cell('tableCell')] },
+          ],
+        },
+      ],
+    ])('accepts a %s', (_name, node) => {
+      expect(lesson(document(node)).ok).toBe(true);
+    });
+
+    it.each([
+      [
+        'a CSS color value',
+        [{ type: 'highlight', attrs: { color: '#ff0000' } }],
+        'INVALID_CONTENT',
+      ],
+      [
+        'CSS injected through the color',
+        [{ type: 'textStyle', attrs: { color: 'red; background: url(https://x)' } }],
+        'INVALID_CONTENT',
+      ],
+      ['a highlight without a color', [{ type: 'highlight' }], 'INVALID_CONTENT'],
+      [
+        'a text style font',
+        [{ type: 'textStyle', attrs: { color: 'red', fontFamily: 'Comic Sans' } }],
+        'UNSUPPORTED_ATTRIBUTE',
+      ],
+      [
+        'superscript with subscript',
+        [{ type: 'superscript' }, { type: 'subscript' }],
+        'INVALID_CONTENT',
+      ],
+      ['an inherited object key as a mark', [{ type: 'constructor' }], 'UNSUPPORTED_MARK'],
+    ])('rejects %s', (_name, marks, code) => {
+      expect(issueFor(document(markedText(marks)))?.code).toBe(code);
+    });
+
+    it.each([
+      ['a callout without a variant', { type: 'callout', content: [paragraph] }, 'INVALID_CONTENT'],
+      [
+        'an unknown callout variant',
+        { type: 'callout', attrs: { variant: 'danger' }, content: [paragraph] },
+        'INVALID_CONTENT',
+      ],
+      [
+        'an empty callout',
+        { type: 'callout', attrs: { variant: 'tip' }, content: [] },
+        'INVALID_CONTENT',
+      ],
+      [
+        'a heading inside a callout',
+        {
+          type: 'callout',
+          attrs: { variant: 'tip' },
+          content: [{ type: 'heading', attrs: { level: 2 } }],
+        },
+        'INVALID_CONTENT',
+      ],
+      [
+        'a non-boolean checked value',
+        {
+          type: 'taskList',
+          content: [{ type: 'taskItem', attrs: { checked: 'yes' }, content: [paragraph] }],
+        },
+        'INVALID_CONTENT',
+      ],
+      [
+        'a task item outside a checklist',
+        { type: 'bulletList', content: [{ type: 'taskItem', content: [paragraph] }] },
+        'INVALID_CONTENT',
+      ],
+      ['an empty table', { type: 'table', content: [] }, 'INVALID_CONTENT'],
+      [
+        'an empty row',
+        { type: 'table', content: [{ type: 'tableRow', content: [] }] },
+        'INVALID_CONTENT',
+      ],
+      ['an empty cell', table({ type: 'tableCell', content: [] }), 'INVALID_CONTENT'],
+      [
+        'a row outside a table',
+        { type: 'tableRow', content: [cell('tableCell')] },
+        'INVALID_CONTENT',
+      ],
+      ['a merged cell', table(cell('tableCell', { colspan: 2 })), 'INVALID_CONTENT'],
+      ['a merged header cell', table(cell('tableHeader', { rowspan: 2 })), 'INVALID_CONTENT'],
+      ['a resized column', table(cell('tableCell', { colwidth: [120] })), 'UNSUPPORTED_ATTRIBUTE'],
+      [
+        'a table inside a cell',
+        table({ type: 'tableCell', content: [table(cell('tableCell'))] }),
+        'INVALID_CONTENT',
+      ],
+      [
+        'a callout inside a quote',
+        {
+          type: 'blockquote',
+          content: [{ type: 'callout', attrs: { variant: 'tip' }, content: [paragraph] }],
+        },
+        'INVALID_CONTENT',
+      ],
+      ['a nested doc', { type: 'doc', content: [] }, 'UNSUPPORTED_NODE'],
+      ['an inherited object key as a node', { type: 'toString' }, 'UNSUPPORTED_NODE'],
+    ])('rejects %s', (_name, node, code) => {
+      expect(issueFor(document(node))?.code).toBe(code);
+    });
+
+    it.each([
+      ['no attributes', { type: 'textStyle' }],
+      ['only null attributes', { type: 'textStyle', attrs: { color: null, fontFamily: null } }],
+    ])('drops a text style mark with %s', (_name, mark) => {
+      const result = lesson(document(markedText([{ type: 'bold' }, mark])));
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const content = result.blocks[0]?.content as {
+        doc: { content: Array<{ content: Array<{ marks?: unknown[] }> }> };
+      };
+      expect(content.doc.content[0]?.content[0]?.marks).toEqual([{ type: 'bold' }]);
+    });
+
+    it('fits an 8x6 table with marks and a nested list in a cell within the limits', () => {
+      const listCell = {
+        type: 'tableCell',
+        content: [
+          {
+            type: 'bulletList',
+            content: [
+              {
+                type: 'listItem',
+                content: [
+                  paragraph,
+                  {
+                    type: 'bulletList',
+                    content: [{ type: 'listItem', content: [markedText([{ type: 'bold' }])] }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      const markedCell = (type: string) => ({
+        type,
+        content: [markedText([{ type: 'highlight', attrs: { color: 'yellow' } }])],
+      });
+      const rows = Array.from({ length: 8 }, (_, rowIndex) => ({
+        type: 'tableRow',
+        content: Array.from({ length: 6 }, (_, cellIndex): unknown => {
+          if (rowIndex === 0) return markedCell('tableHeader');
+          return rowIndex === 1 && cellIndex === 0 ? listCell : markedCell('tableCell');
+        }),
+      }));
+      expect(lesson(document({ type: 'table', content: rows })).ok).toBe(true);
+    });
+
+    it('keeps 1x1 cell spans and drops TipTap null defaults', () => {
+      const result = lesson(
+        document(table(cell('tableCell', { colspan: 1, rowspan: 1, colwidth: null }))),
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const content = result.blocks[0]?.content as {
+        doc: { content: Array<{ content: Array<{ content: Array<Record<string, unknown>> }> }> };
+      };
+      expect(content.doc.content[0]?.content[0]?.content[0]?.attrs).toEqual({
+        colspan: 1,
+        rowspan: 1,
+      });
+    });
   });
 });

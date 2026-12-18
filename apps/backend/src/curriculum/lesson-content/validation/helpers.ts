@@ -61,3 +61,21 @@ export function optionalText(
   }
   return trimmed || undefined;
 }
+
+/**
+ * Reads an optional display option that must be one of `allowed`.
+ * @returns The value, or undefined when it is absent or invalid (an issue is added when invalid).
+ */
+export function optionalChoice<T extends string>(
+  value: unknown,
+  path: string,
+  allowed: readonly T[],
+  issues: Issue[],
+): T | undefined {
+  if (value === undefined) return undefined;
+  const match = allowed.find((option) => option === value);
+  if (match === undefined) {
+    addIssue(issues, path, 'INVALID_CONTENT', `Value must be one of: ${allowed.join(', ')}.`);
+  }
+  return match;
+}

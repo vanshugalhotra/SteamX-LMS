@@ -57,6 +57,18 @@ examples below show the block shape; UUIDs are shortened only for readability.
 ```
 
 `columns` is exactly two entries; each is `null` or one non-layout block. Layouts cannot be nested.
+
+Optional display options (a missing option keeps the original look; other values fail with
+`INVALID_CONTENT`):
+
+| Block        | Field     | Values                             |
+| ------------ | --------- | ---------------------------------- |
+| `IMAGE`      | `size`    | `small`, `medium`, `full`          |
+| `VIDEO`      | `size`    | `small`, `medium`, `full`          |
+| `TWO_COLUMN` | `gap`     | `none`, `small`, `medium`, `large` |
+| `TWO_COLUMN` | `split`   | `50-50`, `33-67`, `67-33`          |
+| `ACCORDION`  | `variant` | `default`, `hint`                  |
+
 Asset IDs are top-level block fields. Supported blocks are `RICH_TEXT`, `ACCORDION`, `IMAGE`,
 `VIDEO`, `PDF`, and `TWO_COLUMN`; PPTX is not accepted. Titles, alt text, and captions are trimmed;
 empty optional alt text and captions are omitted. Text, titles, alt text, and captions must not
@@ -157,14 +169,29 @@ See [API error codes](../api/error-codes.md) for the oversized-body response con
 
 ## Rich-text whitelist
 
-- **Format:** only `{ format: "tiptap", doc: ... }` is supported.
-- **Nodes:** `doc`, paragraph, heading (level 1–3), bullet/ordered list (start >= 1), list item,
-  blockquote, code block (language <= 30 `[a-z0-9+#-]` chars), horizontal rule, text, hard break.
-  Parent/child structure is validated; other nodes (including image/table) are rejected.
-- **Marks and attributes:** bold, italic, underline, strike, code, and link (`href` required).
-  Duplicate marks are de-duplicated. Null attributes and TipTap link `target`, `rel`, `class` are
-  dropped; other marks/attributes fail. Paragraph/heading `textAlign` is left, center, right, or
-  justify.
+- **Format:** only `{ format: "tiptap", doc: ... }` is supported. Rules live in
+  `rich-text/tiptap-whitelist.ts`; anything not listed there is rejected.
+- **Nodes:** paragraph, heading (level 1-3), bullet/ordered list (start >= 1), list item,
+  blockquote, code block (language <= 30 `[a-z0-9+#-]` chars), horizontal rule, text, hard break,
+  callout, checklist (`taskList`/`taskItem`), and table (`table`, `tableRow`, `tableHeader`,
+  `tableCell`). Callouts, checklists and tables are allowed only at the top level of a document.
+- **Structure:** lists, list items, blockquotes, callouts, checklists, tables, rows and cells must
+  not be empty. List items, blockquotes, callouts and table cells hold paragraphs and lists; task
+  items hold paragraphs.
+- **Callout:** `variant` is required: `note`, `tip`, `warning` or `objective`.
+- **Checklist:** `taskItem.checked` is an optional boolean set by the author. It is display-only;
+  student ticks are not stored.
+- **Table:** no merged cells (`colspan`/`rowspan` must be 1) and no stored column widths. Size is
+  bounded by the node and character limits.
+- **Marks:** bold, italic, underline, strike, code, link (`href` required), superscript, subscript
+  (not both on the same text), highlight and `textStyle` (text color). Duplicate marks are
+  de-duplicated.
+- **Colors:** stored as palette names, never CSS values. Highlight `color`: `yellow`, `green`,
+  `pink`. Text color (`textStyle.color`): `gray`, `red`, `orange`, `green`, `blue`. Both require
+  `color`, except that a `textStyle` with no non-null attributes is dropped, since it has no effect. The renderer maps names to theme styles. Removing a name later makes lessons that use it
+  fail on their next save, so retire names with a data migration.
+- **Attributes:** null attributes and TipTap link `target`, `rel`, `class` are dropped; other
+  attributes fail. Paragraph/heading `textAlign` is left, center, right, or justify.
 - **Links:** absolute `http:`, `https:`, or `mailto:` URLs, no whitespace/control characters, max
   2,000 characters. Relative URLs and other protocols fail.
 
