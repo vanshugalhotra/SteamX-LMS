@@ -4,15 +4,26 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchAllStudentAssignments,
+  fetchStudentDashboardAssignments,
+  fetchStudentDashboardCourses,
+  fetchStudentDashboardRecentGrades,
   fetchStudentAssignmentGrades,
   fetchStudentDeliveryOutline,
 } from './api/api';
-import { useStudentGradeHistory } from './queries';
+import {
+  useStudentDashboardAssignments,
+  useStudentDashboardCourses,
+  useStudentDashboardRecentGrades,
+  useStudentGradeHistory,
+} from './queries';
 
 vi.mock('./api/api', () => ({
   completeStudentLesson: vi.fn(),
   fetchStudentCourses: vi.fn(),
   fetchAllStudentAssignments: vi.fn(),
+  fetchStudentDashboardCourses: vi.fn(),
+  fetchStudentDashboardAssignments: vi.fn(),
+  fetchStudentDashboardRecentGrades: vi.fn(),
   fetchStudentAssignmentGrades: vi.fn(),
   fetchStudentDeliveryOutline: vi.fn(),
   fetchStudentDeliveryProgress: vi.fn(),
@@ -26,6 +37,9 @@ vi.mock('./api/api', () => ({
 const mockedAssignments = vi.mocked(fetchAllStudentAssignments);
 const mockedGrades = vi.mocked(fetchStudentAssignmentGrades);
 const mockedOutline = vi.mocked(fetchStudentDeliveryOutline);
+const mockedDashboardCourses = vi.mocked(fetchStudentDashboardCourses);
+const mockedDashboardAssignments = vi.mocked(fetchStudentDashboardAssignments);
+const mockedDashboardGrades = vi.mocked(fetchStudentDashboardRecentGrades);
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -41,6 +55,9 @@ beforeEach(() => {
   mockedAssignments.mockReset();
   mockedGrades.mockReset();
   mockedOutline.mockReset();
+  mockedDashboardCourses.mockReset();
+  mockedDashboardAssignments.mockReset();
+  mockedDashboardGrades.mockReset();
   mockedAssignments.mockResolvedValue([]);
   mockedGrades.mockResolvedValue({ average: null, items: [] });
   mockedOutline.mockImplementation((deliveryId) =>
@@ -50,6 +67,9 @@ beforeEach(() => {
       modules: [],
     }),
   );
+  mockedDashboardCourses.mockResolvedValue([]);
+  mockedDashboardAssignments.mockResolvedValue({ total: 0, items: [] });
+  mockedDashboardGrades.mockResolvedValue({ items: [] });
 });
 
 describe('useStudentGradeHistory', () => {
@@ -63,6 +83,7 @@ describe('useStudentGradeHistory', () => {
     await waitFor(() => {
       expect(result.current.isSuccess).toBe(true);
     });
+
     expect(mockedGrades).toHaveBeenCalledWith('delivery-1');
     expect(mockedAssignments).toHaveBeenCalledWith('delivery-1');
     expect(mockedOutline).toHaveBeenCalledWith('delivery-1');
@@ -84,6 +105,33 @@ describe('useStudentGradeHistory', () => {
     expect(mockedGrades).not.toHaveBeenCalled();
     expect(mockedAssignments).not.toHaveBeenCalled();
     expect(mockedOutline).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+});
+
+describe('student dashboard queries', () => {
+  it('loads each dashboard resource with its own query and endpoint function', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    const { result } = renderHook(
+      () => ({
+        courses: useStudentDashboardCourses(),
+        assignments: useStudentDashboardAssignments(),
+        grades: useStudentDashboardRecentGrades(),
+      }),
+      { wrapper: Wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.courses.isSuccess).toBe(true);
+      expect(result.current.assignments.isSuccess).toBe(true);
+      expect(result.current.grades.isSuccess).toBe(true);
+    });
+    expect(mockedDashboardCourses).toHaveBeenCalledOnce();
+    expect(mockedDashboardAssignments).toHaveBeenCalledOnce();
+    expect(mockedDashboardGrades).toHaveBeenCalledOnce();
+    expect(result.current.courses.data).toEqual([]);
+    expect(result.current.assignments.data).toEqual({ total: 0, items: [] });
+    expect(result.current.grades.data).toEqual({ items: [] });
     queryClient.clear();
   });
 });
