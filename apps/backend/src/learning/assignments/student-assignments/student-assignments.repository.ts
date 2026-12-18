@@ -1,7 +1,10 @@
 /** Persists learning-owned student assignment reads and visibility filters. */
 import { Injectable } from '@nestjs/common';
 import { Prisma, SubmissionStatus } from '../../../generated/prisma/client.js';
-import { studentAssignmentVisibilityWhere } from '../../../entitlement/learning-visibility.js';
+import {
+  studentAssignmentVisibilityWhere,
+  studentGradeVisibleSql,
+} from '../../../entitlement/learning-visibility.js';
 import {
   revealCorrectness,
   STUDENT_SUBMISSION_STATE,
@@ -41,6 +44,7 @@ const STUDENT_ASSIGNMENT_DETAIL_SELECT = {
       gradePercent: true,
       rubricLevels: true,
       overallFeedback: true,
+      gradedById: true,
       gradedAt: true,
       answers: {
         orderBy: [{ itemId: 'asc' }],
@@ -61,6 +65,7 @@ export const STUDENT_SUBMISSION_SELECT = {
   gradePercent: true,
   rubricLevels: true,
   overallFeedback: true,
+  gradedById: true,
   gradedAt: true,
   answers: {
     orderBy: [{ itemId: 'asc' }],
@@ -141,6 +146,7 @@ export class StudentAssignmentsRepository {
       lessonId?: string;
       moduleId?: string;
     },
+    now: Date,
   ): Promise<{ items: StudentAssignmentListRecord[]; total: number }> {
     const filters = Prisma.sql`
       ${query.lessonId === undefined ? Prisma.empty : Prisma.sql`AND a.lesson_id = ${query.lessonId}::uuid`}
@@ -167,7 +173,8 @@ export class StudentAssignmentsRepository {
           s.status::text AS "submissionStatus",
           s.submitted_at AS "submittedAt",
           s.due_at_at_submission AS "dueAtAtSubmission",
-          s.grade_percent::text AS "gradePercent"
+          CASE WHEN ${studentGradeVisibleSql('a', 's', now)} THEN s.grade_percent::text END
+            AS "gradePercent"
         FROM assignments a
         LEFT JOIN submissions s
           ON s.assignment_id = a.id
@@ -193,7 +200,11 @@ export class StudentAssignmentsRepository {
     return { items, total: totals[0]?.total ?? 0 };
   }
 
-  findGrades(deliveryId: string, studentId: string): Promise<StudentAssignmentGradeRecord[]> {
+  findGrades(
+    deliveryId: string,
+    studentId: string,
+    now: Date,
+  ): Promise<StudentAssignmentGradeRecord[]> {
     return this.prisma.$queryRaw<StudentAssignmentGradeRecord[]>(Prisma.sql`
       SELECT
         a.id::text AS id,
@@ -217,6 +228,7 @@ export class StudentAssignmentsRepository {
       WHERE ${studentAssignmentVisibilityWhere(deliveryId)}
         AND s.status = ${SubmissionStatus.GRADED}::submission_status
         AND s.grade_percent IS NOT NULL
+        AND ${studentGradeVisibleSql('a', 's', now)}
       ORDER BY s.graded_at DESC, a.id ASC
     `);
   }

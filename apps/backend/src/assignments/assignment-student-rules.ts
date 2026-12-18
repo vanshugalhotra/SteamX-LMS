@@ -58,3 +58,19 @@ export function revealCorrectness(
 ): boolean {
   return !allowResubmission || (dueAt !== null && now > dueAt);
 }
+
+/**
+ * Shows a grade to its student. An auto-graded (MCQ) score follows `revealCorrectness`: while
+ * resubmission is open, the score would reveal which answers are right one change at a time.
+ * Teacher grades always show. SQL twin: `studentGradeVisibleSql` (learning-visibility.ts).
+ */
+export function showStudentGrade(
+  assignment: { allowResubmission: boolean; dueAt: Date | null },
+  submission: { gradedById: string | null },
+  now: Date,
+): boolean {
+  return (
+    submission.gradedById !== null ||
+    revealCorrectness(assignment.allowResubmission, assignment.dueAt, now)
+  );
+}

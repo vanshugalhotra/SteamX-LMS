@@ -162,7 +162,7 @@ export class DashboardService {
     studentId: string,
     schoolId: string,
   ): Promise<StudentRecentGradesResponseDto> {
-    const rows = await this.dashboard.findStudentRecentGrades(studentId, schoolId);
+    const rows = await this.dashboard.findStudentRecentGrades(studentId, schoolId, new Date());
     return Object.assign(new StudentRecentGradesResponseDto(), {
       items: rows.map(toStudentRecentGradeItem),
     });

@@ -792,7 +792,11 @@ describe('Student dashboard (e2e)', () => {
       expect(
         await app
           .get(DashboardRepository)
-          .findStudentRecentGrades(fixture.schoolB.student.id, fixture.schoolB.school.id),
+          .findStudentRecentGrades(
+            fixture.schoolB.student.id,
+            fixture.schoolB.school.id,
+            new Date(),
+          ),
       ).toEqual([]);
     });
   });

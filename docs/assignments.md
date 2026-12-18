@@ -96,4 +96,8 @@ Template blueprints and option answer keys are never returned to students. Teach
 `GET /assignment-templates/:id` for templates they can see (deliberate, client decision). Student-facing
 option objects never include `isCorrect`. Assignment detail may reveal correctness on the student's
 own multiple-choice answers after grading when resubmission is disabled or the due date has passed.
+The auto-graded score follows the same rule: while resubmission is enabled and the due date has not
+passed, the submission shows `GRADED` with `grade: null`, and grade lists and averages leave it out.
+Otherwise a student could change one answer per resubmit and read the score to find each correct
+option. Teacher grades are always shown.
 It never reveals another student's answers, files, or grades.

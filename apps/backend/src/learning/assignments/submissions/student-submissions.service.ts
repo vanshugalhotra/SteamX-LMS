@@ -225,7 +225,7 @@ export class StudentSubmissionsService {
           current?.id ? 'Submission resubmitted' : 'Submission created',
         );
       }
-      return toStudentSubmission(result.submission, assignment.dueAt, new Date());
+      return toStudentSubmission(result.submission, assignment, new Date());
     }
 
     throw new Error('Submission retry loop exited unexpectedly.');

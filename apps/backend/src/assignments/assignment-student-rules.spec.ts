@@ -4,6 +4,7 @@ import {
   canSubmit,
   isLate,
   revealCorrectness,
+  showStudentGrade,
   STUDENT_SUBMISSION_STATE,
   submissionState,
 } from './assignment-student-rules.js';
@@ -74,5 +75,18 @@ describe('student assignment rules', () => {
     expect(revealCorrectness(true, dueAt, atDeadline)).toBe(false);
     expect(revealCorrectness(true, dueAt, afterDeadline)).toBe(true);
     expect(revealCorrectness(true, null, afterDeadline)).toBe(false);
+  });
+  it('hides only an auto-graded score while resubmission is open before the deadline', () => {
+    const beforeDeadline = new Date(dueAt.getTime() - 1);
+    const afterDeadline = new Date(dueAt.getTime() + 1);
+    const open = { allowResubmission: true, dueAt };
+    const autoGraded = { gradedById: null };
+
+    expect(showStudentGrade(open, autoGraded, beforeDeadline)).toBe(false);
+    expect(showStudentGrade(open, autoGraded, afterDeadline)).toBe(true);
+    expect(showStudentGrade({ allowResubmission: false, dueAt }, autoGraded, beforeDeadline)).toBe(
+      true,
+    );
+    expect(showStudentGrade(open, { gradedById: 'teacher-id' }, beforeDeadline)).toBe(true);
   });
 });

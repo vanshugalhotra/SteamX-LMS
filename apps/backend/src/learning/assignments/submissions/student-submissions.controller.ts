@@ -92,7 +92,7 @@ export class StudentSubmissionsController {
   @ApiOperation({
     summary: "Submit or replace a student's assignment answers",
     description:
-      'Submits one answer for every text or multiple-choice item and a file list for every FILE_UPLOAD item. Files are staged directly in S3, verified by HEAD, copied to final keys, and committed atomically with answers. A changed submission replaces the prior full set only when allowResubmission is enabled, clearing any previous grade.',
+      'Submits one answer for every text or multiple-choice item and a file list for every FILE_UPLOAD item. Files are staged directly in S3, verified by HEAD, copied to final keys, and committed atomically with answers. A changed submission replaces the prior full set only when allowResubmission is enabled, clearing any previous grade. Multiple-choice work is auto-graded; its grade is null in responses while resubmission is enabled and the due date has not passed.',
   })
   @ApiOkResponse({ type: StudentAssignmentSubmissionDto })
   @ApiBadRequestResponse({ description: 'The request shape or either UUID is invalid.' })

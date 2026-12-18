@@ -10,6 +10,7 @@ import {
   canSubmit,
   isLate,
   revealCorrectness,
+  showStudentGrade,
   STUDENT_SUBMISSION_STATE,
   submissionState,
 } from '../../../assignments/assignment-student-rules.js';
@@ -76,7 +77,7 @@ export function toStudentAssignmentDetail(
     submission:
       submission === null
         ? null
-        : toStudentSubmission(submission, assignment.dueAt, now, {
+        : toStudentSubmission(submission, assignment, now, {
             reveal: revealCorrectness(assignment.allowResubmission, assignment.dueAt, now),
             singleChoiceItemIds: new Set(
               assignment.items.filter((item) => item.type === 'SINGLE_CHOICE').map(({ id }) => id),
@@ -97,6 +98,8 @@ export function toStudentSafeAssignmentItem(item: StudentAssignmentDetailRecord[
   };
 }
 
+type SubmissionAssignment = { dueAt: Date | null; allowResubmission: boolean };
+
 type StudentAnswerCorrectness = {
   reveal: boolean;
   singleChoiceItemIds: ReadonlySet<string>;
@@ -105,25 +108,25 @@ type StudentAnswerCorrectness = {
 /** Maps an own submission, adding correctness only for the assignment detail response. */
 export function toStudentSubmission(
   submission: StudentSubmissionForMapping,
-  dueAt: Date | null,
+  assignment: SubmissionAssignment,
   now: Date,
   answerCorrectness: StudentAnswerCorrectness,
 ): NonNullable<StudentAssignmentDetailResponseDto['submission']>;
 export function toStudentSubmission(
   submission: StudentSubmissionForMapping,
-  dueAt: Date | null,
+  assignment: SubmissionAssignment,
   now: Date,
 ): StudentAssignmentSubmissionDto;
 export function toStudentSubmission(
   submission: StudentSubmissionForMapping,
-  dueAt: Date | null,
+  assignment: SubmissionAssignment,
   now: Date,
   answerCorrectness?: StudentAnswerCorrectness,
 ): StudentAssignmentSubmissionDto | StudentAssignmentDetailSubmissionDto {
   const common = {
     state: submission.status,
     submittedAt: submission.submittedAt,
-    isLate: isLate(submission, dueAt, now),
+    isLate: isLate(submission, assignment.dueAt, now),
     files: submission.files.map(({ id, itemId, filename, mimeType, sizeBytes }) => ({
       id,
       itemId,
@@ -132,7 +135,7 @@ export function toStudentSubmission(
       sizeBytes: Number(sizeBytes),
     })),
     grade:
-      submission.gradePercent === null
+      submission.gradePercent === null || !showStudentGrade(assignment, submission, now)
         ? null
         : toStudentDetailedGrade({
             gradePercent: submission.gradePercent.toNumber(),

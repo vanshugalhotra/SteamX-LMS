@@ -36,7 +36,10 @@ import {
   SUBSCRIPTION_NOTICE_DAYS,
   STUDENTS_ATTENTION_LIMIT,
 } from './dashboard.constants.js';
-import { releasedStudentLessonFilter } from '../entitlement/learning-visibility.js';
+import {
+  releasedStudentLessonFilter,
+  studentGradeVisibleSql,
+} from '../entitlement/learning-visibility.js';
 import type {
   AdminSummary,
   AttentionList,
@@ -370,7 +373,11 @@ export class DashboardRepository {
     `);
   }
 
-  findStudentRecentGrades(studentId: string, schoolId: string): Promise<StudentRecentGradeRow[]> {
+  findStudentRecentGrades(
+    studentId: string,
+    schoolId: string,
+    now: Date,
+  ): Promise<StudentRecentGradeRow[]> {
     return this.prisma.$queryRaw<StudentRecentGradeRow[]>(Prisma.sql`
       WITH ${studentDeliveriesCte(studentId, schoolId)}
       SELECT
@@ -392,6 +399,7 @@ export class DashboardRepository {
        AND assignment.delivery_id = submission.delivery_id
       WHERE submission.student_id = ${studentId}::uuid
         AND submission.status = ${SubmissionStatus.GRADED}::submission_status
+        AND ${studentGradeVisibleSql('assignment', 'submission', now)}
       ORDER BY submission.graded_at DESC, submission.id ASC
       LIMIT ${RECENT_GRADES_LIMIT}
     `);
