@@ -32,6 +32,9 @@ import { StudentAssignmentsService } from './student-assignments.service.js';
 export class StudentAssignmentsController {
   constructor(private readonly assignments: StudentAssignmentsService) {}
 
+  // ─────────────────────────────────────────
+  // GET /learning/deliveries/:id/assignments — List student assignments
+  // ─────────────────────────────────────────
   /** Lists the authenticated student's published assignments in a visible delivery. */
   @Get()
   @Header('Cache-Control', 'private, no-store')
@@ -51,6 +54,9 @@ export class StudentAssignmentsController {
     return this.assignments.findMany(auth, deliveryId, query);
   }
 
+  // ─────────────────────────────────────────
+  // GET /learning/deliveries/:id/assignments/:assignmentId — Get student assignment
+  // ─────────────────────────────────────────
   /** Reads student-safe assignment content and only the authenticated student's submission. */
   @Get(':assignmentId')
   @Header('Cache-Control', 'private, no-store')

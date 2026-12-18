@@ -1769,6 +1769,76 @@ describe('Student assignment reads (e2e)', () => {
     ).toBe(1);
   });
 
+  it.each([
+    ['first submit', 'assignment is unpublished', false, 404, 'NOT_FOUND'],
+    ['first submit', 'enrollment is removed', false, 404, 'NOT_FOUND'],
+    ['first submit', 'subscription ends', false, 403, 'SUBSCRIPTION_EXPIRED'],
+    ['resubmit', 'assignment is unpublished', true, 404, 'NOT_FOUND'],
+    ['resubmit', 'enrollment is removed', true, 404, 'NOT_FOUND'],
+    ['resubmit', 'subscription ends', true, 403, 'SUBSCRIPTION_EXPIRED'],
+  ] as const)(
+    'maps the submission trigger rejection on %s when the %s after the pre-checks',
+    async (_path, change, resubmit, status, code) => {
+      const assignmentId = await createPublishedAssignment({
+        title: `Trigger race ${randomUUID()}`,
+        dueAt: futureDueDate,
+        blueprint: {
+          allowResubmission: true,
+          items: [{ type: 'TEXT', prompt: 'Explain.' }],
+          rubric: null,
+        },
+      });
+      const [item] = await getAssignmentItems(assignmentId);
+      if (resubmit) {
+        await submitAssignment(assignmentId, [{ itemId: item!.id, answerText: 'First.' }]).expect(
+          200,
+        );
+      }
+      const repository = app.get(StudentSubmissionsRepository);
+      const submit = repository.submit.bind(repository);
+      // The change commits after the app's checks, so only the DB trigger sees it.
+      const race = vi.spyOn(repository, 'submit').mockImplementationOnce(async (input) => {
+        if (change === 'assignment is unpublished') {
+          await prisma.assignment.update({
+            where: { id: assignmentId },
+            data: { status: AssignmentStatus.UNPUBLISHED },
+          });
+        } else if (change === 'enrollment is removed') {
+          await prisma.deliveryEnrollment.update({
+            where: { id: ownEnrollmentId },
+            data: { status: EnrollmentStatus.REMOVED, endedAt: new Date() },
+          });
+        } else {
+          await prisma.$executeRaw`
+            UPDATE subscriptions
+            SET start_date = business_today() - 2, end_date = business_today() - 1
+            WHERE id = ${subscriptionId}::uuid
+          `;
+        }
+        return submit(input);
+      });
+
+      try {
+        expectError(
+          await submitAssignment(assignmentId, [{ itemId: item!.id, answerText: 'Changed.' }]),
+          status,
+          code,
+        );
+      } finally {
+        race.mockRestore();
+        await prisma.deliveryEnrollment.update({
+          where: { id: ownEnrollmentId },
+          data: { status: EnrollmentStatus.ACTIVE, endedAt: null },
+        });
+        await prisma.$executeRaw`
+          UPDATE subscriptions
+          SET start_date = business_today() - 1, end_date = business_today() + 30
+          WHERE id = ${subscriptionId}::uuid
+        `;
+      }
+    },
+  );
+
   it('keeps peer submissions private and matches student read visibility and access failures', async () => {
     const peerBefore = await prisma.submission.findUniqueOrThrow({
       where: {

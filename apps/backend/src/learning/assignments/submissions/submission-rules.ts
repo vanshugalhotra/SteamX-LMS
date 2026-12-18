@@ -21,7 +21,8 @@ export type NormalizedSubmissionAnswer = {
 export type SubmissionValidationProblem = { itemId: string; rule: string };
 export type SubmissionItem = StudentAssignmentDetailRecord['items'][number];
 
-const HTML_TAG_PATTERN = /^(?![\s\S]*<\/?[a-z][^>]*>)[\s\S]*$/i;
+// [^<>]* stops at the next '<', so the scan stays linear on unclosed tags (no backtracking blow-up).
+const HTML_TAG_PATTERN = /<\/?[a-z][^<>]*>/i;
 
 /** Collects every missing, duplicate, foreign, or incorrectly shaped item answer. */
 export function validateSubmissionPayload(
@@ -48,10 +49,14 @@ export function validateSubmissionPayload(
 
   const normalized: NormalizedSubmissionAnswer[] = [];
   for (const item of items) {
+    const itemAnswers = answersByItem.get(item.id) ?? [];
     if (item.type === ASSIGNMENT_ITEM_TYPE.FILE_UPLOAD) {
+      // Files arrive in the separate `files` list; an answer here would otherwise be dropped silently.
+      if (itemAnswers.length > 0) {
+        problems.push({ itemId: item.id, rule: 'fileUploadAnswerNotAllowed' });
+      }
       continue;
     }
-    const itemAnswers = answersByItem.get(item.id) ?? [];
     if (itemAnswers.length === 0) {
       problems.push({ itemId: item.id, rule: 'required' });
       continue;
@@ -80,7 +85,7 @@ export function validateSubmissionPayload(
           if (answerText.length > maxLength) {
             problems.push({ itemId: item.id, rule: 'answerTextTooLong' });
           }
-          if (!HTML_TAG_PATTERN.test(answerText)) {
+          if (HTML_TAG_PATTERN.test(answerText)) {
             problems.push({ itemId: item.id, rule: 'answerTextMustBePlainText' });
           }
         }
@@ -92,8 +97,6 @@ export function validateSubmissionPayload(
           selectedOptionId: null,
           answerText: answerText ?? null,
         });
-      } else {
-        problems.push({ itemId: item.id, rule: 'fileUploadAnswerNotAllowed' });
       }
     }
   }

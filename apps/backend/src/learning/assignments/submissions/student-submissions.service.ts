@@ -12,9 +12,10 @@ import { ItemType } from '../../../generated/prisma/client.js';
 import type { AuthContext } from '../../../auth/types/auth-context.js';
 import { API_ERROR } from '../../../common/errors/api-errors.js';
 import {
-  isResubmissionDisabledViolation,
-  isSubmissionGuardViolation,
   isSubmissionUniqueViolation,
+  SUBMISSION_GUARD_REJECTION,
+  submissionGuardRejection,
+  SubmissionRejectedError,
 } from './submission-errors.js';
 import type { StudentAssignmentDetailRecord } from '../student-assignments/student-assignments.repository.js';
 import { StudentAssignmentsRepository } from '../student-assignments/student-assignments.repository.js';
@@ -194,10 +195,18 @@ export class StudentSubmissionsService {
         ) {
           continue;
         }
-        if (isResubmissionDisabledViolation(error)) {
+        // The repository's own check, or a trigger when state changed after the pre-checks.
+        const rejection =
+          error instanceof SubmissionRejectedError
+            ? error.rejection
+            : submissionGuardRejection(error);
+        if (rejection === SUBMISSION_GUARD_REJECTION.RESUBMISSION_DISABLED) {
           throw new ConflictException(API_ERROR.SUBMISSION_ALREADY_EXISTS);
         }
-        if (isSubmissionGuardViolation(error)) {
+        if (rejection === SUBMISSION_GUARD_REJECTION.COURSE_ACCESS_ENDED) {
+          throw new ForbiddenException(API_ERROR.SUBSCRIPTION_EXPIRED);
+        }
+        if (rejection === SUBMISSION_GUARD_REJECTION.NOT_AVAILABLE) {
           throw new NotFoundException(API_ERROR.NOT_FOUND);
         }
         throw error;
