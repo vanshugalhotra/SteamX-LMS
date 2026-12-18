@@ -17,10 +17,13 @@ const UNUSED_HASH = 'unused-hash';
 export async function createSubscribedCourse(
   prisma: PrismaService,
   schoolId: string,
-  options: { from?: number; to?: number; maxDeliveries?: number } = {},
+  options: { from?: number; to?: number; maxDeliveries?: number; title?: string } = {},
 ): Promise<{ courseId: string; subscriptionId: string }> {
   const course = await prisma.course.create({
-    data: { title: `Delivery course ${randomUUID()}`, status: ContentStatus.ACTIVE },
+    data: {
+      title: options.title ?? `Delivery course ${randomUUID()}`,
+      status: ContentStatus.ACTIVE,
+    },
     select: { id: true },
   });
   const subscriptionId = await addSubscription(prisma, schoolId, course.id, options);
