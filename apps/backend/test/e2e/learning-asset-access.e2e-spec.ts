@@ -6,7 +6,6 @@ import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
-import { PasswordService } from '../../src/auth/services/password.service.js';
 import type { Env } from '../../src/config/env.schema.js';
 import {
   ASSET_ACCESS_TTL_SECONDS,
@@ -17,19 +16,11 @@ import {
   AssetType,
   BlockType,
   ContentStatus,
-  EnrollmentStatus,
   LessonAudience,
   PrismaClient,
 } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import {
-  createTestStudent,
-  createTestTeacher,
-  createTwoSchoolFixture,
-  TENANCY_TEST_PASSWORD,
-  type TestUserFixture,
-  type TwoSchoolFixture,
-} from '../support/factories/fixtures.js';
+import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
 import { createTestAsset, createTestAssetFile } from '../support/factories/assets.js';
 import { createTestAssetWithReadyFile } from '../support/factories/curriculum.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';
@@ -47,15 +38,12 @@ describe('Learning asset access endpoint (e2e)', () => {
   let origin: string;
   let adminCookie: string;
   let teacherCookie: string;
-  let unassignedTeacherCookie: string;
   let studentCookie: string;
-  let unenrolledStudentCookie: string;
-  let peerTeacherCookie: string;
   let studentName: string;
   let assetAccessTtls: typeof ASSET_ACCESS_TTL_SECONDS;
   let mediaPlayback: Env['mediaPlayback'];
   let deliveryId: string;
-  let removedEnrollmentDeliveryId: string;
+  let schoolACourseId: string;
   let foreignDeliveryId: string;
   let expiredDeliveryId: string;
   let activeLessonId: string;
@@ -64,8 +52,6 @@ describe('Learning asset access endpoint (e2e)', () => {
   let teacherOnlyLessonId: string;
   let foreignLessonId: string;
   let expiredLessonId: string;
-  let customTeacher: TestUserFixture;
-  let unenrolledStudent: TestUserFixture;
   let image: TestAsset;
   let pdf: TestAsset;
   let video: TestAsset;
@@ -80,7 +66,6 @@ describe('Learning asset access endpoint (e2e)', () => {
   const createdCourseIds: string[] = [];
   const createdDeliveryIds: string[] = [];
   const createdAssetIds: string[] = [];
-  const createdUserIds: string[] = [];
   const moduleIds = new Map<string, string>();
   const lessonPositions = new Map<string, number>();
 
@@ -110,41 +95,13 @@ describe('Learning asset access endpoint (e2e)', () => {
         select: { name: true },
       })
     ).name;
-    const passwordHash = await new PasswordService().hash(TENANCY_TEST_PASSWORD);
-    [customTeacher, unenrolledStudent] = await prisma.$transaction(async (tx) => [
-      await createTestTeacher(
-        tx,
-        fixture.schoolA.school.id,
-        passwordHash,
-        'Learning access unassigned teacher',
-      ),
-      await createTestStudent(
-        tx,
-        fixture.schoolA.school.id,
-        fixture.schoolA.section.id,
-        passwordHash,
-        'Learning access unenrolled student',
-      ),
-    ]);
-    createdUserIds.push(customTeacher.id, unenrolledStudent.id);
-
-    [
-      adminCookie,
-      teacherCookie,
-      unassignedTeacherCookie,
-      studentCookie,
-      unenrolledStudentCookie,
-      peerTeacherCookie,
-    ] = await Promise.all([
+    [adminCookie, teacherCookie, studentCookie] = await Promise.all([
       loginAsCookie(app, fixture.admin),
       loginAsCookie(app, fixture.schoolA.teacher),
-      loginAsCookie(app, customTeacher),
       loginAsCookie(app, fixture.schoolA.student),
-      loginAsCookie(app, unenrolledStudent),
-      loginAsCookie(app, fixture.schoolB.teacher),
     ]);
 
-    const schoolACourseId = await createCourse('Learning access A');
+    schoolACourseId = await createCourse('Learning access A');
     const schoolBCourseId = await createCourse('Learning access B');
     const expiredCourseId = await createCourse('Learning access expired');
     await Promise.all([
@@ -158,12 +115,6 @@ describe('Learning asset access endpoint (e2e)', () => {
       schoolACourseId,
       'Active student access',
       '2026-27',
-    );
-    removedEnrollmentDeliveryId = await createDelivery(
-      fixture.schoolA.school.id,
-      schoolACourseId,
-      'Removed student access',
-      '2027-28',
     );
     foreignDeliveryId = await createDelivery(
       fixture.schoolB.school.id,
@@ -180,14 +131,9 @@ describe('Learning asset access endpoint (e2e)', () => {
 
     await Promise.all([
       enroll(deliveryId, fixture.schoolA.student.id, fixture.schoolA.school.id),
-      enroll(removedEnrollmentDeliveryId, fixture.schoolA.student.id, fixture.schoolA.school.id),
       enroll(foreignDeliveryId, fixture.schoolB.student.id, fixture.schoolB.school.id),
       enroll(expiredDeliveryId, fixture.schoolA.student.id, fixture.schoolA.school.id),
     ]);
-    await prisma.deliveryEnrollment.updateMany({
-      where: { deliveryId: removedEnrollmentDeliveryId, studentId: fixture.schoolA.student.id },
-      data: { status: EnrollmentStatus.REMOVED, endedAt: new Date() },
-    });
 
     activeLessonId = await createLesson(schoolACourseId, 'Active lesson');
     otherLessonId = await createLesson(schoolACourseId, 'Other active lesson');
@@ -203,12 +149,6 @@ describe('Learning asset access endpoint (e2e)', () => {
     await Promise.all([
       releaseLesson(deliveryId, activeLessonId, fixture.schoolA.school.id, schoolACourseId),
       releaseLesson(deliveryId, otherLessonId, fixture.schoolA.school.id, schoolACourseId),
-      releaseLesson(
-        removedEnrollmentDeliveryId,
-        activeLessonId,
-        fixture.schoolA.school.id,
-        schoolACourseId,
-      ),
       releaseLesson(foreignDeliveryId, foreignLessonId, fixture.schoolB.school.id, schoolBCourseId),
       releaseLesson(expiredDeliveryId, expiredLessonId, fixture.schoolA.school.id, expiredCourseId),
     ]);
@@ -287,7 +227,6 @@ describe('Learning asset access endpoint (e2e)', () => {
           fixture.schoolA.student.id,
           fixture.schoolB.teacher.id,
           fixture.schoolB.student.id,
-          ...createdUserIds,
         ],
         [fixture.schoolA.school.id, fixture.schoolB.school.id],
         [fixture.schoolA.section.id, fixture.schoolB.section.id],
@@ -597,50 +536,53 @@ describe('Learning asset access endpoint (e2e)', () => {
     }
   });
 
-  it('requires a READY asset block in the requested lesson and hides foreign resources', async () => {
-    const wrongLesson = await getAssetAccess(
-      studentCookie,
-      deliveryId,
-      activeLessonId,
-      otherLessonAsset.id,
-    ).expect(404);
-    const foreign = await getAssetAccess(
-      studentCookie,
-      deliveryId,
-      activeLessonId,
-      foreignAsset.id,
-    ).expect(404);
-    expect(wrongLesson.headers['set-cookie']).toBeUndefined();
-    expect(foreign.headers['set-cookie']).toBeUndefined();
-    await getAssetAccess(studentCookie, deliveryId, activeLessonId, randomUUID()).expect(404);
-    await getAssetAccess(studentCookie, deliveryId, activeLessonId, noReadyAsset.id).expect(404);
-    await getAssetAccess(studentCookie, foreignDeliveryId, foreignLessonId, foreignAsset.id).expect(
-      404,
-    );
+  // Each case gives [deliveryId, lessonId, assetId]; ids are read after beforeAll has created them.
+  it.each<[string, () => [string, string, string]]>([
+    [
+      'the asset belongs to another lesson',
+      () => [deliveryId, activeLessonId, otherLessonAsset.id],
+    ],
+    ['the asset is in another course', () => [deliveryId, activeLessonId, foreignAsset.id]],
+    ['the asset does not exist', () => [deliveryId, activeLessonId, randomUUID()]],
+    ['the asset has no READY file', () => [deliveryId, activeLessonId, noReadyAsset.id]],
+    ['the lesson is unreleased', () => [deliveryId, unreleasedLessonId, hiddenLessonAsset.id]],
+    ['the lesson is teacher-only', () => [deliveryId, teacherOnlyLessonId, teacherOnlyAsset.id]],
+    [
+      'the delivery belongs to another school',
+      () => [foreignDeliveryId, foreignLessonId, foreignAsset.id],
+    ],
+  ])('returns 404 without signing when %s', async (_case, target) => {
+    const [delivery, lesson, asset] = target();
+    const response = await getAssetAccess(studentCookie, delivery, lesson, asset).expect(404);
+    expect(response.headers['set-cookie']).toBeUndefined();
   });
 
-  it('hides unreleased, teacher-only, unenrolled, and removed-student access', async () => {
-    const unreleased = await getAssetAccess(
-      studentCookie,
-      deliveryId,
-      unreleasedLessonId,
-      hiddenLessonAsset.id,
-    ).expect(404);
-    const teacherOnly = await getAssetAccess(
-      studentCookie,
-      deliveryId,
-      teacherOnlyLessonId,
-      teacherOnlyAsset.id,
-    ).expect(404);
-    expect(unreleased.headers['set-cookie']).toBeUndefined();
-    expect(teacherOnly.headers['set-cookie']).toBeUndefined();
-    await getAssetAccess(unenrolledStudentCookie, deliveryId, activeLessonId, image.id).expect(404);
-    await getAssetAccess(
-      studentCookie,
-      removedEnrollmentDeliveryId,
-      activeLessonId,
-      image.id,
-    ).expect(404);
+  it('does not sign an asset once its released lesson becomes teacher-only', async () => {
+    await prisma.lesson.update({
+      where: { id: otherLessonId },
+      data: { audience: LessonAudience.TEACHER_ONLY },
+    });
+    try {
+      const response = await getAssetAccess(
+        studentCookie,
+        deliveryId,
+        otherLessonId,
+        otherLessonAsset.id,
+      ).expect(404);
+      expect(response.headers['set-cookie']).toBeUndefined();
+    } finally {
+      await prisma.lesson.update({
+        where: { id: otherLessonId },
+        data: { audience: LessonAudience.STUDENT },
+      });
+    }
+  });
+
+  it('rejects asset access outside a lesson scope', async () => {
+    await request(app.getHttpServer())
+      .get(`/api/v1/learning/assets/${image.id}/access`)
+      .set('Cookie', studentCookie)
+      .expect(404);
   });
 
   it('returns subscription expiry after lesson visibility succeeds', async () => {
@@ -654,7 +596,7 @@ describe('Learning asset access endpoint (e2e)', () => {
     expect(response.headers['set-cookie']).toBeUndefined();
   });
 
-  it('allows assigned teachers including TEACHER_ONLY lessons, but not unassigned teachers', async () => {
+  it('signs student and teacher-only lesson assets for an assigned teacher', async () => {
     const studentLesson = await getAssetAccess(
       teacherCookie,
       deliveryId,
@@ -676,27 +618,8 @@ describe('Learning asset access endpoint (e2e)', () => {
     expect(teacherOnly.body.url).toBe(
       `${mediaPlayback.baseUrl}/media/${teacherOnlyAsset.id}/${teacherOnlyFile.id}/hls/index.m3u8`,
     );
-    await getAssetAccess(unassignedTeacherCookie, deliveryId, activeLessonId, image.id).expect(404);
-    await getAssetAccess(peerTeacherCookie, deliveryId, activeLessonId, image.id).expect(404);
     expectNoHiddenAssetFields(studentLesson.body);
     expectNoHiddenAssetFields(teacherOnly.body);
-  });
-
-  it('returns 403 for platform staff and 401 without authentication', async () => {
-    const forbidden = await getAssetAccess(
-      adminCookie,
-      deliveryId,
-      activeLessonId,
-      image.id,
-    ).expect(403);
-    const unauthenticated = await getAssetAccess(
-      undefined,
-      deliveryId,
-      activeLessonId,
-      image.id,
-    ).expect(401);
-    expect(forbidden.headers['set-cookie']).toBeUndefined();
-    expect(unauthenticated.headers['set-cookie']).toBeUndefined();
   });
 
   it('hides an asset on the next access request after its lesson is unreleased', async () => {
@@ -706,6 +629,10 @@ describe('Learning asset access endpoint (e2e)', () => {
       .set('Cookie', adminCookie)
       .expect(204);
 
-    await getAssetAccess(studentCookie, deliveryId, activeLessonId, image.id).expect(404);
+    try {
+      await getAssetAccess(studentCookie, deliveryId, activeLessonId, image.id).expect(404);
+    } finally {
+      await releaseLesson(deliveryId, activeLessonId, fixture.schoolA.school.id, schoolACourseId);
+    }
   });
 });

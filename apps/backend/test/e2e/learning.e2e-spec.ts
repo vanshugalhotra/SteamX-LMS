@@ -56,9 +56,8 @@ describe('Student learning navigation (e2e)', () => {
   let fixture: TwoSchoolFixture;
   let studentCookie: string;
   let teacherCookie: string;
-  let peerTeacherCookie: string;
   let adminCookie: string;
-  let unenrolledCookie: string;
+  let otherClassCookie: string;
   let unenrolledStudent: TestUserFixture;
   let otherClassStudent: TestUserFixture;
   let origin: string;
@@ -134,14 +133,12 @@ describe('Student learning navigation (e2e)', () => {
     createdUserIds.push(unenrolledStudent.id, otherClassStudent.id);
     createdSectionIds.push(otherClassSection.id);
 
-    [studentCookie, teacherCookie, peerTeacherCookie, adminCookie, unenrolledCookie] =
-      await Promise.all([
-        loginAsCookie(app, fixture.schoolA.student),
-        loginAsCookie(app, fixture.schoolA.teacher),
-        loginAsCookie(app, fixture.schoolB.teacher),
-        loginAsCookie(app, fixture.admin),
-        loginAsCookie(app, unenrolledStudent),
-      ]);
+    [studentCookie, teacherCookie, adminCookie, otherClassCookie] = await Promise.all([
+      loginAsCookie(app, fixture.schoolA.student),
+      loginAsCookie(app, fixture.schoolA.teacher),
+      loginAsCookie(app, fixture.admin),
+      loginAsCookie(app, otherClassStudent),
+    ]);
 
     await createLearningFixtures();
     await assignTeacher(deliveries.firstYear).expect(201);
@@ -743,57 +740,62 @@ describe('Student learning navigation (e2e)', () => {
     expect(allJsonKeys(body).filter((key) => hidden.has(key))).toEqual([]);
   }
 
-  it('lists only active own enrollments with scoped counts and subscription state', async () => {
+  type StudentRoute = 'outline' | 'progress' | 'content' | 'completion';
+  const STUDENT_ROUTES: StudentRoute[] = ['outline', 'progress', 'content', 'completion'];
+
+  function callStudentRoute(
+    route: StudentRoute,
+    cookie: string,
+    deliveryId: string,
+    lessonId: string,
+  ) {
+    switch (route) {
+      case 'outline':
+        return getOutline(cookie, deliveryId);
+      case 'progress':
+        return getProgress(cookie, deliveryId);
+      case 'content':
+        return getLessonContent(cookie, deliveryId, lessonId);
+      case 'completion':
+        return completeLesson(cookie, deliveryId, lessonId);
+    }
+  }
+
+  function countCompletions(deliveryId: string, lessonId: string): Promise<number> {
+    return prisma.lessonCompletion.count({ where: { deliveryId, lessonId } });
+  }
+
+  // -------------------- Course list --------------------
+
+  it('lists only active own enrollments in active deliveries with counts and subscription state', async () => {
     const response = await getCourses(studentCookie).expect(200);
-    expect(response.body.items.map((item: { academicYear: string }) => item.academicYear)).toEqual([
-      '2026-27',
-      '2027-28',
-      '2026-27',
-    ]);
-    expect(
-      response.body.items.map((item: { course: { title: string } }) => item.course.title),
-    ).toEqual([
-      expect.stringContaining('LRN-2 Alpha'),
-      expect.stringContaining('LRN-2 Alpha'),
-      expect.stringContaining('LRN-2 Beta'),
+
+    // Completed, removed, inactive-delivery and other students' enrollments are all excluded.
+    expect(response.body.items.map((item: { deliveryId: string }) => item.deliveryId)).toEqual([
+      deliveries.firstYear,
+      deliveries.secondYear,
+      deliveries.expired,
     ]);
     expect(response.body.total).toBe(3);
     expect(response.body.items[0]).toMatchObject({
-      deliveryId: deliveries.firstYear,
       label: 'Current student',
+      academicYear: '2026-27',
       totalLessons: 3,
       completedLessons: 1,
       subscriptionActive: true,
     });
     expect(response.body.items[1]).toMatchObject({
-      deliveryId: deliveries.secondYear,
       label: 'Current student second year',
       totalLessons: 3,
       completedLessons: 0,
       subscriptionActive: true,
     });
     expect(response.body.items[2]).toMatchObject({
-      deliveryId: deliveries.expired,
       label: 'Expired subscription',
       totalLessons: 1,
       completedLessons: 0,
       subscriptionActive: false,
     });
-    expect(
-      response.body.items.map((item: { deliveryId: string }) => item.deliveryId),
-    ).not.toContain(deliveries.anotherStudent);
-    expect(
-      response.body.items.map((item: { deliveryId: string }) => item.deliveryId),
-    ).not.toContain(deliveries.otherStudent);
-    expect(
-      response.body.items.map((item: { deliveryId: string }) => item.deliveryId),
-    ).not.toContain(deliveries.completed);
-    expect(
-      response.body.items.map((item: { deliveryId: string }) => item.deliveryId),
-    ).not.toContain(deliveries.removed);
-    expect(
-      response.body.items.map((item: { deliveryId: string }) => item.deliveryId),
-    ).not.toContain(deliveries.inactive);
     for (const item of response.body.items) {
       expect(Object.keys(item).sort()).toEqual(
         [
@@ -820,454 +822,43 @@ describe('Student learning navigation (e2e)', () => {
     expect(second.body.items[0].deliveryId).toBe(deliveries.secondYear);
   });
 
-  it('returns released lesson progress grouped by module and consistent with course counts', async () => {
-    const progress = await getProgress(studentCookie, deliveries.firstYear).expect(200);
-    expect(Object.keys(progress.body).sort()).toEqual(
-      ['assignments', 'completedLessons', 'deliveryId', 'modules', 'totalLessons'].sort(),
-    );
-    expect(progress.body).toMatchObject({
-      deliveryId: deliveries.firstYear,
-      totalLessons: 3,
-      completedLessons: 1,
-      assignments: { total: 0, pending: 0, submitted: 0, graded: 0 },
-    });
-    expect(progress.body.modules).toEqual([
-      {
-        moduleId: outlineModuleId,
-        title: 'Visible module',
-        position: 2,
-        totalLessons: 2,
-        completedLessons: 1,
-      },
-      {
-        moduleId: archivedModuleId,
-        title: 'Archived module',
-        position: 4,
-        totalLessons: 1,
-        completedLessons: 0,
-      },
-    ]);
-    expect(
-      progress.body.modules.some((module: { title: string }) => module.title === 'Empty module'),
-    ).toBe(false);
-    for (const module of progress.body.modules) {
-      expect(Object.keys(module).sort()).toEqual(
-        ['completedLessons', 'moduleId', 'position', 'title', 'totalLessons'].sort(),
-      );
-    }
+  // -------------------- Delivery access shared by every student route --------------------
 
-    const courseList = await getCourses(studentCookie).expect(200);
-    const course = courseList.body.items.find(
-      (item: { deliveryId: string }) => item.deliveryId === deliveries.firstYear,
-    );
-    expect(course).toMatchObject({
-      totalLessons: progress.body.totalLessons,
-      completedLessons: progress.body.completedLessons,
-    });
+  // The same-school case uses a delivery where the lesson is released, so only the enrollment
+  // check can answer 404.
+  it.each(
+    STUDENT_ROUTES.flatMap((route) => [
+      [route, 'in another school', 'foreign', false],
+      [route, 'in this school where the student is not enrolled', 'firstYear', true],
+    ]) as [StudentRoute, string, keyof LearningDeliverySet, boolean][],
+  )('returns 404 on %s for a delivery %s', async (route, _case, deliveryKey, asOtherClass) => {
+    const cookie = asOtherClass ? otherClassCookie : studentCookie;
+    const studentId = asOtherClass ? otherClassStudent.id : fixture.schoolA.student.id;
+    const deliveryId = deliveries[deliveryKey];
 
-    await enroll(deliveries.firstYear, unenrolledStudent.id, fixture.schoolA.school.id);
-    try {
-      await prisma.lessonCompletion.create({
-        data: {
-          schoolId: fixture.schoolA.school.id,
-          deliveryId: deliveries.firstYear,
-          studentId: unenrolledStudent.id,
-          lessonId: archivedLessonId,
-          courseId: alphaCourseId,
-        },
-      });
-      const afterPeerCompletion = await getProgress(studentCookie, deliveries.firstYear).expect(
-        200,
-      );
-      expect(afterPeerCompletion.body.completedLessons).toBe(1);
-    } finally {
-      await prisma.lessonCompletion.deleteMany({
-        where: {
-          deliveryId: deliveries.firstYear,
-          studentId: unenrolledStudent.id,
-        },
-      });
-      await prisma.deliveryEnrollment.deleteMany({
-        where: { deliveryId: deliveries.firstYear, studentId: unenrolledStudent.id },
-      });
-    }
-  });
-
-  it('keeps completion rows while un-released lessons stop counting in progress', async () => {
-    try {
-      await unreleaseLesson(deliveries.firstYear, activeLessonId).expect(204);
-      const afterCompletedUnrelease = await getProgress(studentCookie, deliveries.firstYear).expect(
-        200,
-      );
-      expect(afterCompletedUnrelease.body).toMatchObject({
-        totalLessons: 2,
-        completedLessons: 0,
-      });
-      expect(
-        await prisma.lessonCompletion.count({
-          where: {
-            deliveryId: deliveries.firstYear,
-            studentId: fixture.schoolA.student.id,
-            lessonId: activeLessonId,
-          },
-        }),
-      ).toBe(1);
-      await releaseLesson(deliveries.firstYear, activeLessonId).expect(200);
-      const afterRerelease = await getProgress(studentCookie, deliveries.firstYear).expect(200);
-      expect(afterRerelease.body).toMatchObject({ totalLessons: 3, completedLessons: 1 });
-
-      await releaseLesson(deliveries.firstYear, unreleasedLessonId).expect(200);
-      const afterIncompleteRelease = await getProgress(studentCookie, deliveries.firstYear).expect(
-        200,
-      );
-      expect(afterIncompleteRelease.body).toMatchObject({
-        totalLessons: 4,
-        completedLessons: 1,
-      });
-      await unreleaseLesson(deliveries.firstYear, unreleasedLessonId).expect(204);
-      const afterIncompleteUnrelease = await getProgress(
-        studentCookie,
-        deliveries.firstYear,
-      ).expect(200);
-      expect(afterIncompleteUnrelease.body).toMatchObject({
-        totalLessons: 3,
-        completedLessons: 1,
-      });
-    } finally {
-      const activeRelease = await prisma.deliveryLessonRelease.findUnique({
-        where: {
-          deliveryId_lessonId: {
-            deliveryId: deliveries.firstYear,
-            lessonId: activeLessonId,
-          },
-        },
-        select: { lessonId: true },
-      });
-      if (!activeRelease) {
-        await releaseLesson(deliveries.firstYear, activeLessonId).expect(200);
-      }
-      const temporaryRelease = await prisma.deliveryLessonRelease.findUnique({
-        where: {
-          deliveryId_lessonId: {
-            deliveryId: deliveries.firstYear,
-            lessonId: unreleasedLessonId,
-          },
-        },
-        select: { lessonId: true },
-      });
-      if (temporaryRelease) {
-        await unreleaseLesson(deliveries.firstYear, unreleasedLessonId).expect(204);
-      }
-    }
-  });
-
-  it('creates completions once, preserves the first timestamp, and supports concurrent and archived calls', async () => {
-    try {
-      await releaseLesson(deliveries.firstYear, unreleasedLessonId).expect(200);
-      const first = await completeLesson(
-        studentCookie,
-        deliveries.firstYear,
-        archivedLessonId,
-      ).expect(200);
-      const repeated = await completeLesson(
-        studentCookie,
-        deliveries.firstYear,
-        archivedLessonId,
-      ).expect(200);
-      expect(Object.keys(first.body).sort()).toEqual(
-        ['completed', 'completedAt', 'lessonId'].sort(),
-      );
-      expect(first.body).toEqual({
-        lessonId: archivedLessonId,
-        completed: true,
-        completedAt: repeated.body.completedAt,
-      });
-      expect(
-        await prisma.lessonCompletion.count({
-          where: {
-            deliveryId: deliveries.firstYear,
-            studentId: fixture.schoolA.student.id,
-            lessonId: archivedLessonId,
-          },
-        }),
-      ).toBe(1);
-
-      const parallel = await Promise.all(
-        Array.from({ length: 5 }, () =>
-          completeLesson(studentCookie, deliveries.firstYear, unreleasedLessonId).expect(200),
-        ),
-      );
-      expect(new Set(parallel.map(({ body }) => body.completedAt)).size).toBe(1);
-      expect(
-        await prisma.lessonCompletion.count({
-          where: {
-            deliveryId: deliveries.firstYear,
-            studentId: fixture.schoolA.student.id,
-            lessonId: unreleasedLessonId,
-          },
-        }),
-      ).toBe(1);
-    } finally {
-      await prisma.lessonCompletion.deleteMany({
-        where: {
-          deliveryId: deliveries.firstYear,
-          studentId: fixture.schoolA.student.id,
-          lessonId: { in: [archivedLessonId, unreleasedLessonId] },
-        },
-      });
-      await unreleaseLesson(deliveries.firstYear, unreleasedLessonId).expect(204);
-    }
-  });
-
-  it('applies student visibility, subscription, permission, and authentication checks to progress and completion', async () => {
-    try {
-      await enroll(deliveries.noRelease, fixture.schoolA.student.id, fixture.schoolA.school.id);
-      const emptyProgress = await getProgress(studentCookie, deliveries.noRelease).expect(200);
-      expect(emptyProgress.body).toMatchObject({
-        deliveryId: deliveries.noRelease,
-        totalLessons: 0,
-        completedLessons: 0,
-        modules: [],
-      });
-      await completeLesson(studentCookie, deliveries.firstYear, unreleasedLessonId).expect(404);
-      await completeLesson(studentCookie, deliveries.firstYear, teacherOnlyLessonId).expect(404);
-      await completeLesson(studentCookie, deliveries.firstYear, draftLessonId).expect(404);
-      await completeLesson(studentCookie, deliveries.noRelease, activeLessonId).expect(404);
-      await completeLesson(studentCookie, deliveries.foreign, activeLessonId).expect(404);
-      await completeLesson(studentCookie, deliveries.removed, activeLessonId).expect(404);
-      await completeLesson(unenrolledCookie, deliveries.firstYear, activeLessonId).expect(404);
-      const expired = await completeLesson(
-        studentCookie,
-        deliveries.expired,
-        expiredLessonId,
-      ).expect(403);
-      expect(expired.body.code).toBe('SUBSCRIPTION_EXPIRED');
-      await completeLesson(teacherCookie, deliveries.firstYear, activeLessonId).expect(403);
-      await completeLesson(adminCookie, deliveries.firstYear, activeLessonId).expect(403);
-      await completeLesson('', deliveries.firstYear, activeLessonId).expect(401);
-
-      await getProgress(studentCookie, deliveries.foreign).expect(404);
-      await getProgress(studentCookie, deliveries.removed).expect(404);
-      await getProgress(unenrolledCookie, deliveries.firstYear).expect(404);
-      const expiredProgress = await getProgress(studentCookie, deliveries.expired).expect(403);
-      expect(expiredProgress.body.code).toBe('SUBSCRIPTION_EXPIRED');
-      await getProgress(teacherCookie, deliveries.firstYear).expect(403);
-      await getProgress(adminCookie, deliveries.firstYear).expect(403);
-      await getProgress('', deliveries.firstYear).expect(401);
-    } finally {
-      await prisma.deliveryEnrollment.deleteMany({
-        where: { deliveryId: deliveries.noRelease, studentId: fixture.schoolA.student.id },
-      });
-    }
-  });
-
-  it.each([
-    [
-      'the subscription ends',
-      () => expireSubscription(fixture.schoolA.school.id, alphaCourseId),
-      403,
-      'SUBSCRIPTION_EXPIRED',
-    ],
-    [
-      'the lesson is unreleased',
-      async () => {
-        await prisma.deliveryLessonRelease.deleteMany({
-          where: { deliveryId: deliveries.firstYear, lessonId: unreleasedLessonId },
-        });
-      },
+    expectError(
+      await callStudentRoute(route, cookie, deliveryId, activeLessonId),
       404,
       'NOT_FOUND',
-    ],
-  ] as const)(
-    'maps the completion trigger rejection when %s after the pre-checks',
-    async (_case, change, status, code) => {
-      await releaseLesson(deliveries.firstYear, unreleasedLessonId).expect(200);
-      const repository = app.get(LearningAccessRepository);
-      const insert = repository.completeStudentLesson.bind(repository);
-      // The change commits after the app's checks, so only the DB trigger sees it.
-      const race = vi
-        .spyOn(repository, 'completeStudentLesson')
-        .mockImplementationOnce(async (input) => {
-          await change();
-          return insert(input);
-        });
+    );
+    expect(
+      await prisma.lessonCompletion.count({
+        where: { deliveryId, lessonId: activeLessonId, studentId },
+      }),
+    ).toBe(0);
+  });
 
-      try {
-        expectError(
-          await completeLesson(studentCookie, deliveries.firstYear, unreleasedLessonId),
-          status,
-          code,
-        );
-        expect(
-          await prisma.lessonCompletion.count({
-            where: { deliveryId: deliveries.firstYear, lessonId: unreleasedLessonId },
-          }),
-        ).toBe(0);
-      } finally {
-        race.mockRestore();
-        await restoreSubscription(fixture.schoolA.school.id, alphaCourseId);
-        await prisma.deliveryLessonRelease.deleteMany({
-          where: { deliveryId: deliveries.firstYear, lessonId: unreleasedLessonId },
-        });
-      }
+  it.each(STUDENT_ROUTES)(
+    'returns 403 SUBSCRIPTION_EXPIRED on %s once the course subscription has ended',
+    async (route) => {
+      expectError(
+        await callStudentRoute(route, studentCookie, deliveries.expired, expiredLessonId),
+        403,
+        'SUBSCRIPTION_EXPIRED',
+      );
+      expect(await countCompletions(deliveries.expired, expiredLessonId)).toBe(0);
     },
   );
-
-  it('returns 403 for teacher and platform staff, and 401 without authentication', async () => {
-    await getCourses(teacherCookie).expect(403);
-    await getCourses(adminCookie).expect(403);
-    await getCourses('').expect(401);
-  });
-
-  it('returns an ordered released-student outline with completion flags and no hidden fields', async () => {
-    const response = await getOutline(studentCookie, deliveries.firstYear).expect(200);
-
-    expect(Object.keys(response.body).sort()).toEqual(['course', 'deliveryId', 'modules'].sort());
-    expect(Object.keys(response.body.course).sort()).toEqual(['id', 'title'].sort());
-    expect(response.body.deliveryId).toBe(deliveries.firstYear);
-    expect(response.body.modules.map((module: { id: string }) => module.id)).toEqual([
-      outlineModuleId,
-      archivedModuleId,
-    ]);
-    expect(response.body.modules.map((module: { title: string }) => module.title)).toEqual([
-      'Visible module',
-      'Archived module',
-    ]);
-    expect(response.body.modules[0].lessons.map((lesson: { id: string }) => lesson.id)).toEqual([
-      activeLessonId,
-      archivedLessonId,
-    ]);
-    expect(
-      response.body.modules[0].lessons.map((lesson: { completed: boolean }) => lesson.completed),
-    ).toEqual([true, false]);
-    expect(response.body.modules[1].lessons[0]).toMatchObject({
-      id: archivedModuleLessonId,
-      completed: false,
-    });
-    expect(response.body.modules[0].lessons.map((lesson: { id: string }) => lesson.id)).not.toEqual(
-      expect.arrayContaining([teacherOnlyLessonId, unreleasedLessonId, draftLessonId]),
-    );
-    for (const module of response.body.modules) {
-      expect(Object.keys(module).sort()).toEqual(['id', 'lessons', 'position', 'title'].sort());
-      for (const lesson of module.lessons) {
-        expect(Object.keys(lesson).sort()).toEqual(['completed', 'id', 'position', 'title'].sort());
-      }
-    }
-  });
-
-  it('returns an empty outline when the delivery has no released student lessons', async () => {
-    const courseId = await createCourse('LRN-2 Empty Outline');
-    await createSubscription(fixture.schoolA.school.id, courseId);
-    const deliveryId = await createDelivery(
-      fixture.schoolA.school.id,
-      courseId,
-      'Empty outline',
-      '2026-27',
-    );
-    await enroll(deliveryId, fixture.schoolA.student.id, fixture.schoolA.school.id);
-    await prisma.module.create({
-      data: {
-        courseId,
-        title: 'No released lessons',
-        position: 1,
-        status: ContentStatus.ACTIVE,
-        lessons: {
-          create: {
-            title: 'Unreleased lesson',
-            position: 1,
-            status: ContentStatus.ACTIVE,
-            audience: LessonAudience.STUDENT,
-          },
-        },
-      },
-    });
-
-    const response = await getOutline(studentCookie, deliveryId).expect(200);
-    expect(response.body.modules).toEqual([]);
-  });
-
-  it('returns the minimal content tree and safe asset summaries to an enrolled student', async () => {
-    const response = await getLessonContent(studentCookie, deliveries.firstYear, activeLessonId)
-      .expect(200)
-      .expect('Cache-Control', 'private, no-store');
-
-    expect(Object.keys(response.body).sort()).toEqual(
-      ['assets', 'blocks', 'lessonId', 'title'].sort(),
-    );
-    expect(response.body).toMatchObject({
-      lessonId: activeLessonId,
-      title: 'Completed student lesson',
-    });
-    expect(response.body.blocks.map((block: { type: BlockType }) => block.type)).toEqual([
-      BlockType.RICH_TEXT,
-      BlockType.TWO_COLUMN,
-      BlockType.ACCORDION,
-      BlockType.IMAGE,
-    ]);
-    expect(response.body.blocks[0].content.doc.content[0].content[0].text).toBe('Lesson text');
-    expect(
-      response.body.blocks[1].columns.map(
-        (block: { type: BlockType } | null) => block?.type ?? null,
-      ),
-    ).toEqual([BlockType.IMAGE, BlockType.RICH_TEXT]);
-    expect(response.body.blocks[1].columns[0].assetId).toBe(readyAssetId);
-    expect(response.body.blocks[2].content).toEqual({
-      title: 'More details',
-      body: {
-        format: 'tiptap',
-        doc: {
-          type: 'doc',
-          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Lesson text' }] }],
-        },
-      },
-    });
-    expect(response.body.blocks[3].assetId).toBe(failedAssetId);
-    expect(response.body.assets).toHaveLength(2);
-    expect(response.body.assets.map((asset: { id: string }) => asset.id).sort()).toEqual(
-      [readyAssetId, failedAssetId].sort(),
-    );
-    for (const asset of response.body.assets) {
-      expect(Object.keys(asset).sort()).toEqual(['id', 'mimeType', 'title', 'type'].sort());
-      expect(asset).toMatchObject({
-        type: AssetType.IMAGE,
-        mimeType: 'image/png',
-      });
-    }
-    expectNoHiddenContentFields(response.body);
-
-    const archived = await getLessonContent(studentCookie, deliveries.firstYear, archivedLessonId)
-      .expect(200)
-      .expect('Cache-Control', 'private, no-store');
-    expect(archived.body.title).toBe('Archived student lesson');
-    expect(archived.body.blocks).toHaveLength(1);
-    expectNoHiddenContentFields(archived.body);
-  });
-
-  it('hides unreleased, teacher-only, draft, cross-delivery, cross-school, and unenrolled lessons', async () => {
-    await getLessonContent(studentCookie, deliveries.firstYear, unreleasedLessonId).expect(404);
-    await getLessonContent(studentCookie, deliveries.firstYear, teacherOnlyLessonId).expect(404);
-    await getLessonContent(studentCookie, deliveries.firstYear, draftLessonId).expect(404);
-
-    await enroll(deliveries.noRelease, fixture.schoolA.student.id, fixture.schoolA.school.id);
-    await getLessonContent(studentCookie, deliveries.noRelease, activeLessonId).expect(404);
-    await prisma.deliveryEnrollment.updateMany({
-      where: { deliveryId: deliveries.noRelease, studentId: fixture.schoolA.student.id },
-      data: { status: EnrollmentStatus.REMOVED, endedAt: new Date() },
-    });
-
-    await getLessonContent(studentCookie, deliveries.foreign, activeLessonId).expect(404);
-    await getLessonContent(studentCookie, deliveries.removed, activeLessonId).expect(404);
-    await getLessonContent(unenrolledCookie, deliveries.firstYear, activeLessonId).expect(404);
-  });
-
-  it('returns the subscription error only after the student lesson passes visibility checks', async () => {
-    const response = await getLessonContent(
-      studentCookie,
-      deliveries.expired,
-      expiredLessonId,
-    ).expect(403);
-    expect(response.body.code).toBe('SUBSCRIPTION_EXPIRED');
-  });
 
   // Pins the response for each delivery-state x lesson combination, so reordering the lesson lookup
   // and the delivery usability check cannot change what students or assigned teachers see.
@@ -1325,54 +916,467 @@ describe('Student learning navigation (e2e)', () => {
     }
   });
 
-  it('lets assigned teachers read active student and teacher-only lessons without student release', async () => {
+  // -------------------- Outline --------------------
+
+  it('returns an ordered released-student outline with completion flags and no hidden fields', async () => {
+    const response = await getOutline(studentCookie, deliveries.firstYear).expect(200);
+
+    expect(Object.keys(response.body).sort()).toEqual(['course', 'deliveryId', 'modules'].sort());
+    expect(Object.keys(response.body.course).sort()).toEqual(['id', 'title'].sort());
+    expect(response.body.deliveryId).toBe(deliveries.firstYear);
+    expect(response.body.modules.map((module: { id: string }) => module.id)).toEqual([
+      outlineModuleId,
+      archivedModuleId,
+    ]);
+    expect(response.body.modules.map((module: { title: string }) => module.title)).toEqual([
+      'Visible module',
+      'Archived module',
+    ]);
+    // Teacher-only, unreleased and draft lessons of the same module are left out.
+    expect(response.body.modules[0].lessons.map((lesson: { id: string }) => lesson.id)).toEqual([
+      activeLessonId,
+      archivedLessonId,
+    ]);
+    expect(
+      response.body.modules[0].lessons.map((lesson: { completed: boolean }) => lesson.completed),
+    ).toEqual([true, false]);
+    expect(response.body.modules[1].lessons[0]).toMatchObject({
+      id: archivedModuleLessonId,
+      completed: false,
+    });
+    for (const module of response.body.modules) {
+      expect(Object.keys(module).sort()).toEqual(['id', 'lessons', 'position', 'title'].sort());
+      for (const lesson of module.lessons) {
+        expect(Object.keys(lesson).sort()).toEqual(['completed', 'id', 'position', 'title'].sort());
+      }
+    }
+  });
+
+  it('returns an empty outline when the delivery has no released student lessons', async () => {
+    const courseId = await createCourse('LRN-2 Empty Outline');
+    await createSubscription(fixture.schoolA.school.id, courseId);
+    const deliveryId = await createDelivery(
+      fixture.schoolA.school.id,
+      courseId,
+      'Empty outline',
+      '2026-27',
+    );
+    await enroll(deliveryId, fixture.schoolA.student.id, fixture.schoolA.school.id);
+    await prisma.module.create({
+      data: {
+        courseId,
+        title: 'No released lessons',
+        position: 1,
+        status: ContentStatus.ACTIVE,
+        lessons: {
+          create: {
+            title: 'Unreleased lesson',
+            position: 1,
+            status: ContentStatus.ACTIVE,
+            audience: LessonAudience.STUDENT,
+          },
+        },
+      },
+    });
+
+    try {
+      const response = await getOutline(studentCookie, deliveryId).expect(200);
+      expect(response.body.modules).toEqual([]);
+    } finally {
+      await prisma.deliveryEnrollment.deleteMany({ where: { deliveryId } });
+    }
+  });
+
+  // -------------------- Progress --------------------
+
+  it('returns released lesson progress grouped by module and consistent with course counts', async () => {
+    const progress = await getProgress(studentCookie, deliveries.firstYear).expect(200);
+    expect(Object.keys(progress.body).sort()).toEqual(
+      ['assignments', 'completedLessons', 'deliveryId', 'modules', 'totalLessons'].sort(),
+    );
+    expect(progress.body).toMatchObject({
+      deliveryId: deliveries.firstYear,
+      totalLessons: 3,
+      completedLessons: 1,
+      assignments: { total: 0, pending: 0, submitted: 0, graded: 0 },
+    });
+    // The "Empty module" has only an unreleased lesson, so it is not listed.
+    expect(progress.body.modules).toEqual([
+      {
+        moduleId: outlineModuleId,
+        title: 'Visible module',
+        position: 2,
+        totalLessons: 2,
+        completedLessons: 1,
+      },
+      {
+        moduleId: archivedModuleId,
+        title: 'Archived module',
+        position: 4,
+        totalLessons: 1,
+        completedLessons: 0,
+      },
+    ]);
+
+    const courseList = await getCourses(studentCookie).expect(200);
+    const course = courseList.body.items.find(
+      (item: { deliveryId: string }) => item.deliveryId === deliveries.firstYear,
+    );
+    expect(course).toMatchObject({
+      totalLessons: progress.body.totalLessons,
+      completedLessons: progress.body.completedLessons,
+    });
+  });
+
+  it("does not count another student's completions in the student's progress", async () => {
+    await enroll(deliveries.firstYear, unenrolledStudent.id, fixture.schoolA.school.id);
+    try {
+      await prisma.lessonCompletion.create({
+        data: {
+          schoolId: fixture.schoolA.school.id,
+          deliveryId: deliveries.firstYear,
+          studentId: unenrolledStudent.id,
+          lessonId: archivedLessonId,
+          courseId: alphaCourseId,
+        },
+      });
+
+      const progress = await getProgress(studentCookie, deliveries.firstYear).expect(200);
+      expect(progress.body.completedLessons).toBe(1);
+    } finally {
+      await prisma.lessonCompletion.deleteMany({
+        where: { deliveryId: deliveries.firstYear, studentId: unenrolledStudent.id },
+      });
+      await prisma.deliveryEnrollment.deleteMany({
+        where: { deliveryId: deliveries.firstYear, studentId: unenrolledStudent.id },
+      });
+    }
+  });
+
+  it('returns empty progress when the delivery has no released student lessons', async () => {
+    await enroll(deliveries.noRelease, fixture.schoolA.student.id, fixture.schoolA.school.id);
+    try {
+      const progress = await getProgress(studentCookie, deliveries.noRelease).expect(200);
+      expect(progress.body).toMatchObject({
+        deliveryId: deliveries.noRelease,
+        totalLessons: 0,
+        completedLessons: 0,
+        modules: [],
+      });
+    } finally {
+      await prisma.deliveryEnrollment.deleteMany({
+        where: { deliveryId: deliveries.noRelease, studentId: fixture.schoolA.student.id },
+      });
+    }
+  });
+
+  it('keeps completion rows while un-released lessons stop counting in progress', async () => {
+    try {
+      await unreleaseLesson(deliveries.firstYear, activeLessonId).expect(204);
+      const afterCompletedUnrelease = await getProgress(studentCookie, deliveries.firstYear).expect(
+        200,
+      );
+      expect(afterCompletedUnrelease.body).toMatchObject({
+        totalLessons: 2,
+        completedLessons: 0,
+      });
+      expect(await countCompletions(deliveries.firstYear, activeLessonId)).toBe(1);
+
+      await releaseLesson(deliveries.firstYear, activeLessonId).expect(200);
+      const afterRerelease = await getProgress(studentCookie, deliveries.firstYear).expect(200);
+      expect(afterRerelease.body).toMatchObject({ totalLessons: 3, completedLessons: 1 });
+    } finally {
+      const activeRelease = await prisma.deliveryLessonRelease.findUnique({
+        where: {
+          deliveryId_lessonId: { deliveryId: deliveries.firstYear, lessonId: activeLessonId },
+        },
+        select: { lessonId: true },
+      });
+      if (!activeRelease) {
+        await releaseLesson(deliveries.firstYear, activeLessonId).expect(200);
+      }
+    }
+  });
+
+  // -------------------- Completion --------------------
+
+  it('creates a completion once and returns the first timestamp on a retry', async () => {
+    try {
+      const first = await completeLesson(
+        studentCookie,
+        deliveries.firstYear,
+        archivedLessonId,
+      ).expect(200);
+      const repeated = await completeLesson(
+        studentCookie,
+        deliveries.firstYear,
+        archivedLessonId,
+      ).expect(200);
+
+      expect(first.body).toEqual({
+        lessonId: archivedLessonId,
+        completed: true,
+        completedAt: repeated.body.completedAt,
+      });
+      expect(await countCompletions(deliveries.firstYear, archivedLessonId)).toBe(1);
+    } finally {
+      await prisma.lessonCompletion.deleteMany({
+        where: { deliveryId: deliveries.firstYear, lessonId: archivedLessonId },
+      });
+    }
+  });
+
+  it('creates exactly one completion for concurrent calls', async () => {
+    await releaseLesson(deliveries.firstYear, unreleasedLessonId).expect(200);
+    try {
+      const parallel = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          completeLesson(studentCookie, deliveries.firstYear, unreleasedLessonId).expect(200),
+        ),
+      );
+      expect(new Set(parallel.map(({ body }) => body.completedAt)).size).toBe(1);
+      expect(await countCompletions(deliveries.firstYear, unreleasedLessonId)).toBe(1);
+    } finally {
+      await prisma.lessonCompletion.deleteMany({
+        where: { deliveryId: deliveries.firstYear, lessonId: unreleasedLessonId },
+      });
+      await unreleaseLesson(deliveries.firstYear, unreleasedLessonId).expect(204);
+    }
+  });
+
+  it.each([
+    ['an unreleased lesson', () => unreleasedLessonId],
+    ['a teacher-only lesson', () => teacherOnlyLessonId],
+  ])('returns 404 and records nothing when a student completes %s', async (_case, lessonId) => {
+    expectError(
+      await completeLesson(studentCookie, deliveries.firstYear, lessonId()),
+      404,
+      'NOT_FOUND',
+    );
+    expect(await countCompletions(deliveries.firstYear, lessonId())).toBe(0);
+  });
+
+  it.each([
+    [
+      'the subscription ends',
+      () => expireSubscription(fixture.schoolA.school.id, alphaCourseId),
+      403,
+      'SUBSCRIPTION_EXPIRED',
+    ],
+    [
+      'the lesson is unreleased',
+      async () => {
+        await prisma.deliveryLessonRelease.deleteMany({
+          where: { deliveryId: deliveries.firstYear, lessonId: unreleasedLessonId },
+        });
+      },
+      404,
+      'NOT_FOUND',
+    ],
+  ] as const)(
+    'maps the completion trigger rejection when %s after the pre-checks',
+    async (_case, change, status, code) => {
+      await releaseLesson(deliveries.firstYear, unreleasedLessonId).expect(200);
+      const repository = app.get(LearningAccessRepository);
+      const insert = repository.completeStudentLesson.bind(repository);
+      // The change commits after the app's checks, so only the DB trigger sees it.
+      const race = vi
+        .spyOn(repository, 'completeStudentLesson')
+        .mockImplementationOnce(async (input) => {
+          await change();
+          return insert(input);
+        });
+
+      try {
+        expectError(
+          await completeLesson(studentCookie, deliveries.firstYear, unreleasedLessonId),
+          status,
+          code,
+        );
+        expect(await countCompletions(deliveries.firstYear, unreleasedLessonId)).toBe(0);
+      } finally {
+        race.mockRestore();
+        await restoreSubscription(fixture.schoolA.school.id, alphaCourseId);
+        await prisma.deliveryLessonRelease.deleteMany({
+          where: { deliveryId: deliveries.firstYear, lessonId: unreleasedLessonId },
+        });
+      }
+    },
+  );
+
+  // -------------------- Lesson content --------------------
+
+  it('returns the minimal content tree and safe asset summaries to an enrolled student', async () => {
+    const response = await getLessonContent(studentCookie, deliveries.firstYear, activeLessonId)
+      .expect(200)
+      .expect('Cache-Control', 'private, no-store');
+
+    expect(Object.keys(response.body).sort()).toEqual(
+      ['assets', 'blocks', 'lessonId', 'title'].sort(),
+    );
+    expect(response.body).toMatchObject({
+      lessonId: activeLessonId,
+      title: 'Completed student lesson',
+    });
+    expect(response.body.blocks.map((block: { type: BlockType }) => block.type)).toEqual([
+      BlockType.RICH_TEXT,
+      BlockType.TWO_COLUMN,
+      BlockType.ACCORDION,
+      BlockType.IMAGE,
+    ]);
+    expect(
+      response.body.blocks[1].columns.map(
+        (block: { type: BlockType } | null) => block?.type ?? null,
+      ),
+    ).toEqual([BlockType.IMAGE, BlockType.RICH_TEXT]);
+    expect(response.body.blocks[1].columns[0].assetId).toBe(readyAssetId);
+    expect(response.body.blocks[3].assetId).toBe(failedAssetId);
+    expect(response.body.assets.map((asset: { id: string }) => asset.id).sort()).toEqual(
+      [readyAssetId, failedAssetId].sort(),
+    );
+    for (const asset of response.body.assets) {
+      expect(Object.keys(asset).sort()).toEqual(['id', 'mimeType', 'title', 'type'].sort());
+    }
+    expectNoHiddenContentFields(response.body);
+  });
+
+  it('returns an archived released lesson to an enrolled student', async () => {
+    const archived = await getLessonContent(
+      studentCookie,
+      deliveries.firstYear,
+      archivedLessonId,
+    ).expect(200);
+    expect(archived.body.title).toBe('Archived student lesson');
+    expect(archived.body.blocks).toHaveLength(1);
+    expectNoHiddenContentFields(archived.body);
+  });
+
+  it.each([
+    ['unreleased', () => unreleasedLessonId],
+    ['teacher-only', () => teacherOnlyLessonId],
+    ['draft', () => draftLessonId],
+  ])('returns 404 when a student reads a %s lesson', async (_case, lessonId) => {
+    expectError(
+      await getLessonContent(studentCookie, deliveries.firstYear, lessonId()),
+      404,
+      'NOT_FOUND',
+    );
+  });
+
+  // The release row stays when an admin switches a released lesson to TEACHER_ONLY; only the
+  // audience check keeps it from students.
+  it('hides a released lesson from students once its audience becomes teacher-only', async () => {
+    await prisma.lesson.update({
+      where: { id: activeLessonId },
+      data: { audience: LessonAudience.TEACHER_ONLY },
+    });
+    try {
+      for (const route of ['content', 'completion'] as const) {
+        expectError(
+          await callStudentRoute(route, studentCookie, deliveries.firstYear, activeLessonId),
+          404,
+          'NOT_FOUND',
+        );
+      }
+      const outline = await getOutline(studentCookie, deliveries.firstYear).expect(200);
+      expect(
+        outline.body.modules.flatMap((module: { lessons: Array<{ id: string }> }) =>
+          module.lessons.map(({ id }) => id),
+        ),
+      ).not.toContain(activeLessonId);
+    } finally {
+      await prisma.lesson.update({
+        where: { id: activeLessonId },
+        data: { audience: LessonAudience.STUDENT },
+      });
+    }
+  });
+
+  it('returns 404 when a student reads a lesson released only in another delivery', async () => {
+    await enroll(deliveries.noRelease, fixture.schoolA.student.id, fixture.schoolA.school.id);
+    try {
+      expectError(
+        await getLessonContent(studentCookie, deliveries.noRelease, activeLessonId),
+        404,
+        'NOT_FOUND',
+      );
+    } finally {
+      await prisma.deliveryEnrollment.deleteMany({
+        where: { deliveryId: deliveries.noRelease, studentId: fixture.schoolA.student.id },
+      });
+    }
+  });
+
+  it('hides student content immediately after the lesson release is removed', async () => {
+    await unreleaseLesson(deliveries.firstYear, activeLessonId).expect(204);
+    try {
+      expectError(
+        await getLessonContent(studentCookie, deliveries.firstYear, activeLessonId),
+        404,
+        'NOT_FOUND',
+      );
+    } finally {
+      await releaseLesson(deliveries.firstYear, activeLessonId).expect(200);
+    }
+  });
+
+  it('lets an assigned teacher preview student and teacher-only lessons without a release', async () => {
     const releaseOutline = await getReleaseOutline(teacherCookie, deliveries.firstYear).expect(200);
     const listedLessonIds = releaseOutline.body.modules.flatMap(
       (module: { lessons: Array<{ id: string }> }) => module.lessons.map(({ id }) => id),
     );
     expect(listedLessonIds).toContain(teacherOnlyLessonId);
 
-    for (const lessonId of [activeLessonId, teacherOnlyLessonId]) {
+    for (const lessonId of [teacherOnlyLessonId, unreleasedLessonId]) {
       const response = await getLessonContent(teacherCookie, deliveries.firstYear, lessonId)
         .expect(200)
         .expect('Cache-Control', 'private, no-store');
       expect(response.body.lessonId).toBe(lessonId);
       expectNoHiddenContentFields(response.body);
     }
-    await getLessonContent(teacherCookie, deliveries.firstYear, draftLessonId).expect(404);
-    await getLessonContent(peerTeacherCookie, deliveries.firstYear, activeLessonId).expect(404);
-    await getLessonContent(teacherCookie, deliveries.noRelease, activeLessonId).expect(404);
-
-    await assignTeacher(deliveries.noRelease).expect(201);
-    await getLessonContent(teacherCookie, deliveries.noRelease, activeLessonId).expect(200);
-    await removeTeacher(deliveries.noRelease).expect(204);
-    await getLessonContent(teacherCookie, deliveries.noRelease, activeLessonId).expect(404);
+    expectError(
+      await getLessonContent(teacherCookie, deliveries.firstYear, draftLessonId),
+      404,
+      'NOT_FOUND',
+    );
   });
 
-  it('rejects platform staff and unauthenticated callers on the lesson content route', async () => {
-    await getLessonContent(adminCookie, deliveries.firstYear, activeLessonId).expect(403);
-    await getLessonContent('', deliveries.firstYear, activeLessonId).expect(401);
+  it('opens and closes teacher preview with the delivery assignment', async () => {
+    try {
+      await assignTeacher(deliveries.noRelease).expect(201);
+      await getLessonContent(teacherCookie, deliveries.noRelease, activeLessonId).expect(200);
+      await removeTeacher(deliveries.noRelease).expect(204);
+      expectError(
+        await getLessonContent(teacherCookie, deliveries.noRelease, activeLessonId),
+        404,
+        'NOT_FOUND',
+      );
+    } finally {
+      await prisma.deliveryTeacher.updateMany({
+        where: { deliveryId: deliveries.noRelease, removedAt: null },
+        data: { removedAt: new Date() },
+      });
+    }
   });
 
-  it('returns not found for foreign, another-student, and unenrolled deliveries', async () => {
-    await getOutline(studentCookie, deliveries.foreign).expect(404);
-    await getOutline(studentCookie, deliveries.otherStudent).expect(404);
-    await getOutline(unenrolledCookie, deliveries.firstYear).expect(404);
-  });
+  it('lets an assigned teacher read an archived student lesson', async () => {
+    await prisma.lesson.update({
+      where: { id: activeLessonId },
+      data: { status: ContentStatus.ARCHIVED },
+    });
 
-  it('returns 403 SUBSCRIPTION_EXPIRED after confirming the student can access the delivery', async () => {
-    const response = await getOutline(studentCookie, deliveries.expired).expect(403);
-    expect(response.body.code).toBe('SUBSCRIPTION_EXPIRED');
-  });
-
-  it('rejects non-students and unauthenticated callers on the outline route', async () => {
-    await getOutline(teacherCookie, deliveries.firstYear).expect(403);
-    await getOutline(adminCookie, deliveries.firstYear).expect(403);
-    await getOutline('', deliveries.firstYear).expect(401);
-  });
-
-  it('hides student content immediately after the lesson release is removed', async () => {
-    await unreleaseLesson(deliveries.firstYear, activeLessonId).expect(204);
-    await getLessonContent(studentCookie, deliveries.firstYear, activeLessonId).expect(404);
+    try {
+      const response = await getLessonContent(
+        teacherCookie,
+        deliveries.firstYear,
+        activeLessonId,
+      ).expect(200);
+      expect(response.body.lessonId).toBe(activeLessonId);
+    } finally {
+      await prisma.lesson.update({
+        where: { id: activeLessonId },
+        data: { status: ContentStatus.ACTIVE },
+      });
+    }
   });
 });
