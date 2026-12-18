@@ -304,7 +304,6 @@ describe('TipTap rich-text normalizer', () => {
         'INVALID_CONTENT',
       ],
       ['a highlight without a color', [{ type: 'highlight' }], 'INVALID_CONTENT'],
-      ['a text style without a color', [{ type: 'textStyle', attrs: {} }], 'INVALID_CONTENT'],
       [
         'a text style font',
         [{ type: 'textStyle', attrs: { color: 'red', fontFamily: 'Comic Sans' } }],
@@ -386,6 +385,54 @@ describe('TipTap rich-text normalizer', () => {
       ['an inherited object key as a node', { type: 'toString' }, 'UNSUPPORTED_NODE'],
     ])('rejects %s', (_name, node, code) => {
       expect(issueFor(document(node))?.code).toBe(code);
+    });
+
+    it.each([
+      ['no attributes', { type: 'textStyle' }],
+      ['only null attributes', { type: 'textStyle', attrs: { color: null, fontFamily: null } }],
+    ])('drops a text style mark with %s', (_name, mark) => {
+      const result = lesson(document(markedText([{ type: 'bold' }, mark])));
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const content = result.blocks[0]?.content as {
+        doc: { content: Array<{ content: Array<{ marks?: unknown[] }> }> };
+      };
+      expect(content.doc.content[0]?.content[0]?.marks).toEqual([{ type: 'bold' }]);
+    });
+
+    it('fits an 8x6 table with marks and a nested list in a cell within the limits', () => {
+      const listCell = {
+        type: 'tableCell',
+        content: [
+          {
+            type: 'bulletList',
+            content: [
+              {
+                type: 'listItem',
+                content: [
+                  paragraph,
+                  {
+                    type: 'bulletList',
+                    content: [{ type: 'listItem', content: [markedText([{ type: 'bold' }])] }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      const markedCell = (type: string) => ({
+        type,
+        content: [markedText([{ type: 'highlight', attrs: { color: 'yellow' } }])],
+      });
+      const rows = Array.from({ length: 8 }, (_, rowIndex) => ({
+        type: 'tableRow',
+        content: Array.from({ length: 6 }, (_, cellIndex): unknown => {
+          if (rowIndex === 0) return markedCell('tableHeader');
+          return rowIndex === 1 && cellIndex === 0 ? listCell : markedCell('tableCell');
+        }),
+      }));
+      expect(lesson(document({ type: 'table', content: rows })).ok).toBe(true);
     });
 
     it('keeps 1x1 cell spans and drops TipTap null defaults', () => {

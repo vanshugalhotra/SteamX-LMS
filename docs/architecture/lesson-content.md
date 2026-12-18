@@ -188,7 +188,7 @@ See [API error codes](../api/error-codes.md) for the oversized-body response con
   de-duplicated.
 - **Colors:** stored as palette names, never CSS values. Highlight `color`: `yellow`, `green`,
   `pink`. Text color (`textStyle.color`): `gray`, `red`, `orange`, `green`, `blue`. Both require
-  `color`. The renderer maps names to theme styles. Removing a name later makes lessons that use it
+  `color`, except that a `textStyle` with no non-null attributes is dropped, since it has no effect. The renderer maps names to theme styles. Removing a name later makes lessons that use it
   fail on their next save, so retire names with a data migration.
 - **Attributes:** null attributes and TipTap link `target`, `rel`, `class` are dropped; other
   attributes fail. Paragraph/heading `textAlign` is left, center, right, or justify.

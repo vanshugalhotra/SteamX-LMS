@@ -26,6 +26,8 @@ export type MarkRule = {
   requiredAttributes?: readonly string[];
   /** Marks that cannot be applied to the same text. */
   excludes?: readonly string[];
+  /** A mark with no non-null attributes has no effect and is dropped instead of rejected. */
+  dropWhenEmpty?: boolean;
 };
 
 // Colors are stored as palette names, never CSS values: the renderer maps names to theme styles,
@@ -119,10 +121,12 @@ export const MARK_RULES: Readonly<Record<string, MarkRule>> = {
     attributes: { color: { kind: 'oneOf', values: HIGHLIGHT_COLORS } },
     requiredAttributes: ['color'],
   },
-  // TipTap stores text color on its `textStyle` mark.
+  // TipTap stores text color on its `textStyle` mark and can leave it behind with only null
+  // attributes after the color is removed, so an empty one is dropped rather than failing the save.
   textStyle: {
     attributes: { color: { kind: 'oneOf', values: TEXT_COLORS } },
     requiredAttributes: ['color'],
+    dropWhenEmpty: true,
   },
 };
 

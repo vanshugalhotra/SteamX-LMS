@@ -156,6 +156,10 @@ function normalizeLinkAttributes(
   return href === undefined ? undefined : { href };
 }
 
+function hasNoAttributeValues(attrs: unknown): boolean {
+  return attrs === undefined || (isObject(attrs) && Object.values(attrs).every((v) => v === null));
+}
+
 function normalizeMarks(
   source: unknown,
   path: string,
@@ -183,6 +187,7 @@ function normalizeMarks(
       );
       return;
     }
+    if (rule.dropWhenEmpty && hasNoAttributeValues(mark.attrs)) return;
     Object.keys(mark).forEach((key) => {
       if (key !== 'type' && key !== 'attrs')
         addIssue(issues, `${markPath}.${key}`, 'INVALID_CONTENT', 'Unexpected mark field.');
