@@ -61,13 +61,13 @@ examples below show the block shape; UUIDs are shortened only for readability.
 Optional display options (a missing option keeps the original look; other values fail with
 `INVALID_CONTENT`):
 
-| Block        | Field     | Values                            |
-| ------------ | --------- | --------------------------------- |
-| `IMAGE`      | `size`    | `small`, `medium`, `full`         |
-| `VIDEO`      | `size`    | `small`, `medium`, `full`         |
+| Block        | Field     | Values                             |
+| ------------ | --------- | ---------------------------------- |
+| `IMAGE`      | `size`    | `small`, `medium`, `full`          |
+| `VIDEO`      | `size`    | `small`, `medium`, `full`          |
 | `TWO_COLUMN` | `gap`     | `none`, `small`, `medium`, `large` |
-| `TWO_COLUMN` | `split`   | `50-50`, `33-67`, `67-33`         |
-| `ACCORDION`  | `variant` | `default`, `hint`                 |
+| `TWO_COLUMN` | `split`   | `50-50`, `33-67`, `67-33`          |
+| `ACCORDION`  | `variant` | `default`, `hint`                  |
 
 Asset IDs are top-level block fields. Supported blocks are `RICH_TEXT`, `ACCORDION`, `IMAGE`,
 `VIDEO`, `PDF`, and `TWO_COLUMN`; PPTX is not accepted. Titles, alt text, and captions are trimmed;
