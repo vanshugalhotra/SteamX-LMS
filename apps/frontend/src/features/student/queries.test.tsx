@@ -11,6 +11,9 @@ import {
   fetchStudentDeliveryOutline,
 } from './api/api';
 import {
+  studentDashboardKeys,
+  useCompleteStudentLesson,
+  useSubmitStudentAssignment,
   useStudentDashboardAssignments,
   useStudentDashboardCourses,
   useStudentDashboardRecentGrades,
@@ -132,6 +135,36 @@ describe('student dashboard queries', () => {
     expect(result.current.courses.data).toEqual([]);
     expect(result.current.assignments.data).toEqual({ total: 0, items: [] });
     expect(result.current.grades.data).toEqual({ items: [] });
+    queryClient.clear();
+  });
+
+  it('invalidates dashboard data after completing a lesson', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useCompleteStudentLesson(), { wrapper: Wrapper });
+
+    await result.current.mutateAsync({ deliveryId: 'delivery-1', lessonId: 'lesson-1' });
+
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: studentDashboardKeys.all,
+    });
+    queryClient.clear();
+  });
+
+  it('invalidates dashboard data after submitting an assignment', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useSubmitStudentAssignment(), { wrapper: Wrapper });
+
+    await result.current.mutateAsync({
+      deliveryId: 'delivery-1',
+      assignmentId: 'assignment-1',
+      payload: { answers: [] },
+    });
+
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: studentDashboardKeys.all,
+    });
     queryClient.clear();
   });
 });

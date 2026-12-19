@@ -184,6 +184,7 @@ export function useCompleteStudentLesson() {
         queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) }),
         queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.progress(deliveryId) }),
         queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
+        queryClient.invalidateQueries({ queryKey: studentDashboardKeys.all }),
       ]);
     },
   });
@@ -311,6 +312,7 @@ export function useSubmitStudentAssignment() {
         queryClient.invalidateQueries({ queryKey: studentAssignmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.progress(deliveryId) }),
         queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
+        queryClient.invalidateQueries({ queryKey: studentDashboardKeys.all }),
       ]);
     },
   });
