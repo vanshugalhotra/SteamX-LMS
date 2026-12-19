@@ -74,7 +74,8 @@ function getExceptionResponse(exception: unknown): ExceptionResponse | undefined
 const DEPENDENCY_OUTAGES: ReadonlyMap<unknown, { dependency: string; msg: string }> = new Map([
   [
     API_ERROR.DATABASE_UNAVAILABLE.code,
-    { dependency: 'postgres', msg: 'Database connection pool exhausted' },
+    // Pool exhausted or server unreachable; the logged err tells which.
+    { dependency: 'postgres', msg: 'Database unavailable' },
   ],
   [
     API_ERROR.DATABASE_QUERY_TIMEOUT.code,

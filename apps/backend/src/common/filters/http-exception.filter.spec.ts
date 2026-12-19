@@ -135,10 +135,37 @@ describe('HttpExceptionFilter', () => {
         requestId: 'request-id',
         dependency: 'postgres',
         suppressedCount: 0,
-        msg: 'Database connection pool exhausted',
+        msg: 'Database unavailable',
       }),
     );
     expect(responseOf(host).locals.serverErrorLogged).toBe(true);
+  });
+
+  // Seen in a restore drill: an unreachable database returned 500 INTERNAL_ERROR and logged every request.
+  it('maps an unreachable database to a retryable 503 and logs it once as a postgres outage', () => {
+    const { filter, json, status, logError } = createFilter();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+    const unreachable = new Prisma.PrismaClientKnownRequestError(
+      "Can't reach database server at private-host:5432",
+      { code: 'P1001', clientVersion: '7.10.0' },
+    );
+
+    try {
+      filter.catch(unreachable, createHost(json, status));
+      filter.catch(unreachable, createHost(json, status));
+    } finally {
+      now.mockRestore();
+    }
+
+    expect(status).toHaveBeenCalledWith(503);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 503, code: 'DATABASE_UNAVAILABLE' }),
+    );
+    expect(JSON.stringify(json.mock.calls)).not.toContain('private-host');
+    expect(logError).toHaveBeenCalledOnce();
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({ dependency: 'postgres', msg: 'Database unavailable' }),
+    );
   });
 
   it('samples repeated dependency-outage errors per code and reports suppressed failures', () => {
@@ -167,7 +194,7 @@ describe('HttpExceptionFilter', () => {
         expect.objectContaining({
           requestId: 'request-id',
           suppressedCount: 1,
-          msg: 'Database connection pool exhausted',
+          msg: 'Database unavailable',
         }),
       );
     } finally {

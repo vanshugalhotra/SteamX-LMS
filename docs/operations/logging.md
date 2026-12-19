@@ -74,20 +74,20 @@ message, the stack, nested causes, aggregated errors and copied SDK properties (
 
 ## Error-level lines (reviewed for OBS-1)
 
-| Message                                                                                               | Where                              | Why a human should look                               |
-| ----------------------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------- |
-| `Unhandled request error`                                                                             | `http-exception.filter.ts`         | Unexpected 500: a bug or an unmapped dependency error |
-| `Database connection pool exhausted` / `Database query timed out` / `Storage temporarily unavailable` | `http-exception.filter.ts`         | Dependency outage seen by users (sampled)             |
-| access line with status 5xx                                                                           | `logging.module.ts`                | Only for a 5xx that did not pass the filter           |
-| `Scheduled job failed` (`stuck: true`)                                                                | `interval-job.ts`                  | A background job has failed for 15 min                |
-| `Storage cleanup entry failed` (`stuck: true`)                                                        | `storage-cleanup-queue.service.ts` | An S3 delete has failed for 6 h; data stays in S3     |
-| `Asset processing failed`                                                                             | `asset-uploads.service.ts`         | Admin upload could not be processed                   |
-| `Video processing failed`                                                                             | `mediaconvert-status.service.ts`   | A validated video failed to transcode or timed out    |
-| `MediaConvert timed-out asset file could not be marked failed`                                        | `mediaconvert-status.service.ts`   | File stuck in PROCESSING                              |
-| `Password verification failed unexpectedly` (and dummy, non-Argon2id hash)                            | `password.service.ts`              | Corrupt stored hash or broken native module           |
-| `No role-permission mappings loaded`                                                                  | `permissions.service.ts`           | Every request would be denied                         |
-| `Database role cannot execute public.purge_school(uuid)`                                              | `schools.service.ts`               | Missing grant; purge returns 403                      |
-| `Fatal process error` (fatal)                                                                         | `logging/fatal-error.ts`           | Process is exiting                                    |
+| Message                                                                                 | Where                              | Why a human should look                               |
+| --------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------- |
+| `Unhandled request error`                                                               | `http-exception.filter.ts`         | Unexpected 500: a bug or an unmapped dependency error |
+| `Database unavailable` / `Database query timed out` / `Storage temporarily unavailable` | `http-exception.filter.ts`         | Dependency outage seen by users (sampled)             |
+| access line with status 5xx                                                             | `logging.module.ts`                | Only for a 5xx that did not pass the filter           |
+| `Scheduled job failed` (`stuck: true`)                                                  | `interval-job.ts`                  | A background job has failed for 15 min                |
+| `Storage cleanup entry failed` (`stuck: true`)                                          | `storage-cleanup-queue.service.ts` | An S3 delete has failed for 6 h; data stays in S3     |
+| `Asset processing failed`                                                               | `asset-uploads.service.ts`         | Admin upload could not be processed                   |
+| `Video processing failed`                                                               | `mediaconvert-status.service.ts`   | A validated video failed to transcode or timed out    |
+| `MediaConvert timed-out asset file could not be marked failed`                          | `mediaconvert-status.service.ts`   | File stuck in PROCESSING                              |
+| `Password verification failed unexpectedly` (and dummy, non-Argon2id hash)              | `password.service.ts`              | Corrupt stored hash or broken native module           |
+| `No role-permission mappings loaded`                                                    | `permissions.service.ts`           | Every request would be denied                         |
+| `Database role cannot execute public.purge_school(uuid)`                                | `schools.service.ts`               | Missing grant; purge returns 403                      |
+| `Fatal process error` (fatal)                                                           | `logging/fatal-error.ts`           | Process is exiting                                    |
 
 ## Tracing a user report
 
