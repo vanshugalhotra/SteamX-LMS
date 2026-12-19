@@ -23,6 +23,7 @@ export interface OriginLoadBalancerProps {
 
 export class OriginLoadBalancer extends Construct {
   public readonly loadBalancer: elbv2.ApplicationLoadBalancer;
+  public readonly targetGroup: elbv2.ApplicationTargetGroup;
 
   constructor(scope: Construct, id: string, props: OriginLoadBalancerProps) {
     super(scope, id);
@@ -60,7 +61,7 @@ export class OriginLoadBalancer extends Construct {
     });
     // checkSecretUsage is enabled; this remains a Secrets Manager dynamic reference.
     const originVerifyValue = props.originVerifySecret.secretValue.unsafeUnwrap();
-    listener.addTargets('ApiTarget', {
+    this.targetGroup = listener.addTargets('ApiTarget', {
       priority: 1,
       conditions: [elbv2.ListenerCondition.httpHeader('X-Origin-Verify', [originVerifyValue])],
       targets: [

@@ -1,0 +1,198 @@
+/**
+ * Alert topic and alarms. Each alarm has one runbook entry in docs/operations/runbooks/alarms.md;
+ * an alarm nobody can act on does not belong here. Thresholds come from EnvConfig.alarms.
+ */
+import {
+  Duration,
+  Size,
+  aws_cloudwatch as cloudwatch,
+  aws_cloudwatch_actions as actions,
+  aws_elasticloadbalancingv2 as elbv2,
+  aws_logs as logs,
+  aws_rds as rds,
+  aws_sns as sns,
+  aws_sns_subscriptions as subscriptions,
+} from 'aws-cdk-lib';
+import { Construct } from 'constructs';
+import type { EnvConfig } from '../environments/types.js';
+import { API_NOT_RUNNING_ALARM, alarmName } from '../naming.js';
+
+const RUNBOOK = 'docs/operations/runbooks/alarms.md';
+const FIVE_MINUTES = Duration.minutes(5);
+
+/** The OBS-1 log contract (logging.md): error and fatal mean a human should look. */
+export const ERROR_LOG_FILTER_PATTERN = '{ ($.level = "error") || ($.level = "fatal") }';
+
+export interface AlertTopicProps {
+  envName: string;
+  emails: string[];
+}
+
+/** Lives in Foundation so email subscriptions stay confirmed when the App stack is destroyed. */
+export class AlertTopic extends Construct {
+  public readonly topic: sns.Topic;
+
+  constructor(scope: Construct, id: string, props: AlertTopicProps) {
+    super(scope, id);
+    this.topic = new sns.Topic(this, 'Topic', { topicName: `steamx-${props.envName}-alerts` });
+    for (const email of props.emails) {
+      this.topic.addSubscription(new subscriptions.EmailSubscription(email));
+    }
+  }
+}
+
+export interface DatabaseAlarmsProps {
+  config: EnvConfig;
+  instance: rds.DatabaseInstance;
+  topic: sns.ITopic;
+}
+
+/** Metrics stop while RDS is stopped; missing data is not breaching so a stopped staging is quiet. */
+export class DatabaseAlarms extends Construct {
+  constructor(scope: Construct, id: string, props: DatabaseAlarmsProps) {
+    super(scope, id);
+    const { config, instance, topic } = props;
+    const thresholds = config.alarms;
+
+    notify(
+      topic,
+      instance.metricCPUUtilization({ period: FIVE_MINUTES }).createAlarm(this, 'Cpu', {
+        alarmName: alarmName(config.envName, 'db-cpu'),
+        alarmDescription: describe(
+          `Database CPU above ${thresholds.dbCpuPercent}% for 15 minutes.`,
+          'db-cpu',
+        ),
+        threshold: thresholds.dbCpuPercent,
+        evaluationPeriods: 3,
+        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      }),
+    );
+
+    notify(
+      topic,
+      instance
+        .metricFreeStorageSpace({ period: FIVE_MINUTES, statistic: cloudwatch.Stats.MINIMUM })
+        .createAlarm(this, 'FreeStorage', {
+          alarmName: alarmName(config.envName, 'db-free-storage'),
+          alarmDescription: describe(
+            `Database free storage below ${thresholds.dbFreeStorageGb} GB (autoscaling cap ${config.dbMaxAllocatedStorageGb} GB).`,
+            'db-free-storage',
+          ),
+          threshold: Size.gibibytes(thresholds.dbFreeStorageGb).toBytes(),
+          evaluationPeriods: 1,
+          comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        }),
+    );
+
+    notify(
+      topic,
+      instance
+        .metricDatabaseConnections({ period: FIVE_MINUTES, statistic: cloudwatch.Stats.MAXIMUM })
+        .createAlarm(this, 'Connections', {
+          alarmName: alarmName(config.envName, 'db-connections'),
+          alarmDescription: describe(
+            `Database connections above ${thresholds.dbConnections} for 15 minutes.`,
+            'db-connections',
+          ),
+          threshold: thresholds.dbConnections,
+          evaluationPeriods: 3,
+          comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        }),
+    );
+  }
+}
+
+export interface ApiAlarmsProps {
+  config: EnvConfig;
+  targetGroup: elbv2.ApplicationTargetGroup;
+  logGroup: logs.ILogGroup;
+  topic: sns.ITopic;
+}
+
+export class ApiAlarms extends Construct {
+  constructor(scope: Construct, id: string, props: ApiAlarmsProps) {
+    super(scope, id);
+    const { config, targetGroup, logGroup, topic } = props;
+    const thresholds = config.alarms;
+
+    notify(
+      topic,
+      targetGroup.metrics
+        .httpCodeTarget(elbv2.HttpCodeTarget.TARGET_5XX_COUNT, {
+          period: FIVE_MINUTES,
+          statistic: cloudwatch.Stats.SUM,
+        })
+        .createAlarm(this, 'Target5xx', {
+          alarmName: alarmName(config.envName, 'api-5xx'),
+          alarmDescription: describe(
+            `API returned ${thresholds.api5xxPer5Min} or more 5xx responses in 5 minutes.`,
+            'api-5xx',
+          ),
+          threshold: thresholds.api5xxPer5Min,
+          evaluationPeriods: 1,
+          comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        }),
+    );
+
+    // Container Insights is off, so ECS publishes no running-task count. Healthy ALB targets are the
+    // same symptom and also catch a task that runs but fails its health check. Five one-minute
+    // periods let a single self-healing restart pass; a crash loop stays at zero and alarms.
+    // Missing data is breaching so a fully stopped service still alarms.
+    notify(
+      topic,
+      targetGroup.metrics
+        .healthyHostCount({ period: Duration.minutes(1), statistic: cloudwatch.Stats.MINIMUM })
+        .createAlarm(this, 'NotRunning', {
+          alarmName: alarmName(config.envName, API_NOT_RUNNING_ALARM),
+          alarmDescription: describe(
+            `Fewer than ${config.apiScaling.minTasks} healthy API task(s) for 5 minutes.`,
+            API_NOT_RUNNING_ALARM,
+          ),
+          threshold: config.apiScaling.minTasks,
+          evaluationPeriods: 5,
+          comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+        }),
+    );
+
+    const errorLines = new logs.MetricFilter(this, 'ErrorLogFilter', {
+      logGroup,
+      filterPattern: logs.FilterPattern.literal(ERROR_LOG_FILTER_PATTERN),
+      metricNamespace: `SteamX/${config.envName}`,
+      metricName: 'ApiErrorLogLines',
+      metricValue: '1',
+    });
+    notify(
+      topic,
+      errorLines
+        .metric({ period: FIVE_MINUTES, statistic: cloudwatch.Stats.SUM })
+        .createAlarm(this, 'ErrorLogs', {
+          alarmName: alarmName(config.envName, 'api-error-logs'),
+          alarmDescription: describe(
+            `API logged ${thresholds.appErrorLinesPer5Min} or more error/fatal lines in 5 minutes.`,
+            'api-error-logs',
+          ),
+          threshold: thresholds.appErrorLinesPer5Min,
+          evaluationPeriods: 1,
+          comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        }),
+    );
+  }
+}
+
+/** Alarm and recovery both email, so the team knows when to stop looking. */
+function notify(topic: sns.ITopic, alarm: cloudwatch.Alarm): void {
+  const action = new actions.SnsAction(topic);
+  alarm.addAlarmAction(action);
+  alarm.addOkAction(action);
+}
+
+/** The description is the first line of the alarm email, so it points at the runbook entry. */
+function describe(summary: string, anchor: string): string {
+  return `${summary} Runbook: ${RUNBOOK}#${anchor}`;
+}

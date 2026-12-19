@@ -22,6 +22,14 @@ export interface EnvConfig {
       all: number | null;
     };
   };
+  /** Alarm thresholds. Start low and tune after a week of real data (docs/operations/runbooks/alarms.md). */
+  alarms: {
+    api5xxPer5Min: number;
+    appErrorLinesPer5Min: number;
+    dbCpuPercent: number;
+    dbFreeStorageGb: number;
+    dbConnections: number;
+  };
   dbInstanceType: string;
   dbBackupRetentionDays: number;
   dbMaxAllocatedStorageGb: number;

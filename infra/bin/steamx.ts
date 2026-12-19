@@ -48,6 +48,7 @@ const foundationStack = new FoundationStack(
     edgeCertificate: certStack.certificate,
     edgeWebAclArn: edgeProtectionStack.webAclArn,
     localDev,
+    alertEmails: environment.alertEmails,
     crossRegionReferences: true,
   },
 );
@@ -68,6 +69,7 @@ const appStack = new AppStack(app, `${prefix}App`, config, {
   jwtSecret: foundationStack.jwtSecret,
   originVerifySecret: foundationStack.originVerifySecret,
   databaseCredentialsSecret: foundationStack.database.secret,
+  alertTopic: foundationStack.alertTopic.topic,
   stackName: `${prefix}App`,
   env: { account: config.account, region: config.region },
 });

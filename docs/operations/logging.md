@@ -43,11 +43,15 @@ Rules:
 5. A dependency failure is never swallowed or logged at `debug`. When code catches one and carries on,
    it logs at `warn` or above with the dependency named.
 
-## Alarm contract (for INFRA-11)
+## Alarm contract
 
-The alarm watches `level = "error" or level = "fatal"`. `fatal` is kept separate so crashes stand out,
-so an alarm on `error` alone misses crashes. Startup crashes that happen before the app logger exists
-are written as the same JSON shape to stderr (`logging/fatal-error.ts`), so the filter still matches.
+The `api-error-logs` alarm counts lines matching `{ ($.level = "error") || ($.level = "fatal") }`
+(`infra/lib/constructs/monitoring.ts`). `fatal` is kept separate so crashes stand out, so an alarm on
+`error` alone misses crashes. Startup crashes that happen before the app logger exists are written as
+the same JSON shape to stderr (`logging/fatal-error.ts`), so the filter still matches.
+
+Renaming `level`, changing its values to numbers, or logging a client mistake at `error` is a breaking
+change for this alarm. Change the metric filter in the same PR. Runbook: [Alarms](./runbooks/alarms.md).
 
 ## External dependencies
 
@@ -58,7 +62,7 @@ are written as the same JSON shape to stderr (`logging/fatal-error.ts`), so the 
 | MediaConvert                    | video processor, status poller         | `CreateJob` failure: `error` "Asset processing failed". Job `ERROR`/`CANCELED` or timeout: `error` "Video processing failed" with `assetId`, `fileId`, `jobId`, `reason`, MediaConvert error code (full message in the AWS console by `jobId`). `GetJob` failure: `warn` once per file. `CancelJob` failure: `warn`. |
 | CloudFront cookie signing       | `MediaCookieSigner` (local crypto)     | A bad key throws; the request fails as a 500 at `error`.                                                                                                                                                                                                                                                             |
 | Argon2 (native module)          | `PasswordService`                      | Wrong password is silent. Malformed stored hash or a native failure: `error`; the login still fails with the generic 401.                                                                                                                                                                                            |
-| Secrets Manager                 | ECS task definition only, not app code | Not visible in app logs: a failure stops the task before the app starts. Covered by ECS service events (INFRA-11).                                                                                                                                                                                                   |
+| Secrets Manager                 | ECS task definition only, not app code | Not visible in app logs: a failure stops the task before the app starts. Covered by the `api-not-running` alarm.                                                                                                                                                                                                     |
 
 ## Must not be logged
 
@@ -87,18 +91,35 @@ message, the stack, nested causes, aggregated errors and copied SDK properties (
 
 ## Tracing a user report
 
-Take `requestId` from the API error response and query CloudWatch Logs by that value.
+Take `requestId` from the API error response (or the `X-Request-Id` header) and run these in
+CloudWatch Logs Insights on `/steamx/<env>/api`. Insights has no relative-time function: set the time
+range in the console picker or with `--start-time` (see the [Alarms runbook](./runbooks/alarms.md#reading-logs)).
+
+The 500 line from the exception filter carries `code`, `route` (matched pattern), `err` and, for an
+outage, `dependency`. The access line carries `errorCode`, `routePattern` and `statusCode`.
 
 ```sql
-fields @timestamp, level, msg, requestId, statusCode, errorCode, userId, role, schoolId
+fields @timestamp, level, msg, method, route, routePattern, statusCode, code, errorCode, dependency,
+  err.type, err.message, userId, role, schoolId
 | filter requestId = "<requestId>"
 | sort @timestamp asc
 ```
 
+All error and fatal lines (time range: last hour):
+
 ```sql
-fields @timestamp, level, msg, requestId, statusCode, errorCode, dependency
-| filter (level = "error" or level = "fatal") and @timestamp > ago(1h)
+fields @timestamp, level, msg, requestId, route, code, dependency, job, err.message
+| filter level = "error" or level = "fatal"
 | sort @timestamp desc
+| limit 200
+```
+
+Background job failures by job name (the cleanup queue runs as job `storage-cleanup`):
+
+```sql
+filter ispresent(job) and (level = "warn" or level = "error")
+| stats count(*) as failures, max(failingForMs) as longestFailingMs by job, level, msg
+| sort failures desc
 ```
 
 ```sql
@@ -119,5 +140,3 @@ fields @timestamp, level, msg, job, runId, err, durationMs, failingForMs
 | filter job = "<job-name>" and level in ["warn", "error"]
 | sort @timestamp asc
 ```
-
-Alarms are built by INFRA-11 on the contract above.
