@@ -86,10 +86,12 @@ export function fetchStudentLessonAssetAccess(
   deliveryId: string,
   lessonId: string,
   assetId: string,
+  signal?: AbortSignal,
 ) {
-  return apiFetch<StudentLearningLessonAssetAccess>(
-    LEARNING_ENDPOINTS.lessonAssetAccess(deliveryId, lessonId, assetId),
-  );
+  const path = LEARNING_ENDPOINTS.lessonAssetAccess(deliveryId, lessonId, assetId);
+  return signal
+    ? apiFetch<StudentLearningLessonAssetAccess>(path, { signal })
+    : apiFetch<StudentLearningLessonAssetAccess>(path);
 }
 
 export function buildStudentAssignmentListSearchParams(params: StudentAssignmentListParams) {

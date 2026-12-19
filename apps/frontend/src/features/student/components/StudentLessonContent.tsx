@@ -15,5 +15,12 @@ export function StudentLessonContent({
     useStudentLessonAssetAccess(deliveryId, lessonId, assetId);
   const assets = Object.fromEntries(content.assets.map((asset) => [asset.id, asset]));
 
-  return <LessonContentView blocks={content.blocks} assets={assets} useAssetUrl={useAssetUrl} />;
+  return (
+    <LessonContentView
+      blocks={content.blocks}
+      assets={assets}
+      useAssetUrl={useAssetUrl}
+      lessonReference={{ deliveryId, lessonId }}
+    />
+  );
 }
