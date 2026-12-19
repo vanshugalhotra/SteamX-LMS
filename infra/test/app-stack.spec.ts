@@ -29,21 +29,15 @@ function createTemplates(imageTag?: string, overrides: Partial<EnvConfig> = {}) 
     'EdgeCertificate',
     `arn:aws:acm:us-east-1:${account}:certificate/12345678-1234-1234-1234-123456789012`,
   );
-  const foundation = new FoundationStack(
-    app,
-    'SteamxStagingFoundation',
-    config,
-    'budget-recipient',
-    {
-      stackName: 'SteamxStagingFoundation',
-      env,
-      edgeCertificate,
-      edgeWebAclArn: `arn:aws:wafv2:us-east-1:${account}:global/webacl/steamx-staging-edge-protection/12345678-1234-1234-1234-123456789012`,
-      localDev: false,
-      alertEmails: ['oncall@example.com'],
-      crossRegionReferences: true,
-    },
-  );
+  const foundation = new FoundationStack(app, 'SteamxStagingFoundation', config, {
+    stackName: 'SteamxStagingFoundation',
+    env,
+    edgeCertificate,
+    edgeWebAclArn: `arn:aws:wafv2:us-east-1:${account}:global/webacl/steamx-staging-edge-protection/12345678-1234-1234-1234-123456789012`,
+    localDev: false,
+    alertEmails: ['oncall@example.com'],
+    crossRegionReferences: true,
+  });
   const appStack = new AppStack(app, 'SteamxStagingApp', config, {
     stackName: 'SteamxStagingApp',
     env,

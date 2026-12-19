@@ -45,13 +45,7 @@ export class FoundationStack extends Stack {
   public readonly mediaSigningPublicKeyId: string;
   public readonly alertTopic: AlertTopic;
 
-  constructor(
-    scope: Construct,
-    id: string,
-    config: EnvConfig,
-    budgetEmail: string,
-    props: FoundationStackProps,
-  ) {
+  constructor(scope: Construct, id: string, config: EnvConfig, props: FoundationStackProps) {
     const { edgeCertificate, edgeWebAclArn, localDev, alertEmails, ...stackProps } = props;
     super(scope, id, stackProps);
 
@@ -207,6 +201,10 @@ export class FoundationStack extends Stack {
       topic: this.alertTopic.topic,
     });
 
+    const budgetSubscribers = alertEmails.map((address) => ({
+      subscriptionType: 'EMAIL',
+      address,
+    }));
     new budgets.CfnBudget(this, 'MonthlyBudget', {
       budget: {
         budgetName: `steamx-${config.envName}-budget`,
@@ -225,7 +223,7 @@ export class FoundationStack extends Stack {
             threshold: 50,
             thresholdType: 'PERCENTAGE',
           },
-          subscribers: [{ subscriptionType: 'EMAIL', address: budgetEmail }],
+          subscribers: budgetSubscribers,
         },
         {
           notification: {
@@ -234,7 +232,7 @@ export class FoundationStack extends Stack {
             threshold: 80,
             thresholdType: 'PERCENTAGE',
           },
-          subscribers: [{ subscriptionType: 'EMAIL', address: budgetEmail }],
+          subscribers: budgetSubscribers,
         },
         {
           notification: {
@@ -243,7 +241,7 @@ export class FoundationStack extends Stack {
             threshold: 100,
             thresholdType: 'PERCENTAGE',
           },
-          subscribers: [{ subscriptionType: 'EMAIL', address: budgetEmail }],
+          subscribers: budgetSubscribers,
         },
       ],
       resourceTags: [

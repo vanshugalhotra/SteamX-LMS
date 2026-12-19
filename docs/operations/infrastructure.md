@@ -84,7 +84,7 @@ Destroying Foundation deletes all data.
 
 Six CloudWatch alarms email the SNS topic `steamx-<env>-alerts` (addresses from
 `STEAMX_ALERT_EMAILS`), plus the monthly budget (`monthlyBudgetUsd`; 50% and 80% actual, 100%
-forecast, to `STEAMX_BUDGET_EMAIL`). Thresholds live in `alarms` in the environment config. No
+forecast, to the same addresses). Thresholds live in `alarms` in the environment config. No
 dashboards, error-tracking service, tracing or outside-in uptime check. What each alarm means and
 what to do: [Alarms runbook](./runbooks/alarms.md).
 

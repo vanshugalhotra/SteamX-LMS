@@ -41,7 +41,6 @@ const foundationStack = new FoundationStack(
   app,
   `${prefix}Foundation`,
   config,
-  environment.budgetEmail,
   {
     stackName: `${prefix}Foundation`,
     env: { account: config.account, region: config.region },

@@ -8,7 +8,7 @@ entry below. Code: `infra/lib/constructs/monitoring.ts`. Thresholds: `alarms` in
 ## Setup
 
 - Set `STEAMX_ALERT_EMAILS=a@example.com,b@example.com` in the repository-root `.env`. `cdk synth`
-  fails without it, the same as with `STEAMX_BUDGET_EMAIL`.
+  fails without it. The same addresses (at most 10) also get the budget emails.
 - After `pnpm staging:deploy foundation`, each new address gets an "AWS Notification - Subscription
   Confirmation" email. **Click the link once.** Until then that address gets no alarms. Check:
 
@@ -22,7 +22,7 @@ entry below. Code: `infra/lib/constructs/monitoring.ts`. Thresholds: `alarms` in
   its subscription on the next deploy.
 
 - The topic is in the Foundation stack, so `staging:destroy` (App only) keeps the confirmations.
-- Budget emails go straight to `STEAMX_BUDGET_EMAIL` and need no confirmation. Alerts fire at 50%
+- Budget emails go straight to the same addresses and need no confirmation. Alerts fire at 50%
   and 80% of actual spend and 100% of forecast spend. The limit comes from `monthlyBudgetUsd`.
 
 ## Who to tell

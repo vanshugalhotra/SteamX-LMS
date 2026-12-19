@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { FoundationStack } from '../lib/foundation-stack.js';
 import { stagingConfig } from '../lib/environments/staging.js';
 
-const budgetEmail = 'budget-recipient';
 const alertEmails = ['oncall@example.com', 'lead@example.com'];
 const testAccount = '123456789012';
 vi.setConfig({ testTimeout: 30000 });
@@ -29,7 +28,7 @@ function createFoundationStack(
     'EdgeCertificate',
     `arn:aws:acm:us-east-1:${account}:certificate/12345678-1234-1234-1234-123456789012`,
   );
-  const stack = new FoundationStack(app, 'SteamxStagingFoundation', config, budgetEmail, {
+  const stack = new FoundationStack(app, 'SteamxStagingFoundation', config, {
     stackName: 'SteamxStagingFoundation',
     env: { account, region: config.region },
     edgeCertificate,
@@ -270,8 +269,12 @@ describe('FoundationStack', () => {
     );
   });
 
-  it('creates exactly one named monthly budget with the configured notifications', () => {
+  it('creates exactly one named monthly budget that notifies every alert email', () => {
     const { template } = createFoundationStack();
+    const budgetSubscribers = alertEmails.map((address) => ({
+      SubscriptionType: 'EMAIL',
+      Address: address,
+    }));
     template.resourceCountIs('AWS::Budgets::Budget', 1);
     template.hasResourceProperties('AWS::Budgets::Budget', {
       Budget: {
@@ -288,7 +291,7 @@ describe('FoundationStack', () => {
             Threshold: 50,
             ThresholdType: 'PERCENTAGE',
           },
-          Subscribers: [{ SubscriptionType: 'EMAIL', Address: budgetEmail }],
+          Subscribers: budgetSubscribers,
         },
         {
           Notification: {
@@ -297,7 +300,7 @@ describe('FoundationStack', () => {
             Threshold: 80,
             ThresholdType: 'PERCENTAGE',
           },
-          Subscribers: [{ SubscriptionType: 'EMAIL', Address: budgetEmail }],
+          Subscribers: budgetSubscribers,
         },
         {
           Notification: {
@@ -306,7 +309,7 @@ describe('FoundationStack', () => {
             Threshold: 100,
             ThresholdType: 'PERCENTAGE',
           },
-          Subscribers: [{ SubscriptionType: 'EMAIL', Address: budgetEmail }],
+          Subscribers: budgetSubscribers,
         },
       ],
     });
