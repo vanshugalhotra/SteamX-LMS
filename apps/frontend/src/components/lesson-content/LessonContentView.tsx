@@ -1,22 +1,20 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import {
-  ChevronDown,
-  FileText,
-  Image as ImageIcon,
-  Pause,
-  Play,
-  Video,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import { ChevronDown, FileText, Image as ImageIcon } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { getErrorMessage } from '@/lib/api-errors';
 import { Watermark, type WatermarkIdentity } from './Watermark';
+import type { ProtectedVideoReference } from './ProtectedVideoPlayer';
 import { RICH_TEXT_EXTENSIONS } from './rich-text-extensions';
+
+const LazyProtectedVideoPlayer = lazy(() =>
+  import('./ProtectedVideoPlayer').then(({ ProtectedVideoPlayer }) => ({
+    default: ProtectedVideoPlayer,
+  })),
+);
 
 interface LessonBlock {
   id: string;
@@ -64,12 +62,6 @@ function getString(content: Record<string, unknown>, key: string) {
   return typeof value === 'string' ? value : '';
 }
 
-function formatVideoTime(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = String(Math.floor(seconds % 60)).padStart(2, '0');
-  return `${String(minutes)}:${remainingSeconds}`;
-}
-
 function RichTextView({ value }: { value: unknown }) {
   const editor = useEditor({
     extensions: RICH_TEXT_EXTENSIONS,
@@ -89,32 +81,64 @@ function AssetBlockView({
   block,
   asset,
   useAssetUrl,
+  lessonReference,
 }: {
   block: LessonBlock;
   asset: LessonAsset | undefined;
   useAssetUrl: UseAssetUrl;
+  lessonReference?: { deliveryId: string; lessonId: string };
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const [videoStarted, setVideoStarted] = useState(false);
-  const [videoPlaying, setVideoPlaying] = useState(false);
-  const [videoMuted, setVideoMuted] = useState(true);
-  const [videoCurrentTime, setVideoCurrentTime] = useState(0);
-  const [videoDuration, setVideoDuration] = useState(0);
-  const videoRef = useRef<HTMLVideoElement>(null);
   const assetId = block.assetId ?? '';
   const archived = asset?.status === 'ARCHIVED';
   const notReady = asset?.file !== undefined && asset.file?.status !== 'READY';
   const ready = Boolean(assetId) && !archived && !notReady;
-  const access = useAssetUrl(ready ? assetId : '');
+  const access = useAssetUrl(block.type !== 'VIDEO' && ready ? assetId : '');
   // TODO: Refresh signed URLs on expiry.
   const url = access.data?.url;
   const caption = getString(block.content, 'caption');
-  const PreviewIcon =
-    block.type === 'IMAGE' ? ImageIcon : block.type === 'VIDEO' ? Video : FileText;
+  const PreviewIcon = block.type === 'IMAGE' ? ImageIcon : FileText;
 
   if (!assetId) return <p className="text-sm text-gray-600">No file chosen.</p>;
   if (archived) return <p className="text-sm text-gray-600">This file has been archived.</p>;
   if (notReady) return <p className="text-sm text-gray-600">This file is not ready to preview.</p>;
+
+  if (block.type === 'VIDEO') {
+    const reference: ProtectedVideoReference = lessonReference
+      ? {
+          kind: 'lesson',
+          deliveryId: lessonReference.deliveryId,
+          lessonId: lessonReference.lessonId,
+          assetId,
+        }
+      : { kind: 'asset', assetId };
+    const playerKey =
+      reference.kind === 'lesson'
+        ? `lesson:${reference.deliveryId}:${reference.lessonId}:${reference.assetId}`
+        : `asset:${reference.assetId}`;
+    return (
+      <figure>
+        <Suspense
+          fallback={
+            <div
+              className="grid aspect-video place-items-center rounded-2xl bg-brand-navy"
+              role="status"
+              aria-label="Loading protected video player"
+            >
+              <Spinner />
+            </div>
+          }
+        >
+          <LazyProtectedVideoPlayer
+            key={playerKey}
+            reference={reference}
+            title={asset?.title ?? 'Lesson video'}
+          />
+        </Suspense>
+        {caption && <figcaption className="mt-2 text-sm text-gray-600">{caption}</figcaption>}
+      </figure>
+    );
+  }
 
   if (access.isError || (url !== undefined && failedUrl === url)) {
     return (
@@ -161,41 +185,6 @@ function AssetBlockView({
   const onMediaError = () => {
     setFailedUrl(url);
   };
-  const playVideo = () => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    setVideoStarted(true);
-    void video
-      .play()
-      .then(() => {
-        setVideoPlaying(true);
-      })
-      .catch(() => {
-        setVideoStarted(false);
-        setVideoPlaying(false);
-      });
-  };
-  const toggleVideoPlayback = () => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (videoPlaying) {
-      video.pause();
-      setVideoPlaying(false);
-      return;
-    }
-
-    playVideo();
-  };
-  const toggleVideoMuted = () => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    const muted = !video.muted;
-    video.muted = muted;
-    setVideoMuted(muted);
-  };
   const figcaption = caption ? (
     <figcaption className="mt-2 text-sm text-gray-600">{caption}</figcaption>
   ) : null;
@@ -210,109 +199,6 @@ function AssetBlockView({
           onError={onMediaError}
           className="mx-auto max-h-96 w-full max-w-3xl rounded-xl object-contain"
         />
-        {figcaption}
-      </figure>
-    );
-  }
-
-  if (block.type === 'VIDEO') {
-    return (
-      <figure>
-        <Watermark
-          identity={access.data?.viewer}
-          className="mx-auto aspect-video w-full max-w-3xl overflow-hidden rounded-2xl bg-brand-navy"
-        >
-          <video
-            ref={videoRef}
-            src={url}
-            aria-label="Lesson video"
-            controls={false}
-            disablePictureInPicture
-            disableRemotePlayback
-            preload="metadata"
-            muted={videoMuted}
-            playsInline
-            onError={onMediaError}
-            onPlay={() => {
-              setVideoStarted(true);
-              setVideoPlaying(true);
-            }}
-            onPause={() => {
-              setVideoPlaying(false);
-            }}
-            onEnded={() => {
-              setVideoPlaying(false);
-            }}
-            onTimeUpdate={() => {
-              setVideoCurrentTime(videoRef.current?.currentTime ?? 0);
-            }}
-            onDurationChange={() => {
-              const duration = videoRef.current?.duration;
-              if (duration !== undefined && Number.isFinite(duration)) {
-                setVideoDuration(duration);
-              }
-            }}
-            className="aspect-video w-full bg-brand-navy"
-          />
-          {!videoStarted && (
-            <button
-              type="button"
-              aria-label="Play video"
-              className="absolute inset-0 z-10 grid place-items-center bg-transparent outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring/70"
-              onClick={playVideo}
-            >
-              <span className="grid size-14 place-items-center rounded-full bg-brand-coral text-brand-navy shadow-lg">
-                <Play className="ml-1 size-6 fill-current" aria-hidden="true" />
-              </span>
-            </button>
-          )}
-          {videoStarted && (
-            <div className="watermark-video-controls">
-              <button
-                type="button"
-                aria-label={videoPlaying ? 'Pause video' : 'Play video'}
-                onClick={toggleVideoPlayback}
-                className="grid size-8 shrink-0 place-items-center rounded-full text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
-              >
-                {videoPlaying ? (
-                  <Pause className="size-4 fill-current" aria-hidden="true" />
-                ) : (
-                  <Play className="size-4 fill-current" aria-hidden="true" />
-                )}
-              </button>
-              <input
-                type="range"
-                aria-label="Seek video"
-                min={0}
-                max={videoDuration || 1}
-                step={0.1}
-                value={Math.min(videoCurrentTime, videoDuration || 0)}
-                disabled={!videoDuration}
-                onChange={(event) => {
-                  const currentTime = Number(event.currentTarget.value);
-                  if (videoRef.current) videoRef.current.currentTime = currentTime;
-                  setVideoCurrentTime(currentTime);
-                }}
-                className="min-w-0 flex-1 accent-brand-coral disabled:opacity-50"
-              />
-              <span className="shrink-0 text-xs tabular-nums text-white" aria-live="off">
-                {formatVideoTime(videoCurrentTime)} / {formatVideoTime(videoDuration)}
-              </span>
-              <button
-                type="button"
-                aria-label={videoMuted ? 'Unmute video' : 'Mute video'}
-                onClick={toggleVideoMuted}
-                className="grid size-8 shrink-0 place-items-center rounded-full text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
-              >
-                {videoMuted ? (
-                  <VolumeX className="size-4" aria-hidden="true" />
-                ) : (
-                  <Volume2 className="size-4" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          )}
-        </Watermark>
         {figcaption}
       </figure>
     );
@@ -357,10 +243,12 @@ function LessonBlockView({
   block,
   assets,
   useAssetUrl,
+  lessonReference,
 }: {
   block: LessonBlock;
   assets: Record<string, LessonAsset | undefined>;
   useAssetUrl: UseAssetUrl;
+  lessonReference?: { deliveryId: string; lessonId: string };
 }) {
   switch (block.type) {
     case 'RICH_TEXT':
@@ -394,7 +282,14 @@ function LessonBlockView({
               aria-label={`Column ${String(index + 1)}`}
               className="min-w-0 p-1 sm:p-2"
             >
-              {child && <LessonBlockView block={child} assets={assets} useAssetUrl={useAssetUrl} />}
+              {child && (
+                <LessonBlockView
+                  block={child}
+                  assets={assets}
+                  useAssetUrl={useAssetUrl}
+                  lessonReference={lessonReference}
+                />
+              )}
             </section>
           ))}
         </div>
@@ -407,6 +302,7 @@ function LessonBlockView({
           block={block}
           asset={block.assetId ? assets[block.assetId] : undefined}
           useAssetUrl={useAssetUrl}
+          lessonReference={lessonReference}
         />
       );
     default:
@@ -422,10 +318,12 @@ export function LessonContentView({
   blocks,
   assets,
   useAssetUrl,
+  lessonReference,
 }: {
   blocks: LessonBlock[];
   assets: Record<string, LessonAsset | undefined>;
   useAssetUrl: UseAssetUrl;
+  lessonReference?: { deliveryId: string; lessonId: string };
 }) {
   return (
     <section aria-label="Lesson preview" className="w-full min-w-0 max-w-full space-y-8">
@@ -435,7 +333,13 @@ export function LessonContentView({
         </p>
       ) : (
         blocks.map((block) => (
-          <LessonBlockView key={block.id} block={block} assets={assets} useAssetUrl={useAssetUrl} />
+          <LessonBlockView
+            key={block.id}
+            block={block}
+            assets={assets}
+            useAssetUrl={useAssetUrl}
+            lessonReference={lessonReference}
+          />
         ))
       )}
     </section>
