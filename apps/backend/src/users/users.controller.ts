@@ -60,7 +60,7 @@ export class UsersController {
   @ApiCreatedResponse({ description: 'Admin created.', type: UserResponseDto })
   @ApiBadRequestResponse({ description: 'Admin details or SteamX ID are invalid.' })
   @ApiConflictResponse({
-    description: 'DUPLICATE_REQUEST for a repeated id; otherwise a SteamX ID or email conflict.',
+    description: 'DUPLICATE_REQUEST for a repeated id, STEAMX_ID_TAKEN, or EMAIL_TAKEN.',
   })
   createAdmin(
     @CurrentAuth() actor: AuthContext,
@@ -99,7 +99,7 @@ export class UsersController {
   @ApiBadRequestResponse({ description: 'Teacher details are invalid.' })
   @ApiConflictResponse({
     description:
-      'DUPLICATE_REQUEST for a repeated client id; otherwise a school, unique user, or SteamX ID conflict.',
+      'DUPLICATE_REQUEST for a repeated client id, EMAIL_TAKEN, SCHOOL_INACTIVE, or STEAMX_ID_UNAVAILABLE.',
   })
   @ApiNotFoundResponse({ description: 'School not found.' })
   createTeacher(
@@ -183,7 +183,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Update a user' })
   @ApiOkResponse({ description: 'User updated.', type: UserResponseDto })
   @ApiBadRequestResponse({ description: 'The update is invalid or a field does not apply.' })
-  @ApiConflictResponse({ description: 'Email address is already in use.' })
+  @ApiConflictResponse({ description: 'EMAIL_TAKEN: the email is already used by another user.' })
   @ApiNotFoundResponse({ description: 'User not found or not visible.' })
   update(
     @CurrentAuth() actor: AuthContext,

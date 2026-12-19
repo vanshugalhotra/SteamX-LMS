@@ -107,7 +107,7 @@ describe('User creation endpoints (e2e)', () => {
 
   it.each([
     ['an existing SteamX ID', 'steamxId', 'STEAMX_ID_TAKEN'],
-    ['an existing email', 'email', 'CONFLICT'],
+    ['an existing email', 'email', 'EMAIL_TAKEN'],
     ['an existing client id', 'id', 'DUPLICATE_REQUEST'],
   ] as const)('rejects a platform admin with %s', async (_case, reused, code) => {
     const cookie = await ctx.adminCookie();
@@ -191,7 +191,7 @@ describe('User creation endpoints (e2e)', () => {
         createTeacherBody(ctx.fixture.schoolA.school.id, 'Corrected', { id, email: owner.email }),
       ),
       409,
-      'CONFLICT',
+      'EMAIL_TAKEN',
     );
     const corrected = await ctx.newTeacher({ id, email: `fixed-${uniqueSuffix()}@example.com` });
 

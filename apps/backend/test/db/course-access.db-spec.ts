@@ -119,6 +119,15 @@ describe('Course access service (database)', () => {
     expect(failure.getResponse()).toMatchObject({ code: 'SUBSCRIPTION_EXPIRED' });
   }
 
+  // Every other test derives dates from business_today(), so only this one notices a timezone change.
+  // It reads the definition: comparing dates would only differ from UTC between 00:00 and 05:30 IST.
+  it('takes the business date in Asia/Kolkata, not UTC', async () => {
+    const [row] = await prisma.$queryRaw<{ definition: string }[]>`
+      SELECT pg_get_functiondef('business_today()'::regprocedure) AS definition
+    `;
+    expect(row!.definition).toMatch(/now\(\) AT TIME ZONE 'Asia\/Kolkata'/i);
+  });
+
   it('allows subscriptions starting and ending today, inclusively', async () => {
     await createSubscription(schoolAId, courseAId, today, tomorrow);
     await courseAccess.assertCourseAccessible(schoolAId, courseAId);

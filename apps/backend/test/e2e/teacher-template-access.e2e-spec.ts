@@ -298,6 +298,28 @@ describe('Teacher template and class-section access (e2e)', () => {
     expect(response.body).toMatchObject({ title: 'ACC5 copy', status: 'DRAFT' });
   });
 
+  // The peer teaches X and Y here, so templateVisibility shows the Y template; only the
+  // same-course check in the copy service can refuse it.
+  it('refuses to copy a visible template into a delivery of another course', async () => {
+    await assignTeacher(deliveryX, peerTeacherId);
+    try {
+      expectError(
+        await send(
+          'post',
+          `/deliveries/${deliveryX}/assignments/from-template`,
+          cookies.peerTeacher,
+        ).send({ templateId: templates.activeY }),
+        404,
+        'NOT_FOUND',
+      );
+      expect(
+        await prisma.assignment.count({ where: { sourceTemplateId: templates.activeY } }),
+      ).toBe(0);
+    } finally {
+      await send('delete', `/deliveries/${deliveryX}/teachers/${peerTeacherId}`).expect(204);
+    }
+  });
+
   // Last template test: it removes the peer teacher's only assignment.
   it('takes a course’s templates away when the teacher loses their only assignment for it', async () => {
     expect(await listIds(cookies.peerTeacher)).toEqual([templates.activeY]);

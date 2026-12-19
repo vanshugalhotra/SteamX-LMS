@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsDateString, IsInt, IsUUID, Matches, Min } from 'class-validator';
+import { IsDateString, IsInt, IsUUID, Matches, Max, Min } from 'class-validator';
+import { MAX_DELIVERIES_PER_SUBSCRIPTION } from '../../config/app-constants.js';
 import { DATE_ONLY_PATTERN } from './date-only.js';
 
 export class CreateSubscriptionDto {
@@ -21,8 +22,9 @@ export class CreateSubscriptionDto {
   @IsDateString({ strict: true })
   endDate!: string;
 
-  @ApiProperty({ minimum: 1, example: 10 })
+  @ApiProperty({ minimum: 1, maximum: MAX_DELIVERIES_PER_SUBSCRIPTION, example: 10 })
   @IsInt()
   @Min(1)
+  @Max(MAX_DELIVERIES_PER_SUBSCRIPTION)
   maxDeliveries!: number;
 }

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { Trim } from '../../common/decorators/trim.decorator.js';
+import { USER_NAME_MAX_LENGTH, USER_PROFILE_TEXT_MAX_LENGTH } from '../user-limits.js';
 import { PasswordInput } from '../../common/decorators/password-input.decorator.js';
 import {
   MAX_PASSWORD_CHARACTERS,
@@ -13,11 +14,11 @@ export class CreateStudentDto {
   @IsUUID()
   id?: string;
 
-  @ApiProperty({ maxLength: 120 })
+  @ApiProperty({ maxLength: USER_NAME_MAX_LENGTH })
   @Trim()
   @IsString()
   @IsNotEmpty()
-  @MaxLength(120)
+  @MaxLength(USER_NAME_MAX_LENGTH)
   name!: string;
 
   @PasswordInput({
@@ -30,11 +31,11 @@ export class CreateStudentDto {
   @IsUUID()
   classSectionId!: string;
 
-  @ApiPropertyOptional({ maxLength: 120, nullable: true })
+  @ApiPropertyOptional({ maxLength: USER_PROFILE_TEXT_MAX_LENGTH, nullable: true })
   @Trim()
   @IsOptional()
   @IsString()
-  @MaxLength(120)
+  @MaxLength(USER_PROFILE_TEXT_MAX_LENGTH)
   guardianName?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })

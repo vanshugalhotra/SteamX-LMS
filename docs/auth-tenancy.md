@@ -1,73 +1,46 @@
-# Auth & Tenancy
+# Auth & tenancy
 
-Cookie-based session authentication, default-deny RBAC, and school tenant isolation (`apps/backend/src/auth/**`).
-To add a route, follow the [endpoint checklist](./architecture/request-checks.md#adding-a-new-endpoint); check endpoints in Swagger at `/api/docs` (when `SWAGGER_ENABLED=true`).
+Code: `apps/backend/src/auth/`. The guard order is in
+[Architecture](./architecture/architecture.md#request-pipeline). Which records an actor may touch is
+in [Access & scope](./access.md).
 
-## Key rules
+## Sessions
 
-- **Guard chain (`app.module.ts`):** `OriginGuard` (checks `Origin` against `CORS_ORIGINS` on `POST`/`PUT`/`PATCH`/`DELETE`) → `ThrottlerGuard` → `AuthGuard` → `PermissionGuard` (fails closed with `403` if route policy metadata is missing).
-- **Session & live checks (`auth.guard.ts`):** `steamx_session` holds an HS256 JWT (`exp`/`iat`/`sub` only). Every protected request reloads user status, role, school status, and `passwordChangedAt` from PostgreSQL, returning `401 AUTHENTICATION_FAILED` for missing, expired, inactive, or revoked sessions.
-- **Permissions (`permissions.ts`, `permissions.service.ts`):** roles (`admin`, `teacher`, `student`) map to migration-seeded `role_permissions`, cached in memory at startup (`onModuleInit`).
-- **Tenancy (`access/school-scope.ts`, `auth/assert-platform-staff.ts`):** `PLATFORM_STAFF` (`schoolId = null`) can query across schools or target a requested `schoolId`; school users (`SCHOOL_STAFF`, `STUDENT`) are pinned to `auth.schoolId` and receive `404 NOT_FOUND` on any foreign or missing school ID. Pass `schoolFilter(scope)` into repository `where` clauses. All actor-vs-record rules live in `src/access/`; see [Access & scope](./access.md).
+- The `steamx_session` cookie holds an HS256 JWT with only `sub`, `iat` and `exp`. The cookie is
+  httpOnly and `SameSite=Lax`, and `Secure` in production. Its lifetime is `AUTH_TOKEN_TTL_SECONDS`.
+- Every protected request reloads the user, role, school status and `passwordChangedAt`. A missing,
+  expired, inactive or revoked session gets `401 AUTHENTICATION_FAILED`, with the same response as
+  bad credentials. The real reason is only logged.
+- Login always runs Argon2id, with a dummy hash for unknown IDs, so response timing does not reveal
+  which IDs exist.
+- Changing or resetting a password bumps `passwordChangedAt`. That revokes older tokens. Nothing
+  else does.
 
-### Seeded permission grants
+## Permissions
 
-The reference-data migration is the source of truth for these role grants:
-
-| Permission key               | Description                                     | Granted to       |
-| ---------------------------- | ----------------------------------------------- | ---------------- |
-| `asset.read`                 | Read asset file state                           | Admin            |
-| `asset.write`                | Create assets and upload asset files            | Admin            |
-| `assignment.manage`          | Create and manage assignments for deliveries    | Teacher          |
-| `assignment.template.manage` | Create and manage assignment templates          | Admin            |
-| `assignment.template.read`   | View assignment templates                       | Admin, Teacher   |
-| `classsection.manage`        | Create, update, and delete class sections       | Admin            |
-| `classsection.read`          | View class sections                             | Admin, Teacher   |
-| `curriculum.read`            | View global curriculum content                  | Admin            |
-| `curriculum.write`           | Create and manage global curriculum content     | Admin            |
-| `dashboard.admin`            | View the admin dashboard summary                | Admin            |
-| `dashboard.student`          | View the student dashboard                      | Student          |
-| `dashboard.teacher`          | View the teacher dashboard                      | Teacher          |
-| `delivery.manage`            | Create deliveries and change delivery status    | Admin            |
-| `delivery.read`              | View deliveries                                 | Admin, Teacher   |
-| `enrollment.manage`          | Enroll students and manage delivery enrollments | Admin, Teacher   |
-| `learning.read`              | Read assigned learning deliveries and lessons   | Teacher, Student |
-| `lesson.complete`            | Complete released student lessons               | Student          |
-| `release.manage`             | Release and un-release lessons for deliveries   | Admin, Teacher   |
-| `school.manage`              | Create and manage schools                       | Admin            |
-| `school.purge`               | Permanently purge inactive schools              | Admin            |
-| `school.read`                | View schools                                    | Admin            |
-| `subscription.manage`        | Grant and manage school course subscriptions    | Admin            |
-| `submission.grade`           | Review and grade assignment submissions         | Teacher          |
-| `submission.submit`          | Submit and resubmit assignment answers          | Student          |
-| `user.create.student`        | Create student users                            | Admin, Teacher   |
-| `user.create.teacher`        | Create teacher users                            | Admin            |
-| `user.deactivate`            | Change any user's status, or delete a user      | Admin            |
-| `user.manage.admin`          | Create platform admin users                     | Admin            |
-| `user.password.reset`        | Reset a user password                           | Admin, Teacher   |
-| `user.read`                  | View users within the actor's scope             | Admin            |
-| `user.steamx-id.update`      | Rename a user SteamX ID                         | Admin            |
-| `user.update`                | Update any user's details                       | Admin            |
-
-Permission keys describe which **actions** a role may call; which **records** are allowed
-(teacher student management, template and class-section reads, 404 vs 403) is defined only in
-[Access & scope](./access.md). The enrollment picker (`GET /deliveries/:id/enrollable-students`)
-deliberately has no permission key of its own and uses `enrollment.manage`.
-
-## Main flows
-
-- **Session endpoints (`auth.controller.ts`):**
-  - `POST /api/v1/auth/login` (`@Public()`): normalizes SteamX ID, runs Argon2id verification (with dummy hash for unknown IDs), sets `httpOnly`, `SameSite=Lax`, `Secure`-in-prod cookie and `Cache-Control: no-store`.
-  - `POST /api/v1/auth/logout` (`@AuthenticatedOnly()`): clears the browser cookie; does not revoke a copied JWT.
-  - `GET /api/v1/auth/me` (`@AuthenticatedOnly()`): returns `AuthProfile` with `Cache-Control: no-store`.
-  - `POST /api/v1/auth/change-password` (`@AuthenticatedOnly()`): verifies current password, enforces `password-policy.ts`, updates `passwordChangedAt`, clears `mustChangePassword`, and issues a fresh cookie.
-- **Admin bootstrap & recovery:** `pnpm --filter @steamx/backend admin:create` creates the initial platform admin in a serializable transaction (idempotent on repeat runs); see [Admin recovery](./operations/runbooks/admin-recovery.md) for `--reset`.
-- **Related references:** [Rate-limiting strategy](./architecture/rate-limiting-strategy.md), [API error codes](./api/error-codes.md), and [Database rules](./architecture/database.md).
+- Roles `admin`, `teacher` and `student` get their permission keys from `role_permissions`, seeded
+  by the `reference_data` migration. That migration is the list of grants.
+- Grants are cached at startup. **Restart the API after a migration changes grants.** If no grants
+  load, every check denies, and `No role-permission mappings loaded` is logged at `error`.
+- Some routes also assert `PLATFORM_STAFF` in the service, such as school create/delete/purge,
+  subscriptions and user delete. A customized grant then still cannot let school staff do these.
+- Permission keys decide **actions**. Scope decides **records**. A teacher holding
+  `user.password.reset` can still reset only managed students.
 
 ## Gotchas
 
-- **Same-second revocation:** `AuthGuard` floors `passwordChangedAt` to whole seconds to match JWT `iat`, so a token issued in the exact same second as a password change stays valid.
-- **Deactivation does not bump `passwordChangedAt`:** deactivated users/schools are blocked immediately by live DB checks, but reactivating within `AUTH_TOKEN_TTL_SECONDS` (default 24h, max 7d) restores prior cookies.
-- **Logout needs an active session:** because `logout` is `@AuthenticatedOnly()`, a rejected session gets `401` and leaves the `httpOnly` cookie in the browser.
-- **Restart after grant changes:** `PermissionsService` loads grants once at startup and denies all checks if empty; restart the API after migrating `role_permissions`.
-- **Forced password change:** accounts with `mustChangePassword = true` receive `403 PASSWORD_CHANGE_REQUIRED` everywhere except routes marked `@AllowWhenPasswordChangeRequired()` (`/auth/logout`, `/auth/me`, `/auth/change-password`).
+- **Same-second tokens survive.** `passwordChangedAt` is floored to whole seconds to match `iat`. A
+  token issued in the same second as a password change stays valid.
+- **Deactivation does not revoke.** Inactive users and schools are blocked by the live lookup. If
+  they are reactivated within the token lifetime, their old cookies work again.
+- **Logout needs a valid session.** A rejected session gets 401, and the cookie stays in the
+  browser. Logout never revokes a copied JWT.
+- **Forced password change.** New and reset accounts get `403 PASSWORD_CHANGE_REQUIRED` on every
+  route except `/auth/me`, `/auth/logout` and `/auth/change-password`
+  (`@AllowWhenPasswordChangeRequired()`).
+
+## First admin and recovery
+
+`pnpm --filter @steamx/backend admin:create` creates the first platform admin from `ADMIN_STEAMX_ID`,
+`ADMIN_PASSWORD` and optionally `ADMIN_NAME`. Running it again does nothing. To reset a password, see
+[Admin recovery](./operations/runbooks/admin-recovery.md).

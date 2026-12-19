@@ -1,51 +1,33 @@
 # Testing
 
-This guide helps you choose and run the test suite for a change; start with the narrowest relevant
-suite, then run broader checks before handover.
+| Suite      | Command (root)         | Location                        | Checks                                            |
+| ---------- | ---------------------- | ------------------------------- | ------------------------------------------------- |
+| Unit       | `pnpm test:unit`       | `apps/backend/src/**/*.spec.ts` | Pure logic, plus guard specs that scan the source |
+| Database   | `pnpm test:db`         | `apps/backend/test/db/`         | Constraints, triggers, SQL functions              |
+| End-to-end | `pnpm test:e2e`        | `apps/backend/test/e2e/`        | HTTP through the Nest app: guards, scope, flows   |
+| Invariants | `pnpm test:invariants` | `apps/backend/test/invariants/` | Rules that span modules and every route           |
+| Frontend   | `pnpm test:frontend`   | `apps/frontend/src/**/*.test.*` | Components and utilities with a mocked API        |
 
-## Test suites
+`pnpm test` runs all of them. Lint and typecheck: `pnpm lint`, `pnpm typecheck`.
 
-| Suite      | Location                        | What it checks                                                 |
-| ---------- | ------------------------------- | -------------------------------------------------------------- |
-| Unit       | `apps/backend/src/**/*.spec.ts` | A class or function without a database.                        |
-| Database   | `apps/backend/test/db/`         | PostgreSQL migrations, constraints, triggers, and persistence. |
-| End-to-end | `apps/backend/test/e2e/`        | HTTP behavior through the Nest app and database.               |
-| Invariant  | `apps/backend/test/invariants/` | Rules that span feature modules.                               |
-| Frontend   | `apps/frontend/src/**/*.test.*` | React components and frontend utilities with mocked API calls. |
+## Setup
 
-Backend database-backed tests need an isolated PostgreSQL database whose name ends in `_test`.
-They apply migrations and clear test-created rows. See [API testing](./api-testing.md) and
-[workflow testing](./workflows-testing.md) before changing externally visible behavior.
+DB-backed suites use a real PostgreSQL database configured in `apps/backend/.env.test`
+([Environment](../operations/environment.md#tests)). They refuse any database whose name does not
+end in `_test`. They apply migrations themselves. S3 is the only fake (`test/support/in-memory-storage.service.ts`).
 
-## Commands
+## Rules
 
-Run from the repository root:
+- Never mock the database. Test behaviour, not implementation.
+- New constraint or trigger → db test. New route → e2e test, plus a row in `ACCESS_MATRIX` or a
+  reasoned `NO_RECORD_SCOPE` entry. `route-policy-coverage.spec.ts` fails without one
+  ([Access matrix](../access.md#access-matrix)).
+- Every bug fix gets a test that fails without the fix.
+- Must stay covered: login, cross-school isolation, role permissions, subscription gating, and
+  submit-and-grade.
+- Guard specs (`*-boundary.spec.ts`, `entitlement-guard.spec.ts`, `sql-status-literal-guard.spec.ts`)
+  fail when code restates a shared rule. Fix the code, not the guard
+  ([Entitlements](../entitlements.md#rule-catalog)).
 
-```powershell
-pnpm --filter @steamx/backend test:unit
-pnpm --filter @steamx/backend test:db
-pnpm --filter @steamx/backend test:e2e
-pnpm --filter @steamx/backend test:invariants
-pnpm --filter @steamx/backend lint
-pnpm --filter @steamx/backend typecheck
-pnpm --filter frontend test
-pnpm --filter frontend lint
-pnpm --filter frontend typecheck
-```
-
-`pnpm --filter @steamx/backend test` runs the four backend suites in order. The root
-`pnpm test`, `pnpm lint`, `pnpm typecheck`, and `pnpm build` run workspace scripts.
-
-## Test rules
-
-- Keep tests independent and focused on observable behavior.
-- Mock external boundaries in unit tests; do not mock PostgreSQL in database or e2e tests.
-- Add a database test for new database constraints or triggers and an e2e test for new routes.
-- Every route that is not `@Public` or `@AuthenticatedOnly` needs a row in the access matrix (or a
-  `NO_RECORD_SCOPE` reason); see [Access & scope](../access.md#access-matrix).
-- The invariant suite checks authorization metadata on every registered controller route and probes
-  API routes anonymously. Keep route-specific role and resource behavior in focused feature tests,
-  rather than adding special cases to a global route sweep.
-- Use an isolated test database. Never run reset commands against shared or production data.
-- For the manual fixture accounts, see [testing seed data](./testing-seed-data.md). That seed is
-  for a fresh development database, not the automated test database.
+Manual testing data: [Testing seed data](./testing-seed-data.md). It is for a fresh development
+database, not the test database.

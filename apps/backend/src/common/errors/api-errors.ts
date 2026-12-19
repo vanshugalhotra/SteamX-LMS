@@ -83,6 +83,7 @@ export const API_ERROR = {
     STEAMX_ID_NOT_RENAMABLE: 'Platform staff SteamX IDs cannot be renamed.',
     INVALID_STEAMX_ID: 'SteamX ID does not match the target school format.',
     STEAMX_ID_TAKEN: alreadyExists('SteamX ID'),
+    EMAIL_TAKEN: 'Email is already used by another user',
     USER_NOT_MANAGEABLE: 'Platform staff accounts cannot be managed here.',
     USER_HAS_HISTORY:
       'User has history (enrollments, activity, assignments or grading) and cannot be deleted; set the user INACTIVE instead',

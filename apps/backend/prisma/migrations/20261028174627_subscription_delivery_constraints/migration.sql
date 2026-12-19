@@ -8,9 +8,6 @@ AS $$
   SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date;
 $$;
 
-COMMENT ON FUNCTION business_today() IS
-  'Must match the BUSINESS_TIMEZONE environment default.';
-
 CREATE OR REPLACE FUNCTION has_course_access(
   p_school_id uuid,
   p_course_id uuid,

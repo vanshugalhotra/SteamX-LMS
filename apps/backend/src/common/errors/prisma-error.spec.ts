@@ -6,6 +6,7 @@ import {
   isForeignKeyViolation,
   isPrimaryKeyConflict,
   isPrismaKnownError,
+  isEmailUniqueViolation,
   isSteamxIdUniqueViolation,
   mapPrismaError,
   throwConflictOnDuplicate,
@@ -90,6 +91,21 @@ describe('Prisma error helpers', () => {
     expect(isSteamxIdUniqueViolation(createPrismaError('P2003', { target: ['steamx_id'] }))).toBe(
       false,
     );
+  });
+
+  it('identifies email unique violations from Prisma or adapter metadata only', () => {
+    expect(isEmailUniqueViolation(createPrismaError('P2002', { target: ['email'] }))).toBe(true);
+    expect(
+      isEmailUniqueViolation(
+        createPrismaError('P2002', {
+          driverAdapterError: { cause: { constraint: { index: 'users_email_key' } } },
+        }),
+      ),
+    ).toBe(true);
+    expect(isEmailUniqueViolation(createPrismaError('P2002', { target: ['steamx_id'] }))).toBe(
+      false,
+    );
+    expect(isEmailUniqueViolation(createPrismaError('P2003', { target: ['email'] }))).toBe(false);
   });
 
   it('does not identify unrelated errors as primary-key conflicts', () => {

@@ -6,12 +6,6 @@ all hang off a delivery. Enrollments and releases have their own routes under `/
 [Access & scope](./access.md) and [Entitlements](./entitlements.md). Fields and limits are in Swagger
 at `/api/docs`.
 
-## Who may do what
-
-Only Admin holds `delivery.manage`: create, rename, change status, delete, and manage teachers.
-Teachers hold `delivery.read` and see only deliveries where they have an active assignment. Any other
-delivery, including one in another school, returns 404. Students get 403 on every route.
-
 ## Rules
 
 - `schoolId`, `courseId` and `academicYear` (`YYYY-YY`) never change after creation (DB trigger).
@@ -77,15 +71,3 @@ first `releasedAt`. Module release (`POST .../modules/:moduleId`) counts only AC
 `newlyReleased`, `alreadyReleased`, and `skippedNotReleasable` (teacher-only). Un-release
 (`DELETE .../lessons/:lessonId`) is ungated and keeps completions. Release writes need a usable
 delivery, as enroll does.
-
-## Retry safety
-
-Create and assign repeat as 409. Rename and status are idempotent. Remove and delete repeat as 404.
-Enroll, release and module release return counts or the original timestamp on repeat. Enrollment
-removal and un-release repeat as 204.
-
-## Audit logging
-
-Create, rename, status change, delete, assign and remove log `actorId`, `deliveryId` and, where
-known, `schoolId`, `courseId` and `teacherId`. Enroll logs counts; enrollment removal logs
-`studentId` once (not on a repeat). Releases log `lessonId` or `moduleId` with counts.

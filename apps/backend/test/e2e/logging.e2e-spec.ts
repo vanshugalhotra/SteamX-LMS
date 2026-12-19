@@ -456,6 +456,100 @@ describe('Request logging (e2e)', () => {
     });
   });
 
+  // Duplicate JSON keys make log queries depend on which copy the reader keeps; JSON.parse keeps the
+  // last one, so the raw line is checked.
+  it('writes each completion field once on the access line', async () => {
+    const ids = {
+      forbidden: '40000000-0000-4000-8000-000000000001',
+      unmatched: '40000000-0000-4000-8000-000000000002',
+    };
+    const firstLine = streamChunks.length;
+
+    await request(app.getHttpServer())
+      .get('/api/v1/test-logging/forbidden')
+      .set('Origin', origin)
+      .set('Cookie', studentCookie)
+      .set('X-Request-Id', ids.forbidden)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/api/v1/no-such-route')
+      .set('X-Request-Id', ids.unmatched)
+      .expect(404);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    const accessLine = (requestId: string) => {
+      const rawLines = streamChunks
+        .slice(firstLine)
+        .join('')
+        .split(/\r?\n/)
+        .filter((line) => line.includes(requestId) && line.includes('"responseTime"'));
+      expect(rawLines).toHaveLength(1);
+      const rawLine = rawLines[0] ?? '';
+      const countKey = (key: string) => rawLine.split(`"${key}":`).length - 1;
+      // Top-level key plus the copy inside the serialized `res` / `req` object.
+      for (const key of ['statusCode', 'method']) {
+        expect(countKey(key), key).toBe(2);
+      }
+      for (const key of ['responseTime', 'requestId', 'route', 'ip']) {
+        expect(countKey(key), key).toBe(1);
+      }
+      return { parsed: JSON.parse(rawLine) as Record<string, unknown>, countKey };
+    };
+
+    const forbidden = accessLine(ids.forbidden);
+    expect(forbidden.countKey('userId')).toBe(1);
+    expect(forbidden.parsed).toMatchObject({
+      level: 'warn',
+      requestId: ids.forbidden,
+      statusCode: 403,
+      errorCode: 'FORBIDDEN',
+      userId: fixture.schoolA.student.id,
+      role: 'student',
+    });
+    expect(accessLine(ids.unmatched).parsed).toMatchObject({
+      requestId: ids.unmatched,
+      statusCode: 404,
+      route: '/api/v1/no-such-route',
+    });
+  });
+
+  // Latency is grouped by endpoint, so ids must not split one route into many log groups.
+  it('logs the matched route pattern on the access line', async () => {
+    const ids = {
+      matched: '40000000-0000-4000-8000-000000000003',
+      unmatched: '40000000-0000-4000-8000-000000000004',
+    };
+    const deliveryId = randomUUID();
+    const firstLine = streamChunks.length;
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/deliveries/${deliveryId}`)
+      .set('Origin', origin)
+      .set('Cookie', adminCookie)
+      .set('X-Request-Id', ids.matched)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get('/api/v1/no-such-route')
+      .set('X-Request-Id', ids.unmatched)
+      .expect(404);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    const accessLines = streamChunks
+      .slice(firstLine)
+      .join('')
+      .split(/\r?\n/)
+      .filter((line) => line.includes('"responseTime"'))
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(accessLines.find((line) => line.requestId === ids.matched)).toMatchObject({
+      route: `/api/v1/deliveries/${deliveryId}`,
+      routePattern: '/api/v1/deliveries/:id',
+    });
+    // Unmatched paths fall into Nest's single catch-all route, never one group per raw path.
+    const unmatched = accessLines.find((line) => line.requestId === ids.unmatched);
+    expect(unmatched?.route).toBe('/api/v1/no-such-route');
+    expect(String(unmatched?.routePattern)).not.toContain('no-such-route');
+  });
+
   afterAll(async () => {
     if (previousLogLevel === undefined) {
       delete process.env.LOG_LEVEL;

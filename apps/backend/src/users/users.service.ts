@@ -19,6 +19,7 @@ import { SchoolsService } from '../schools/schools.service.js';
 import { getPasswordPolicyViolations } from '../common/validators/password-policy.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import {
+  isEmailUniqueViolation,
   isForeignKeyViolation,
   isPrimaryKeyConflict,
   isSteamxIdUniqueViolation,
@@ -106,6 +107,9 @@ export class UsersService {
       if (isPrimaryKeyConflict(error)) {
         throw new ConflictException(API_ERROR.DUPLICATE_REQUEST);
       }
+      if (isEmailUniqueViolation(error)) {
+        throw new ConflictException(API_ERROR.EMAIL_TAKEN);
+      }
       throw error;
     }
   }
@@ -138,6 +142,9 @@ export class UsersService {
       }
       if (isSteamxIdUniqueViolation(error)) {
         throw new ConflictException(API_ERROR.STEAMX_ID_TAKEN);
+      }
+      if (isEmailUniqueViolation(error)) {
+        throw new ConflictException(API_ERROR.EMAIL_TAKEN);
       }
       throwConflictOnDuplicate(error, API_ERROR.CONFLICT);
       throw error;
@@ -396,6 +403,9 @@ export class UsersService {
       );
       return toUserResponse(updated);
     } catch (error) {
+      if (isEmailUniqueViolation(error)) {
+        throw new ConflictException(API_ERROR.EMAIL_TAKEN);
+      }
       throwConflictOnDuplicate(error, API_ERROR.CONFLICT);
       throw error;
     }

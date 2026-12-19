@@ -38,6 +38,7 @@ import { UpdateAssetStatusDto } from './dto/update-asset-status.dto.js';
 import { AssetListQueryDto } from './dto/asset-list-query.dto.js';
 import { AssetLibraryDetailDto, AssetListResponseDto } from './dto/asset-library-response.dto.js';
 import { AssetsService } from './assets.service.js';
+import { AssetUploadsService } from './asset-uploads.service.js';
 import { AssetAccessService } from './asset-access.service.js';
 
 /** HTTP and permission boundary for asset library, upload, lifecycle, and preview routes. */
@@ -50,6 +51,7 @@ import { AssetAccessService } from './asset-access.service.js';
 export class AssetsController {
   constructor(
     private readonly assets: AssetsService,
+    private readonly uploads: AssetUploadsService,
     private readonly assetAccess: AssetAccessService,
   ) {}
 
@@ -133,7 +135,7 @@ export class AssetsController {
     @CurrentAuth() actor: AuthContext,
     @Body() body: CreateAssetDto,
   ): Promise<CreateAssetResponseDto> {
-    return this.assets.create(actor, body);
+    return this.uploads.create(actor, body);
   }
 
   // ─────────────────────────────────────────
@@ -213,7 +215,7 @@ export class AssetsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: CreateAssetFileDto,
   ): Promise<CreateAssetResponseDto> {
-    return this.assets.replaceFile(actor, id, body);
+    return this.uploads.replaceFile(actor, id, body);
   }
 
   // ─────────────────────────────────────────
@@ -231,7 +233,7 @@ export class AssetsController {
     @Param('id', ParseUUIDPipe) assetId: string,
     @Param('fileId', ParseUUIDPipe) fileId: string,
   ): Promise<AssetFileDto> {
-    return this.assets.findFile(assetId, fileId);
+    return this.uploads.findFile(assetId, fileId);
   }
 
   // ─────────────────────────────────────────
@@ -252,6 +254,6 @@ export class AssetsController {
     @Param('id', ParseUUIDPipe) assetId: string,
     @Param('fileId', ParseUUIDPipe) fileId: string,
   ): Promise<AssetFileDto> {
-    return this.assets.complete(actor, assetId, fileId);
+    return this.uploads.complete(actor, assetId, fileId);
   }
 }

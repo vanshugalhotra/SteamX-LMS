@@ -1,65 +1,54 @@
 # Architecture
 
-This page maps the backend features and request flow. Use it to find the owner of a behavior
-before changing it.
+## System
 
-## Backend layers
+One CloudFront distribution on one host serves three things: the SPA (S3 `media/spa/`), the API
+(`/api/*` → ALB → ECS Fargate NestJS) and video (`/media/*` → S3 HLS output, behind signed cookies).
+The API uses RDS PostgreSQL and two private S3 buckets. Details are in [Infrastructure](../operations/infrastructure.md).
 
-| Layer      | Responsibility                                   |
-| ---------- | ------------------------------------------------ |
-| Controller | HTTP routes, input DTOs, and response status.    |
-| Service    | Business rules and coordination across features. |
-| Repository | Prisma reads, writes, and transactions.          |
-| Mapper     | Converts selected records into response DTOs.    |
+## Domain model
 
-Feature code lives in `apps/backend/src/<feature>/`. Shared, domain-free helpers live in
-`common/`.
+| Term         | Meaning                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| Course       | Central curriculum: course → module → lesson → blocks. Authored by Admin only. No `school_id`.       |
+| Audience     | A lesson is `STUDENT` (releasable) or `TEACHER_ONLY` (default; assigned teachers only).              |
+| Subscription | A dated term giving one school access to one course. Access is derived from the dates, never stored. |
+| Delivery     | One school's labeled run of one course in one academic year. The cap per term is `max_deliveries`.   |
+| Stint        | A teacher's assignment to a delivery. Removal sets `removedAt`; the row stays as history.            |
+| Enrollment   | A student's membership in a delivery. This is what grants learning access, not the class section.    |
+| Release      | Makes a STUDENT lesson visible in one delivery.                                                      |
+| Template     | A central assignment blueprint. Teachers copy it into their delivery as an assignment.               |
 
-## Feature map
+A student sees a lesson only if all of these hold: they have an active enrollment, the delivery is
+ACTIVE, the school has a current subscription, the lesson is released, and its audience is STUDENT.
 
-| Feature                                 | Responsibility                                                                      |
-| --------------------------------------- | ----------------------------------------------------------------------------------- |
-| `access`                                | Actor-vs-record scope rules shared by every feature ([Access layer](../access.md)). |
-| `auth`, `users`                         | Cookie sessions, permission checks, accounts, profiles, and passwords.              |
-| `schools`, `class-sections`             | School records and school-owned class/section records.                              |
-| `curriculum`                            | Global courses, modules, lessons, and versioned lesson content.                     |
-| `subscriptions`                         | School/course access terms (subscription CRUD).                                     |
-| `deliveries`                            | School course groups, teacher assignments, enrollments, and lesson releases.        |
-| `assignments`                           | Global templates, delivery assignments, student submissions and files, and grading. |
-| `learning`                              | Student learning views, assignment visibility, submissions, and lesson access.      |
-| `progress`                              | Teacher views of lesson and assignment progress for a delivery.                     |
-| `assets`, `storage`                     | Private asset and submission-file storage, signed access, and cleanup queue.        |
-| `health`, `logging`, `config`, `prisma` | Health routes, request logging, validated settings, and database access.            |
+Roles: Admin = `PLATFORM_STAFF` (no school), Teacher = `SCHOOL_STAFF`, Student = `STUDENT`.
 
-Features communicate through services exported by their Nest modules. Scope checks (school,
-delivery, subscription access) come from the shared `access` module, which imports no feature;
-see [Access & scope](../access.md). Repositories stay private to their feature.
+## Request pipeline
 
-## Request flow
+1. Logging assigns a `requestId`.
+2. `OriginGuard`: for `POST`/`PUT`/`PATCH`/`DELETE`, the `Origin` must be in `CORS_ORIGINS`, else
+   `403 ORIGIN_NOT_ALLOWED`.
+3. `ThrottlerGuard`: see [Rate limiting](./rate-limiting-strategy.md).
+4. `AuthGuard`: verifies the cookie and reloads the user and school (401).
+5. `PermissionGuard`: checks the route's `@RequirePermission` key (403). It fails closed if the
+   route has no policy.
+6. DTO validation rejects unknown fields (400).
+7. The service loads the record through `src/access/` (404) and checks its state through
+   `src/entitlement/` (403/409). See [Request checks](./request-checks.md).
+8. The global filter maps errors to `{ statusCode, code, message, details?, requestId }`. See
+   [Error codes](../api/error-codes.md).
 
-1. Request logging assigns a request ID.
-2. `OriginGuard` checks the Origin on state-changing requests.
-3. `ThrottlerGuard` enforces request rate limits (health routes skip throttling); see [Rate-limiting strategy](./rate-limiting-strategy.md).
-4. `AuthGuard` and `PermissionGuard` enforce cookie sessions, live account/school status, and route policies; see [Auth & tenancy](../auth-tenancy.md).
-5. DTO validation transforms input and rejects unknown fields.
-6. The controller calls a service, which applies business rules and uses repositories.
-7. The global exception filter normalizes failures; see [API error codes](../api/error-codes.md).
+## Background jobs
 
-School scope comes from the authenticated actor (`resolveSchoolScope`, `schoolFilter` in `src/access/`) and is applied in repository queries. Learning content also checks enrollment, release, and subscription access; private files use authorized routes for short-lived signed URLs.
+These run inside every API task on intervals: `mediaconvert-status-poller` (30 s), `asset-cleanup`
+(5 min) and `storage-cleanup` (5 min). There is no leader election. Each job uses conditional
+updates, so running it twice is harmless. `CLEANUP_ENABLED` and `MEDIACONVERT_POLL_ENABLED` turn
+them off. A job that keeps failing logs `error` with `stuck: true` after 15 minutes (see
+[Logging](../operations/logging.md)).
 
-API routes use `/api/v1`; health routes are `/health/live` and `/health/ready`. Swagger is at
-`/api/docs` when enabled.
+## Code layout rules
 
-## Not built yet
-
-- Idempotency keys for critical writes.
-- A persistent audit log for admin actions.
-- HLS video processing and streaming.
-- Error monitoring and alerting.
-
-## Related guides
-
-- [Auth & tenancy](../auth-tenancy.md)
-- [Database](./database.md)
-- [Assignments](../assignments.md)
-- [Infrastructure](../operations/infrastructure.md)
+These are in [AGENTS.md](../../AGENTS.md): layers, module boundaries, and the rule that `common/`
+stays domain-free. Two boundaries are enforced by tests: `src/access/` and `src/entitlement/`
+import no feature module (`access-boundary.spec.ts`, `entitlement-boundary.spec.ts`).

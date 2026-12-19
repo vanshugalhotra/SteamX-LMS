@@ -3,7 +3,8 @@
 ## Fields
 
 - Base: `service`, `env`, `version`, `level`, `time`.
-- HTTP completion: `requestId`, `method`, `route`, `statusCode`, `responseTime`, `ip`.
+- HTTP completion: `requestId`, `method`, `route` (path as requested), `routePattern` (matched route, e.g.
+  `/api/v1/deliveries/:id`), `statusCode`, `responseTime`, `ip`. Each key appears once per line.
 - Authenticated HTTP: `userId`, `role`, `schoolId`.
 - Failed HTTP: `errorCode`.
 - Background jobs: `job`, `runId`, plus relevant IDs and `durationMs`.
@@ -76,7 +77,7 @@ message, the stack, nested causes, aggregated errors and copied SDK properties (
 | access line with status 5xx                                                                           | `logging.module.ts`                | Only for a 5xx that did not pass the filter           |
 | `Scheduled job failed` (`stuck: true`)                                                                | `interval-job.ts`                  | A background job has failed for 15 min                |
 | `Storage cleanup entry failed` (`stuck: true`)                                                        | `storage-cleanup-queue.service.ts` | An S3 delete has failed for 6 h; data stays in S3     |
-| `Asset processing failed`                                                                             | `assets.service.ts`                | Admin upload could not be processed                   |
+| `Asset processing failed`                                                                             | `asset-uploads.service.ts`         | Admin upload could not be processed                   |
 | `Video processing failed`                                                                             | `mediaconvert-status.service.ts`   | A validated video failed to transcode or timed out    |
 | `MediaConvert timed-out asset file could not be marked failed`                                        | `mediaconvert-status.service.ts`   | File stuck in PROCESSING                              |
 | `Password verification failed unexpectedly` (and dummy, non-Argon2id hash)                            | `password.service.ts`              | Corrupt stored hash or broken native module           |
@@ -105,6 +106,12 @@ fields @timestamp, requestId, route, responseTime, statusCode
 | filter ispresent(responseTime)
 | sort responseTime desc
 | limit 100
+```
+
+```sql
+filter ispresent(routePattern)
+| stats count(*) as requests, avg(responseTime) as avgMs, pct(responseTime, 95) as p95Ms by method, routePattern
+| sort p95Ms desc
 ```
 
 ```sql

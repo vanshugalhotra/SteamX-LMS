@@ -1,7 +1,7 @@
 # Assignments
 
 Assignments are global curriculum templates copied into school deliveries, where teachers manage
-them and students submit work. See Swagger at `/api/docs` for endpoint fields and limits.
+them and students submit work. Code: `apps/backend/src/assignments/` and `src/grading/`. Teacher progress reads: [Progress](./progress.md).
 
 ## Template lifecycle
 
@@ -84,15 +84,6 @@ and queues their exact storage keys.
 Students and assigned teachers download files through separate authorized routes. The routes return
 short-lived URLs; submission metadata does not expose storage keys or permanent URLs. Key layout,
 the pending/final tag lifecycle and cleanup timing are in [Storage](./storage.md).
-
-## Teacher progress
-
-Teachers can read progress for deliveries to which they are actively assigned. Progress counts
-student-visible assignments as not submitted, submitted, or graded: PUBLISHED assignments that are
-not lesson-anchored or are anchored to an active/archived STUDENT lesson released to the delivery.
-This is an assignments read model shared with the student assignment visibility predicate. Grade
-averages include only graded work and give each assignment equal weight. These read routes do not
-require a current subscription. Routes and fields are in [Progress](./progress.md).
 
 ## Answer privacy
 
