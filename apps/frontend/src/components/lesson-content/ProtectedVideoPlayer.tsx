@@ -33,6 +33,11 @@ interface RenditionLevel {
   height: number;
 }
 
+interface HlsLevelInfo {
+  height: number;
+  url: string[];
+}
+
 type PlaybackState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
@@ -112,6 +117,22 @@ function isHls(mimeType: string, url: string) {
   const normalizedMimeType = mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
   const urlPath = url.toLowerCase().split(/[?#]/, 1)[0] ?? '';
   return HLS_MIME_TYPES.has(normalizedMimeType) || urlPath.endsWith('.m3u8');
+}
+
+function getConfiguredRenditionHeight(
+  level: HlsLevelInfo,
+  renditionOptions: readonly VideoRendition[],
+) {
+  if (level.height > 0) {
+    return renditionOptions.some((option) => option.height === level.height)
+      ? level.height
+      : undefined;
+  }
+
+  const urlTokens = level.url.flatMap((url) =>
+    (url.toLowerCase().split(/[?#]/, 1)[0] ?? '').split(/[^a-z0-9]+/),
+  );
+  return renditionOptions.find((option) => urlTokens.includes(`${String(option.height)}p`))?.height;
 }
 
 export function ProtectedVideoPlayer({
@@ -285,12 +306,9 @@ export function ProtectedVideoPlayer({
             if (cancelled || !hls) return;
             const availableLevels = new Map<number, number>();
             hls.levels.forEach((level, index) => {
-              if (
-                level.height > 0 &&
-                renditionOptions.some((option) => option.height === level.height) &&
-                !availableLevels.has(level.height)
-              ) {
-                availableLevels.set(level.height, index);
+              const height = getConfiguredRenditionHeight(level, renditionOptions);
+              if (height !== undefined && !availableLevels.has(height)) {
+                availableLevels.set(height, index);
               }
             });
             setLevels(

@@ -18,7 +18,12 @@ class FakeHls {
   static isSupported = vi.fn(() => true);
 
   readonly options: { xhrSetup: (xhr: XMLHttpRequest) => void };
-  readonly levels = [{ height: 1080 }, { height: 720 }, { height: 480 }, { height: 360 }];
+  readonly levels = [
+    { height: 0, url: ['https://example.test/index_1080p.m3u8'] },
+    { height: 0, url: ['https://example.test/index_720p.m3u8'] },
+    { height: 0, url: ['https://example.test/index_480p.m3u8'] },
+    { height: 0, url: ['https://example.test/index_360p.m3u8'] },
+  ];
   readonly handlers = new Map<string, HlsCallback>();
   readonly attachMedia = vi.fn();
   readonly loadSource = vi.fn();
