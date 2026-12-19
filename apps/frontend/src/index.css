@@ -149,6 +149,12 @@
   height: 100%;
 }
 
+.watermark-container:fullscreen .protected-pdf-shell,
+.watermark-expanded .protected-pdf-shell {
+  height: 100%;
+  min-height: 0;
+}
+
 .watermark-container:fullscreen .watermark-pdf-frame,
 .watermark-expanded .watermark-pdf-frame {
   height: 100%;
@@ -240,6 +246,102 @@
 .watermark-fullscreen-button:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
+}
+
+.protected-pdf-viewer {
+  display: block;
+  width: 100%;
+  background: #e5e7eb;
+}
+
+.protected-pdf-shell {
+  display: flex;
+  height: min(75vh, 56rem);
+  min-height: 24rem;
+  flex-direction: column;
+  background: #e5e7eb;
+}
+
+.protected-pdf-toolbar {
+  z-index: 25;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid #d1d5db;
+  background: #fff;
+  padding: 0.5rem;
+}
+
+.protected-pdf-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+}
+
+.protected-pdf-pages {
+  display: flex;
+  min-width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.protected-pdf-page-slot {
+  display: flex;
+  min-height: 0;
+  flex: 0 0 auto;
+  justify-content: center;
+}
+
+.protected-pdf-page-placeholder {
+  flex: 0 0 auto;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.protected-pdf-page {
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.protected-pdf-page-stage {
+  position: relative;
+  margin: 0 auto;
+  background: #fff;
+}
+
+.protected-pdf-canvas {
+  display: block;
+  max-width: none;
+}
+
+.protected-pdf-page-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
+}
+
+@media print {
+  .protected-pdf-viewer {
+    display: none !important;
+  }
+}
+
+@media (max-height: 30rem) {
+  .protected-pdf-shell {
+    height: 75vh;
+    min-height: 0;
+  }
 }
 
 @keyframes portal-logo-collapse {

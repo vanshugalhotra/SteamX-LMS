@@ -38,8 +38,9 @@ export function fetchAsset(id: string) {
 }
 
 /** GET /assets/:id/access */
-export function fetchAssetAccess(id: string) {
-  return apiFetch<AssetAccess>(ASSET_ENDPOINTS.access(id));
+export function fetchAssetAccess(id: string, signal?: AbortSignal) {
+  const path = ASSET_ENDPOINTS.access(id);
+  return signal ? apiFetch<AssetAccess>(path, { signal }) : apiFetch<AssetAccess>(path);
 }
 
 /** POST /assets */

@@ -42,6 +42,7 @@ export function updateSchoolStatus(id: string, status: SchoolStatus) {
 }
 
 /** GET /schools/:id */
-export function fetchSchool(id: string) {
-  return apiFetch<School>(SCHOOL_ENDPOINTS.byId(id));
+export function fetchSchool(id: string, signal?: AbortSignal) {
+  const path = SCHOOL_ENDPOINTS.byId(id);
+  return signal ? apiFetch<School>(path, { signal }) : apiFetch<School>(path);
 }

@@ -1,0 +1,136 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { fetchAssetAccess } from '@/features/admin/assets/api/api';
+import { fetchSchool } from '@/features/admin/schools/api/api';
+import { fetchSession } from '@/features/auth/api/api';
+import { ApiError } from '@/lib/api-client';
+import { getDocument } from 'pdfjs-dist';
+import { ProtectedPdfViewer } from './ProtectedPdfViewer';
+
+const pdfMocks = vi.hoisted(() => {
+  const renderTask = { promise: Promise.resolve(), cancel: vi.fn() };
+  const page = {
+    getViewport: vi.fn(({ scale }: { scale: number }) => ({
+      width: 612 * scale,
+      height: 792 * scale,
+    })),
+    render: vi.fn(() => renderTask),
+  };
+  const document = {
+    numPages: 50,
+    getPage: vi.fn(() => Promise.resolve(page)),
+  };
+  const loadingTask = {
+    promise: Promise.resolve(document),
+    destroy: vi.fn(),
+  };
+  return {
+    document,
+    getDocument: vi.fn(() => loadingTask),
+    loadingTask,
+    page,
+    renderTask,
+  };
+});
+
+vi.mock('pdfjs-dist', () => ({
+  GlobalWorkerOptions: {},
+  getDocument: pdfMocks.getDocument,
+}));
+vi.mock('@/features/admin/assets/api/api', () => ({
+  fetchAssetAccess: vi.fn(),
+}));
+vi.mock('@/features/admin/schools/api/api', () => ({
+  fetchSchool: vi.fn(),
+}));
+vi.mock('@/features/auth/api/api', () => ({
+  fetchSession: vi.fn(),
+}));
+
+const profile = {
+  id: 'user-1',
+  steamxId: 'STU-001',
+  name: 'Taylor Student',
+  roleKey: 'STUDENT',
+  userType: 'STUDENT',
+  schoolId: 'school-1',
+  mustChangePassword: false,
+};
+const school = {
+  id: 'school-1',
+  code: 'NORTH',
+  name: 'North High',
+  streetAddress: null,
+  city: 'Northville',
+  state: 'CA',
+  postalCode: '00000',
+  country: 'US',
+  contactName: null,
+  contactEmail: null,
+  contactPhone: null,
+  status: 'ACTIVE' as const,
+  createdAt: '',
+  updatedAt: '',
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(fetchAssetAccess).mockResolvedValue({
+    url: 'https://media.example.test/signed/document.pdf',
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    type: 'PDF',
+    mimeType: 'application/pdf',
+  });
+  vi.mocked(fetchSession).mockResolvedValue(profile);
+  vi.mocked(fetchSchool).mockResolvedValue(school);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+    {} as CanvasRenderingContext2D,
+  );
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+it('loads a credentialed PDF on demand and renders viewer identity and controls', async () => {
+  const { container, unmount } = render(
+    <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-1' }} title="Course handout" />,
+  );
+
+  expect(await screen.findByText('Page 1 of 50')).toBeInTheDocument();
+  expect(await screen.findAllByText(/^Taylor Student · STU-001 · North High ·/)).toHaveLength(2);
+  expect(fetchAssetAccess).toHaveBeenCalledWith('asset-1', expect.any(AbortSignal));
+  expect(fetchSession).toHaveBeenCalledWith(expect.any(AbortSignal));
+  expect(fetchSchool).toHaveBeenCalledWith('school-1', expect.any(AbortSignal));
+  expect(getDocument).toHaveBeenCalledWith({
+    url: 'https://media.example.test/signed/document.pdf',
+    withCredentials: true,
+    disableAutoFetch: true,
+  });
+  expect(pdfMocks.document.getPage.mock.calls.length).toBeLessThan(10);
+  expect(container.querySelector('iframe, embed, object, a[href]')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /download|print/i })).not.toBeInTheDocument();
+
+  unmount();
+  expect(pdfMocks.loadingTask.destroy).toHaveBeenCalledOnce();
+});
+
+it('shows access-ended and unavailable states for revoked or missing PDFs', async () => {
+  vi.mocked(fetchAssetAccess).mockRejectedValueOnce(
+    new ApiError(403, 'Access ended', { code: 'SUBSCRIPTION_EXPIRED' }),
+  );
+  const { rerender } = render(
+    <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-1' }} title="Course handout" />,
+  );
+  expect(await screen.findByText(/Your access to this course has ended/)).toBeInTheDocument();
+
+  vi.mocked(fetchAssetAccess).mockRejectedValueOnce(
+    new ApiError(404, 'PDF unavailable', { code: 'NOT_FOUND' }),
+  );
+  rerender(
+    <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-2' }} title="Course handout" />,
+  );
+  await waitFor(() => {
+    expect(screen.getByText('This PDF is no longer available.')).toBeInTheDocument();
+  });
+});

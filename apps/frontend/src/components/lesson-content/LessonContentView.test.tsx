@@ -1,7 +1,56 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
+import { fetchStudentLessonAssetAccess } from '@/features/student/api/api';
+import { ApiError } from '@/lib/api-client';
 import { LessonContentView } from './LessonContentView';
+
+vi.mock('@/features/student/api/api', () => ({
+  fetchStudentLessonAssetAccess: vi.fn(),
+}));
+
+type HlsCallback = (event: string, data?: { fatal: boolean; response?: { code: number } }) => void;
+
+const hlsInstances: FakeHls[] = [];
+
+class FakeHls {
+  static Events = { MANIFEST_PARSED: 'manifestParsed', ERROR: 'error' };
+  static isSupported = vi.fn(() => true);
+
+  readonly options: { xhrSetup: (xhr: XMLHttpRequest) => void };
+  readonly levels = [
+    { height: 0, url: ['https://example.test/index_1080p.m3u8'] },
+    { height: 0, url: ['https://example.test/index_720p.m3u8'] },
+    { height: 0, url: ['https://example.test/index_480p.m3u8'] },
+    { height: 0, url: ['https://example.test/index_360p.m3u8'] },
+  ];
+  readonly handlers = new Map<string, HlsCallback>();
+  readonly attachMedia = vi.fn();
+  readonly loadSource = vi.fn();
+  readonly destroy = vi.fn();
+  currentLevel = -1;
+
+  constructor(options: { xhrSetup: (xhr: XMLHttpRequest) => void }) {
+    this.options = options;
+    hlsInstances.push(this);
+  }
+
+  on(event: string, callback: HlsCallback) {
+    this.handlers.set(event, callback);
+  }
+
+  emit(event: string, data?: { fatal: boolean; response?: { code: number } }) {
+    this.handlers.get(event)?.(event, data);
+  }
+}
+
+vi.mock('hls.js', () => ({ default: FakeHls }));
+
+vi.mock('./ProtectedPdfViewer', () => ({
+  ProtectedPdfViewer: ({ title }: { title: string }) => (
+    <div data-testid="protected-pdf-viewer">{title}</div>
+  ),
+}));
 
 const readyAsset = {
   id: 'asset-1',
@@ -144,11 +193,32 @@ it('renders images with optional caption and decorative empty alt text', () => {
   expect(screen.getByText('Sensor overview')).toBeInTheDocument();
 });
 
-it('shows a video thumbnail and starts playback on request', async () => {
+it('loads the protected lesson player and starts playback on request', async () => {
   const user = userEvent.setup();
+  const originalUserAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+  Object.defineProperty(navigator, 'userAgent', {
+    configurable: true,
+    value:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15',
+  });
   const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
-  const { container } = render(
+  const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+  const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe');
+  vi.mocked(fetchStudentLessonAssetAccess).mockResolvedValueOnce({
+    url: 'https://example.test/lesson/video/hls/index.m3u8',
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    type: 'VIDEO',
+    mimeType: 'application/vnd.apple.mpegurl',
+    viewer: {
+      name: 'Taylor Student',
+      steamxId: 'STU-001',
+      schoolName: 'North High',
+      issuedAt: new Date().toISOString(),
+    },
+  });
+  const useAssetUrl = vi.fn(() => readyAccess);
+  const { container, unmount } = render(
     <LessonContentView
       blocks={[
         {
@@ -159,33 +229,145 @@ it('shows a video thumbnail and starts playback on request', async () => {
         },
       ]}
       assets={{ [readyAsset.id]: readyAsset }}
-      useAssetUrl={() => readyAccess}
+      useAssetUrl={useAssetUrl}
+      lessonReference={{ deliveryId: 'delivery-1', lessonId: 'lesson-1' }}
     />,
   );
-  const video = container.querySelector('video');
+  const video = await screen.findByLabelText(readyAsset.title);
+  expect(fetchStudentLessonAssetAccess).toHaveBeenCalledWith(
+    'delivery-1',
+    'lesson-1',
+    readyAsset.id,
+    expect.any(AbortSignal),
+  );
+  expect(useAssetUrl).toHaveBeenCalledWith('');
   expect(video).toHaveAttribute('preload', 'metadata');
   expect(video).toHaveProperty('muted', true);
   expect(video).toHaveProperty('controls', false);
+  expect(video).toHaveAttribute('controlslist', 'nodownload noremoteplayback');
   expect(video).toHaveAttribute('disablepictureinpicture');
   expect(video).toHaveAttribute('disableremoteplayback');
+  expect(video).toHaveAttribute('crossorigin', 'use-credentials');
   await user.click(screen.getByRole('button', { name: 'Play video' }));
   expect(play).toHaveBeenCalledOnce();
+  fireEvent.play(video);
   expect(screen.getByRole('button', { name: 'Pause video' })).toBeInTheDocument();
   expect(screen.getByRole('slider', { name: 'Seek video' })).toBeInTheDocument();
   expect(screen.getByText(/^Taylor Student · STU-001 · North High ·/)).toBeInTheDocument();
   expect(screen.getByText('Wiring demo')).toBeInTheDocument();
+  Object.defineProperty(video, 'paused', { configurable: true, value: false });
   await user.click(screen.getByRole('button', { name: 'Pause video' }));
+  fireEvent.pause(video);
   expect(pause).toHaveBeenCalledOnce();
   expect(screen.getByRole('button', { name: 'Play video' })).toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: 'Play video' }));
-  expect(play).toHaveBeenCalledTimes(2);
+  expect(video).toHaveAttribute('src', 'https://example.test/lesson/video/hls/index.m3u8');
+  expect(video).not.toHaveAttribute('controls');
+  expect(video).toHaveAttribute('playsinline');
+  await user.click(screen.getByRole('button', { name: 'Expand media' }));
+  expect(container.querySelector('.watermark-container')).toHaveClass('watermark-expanded');
+  expect(screen.getByRole('button', { name: 'Exit expanded view' })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Unmute video' }));
   expect(video).toHaveProperty('muted', false);
+  unmount();
+  expect(video).not.toHaveAttribute('src');
   play.mockRestore();
   pause.mockRestore();
+  load.mockRestore();
+  canPlayType.mockRestore();
+  if (originalUserAgent) {
+    Object.defineProperty(navigator, 'userAgent', originalUserAgent);
+  } else {
+    Reflect.deleteProperty(navigator, 'userAgent');
+  }
 });
 
-it('renders a watermarked PDF viewer with title and caption', () => {
+it('shows access ended when the protected video access expires', async () => {
+  vi.mocked(fetchStudentLessonAssetAccess).mockRejectedValueOnce(
+    new ApiError(403, 'Access ended', { code: 'SUBSCRIPTION_EXPIRED' }),
+  );
+  render(
+    <LessonContentView
+      blocks={[{ id: 'video', type: 'VIDEO', assetId: readyAsset.id, content: {} }]}
+      assets={{ [readyAsset.id]: readyAsset }}
+      useAssetUrl={() => readyAccess}
+      lessonReference={{ deliveryId: 'delivery-1', lessonId: 'lesson-1' }}
+    />,
+  );
+  expect(await screen.findByText(/Your access to this course has ended/)).toBeInTheDocument();
+});
+
+it('shows no longer available when the protected video is not found', async () => {
+  vi.mocked(fetchStudentLessonAssetAccess).mockRejectedValueOnce(
+    new ApiError(404, 'Video unavailable', { code: 'NOT_FOUND' }),
+  );
+  render(
+    <LessonContentView
+      blocks={[{ id: 'video', type: 'VIDEO', assetId: readyAsset.id, content: {} }]}
+      assets={{ [readyAsset.id]: readyAsset }}
+      useAssetUrl={() => readyAccess}
+      lessonReference={{ deliveryId: 'delivery-1', lessonId: 'lesson-1' }}
+    />,
+  );
+  expect(await screen.findByText('This video is no longer available.')).toBeInTheDocument();
+});
+
+it('uses credentialed HLS requests and offers configured renditions', async () => {
+  const user = userEvent.setup();
+  const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe');
+  const previousInstanceCount = hlsInstances.length;
+  vi.mocked(fetchStudentLessonAssetAccess).mockResolvedValueOnce({
+    url: 'https://example.test/lesson/video/hls/manifest',
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    type: 'VIDEO',
+    mimeType: 'application/x-mpegURL; charset=utf-8',
+    viewer: {
+      name: 'Taylor Student',
+      steamxId: 'STU-001',
+      schoolName: 'North High',
+      issuedAt: new Date().toISOString(),
+    },
+  });
+  const { unmount } = render(
+    <LessonContentView
+      blocks={[{ id: 'video', type: 'VIDEO', assetId: readyAsset.id, content: {} }]}
+      assets={{ [readyAsset.id]: readyAsset }}
+      useAssetUrl={() => readyAccess}
+      lessonReference={{ deliveryId: 'delivery-1', lessonId: 'lesson-1' }}
+    />,
+  );
+  const video = await screen.findByLabelText(readyAsset.title);
+  await waitFor(() => {
+    expect(hlsInstances).toHaveLength(previousInstanceCount + 1);
+  });
+  const hls = hlsInstances[previousInstanceCount];
+  expect(hls.loadSource).toHaveBeenCalledWith('https://example.test/lesson/video/hls/manifest');
+  expect(hls.attachMedia).toHaveBeenCalledWith(video);
+  const request = new XMLHttpRequest();
+  hls.options.xhrSetup(request);
+  expect(request.withCredentials).toBe(true);
+
+  hls.emit(FakeHls.Events.MANIFEST_PARSED);
+  const quality = await screen.findByRole('combobox', { name: 'Video quality' });
+  expect(quality).toHaveDisplayValue('Auto');
+  expect(screen.getByRole('option', { name: '1080p' })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: '720p' })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: '480p' })).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: '360p' })).not.toBeInTheDocument();
+  await user.selectOptions(quality, '1');
+  expect(hls.currentLevel).toBe(1);
+
+  unmount();
+  expect(hls.destroy).toHaveBeenCalledOnce();
+  expect(video).not.toHaveAttribute('src');
+  load.mockRestore();
+  pause.mockRestore();
+  canPlayType.mockRestore();
+});
+
+it('loads the protected PDF viewer without requesting a cached lesson URL', async () => {
+  const useAssetUrl = vi.fn(() => readyAccess);
   const { container } = render(
     <LessonContentView
       blocks={[
@@ -197,16 +379,13 @@ it('renders a watermarked PDF viewer with title and caption', () => {
         },
       ]}
       assets={{ [readyAsset.id]: readyAsset }}
-      useAssetUrl={() => readyAccess}
+      useAssetUrl={useAssetUrl}
     />,
   );
-  expect(screen.queryByRole('link', { name: 'Open PDF' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Expand media' })).toBeInTheDocument();
-  expect(container.querySelector('.watermark-pdf')).toBeInTheDocument();
-  expect(container.querySelector('figure > div > span svg')).toBeInTheDocument();
-  expect(screen.getByTitle(readyAsset.title)).toHaveAttribute('src', readyAccess.data.url);
+  expect(await screen.findByTestId('protected-pdf-viewer')).toHaveTextContent(readyAsset.title);
+  expect(useAssetUrl).toHaveBeenCalledWith('');
+  expect(container.querySelector('iframe, embed, object, a[href]')).not.toBeInTheDocument();
   expect(screen.getByText(readyAsset.title)).toBeInTheDocument();
-  expect(screen.getByText(/^Taylor Student · STU-001 · North High ·/)).toBeInTheDocument();
   expect(screen.getByText('Read this handout')).toBeInTheDocument();
 });
 

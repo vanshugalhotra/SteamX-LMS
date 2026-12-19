@@ -13,7 +13,7 @@ import { ApiError } from '@/lib/api-client';
 
 export const sessionQueryOptions = queryOptions({
   queryKey: ['auth', 'session'],
-  queryFn: fetchSession,
+  queryFn: ({ signal }) => fetchSession(signal),
   staleTime: 5 * 60_000,
   retry: false,
 });
