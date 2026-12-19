@@ -269,16 +269,16 @@ describe('FoundationStack', () => {
     );
   });
 
-  it('creates exactly one named monthly budget that notifies every alert email', () => {
+  it('creates exactly one named monthly budget that notifies the alert topic', () => {
     const { template } = createFoundationStack();
-    const budgetSubscribers = alertEmails.map((address) => ({
-      SubscriptionType: 'EMAIL',
-      Address: address,
-    }));
+    // The topic, not the emails: changing a budget's subscribers replaces it, which fails on its fixed name.
+    const budgetSubscribers = [
+      { SubscriptionType: 'SNS', Address: { Ref: Match.stringLikeRegexp('^AlertsTopic') } },
+    ];
     template.resourceCountIs('AWS::Budgets::Budget', 1);
     template.hasResourceProperties('AWS::Budgets::Budget', {
       Budget: {
-        BudgetName: 'steamx-staging-budget',
+        BudgetName: 'steamx-staging-monthly-budget',
         BudgetLimit: { Amount: 25, Unit: 'USD' },
         TimeUnit: 'MONTHLY',
         BudgetType: 'COST',
@@ -327,6 +327,23 @@ describe('FoundationStack', () => {
         TopicArn: { Ref: Match.stringLikeRegexp('^AlertsTopic') },
       });
     }
+  });
+
+  it('lets only CloudWatch and Budgets from this account publish to the alert topic', () => {
+    const { template } = createFoundationStack();
+    template.resourceCountIs('AWS::SNS::TopicPolicy', 1);
+    template.hasResourceProperties('AWS::SNS::TopicPolicy', {
+      PolicyDocument: {
+        Statement: [
+          {
+            Effect: 'Allow',
+            Action: 'sns:Publish',
+            Principal: { Service: ['cloudwatch.amazonaws.com', 'budgets.amazonaws.com'] },
+            Condition: { StringEquals: { 'aws:SourceAccount': testAccount } },
+          },
+        ],
+      },
+    });
   });
 
   it('alarms on database CPU, free storage and connections using the configured thresholds', () => {

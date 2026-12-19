@@ -64,11 +64,4 @@ describe('loadEnvironmentConfig', () => {
       ),
     ).toThrow('STEAMX_ALERT_EMAILS has an invalid address');
   });
-
-  it('rejects more addresses than a budget notification accepts', () => {
-    const eleven = Array.from({ length: 11 }, (_, i) => `user${i}@example.com`).join(',');
-    expect(() => loadEnvironmentConfig(stagingConfig, {}, { STEAMX_ALERT_EMAILS: eleven })).toThrow(
-      'at most 10 addresses',
-    );
-  });
 });

@@ -6,8 +6,6 @@ export interface LoadedEnvironment {
   alertEmails: string[];
 }
 
-// AWS Budgets accepts at most 10 email subscribers per notification.
-const MAX_ALERT_EMAILS = 10;
 // Loose on purpose: catches typos such as a missing @ or a stray space, not every invalid address.
 const EMAIL_PATTERN = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 
@@ -38,10 +36,7 @@ export function loadEnvironmentConfig(
   };
 }
 
-/**
- * STEAMX_ALERT_EMAILS is a comma-separated list. Each address gets an SNS subscription for alarms
- * and is a subscriber on every budget notification.
- */
+/** STEAMX_ALERT_EMAILS is a comma-separated list; each address gets its own SNS email subscription. */
 function parseAlertEmails(value: string | undefined): string[] {
   const emails = (value ?? '')
     .split(',')
@@ -54,9 +49,5 @@ function parseAlertEmails(value: string | undefined): string[] {
   if (invalid.length > 0) {
     throw new Error(`STEAMX_ALERT_EMAILS has an invalid address: ${invalid.join(', ')}.`);
   }
-  const unique = [...new Set(emails)];
-  if (unique.length > MAX_ALERT_EMAILS) {
-    throw new Error(`STEAMX_ALERT_EMAILS allows at most ${MAX_ALERT_EMAILS} addresses.`);
-  }
-  return unique;
+  return [...new Set(emails)];
 }

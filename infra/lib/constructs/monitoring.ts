@@ -5,9 +5,11 @@
 import {
   Duration,
   Size,
+  Stack,
   aws_cloudwatch as cloudwatch,
   aws_cloudwatch_actions as actions,
   aws_elasticloadbalancingv2 as elbv2,
+  aws_iam as iam,
   aws_logs as logs,
   aws_rds as rds,
   aws_sns as sns,
@@ -28,7 +30,10 @@ export interface AlertTopicProps {
   emails: string[];
 }
 
-/** Lives in Foundation so email subscriptions stay confirmed when the App stack is destroyed. */
+/**
+ * One email list for alarms and the budget. Lives in Foundation so email subscriptions stay confirmed
+ * when the App stack is destroyed.
+ */
 export class AlertTopic extends Construct {
   public readonly topic: sns.Topic;
 
@@ -38,6 +43,19 @@ export class AlertTopic extends Construct {
     for (const email of props.emails) {
       this.topic.addSubscription(new subscriptions.EmailSubscription(email));
     }
+
+    // A topic policy replaces SNS's default one, so both publishers are listed, limited to this account.
+    this.topic.addToResourcePolicy(
+      new iam.PolicyStatement({
+        actions: ['sns:Publish'],
+        principals: [
+          new iam.ServicePrincipal('cloudwatch.amazonaws.com'),
+          new iam.ServicePrincipal('budgets.amazonaws.com'),
+        ],
+        resources: [this.topic.topicArn],
+        conditions: { StringEquals: { 'aws:SourceAccount': Stack.of(this).account } },
+      }),
+    );
   }
 }
 

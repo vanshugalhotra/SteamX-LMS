@@ -201,13 +201,15 @@ export class FoundationStack extends Stack {
       topic: this.alertTopic.topic,
     });
 
-    const budgetSubscribers = alertEmails.map((address) => ({
-      subscriptionType: 'EMAIL',
-      address,
-    }));
-    new budgets.CfnBudget(this, 'MonthlyBudget', {
+    // The topic, not the emails, is the subscriber: changing subscribers replaces the budget, and a
+    // replacement with a fixed name fails. The name changed once (was steamx-<env>-budget) to move
+    // the existing budget to this subscriber.
+    const budgetSubscribers = [
+      { subscriptionType: 'SNS', address: this.alertTopic.topic.topicArn },
+    ];
+    const budget = new budgets.CfnBudget(this, 'MonthlyBudget', {
       budget: {
-        budgetName: `steamx-${config.envName}-budget`,
+        budgetName: `steamx-${config.envName}-monthly-budget`,
         budgetLimit: {
           amount: config.monthlyBudgetUsd,
           unit: 'USD',
@@ -249,5 +251,7 @@ export class FoundationStack extends Stack {
         { key: 'environment', value: config.envName },
       ],
     });
+    // Budgets checks it may publish when the budget is created, so the topic policy must exist first.
+    budget.node.addDependency(this.alertTopic);
   }
 }

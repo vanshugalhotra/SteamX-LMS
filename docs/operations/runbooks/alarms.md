@@ -8,7 +8,7 @@ entry below. Code: `infra/lib/constructs/monitoring.ts`. Thresholds: `alarms` in
 ## Setup
 
 - Set `STEAMX_ALERT_EMAILS=a@example.com,b@example.com` in the repository-root `.env`. `cdk synth`
-  fails without it. The same addresses (at most 10) also get the budget emails.
+  fails without it. The same addresses also get the budget emails.
 - After `pnpm staging:deploy foundation`, each new address gets an "AWS Notification - Subscription
   Confirmation" email. **Click the link once.** Until then that address gets no alarms. Check:
 
@@ -22,8 +22,10 @@ entry below. Code: `infra/lib/constructs/monitoring.ts`. Thresholds: `alarms` in
   its subscription on the next deploy.
 
 - The topic is in the Foundation stack, so `staging:destroy` (App only) keeps the confirmations.
-- Budget emails go straight to the same addresses and need no confirmation. Alerts fire at 50%
-  and 80% of actual spend and 100% of forecast spend. The limit comes from `monthlyBudgetUsd`.
+- The budget `steamx-<env>-monthly-budget` publishes to the same topic, so it needs the same
+  confirmation. Alerts fire at 50% and 80% of actual spend and 100% of forecast spend. The limit
+  comes from `monthlyBudgetUsd`. The budget's subscriber is the topic, not the addresses, because
+  changing a budget's subscribers makes CloudFormation replace it, and that fails on the fixed name.
 
 ## Who to tell
 
@@ -113,7 +115,7 @@ Fill this in on staging. Tune a threshold in config if an alarm fires falsely du
 | Check                                                                                                                                                                                              | Date | Delay to email | Result |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------- | ------ |
 | Subscriptions confirmed (`list-subscriptions-by-topic` shows no `PendingConfirmation`)                                                                                                             |      | n/a            |        |
-| Budget subscribers present (`aws budgets describe-notifications-for-budget --account-id <account> --budget-name steamx-staging-budget`)                                                            |      | n/a            |        |
+| Budget subscribers present (`aws budgets describe-notifications-for-budget --account-id <account> --budget-name steamx-staging-monthly-budget`)                                                    |      | n/a            |        |
 | API stopped **without** `staging:stop`: run its two commands by hand (autoscaling min/max 0, desired count 0). Expect `api-not-running`. Restore with `pnpm staging:start`                         |      |                |        |
 | Dependency error: `aws rds stop-db-instance --db-instance-identifier steamx`, then call any API route. Expect `api-error-logs` and a 503 `DATABASE_UNAVAILABLE`. Restore with `pnpm staging:start` |      |                |        |
 | The 503's `requestId` found with the query above, showing `dependency: postgres`                                                                                                                   |      | n/a            |        |
