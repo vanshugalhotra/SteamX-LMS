@@ -11,6 +11,9 @@ import {
   fetchAllStudentCourses,
   fetchStudentAssignment,
   submitStudentAssignment,
+  fetchStudentDashboardCourses,
+  fetchStudentDashboardAssignments,
+  fetchStudentDashboardRecentGrades,
 } from './api/api';
 import type {
   StudentAssignmentStatusFilter,
@@ -57,6 +60,34 @@ export const studentGradeKeys = {
   all: ['student-grade-history'] as const,
   delivery: (deliveryId: string) => [...studentGradeKeys.all, deliveryId] as const,
 };
+
+export const studentDashboardKeys = {
+  all: ['student-dashboard'] as const,
+  courses: () => [...studentDashboardKeys.all, 'courses'] as const,
+  assignments: () => [...studentDashboardKeys.all, 'assignments'] as const,
+  recentGrades: () => [...studentDashboardKeys.all, 'recent-grades'] as const,
+};
+
+export function useStudentDashboardCourses() {
+  return useQuery({
+    queryKey: studentDashboardKeys.courses(),
+    queryFn: fetchStudentDashboardCourses,
+  });
+}
+
+export function useStudentDashboardAssignments() {
+  return useQuery({
+    queryKey: studentDashboardKeys.assignments(),
+    queryFn: fetchStudentDashboardAssignments,
+  });
+}
+
+export function useStudentDashboardRecentGrades() {
+  return useQuery({
+    queryKey: studentDashboardKeys.recentGrades(),
+    queryFn: fetchStudentDashboardRecentGrades,
+  });
+}
 
 export interface StudentGradeHistory {
   grades: StudentAssignmentGrades;
@@ -153,6 +184,7 @@ export function useCompleteStudentLesson() {
         queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) }),
         queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.progress(deliveryId) }),
         queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
+        queryClient.invalidateQueries({ queryKey: studentDashboardKeys.all }),
       ]);
     },
   });
@@ -280,6 +312,7 @@ export function useSubmitStudentAssignment() {
         queryClient.invalidateQueries({ queryKey: studentAssignmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.progress(deliveryId) }),
         queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
+        queryClient.invalidateQueries({ queryKey: studentDashboardKeys.all }),
       ]);
     },
   });
