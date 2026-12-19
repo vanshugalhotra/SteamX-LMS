@@ -47,6 +47,7 @@ interface ProtectedVideoPlayerProps {
 }
 
 const HLS_MIME_TYPE = 'application/vnd.apple.mpegurl';
+const HLS_MIME_TYPES = new Set([HLS_MIME_TYPE, 'application/x-mpegurl']);
 const ACCESS_REVALIDATION_INTERVAL_MS = 60_000;
 const DEFAULT_RENDITIONS: readonly VideoRendition[] = [
   { height: 1080, label: '1080p' },
@@ -108,8 +109,9 @@ function formatTime(seconds: number) {
 }
 
 function isHls(mimeType: string, url: string) {
+  const normalizedMimeType = mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
   const urlPath = url.toLowerCase().split(/[?#]/, 1)[0] ?? '';
-  return mimeType === HLS_MIME_TYPE || urlPath.endsWith('.m3u8');
+  return HLS_MIME_TYPES.has(normalizedMimeType) || urlPath.endsWith('.m3u8');
 }
 
 export function ProtectedVideoPlayer({

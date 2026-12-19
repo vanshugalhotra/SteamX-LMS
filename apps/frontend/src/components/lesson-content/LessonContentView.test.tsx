@@ -296,10 +296,10 @@ it('uses credentialed HLS requests and offers configured renditions', async () =
   const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
   const previousInstanceCount = hlsInstances.length;
   vi.mocked(fetchStudentLessonAssetAccess).mockResolvedValueOnce({
-    url: 'https://example.test/lesson/video/hls/index.m3u8',
+    url: 'https://example.test/lesson/video/hls/manifest',
     expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     type: 'VIDEO',
-    mimeType: 'application/vnd.apple.mpegurl',
+    mimeType: 'application/x-mpegURL; charset=utf-8',
     viewer: {
       name: 'Taylor Student',
       steamxId: 'STU-001',
@@ -320,7 +320,7 @@ it('uses credentialed HLS requests and offers configured renditions', async () =
     expect(hlsInstances).toHaveLength(previousInstanceCount + 1);
   });
   const hls = hlsInstances[previousInstanceCount];
-  expect(hls.loadSource).toHaveBeenCalledWith('https://example.test/lesson/video/hls/index.m3u8');
+  expect(hls.loadSource).toHaveBeenCalledWith('https://example.test/lesson/video/hls/manifest');
   expect(hls.attachMedia).toHaveBeenCalledWith(video);
   const request = new XMLHttpRequest();
   hls.options.xhrSetup(request);
