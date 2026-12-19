@@ -131,4 +131,3 @@ export type AssignmentRubricItem = z.infer<typeof AssignmentRubricItemSchema>;
 export type AssignmentTextConfig = z.infer<typeof TextConfigSchema>;
 export type AssignmentFileUploadConfig = z.infer<typeof FileUploadConfigSchema>;
 export type AssignmentItemType = AssignmentBlueprintItem['type'];
-export type FileUploadType = z.infer<typeof FileUploadTypeSchema>;

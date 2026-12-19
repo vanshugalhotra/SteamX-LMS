@@ -6,7 +6,3 @@ export const VIDEO_RENDITION_PRESETS = {
 } as const;
 
 export type VideoRenditionHeight = keyof typeof VIDEO_RENDITION_PRESETS;
-
-export function isVideoRenditionHeight(value: number): value is VideoRenditionHeight {
-  return Object.prototype.hasOwnProperty.call(VIDEO_RENDITION_PRESETS, value);
-}

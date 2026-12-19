@@ -34,7 +34,8 @@ they stay in the database and only appear in `Content-Disposition`. Responses ne
   connections, S3 5xx) return `503 STORAGE_UNAVAILABLE`, which is safe to retry. Configuration
   errors (access denied, missing bucket, bad credentials) return `500 INTERNAL_ERROR`, because a
   retry cannot fix them. A missing object is handled by the caller, for example
-  `409 SUBMISSION_UPLOAD_NOT_COMPLETE`.
+  `409 SUBMISSION_UPLOAD_NOT_COMPLETE`, including one that expires between the HEAD check and the
+  read or copy (`StorageObjectNotFoundError`).
 
 ## Submission file lifecycle
 

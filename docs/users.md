@@ -60,7 +60,7 @@ accounts (403). Foreign, invisible and missing users all return 404.
 
 `user_type` and `school_id` are immutable, and the profile must match the user type (deferred
 trigger). Students have no email. Email is stored lower-case, and both email and SteamX ID are
-unique.
+unique. A duplicate email on teacher/admin create or update returns 409 `EMAIL_TAKEN`.
 
 ## Audit logging
 

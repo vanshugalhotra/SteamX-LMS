@@ -17,7 +17,6 @@ import { AssetFileStatus } from '../../generated/prisma/client.js';
 import { PROCESSING_TIMED_OUT } from '../asset-rules.js';
 import { AssetsRepository } from '../assets.repository.js';
 import type { ProcessingVideoFile } from '../assets.types.js';
-import { AssetsService } from '../assets.service.js';
 
 const PROCESSING_VIDEO_BATCH_SIZE = 20;
 const MEDIACONVERT_JOB_FAILED = 'MEDIACONVERT_JOB_FAILED';
@@ -39,7 +38,6 @@ export class MediaConvertStatusService {
   constructor(
     private readonly client: MediaConvertClient,
     private readonly assets: AssetsRepository,
-    private readonly assetService: AssetsService,
     private readonly logger: PinoLogger,
   ) {
     this.timeoutMs = VIDEO_PROCESSING_TIMEOUT_MINUTES * 60 * 1_000;
@@ -77,7 +75,7 @@ export class MediaConvertStatusService {
         }
 
         if (status === JobStatus.ERROR || status === JobStatus.CANCELED) {
-          if (await this.assetService.failProcessing(file.id, MEDIACONVERT_JOB_FAILED)) {
+          if (await this.failProcessing(file.id, MEDIACONVERT_JOB_FAILED)) {
             result.failed += 1;
             this.logVideoFailed(file, MEDIACONVERT_JOB_FAILED, { job });
           } else {
@@ -156,7 +154,7 @@ export class MediaConvertStatusService {
         );
       }
     }
-    const failed = await this.assetService.failProcessing(file.id, PROCESSING_TIMED_OUT);
+    const failed = await this.failProcessing(file.id, PROCESSING_TIMED_OUT);
     this.pollFailures.succeeded(file.id);
     if (failed) {
       this.logVideoFailed(file, PROCESSING_TIMED_OUT, { pollError });
@@ -186,6 +184,13 @@ export class MediaConvertStatusService {
     );
   }
 
+  /** Marks a processing file failed only if no competing poll already changed its state. */
+  private failProcessing(fileId: string, lastError: string): Promise<boolean> {
+    return this.assets.transition(fileId, AssetFileStatus.PROCESSING, AssetFileStatus.FAILED, {
+      lastError,
+    });
+  }
+
   private fileFields(file: ProcessingVideoFile) {
     return {
       assetId: file.assetId,
@@ -200,7 +205,7 @@ export class MediaConvertStatusService {
     }
 
     try {
-      await this.assetService.makeReady(file.id, {
+      await this.assets.makeReady(file.id, {
         sizeBytes: Number(file.sizeBytes),
         mimeType: file.mimeType,
         playbackKey: `assets/${file.assetId}/${file.id}/hls/index.m3u8`,

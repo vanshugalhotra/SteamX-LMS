@@ -20,7 +20,7 @@ import {
 import type { StudentAssignmentDetailRecord } from '../student-assignments/student-assignments.repository.js';
 import { StudentAssignmentsRepository } from '../student-assignments/student-assignments.repository.js';
 import { StorageCleanupQueueService } from '../../../storage/storage-cleanup-queue.service.js';
-import { StorageService } from '../../../storage/storage.service.js';
+import { StorageObjectNotFoundError, StorageService } from '../../../storage/storage.service.js';
 import { assertValidKey, StorageInvalidArgumentError } from '../../../storage/storage-keys.js';
 import { LearningAccessService } from '../../learning-access.service.js';
 import {
@@ -189,6 +189,10 @@ export class StudentSubmissionsService {
         });
       } catch (error) {
         await this.enqueueCopiedObjects(copiedKeys, error);
+        // HEAD saw the pending upload, but it expired before the copy.
+        if (error instanceof StorageObjectNotFoundError) {
+          throw new ConflictException(API_ERROR.SUBMISSION_UPLOAD_NOT_COMPLETE);
+        }
         if (
           attempt === 0 &&
           (error instanceof SubmissionTargetChangedError || isSubmissionUniqueViolation(error))
@@ -366,7 +370,7 @@ export class StudentSubmissionsService {
           problems.push({ itemId: item.id, rule: 'uploadedFileTypeOrSizeInvalid' });
           continue;
         }
-        const prefix = await this.storage.readFirstBytes(file.pendingKey, 12);
+        const prefix = await this.readPendingPrefix(file.pendingKey);
         if (!hasExpectedFileMagic(mimeType, prefix)) {
           problems.push({ itemId: item.id, rule: 'uploadedFileTypeOrSizeInvalid' });
           continue;
@@ -384,6 +388,18 @@ export class StudentSubmissionsService {
       throw invalidSubmission(problems);
     }
     return candidates;
+  }
+
+  /** Reads the magic bytes; a pending upload that expired after HEAD answers like a missing one. */
+  private async readPendingPrefix(pendingKey: string): Promise<Buffer> {
+    try {
+      return await this.storage.readFirstBytes(pendingKey, 12);
+    } catch (error) {
+      if (error instanceof StorageObjectNotFoundError) {
+        throw new ConflictException(API_ERROR.SUBMISSION_UPLOAD_NOT_COMPLETE);
+      }
+      throw error;
+    }
   }
 
   private async enqueueCopiedObjects(keys: string[], cause: unknown): Promise<void> {

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEmail, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { Trim } from '../../common/decorators/trim.decorator.js';
+import { USER_EMAIL_MAX_LENGTH, USER_NAME_MAX_LENGTH } from '../user-limits.js';
 import { PasswordInput } from '../../common/decorators/password-input.decorator.js';
 import {
   MAX_PASSWORD_CHARACTERS,
@@ -20,18 +21,18 @@ export class CreateAdminDto {
   @MaxLength(32)
   steamxId!: string;
 
-  @ApiProperty({ maxLength: 120 })
+  @ApiProperty({ maxLength: USER_NAME_MAX_LENGTH })
   @Trim()
   @IsString()
   @IsNotEmpty()
-  @MaxLength(120)
+  @MaxLength(USER_NAME_MAX_LENGTH)
   name!: string;
 
-  @ApiPropertyOptional({ maxLength: 254, nullable: true })
+  @ApiPropertyOptional({ maxLength: USER_EMAIL_MAX_LENGTH, nullable: true })
   @Trim({ lowercase: true })
   @IsOptional()
   @IsEmail()
-  @MaxLength(254)
+  @MaxLength(USER_EMAIL_MAX_LENGTH)
   email?: string | null;
 
   @PasswordInput({
