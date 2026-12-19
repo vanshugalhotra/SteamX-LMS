@@ -82,10 +82,9 @@ Destroying Foundation deletes all data.
 - S3 buckets are versioned. A delete only adds a delete marker, and noncurrent versions expire
   after 30 days. Pending submission uploads expire after 1 day.
 - Restores always go to a new instance; the [Backup and restore runbook](./runbooks/backup-restore.md)
-  covers point-in-time and snapshot restores, S3 undelete, pre-migration snapshots, and RTO/RPO from
-  the staging drill.
+  covers point-in-time and snapshot restores, S3 undelete, pre-migration snapshots, and RTO/RPO.
 - Other production prerequisites (INFRA-16): a reviewer-protected `production` GitHub environment
-  with its own deploy role, and a snapshot before each deploy (manual today, section 6 of the runbook).
+  with its own deploy role, and a snapshot before each deploy (manual today: "Before a risky migration" in the runbook).
 
 ## Monitoring
 
