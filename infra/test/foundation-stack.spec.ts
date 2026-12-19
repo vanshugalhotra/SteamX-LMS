@@ -1,10 +1,10 @@
 import { App, aws_certificatemanager as acm } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it, vi } from 'vitest';
 import { FoundationStack } from '../lib/foundation-stack.js';
 import { stagingConfig } from '../lib/environments/staging.js';
 
-const budgetEmail = 'budget-recipient';
+const alertEmails = ['oncall@example.com', 'lead@example.com'];
 const testAccount = '123456789012';
 vi.setConfig({ testTimeout: 30000 });
 
@@ -28,12 +28,13 @@ function createFoundationStack(
     'EdgeCertificate',
     `arn:aws:acm:us-east-1:${account}:certificate/12345678-1234-1234-1234-123456789012`,
   );
-  const stack = new FoundationStack(app, 'SteamxStagingFoundation', config, budgetEmail, {
+  const stack = new FoundationStack(app, 'SteamxStagingFoundation', config, {
     stackName: 'SteamxStagingFoundation',
     env: { account, region: config.region },
     edgeCertificate,
     edgeWebAclArn: `arn:aws:wafv2:us-east-1:${account}:global/webacl/steamx-staging-edge-protection/12345678-1234-1234-1234-123456789012`,
     localDev,
+    alertEmails,
     crossRegionReferences: true,
   });
   return { stack, template: Template.fromStack(stack) };
@@ -268,12 +269,16 @@ describe('FoundationStack', () => {
     );
   });
 
-  it('creates exactly one named monthly budget with the configured notifications', () => {
+  it('creates exactly one named monthly budget that notifies the alert topic', () => {
     const { template } = createFoundationStack();
+    // The topic, not the emails: changing a budget's subscribers replaces it, which fails on its fixed name.
+    const budgetSubscribers = [
+      { SubscriptionType: 'SNS', Address: { Ref: Match.stringLikeRegexp('^AlertsTopic') } },
+    ];
     template.resourceCountIs('AWS::Budgets::Budget', 1);
     template.hasResourceProperties('AWS::Budgets::Budget', {
       Budget: {
-        BudgetName: 'steamx-staging-budget',
+        BudgetName: 'steamx-staging-monthly-budget',
         BudgetLimit: { Amount: 25, Unit: 'USD' },
         TimeUnit: 'MONTHLY',
         BudgetType: 'COST',
@@ -283,10 +288,19 @@ describe('FoundationStack', () => {
           Notification: {
             NotificationType: 'ACTUAL',
             ComparisonOperator: 'GREATER_THAN',
+            Threshold: 50,
+            ThresholdType: 'PERCENTAGE',
+          },
+          Subscribers: budgetSubscribers,
+        },
+        {
+          Notification: {
+            NotificationType: 'ACTUAL',
+            ComparisonOperator: 'GREATER_THAN',
             Threshold: 80,
             ThresholdType: 'PERCENTAGE',
           },
-          Subscribers: [{ SubscriptionType: 'EMAIL', Address: budgetEmail }],
+          Subscribers: budgetSubscribers,
         },
         {
           Notification: {
@@ -295,10 +309,85 @@ describe('FoundationStack', () => {
             Threshold: 100,
             ThresholdType: 'PERCENTAGE',
           },
-          Subscribers: [{ SubscriptionType: 'EMAIL', Address: budgetEmail }],
+          Subscribers: budgetSubscribers,
         },
       ],
     });
+  });
+
+  it('creates one alert topic with an email subscription per configured address', () => {
+    const { template } = createFoundationStack();
+    template.resourceCountIs('AWS::SNS::Topic', 1);
+    template.hasResourceProperties('AWS::SNS::Topic', { TopicName: 'steamx-staging-alerts' });
+    template.resourceCountIs('AWS::SNS::Subscription', alertEmails.length);
+    for (const email of alertEmails) {
+      template.hasResourceProperties('AWS::SNS::Subscription', {
+        Protocol: 'email',
+        Endpoint: email,
+        TopicArn: { Ref: Match.stringLikeRegexp('^AlertsTopic') },
+      });
+    }
+  });
+
+  it('lets only CloudWatch and Budgets from this account publish to the alert topic', () => {
+    const { template } = createFoundationStack();
+    template.resourceCountIs('AWS::SNS::TopicPolicy', 1);
+    template.hasResourceProperties('AWS::SNS::TopicPolicy', {
+      PolicyDocument: {
+        Statement: [
+          {
+            Effect: 'Allow',
+            Action: 'sns:Publish',
+            Principal: { Service: ['cloudwatch.amazonaws.com', 'budgets.amazonaws.com'] },
+            Condition: { StringEquals: { 'aws:SourceAccount': testAccount } },
+          },
+        ],
+      },
+    });
+  });
+
+  it('alarms on database CPU, free storage and connections using the configured thresholds', () => {
+    const { template } = createFoundationStack();
+    const thresholds = stagingConfig.alarms;
+    const topicActions = [{ Ref: Match.stringLikeRegexp('^AlertsTopic') }];
+    const expected = [
+      {
+        AlarmName: 'steamx-staging-db-cpu',
+        MetricName: 'CPUUtilization',
+        Threshold: thresholds.dbCpuPercent,
+        ComparisonOperator: 'GreaterThanThreshold',
+        EvaluationPeriods: 3,
+      },
+      {
+        AlarmName: 'steamx-staging-db-free-storage',
+        MetricName: 'FreeStorageSpace',
+        Statistic: 'Minimum',
+        Threshold: thresholds.dbFreeStorageGb * 1024 ** 3,
+        ComparisonOperator: 'LessThanThreshold',
+        EvaluationPeriods: 1,
+      },
+      {
+        AlarmName: 'steamx-staging-db-connections',
+        MetricName: 'DatabaseConnections',
+        Statistic: 'Maximum',
+        Threshold: thresholds.dbConnections,
+        ComparisonOperator: 'GreaterThanThreshold',
+        EvaluationPeriods: 3,
+      },
+    ];
+
+    template.resourceCountIs('AWS::CloudWatch::Alarm', expected.length);
+    for (const alarm of expected) {
+      template.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        ...alarm,
+        Namespace: 'AWS/RDS',
+        Period: 300,
+        // A stopped staging database sends no metrics and must stay quiet.
+        TreatMissingData: 'notBreaching',
+        AlarmActions: topicActions,
+        OKActions: topicActions,
+      });
+    }
   });
 
   it('creates the API repository with scan-on-push and a ten-image lifecycle limit', () => {

@@ -16,6 +16,7 @@ import { BackendDeployRole } from './constructs/backend-deploy-role.js';
 import { Database } from './constructs/database.js';
 import { FrontendDeployRole } from './constructs/frontend-deploy-role.js';
 import { LocalDevAccess } from './constructs/local-dev-access.js';
+import { AlertTopic, DatabaseAlarms } from './constructs/monitoring.js';
 import { Network } from './constructs/network.js';
 import { PrivateBucket } from './constructs/private-bucket.js';
 import { WebDistribution } from './constructs/web-distribution.js';
@@ -26,9 +27,10 @@ export interface FoundationStackProps extends StackProps {
   edgeCertificate: acm.ICertificate;
   edgeWebAclArn: string;
   localDev: boolean;
+  alertEmails: string[];
 }
 
-/** Owns VPC, RDS, secrets, buckets, ECR, CloudFront, budget — everything that survives App teardown. */
+/** Owns VPC, RDS, secrets, buckets, ECR, CloudFront, budget, alert topic — everything that survives App teardown. */
 export class FoundationStack extends Stack {
   public readonly repository: ContainerRegistry;
   public readonly mediaBucket: PrivateBucket;
@@ -41,15 +43,10 @@ export class FoundationStack extends Stack {
   public readonly network: Network;
   public readonly mediaConvertRole: iam.Role;
   public readonly mediaSigningPublicKeyId: string;
+  public readonly alertTopic: AlertTopic;
 
-  constructor(
-    scope: Construct,
-    id: string,
-    config: EnvConfig,
-    budgetEmail: string,
-    props: FoundationStackProps,
-  ) {
-    const { edgeCertificate, edgeWebAclArn, localDev, ...stackProps } = props;
+  constructor(scope: Construct, id: string, config: EnvConfig, props: FoundationStackProps) {
+    const { edgeCertificate, edgeWebAclArn, localDev, alertEmails, ...stackProps } = props;
     super(scope, id, stackProps);
 
     Tags.of(this).add('project', 'steamx');
@@ -194,9 +191,25 @@ export class FoundationStack extends Stack {
       value: this.database.secret.secretArn,
     });
 
-    new budgets.CfnBudget(this, 'MonthlyBudget', {
+    this.alertTopic = new AlertTopic(this, 'Alerts', {
+      envName: config.envName,
+      emails: alertEmails,
+    });
+    new DatabaseAlarms(this, 'DatabaseAlarms', {
+      config,
+      instance: this.database.instance,
+      topic: this.alertTopic.topic,
+    });
+
+    // The topic, not the emails, is the subscriber: changing subscribers replaces the budget, and a
+    // replacement with a fixed name fails. The name changed once (was steamx-<env>-budget) to move
+    // the existing budget to this subscriber.
+    const budgetSubscribers = [
+      { subscriptionType: 'SNS', address: this.alertTopic.topic.topicArn },
+    ];
+    const budget = new budgets.CfnBudget(this, 'MonthlyBudget', {
       budget: {
-        budgetName: `steamx-${config.envName}-budget`,
+        budgetName: `steamx-${config.envName}-monthly-budget`,
         budgetLimit: {
           amount: config.monthlyBudgetUsd,
           unit: 'USD',
@@ -209,10 +222,19 @@ export class FoundationStack extends Stack {
           notification: {
             notificationType: 'ACTUAL',
             comparisonOperator: 'GREATER_THAN',
+            threshold: 50,
+            thresholdType: 'PERCENTAGE',
+          },
+          subscribers: budgetSubscribers,
+        },
+        {
+          notification: {
+            notificationType: 'ACTUAL',
+            comparisonOperator: 'GREATER_THAN',
             threshold: 80,
             thresholdType: 'PERCENTAGE',
           },
-          subscribers: [{ subscriptionType: 'EMAIL', address: budgetEmail }],
+          subscribers: budgetSubscribers,
         },
         {
           notification: {
@@ -221,7 +243,7 @@ export class FoundationStack extends Stack {
             threshold: 100,
             thresholdType: 'PERCENTAGE',
           },
-          subscribers: [{ subscriptionType: 'EMAIL', address: budgetEmail }],
+          subscribers: budgetSubscribers,
         },
       ],
       resourceTags: [
@@ -229,5 +251,7 @@ export class FoundationStack extends Stack {
         { key: 'environment', value: config.envName },
       ],
     });
+    // Budgets checks it may publish when the budget is created, so the topic policy must exist first.
+    budget.node.addDependency(this.alertTopic);
   }
 }

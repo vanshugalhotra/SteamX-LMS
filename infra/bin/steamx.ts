@@ -37,20 +37,15 @@ const edgeProtectionStack = new EdgeProtectionStack(app, `${prefix}EdgeProtectio
   crossRegionReferences: true,
 });
 
-const foundationStack = new FoundationStack(
-  app,
-  `${prefix}Foundation`,
-  config,
-  environment.budgetEmail,
-  {
-    stackName: `${prefix}Foundation`,
-    env: { account: config.account, region: config.region },
-    edgeCertificate: certStack.certificate,
-    edgeWebAclArn: edgeProtectionStack.webAclArn,
-    localDev,
-    crossRegionReferences: true,
-  },
-);
+const foundationStack = new FoundationStack(app, `${prefix}Foundation`, config, {
+  stackName: `${prefix}Foundation`,
+  env: { account: config.account, region: config.region },
+  edgeCertificate: certStack.certificate,
+  edgeWebAclArn: edgeProtectionStack.webAclArn,
+  localDev,
+  alertEmails: environment.alertEmails,
+  crossRegionReferences: true,
+});
 foundationStack.addStackDependency(certStack);
 foundationStack.addStackDependency(edgeProtectionStack);
 
@@ -68,6 +63,7 @@ const appStack = new AppStack(app, `${prefix}App`, config, {
   jwtSecret: foundationStack.jwtSecret,
   originVerifySecret: foundationStack.originVerifySecret,
   databaseCredentialsSecret: foundationStack.database.secret,
+  alertTopic: foundationStack.alertTopic.topic,
   stackName: `${prefix}App`,
   env: { account: config.account, region: config.region },
 });

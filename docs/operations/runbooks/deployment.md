@@ -25,7 +25,8 @@ pnpm staging:deploy all            # add --local-dev for direct S3/MediaConvert 
 pnpm staging:create-admin
 ```
 
-Then set the GitHub `staging` environment variables `AWS_BACKEND_ROLE_ARN` and
+Confirm the SNS subscription email that each `STEAMX_ALERT_EMAILS` address receives
+([Alarms](./alarms.md#setup)). Then set the GitHub `staging` environment variables `AWS_BACKEND_ROLE_ARN` and
 `AWS_FRONTEND_ROLE_ARN` from the Foundation outputs `BackendDeployRoleArn` and
 `FrontendDeployRoleArn`. Create the account-wide GitHub OIDC provider once if it is missing:
 
@@ -38,8 +39,8 @@ aws iam create-open-id-connect-provider --url https://token.actions.githubuserco
 | Command                                            | Use                                                                                                                                                                                    |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm staging:deploy [all\|cert\|foundation\|app]` | Infra changes. `app` builds and pushes the image from your local checkout, then runs `cdk deploy`. It replaces the task definition CI registered. It also starts RDS if it is stopped. |
-| `pnpm staging:stop`                                | Scale ECS to 0 and stop RDS. The ALB, secrets, WAF and storage keep billing. RDS restarts by itself after 7 days.                                                                      |
-| `pnpm staging:start`                               | Start RDS, restore autoscaling, and wait until the service is stable.                                                                                                                  |
+| `pnpm staging:stop`                                | Scale ECS to 0, mute the `api-not-running` alarm, and stop RDS. The ALB, secrets, WAF and storage keep billing. RDS restarts by itself after 7 days.                                   |
+| `pnpm staging:start`                               | Start RDS, restore autoscaling, wait until the service is stable, and unmute the alarm.                                                                                                |
 | `pnpm staging:destroy`                             | Destroy App and stop RDS. Use this for pauses longer than a few days.                                                                                                                  |
 | `pnpm staging:destroy-data`                        | Destroy Foundation: **all data**, plus the signing secret. Refuses while App exists or `protectData` is true.                                                                          |
 | `pnpm staging:destroy-all`                         | Also destroy EdgeProtection and Cert.                                                                                                                                                  |

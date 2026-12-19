@@ -13,3 +13,10 @@ export function foundationStackName(envName: string): string {
 export function ecsClusterName(envName: string): string {
   return `steamx-${envName}`;
 }
+
+export function alarmName(envName: string, alarm: string): string {
+  return `steamx-${envName}-${alarm}`;
+}
+
+/** Disabled by staging:stop so a planned scale-to-zero does not page anyone. */
+export const API_NOT_RUNNING_ALARM = 'api-not-running';

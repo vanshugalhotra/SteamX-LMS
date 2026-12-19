@@ -9,11 +9,13 @@ import {
   aws_route53 as route53,
   aws_s3 as s3,
   aws_secretsmanager as secretsmanager,
+  aws_sns as sns,
 } from 'aws-cdk-lib';
 import type { StackProps } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
 import type { EnvConfig } from './environments/types.js';
 import { ApiService } from './constructs/api-service.js';
+import { ApiAlarms } from './constructs/monitoring.js';
 import { OriginLoadBalancer } from './constructs/origin-load-balancer.js';
 
 export interface AppStackProps extends StackProps {
@@ -30,6 +32,7 @@ export interface AppStackProps extends StackProps {
   jwtSecret: secretsmanager.ISecret;
   originVerifySecret: secretsmanager.ISecret;
   databaseCredentialsSecret: secretsmanager.ISecret;
+  alertTopic: sns.ITopic;
 }
 
 export class AppStack extends Stack {
@@ -48,6 +51,7 @@ export class AppStack extends Stack {
       jwtSecret,
       originVerifySecret,
       databaseCredentialsSecret,
+      alertTopic,
       ...stackProps
     } = props;
     super(scope, id, stackProps);
@@ -80,6 +84,13 @@ export class AppStack extends Stack {
       hostedZone,
       certificate: originCertificate,
       originVerifySecret,
+    });
+
+    new ApiAlarms(this, 'Alarms', {
+      config,
+      targetGroup: origin.targetGroup,
+      logGroup: api.logGroup,
+      topic: alertTopic,
     });
 
     new CfnOutput(this, 'ApiLoadBalancerDnsName', {

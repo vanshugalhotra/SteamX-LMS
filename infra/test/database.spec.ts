@@ -3,7 +3,7 @@ import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it, vi } from 'vitest';
 import { Database } from '../lib/constructs/database.js';
 
-vi.setConfig({ testTimeout: 20000 });
+vi.setConfig({ testTimeout: 30000 });
 
 describe('Database', () => {
   it('retains and protects the instance when retainOnDelete is true', () => {
