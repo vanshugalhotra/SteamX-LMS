@@ -39,6 +39,7 @@ Module rules (read before you change that module):
 | [Deployment runbook](./operations/runbooks/deployment.md)                  | Deploying, stopping or tearing down staging; rollback |
 | [Logging](./operations/logging.md)                                         | Tracing a user report, reading an alarm, adding logs  |
 | [Alarms](./operations/runbooks/alarms.md)                                  | An alarm email arrived; alert setup and contacts      |
+| [Backup and restore](./operations/runbooks/backup-restore.md)              | Restoring the database or a deleted file; drill       |
 | [Edge protection](./operations/edge-protection.md)                         | A school is blocked, or WAF limits change             |
 | [School purge](./operations/runbooks/school-purge.md)                      | Permanently removing a school                         |
 | [Admin recovery](./operations/runbooks/admin-recovery.md)                  | An admin is locked out                                |

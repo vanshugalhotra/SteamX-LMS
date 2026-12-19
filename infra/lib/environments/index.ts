@@ -23,6 +23,10 @@ export function loadEnvironmentConfig(
     throw new Error('githubRepo must be in owner/repo format.');
   }
 
+  if (config.protectData && !config.dbFinalSnapshotOnDelete) {
+    throw new Error('dbFinalSnapshotOnDelete must be true when protectData is true.');
+  }
+
   const alertEmails = parseAlertEmails(environment.STEAMX_ALERT_EMAILS);
 
   const contextRegion = context.region === undefined ? undefined : String(context.region).trim();
