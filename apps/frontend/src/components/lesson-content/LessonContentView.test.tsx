@@ -46,6 +46,12 @@ class FakeHls {
 
 vi.mock('hls.js', () => ({ default: FakeHls }));
 
+vi.mock('./ProtectedPdfViewer', () => ({
+  ProtectedPdfViewer: ({ title }: { title: string }) => (
+    <div data-testid="protected-pdf-viewer">{title}</div>
+  ),
+}));
+
 const readyAsset = {
   id: 'asset-1',
   title: 'Ultrasonic diagram',
@@ -360,7 +366,8 @@ it('uses credentialed HLS requests and offers configured renditions', async () =
   canPlayType.mockRestore();
 });
 
-it('renders a watermarked PDF viewer with title and caption', () => {
+it('loads the protected PDF viewer without requesting a cached lesson URL', async () => {
+  const useAssetUrl = vi.fn(() => readyAccess);
   const { container } = render(
     <LessonContentView
       blocks={[
@@ -372,16 +379,13 @@ it('renders a watermarked PDF viewer with title and caption', () => {
         },
       ]}
       assets={{ [readyAsset.id]: readyAsset }}
-      useAssetUrl={() => readyAccess}
+      useAssetUrl={useAssetUrl}
     />,
   );
-  expect(screen.queryByRole('link', { name: 'Open PDF' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Expand media' })).toBeInTheDocument();
-  expect(container.querySelector('.watermark-pdf')).toBeInTheDocument();
-  expect(container.querySelector('figure > div > span svg')).toBeInTheDocument();
-  expect(screen.getByTitle(readyAsset.title)).toHaveAttribute('src', readyAccess.data.url);
+  expect(await screen.findByTestId('protected-pdf-viewer')).toHaveTextContent(readyAsset.title);
+  expect(useAssetUrl).toHaveBeenCalledWith('');
+  expect(container.querySelector('iframe, embed, object, a[href]')).not.toBeInTheDocument();
   expect(screen.getByText(readyAsset.title)).toBeInTheDocument();
-  expect(screen.getByText(/^Taylor Student · STU-001 · North High ·/)).toBeInTheDocument();
   expect(screen.getByText('Read this handout')).toBeInTheDocument();
 });
 

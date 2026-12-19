@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { buttonVariants } from '@/components/ui/button-variants';
 import { getErrorMessage } from '@/lib/api-errors';
 import { cn } from '@/lib/utils';
 import { getAssetPresentation } from '../config/assets.config';
@@ -9,11 +8,17 @@ import { canPreview, previewUnavailableMessage } from '../model/asset-rules';
 import type { AssetDetail } from '../model/types';
 import { useAssetAccess } from '../queries';
 
+const LazyProtectedPdfViewer = lazy(() =>
+  import('@/components/lesson-content/ProtectedPdfViewer').then(({ ProtectedPdfViewer }) => ({
+    default: ProtectedPdfViewer,
+  })),
+);
+
 type PreviewAsset = Pick<AssetDetail, 'id' | 'type' | 'title' | 'file'>;
 
 export function AssetPreview({ asset }: { asset: PreviewAsset }) {
   const ready = canPreview(asset.file?.status, asset.type);
-  const access = useAssetAccess(ready ? asset.id : '');
+  const access = useAssetAccess(ready && asset.type !== 'PDF' ? asset.id : '');
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const { refetch } = access;
   const expiresAt = access.data?.expiresAt;
@@ -43,6 +48,25 @@ export function AssetPreview({ asset }: { asset: PreviewAsset }) {
           </p>
         </div>
       </div>
+    );
+  }
+
+  if (asset.type === 'PDF') {
+    return (
+      <Suspense
+        fallback={
+          <div
+            className="grid min-h-64 place-items-center rounded-2xl bg-brand-side"
+            role="status"
+            aria-label="Loading protected PDF viewer"
+          />
+        }
+      >
+        <LazyProtectedPdfViewer
+          reference={{ kind: 'asset', assetId: asset.id }}
+          title={asset.title}
+        />
+      </Suspense>
     );
   }
 
@@ -96,18 +120,6 @@ export function AssetPreview({ asset }: { asset: PreviewAsset }) {
           onError={onError}
           className="w-full rounded-2xl bg-ink"
         />
-      )}
-      {asset.type === 'PDF' && (
-        <div className="grid min-h-40 place-items-center">
-          <a
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants({ variant: 'secondary' })}
-          >
-            Open PDF in a new tab
-          </a>
-        </div>
       )}
     </div>
   );

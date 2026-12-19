@@ -32,9 +32,10 @@ export function login(payload: LoginPayload) {
 }
 
 /** GET /auth/me: the current profile, or null when nobody is signed in. */
-export async function fetchSession(): Promise<AuthProfile | null> {
+export async function fetchSession(signal?: AbortSignal): Promise<AuthProfile | null> {
   try {
-    return await apiFetch<AuthProfile>(AUTH_ENDPOINTS.me, { skipAuthHandlers: true });
+    const options = signal ? { skipAuthHandlers: true, signal } : { skipAuthHandlers: true };
+    return await apiFetch<AuthProfile>(AUTH_ENDPOINTS.me, options);
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
