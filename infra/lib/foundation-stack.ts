@@ -117,6 +117,8 @@ export class FoundationStack extends Stack {
       securityGroup: this.network.dbSg,
       instanceType: config.dbInstanceType,
       backupRetentionDays: config.dbBackupRetentionDays,
+      backupWindowUtc: config.dbBackupWindowUtc,
+      finalSnapshotOnDelete: config.dbFinalSnapshotOnDelete,
       maxAllocatedStorageGb: config.dbMaxAllocatedStorageGb,
       retainOnDelete: config.protectData,
     });

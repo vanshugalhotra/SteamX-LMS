@@ -46,6 +46,9 @@ aQIDAQAB
   },
   dbInstanceType: 't4g.micro',
   dbBackupRetentionDays: 1,
+  // 19:00 UTC is 00:30 IST.
+  dbBackupWindowUtc: '19:00-19:30',
+  dbFinalSnapshotOnDelete: false,
   dbMaxAllocatedStorageGb: 25,
   protectData: false,
   logLevel: 'info',

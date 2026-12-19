@@ -32,6 +32,16 @@ describe('loadEnvironmentConfig', () => {
     expect(loaded.config.account).toBe(stagingConfig.account);
   });
 
+  it('requires a final database snapshot when data is protected', () => {
+    expect(() =>
+      loadEnvironmentConfig(
+        { ...stagingConfig, protectData: true, dbFinalSnapshotOnDelete: false },
+        {},
+        ALERTS,
+      ),
+    ).toThrow('dbFinalSnapshotOnDelete must be true when protectData is true');
+  });
+
   it('rejects a malformed GitHub repository', () => {
     expect(() =>
       loadEnvironmentConfig({ ...stagingConfig, githubRepo: 'owner/repo/extra' }, {}, ALERTS),

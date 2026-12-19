@@ -7,8 +7,16 @@ export interface DatabaseProps {
   securityGroup: ec2.ISecurityGroup;
   instanceType: string;
   backupRetentionDays: number;
+  backupWindowUtc: string;
+  finalSnapshotOnDelete: boolean;
   maxAllocatedStorageGb: number;
   retainOnDelete: boolean;
+}
+
+// Deletion protection blocks a stack delete first; if it is turned off, SNAPSHOT keeps a final copy.
+function removalPolicy(props: DatabaseProps): RemovalPolicy {
+  if (props.finalSnapshotOnDelete) return RemovalPolicy.SNAPSHOT;
+  return props.retainOnDelete ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
 }
 
 export class Database extends Construct {
@@ -48,12 +56,12 @@ export class Database extends Construct {
       storageEncrypted: true,
       autoMinorVersionUpgrade: true,
       backupRetention: Duration.days(props.backupRetentionDays),
-      preferredBackupWindow: '19:00-19:30',
-      // 19:00 UTC is 00:30 IST; 20:00 UTC is 01:30 IST.
+      preferredBackupWindow: props.backupWindowUtc,
+      // 20:00 UTC is 01:30 IST, after the staging backup window.
       preferredMaintenanceWindow: 'sun:20:00-sun:20:30',
       deletionProtection: props.retainOnDelete,
       deleteAutomatedBackups: !props.retainOnDelete,
-      removalPolicy: props.retainOnDelete ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+      removalPolicy: removalPolicy(props),
     });
 
     if (!this.instance.secret) {
