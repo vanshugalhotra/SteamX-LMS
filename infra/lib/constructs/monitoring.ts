@@ -17,7 +17,7 @@ import {
 } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import type { EnvConfig } from '../environments/types.js';
-import { API_NOT_RUNNING_ALARM, alarmName } from '../naming.js';
+import { API_NOT_RUNNING_ALARM, alarmName, apiLogGroupName } from '../naming.js';
 
 const RUNBOOK = 'docs/operations/runbooks/alarms.md';
 const FIVE_MINUTES = Duration.minutes(5);
@@ -135,6 +135,7 @@ export class ApiAlarms extends Construct {
     super(scope, id);
     const { config, targetGroup, logGroup, topic } = props;
     const thresholds = config.alarms;
+    const logsLink = errorLogsLink(config);
 
     notify(
       topic,
@@ -148,6 +149,7 @@ export class ApiAlarms extends Construct {
           alarmDescription: describe(
             `API returned ${thresholds.api5xxPer5Min} or more 5xx responses in 5 minutes.`,
             'api-5xx',
+            logsLink,
           ),
           threshold: thresholds.api5xxPer5Min,
           evaluationPeriods: 1,
@@ -169,6 +171,7 @@ export class ApiAlarms extends Construct {
           alarmDescription: describe(
             `Fewer than ${config.apiScaling.minTasks} healthy API task(s) for 5 minutes.`,
             API_NOT_RUNNING_ALARM,
+            logsLink,
           ),
           threshold: config.apiScaling.minTasks,
           evaluationPeriods: 5,
@@ -193,6 +196,7 @@ export class ApiAlarms extends Construct {
           alarmDescription: describe(
             `API logged ${thresholds.appErrorLinesPer5Min} or more error/fatal lines in 5 minutes.`,
             'api-error-logs',
+            logsLink,
           ),
           threshold: thresholds.appErrorLinesPer5Min,
           evaluationPeriods: 1,
@@ -211,6 +215,29 @@ function notify(topic: sns.ITopic, alarm: cloudwatch.Alarm): void {
 }
 
 /** The description is the first line of the alarm email, so it points at the runbook entry. */
-function describe(summary: string, anchor: string): string {
-  return `${summary} Runbook: ${RUNBOOK}#${anchor}`;
+function describe(summary: string, anchor: string, logsLink?: string): string {
+  const runbook = `${summary} Runbook: ${RUNBOOK}#${anchor}`;
+  return logsLink ? `${runbook} Error logs: ${logsLink}` : runbook;
+}
+
+/**
+ * Console link to the API log group showing only error/fatal lines of the last 3 hours, so the alarm
+ * email leads straight to the cause. The console reads its URL fragment with "$" instead of "%", and
+ * the log group and filter values are encoded twice. Brackets and quotes are encoded too, because
+ * mail clients end a clickable link at them.
+ */
+export function errorLogsLink(config: EnvConfig): string {
+  const encodeAll = (value: string) =>
+    encodeURIComponent(value).replace(
+      /[()'!*~]/g,
+      (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+  const fragmentValue = (value: string) => encodeAll(encodeAll(value)).replaceAll('%', '$');
+  const logGroup = fragmentValue(apiLogGroupName(config.envName));
+  const filter = fragmentValue(ERROR_LOG_FILTER_PATTERN);
+  const threeHoursMs = Duration.hours(3).toMilliseconds();
+  return (
+    `https://${config.region}.console.aws.amazon.com/cloudwatch/home?region=${config.region}` +
+    `#logsV2:log-groups/log-group/${logGroup}/log-events$3FfilterPattern$3D${filter}$26start$3D-${threeHoursMs}`
+  );
 }

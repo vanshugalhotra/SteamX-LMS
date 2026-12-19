@@ -20,3 +20,7 @@ export function alarmName(envName: string, alarm: string): string {
 
 /** Disabled by staging:stop so a planned scale-to-zero does not page anyone. */
 export const API_NOT_RUNNING_ALARM = 'api-not-running';
+
+export function apiLogGroupName(envName: string): string {
+  return `/steamx/${envName}/api`;
+}
