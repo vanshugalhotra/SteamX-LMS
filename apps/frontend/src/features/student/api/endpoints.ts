@@ -23,3 +23,9 @@ export const LEARNING_ENDPOINTS = {
   ) =>
     `/learning/deliveries/${deliveryId}/assignments/${assignmentId}/submission/files/${fileId}/download`,
 } as const;
+
+export const STUDENT_DASHBOARD_ENDPOINTS = {
+  courses: '/dashboard/student/courses',
+  assignments: '/dashboard/student/assignments',
+  recentGrades: '/dashboard/student/recent-grades',
+} as const;

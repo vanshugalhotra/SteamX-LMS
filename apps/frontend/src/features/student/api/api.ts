@@ -19,8 +19,26 @@ import type {
   StudentSubmissionUploadInstructions,
   StudentSubmissionFileDownload,
 } from '../model/types';
+import type {
+  StudentDashboardAssignments,
+  StudentDashboardCourse,
+  StudentDashboardRecentGrades,
+} from '../model/dashboard-types';
+import { STUDENT_DASHBOARD_ENDPOINTS } from './endpoints';
 
 export const STUDENT_COURSES_PAGE_SIZE = 20;
+
+export function fetchStudentDashboardCourses() {
+  return apiFetch<StudentDashboardCourse[]>(STUDENT_DASHBOARD_ENDPOINTS.courses);
+}
+
+export function fetchStudentDashboardAssignments() {
+  return apiFetch<StudentDashboardAssignments>(STUDENT_DASHBOARD_ENDPOINTS.assignments);
+}
+
+export function fetchStudentDashboardRecentGrades() {
+  return apiFetch<StudentDashboardRecentGrades>(STUDENT_DASHBOARD_ENDPOINTS.recentGrades);
+}
 
 /** GET /learning/courses; the API scopes results to the authenticated student. */
 export function fetchStudentCourses(page = 1) {

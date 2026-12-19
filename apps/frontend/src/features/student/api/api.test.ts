@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api-client';
 import {
   completeStudentLesson,
+  fetchStudentDashboardAssignments,
+  fetchStudentDashboardCourses,
+  fetchStudentDashboardRecentGrades,
   fetchStudentAssignmentGrades,
   fetchStudentDeliveryOutline,
   fetchStudentDeliveryProgress,
@@ -24,6 +27,75 @@ describe('student delivery learning APIs', () => {
     await fetchStudentAssignmentGrades('delivery-1');
 
     expect(mockedApiFetch).toHaveBeenCalledWith('/learning/deliveries/delivery-1/grades');
+  });
+
+  describe('student dashboard APIs', () => {
+    it('fetches course progress, state, and the next lesson from the dashboard endpoint', async () => {
+      const courses = [
+        {
+          deliveryId: 'delivery-1',
+          deliveryLabel: 'Section A',
+          courseId: 'course-1',
+          courseTitle: 'Robotics',
+          state: 'IN_PROGRESS',
+          completedLessons: 2,
+          releasedLessons: 5,
+          progressPercent: 40,
+          nextLesson: {
+            lessonId: 'lesson-1',
+            moduleId: 'module-1',
+            title: 'Build a circuit',
+            moduleTitle: 'Circuits',
+          },
+        },
+      ];
+      mockedApiFetch.mockResolvedValue(courses);
+
+      await expect(fetchStudentDashboardCourses()).resolves.toBe(courses);
+      expect(mockedApiFetch).toHaveBeenCalledWith('/dashboard/student/courses');
+    });
+
+    it('preserves the total and bounded assignment items from the dashboard endpoint', async () => {
+      const assignments = {
+        total: 14,
+        items: [
+          {
+            assignmentId: 'assignment-1',
+            deliveryId: 'delivery-1',
+            title: 'Circuit check',
+            status: 'OVERDUE',
+            dueAt: '2026-12-17T10:00:00.000Z',
+          },
+        ],
+      };
+      mockedApiFetch.mockResolvedValue(assignments);
+
+      await expect(fetchStudentDashboardAssignments()).resolves.toBe(assignments);
+      expect(mockedApiFetch).toHaveBeenCalledWith('/dashboard/student/assignments');
+    });
+
+    it('fetches recent grades from the student dashboard endpoint', async () => {
+      const grades = {
+        items: [
+          {
+            submissionId: 'submission-1',
+            assignmentId: 'assignment-1',
+            assignmentTitle: 'Circuit check',
+            deliveryId: 'delivery-1',
+            courseTitle: 'Robotics',
+            gradePercent: 88,
+            level: '4',
+            feedbackPreview: null,
+            gradedAt: '2026-12-17T10:00:00.000Z',
+            isAutoGraded: true,
+          },
+        ],
+      };
+      mockedApiFetch.mockResolvedValue(grades);
+
+      await expect(fetchStudentDashboardRecentGrades()).resolves.toBe(grades);
+      expect(mockedApiFetch).toHaveBeenCalledWith('/dashboard/student/recent-grades');
+    });
   });
 
   it('fetches the student-scoped delivery outline', async () => {
