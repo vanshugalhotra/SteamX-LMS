@@ -9,7 +9,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION business_today() IS
-  'Must match the BUSINESS_TIMEZONE environment default.';
+  'Single source of the business date (Asia/Kolkata); the app reads it via CourseEntitlementService.businessToday().';
 
 CREATE OR REPLACE FUNCTION has_course_access(
   p_school_id uuid,
