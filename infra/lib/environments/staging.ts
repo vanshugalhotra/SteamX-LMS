@@ -34,6 +34,16 @@ aQIDAQAB
       all: 30000,
     },
   },
+  alarms: {
+    api5xxPer5Min: 5,
+    // Every error line means "a human should look" (logging.md), so one is enough.
+    appErrorLinesPer5Min: 1,
+    dbCpuPercent: 80,
+    // RDS storage autoscaling stops at dbMaxAllocatedStorageGb; past that only a human can help.
+    dbFreeStorageGb: 2,
+    // t4g.micro allows about 80 connections; the app uses up to 4 tasks x DB_POOL_MAX 10 mid-deploy.
+    dbConnections: 60,
+  },
   dbInstanceType: 't4g.micro',
   dbBackupRetentionDays: 1,
   dbMaxAllocatedStorageGb: 25,

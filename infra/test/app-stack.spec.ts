@@ -1,16 +1,17 @@
 import { App, aws_certificatemanager as acm } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it, vi } from 'vitest';
 import { AppStack } from '../lib/app-stack.js';
 import { FoundationStack } from '../lib/foundation-stack.js';
 import { API_PORT } from '../lib/constructs/network.js';
 import { stagingConfig } from '../lib/environments/staging.js';
+import type { EnvConfig } from '../lib/environments/types.js';
 
 vi.setConfig({ testTimeout: 30000 });
 
 const testAccount = '123456789012';
 
-function createTemplates(imageTag?: string) {
+function createTemplates(imageTag?: string, overrides: Partial<EnvConfig> = {}) {
   const account = testAccount;
   const app = new App({
     context: {
@@ -21,27 +22,22 @@ function createTemplates(imageTag?: string) {
       ...(imageTag === undefined ? {} : { imageTag }),
     },
   });
-  const config = { ...stagingConfig, account };
+  const config = { ...stagingConfig, account, ...overrides };
   const env = { account, region: config.region };
   const edgeCertificate = acm.Certificate.fromCertificateArn(
     app,
     'EdgeCertificate',
     `arn:aws:acm:us-east-1:${account}:certificate/12345678-1234-1234-1234-123456789012`,
   );
-  const foundation = new FoundationStack(
-    app,
-    'SteamxStagingFoundation',
-    config,
-    'budget-recipient',
-    {
-      stackName: 'SteamxStagingFoundation',
-      env,
-      edgeCertificate,
-      edgeWebAclArn: `arn:aws:wafv2:us-east-1:${account}:global/webacl/steamx-staging-edge-protection/12345678-1234-1234-1234-123456789012`,
-      localDev: false,
-      crossRegionReferences: true,
-    },
-  );
+  const foundation = new FoundationStack(app, 'SteamxStagingFoundation', config, {
+    stackName: 'SteamxStagingFoundation',
+    env,
+    edgeCertificate,
+    edgeWebAclArn: `arn:aws:wafv2:us-east-1:${account}:global/webacl/steamx-staging-edge-protection/12345678-1234-1234-1234-123456789012`,
+    localDev: false,
+    alertEmails: ['oncall@example.com'],
+    crossRegionReferences: true,
+  });
   const appStack = new AppStack(app, 'SteamxStagingApp', config, {
     stackName: 'SteamxStagingApp',
     env,
@@ -58,6 +54,7 @@ function createTemplates(imageTag?: string) {
     jwtSecret: foundation.jwtSecret,
     originVerifySecret: foundation.originVerifySecret,
     databaseCredentialsSecret: foundation.database.secret,
+    alertTopic: foundation.alertTopic.topic,
   });
   return {
     foundationTemplate: Template.fromStack(foundation),
@@ -408,5 +405,100 @@ describe('AppStack', () => {
         (statement) => !JSON.stringify(statement.Resource).includes('"*"'),
       ),
     ).toBe(true);
+  });
+});
+
+describe('AppStack alarms', () => {
+  const importedTopic = [{ 'Fn::ImportValue': Match.stringLikeRegexp('AlertsTopic') }];
+
+  it('counts error and fatal log lines from the API log group', () => {
+    const template = createAppTemplate();
+    template.resourceCountIs('AWS::Logs::MetricFilter', 1);
+    template.hasResourceProperties('AWS::Logs::MetricFilter', {
+      // The OBS-1 log contract: changing it silently breaks the error alarm.
+      FilterPattern: '{ ($.level = "error") || ($.level = "fatal") }',
+      LogGroupName: { Ref: Match.stringLikeRegexp('ApiLogGroup') },
+      MetricTransformations: [
+        { MetricNamespace: 'SteamX/staging', MetricName: 'ApiErrorLogLines', MetricValue: '1' },
+      ],
+    });
+  });
+
+  it('creates the 5xx, not-running and error-log alarms, each notifying the alert topic', () => {
+    const template = createAppTemplate();
+    const thresholds = stagingConfig.alarms;
+    const expected = [
+      {
+        AlarmName: 'steamx-staging-api-5xx',
+        Namespace: 'AWS/ApplicationELB',
+        MetricName: 'HTTPCode_Target_5XX_Count',
+        Statistic: 'Sum',
+        Period: 300,
+        Threshold: thresholds.api5xxPer5Min,
+        ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+        TreatMissingData: 'notBreaching',
+      },
+      {
+        AlarmName: 'steamx-staging-api-not-running',
+        Namespace: 'AWS/ApplicationELB',
+        MetricName: 'HealthyHostCount',
+        Statistic: 'Minimum',
+        Period: 60,
+        EvaluationPeriods: 5,
+        Threshold: stagingConfig.apiScaling.minTasks,
+        ComparisonOperator: 'LessThanThreshold',
+        // A fully stopped service publishes nothing and must still alarm.
+        TreatMissingData: 'breaching',
+      },
+      {
+        AlarmName: 'steamx-staging-api-error-logs',
+        Namespace: 'SteamX/staging',
+        MetricName: 'ApiErrorLogLines',
+        Statistic: 'Sum',
+        Period: 300,
+        Threshold: thresholds.appErrorLinesPer5Min,
+        ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+        TreatMissingData: 'notBreaching',
+      },
+    ];
+
+    template.resourceCountIs('AWS::CloudWatch::Alarm', expected.length);
+    for (const alarm of expected) {
+      template.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        ...alarm,
+        AlarmDescription: Match.stringLikeRegexp('Runbook: docs/operations/runbooks/alarms.md#'),
+        AlarmActions: importedTopic,
+        OKActions: importedTopic,
+      });
+    }
+  });
+
+  it('takes alarm thresholds from the environment config', () => {
+    const alarms = {
+      api5xxPer5Min: 11,
+      appErrorLinesPer5Min: 7,
+      dbCpuPercent: 91,
+      dbFreeStorageGb: 3,
+      dbConnections: 42,
+    };
+    const { appTemplate, foundationTemplate } = createTemplates(undefined, {
+      alarms,
+      apiScaling: { ...stagingConfig.apiScaling, minTasks: 2 },
+    });
+    const thresholdOf = (template: Template, name: string) =>
+      Object.values(
+        template.findResources('AWS::CloudWatch::Alarm', {
+          Properties: { AlarmName: name },
+        }),
+      ).map((resource) => getProperties(resource).Threshold);
+
+    expect(thresholdOf(appTemplate, 'steamx-staging-api-5xx')).toEqual([11]);
+    expect(thresholdOf(appTemplate, 'steamx-staging-api-error-logs')).toEqual([7]);
+    expect(thresholdOf(appTemplate, 'steamx-staging-api-not-running')).toEqual([2]);
+    expect(thresholdOf(foundationTemplate, 'steamx-staging-db-cpu')).toEqual([91]);
+    expect(thresholdOf(foundationTemplate, 'steamx-staging-db-free-storage')).toEqual([
+      3 * 1024 ** 3,
+    ]);
+    expect(thresholdOf(foundationTemplate, 'steamx-staging-db-connections')).toEqual([42]);
   });
 });

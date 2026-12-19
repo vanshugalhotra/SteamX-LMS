@@ -5,17 +5,17 @@ Production is not defined yet. How to deploy and operate it: [Deployment runbook
 
 ![AWS architecture](../architecture/aws_architecture.jpg)
 
-The diagram is the target design. Two parts are not built: the CloudWatch alarms with SNS, and the
-S3 gateway endpoint. Tasks reach S3 through their public IP.
+The diagram is the target design. The S3 gateway endpoint is not built: tasks reach S3 through their
+public IP.
 
 ## Stacks
 
-| Stack                 | Region       | Contains                                                             |
-| --------------------- | ------------ | -------------------------------------------------------------------- |
-| `<Env>Cert`           | `us-east-1`  | ACM certificate for CloudFront (CloudFront requires us-east-1)       |
-| `<Env>EdgeProtection` | `us-east-1`  | CloudFront-scope WAF web ACL                                         |
-| `<Env>Foundation`     | `ap-south-1` | VPC, RDS, secrets, S3 buckets, ECR, CloudFront, deploy roles, budget |
-| `<Env>App`            | `ap-south-1` | ECS cluster, Fargate service, ALB, Route53 `origin` record, logs     |
+| Stack                 | Region       | Contains                                                                                     |
+| --------------------- | ------------ | -------------------------------------------------------------------------------------------- |
+| `<Env>Cert`           | `us-east-1`  | ACM certificate for CloudFront (CloudFront requires us-east-1)                               |
+| `<Env>EdgeProtection` | `us-east-1`  | CloudFront-scope WAF web ACL                                                                 |
+| `<Env>Foundation`     | `ap-south-1` | VPC, RDS, secrets, S3 buckets, ECR, CloudFront, deploy roles, budget, alert topic, DB alarms |
+| `<Env>App`            | `ap-south-1` | ECS cluster, Fargate service, ALB, Route53 `origin` record, logs, API alarms                 |
 
 Foundation never references App. Destroying App leaves the SPA up, but API calls return 502.
 Destroying Foundation deletes all data.
@@ -80,7 +80,14 @@ Destroying Foundation deletes all data.
   environment with its own deploy role, a snapshot before each deploy, and 14-day point-in-time
   recovery.
 
+## Monitoring
+
+Six CloudWatch alarms email the SNS topic `steamx-<env>-alerts` (addresses from
+`STEAMX_ALERT_EMAILS`), plus the monthly budget (`monthlyBudgetUsd`; 50% and 80% actual, 100%
+forecast, published to the same topic). Thresholds live in `alarms` in the environment config. No
+dashboards, error-tracking service, tracing or outside-in uptime check. What each alarm means and
+what to do: [Alarms runbook](./runbooks/alarms.md).
+
 ## Not built yet
 
-CloudWatch alarms and alerting (INFRA-11 consumes the [logging alarm contract](./logging.md#alarm-contract-for-infra-11)),
-error monitoring, and the production environment.
+The production environment.

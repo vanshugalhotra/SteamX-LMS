@@ -1,4 +1,5 @@
 /** staging:start — Start RDS and restore ECS service. */
+import { API_NOT_RUNNING_ALARM, alarmName } from '../lib/naming.js';
 import { ensureRdsAvailable, getConfig, run } from './helpers.js';
 
 async function main(): Promise<void> {
@@ -12,6 +13,7 @@ async function main(): Promise<void> {
   console.log(
     `  3. Set desired count to ${config.apiScaling.minTasks} and wait for service stable`,
   );
+  console.log('  4. Unmute the api-not-running alarm');
   console.log(`  Region: ${config.region}, Cluster: steamx-${config.envName}\n`);
 
   // Start RDS
@@ -37,6 +39,11 @@ async function main(): Promise<void> {
   // Wait for service stable
   console.log('Waiting for service to stabilize...');
   run(`aws ecs wait services-stable --cluster ${cluster} --services api --region ${config.region}`);
+
+  // Only after the service is stable, so the start itself does not raise the alarm.
+  run(
+    `aws cloudwatch enable-alarm-actions --alarm-names ${alarmName(config.envName, API_NOT_RUNNING_ALARM)} --region ${config.region}`,
+  );
 
   console.log('\n✓ Environment started. ECS and RDS are running.');
 }
