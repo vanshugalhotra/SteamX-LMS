@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { getErrorMessage } from '@/lib/api-errors';
+import { Watermark, type WatermarkIdentity } from './Watermark';
 import { RICH_TEXT_EXTENSIONS } from './rich-text-extensions';
 
 interface LessonBlock {
@@ -24,7 +25,7 @@ interface LessonAsset {
 }
 
 interface AssetUrlQuery {
-  data?: { url: string };
+  data?: { url: string; viewer?: WatermarkIdentity };
   isPending: boolean;
   isError: boolean;
   isFetching: boolean;
@@ -163,11 +164,15 @@ function AssetBlockView({
   if (block.type === 'VIDEO') {
     return (
       <figure>
-        <div className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-2xl bg-brand-navy">
+        <Watermark
+          identity={access.data?.viewer}
+          className="mx-auto aspect-video w-full max-w-3xl overflow-hidden rounded-2xl bg-brand-navy"
+        >
           <video
             ref={videoRef}
             src={url}
             controls={videoStarted}
+            controlsList="nofullscreen"
             preload="metadata"
             muted
             playsInline
@@ -181,7 +186,7 @@ function AssetBlockView({
             <button
               type="button"
               aria-label="Play video"
-              className="absolute inset-0 grid place-items-center bg-transparent outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring/70"
+              className="absolute inset-0 z-10 grid place-items-center bg-transparent outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring/70"
               onClick={() => {
                 setVideoStarted(true);
                 void videoRef.current?.play().catch(() => {
@@ -194,7 +199,7 @@ function AssetBlockView({
               </span>
             </button>
           )}
-        </div>
+        </Watermark>
         {figcaption}
       </figure>
     );
@@ -212,23 +217,20 @@ function AssetBlockView({
             PDF{asset?.file?.originalFilename ? ` · ${asset.file.originalFilename}` : ''}
           </p>
         </div>
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded-xl bg-brand-coral px-4 py-2.5 text-xs font-semibold text-brand-navy outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Open PDF
-        </a>
       </div>
-      <div className="relative h-[min(70vh,48rem)] min-h-96 bg-white">
-        <iframe
-          src={url}
-          title={asset?.title ?? 'Lesson PDF'}
-          loading="lazy"
-          className="size-full border-0"
-        />
-      </div>
+      <Watermark
+        identity={access.data?.viewer}
+        className="watermark-pdf h-[min(70vh,48rem)] min-h-96 bg-white"
+      >
+        <div className="watermark-pdf-frame relative h-full min-h-0 bg-white">
+          <iframe
+            src={url}
+            title={asset?.title ?? 'Lesson PDF'}
+            loading="lazy"
+            className="size-full border-0"
+          />
+        </div>
+      </Watermark>
       {caption && (
         <figcaption className="border-t border-brand-line px-4 py-3 text-sm text-gray-600 sm:px-5">
           {caption}
