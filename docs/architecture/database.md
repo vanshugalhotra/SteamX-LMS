@@ -1,132 +1,43 @@
 # Database
 
-This page summarizes the PostgreSQL model and constraints; check the Prisma schema and migrations
-before changing stored data or adding a workflow.
+The tables are in `apps/backend/prisma/schema.prisma`. Its header lists the global SQL rules
+(G1-G6). Triggers and functions live in the raw SQL of `prisma/migrations/`. This page covers what
+you need to know before you change either.
 
-The Prisma schema defines the tables and migrations enforce PostgreSQL rules. Subscriptions,
-deliveries, teacher assignments, enrollments, lesson releases, assignments, and submissions have API
-implementations. Use this page to check persistence constraints before changing a workflow.
+## Gotchas
 
-## Tables
-
-| Area           | Table                      | Purpose                                               |
-| -------------- | -------------------------- | ----------------------------------------------------- |
-| School         | `schools`                  | School identity, contact, status.                     |
-| Auth           | `roles`                    | Role key + user type.                                 |
-| Auth           | `permissions`              | Named capabilities.                                   |
-| Auth           | `role_permissions`         | Role → permission grants.                             |
-| Users          | `users`                    | Account identity, credentials, status, school.        |
-| Users          | `student_profiles`         | Student-specific details + class section.             |
-| Users          | `teacher_profiles`         | Teacher-specific details.                             |
-| Class sections | `class_sections`           | School-owned class + section names.                   |
-| Curriculum     | `courses`                  | Central course records.                               |
-| Curriculum     | `modules`                  | Ordered modules within a course.                      |
-| Curriculum     | `lessons`                  | Ordered lessons within a module.                      |
-| Curriculum     | `lesson_blocks`            | Structured content blocks within lessons.             |
-| Assets         | `assets`                   | Central media asset metadata.                         |
-| Assets         | `asset_files`              | File upload + processing state.                       |
-| Subscriptions  | `subscriptions`            | School access period + delivery limit per course.     |
-| Delivery       | `deliveries`               | Labeled course group within a school + academic year. |
-| Delivery       | `delivery_teachers`        | Teacher assignment stints.                            |
-| Delivery       | `delivery_lesson_releases` | Released lessons in a delivery.                       |
-| Enrollment     | `delivery_enrollments`     | Student membership + status.                          |
-| Progress       | `lesson_completions`       | Student lesson completion state.                      |
-| Assignments    | `assignment_templates`     | Reusable assignment blueprint.                        |
-| Assignments    | `assignments`              | Assignment instance for a delivery.                   |
-| Assignments    | `assignment_items`         | Questions/tasks within an assignment.                 |
-| Assignments    | `assignment_item_options`  | Choices for single-choice items.                      |
-| Submissions    | `submissions`              | Student submission + grading state.                   |
-| Submissions    | `submission_answers`       | Answers attached to a submission.                     |
-| Submissions    | `submission_files`         | Files attached to a submission.                       |
-| Storage        | `storage_cleanup_queue`    | Storage keys queued for deletion.                     |
-
-## Database-enforced rules
-
-All foreign keys use `ON DELETE RESTRICT` / `ON UPDATE RESTRICT`.
-
-### Identity & users
-
-- School codes: uppercase, `[A-Z0-9][A-Z0-9_-]{1,11}`. Names and cities must be nonblank after trim. Contact email: trimmed + lowercase.
-- School codes are immutable after creation. School status is a separate field; the API does not cascade a status update to users.
-- Platform staff: no `school_id`. Other types: must have a school.
-- SteamX IDs: uppercase, trimmed, `[A-Z0-9][A-Z0-9._-]{2,31}`. Names: nonblank after trim.
-- Email: trimmed + lowercase when present. Students cannot have email.
-- Deferred triggers require matching profile rows (student profile for `STUDENT`, teacher profile for `teacher` role).
-- Immutability triggers: role keys, school codes, class-section school IDs, user type + school ID.
-- SteamX ID changes blocked unless `steamx.allow_steamx_id_change` is set in the transaction.
-- Class/section names: nonblank, no surrounding whitespace. Case-insensitive unique per school. `section_name` defaults to `All`; each row represents a class/section pair.
-
-### Subscription and delivery rules
-
-- **SQL function:** `has_course_access(school_id, course_id, date)` checks inclusive subscription start/end dates; the service calls it for current access.
-- **SQL function:** `business_today()` derives the business date in the database; its current timezone is hard-coded as `Asia/Kolkata`.
-- **Service layer:** subscription-gated workflows check current access with `business_today()`; database triggers repeat checks for delivery, enrollment, and release writes.
-- **SQL exclusion constraint:** subscription date ranges cannot overlap per school/course; it is deferred, so a conflict can surface when the transaction commits.
-- **SQL triggers:** subscription school/course, delivery school/course/year, enrollment school/delivery/student, and release school/course/delivery/lesson identity are immutable. Delivery labels may be renamed.
-- **SQL unique index:** delivery labels are unique case-insensitively within school/course/academic year.
-- **SQL CHECK:** delivery labels are trimmed and 1..100 characters.
-- **Service and SQL:** subscription grants/renewals and delivery activation require an ACTIVE course; the delivery trigger also enforces this for inserts and reactivation.
-- **SQL trigger:** `max_deliveries` counts ACTIVE labeled groups for each school/course across years. The trigger locks the current subscription row while counting, serializing concurrent use of the cap.
-- **SQL trigger:** `trg_subscriptions_guard_max_deliveries` checks the cap only for the current term: on insert, when an update makes a term current, or when it lowers a current term's cap. Upcoming and expired terms aren't checked, and a lower cap rolling over leaves existing deliveries ACTIVE.
-- **SQL trigger:** enrollment insert/reactivation requires a same-school active student, an ACTIVE delivery, and current course access; current class section does not affect enrollment or access. Status/end-date consistency is also constrained.
-- **SQL trigger:** a release requires an in-scope actor, ACTIVE delivery and module, an ACTIVE STUDENT-audience lesson, and current course access.
-- **SQL triggers:** lesson completions require an ACTIVE enrollment, a release, an ACTIVE or ARCHIVED STUDENT lesson, and current course access; completions are insert-only; only `purge_school()` deletes them.
-- **SQL partial unique index:** only one active teacher stint is allowed per delivery/teacher pair; removed stints remain as history.
-- **Seeded permissions and role grants:** roles, permission descriptions, and role grants are defined in the reference-data migration; the complete matrix is in [Auth & tenancy](../auth-tenancy.md). `submission.submit` is granted to students only and `submission.grade` to teachers only.
-- **Service-derived state:** subscription `status`/expired state is calculated from dates and is never stored as subscription columns.
-
-`business_today()` currently uses the hard-coded `Asia/Kolkata` timezone.
-
-For route-level behavior, see the [API testing guide](../testing/api-testing.md).
-
-### Curriculum & assets
-
-- **Courses, modules, lessons:** hierarchy, immutable `course_id`, titles, positions, reordering, status transitions, archive cascade and delete rules live in [Curriculum](../curriculum.md).
-- **Lesson content version:** `lessons.content_version` is an integer defaulting to `0`; CHECK `lessons_content_version_nonneg` enforces `content_version >= 0`.
-- **Lesson blocks:** `content` must be a JSON object; asset IDs are required exactly for IMAGE, VIDEO, PDF, and PPTX rows. Top-level rows have a positive `position` and no parent/column index; child rows have a parent and a column index of `0` or `1`, with no position.
-- **Block relationships:** the composite parent FK keeps a child in its lesson; a trigger requires a TWO_COLUMN parent and matching asset/block types. Children cannot themselves be TWO_COLUMN. Unique `(lesson_id, position)` and `(parent_block_id, column_index)` constraints prevent duplicate order/slots. The database permits an empty or partially filled layout; the API materializes two nullable slots and enforces the request shape.
-- **Immutable fields:** asset `type`, lesson-block `lesson_id` and `type` (curriculum columns: see above).
-- **Asset titles, block ordering:** asset titles must be nonblank. Top-level block positions are unique per lesson; reorder via temporary positions and delete + recreate two-column children rather than swapping.
-- **Asset files:** IDs are UUIDv7. Storage keys must start with `assets/<asset_id>/<asset_file_id>/`. Only one READY file per asset. READY/FAILED rows reject updates. VIDEO READY files require a playback key. The database permits `UPLOADED → READY` for IMAGE/PDF and requires `PROCESSING` for VIDEO/PPTX; the current completion service routes supported types through `PROCESSING`. PPTX remains in the enum but uploads are rejected.
-- **Cleanup queue:** Fed by the asset-file and submission-file delete triggers and by school purge; see [Storage](../storage.md#cleanup-queue).
-
-### Assignments & submissions
-
-- **Enforced by the database**
-  - Structural CHECKs, partial unique indexes, assignment/submission identity immutability, assignment rubric/anchor freeze after a submission, item/option freeze, submission insert eligibility and timestamps, computed answer correctness, answer/file update rejection, and submission-file size/key checks.
-- **Enforced by the service (see [Assignments](../assignments.md))**
-  - Publish checklist: active delivery, course access, at least one item, valid MCQ options (at least two and exactly one correct), all-MCQ or none, no rubric on MCQ, anchor lesson not `TEACHER_ONLY`, template and delivery in the same course, and creator/grader authorization.
-  - Lifecycle: DRAFT is never published; PUBLISHED is visible to students; UNPUBLISHED was published and is hidden again. No PUBLISHED→DRAFT transition. Content edits (items, options, rubric, anchor) are allowed only when not PUBLISHED and no submission exists; while PUBLISHED, only title, description, due date, and resubmission setting may change.
+- **Deferred checks fail at commit, not at the statement.** The subscription overlap exclusion
+  constraint and the user ↔ profile triggers are deferred. Inside a transaction, the error appears
+  on commit.
+- **Business date.** `business_today()` returns the date in `Asia/Kolkata`. TS reads it through
+  `CourseEntitlementService.businessToday()` and never builds dates itself
+  ([Entitlements](../entitlements.md#rule-catalog)).
+- **Immutable columns** are enforced by triggers: school code, user type and school, the
+  school/course/year of subscriptions, deliveries, enrollments and releases, curriculum
+  `course_id`, asset type, and block lesson/type. Treat them as part of the key.
+- **SteamX ID changes** are blocked unless the transaction sets `steamx.allow_steamx_id_change`.
+  Only the rename route does this.
+- **Purge bypass.** Completions and other history rows are insert-only or delete-guarded. Only
+  `purge_school()` deletes them: it sets `steamx.purge` for its own transaction.
+- **Statement timeout.** The runtime pool has a 15 s `statement_timeout`. A long operation must
+  `SET LOCAL statement_timeout` inside its transaction, as purge does (10 min). Migrations use their
+  own connection and are not affected.
+- **Trigger errors become API errors** through message matching in the services. If you change a
+  trigger's message, check its mapping ([Entitlements](../entitlements.md#known-gaps)).
 
 ## Migrations
 
-Migrations live in `apps/backend/prisma/migrations/`. No `prisma db seed` is configured. The `reference_data` migration creates roles, permissions, and grants.
-
 ```powershell
-# Create + apply a migration (local dev)
-pnpm --filter @steamx/backend migrate:dev --name <name>
-
-# Apply in deployment
-pnpm --filter @steamx/backend migrate:deploy
-
-# Check state
+pnpm --filter @steamx/backend migrate:dev --name <name>   # create and apply locally
 pnpm --filter @steamx/backend migrate:status
+pnpm --filter @steamx/backend exec prisma migrate reset   # local only: drops all data, then run admin:create
 ```
 
-> **Rules:** Never edit an applied migration. Never use `synchronize: true` outside local dev.
+- Never edit an applied migration; add a new one.
+- Migrations run when each container starts, while old tasks still serve traffic. Make the change
+  additive first, and drop or rename in a later release.
+- Roles, permissions and grants are seeded by the `reference_data` migration. There is no
+  `prisma db seed`. Restart the API after you change grants.
+- Add a db test (`apps/backend/test/db/`) for every new constraint or trigger.
 
-After migrations, create the first admin:
-
-```powershell
-pnpm --filter @steamx/backend admin:create
-```
-
-(Reads `ADMIN_STEAMX_ID` and `ADMIN_PASSWORD` from env.)
-
-## Reset a dev database
-
-```powershell
-pnpm --filter @steamx/backend exec prisma migrate reset
-```
-
-Drops everything, reapplies migrations. No seed runs — recreate admin with `admin:create`.
+Recovering from a failed migration in staging: see [Deployment](../operations/runbooks/deployment.md#rollback).

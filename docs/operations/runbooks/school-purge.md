@@ -1,31 +1,43 @@
 # School purge runbook
 
-Deactivate the school first and confirm all subscriptions are expired by the school's business date. Purge is a manual Admin action; there is no retention period and no automatic purge.
+Purge removes a school permanently. The only undo is a database restore, and none has been tested
+([Infrastructure](../infrastructure.md#data-protection-and-backups)). The API rules and errors are in
+[Schools](../../schools.md). The design is in [Decisions](../../architecture/decisions.md#operations).
 
-The purge is irreversible except through a database backup/PITR restore. It deletes the school's users, profiles, class sections, subscriptions, deliveries, releases, enrollments, teachers, completions, assignments, items, options, submissions, answers, files, and the school row. It does not delete courses, modules, lessons, lesson blocks, assets, asset files, or assignment templates. Platform staff are retained.
+## What it deletes
 
-School code and SteamX IDs become reusable after purge. Confirm the request code matches exactly; the API requires `school.purge`, currently granted only to the admin role.
+All of the school's users, profiles, class sections, subscriptions, deliveries, stints, releases,
+enrollments, completions, assignments, submissions and files, then the school row. Central content
+(courses, lessons, assets, templates) and platform staff are kept. The school code and the SteamX
+IDs become reusable afterwards.
 
-The database migration revokes `EXECUTE` from `PUBLIC`. A production deployment must provision and grant execute to the separate least-privilege application role, for example:
+## Steps
+
+1. Deactivate the school. Confirm every subscription has ended by the business date
+   (`business_today()`, Asia/Kolkata). Purge refuses while any subscription is unexpired.
+2. An Admin runs the purge with the exact school code.
+3. If the browser shows a gateway error, the purge may still have committed. It can run for up to
+   10 minutes, longer than the ALB idle timeout. Check whether the school still exists before you
+   retry. A retry after a committed purge returns 404.
+4. After 75 minutes, confirm the S3 cleanup has drained:
+
+   ```sql
+   SELECT * FROM storage_cleanup_queue WHERE done_at IS NULL;
+   ```
+
+   Deleted S3 objects stay as noncurrent versions for 30 days, and RDS backups keep the data for
+   their retention period.
+
+## Database grant
+
+The migration revokes `EXECUTE` on `purge_school(uuid)` from `PUBLIC`. The app's database role needs
+an explicit grant. No infra step provisions it yet, so a human must run it at environment setup:
 
 ```sql
-GRANT EXECUTE ON FUNCTION purge_school(uuid) TO <prod_app_role>;
+GRANT EXECUTE ON FUNCTION public.purge_school(uuid) TO <app_role>;
 ```
 
-Do not grant execute to the function owner or an overly broad role. There is no role-provisioning step in the current infrastructure, so this grant must be performed for the real app role during production setup.
-
-If the grant is missing, the API still starts: it logs `Database role cannot execute public.purge_school(uuid)` at
-error level on boot, and `POST /schools/:id/purge` returns 403 `SCHOOL_PURGE_PERMISSION_REQUIRED` until the grant exists.
-
-The purge runs with its own 10-minute statement timeout (not the 15 s request default). A purge that takes longer than
-the load balancer's idle timeout can show a gateway error in the browser and still commit. Check that the school is gone
-before you retry. A retry after a committed purge returns 404.
-
-Confirm S3 cleanup has drained by checking pending queue rows. Entries become eligible 75 minutes
-after the purge ([Storage](../../storage.md#cleanup-queue)), so check after that:
-
-```sql
-SELECT *
-FROM storage_cleanup_queue
-WHERE done_at IS NULL;
-```
+Grant only the app role, never a broad role. If the grant is missing, the API still starts. It logs
+`Database role cannot execute public.purge_school(uuid)` at `error`, and purge returns
+`403 SCHOOL_PURGE_PERMISSION_REQUIRED` until the grant exists. No restart is needed after
+granting; the check runs on each purge.

@@ -12,6 +12,7 @@ import { AppModule } from '../../src/app.module.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { ContentStatus, DeliveryStatus, SchoolStatus } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { MAX_DELIVERIES_PER_SUBSCRIPTION } from '../../src/config/app-constants.js';
 import { addDateDays } from '../../src/subscriptions/subscription-rules.js';
 import {
   createTestSchool,
@@ -401,6 +402,12 @@ describe('Subscriptions API (e2e)', () => {
       (term: Term) => call('post', '', adminCookie, termBody(term, 20, 25, 0)),
     ],
     [
+      // Above the INTEGER column range: this used to reach Postgres and return 500.
+      'grant with maxDeliveries beyond the integer range',
+      'VALIDATION_ERROR',
+      (term: Term) => call('post', '', adminCookie, termBody(term, 20, 25, 3_000_000_000)),
+    ],
+    [
       'PATCH with endDate before startDate',
       'SUBSCRIPTION_INVALID_DATE_RANGE',
       (term: Term) => call('patch', `/${term.id}`, adminCookie, { endDate: day(-1) }),
@@ -427,6 +434,14 @@ describe('Subscriptions API (e2e)', () => {
       (term: Term) => call('patch', `/${term.id}`, adminCookie, { maxDeliveries: null }),
     ],
     [
+      'PATCH with maxDeliveries above the cap',
+      'VALIDATION_ERROR',
+      (term: Term) =>
+        call('patch', `/${term.id}`, adminCookie, {
+          maxDeliveries: MAX_DELIVERIES_PER_SUBSCRIPTION + 1,
+        }),
+    ],
+    [
       'renew with endDate before the default start',
       'SUBSCRIPTION_INVALID_DATE_RANGE',
       (term: Term) => call('post', `/${term.id}/renew`, adminCookie, { endDate: day(5) }),
@@ -442,6 +457,15 @@ describe('Subscriptions API (e2e)', () => {
       'VALIDATION_ERROR',
       (term: Term) =>
         call('post', `/${term.id}/renew`, adminCookie, { maxDeliveries: null, endDate: day(30) }),
+    ],
+    [
+      'renew with maxDeliveries above the cap',
+      'VALIDATION_ERROR',
+      (term: Term) =>
+        call('post', `/${term.id}/renew`, adminCookie, {
+          maxDeliveries: MAX_DELIVERIES_PER_SUBSCRIPTION + 1,
+          endDate: day(30),
+        }),
     ],
   ])('rejects a %s with 400 %s and writes nothing', async (_case, code, send) => {
     const pair = await newPair();

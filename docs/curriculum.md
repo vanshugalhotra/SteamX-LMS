@@ -6,16 +6,8 @@ plus `PLATFORM_STAFF`; school roles get `403` even when granted the permission).
 subscription, delivery and lesson release ([Entitlements](./entitlements.md)). The block tree inside
 a lesson is covered in [Lesson content](./architecture/lesson-content.md).
 
-## Routes
-
-| Resource | Routes                                                                                                                       |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Course   | `POST/GET /courses` (list is paginated), `GET/PATCH/DELETE /courses/:id`, `PATCH /courses/:id/status`                        |
-| Outline  | `GET /courses/:id/outline`: full tree, no status or audience filter                                                          |
-| Module   | `POST/GET /courses/:courseId/modules`, `PUT .../modules/order`, `GET/PATCH/DELETE /modules/:id`, `PATCH /modules/:id/status` |
-| Lesson   | `POST/GET /modules/:moduleId/lessons`, `PUT .../lessons/order`, `GET/PATCH/DELETE /lessons/:id`, `PATCH /lessons/:id/status` |
-
-Module and lesson lists currently return every row (no pagination).
+Module and lesson lists return every row, with no pagination. This is an exception to the
+paginate-every-list rule.
 
 ## Hierarchy
 
@@ -65,8 +57,3 @@ Module and lesson lists currently return every row (no pagination).
   - a lesson: blocks, releases, completions, assignments or templates
 - The message does not say which dependency blocked the delete.
 - Deleting leaves a position gap and touches no S3 objects (assets are separate).
-
-## Not supported
-
-- Content version history. Saving lesson content overwrites it.
-- Partial reorder and moving lessons between modules.
