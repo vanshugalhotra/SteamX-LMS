@@ -10,6 +10,10 @@ export const UPLOAD_URL_TTL_SECONDS = 900;
 export const UPLOAD_URL_LATE_PUT_GRACE_SECONDS = 60 * 60;
 export const DOWNLOAD_URL_TTL_SECONDS = 300;
 
+// Subscriptions
+// Sanity cap for one term; far above any school's real need, and inside the INTEGER column.
+export const MAX_DELIVERIES_PER_SUBSCRIPTION = 1_000;
+
 // Submissions
 export const MAX_SUBMISSION_FILE_BYTES = 25 * 1024 * 1024;
 
