@@ -3,7 +3,8 @@
 ## Fields
 
 - Base: `service`, `env`, `version`, `level`, `time`.
-- HTTP completion: `requestId`, `method`, `route`, `statusCode`, `responseTime`, `ip`.
+- HTTP completion: `requestId`, `method`, `route` (path as requested), `routePattern` (matched route, e.g.
+  `/api/v1/deliveries/:id`), `statusCode`, `responseTime`, `ip`. Each key appears once per line.
 - Authenticated HTTP: `userId`, `role`, `schoolId`.
 - Failed HTTP: `errorCode`.
 - Background jobs: `job`, `runId`, plus relevant IDs and `durationMs`.
@@ -105,6 +106,12 @@ fields @timestamp, requestId, route, responseTime, statusCode
 | filter ispresent(responseTime)
 | sort responseTime desc
 | limit 100
+```
+
+```sql
+filter ispresent(routePattern)
+| stats count(*) as requests, avg(responseTime) as avgMs, pct(responseTime, 95) as p95Ms by method, routePattern
+| sort p95Ms desc
 ```
 
 ```sql

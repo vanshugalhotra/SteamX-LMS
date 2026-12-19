@@ -19,6 +19,21 @@ export function setPinoHttpStreamForTests(stream: DestinationStream | undefined)
   testPinoHttpStream = stream;
 }
 
+/**
+ * Outcome fields known only when the response finishes. requestId and the caller (userId, role,
+ * schoolId) are already bound by `assign` in RequestContextMiddleware and AuthGuard.
+ * routePattern (e.g. /api/v1/deliveries/:id) groups latency by endpoint; unmatched paths share
+ * Nest's catch-all pattern.
+ */
+function completionFields(req: Request, res: Response): Record<string, unknown> {
+  const routePattern: unknown = req.route?.path;
+  return {
+    statusCode: res.statusCode,
+    ...(typeof routePattern === 'string' ? { routePattern } : {}),
+    ...(typeof res.locals.errorCode === 'string' ? { errorCode: res.locals.errorCode } : {}),
+  };
+}
+
 export function buildPinoHttpOptions(config: ConfigService<Env, true>): Record<string, unknown> {
   const nodeEnv = config.get('NODE_ENV', { infer: true });
   const logLevel = config.get('LOG_LEVEL', { infer: true });
@@ -64,23 +79,23 @@ export function buildPinoHttpOptions(config: ConfigService<Env, true>): Record<s
       res.setHeader('X-Request-Id', requestId);
       return requestId;
     },
-    customProps: (req: Request, res: Response) => {
-      const auth = req.authContext;
-      const requestStartAt = res.locals.requestStartAt;
-      const elapsed =
-        typeof requestStartAt === 'number' ? Math.max(0, Date.now() - requestStartAt) : undefined;
-      const path = req.url?.split('?')[0];
-      return {
-        requestId: req.id,
-        method: req.method,
-        route: path,
-        statusCode: res.statusCode,
-        ...(elapsed === undefined ? {} : { responseTime: elapsed }),
-        ip: req.ip,
-        ...(auth ? { userId: auth.userId, role: auth.roleKey, schoolId: auth.schoolId } : {}),
-        ...(typeof res.locals.errorCode === 'string' ? { errorCode: res.locals.errorCode } : {}),
-      };
-    },
+    // pino-http binds customProps at request start and again at finish, writing a second copy of any
+    // key whose value changed. Only values fixed at the start go here; outcome fields are added once
+    // on the completion line below. pino-http writes responseTime itself.
+    customProps: (req: Request) => ({
+      method: req.method,
+      // originalUrl: Express strips mount prefixes from req.url while routing.
+      route: req.originalUrl.split('?')[0],
+      ip: req.ip,
+    }),
+    customSuccessObject: (req: Request, res: Response, value: object) => ({
+      ...value,
+      ...completionFields(req, res),
+    }),
+    customErrorObject: (req: Request, res: Response, _error: Error, value: object) => ({
+      ...value,
+      ...completionFields(req, res),
+    }),
     // One error signal per 500: when the exception filter already logged it (with the stack), the
     // access line is a warn record of the request, not a second error.
     customLogLevel: (_req: IncomingMessage, res: ServerResponse, error?: Error) => {
@@ -110,8 +125,7 @@ export function buildPinoHttpOptions(config: ConfigService<Env, true>): Record<s
 class RequestContextMiddleware {
   constructor(private readonly logger: PinoLogger) {}
 
-  use(req: Request, res: Response, next: NextFunction): void {
-    res.locals.requestStartAt = Date.now();
+  use(req: Request, _res: Response, next: NextFunction): void {
     this.logger.assign({ requestId: req.id });
     next();
   }
