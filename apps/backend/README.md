@@ -1,35 +1,24 @@
-# Backend setup
+# Backend
 
-Use the [repository README](../../README.md) for shared setup, run, and test instructions.
-Backend configuration is documented in
-[Environment](../../docs/operations/environment.md); copy [`.env.example`](./.env.example) to `.env`
-for local development.
-
-The backend's controllers, services, repositories, and module exports are described in
-[Architecture](../../docs/architecture/architecture.md); database migrations and reset instructions are in
-[Database](../../docs/architecture/database.md).
+Local setup and tests are in the [repository README](../../README.md). Configuration is described in
+[Environment](../../docs/operations/environment.md).
 
 ## Container image
 
-From the repository root, build and run the API:
+Build from the repository root. Deployed tasks run on ARM64.
 
 ```sh
-docker build -f apps/backend/Dockerfile --build-arg GIT_SHA=<sha> -t steamx-api .
 docker buildx build --platform linux/arm64 -f apps/backend/Dockerfile --build-arg GIT_SHA=<sha> -t steamx-api --load .
-docker run --rm --env-file apps/backend/.env -p 3333:3333 steamx-api
 ```
 
-The runtime image includes the Amazon RDS global CA bundle at
-`/app/certs/rds-global-bundle.pem`; `NODE_EXTRA_CA_CERTS` and `SSL_CERT_FILE` point to it so
-Node.js and Prisma can validate TLS connections to RDS. These settings provide trusted certificates
-but do not force TLS, so a local non-TLS PostgreSQL connection continues to work.
+The entrypoint (`docker-entrypoint.sh`) is written for ECS:
 
-Run migrations with the same runtime environment, and create the first admin once during initial provisioning:
+- It **overwrites `DATABASE_URL`**. It builds the URL from `DB_HOST`, `DB_PORT`, `DB_USERNAME` and
+  `DB_PASSWORD`, with database name `steamx` and `sslmode=require`. A container started with only
+  `apps/backend/.env` will not reach your local database.
+- It runs `prisma migrate deploy` before every start, unless `SKIP_MIGRATIONS=true`.
+- Any arguments run as a one-off command after migrations. This is how
+  `node dist/scripts/admin-create.js` runs as an ECS task.
 
-```sh
-docker run --rm --env-file apps/backend/.env steamx-api ./node_modules/.bin/prisma migrate deploy
-docker run --rm --env-file apps/backend/.env steamx-api node dist/scripts/admin-create.js
-```
-
-Pass secrets at runtime and never bake them into the image. Follow
-[Environment](../../docs/operations/environment.md) for required production configuration.
+The image includes the RDS CA bundle at `/app/certs/rds-global-bundle.pem`. `NODE_EXTRA_CA_CERTS`
+and `SSL_CERT_FILE` point to it. Pass secrets at runtime and never bake them into the image.

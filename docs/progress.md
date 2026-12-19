@@ -4,15 +4,6 @@ Read-only teacher and admin view of how each enrolled student is doing in a deli
 `apps/backend/src/progress/`. Scope rules are in [Access & scope](./access.md); the visibility rules
 it reuses are in [Entitlements](./entitlements.md).
 
-## Routes
-
-| Route (`/deliveries/:id/progress/...`) | Notes                                                                                              |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `GET students`                         | Paginated (`limit` max 100). `status` filters enrollments, default ACTIVE. Sorted by name, then id |
-| `GET students/:studentId`              | One student's released lessons and assignment states                                               |
-
-Both routes send `Cache-Control: private, no-store`.
-
 ## Access
 
 - Requires `delivery.read`. Students get 403 before any lookup.
@@ -32,16 +23,6 @@ Both routes send `Cache-Control: private, no-store`.
   Each one is not submitted, submitted or graded.
 - **Average grade**: graded work only, each assignment weighted equally, rounded to two decimals.
   The level comes from the shared grade scale.
-
-## Detail fields
-
-- Lessons: module title, lesson title, `completed`, `completedAt`, in module and lesson position
-  order.
-- Assignments: title, due date, state, `submittedAt`, `gradePercent` and level.
-  `isOverdue` is true only when nothing was submitted and the due date has passed. `isLate` compares
-  a submission with its due-date snapshot; for unsubmitted work it is true once the due date has
-  passed, the same as `isOverdue`.
-- Never returned: answers, answer keys, feedback, rubric levels, files or storage keys.
 
 ## Queries
 

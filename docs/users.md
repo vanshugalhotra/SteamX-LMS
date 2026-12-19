@@ -4,27 +4,14 @@ Accounts for Admin (`PLATFORM_STAFF`, no school), Teacher (`SCHOOL_STAFF`) and S
 Students and teachers have a profile row. See Swagger at `/api/docs` for fields and limits, and
 [Access & scope](./access.md) for the shared visibility rules.
 
-## Who may do what
+## Who reaches whom
 
-| Route                            | Permission              | Holders        |
-| -------------------------------- | ----------------------- | -------------- |
-| `POST /users/admins`             | `user.manage.admin`     | Admin          |
-| `POST /users/teachers`           | `user.create.teacher`   | Admin          |
-| `POST /users/students`           | `user.create.student`   | Admin, Teacher |
-| `GET /users`, `GET /users/:id`   | `user.read`             | Admin          |
-| `PATCH /users/:id`               | `user.update`           | Admin          |
-| `PATCH /users/:id/status`        | `user.deactivate`       | Admin          |
-| `DELETE /users/:id`              | `user.deactivate`       | Admin          |
-| `PATCH /users/:id/steamx-id`     | `user.steamx-id.update` | Admin          |
-| `POST /users/:id/reset-password` | `user.password.reset`   | Admin, Teacher |
-
-The update, status, rename, reset and delete routes apply to admin accounts too, not only to
-school users. Delete also asserts platform staff in the service.
-
-**Which records:** an admin reaches every user. A teacher reaches themself and their managed
-students: students with an ACTIVE enrollment in an ACTIVE delivery the teacher is actively
-assigned to. A teacher can therefore reset only those students' passwords. Students manage no
-accounts (403). Foreign, invisible and missing users all return 404.
+- Admin reaches every user, including other admins: update, status, rename, reset and delete all
+  work on admin accounts.
+- A teacher can create students in their own school and reset passwords only for managed students.
+  Managed means the student has an ACTIVE enrollment in an ACTIVE delivery the teacher is actively
+  assigned to. Every other user route returns 403 to teachers.
+- Foreign, invisible and missing users all return 404.
 
 ## Create
 
@@ -56,13 +43,8 @@ accounts (403). Foreign, invisible and missing users all return 404.
   such users `INACTIVE` instead. Self-delete returns 400 `CANNOT_DELETE_SELF`, and deleting the last
   active admin returns 409 `LAST_ADMIN_CANNOT_BE_DELETED`. A freed SteamX ID can be reused.
 
-## Database rules
+## Stored rules
 
-`user_type` and `school_id` are immutable, and the profile must match the user type (deferred
-trigger). Students have no email. Email is stored lower-case, and both email and SteamX ID are
-unique. A duplicate email on teacher/admin create or update returns 409 `EMAIL_TAKEN`.
-
-## Audit logging
-
-Create, update, status change (old and new status), SteamX ID rename, password reset and delete
-are logged with `actorId` and the target `userId`. Passwords and hashes are never logged.
+`user_type` and `school_id` never change (trigger). The profile row must match the type (deferred
+trigger). Students have no email. Email is stored lower-case, and email and SteamX ID are unique
+(409 `EMAIL_TAKEN` / `STEAMX_ID_TAKEN`).

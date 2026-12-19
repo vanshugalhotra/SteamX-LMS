@@ -7,18 +7,18 @@ validation messages. Fixed application behavior lives in
 
 ## Required in production
 
-| variable                 | default | what it does                               | set in production                                    |
-| ------------------------ | ------- | ------------------------------------------ | ---------------------------------------------------- |
-| `DATABASE_URL`           | none    | PostgreSQL connection URL                  | Entry point builds it from ECS RDS credential fields |
-| `AUTH_JWT_SECRET`        | none    | Signs backend session JWTs                 | ECS secret                                           |
-| `CORS_ORIGINS`           | none    | Comma-separated HTTPS browser origins      | CDK plain ECS environment                            |
-| `AWS_REGION`             | none    | AWS SDK region                             | CDK plain ECS environment                            |
-| `S3_MEDIA_BUCKET`        | none    | Media object bucket                        | CDK plain ECS environment                            |
-| `S3_UPLOADS_BUCKET`      | none    | Upload object bucket                       | CDK plain ECS environment                            |
-| `MEDIACONVERT_ROLE_ARN`  | none    | Role used for HLS jobs                     | CDK plain ECS environment                            |
-| `MEDIA_BASE_URL`         | none    | HTTPS origin used for signed playback URLs | CDK plain ECS environment                            |
-| `CLOUDFRONT_KEY_PAIR_ID` | none    | Public CloudFront key-pair ID              | CDK plain ECS environment                            |
-| `CLOUDFRONT_PRIVATE_KEY` | none    | Private key used to sign playback cookies  | ECS secret                                           |
+| variable                 | default | what it does                                  | set in production                                    |
+| ------------------------ | ------- | --------------------------------------------- | ---------------------------------------------------- |
+| `DATABASE_URL`           | none    | PostgreSQL connection URL                     | Entry point builds it from ECS RDS credential fields |
+| `AUTH_JWT_SECRET`        | none    | Signs session JWTs; at least 32 characters    | ECS secret                                           |
+| `CORS_ORIGINS`           | none    | Comma-separated allowed origins (OriginGuard) | CDK plain ECS environment                            |
+| `AWS_REGION`             | none    | AWS SDK region                                | CDK plain ECS environment                            |
+| `S3_MEDIA_BUCKET`        | none    | Media object bucket                           | CDK plain ECS environment                            |
+| `S3_UPLOADS_BUCKET`      | none    | Upload object bucket                          | CDK plain ECS environment                            |
+| `MEDIACONVERT_ROLE_ARN`  | none    | Role used for HLS jobs                        | CDK plain ECS environment                            |
+| `MEDIA_BASE_URL`         | none    | HTTPS origin used for signed playback URLs    | CDK plain ECS environment                            |
+| `CLOUDFRONT_KEY_PAIR_ID` | none    | Public CloudFront key-pair ID                 | CDK plain ECS environment                            |
+| `CLOUDFRONT_PRIVATE_KEY` | none    | Private key used to sign playback cookies     | ECS secret                                           |
 
 ## Optional
 
@@ -41,6 +41,29 @@ validation messages. Fixed application behavior lives in
 | `ADMIN_STEAMX_ID`           | none          | One-time platform-admin identifier used by the admin setup command                             | ECS task override only for setup |
 | `ADMIN_PASSWORD`            | none          | One-time platform-admin password used by the admin setup command                               | ECS task override only for setup |
 | `ADMIN_NAME`                | none          | Optional display name for the initial platform admin                                           | ECS task override only for setup |
+
+Outside production the AWS values are optional. They fall back to placeholders (`ap-south-1`,
+`steamx-local-media`/`-uploads`, `https://media.example.test`), so the API starts but S3,
+MediaConvert and playback calls fail until real values are set. Locally, prefer `AWS_PROFILE` over
+static keys. Video playback works only on the deployed CloudFront domain.
+
+Production also rejects: `CORS_ORIGINS` entries that are not HTTPS or are localhost, a `.test`
+`MEDIA_BASE_URL`, an invalid PEM in `CLOUDFRONT_PRIVATE_KEY`, and any static `AWS_ACCESS_KEY_ID`.
+
+## Container entrypoint only
+
+`docker-entrypoint.sh` reads these. The app does not.
+
+| variable                                           | what it does                                                                                                                              |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` | Builds `DATABASE_URL` (database `steamx`, `sslmode=require`) and overwrites any value already set. ECS injects these from the RDS secret. |
+| `SKIP_MIGRATIONS`                                  | `true` skips `prisma migrate deploy` at start                                                                                             |
+
+## Tests
+
+Backend tests read the committed `apps/backend/.env.test`. Its `DATABASE_URL` must name a database
+ending in `_test`, or the suites refuse to run. Test setup fakes the AWS and CloudFront values and
+turns the jobs and throttling off.
 
 ## Constants, not environment
 

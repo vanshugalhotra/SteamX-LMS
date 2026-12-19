@@ -5,8 +5,7 @@ The single source of truth for "may this actor touch this record?". Rules live i
 them on every scoped route. Other docs link here rather than restating these rules.
 
 Adding an endpoint? Start with the [checklist](./architecture/request-checks.md#adding-a-new-endpoint).
-How scope relates to permission and entitlement, and the scope vocabulary (active delivery
-assignment, managed, enrollable, visible template), are on the same page.
+Scope vocabulary (managed, enrollable, visible template) is defined there too.
 
 ## What is and isn't scope
 
@@ -62,8 +61,7 @@ The dashboard's raw SQL restates the active-delivery-assignment rule (admin and 
 and the active-student-enrollment rule (student repository); change them together. Delivery status is
 not part of student scope: learning reads apply it as entitlement (`getDeliveryBlocker`, 404).
 
-Subscription access is entitlement, not scope: it moved to `src/entitlement/` as
-`CourseEntitlementService` (403 `SUBSCRIPTION_EXPIRED`); see [Entitlements](./entitlements.md).
+Subscription access is entitlement, not scope ([Entitlements](./entitlements.md)).
 
 `access/` imports only Prisma, config, `common/` and the `AuthContext` type, never a feature module
 (`access-boundary.spec.ts` enforces it). A new actor rule is a new function here.

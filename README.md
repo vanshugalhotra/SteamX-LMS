@@ -1,26 +1,12 @@
 # SteamX LMS
 
-STEAMX is a company-owned curriculum platform with school-specific access, teacher-controlled course delivery, and student-specific learning records.
+A multi-school LMS. SteamX authors one central curriculum. Schools get access to courses through
+subscriptions, teachers run courses for their students, and students learn and submit work.
+NestJS + Prisma/PostgreSQL API (`apps/backend`), React/Vite SPA (`apps/frontend`), AWS CDK (`infra/`).
 
-## Stack
+## Run locally
 
-- Backend: NestJS, TypeScript, Prisma, PostgreSQL
-- Frontend: React 19, TypeScript, Vite, Tailwind CSS
-- Workspace: pnpm
-
-## Prerequisites
-
-- Node.js 24 or newer
-- pnpm 12.8.1
-- PostgreSQL; the backend setup currently documents PostgreSQL 18
-
-## Quick start (about 15 minutes)
-
-Run commands from the repository root. Create a local PostgreSQL database, then configure the
-backend connection and secrets using [`apps/backend/.env.example`](./apps/backend/.env.example).
-The frontend API origin is configured in [`apps/frontend/.env.example`](./apps/frontend/.env.example).
-
-For example, create separate development and test databases in PostgreSQL:
+Needs Node 24+, pnpm 12.8.1 and PostgreSQL. Run from the repository root.
 
 ```sql
 CREATE ROLE steamx_local LOGIN PASSWORD 'choose-a-local-password';
@@ -30,72 +16,32 @@ CREATE DATABASE steamx_lms_test OWNER steamx_local;
 
 ```powershell
 pnpm install
-Copy-Item apps/backend/.env.example apps/backend/.env
+Copy-Item apps/backend/.env.example apps/backend/.env    # then fill in DATABASE_URL, AUTH_JWT_SECRET, ADMIN_*
 Copy-Item apps/frontend/.env.example apps/frontend/.env
 pnpm --filter @steamx/backend prisma:generate
 pnpm --filter @steamx/backend migrate:dev
+pnpm --filter @steamx/backend admin:create               # first admin; must change password at first login
+
+pnpm --filter @steamx/backend start:dev                  # API on :3333
+pnpm --filter frontend dev                               # SPA on :5173
 ```
 
-After pulling a change that edits the existing migrations, reset your local database with
-`pnpm --filter @steamx/backend exec prisma migrate reset`.
+- Variables: [docs/operations/environment.md](./docs/operations/environment.md). `CORS_ORIGINS` must
+  include `http://localhost:5173`, or every write fails with `403 ORIGIN_NOT_ALLOWED`.
+- The API lives under `/api/v1`. Health checks are at `/health/live` and `/health/ready`. Swagger is
+  at `/api/docs` when `SWAGGER_ENABLED=true`.
+- Seed data for manual testing: [docs/testing/testing-seed-data.md](./docs/testing/testing-seed-data.md).
 
-For backend environment variables and defaults, see
-[Backend environment](./docs/operations/environment.md). To create the initial platform admin,
-set the admin values in `apps/backend/.env`, then run:
+## Test
 
 ```powershell
-pnpm --filter @steamx/backend admin:create
+pnpm test                 # backend unit, db, e2e, invariants, then frontend
+pnpm lint; pnpm typecheck; pnpm build
 ```
 
-Keep real secrets out of source control.
+Backend db and e2e tests need a real PostgreSQL database whose name ends in `_test`. See
+[docs/testing/testing.md](./docs/testing/testing.md).
 
-## Run
+## Docs
 
-Start the API and frontend in separate terminals:
-
-```powershell
-pnpm --filter @steamx/backend start:dev
-pnpm --filter frontend dev
-```
-
-Swagger is available at `/api/docs` when enabled. The API base path is `/api/v1`; health checks
-are unversioned at `/health/live` and `/health/ready`.
-
-## Test and quality checks
-
-```powershell
-pnpm --filter @steamx/backend test
-pnpm --filter @steamx/backend test:db
-pnpm --filter @steamx/backend test:e2e
-pnpm --filter @steamx/backend test:all
-pnpm --filter @steamx/backend lint
-pnpm --filter @steamx/backend typecheck
-pnpm --filter frontend lint
-pnpm --filter frontend typecheck
-```
-
-The root scripts `pnpm build`, `pnpm lint`, `pnpm test`, and `pnpm typecheck` run the matching
-script across workspace packages.
-
-## Repository map
-
-- `apps/` — application workspaces.
-- `apps/backend/` — NestJS API workspace.
-- `apps/backend/src/` — API modules, shared request handling, and service code.
-- `apps/backend/prisma/` — Prisma schema and committed PostgreSQL migrations.
-- `apps/backend/test/` — database and HTTP integration tests; unit tests also live beside source.
-- `apps/frontend/` — React single-page application workspace.
-- `apps/frontend/src/` — React application, features, and shared UI.
-- `docs/` — documentation index and topic-organized guides.
-- `docs/architecture/` — system, AWS, security, database, and domain design.
-- `docs/operations/` — infrastructure and [runbooks](./docs/operations/runbooks/admin-recovery.md).
-- `docs/testing/` — testing guidance, checklists, and seed data.
-- `infra/` — standalone AWS CDK app for staging infrastructure.
-- `packages/` — shared-package workspace (currently no package directories).
-
-## Documentation
-
-- [Documentation index](./docs/README.md)
-- [Backend environment variables](./docs/operations/environment.md)
-- [Frontend setup and structure](./apps/frontend/README.md)
-- [Backend setup reference](./apps/backend/README.md)
+[docs/README.md](./docs/README.md) is the index.

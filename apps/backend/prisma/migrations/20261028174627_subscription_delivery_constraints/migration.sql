@@ -8,9 +8,6 @@ AS $$
   SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date;
 $$;
 
-COMMENT ON FUNCTION business_today() IS
-  'Single source of the business date (Asia/Kolkata); the app reads it via CourseEntitlementService.businessToday().';
-
 CREATE OR REPLACE FUNCTION has_course_access(
   p_school_id uuid,
   p_course_id uuid,

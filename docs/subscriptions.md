@@ -5,11 +5,6 @@ the dates (`has_course_access`); nothing stores "active" or "expired". See
 [Entitlements](./entitlements.md) for how other modules check access, and Swagger at `/api/docs`
 for fields and limits.
 
-## Who may do what
-
-Only Admin (`PLATFORM_STAFF`) holds `subscription.manage`. Every route also asserts platform staff in
-the service, so teachers and students get 403 before any lookup. There are no school-scoped routes.
-
 ## Rules
 
 - Dates are inclusive `YYYY-MM-DD` in the business timezone (`business_today()`). Status is
@@ -46,18 +41,3 @@ the service, so teachers and students get 403 before any lookup. There are no sc
 - **Renew** (`POST /subscriptions/:id/renew`): creates a new term for the same pair. `startDate`
   defaults to the source end date + 1, and `maxDeliveries` defaults to the source cap. Same grant
   rules as create.
-
-## Retry safety
-
-Grant and renew repeat as 409 `SUBSCRIPTION_OVERLAP`. Revoke repeats as 409 or 404. Patch is
-idempotent.
-
-## Used by other modules
-
-Deliveries, enrollments, releases, completions and submissions call `has_course_access` (DB) or
-`CourseEntitlementService` (app) to check access. The delivery trigger locks the current term and enforces
-`max_deliveries` when a delivery is created or reactivated.
-
-## Audit logging
-
-Grant, update, revoke and renew log `actorId`, `subscriptionId`, `schoolId` and `courseId`.

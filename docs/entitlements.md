@@ -3,8 +3,7 @@
 `apps/backend/src/entitlement/` answers one kind of question: **is this record usable right now,
 regardless of who asks?** A service asks a named question and never works out the answer itself.
 
-Adding an endpoint? Start with the [checklist](./architecture/request-checks.md#adding-a-new-endpoint);
-how permission, scope and entitlement fit together is on the same page.
+Adding an endpoint? Start with the [checklist](./architecture/request-checks.md#adding-a-new-endpoint).
 
 ## Boundary
 
@@ -121,17 +120,14 @@ Differences:
 - **Unrelease is not gated**: a lesson can be unreleased after the subscription expires or the delivery
   goes INACTIVE.
 - **Templates stay visible after expiry.** Teachers see templates of an ACTIVE delivery even after the
-  subscription has expired (`access/template-visibility.ts` checks no subscription). Not touched:
-  expired schools will later be hidden from users.
-- **Teacher assignment checks only `deliveryStatusBlocker`**, not course access. Kept as is in ENT-2:
-  using the full "delivery usable" rule would add a new 403 when assigning to a delivery whose
+  subscription has expired (`access/template-visibility.ts` checks no subscription).
+- **Teacher assignment checks only `deliveryStatusBlocker`**, not course access. Using the full "delivery usable" rule would add a new 403 when assigning to a delivery whose
   subscription has lapsed.
-- **Grading file download checks only course access**, not delivery status. Kept as is in ENT-2:
-  using the full rule would add a new 409 when downloading from an INACTIVE delivery.
+- **Grading file download checks only course access**, not delivery status. Using the full rule would add a new 409 when downloading from an INACTIVE delivery.
 - **School status is not part of "delivery usable".** School users of an inactive school already get
   401; only admins could still write. Activation (create and reactivate) does check the school.
 
-### To migrate
+## Known gaps
 
 - Admin writes to an inactive school's deliveries (enrollments, releases, assignments, grading) are
   still allowed. Adding the school to "delivery usable" would return 409 `SCHOOL_INACTIVE` there.

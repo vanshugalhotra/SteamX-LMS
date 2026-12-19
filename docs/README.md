@@ -1,44 +1,54 @@
-# Documentation
+# Docs
 
-This index helps developers find the guide for the task they are working on.
+Setup, run and test commands: [repository README](../README.md). Working rules for changes:
+[AGENTS.md](../AGENTS.md). Routes and DTO fields: Swagger at `/api/docs`.
 
-## Start here
+## Understand
 
-- [Project setup and scripts](../README.md)
-- [System architecture](./architecture/architecture.md)
-- [Glossary](./glossary.md)
+| Doc                                                       | Read when                                                              |
+| --------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [Architecture](./architecture/architecture.md)            | Start here: system shape, domain model, request pipeline, jobs         |
+| [Decisions](./architecture/decisions.md)                  | Before changing a core rule, or wondering "why is it like this?"       |
+| [Request checks](./architecture/request-checks.md)        | Adding an endpoint, or deciding where a new rule goes                  |
+| [Access & scope](./access.md)                             | Deciding who may see or change a record                                |
+| [Entitlements](./entitlements.md)                         | Subscription gating, released-lesson rules, status rules shared in SQL |
+| [Auth & tenancy](./auth-tenancy.md)                       | Sessions, permission grants, auth gotchas                              |
+| [Database](./architecture/database.md)                    | Changing schema, triggers or migrations                                |
+| [Lesson content](./architecture/lesson-content.md)        | Changing blocks, rich text or the content save                         |
+| [Rate limiting](./architecture/rate-limiting-strategy.md) | Throttling, WAF limits, DB pool backpressure                           |
 
-## Guides
+Module rules (read before you change that module):
+[Curriculum](./curriculum.md) ·
+[Assets](./assets.md) ·
+[Storage](./storage.md) ·
+[Schools](./schools.md) ·
+[Subscriptions](./subscriptions.md) ·
+[Deliveries](./deliveries.md) (teachers, enrollments, releases) ·
+[Class sections](./class-sections.md) ·
+[Users](./users.md) ·
+[Assignments](./assignments.md) (templates, submissions, grading) ·
+[Learning](./learning.md) ·
+[Progress](./progress.md) ·
+[Dashboard](./dashboard.md)
 
-| If you need to…                                   | Read                                                                                                                         |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Change authentication or permission grants        | [Auth & tenancy](./auth-tenancy.md)                                                                                          |
-| Add an endpoint or decide where a rule belongs    | [Request checks](./architecture/request-checks.md)                                                                           |
-| Decide who may see a record                       | [Access & scope](./access.md)                                                                                                |
-| Check whether a course is usable now              | [Entitlements](./entitlements.md)                                                                                            |
-| Understand rate limits, WAF, or pool backpressure | [Rate-limiting strategy](./architecture/rate-limiting-strategy.md)                                                           |
-| Change persistence rules or a migration           | [Database](./architecture/database.md)                                                                                       |
-| Author courses, modules, lessons or their status  | [Curriculum](./curriculum.md)                                                                                                |
-| Change lesson block content                       | [Lesson content](./architecture/lesson-content.md)                                                                           |
-| Serve student/teacher learning reads, completion  | [Learning](./learning.md)                                                                                                    |
-| Work with assignments, grading, and submissions   | [Assignments](./assignments.md)                                                                                              |
-| Read teacher progress for a delivery              | [Progress](./progress.md)                                                                                                    |
-| Upload, replace, or serve library assets          | [Assets](./assets.md)                                                                                                        |
-| Understand file storage, upload URLs, or cleanup  | [Storage](./storage.md)                                                                                                      |
-| Manage schools, status, delete or purge           | [Schools](./schools.md)                                                                                                      |
-| Grant, change, revoke or renew subscriptions      | [Subscriptions](./subscriptions.md)                                                                                          |
-| Create deliveries or assign their teachers        | [Deliveries](./deliveries.md)                                                                                                |
-| Manage class sections                             | [Class sections](./class-sections.md)                                                                                        |
-| Manage user accounts, status, reset or delete     | [Users](./users.md)                                                                                                          |
-| Understand a recorded design choice               | [Decisions](./architecture/decisions.md)                                                                                     |
-| Interpret an API error                            | [API error codes](./api/error-codes.md)                                                                                      |
-| Plan retry behavior for mutating routes           | [Retry safety](./api/retry-safety.md)                                                                                        |
-| Understand admin, teacher and student dashboards  | [Dashboard](./dashboard.md)                                                                                                  |
-| Run tests or write API/workflow tests             | [Testing](./testing/testing.md), [API testing](./testing/api-testing.md), [workflow testing](./testing/workflows-testing.md) |
-| Load manual test data                             | [Testing seed data](./testing/testing-seed-data.md)                                                                          |
-| Deploy the current CDK stack                      | [Infrastructure](./operations/infrastructure.md)                                                                             |
-| Deploy, stop, start, or tear down staging         | [Deployment runbook](./operations/runbooks/deployment.md)                                                                    |
-| Reset a platform admin password                   | [Admin recovery](./operations/runbooks/admin-recovery.md)                                                                    |
+## Operate
 
-The [AWS architecture](./architecture/aws-architecture.md) describes a proposed target design; it
-is not the deployed infrastructure.
+| Doc                                                                        | Read when                                             |
+| -------------------------------------------------------------------------- | ----------------------------------------------------- |
+| [Infrastructure](./operations/infrastructure.md)                           | You need to know what runs in AWS, roles, backups     |
+| [Deployment runbook](./operations/runbooks/deployment.md)                  | Deploying, stopping or tearing down staging; rollback |
+| [Logging](./operations/logging.md)                                         | Tracing a user report, reading an alarm, adding logs  |
+| [Edge protection](./operations/edge-protection.md)                         | A school is blocked, or WAF limits change             |
+| [School purge](./operations/runbooks/school-purge.md)                      | Permanently removing a school                         |
+| [Admin recovery](./operations/runbooks/admin-recovery.md)                  | An admin is locked out                                |
+| [Media signing key](./operations/runbooks/cloudfront-media-signing-key.md) | Setting up or rotating the video signing key          |
+
+## Integrate and test
+
+| Doc                                                 | Read when                                    |
+| --------------------------------------------------- | -------------------------------------------- |
+| [Environment](./operations/environment.md)          | Setting or adding a config variable          |
+| [API error codes](./api/error-codes.md)             | Handling or adding an error `code`           |
+| [Retry safety](./api/retry-safety.md)               | Building retries or double-submit protection |
+| [Testing](./testing/testing.md)                     | Choosing a suite, writing tests              |
+| [Testing seed data](./testing/testing-seed-data.md) | Manual testing with ready-made accounts      |

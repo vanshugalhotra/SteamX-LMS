@@ -5,19 +5,8 @@ lesson asset playback and lesson completion. Code is in `apps/backend/src/learni
 assignments and submissions are covered in [Assignments](./assignments.md). Scope rules are in
 [Access & scope](./access.md) and subscription rules in [Entitlements](./entitlements.md).
 
-## Routes
-
-| Route (`/learning/...`)                                       | Who              | Notes                                     |
-| ------------------------------------------------------------- | ---------------- | ----------------------------------------- |
-| `GET courses`                                                 | Student          | Paginated; includes `subscriptionActive`  |
-| `GET deliveries/:id/outline`                                  | Student          | Released student lessons, `completed`     |
-| `GET deliveries/:id/progress`                                 | Student          | Per-module counts plus assignment states  |
-| `PUT deliveries/:id/lessons/:lessonId/completion`             | Student          | Idempotent; returns the first timestamp   |
-| `GET deliveries/:id/lessons/:lessonId/content`                | Student, Teacher | `Cache-Control: private, no-store`        |
-| `GET deliveries/:id/lessons/:lessonId/assets/:assetId/access` | Student, Teacher | Signed URL (or video cookies) + watermark |
-
-Students hold `learning.read` and `lesson.complete`; teachers hold `learning.read` only. Admins get
-403 on every route.
+Admins get 403 on every learning route. Teachers can preview content but cannot list courses,
+read outlines or complete lessons.
 
 ## Access check (`LearningAccessService`)
 

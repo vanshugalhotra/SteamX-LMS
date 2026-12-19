@@ -1,79 +1,91 @@
 # Decisions
 
-This page records current design choices that affect implementation; check it before changing the
-related schema or workflow.
+Read this before you change a rule below. Each entry gives the decision, the reason and the
+consequence.
 
-## Identity and sessions
+## Data and rules
 
-- **One account name:** Context: account creation, display, and ID generation use one name.
-  Decision: store `name`, not first/last-name fields. Consequence: all three workflows use that
-  same value.
-- **Cookie session with live lookup:** Context: protected requests must use current account and
-  school status. Decision: store a JWT cookie and reload the account from PostgreSQL per request.
-  Consequence: deactivation applies on the next request without a session table.
-- **No SteamX ID history:** Context: the schema has no history table. Decision: store only the
-  current ID. Consequence: prior IDs are not queryable.
+**The database is the final authority.** Triggers, constraints and SQL functions enforce the core
+rules: tenancy, subscription access, releases, completions, submissions and the delivery cap. TS
+checks can race with concurrent writes, and a new caller can skip them. App checks exist to give
+friendlier errors and must agree with the trigger. The trigger for each rule is listed in the
+[rule catalog](../entitlements.md#rule-catalog).
 
-## Tenancy
+**"Expired" is derived, never stored.** Subscription status comes from inclusive dates compared
+with `business_today()`, which is a SQL function hard-coded to `Asia/Kolkata`. A renewal restores
+access with no status update, and no job flips flags. All "today" logic uses the database date,
+never the server clock.
 
-- **Explicit school scope:** Context: platform-wide access must be deliberate. Decision: services
-  pass scope into repository queries. Consequence: tenant filters are visible at the data access
-  boundary.
-- **Same 404 for foreign and missing resources:** Context: foreign resources are out of scope.
-  Decision: scoped lookups use the same not-found response. Consequence: callers cannot distinguish
-  a foreign ID from a missing one.
-- **Record scope lives in one folder:** Context: teachers see only deliveries they are assigned
-  to, not their whole school. Decision: every actor-vs-record rule lives in `src/access/`, and an
-  e2e matrix checks every scoped route. Consequence: see [Access & scope](../access.md) before
-  adding a route.
-- **School is the tenant key:** Context: users and school-owned records belong to a school.
-  Decision: class/section names are school-owned rows. Consequence: uniqueness is enforced within
-  a school.
+**Every FK is `ON DELETE RESTRICT`.** Delete is only for records with no history. Anything that
+has been used is set `INACTIVE` or `ARCHIVED` instead, and a delete returns `409 RESOURCE_IN_USE`
+or `USER_HAS_HISTORY`. Only `purge_school()` removes history.
 
-## Request checks
+## Tenancy and access
 
-See [Request checks](./request-checks.md) for how these fit together.
+**School scope comes from the actor, inside the query.** A school id in a request is never trusted.
+`src/access/` builds one Prisma `where` fragment per rule, used for both the list and the lookup.
+Foreign and missing records both return 404, so callers cannot probe for existence. Details:
+[Access & scope](../access.md).
 
-- **Three layers:** Context: role, actor-vs-record and record-state rules were mixed in services.
-  Decision: permission keys, `src/access/` and `src/entitlement/` each answer one question.
-  Consequence: a new rule has one obvious home, and each layer has its own guard test.
-- **Entitlement separate from access:** Context: "is this course or delivery usable now?" has the
-  same answer whoever asks. Decision: entitlement takes no actor and imports neither `src/access/`
-  nor auth. Consequence: the same rule runs inside locked transactions and raw SQL dashboards, and
-  scope rules cannot leak into it.
-- **DB triggers stay the backstop:** Context: TS checks can race with concurrent writes or be
-  skipped by a new caller. Decision: triggers and constraints remain the final authority; TS checks
-  only give friendlier errors and must agree with them. Consequence: the
-  [rule catalog](../entitlements.md#rule-catalog) lists each rule's trigger, or "none" where TS is
-  the only check.
+**Three separate checks.** Permission (role → action), scope (actor → record) and entitlement
+(record state, whoever asks) each have one home. Entitlement takes no actor, so the same rule can
+run in locked transactions and raw SQL. See [Request checks](./request-checks.md).
 
-## Deliveries and enrollment
+**Cookie session with a live lookup.** The session is an HS256 JWT in an httpOnly cookie. Each
+request reloads the user and school from PostgreSQL. Deactivation takes effect on the next request
+without a session table. Logout cannot revoke a copied token; it stays valid until it expires or
+the password changes.
 
-- **Enrollment grants learning access:** Context: class-section membership can change. Decision:
-  active enrollment, not current class, grants delivery membership. Consequence: a class change does
-  not change enrollment access.
-- **Labeled deliveries:** Context: a school/course/year may have multiple groups. Decision: require
-  a label unique within school, course, and academic year. Consequence: the active-delivery cap
-  counts labeled groups across years.
+**Enrollment grants learning access, not class section.** A student's class can change without
+any effect on what they can open. Creating a student never enrolls them.
 
-## Curriculum and assets
+## Content
 
-- **Content status and ordering:** recorded in [Curriculum](../curriculum.md#status) (no return to
-  DRAFT, archive cascade without restore, complete-set reorder).
-- **Lesson content saves:** Context: content is a versioned block tree. Decision: save the full tree
-  in one transaction. Consequence: changed stale versions fail, while normalized no-op retries do
-  not increment the version.
-- **Block identity:** Context: blocks are client-identified. Decision: UUID block IDs belong to one
-  lesson. Consequence: reusing another lesson's ID fails.
-- **Asset replacement:** Context: an asset may have a READY file while a new upload is processing.
-  Decision: keep the previous READY file until replacement succeeds. Consequence: failed
-  replacement leaves the prior file in service, and removed prefixes are queued for cleanup.
-- **File processing:** Context: only video needs transcoding. Decision: images and PDFs pass
-  through; each uploaded video starts an AWS MediaConvert HLS job, and a scheduler polls job status.
-  Consequence: a video file becomes READY only when its HLS output exists, and playback uses the
-  stored `playbackKey` (`.../hls/index.m3u8`), not the original upload.
-- **Protected media:** Use signed cookies and a viewer-request HLS allowlist; INFRA-13 signs the
-  staging-verified `/media/<assetId>/<fileId>/hls/*` resource.
+**Curriculum and assets are central, and only Admin authors them.** They have no `school_id`.
+Schools reach content through Subscription → Delivery → Lesson release. Teachers manage releases,
+enrollments, assignments and grading for their deliveries, but cannot edit content.
 
-For enforced details, see [database constraints](./database.md), [access & scope](../access.md),
-[auth & tenancy](../auth-tenancy.md), and [lesson content](./lesson-content.md).
+**A released lesson stays released.** A lesson can be newly released only while it, its module and
+its course are ACTIVE and its audience is STUDENT. Archiving a lesson after release does not take
+it from students; only un-releasing does. Completions are never deleted by un-release; they just
+stop counting. See [Entitlements](../entitlements.md#released-lesson-accessibility).
+
+**No content version history.** Saving lesson content replaces the whole tree, guarded by an
+optimistic `version`. Replacing an asset file keeps the old READY file serving until the new one is
+READY, then the old one is deleted.
+
+**Video is HLS behind CloudFront signed cookies.** Each video is transcoded by MediaConvert (480p
+and 720p). The browser then gets cookies scoped to that file's `hls/` path. The original upload is
+never reachable through CloudFront. Images, PDFs and submission files use short-lived presigned S3
+URLs. A cookie cannot be revoked early, so its TTL stays short (2 h).
+
+**Teachers see template answer keys.** This is a client decision. Students never receive
+`isCorrect`. An auto-graded score stays hidden while resubmission is still possible, so students
+cannot find the answers by resubmitting.
+
+## Operations
+
+**School purge is a database function.** `purge_school()` (SECURITY DEFINER) deletes all of an
+inactive school's data in one transaction. It refuses while any subscription is unexpired, and the
+API asks for the exact school code. S3 objects are queued for later deletion, not deleted inline.
+The only undo is a database restore. See the [purge runbook](../operations/runbooks/school-purge.md).
+
+**S3 deletes go through a queue.** DB rows and S3 objects cannot share a transaction. Triggers and
+services queue keys in `storage_cleanup_queue`, and a job deletes them at least 75 minutes later.
+A failed write leaves only an object to clean up, never a row that points at nothing. See
+[Storage](../storage.md#cleanup-queue).
+
+**Background jobs and rate limits run in-process.** Every API task runs the jobs. Each job is
+idempotent, so tasks need no coordination. Throttle counters are in memory with no Redis, so limits
+are per task. This fits the scale of 2-30 schools.
+
+**Client ids, not an idempotency table.** Create routes that must not duplicate accept an optional
+client-generated primary key. See [Retry safety](../api/retry-safety.md).
+
+## Out of scope
+
+- PPTX lessons and uploads. The enum value remains, but uploads are rejected (decided with the
+  client).
+- A persistent audit log. Admin actions are only written to application logs.
+- Content version history. Partial reorder, and moving lessons between modules.
+- A School Admin role. Subscriptions are per school per course.
