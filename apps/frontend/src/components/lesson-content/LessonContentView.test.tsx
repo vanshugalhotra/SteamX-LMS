@@ -189,6 +189,12 @@ it('renders images with optional caption and decorative empty alt text', () => {
 
 it('loads the protected lesson player and starts playback on request', async () => {
   const user = userEvent.setup();
+  const originalUserAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+  Object.defineProperty(navigator, 'userAgent', {
+    configurable: true,
+    value:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15',
+  });
   const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
@@ -262,6 +268,11 @@ it('loads the protected lesson player and starts playback on request', async () 
   pause.mockRestore();
   load.mockRestore();
   canPlayType.mockRestore();
+  if (originalUserAgent) {
+    Object.defineProperty(navigator, 'userAgent', originalUserAgent);
+  } else {
+    Reflect.deleteProperty(navigator, 'userAgent');
+  }
 });
 
 it('shows access ended when the protected video access expires', async () => {
@@ -298,7 +309,7 @@ it('uses credentialed HLS requests and offers configured renditions', async () =
   const user = userEvent.setup();
   const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
   const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
-  const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
+  const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe');
   const previousInstanceCount = hlsInstances.length;
   vi.mocked(fetchStudentLessonAssetAccess).mockResolvedValueOnce({
     url: 'https://example.test/lesson/video/hls/manifest',

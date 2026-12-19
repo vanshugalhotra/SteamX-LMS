@@ -119,6 +119,13 @@ function isHls(mimeType: string, url: string) {
   return HLS_MIME_TYPES.has(normalizedMimeType) || urlPath.endsWith('.m3u8');
 }
 
+function isSafariBrowser() {
+  const userAgent = navigator.userAgent;
+  return (
+    /Safari/i.test(userAgent) && !/(Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS)/i.test(userAgent)
+  );
+}
+
 function getConfiguredRenditionHeight(
   level: HlsLevelInfo,
   renditionOptions: readonly VideoRendition[],
@@ -284,7 +291,7 @@ export function ProtectedVideoPlayer({
 
     if (!isHls(accessMimeType, accessUrl)) {
       video.src = accessUrl;
-    } else if (video.canPlayType(HLS_MIME_TYPE)) {
+    } else if (video.canPlayType(HLS_MIME_TYPE) && isSafariBrowser()) {
       video.crossOrigin = 'use-credentials';
       video.src = accessUrl;
     } else {
@@ -292,7 +299,12 @@ export function ProtectedVideoPlayer({
         .then(({ default: HlsClass }) => {
           if (cancelled) return;
           if (!HlsClass.isSupported()) {
-            failPlayback(new Error('HLS playback is not supported by this browser.'));
+            if (video.canPlayType(HLS_MIME_TYPE)) {
+              video.crossOrigin = 'use-credentials';
+              video.src = accessUrl;
+            } else {
+              failPlayback(new Error('HLS playback is not supported by this browser.'));
+            }
             return;
           }
 
@@ -325,7 +337,12 @@ export function ProtectedVideoPlayer({
           hls.loadSource(accessUrl);
         })
         .catch((error: unknown) => {
-          failPlayback(error);
+          if (video.canPlayType(HLS_MIME_TYPE)) {
+            video.crossOrigin = 'use-credentials';
+            video.src = accessUrl;
+          } else {
+            failPlayback(error);
+          }
         });
     }
 
