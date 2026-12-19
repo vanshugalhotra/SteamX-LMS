@@ -68,5 +68,6 @@ they stay in the database and only appear in `Content-Disposition`. Responses ne
 ## Retention
 
 Deletes only add delete markers. Noncurrent versions expire after 30 days, and incomplete multipart
-uploads abort after 1 day, so purged data can remain in S3 for up to 30 days (and in RDS backups
-for up to 14 days).
+uploads abort after 1 day, so purged data can remain in S3 for up to 30 days. Purged rows remain in
+RDS automated backups for `dbBackupRetentionDays` (staging: 1 day) and in any manual snapshot until
+it is deleted. Recovery: [Backup and restore](./operations/runbooks/backup-restore.md).

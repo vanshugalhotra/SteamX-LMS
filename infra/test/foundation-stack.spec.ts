@@ -5,6 +5,12 @@ import { FoundationStack } from '../lib/foundation-stack.js';
 import { stagingConfig } from '../lib/environments/staging.js';
 
 const alertEmails = ['oncall@example.com', 'lead@example.com'];
+// What a production config must set for data protection (INFRA-14).
+const PRODUCTION_SHAPED_DATA = {
+  protectData: true,
+  dbBackupRetentionDays: 14,
+  dbFinalSnapshotOnDelete: true,
+};
 const testAccount = '123456789012';
 vi.setConfig({ testTimeout: 30000 });
 
@@ -14,7 +20,12 @@ function createFoundationStack(
   localDev = false,
 ) {
   const account = testAccount;
-  const config = { ...stagingConfig, account, protectData, mediaSigningPublicKeyPem };
+  const config = {
+    ...stagingConfig,
+    account,
+    mediaSigningPublicKeyPem,
+    ...(protectData ? PRODUCTION_SHAPED_DATA : {}),
+  };
   const app = new App({
     context: {
       'hosted-zone:account=123456789012:domainName=version26.in:region=ap-south-1': {
@@ -900,13 +911,34 @@ describe('protectData flag', () => {
     }
   });
 
-  it('uses RETAIN removal policy for RDS and buckets when protectData is true', () => {
-    const { template } = createFoundationStack(true);
+  it('keeps staging database deletion settings unchanged', () => {
+    const { template } = createFoundationStack(false);
     const instances = Object.values(template.findResources('AWS::RDS::DBInstance'));
     expect(instances[0]).toMatchObject({
-      DeletionPolicy: 'Retain',
-      Properties: { DeletionProtection: true },
+      DeletionPolicy: 'Delete',
+      UpdateReplacePolicy: 'Delete',
+      Properties: {
+        BackupRetentionPeriod: 1,
+        PreferredBackupWindow: '19:00-19:30',
+        DeleteAutomatedBackups: true,
+      },
     });
+  });
+
+  it('protects production-shaped data: final snapshot, deletion protection, 7+ days of backups', () => {
+    const { template } = createFoundationStack(true);
+    const instances = Object.values(template.findResources('AWS::RDS::DBInstance'));
+    expect(instances).toHaveLength(1);
+    expect(instances[0]).toMatchObject({
+      DeletionPolicy: 'Snapshot',
+      UpdateReplacePolicy: 'Snapshot',
+      Properties: {
+        DeletionProtection: true,
+        DeleteAutomatedBackups: false,
+        BackupRetentionPeriod: PRODUCTION_SHAPED_DATA.dbBackupRetentionDays,
+      },
+    });
+    expect(instances[0]?.Properties?.BackupRetentionPeriod).toBeGreaterThanOrEqual(7);
     const buckets = Object.values(template.findResources('AWS::S3::Bucket'));
     for (const bucket of buckets) {
       expect(bucket.DeletionPolicy).toBe('Retain');

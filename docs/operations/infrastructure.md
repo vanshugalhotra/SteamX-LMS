@@ -66,19 +66,26 @@ Destroying Foundation deletes all data.
 
 ## Data protection and backups
 
-| Resource               | `protectData: false` (staging)  | `protectData: true`         |
-| ---------------------- | ------------------------------- | --------------------------- |
-| RDS                    | DESTROY, no deletion protection | RETAIN, deletion protection |
-| S3, ECR, secrets, logs | DESTROY (buckets auto-emptied)  | RETAIN                      |
+| Setting (environment config)           | Staging       | Production (required when its config is added)  |
+| -------------------------------------- | ------------- | ----------------------------------------------- |
+| `protectData`                          | `false`       | `true`                                          |
+| `dbBackupRetentionDays` (= PITR reach) | 1             | 14 (INFRA-16; the CDK test requires at least 7) |
+| `dbBackupWindowUtc`                    | `19:00-19:30` | `19:00-19:30` (00:30 IST)                       |
+| `dbFinalSnapshotOnDelete`              | `false`       | `true` (synth fails without it when protected)  |
 
-- RDS automated backups: `dbBackupRetentionDays` per environment (staging: 1 day).
+| Resource               | `protectData: false` (staging)  | `protectData: true`                                              |
+| ---------------------- | ------------------------------- | ---------------------------------------------------------------- |
+| RDS                    | DESTROY, no deletion protection | Deletion protection; final snapshot if deleted; backups retained |
+| S3, ECR, secrets, logs | DESTROY (buckets auto-emptied)  | RETAIN                                                           |
+
+- The maintenance window is fixed at Sunday 20:00-20:30 UTC; the backup window must not overlap it.
 - S3 buckets are versioned. A delete only adds a delete marker, and noncurrent versions expire
   after 30 days. Pending submission uploads expire after 1 day.
-- **No restore procedure has been written or tested.** A purge, or a bad data change, can only be
-  undone by restoring RDS to a new instance and pointing the app at it. Plan this before
-  production. Production prerequisites (INFRA-16): a reviewer-protected `production` GitHub
-  environment with its own deploy role, a snapshot before each deploy, and 14-day point-in-time
-  recovery.
+- Restores always go to a new instance; the [Backup and restore runbook](./runbooks/backup-restore.md)
+  covers point-in-time and snapshot restores, S3 undelete, pre-migration snapshots, and RTO/RPO from
+  the staging drill.
+- Other production prerequisites (INFRA-16): a reviewer-protected `production` GitHub environment
+  with its own deploy role, and a snapshot before each deploy (manual today, section 6 of the runbook).
 
 ## Monitoring
 

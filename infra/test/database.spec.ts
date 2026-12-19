@@ -19,6 +19,8 @@ describe('Database', () => {
       securityGroup,
       instanceType: 't4g.micro',
       backupRetentionDays: 1,
+      backupWindowUtc: '19:00-19:30',
+      finalSnapshotOnDelete: false,
       maxAllocatedStorageGb: 25,
       retainOnDelete: true,
     });
@@ -30,6 +32,38 @@ describe('Database', () => {
     expect(instances[0]).toMatchObject({
       DeletionPolicy: 'Retain',
       Properties: { DeletionProtection: true },
+    });
+  });
+
+  it('takes a final snapshot on delete when finalSnapshotOnDelete is true', () => {
+    const stack = new Stack(new App(), 'SnapshotDatabaseStack');
+    const vpc = new ec2.Vpc(stack, 'Vpc', {
+      maxAzs: 2,
+      natGateways: 0,
+      subnetConfiguration: [{ name: 'isolated', subnetType: ec2.SubnetType.PRIVATE_ISOLATED }],
+    });
+    const securityGroup = new ec2.SecurityGroup(stack, 'DatabaseSecurityGroup', { vpc });
+    new Database(stack, 'Database', {
+      vpc,
+      securityGroup,
+      instanceType: 't4g.micro',
+      backupRetentionDays: 14,
+      backupWindowUtc: '18:00-18:30',
+      finalSnapshotOnDelete: true,
+      maxAllocatedStorageGb: 25,
+      retainOnDelete: true,
+    });
+
+    const instances = Object.values(
+      Template.fromStack(stack).findResources('AWS::RDS::DBInstance'),
+    );
+    expect(instances[0]).toMatchObject({
+      DeletionPolicy: 'Snapshot',
+      Properties: {
+        DeletionProtection: true,
+        BackupRetentionPeriod: 14,
+        PreferredBackupWindow: '18:00-18:30',
+      },
     });
   });
 
@@ -46,6 +80,8 @@ describe('Database', () => {
       securityGroup,
       instanceType: 't4g.micro',
       backupRetentionDays: 1,
+      backupWindowUtc: '19:00-19:30',
+      finalSnapshotOnDelete: false,
       maxAllocatedStorageGb: 25,
       retainOnDelete: false,
     });

@@ -55,6 +55,7 @@ Destructive commands ask for confirmation.
   keep serving.
 - To go back by hand, run **Actions → Backend deploy (staging)** with `image_tag` set to an earlier
   short SHA. The image must still be in ECR.
+- Before a risky migration, take a manual snapshot ([Backup and restore](./backup-restore.md#6-before-a-risky-migration-and-after-a-failed-one)).
 - If a migration fails, the old tasks keep serving. Fix forward with a new migration. If Prisma
   recorded the migration as failed, use ECS Exec in a running task and run
   `prisma migrate resolve --rolled-back <name>` or `--applied <name>`, whichever matches the real
