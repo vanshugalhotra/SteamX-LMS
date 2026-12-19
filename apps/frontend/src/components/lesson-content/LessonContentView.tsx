@@ -1,7 +1,16 @@
 import { useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { ChevronDown, FileText, Image as ImageIcon, Play, Video } from 'lucide-react';
+import {
+  ChevronDown,
+  FileText,
+  Image as ImageIcon,
+  Pause,
+  Play,
+  Video,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -55,6 +64,12 @@ function getString(content: Record<string, unknown>, key: string) {
   return typeof value === 'string' ? value : '';
 }
 
+function formatVideoTime(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = String(Math.floor(seconds % 60)).padStart(2, '0');
+  return `${String(minutes)}:${remainingSeconds}`;
+}
+
 function RichTextView({ value }: { value: unknown }) {
   const editor = useEditor({
     extensions: RICH_TEXT_EXTENSIONS,
@@ -81,6 +96,10 @@ function AssetBlockView({
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [videoStarted, setVideoStarted] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const [videoMuted, setVideoMuted] = useState(true);
+  const [videoCurrentTime, setVideoCurrentTime] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const assetId = block.assetId ?? '';
   const archived = asset?.status === 'ARCHIVED';
@@ -142,6 +161,41 @@ function AssetBlockView({
   const onMediaError = () => {
     setFailedUrl(url);
   };
+  const playVideo = () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    setVideoStarted(true);
+    void video
+      .play()
+      .then(() => {
+        setVideoPlaying(true);
+      })
+      .catch(() => {
+        setVideoStarted(false);
+        setVideoPlaying(false);
+      });
+  };
+  const toggleVideoPlayback = () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (videoPlaying) {
+      video.pause();
+      setVideoPlaying(false);
+      return;
+    }
+
+    playVideo();
+  };
+  const toggleVideoMuted = () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const muted = !video.muted;
+    video.muted = muted;
+    setVideoMuted(muted);
+  };
   const figcaption = caption ? (
     <figcaption className="mt-2 text-sm text-gray-600">{caption}</figcaption>
   ) : null;
@@ -171,14 +225,32 @@ function AssetBlockView({
           <video
             ref={videoRef}
             src={url}
-            controls={videoStarted}
-            controlsList="nofullscreen"
+            aria-label="Lesson video"
+            controls={false}
+            disablePictureInPicture
+            disableRemotePlayback
             preload="metadata"
-            muted
+            muted={videoMuted}
             playsInline
             onError={onMediaError}
             onPlay={() => {
               setVideoStarted(true);
+              setVideoPlaying(true);
+            }}
+            onPause={() => {
+              setVideoPlaying(false);
+            }}
+            onEnded={() => {
+              setVideoPlaying(false);
+            }}
+            onTimeUpdate={() => {
+              setVideoCurrentTime(videoRef.current?.currentTime ?? 0);
+            }}
+            onDurationChange={() => {
+              const duration = videoRef.current?.duration;
+              if (duration !== undefined && Number.isFinite(duration)) {
+                setVideoDuration(duration);
+              }
             }}
             className="aspect-video w-full bg-brand-navy"
           />
@@ -187,17 +259,58 @@ function AssetBlockView({
               type="button"
               aria-label="Play video"
               className="absolute inset-0 z-10 grid place-items-center bg-transparent outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring/70"
-              onClick={() => {
-                setVideoStarted(true);
-                void videoRef.current?.play().catch(() => {
-                  setVideoStarted(false);
-                });
-              }}
+              onClick={playVideo}
             >
               <span className="grid size-14 place-items-center rounded-full bg-brand-coral text-brand-navy shadow-lg">
                 <Play className="ml-1 size-6 fill-current" aria-hidden="true" />
               </span>
             </button>
+          )}
+          {videoStarted && (
+            <div className="watermark-video-controls">
+              <button
+                type="button"
+                aria-label={videoPlaying ? 'Pause video' : 'Play video'}
+                onClick={toggleVideoPlayback}
+                className="grid size-8 shrink-0 place-items-center rounded-full text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
+              >
+                {videoPlaying ? (
+                  <Pause className="size-4 fill-current" aria-hidden="true" />
+                ) : (
+                  <Play className="size-4 fill-current" aria-hidden="true" />
+                )}
+              </button>
+              <input
+                type="range"
+                aria-label="Seek video"
+                min={0}
+                max={videoDuration || 1}
+                step={0.1}
+                value={Math.min(videoCurrentTime, videoDuration || 0)}
+                disabled={!videoDuration}
+                onChange={(event) => {
+                  const currentTime = Number(event.currentTarget.value);
+                  if (videoRef.current) videoRef.current.currentTime = currentTime;
+                  setVideoCurrentTime(currentTime);
+                }}
+                className="min-w-0 flex-1 accent-brand-coral disabled:opacity-50"
+              />
+              <span className="shrink-0 text-xs tabular-nums text-white" aria-live="off">
+                {formatVideoTime(videoCurrentTime)} / {formatVideoTime(videoDuration)}
+              </span>
+              <button
+                type="button"
+                aria-label={videoMuted ? 'Unmute video' : 'Mute video'}
+                onClick={toggleVideoMuted}
+                className="grid size-8 shrink-0 place-items-center rounded-full text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
+              >
+                {videoMuted ? (
+                  <VolumeX className="size-4" aria-hidden="true" />
+                ) : (
+                  <Volume2 className="size-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           )}
         </Watermark>
         {figcaption}

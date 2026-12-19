@@ -33,7 +33,6 @@ export function Watermark({
   driftIntervalMs = 25_000,
 }: WatermarkProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => new Date());
   const [position, setPosition] = useState(0);
   const [expanded, setExpanded] = useState(false);
@@ -56,36 +55,6 @@ export function Watermark({
       window.clearInterval(timer);
     };
   }, [driftIntervalMs]);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    const overlay = overlayRef.current;
-    if (!container || !overlay || !identity) return;
-
-    const observer = new MutationObserver(() => {
-      if (!container.contains(overlay)) container.append(overlay);
-      const expectedClassName = `watermark-overlay watermark-position-${String(position)}`;
-      if (overlay.className !== expectedClassName) overlay.className = expectedClassName;
-      if (overlay.hasAttribute('hidden')) overlay.removeAttribute('hidden');
-
-      const style = window.getComputedStyle(overlay);
-      if (style.display === 'none') overlay.style.setProperty('display', 'block', 'important');
-      if (style.visibility === 'hidden') {
-        overlay.style.setProperty('visibility', 'visible', 'important');
-      }
-      if (style.opacity === '0') overlay.style.setProperty('opacity', '0.62', 'important');
-    });
-
-    observer.observe(container, {
-      attributes: true,
-      attributeFilter: ['class', 'hidden', 'style'],
-      childList: true,
-      subtree: true,
-    });
-    return () => {
-      observer.disconnect();
-    };
-  }, [identity, position]);
 
   useEffect(() => {
     const syncFullscreenState = () => {
@@ -138,7 +107,6 @@ export function Watermark({
       <div className="watermark-content">{children}</div>
       {watermarkText && (
         <div
-          ref={overlayRef}
           className={`watermark-overlay watermark-position-${String(position)}`}
           aria-hidden="true"
         >

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Watermark } from './Watermark';
@@ -101,29 +101,6 @@ it('uses expanded mode instead of native fullscreen on iPhone Safari', async () 
       Reflect.deleteProperty(navigator, 'userAgent');
     }
   }
-});
-
-it('re-adds the watermark overlay if its node is removed', async () => {
-  const { container } = render(
-    <Watermark identity={{ name: 'Taylor Student', steamxId: 'STU-001', schoolName: 'North High' }}>
-      <div>Video content</div>
-    </Watermark>,
-  );
-
-  const overlay = container.querySelector<HTMLDivElement>('.watermark-overlay');
-  expect(overlay).not.toBeNull();
-  overlay?.remove();
-
-  await waitFor(() => {
-    expect(container.querySelector('.watermark-overlay')).toBe(overlay);
-    expect(overlay).toBeInTheDocument();
-  });
-
-  if (!overlay) throw new Error('Expected the watermark overlay to render.');
-  overlay.style.display = 'none';
-  await waitFor(() => {
-    expect(overlay.style.getPropertyValue('display')).toBe('block');
-  });
 });
 
 it('updates the displayed time on the configured interval', () => {

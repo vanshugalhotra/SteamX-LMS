@@ -129,10 +129,6 @@
   object-fit: contain;
 }
 
-.watermark-content > video::-webkit-media-controls-fullscreen-button {
-  display: none;
-}
-
 .watermark-container:fullscreen,
 .watermark-expanded {
   position: fixed;
@@ -210,6 +206,19 @@
 
 .watermark-pdf .watermark-position-3 {
   bottom: 32%;
+}
+
+.watermark-video-controls {
+  position: absolute;
+  z-index: 12;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: linear-gradient(transparent, rgb(0 0 0 / 82%));
+  padding: 1.75rem 0.75rem 0.5rem;
 }
 
 .watermark-fullscreen-button {

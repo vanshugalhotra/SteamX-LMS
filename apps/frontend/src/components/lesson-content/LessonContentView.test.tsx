@@ -147,6 +147,7 @@ it('renders images with optional caption and decorative empty alt text', () => {
 it('shows a video thumbnail and starts playback on request', async () => {
   const user = userEvent.setup();
   const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   const { container } = render(
     <LessonContentView
       blocks={[
@@ -164,13 +165,24 @@ it('shows a video thumbnail and starts playback on request', async () => {
   const video = container.querySelector('video');
   expect(video).toHaveAttribute('preload', 'metadata');
   expect(video).toHaveProperty('muted', true);
-  expect(video).not.toHaveAttribute('controls');
+  expect(video).toHaveProperty('controls', false);
+  expect(video).toHaveAttribute('disablepictureinpicture');
+  expect(video).toHaveAttribute('disableremoteplayback');
   await user.click(screen.getByRole('button', { name: 'Play video' }));
   expect(play).toHaveBeenCalledOnce();
-  expect(video).toHaveAttribute('controls');
+  expect(screen.getByRole('button', { name: 'Pause video' })).toBeInTheDocument();
+  expect(screen.getByRole('slider', { name: 'Seek video' })).toBeInTheDocument();
   expect(screen.getByText(/^Taylor Student · STU-001 · North High ·/)).toBeInTheDocument();
   expect(screen.getByText('Wiring demo')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Pause video' }));
+  expect(pause).toHaveBeenCalledOnce();
+  expect(screen.getByRole('button', { name: 'Play video' })).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Play video' }));
+  expect(play).toHaveBeenCalledTimes(2);
+  await user.click(screen.getByRole('button', { name: 'Unmute video' }));
+  expect(video).toHaveProperty('muted', false);
   play.mockRestore();
+  pause.mockRestore();
 });
 
 it('renders a watermarked PDF viewer with title and caption', () => {
