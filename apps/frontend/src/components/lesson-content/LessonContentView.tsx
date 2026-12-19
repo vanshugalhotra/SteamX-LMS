@@ -6,9 +6,16 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { getErrorMessage } from '@/lib/api-errors';
-import { Watermark, type WatermarkIdentity } from './Watermark';
+import type { WatermarkIdentity } from './Watermark';
+import type { ProtectedPdfReference } from './ProtectedPdfViewer';
 import type { ProtectedVideoReference } from './ProtectedVideoPlayer';
 import { RICH_TEXT_EXTENSIONS } from './rich-text-extensions';
+
+const LazyProtectedPdfViewer = lazy(() =>
+  import('./ProtectedPdfViewer').then(({ ProtectedPdfViewer }) => ({
+    default: ProtectedPdfViewer,
+  })),
+);
 
 const LazyProtectedVideoPlayer = lazy(() =>
   import('./ProtectedVideoPlayer').then(({ ProtectedVideoPlayer }) => ({
@@ -93,7 +100,7 @@ function AssetBlockView({
   const archived = asset?.status === 'ARCHIVED';
   const notReady = asset?.file !== undefined && asset.file?.status !== 'READY';
   const ready = Boolean(assetId) && !archived && !notReady;
-  const access = useAssetUrl(block.type !== 'VIDEO' && ready ? assetId : '');
+  const access = useAssetUrl(block.type === 'IMAGE' && ready ? assetId : '');
   // TODO: Refresh signed URLs on expiry.
   const url = access.data?.url;
   const caption = getString(block.content, 'caption');
@@ -133,6 +140,43 @@ function AssetBlockView({
             key={playerKey}
             reference={reference}
             title={asset?.title ?? 'Lesson video'}
+          />
+        </Suspense>
+        {caption && <figcaption className="mt-2 text-sm text-gray-600">{caption}</figcaption>}
+      </figure>
+    );
+  }
+
+  if (block.type === 'PDF') {
+    const reference: ProtectedPdfReference = lessonReference
+      ? {
+          kind: 'lesson',
+          deliveryId: lessonReference.deliveryId,
+          lessonId: lessonReference.lessonId,
+          assetId,
+        }
+      : { kind: 'asset', assetId };
+    const viewerKey =
+      reference.kind === 'lesson'
+        ? `lesson:${reference.deliveryId}:${reference.lessonId}:${reference.assetId}`
+        : `asset:${reference.assetId}`;
+    return (
+      <figure>
+        <Suspense
+          fallback={
+            <div
+              className="grid min-h-64 place-items-center rounded-2xl bg-brand-side"
+              role="status"
+              aria-label="Loading protected PDF viewer"
+            >
+              <Spinner />
+            </div>
+          }
+        >
+          <LazyProtectedPdfViewer
+            key={viewerKey}
+            reference={reference}
+            title={asset?.title ?? 'Lesson PDF'}
           />
         </Suspense>
         {caption && <figcaption className="mt-2 text-sm text-gray-600">{caption}</figcaption>}
@@ -204,39 +248,7 @@ function AssetBlockView({
     );
   }
 
-  return (
-    <figure className="overflow-hidden rounded-2xl border border-brand-line bg-brand-side">
-      <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-coral text-brand-navy">
-          <FileText className="size-5" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{asset?.title ?? 'PDF document'}</p>
-          <p className="mt-0.5 text-xs text-gray-600">
-            PDF{asset?.file?.originalFilename ? ` · ${asset.file.originalFilename}` : ''}
-          </p>
-        </div>
-      </div>
-      <Watermark
-        identity={access.data?.viewer}
-        className="watermark-pdf h-[min(70vh,48rem)] min-h-96 bg-white"
-      >
-        <div className="watermark-pdf-frame relative h-full min-h-0 bg-white">
-          <iframe
-            src={url}
-            title={asset?.title ?? 'Lesson PDF'}
-            loading="lazy"
-            className="size-full border-0"
-          />
-        </div>
-      </Watermark>
-      {caption && (
-        <figcaption className="border-t border-brand-line px-4 py-3 text-sm text-gray-600 sm:px-5">
-          {caption}
-        </figcaption>
-      )}
-    </figure>
-  );
+  return null;
 }
 
 function LessonBlockView({

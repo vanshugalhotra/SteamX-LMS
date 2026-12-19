@@ -12,6 +12,8 @@ interface WatermarkProps {
   identity?: WatermarkIdentity;
   children: ReactNode;
   className?: string;
+  showWatermark?: boolean;
+  showFullscreenButton?: boolean;
   timestampIntervalMs?: number;
   driftIntervalMs?: number;
 }
@@ -29,6 +31,8 @@ export function Watermark({
   identity,
   children,
   className = '',
+  showWatermark = true,
+  showFullscreenButton = true,
   timestampIntervalMs = 60_000,
   driftIntervalMs = 25_000,
 }: WatermarkProps) {
@@ -105,7 +109,7 @@ export function Watermark({
       }`}
     >
       <div className="watermark-content">{children}</div>
-      {watermarkText && (
+      {showWatermark && watermarkText && (
         <div
           className={`watermark-overlay watermark-position-${String(position)}`}
           aria-hidden="true"
@@ -113,7 +117,7 @@ export function Watermark({
           {watermarkText}
         </div>
       )}
-      {identity && (
+      {showFullscreenButton && identity && (
         <button
           type="button"
           className="watermark-fullscreen-button"
