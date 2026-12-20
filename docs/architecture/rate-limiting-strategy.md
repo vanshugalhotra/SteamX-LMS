@@ -13,6 +13,13 @@ Sized for 2-30 schools. A whole school often shares one public NAT IP, so per-IP
 Health routes skip throttling. `trust proxy = 2` (CloudFront → ALB → app) takes the client IP from
 `X-Forwarded-For`. IPv6 is masked to `/64` in the app.
 
+## Frontend behavior
+
+The frontend reads `Retry-After` from 429 responses, shows one deduplicated global message, and
+disables login submission until the wait has passed. TanStack Query does not retry 4xx responses;
+429 queries are also not automatically refetched on mount or reconnect. Retrying a failed query
+requires an explicit user action.
+
 ## Known limits
 
 - **Counters live in each task's memory.** With up to 2 tasks, the effective limit is up to 2× the

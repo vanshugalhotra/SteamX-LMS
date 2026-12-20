@@ -33,5 +33,8 @@ export function registerSessionHandlers() {
       // TODO: Revisit when role-based routing is in place.
       toast.error(getErrorMessage(error), { id: 'forbidden' });
     },
+    onRateLimited: (error) => {
+      toast.error(getErrorMessage(error), { id: 'rate-limited' });
+    },
   });
 }
