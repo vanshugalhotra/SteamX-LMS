@@ -80,7 +80,9 @@ describe('apiFetch', () => {
     await expect(
       apiFetch('/schools/school-1/purge', { skipForbiddenHandler: true }),
     ).rejects.toMatchObject({ status: 403 });
-    await expect(apiFetch('/schools/school-1/purge', { skipForbiddenHandler: true })).rejects.toMatchObject({
+    await expect(
+      apiFetch('/schools/school-1/purge', { skipForbiddenHandler: true }),
+    ).rejects.toMatchObject({
       status: 401,
     });
 

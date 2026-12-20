@@ -96,7 +96,9 @@ describe('SchoolPurgeAction', () => {
 
     await user.click(screen.getByRole('button', { name: 'Permanently delete school data' }));
     const dialog = screen.getByRole('dialog', { name: 'Permanently delete school data?' });
-    expect(dialog).toHaveTextContent('All users, deliveries, enrollments, assignments, submissions');
+    expect(dialog).toHaveTextContent(
+      'All users, deliveries, enrollments, assignments, submissions',
+    );
     expect(dialog).toHaveTextContent('Course content and the asset library are not affected.');
     expect(dialog).toHaveTextContent('This cannot be undone.');
     const input = within(dialog).getByRole('textbox', { name: 'Type GPS-12 to confirm' });
@@ -145,9 +147,7 @@ describe('SchoolPurgeAction', () => {
     ],
   ])('keeps the confirmation open for %s %s', async (status, code, message) => {
     const user = userEvent.setup();
-    vi.mocked(purgeSchool).mockRejectedValueOnce(
-      new ApiError(status, 'Backend error', { code }),
-    );
+    vi.mocked(purgeSchool).mockRejectedValueOnce(new ApiError(status, 'Backend error', { code }));
     renderAction();
 
     await user.click(screen.getByRole('button', { name: 'Permanently delete school data' }));

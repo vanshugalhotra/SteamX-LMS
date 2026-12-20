@@ -89,9 +89,7 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
         </p>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-danger-line pt-4">
           <p className="text-sm text-gray-700">
-            {isInactive
-              ? 'This action cannot be undone.'
-              : 'Deactivate the school first'}
+            {isInactive ? 'This action cannot be undone.' : 'Deactivate the school first'}
           </p>
           <Button
             type="button"
@@ -146,11 +144,7 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
             )}
           </FormField>
         </div>
-        {errorMessage && (
-          <Alert className="mt-4">
-            {errorMessage}
-          </Alert>
-        )}
+        {errorMessage && <Alert className="mt-4">{errorMessage}</Alert>}
       </ConfirmDialog>
     </>
   );
