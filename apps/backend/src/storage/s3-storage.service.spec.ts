@@ -108,6 +108,13 @@ describe('createS3Client', () => {
     await expect(client.config.requestChecksumCalculation()).resolves.toBe('WHEN_REQUIRED');
     await expect(client.config.responseChecksumValidation()).resolves.toBe('WHEN_REQUIRED');
   });
+
+  // Several S3 calls run in a row per request; three attempts each could outlast the ALB timeout.
+  it('caps each call at two attempts', async () => {
+    const client = createS3Client({ region: 'ap-south-1' });
+
+    await expect(client.config.maxAttempts()).resolves.toBe(2);
+  });
 });
 
 describe('S3StorageService.createUploadUrl', () => {
@@ -329,6 +336,18 @@ describe('S3StorageService.readFirstBytes', () => {
     send.mockRejectedValueOnce(makeS3Error('NoSuchKey', 404));
 
     await expect(service.readFirstBytes(ASSET_KEY, 12)).rejects.toThrow(StorageObjectNotFoundError);
+  });
+
+  it('turns a timeout while reading the body into 503 STORAGE_UNAVAILABLE', async () => {
+    const { service, send } = createService();
+    const timeout = makeS3Error('TimeoutError');
+    send.mockResolvedValueOnce({ Body: { transformToByteArray: () => Promise.reject(timeout) } });
+
+    const error = await service.readFirstBytes(ASSET_KEY, 12).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getStatus()).toBe(503);
+    expect((error as HttpException).cause).toBe(timeout);
   });
 });
 

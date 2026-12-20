@@ -36,6 +36,9 @@ import {
 export const S3_CLIENT = Symbol('S3_CLIENT');
 const S3_REQUEST_TIMEOUT_MS = 15_000;
 const S3_CONNECTION_TIMEOUT_MS = 5_000;
+// One retry, not the SDK's two: request paths make several S3 calls in a row, and three
+// 15 s attempts each could outlast the ALB's 60 s idle timeout while S3 is degraded.
+const S3_MAX_ATTEMPTS = 2;
 // Must match the bucket lifecycle tag filter in infra (private-bucket.ts).
 const PENDING_SUBMISSION_TAG = 'submission-state=pending' as const;
 const FINAL_SUBMISSION_TAG = 'submission-state=final';
@@ -50,6 +53,7 @@ export interface S3StorageClientOptions {
 export function createS3Client(options: S3StorageClientOptions): S3Client {
   const clientOptions: S3ClientConfig = {
     region: options.region,
+    maxAttempts: S3_MAX_ATTEMPTS,
     requestHandler: new NodeHttpHandler({
       connectionTimeout: S3_CONNECTION_TIMEOUT_MS,
       requestTimeout: S3_REQUEST_TIMEOUT_MS,
@@ -314,18 +318,20 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     }
 
     try {
-      const result = await sendToS3(
-        this.client.send(
-          new GetObjectCommand({
-            Bucket: this.bucketForKey(key),
-            Key: key,
-            Range: `bytes=0-${length - 1}`,
-          }),
-        ),
+      // The body is read inside sendToS3: a timeout mid-body is as transient as one before headers.
+      const bytes = await sendToS3(
+        this.client
+          .send(
+            new GetObjectCommand({
+              Bucket: this.bucketForKey(key),
+              Key: key,
+              Range: `bytes=0-${length - 1}`,
+            }),
+          )
+          .then(async (result) =>
+            result.Body ? Buffer.from(await result.Body.transformToByteArray()) : Buffer.alloc(0),
+          ),
       );
-      const bytes = result.Body
-        ? Buffer.from(await result.Body.transformToByteArray())
-        : Buffer.alloc(0);
       this.logger.debug(
         { operation: 'readFirstBytes', area: keyArea(key), size: bytes.length },
         'Read object bytes',

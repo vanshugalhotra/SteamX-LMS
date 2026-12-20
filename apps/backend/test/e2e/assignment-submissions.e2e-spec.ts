@@ -715,6 +715,23 @@ describe('Assignment submissions and grading (e2e)', () => {
     expectError(await teacherDownload(otherDeliveryId), 404, 'NOT_FOUND');
   });
 
+  // Files are checked and copied in parallel; the stored order must still follow the request.
+  it('keeps the request order of several files', async () => {
+    const assignment = await publishAssignment(fileBlueprint(3));
+    const itemId = assignment.items[0]!.id;
+    const names = ['a.pdf', 'b.pdf', 'c.pdf'];
+    const files = [];
+    for (const filename of names) {
+      files.push({ pendingKey: await uploadPdf(assignment.id, itemId), filename });
+    }
+
+    const submitted = await submit(assignment.id, [], [{ itemId, files }]).expect(200);
+
+    expect(submitted.body.files.map((file: { filename: string }) => file.filename)).toEqual(names);
+    const stored = await storedSubmission(assignment.id);
+    expect(stored.files.every((file) => storage.has(file.storageKey))).toBe(true);
+  });
+
   it('queues the replaced file for cleanup when a student resubmits', async () => {
     const assignment = await publishAssignment(fileBlueprint(1, true));
     const itemId = assignment.items[0]!.id;

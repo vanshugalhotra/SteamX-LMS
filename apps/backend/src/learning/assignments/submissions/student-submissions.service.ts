@@ -51,6 +51,14 @@ import {
 } from './submission-files.js';
 import { DOWNLOAD_URL_TTL_SECONDS } from '../../../config/app-constants.js';
 
+/** A pending upload that passed the request-only checks and still needs its S3 checks. */
+type PendingSubmissionFile = {
+  itemId: string;
+  pendingKey: string;
+  filename: string;
+  config: ReturnType<typeof fileUploadConfig>;
+};
+
 /** Submits and replaces complete answer and file sets within the student's delivery scope. */
 @Injectable()
 export class StudentSubmissionsService {
@@ -162,19 +170,29 @@ export class StudentSubmissionsService {
       let result: Awaited<ReturnType<StudentSubmissionsRepository['submit']>>;
 
       try {
-        const finalFiles: NewSubmissionFile[] = [];
-        for (const file of files) {
-          const storageKey = `submissions/${access.schoolId}/${submissionId}/${file.itemId}/${randomUUID().toLowerCase()}${extensionForMime(file.mimeType)}`;
-          copiedKeys.push(storageKey);
-          await this.storage.copyObject(file.pendingKey, storageKey);
-          finalFiles.push({
-            itemId: file.itemId,
-            filename: file.filename,
-            mimeType: file.mimeType,
-            sizeBytes: file.sizeBytes,
-            storageKey,
-          });
+        const planned = files.map((file) => ({
+          file,
+          storageKey: `submissions/${access.schoolId}/${submissionId}/${file.itemId}/${randomUUID().toLowerCase()}${extensionForMime(file.mimeType)}`,
+        }));
+        copiedKeys.push(...planned.map(({ storageKey }) => storageKey));
+        // Parallel copies keep the request short; every copy settles before a failure is
+        // rethrown, so the cleanup below never races an in-flight copy.
+        const copies = await Promise.allSettled(
+          planned.map(({ file, storageKey }) =>
+            this.storage.copyObject(file.pendingKey, storageKey),
+          ),
+        );
+        const failedCopy = copies.find((copy) => copy.status === 'rejected');
+        if (failedCopy) {
+          throw failedCopy.reason;
         }
+        const finalFiles: NewSubmissionFile[] = planned.map(({ file, storageKey }) => ({
+          itemId: file.itemId,
+          filename: file.filename,
+          mimeType: file.mimeType,
+          sizeBytes: file.sizeBytes,
+          storageKey,
+        }));
 
         result = await this.submissions.submit({
           submissionId,
@@ -299,6 +317,7 @@ export class StudentSubmissionsService {
     }
 
     const candidates: SubmissionFileCandidate[] = [];
+    const pendingFiles: PendingSubmissionFile[] = [];
     const pendingKeys = new Set<string>();
     for (const item of items) {
       const groupsForItem = groupsByItem.get(item.id) ?? [];
@@ -354,40 +373,69 @@ export class StudentSubmissionsService {
         if (files.length > config.maxFiles) {
           continue;
         }
-
-        const head = await this.storage.head(file.pendingKey);
-        if (!head) {
-          throw new ConflictException(API_ERROR.SUBMISSION_UPLOAD_NOT_COMPLETE);
-        }
-        const mimeType = normalizeContentType(head.contentType);
-        const fileType = MIME_TYPES[mimeType as keyof typeof MIME_TYPES];
-        if (
-          !fileType ||
-          !config.allowedTypes.includes(fileType.category) ||
-          head.sizeBytes <= 0 ||
-          head.sizeBytes > fileSizeLimit(config.maxSizeMb)
-        ) {
-          problems.push({ itemId: item.id, rule: 'uploadedFileTypeOrSizeInvalid' });
-          continue;
-        }
-        const prefix = await this.readPendingPrefix(file.pendingKey);
-        if (!hasExpectedFileMagic(mimeType, prefix)) {
-          problems.push({ itemId: item.id, rule: 'uploadedFileTypeOrSizeInvalid' });
-          continue;
-        }
-        candidates.push({
+        pendingFiles.push({
           itemId: item.id,
           pendingKey: file.pendingKey,
           filename: file.filename.trim(),
-          mimeType,
-          sizeBytes: head.sizeBytes,
+          config,
         });
+      }
+    }
+
+    // Files are independent, so their S3 checks run in parallel. Results are read in request
+    // order, so the first failing file decides the error, as it did when checked one by one.
+    const inspections = await Promise.allSettled(
+      pendingFiles.map((file) => this.inspectPendingFile(file)),
+    );
+    for (const inspection of inspections) {
+      if (inspection.status === 'rejected') {
+        throw inspection.reason;
+      }
+      if ('rule' in inspection.value) {
+        problems.push(inspection.value);
+      } else {
+        candidates.push(inspection.value);
       }
     }
     if (problems.length > 0) {
       throw invalidSubmission(problems);
     }
     return candidates;
+  }
+
+  /**
+   * Checks one pending upload's stored type, size and magic bytes.
+   * Throws 409 SUBMISSION_UPLOAD_NOT_COMPLETE when the upload is missing.
+   */
+  private async inspectPendingFile(
+    file: PendingSubmissionFile,
+  ): Promise<SubmissionFileCandidate | { itemId: string; rule: string }> {
+    const invalid = { itemId: file.itemId, rule: 'uploadedFileTypeOrSizeInvalid' };
+    const head = await this.storage.head(file.pendingKey);
+    if (!head) {
+      throw new ConflictException(API_ERROR.SUBMISSION_UPLOAD_NOT_COMPLETE);
+    }
+    const mimeType = normalizeContentType(head.contentType);
+    const fileType = MIME_TYPES[mimeType as keyof typeof MIME_TYPES];
+    if (
+      !fileType ||
+      !file.config.allowedTypes.includes(fileType.category) ||
+      head.sizeBytes <= 0 ||
+      head.sizeBytes > fileSizeLimit(file.config.maxSizeMb)
+    ) {
+      return invalid;
+    }
+    const prefix = await this.readPendingPrefix(file.pendingKey);
+    if (!hasExpectedFileMagic(mimeType, prefix)) {
+      return invalid;
+    }
+    return {
+      itemId: file.itemId,
+      pendingKey: file.pendingKey,
+      filename: file.filename,
+      mimeType,
+      sizeBytes: head.sizeBytes,
+    };
   }
 
   /** Reads the magic bytes; a pending upload that expired after HEAD answers like a missing one. */
