@@ -58,6 +58,7 @@ export interface DeliveryAssignmentDetail extends DeliveryAssignmentSummary {
 }
 
 export interface CreateDeliveryAssignmentPayload {
+  id: string;
   title: string;
   description?: string | null;
   dueAt?: string | null;

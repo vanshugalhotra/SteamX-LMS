@@ -38,6 +38,7 @@ export interface UserListParams {
 }
 
 export interface CreateTeacherPayload {
+  id: string;
   name: string;
   password: string;
   email?: string | null;
@@ -47,6 +48,7 @@ export interface CreateTeacherPayload {
 }
 
 export interface CreateStudentPayload {
+  id: string;
   name: string;
   password: string;
   classSectionId: string;

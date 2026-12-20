@@ -3,16 +3,21 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
-import type { User, UserListParams } from '../../users/model/types';
+import type { CreateTeacherPayload, User, UserListParams } from '../../users/model/types';
 
-const { useUsersMock, useUserMock, refetchMock, createMock } = vi.hoisted(() => ({
+const { useUsersMock, useUserMock, refetchMock, createMock, toastMessageMock } = vi.hoisted(() => ({
   useUsersMock: vi.fn(),
   useUserMock: vi.fn(),
   refetchMock: vi.fn(),
-  createMock: vi.fn(),
+  createMock: vi.fn<(payload: CreateTeacherPayload) => Promise<unknown>>(),
+  toastMessageMock: vi.fn(),
 }));
 
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), message: toastMessageMock },
+}));
 vi.mock('../../users/queries', () => ({
   useUsers: useUsersMock,
   useUser: useUserMock,
@@ -166,6 +171,29 @@ describe('Teachers pages', () => {
 
     await user.type(screen.getByLabelText(/Password/), 'Password1');
     expect(progress).toHaveAttribute('aria-valuenow', '3');
+  });
+
+  it('treats a duplicate create as already created and explains password reset', async () => {
+    const user = userEvent.setup();
+    createMock.mockRejectedValueOnce(
+      new ApiError(409, 'Duplicate request', { code: 'DUPLICATE_REQUEST' }),
+    );
+    renderPage(PATHS.admin.teacherNew);
+
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Alex Teacher');
+    await user.click(screen.getByRole('combobox', { name: /School/ }));
+    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
+    await user.type(screen.getByLabelText(/Password/), 'Password1');
+    await user.click(screen.getByRole('button', { name: 'Create teacher' }));
+
+    await waitFor(() => {
+      expect(toastMessageMock).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'If you did not see the temporary password, reset the teacher’s password',
+        ),
+      );
+    });
+    expect(await screen.findByRole('heading', { name: 'Teachers' })).toBeInTheDocument();
   });
 
   it.each([

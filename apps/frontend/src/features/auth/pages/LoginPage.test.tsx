@@ -98,6 +98,23 @@ describe('LoginPage', () => {
     expect(await screen.findByText(/Check your SteamX ID and password/)).toBeInTheDocument();
   });
 
+  it('shows a 429 message inline and keeps sign-in disabled until Retry-After passes', async () => {
+    loginApi.mockRejectedValue(
+      new ApiError(429, 'Too many requests', { code: 'TOO_MANY_REQUESTS' }, 1),
+    );
+    renderLogin();
+
+    await fillAndSubmit('SCH-001', 'secret-pass');
+
+    expect(
+      await screen.findByText('Too many requests. Please wait 1 second and try again.'),
+    ).toBeInTheDocument();
+    const submitButton = screen.getByRole('button', { name: /Sign in|Signing in/ });
+    expect(submitButton).toBeDisabled();
+    await waitFor(() => expect(submitButton).toBeEnabled(), { timeout: 2000 });
+    expect(loginApi).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the network message when the request fails to connect', async () => {
     loginApi.mockRejectedValue(new ApiError(0, 'Network error'));
     renderLogin();
