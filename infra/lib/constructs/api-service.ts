@@ -14,7 +14,7 @@ import {
 import { Construct } from 'constructs';
 import { API_PORT } from './network.js';
 import type { EnvConfig } from '../environments/types.js';
-import { ecsClusterName } from '../naming.js';
+import { apiLogGroupName, ecsClusterName } from '../naming.js';
 
 export interface ApiServiceProps {
   config: EnvConfig;
@@ -127,7 +127,7 @@ export class ApiService extends Construct {
 
     const removalPolicy = props.config.protectData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
     this.logGroup = new logs.LogGroup(this, 'ApiLogGroup', {
-      logGroupName: `/steamx/${props.config.envName}/api`,
+      logGroupName: apiLogGroupName(props.config.envName),
       retention:
         props.config.cloudWatchRetentionDays === 90
           ? logs.RetentionDays.THREE_MONTHS

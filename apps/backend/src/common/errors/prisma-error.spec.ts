@@ -140,6 +140,9 @@ describe('Prisma error helpers', () => {
     ['P2002', 409, 'CONFLICT'],
     ['P2003', 409, 'RELATED_DATA_CONFLICT'],
     ['P2025', 404, 'NOT_FOUND'],
+    ['P1001', 503, 'DATABASE_UNAVAILABLE'],
+    ['P1002', 503, 'DATABASE_UNAVAILABLE'],
+    ['P1017', 503, 'DATABASE_UNAVAILABLE'],
   ])('maps %s to its generic HTTP response', (code, status, publicCode) => {
     const mapped = mapPrismaError(createPrismaError(code));
 

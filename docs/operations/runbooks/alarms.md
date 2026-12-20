@@ -86,7 +86,7 @@ and `warn` slow-query lines. Performance Insights is not enabled.
 
 **Means:** more than `dbConnections` connections for 15 minutes. Normal is up to tasks ×
 `DB_POOL_MAX` (10), and about 80 is the t4g.micro limit.
-**First check:** `runningCount` (see api-not-running) and any `Database connection pool exhausted`
+**First check:** `runningCount` (see api-not-running) and any `Database unavailable`
 error lines. Something other than the app may be holding connections, such as a stuck ECS Exec session.
 
 ## Reading logs

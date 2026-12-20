@@ -3,6 +3,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it, vi } from 'vitest';
 import { AppStack } from '../lib/app-stack.js';
 import { FoundationStack } from '../lib/foundation-stack.js';
+import { ERROR_LOG_FILTER_PATTERN, errorLogsLink } from '../lib/constructs/monitoring.js';
 import { API_PORT } from '../lib/constructs/network.js';
 import { stagingConfig } from '../lib/environments/staging.js';
 import type { EnvConfig } from '../lib/environments/types.js';
@@ -470,6 +471,33 @@ describe('AppStack alarms', () => {
         AlarmActions: importedTopic,
         OKActions: importedTopic,
       });
+    }
+  });
+
+  // The alarm email is where an alert starts, so it must open the right logs in one click.
+  it('links each API alarm email to the error lines of the API log group', () => {
+    const link = errorLogsLink(stagingConfig);
+    const [, fragment = ''] = link.split('#logsV2:log-groups/log-group/');
+    const decode = (value: string) =>
+      decodeURIComponent(decodeURIComponent(value.replaceAll('$', '%')));
+    const [logGroup = '', rest = ''] = fragment.split('/log-events');
+    const params = new URLSearchParams(decodeURIComponent(rest.replaceAll('$', '%')));
+
+    expect(link).toMatch(
+      /^https:\/\/ap-south-1\.console\.aws\.amazon\.com\/cloudwatch\/home\?region=ap-south-1#/,
+    );
+    expect(decode(logGroup)).toBe('/steamx/staging/api');
+    expect(params.get('filterPattern')).toBe(ERROR_LOG_FILTER_PATTERN);
+    expect(params.get('start')).toBe('-10800000');
+    // Mail clients end a clickable link at spaces, quotes or brackets.
+    expect(link).not.toMatch(/[\s"'()<>{}]/);
+
+    const descriptions = Object.values(
+      createAppTemplate().findResources('AWS::CloudWatch::Alarm'),
+    ).map((resource) => String(getProperties(resource).AlarmDescription));
+    expect(descriptions).toHaveLength(3);
+    for (const description of descriptions) {
+      expect(description.endsWith(` Error logs: ${link}`)).toBe(true);
     }
   });
 
