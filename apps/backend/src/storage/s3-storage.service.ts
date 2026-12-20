@@ -11,7 +11,12 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
-import { Inject, Injectable, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  OnApplicationShutdown,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { API_ERROR } from '../common/errors/api-errors.js';
@@ -180,7 +185,7 @@ async function sendToS3<T>(request: Promise<T>): Promise<T> {
 
 /** S3 implementation behind the application-facing StorageService abstraction. */
 @Injectable()
-export class S3StorageService extends StorageService implements OnModuleDestroy {
+export class S3StorageService extends StorageService implements OnApplicationShutdown {
   private readonly mediaBucket: string;
   private readonly uploadsBucket: string;
   private readonly uploadUrlTtlSeconds: number;
@@ -439,8 +444,8 @@ export class S3StorageService extends StorageService implements OnModuleDestroy 
     }
   }
 
-  /** Closes the shared S3 client when Nest shuts down. */
-  async onModuleDestroy(): Promise<void> {
+  /** Closes the shared S3 client in the last shutdown step, after in-flight requests finish. */
+  async onApplicationShutdown(): Promise<void> {
     this.client.destroy();
   }
 

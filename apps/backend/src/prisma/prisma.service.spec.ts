@@ -1,4 +1,6 @@
+import { Injectable, type BeforeApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
 import { PinoLogger } from 'nestjs-pino';
 import { Pool } from 'pg';
 import type { Env } from '../config/env.schema.js';
@@ -65,7 +67,7 @@ describe('PrismaService', () => {
     const poolEnd = vi.spyOn(Pool.prototype, 'end').mockResolvedValue();
 
     try {
-      await prisma.onModuleDestroy();
+      await prisma.onApplicationShutdown();
 
       expect(disconnect).toHaveBeenCalledOnce();
       expect(poolEnd).toHaveBeenCalledOnce();
@@ -74,6 +76,39 @@ describe('PrismaService', () => {
       disconnect.mockRestore();
       poolEnd.mockRestore();
       logInfo.mockRestore();
+    }
+  });
+
+  // Schedulers stop in beforeApplicationShutdown and Nest closes HTTP after it; the DB must outlive both.
+  it('keeps the database open until the last shutdown step', async () => {
+    const disconnect = vi.spyOn(PrismaService.prototype, '$disconnect').mockResolvedValue();
+    const poolEnd = vi.spyOn(Pool.prototype, 'end').mockResolvedValue();
+    const closedBeforeSchedulersStopped: boolean[] = [];
+
+    @Injectable()
+    class SchedulerProbe implements BeforeApplicationShutdown {
+      beforeApplicationShutdown(): void {
+        closedBeforeSchedulersStopped.push(disconnect.mock.calls.length > 0);
+      }
+    }
+
+    try {
+      const moduleRef = await Test.createTestingModule({
+        providers: [
+          PrismaService,
+          SchedulerProbe,
+          { provide: ConfigService, useValue: createConfig() },
+          { provide: PinoLogger, useValue: createLogger() },
+        ],
+      }).compile();
+
+      await moduleRef.close();
+
+      expect(closedBeforeSchedulersStopped).toEqual([false]);
+      expect(disconnect).toHaveBeenCalledOnce();
+    } finally {
+      disconnect.mockRestore();
+      poolEnd.mockRestore();
     }
   });
 });

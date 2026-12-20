@@ -1,5 +1,5 @@
 /** Runs stale-file and empty-asset cleanup on the shared cleanup interval. */
-import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, OnApplicationBootstrap, BeforeApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { IntervalJob } from '../common/interval-job.js';
@@ -8,7 +8,7 @@ import { CLEANUP_INTERVAL_SECONDS } from '../config/app-constants.js';
 import { AssetCleanupService } from './asset-cleanup.service.js';
 
 @Injectable()
-export class AssetCleanupScheduler implements OnApplicationBootstrap, OnApplicationShutdown {
+export class AssetCleanupScheduler implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private readonly enabled: boolean;
   private readonly job: IntervalJob;
 
@@ -38,7 +38,8 @@ export class AssetCleanupScheduler implements OnApplicationBootstrap, OnApplicat
     }
   }
 
-  onApplicationShutdown(): void {
+  // Runs before the HTTP server and the DB pool close, so no new run starts on a closing pool.
+  beforeApplicationShutdown(): void {
     this.job.stop();
   }
 }

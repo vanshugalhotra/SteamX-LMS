@@ -1,5 +1,5 @@
 /** Drains the storage cleanup queue (asset prefixes, submission keys, school purges) on a timer. */
-import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, OnApplicationBootstrap, BeforeApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { IntervalJob } from '../common/interval-job.js';
@@ -8,7 +8,7 @@ import { CLEANUP_INTERVAL_SECONDS } from '../config/app-constants.js';
 import { StorageCleanupQueueService } from './storage-cleanup-queue.service.js';
 
 @Injectable()
-export class StorageCleanupScheduler implements OnApplicationBootstrap, OnApplicationShutdown {
+export class StorageCleanupScheduler implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private readonly enabled: boolean;
   private readonly job: IntervalJob;
 
@@ -36,7 +36,8 @@ export class StorageCleanupScheduler implements OnApplicationBootstrap, OnApplic
     }
   }
 
-  onApplicationShutdown(): void {
+  // Runs before the HTTP server and the DB pool close, so no new run starts on a closing pool.
+  beforeApplicationShutdown(): void {
     this.job.stop();
   }
 }
