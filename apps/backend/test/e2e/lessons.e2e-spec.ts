@@ -416,6 +416,7 @@ describe('Lessons endpoints (e2e)', () => {
     }
     await postLesson(adminCookie, moduleId, { title: 'Valid', extra: true }).expect(400);
     await postLesson(adminCookie, moduleId, { title: 'Valid', audience: 'INVALID' }).expect(400);
+    await postLesson(adminCookie, moduleId, { title: 'Valid', audience: null }).expect(400);
 
     const lesson = await createLesson(moduleId, 'Valid');
     await patchLesson(adminCookie, lesson.id, {}).expect(400);

@@ -5,6 +5,7 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { IsDefinedIfPresent } from '../../common/decorators/is-defined-if-present.decorator.js';
 import { Trim } from '../../common/decorators/trim.decorator.js';
 import { ASSIGNMENT_LIMITS } from '../blueprint/constants.js';
 
@@ -18,9 +19,7 @@ export function AssignmentTitle({ optional = false, example }: AssignmentTitleOp
     IsNotEmpty(),
     IsString(),
     Trim(),
-    ...(optional
-      ? [ValidateIf((_object, value) => value !== undefined), ApiPropertyOptional(schema)]
-      : [ApiProperty(schema)]),
+    ...(optional ? [IsDefinedIfPresent(), ApiPropertyOptional(schema)] : [ApiProperty(schema)]),
   );
 }
 

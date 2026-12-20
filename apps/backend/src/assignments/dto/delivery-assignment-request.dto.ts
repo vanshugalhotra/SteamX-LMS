@@ -18,6 +18,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { IsDefinedIfPresent } from '../../common/decorators/is-defined-if-present.decorator.js';
 import { AssignmentStatus } from '../../generated/prisma/client.js';
 import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto.js';
 import {
@@ -52,7 +53,7 @@ export class AssignmentRubricOverrideDto implements AssignmentRubricItem {
 
 export class CreateDeliveryAssignmentDto {
   @ApiPropertyOptional({ format: 'uuid', description: 'Optional client-supplied primary key.' })
-  @IsOptional()
+  @IsDefinedIfPresent()
   @IsUUID()
   id?: string;
 
@@ -68,13 +69,13 @@ export class CreateDeliveryAssignmentDto {
   dueAt?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsUUID()
   @Validate(OneAssignmentAnchorConstraint)
   moduleId?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsUUID()
   lessonId?: string;
 
@@ -103,7 +104,7 @@ export class CreateDeliveryAssignmentFromTemplateDto {
   dueAt?: string | null;
 
   @ApiPropertyOptional()
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsBoolean()
   allowResubmission?: boolean;
 
@@ -113,7 +114,7 @@ export class CreateDeliveryAssignmentFromTemplateDto {
     minItems: RUBRIC_SIZE,
     maxItems: RUBRIC_SIZE,
   })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsArray()
   @ArrayMinSize(RUBRIC_SIZE)
   @ArrayMaxSize(RUBRIC_SIZE)
@@ -135,7 +136,7 @@ export class UpdateDeliveryAssignmentDto {
   dueAt?: string | null;
 
   @ApiPropertyOptional()
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsBoolean()
   allowResubmission?: boolean;
 
@@ -163,7 +164,7 @@ export type DeliveryAssignmentSortKey = (typeof DELIVERY_ASSIGNMENT_SORT_KEYS)[n
 
 export class DeliveryAssignmentListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: AssignmentStatus })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsEnum(AssignmentStatus)
   status?: AssignmentStatus;
 

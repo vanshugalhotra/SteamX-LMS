@@ -3,6 +3,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '../../../common/decorators/trim.decorator.js';
 import { ASSIGNMENT_LIMITS } from '../../blueprint/constants.js';
 import { IsArray, IsNotEmpty, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { IsDefinedIfPresent } from '../../../common/decorators/is-defined-if-present.decorator.js';
 
 export class GradeSubmissionRequestDto {
   @ApiProperty({
@@ -15,7 +16,7 @@ export class GradeSubmissionRequestDto {
   submittedAt!: string;
 
   @ApiPropertyOptional({ description: 'Required only when the assignment has no rubric.' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsString()
   level?: string;
 
@@ -23,7 +24,7 @@ export class GradeSubmissionRequestDto {
     type: [String],
     description: 'Required only when the assignment has a rubric; one level per category.',
   })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsArray()
   @IsString({ each: true })
   rubricLevels?: string[];

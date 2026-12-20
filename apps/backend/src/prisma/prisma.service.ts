@@ -1,6 +1,6 @@
 /** Configures and manages the shared Prisma client and PostgreSQL connection pool. */
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { Pool } from 'pg';
@@ -42,7 +42,7 @@ export function buildSlowQueryLog(
 
 /** Owns the PostgreSQL pool and Prisma client for the lifetime of the Nest application. */
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService extends PrismaClient implements OnModuleInit, OnApplicationShutdown {
   private readonly pool: Pool;
 
   constructor(
@@ -111,8 +111,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     }
   }
 
-  /** Closes both Prisma and the underlying pool during application shutdown. */
-  async onModuleDestroy(): Promise<void> {
+  /**
+   * Closes Prisma and the pool in the last shutdown step, after the HTTP server has drained and the
+   * schedulers have stopped. `onModuleDestroy` would run before both and fail in-flight work.
+   */
+  async onApplicationShutdown(): Promise<void> {
     await this.close();
     this.logger.info('Disconnected from PostgreSQL');
   }

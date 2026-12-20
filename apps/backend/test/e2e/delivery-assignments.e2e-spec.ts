@@ -362,6 +362,12 @@ describe('Delivery assignment endpoints (e2e)', () => {
       400,
       'VALIDATION_ERROR',
     );
+    // Regression: a null id used to reach Prisma as `id: null` and return 500.
+    expectError(
+      await postAssignment({ id: null, title: 'Null client ID' }),
+      400,
+      'VALIDATION_ERROR',
+    );
 
     const reusableId = randomUUID();
     expectError(await postAssignment({ id: reusableId, title: '' }), 400, 'VALIDATION_ERROR');
