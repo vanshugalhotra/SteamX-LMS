@@ -17,12 +17,7 @@ export class ApiError extends Error {
   readonly requestId: string | undefined;
   readonly retryAfterSeconds: number | undefined;
 
-  constructor(
-    status: number,
-    message: string,
-    body?: ApiErrorBody,
-    retryAfterSeconds?: number,
-  ) {
+  constructor(status: number, message: string, body?: ApiErrorBody, retryAfterSeconds?: number) {
     super(message);
     this.name = 'ApiError';
     this.status = status;

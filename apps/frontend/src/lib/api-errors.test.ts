@@ -94,9 +94,7 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage(apiError(404, 'SOMETHING_NEW'))).toBe(
       "We couldn't find what you were looking for.",
     );
-    expect(getErrorMessage(apiError(429))).toBe(
-      'Too many requests. Please try again later.',
-    );
+    expect(getErrorMessage(apiError(429))).toBe('Too many requests. Please try again later.');
   });
 
   it('falls back to the generic message for unknown code and status', () => {
