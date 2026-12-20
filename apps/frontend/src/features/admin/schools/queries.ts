@@ -12,14 +12,17 @@ import {
   updateSchool,
   updateSchoolStatus,
   fetchSchool,
+  purgeSchool,
 } from './api/api';
 import { type SchoolInput, type SchoolListParams, type SchoolStatus } from './model/types';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import type { AsyncSearchResult } from '@/components/ui/async-select';
+import { userKeys } from '@/features/admin/users/queries';
 
 export const schoolKeys = {
   all: ['schools'] as const,
-  list: (params: SchoolListParams) => [...schoolKeys.all, 'list', params] as const,
+  lists: () => [...schoolKeys.all, 'list'] as const,
+  list: (params: SchoolListParams) => [...schoolKeys.lists(), params] as const,
   detail: (id: string) => [...schoolKeys.all, 'detail', id] as const,
 };
 
@@ -62,6 +65,22 @@ export function useUpdateSchoolStatus() {
     mutationFn: ({ id, status }: { id: string; status: SchoolStatus }) =>
       updateSchoolStatus(id, status),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: schoolKeys.all }),
+  });
+}
+
+export function usePurgeSchool() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, confirmSchoolCode }: { id: string; confirmSchoolCode: string }) =>
+      purgeSchool(id, confirmSchoolCode),
+    onSuccess: async (_result, { id }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: schoolKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: userKeys.all }),
+      ]);
+      queryClient.removeQueries({ queryKey: schoolKeys.detail(id) });
+    },
+    retry: false,
   });
 }
 

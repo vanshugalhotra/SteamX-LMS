@@ -46,6 +46,8 @@ export interface ApiRequestOptions extends RequestInit {
    * Use for calls where 401 is an expected answer (session probe, login attempt).
    */
   skipAuthHandlers?: boolean;
+  /** Handle a 403 locally while preserving the global 401 session-expiry behavior. */
+  skipForbiddenHandler?: boolean;
 }
 
 function parseRetryAfterSeconds(value: string | null): number | undefined {
@@ -62,7 +64,7 @@ function parseRetryAfterSeconds(value: string | null): number | undefined {
 
 export async function apiFetch<T>(
   path: string,
-  { skipAuthHandlers = false, ...options }: ApiRequestOptions = {},
+  { skipAuthHandlers = false, skipForbiddenHandler = false, ...options }: ApiRequestOptions = {},
 ): Promise<T> {
   const headers = new Headers(options.headers);
   const isFormData = options.body instanceof FormData;
@@ -104,7 +106,7 @@ export async function apiFetch<T>(
     if (res.status === 429) handlers.onRateLimited?.(error);
     if (!skipAuthHandlers) {
       if (res.status === 401) handlers.onUnauthorized?.(error);
-      if (res.status === 403) handlers.onForbidden?.(error);
+      if (res.status === 403 && !skipForbiddenHandler) handlers.onForbidden?.(error);
     }
     throw error;
   }
