@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useLocation } from 'react-router';
@@ -11,6 +12,7 @@ import { getPostLoginPath, SESSION_EXPIRED } from '../model/redirects';
 import { useLogin } from '../queries';
 import { loginSchema, type LoginValues } from '../model/schemas';
 import { getErrorMessage, type ErrorOverrides } from '@/lib/api-errors';
+import { ApiError } from '@/lib/api-client';
 import { Spinner } from '@/components/ui/spinner';
 import { env } from '@/lib/env';
 
@@ -30,6 +32,7 @@ function isSessionExpired(state: unknown) {
 export function LoginPage() {
   const navigate = useNavigate();
   const login = useLogin();
+  const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
   const marketingUrl = env.VITE_MARKETING_URL;
   const {
     register,
@@ -43,10 +46,33 @@ export function LoginPage() {
   const location = useLocation();
   const sessionExpired = isSessionExpired(location.state);
 
+  useEffect(() => {
+    if (rateLimitUntil === null) return;
+    const timeout = window.setTimeout(
+      () => {
+        setRateLimitUntil(null);
+      },
+      Math.max(0, rateLimitUntil - Date.now()),
+    );
+    return () => {
+      window.clearTimeout(timeout);
+    };
+  }, [rateLimitUntil]);
+
   const onSubmit = handleSubmit((values) => {
     login.mutate(values, {
       onSuccess: (profile) => {
         void navigate(getPostLoginPath(profile), { replace: true });
+      },
+      onError: (error) => {
+        if (
+          error instanceof ApiError &&
+          error.status === 429 &&
+          error.retryAfterSeconds !== undefined &&
+          error.retryAfterSeconds > 0
+        ) {
+          setRateLimitUntil(Date.now() + error.retryAfterSeconds * 1000);
+        }
       },
     });
   });
@@ -107,7 +133,7 @@ export function LoginPage() {
           type="submit"
           size="lg"
           className="mt-1.5 w-full shadow-lg shadow-coral-700/25"
-          disabled={busy}
+          disabled={busy || rateLimitUntil !== null}
         >
           {busy ? (
             <>

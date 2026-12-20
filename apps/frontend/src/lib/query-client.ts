@@ -3,15 +3,15 @@ import { ApiError } from './api-client';
 
 const MAX_RETRIES = 2;
 
-// 4xx errors that are temporary, so a retry can succeed
-const RETRYABLE_CLIENT_STATUSES = new Set([408, 429]);
+function shouldRefetchQuery(query: { state: { error: unknown } }): boolean {
+  const error = query.state.error;
+  return !(error instanceof ApiError && error.status === 429);
+}
 
 function shouldRetry(failureCount: number, error: unknown): boolean {
   if (error instanceof ApiError) {
     const isClientError = error.status >= 400 && error.status < 500;
-    if (isClientError && !RETRYABLE_CLIENT_STATUSES.has(error.status)) {
-      return false;
-    }
+    if (isClientError) return false;
   }
   return failureCount < MAX_RETRIES;
 }
@@ -21,7 +21,13 @@ export const queryClient = new QueryClient({
     queries: {
       staleTime: 30_000,
       refetchOnWindowFocus: false,
+      refetchOnMount: shouldRefetchQuery,
+      refetchOnReconnect: shouldRefetchQuery,
+      retryOnMount: shouldRefetchQuery,
       retry: shouldRetry,
+    },
+    mutations: {
+      retry: false,
     },
   },
 });

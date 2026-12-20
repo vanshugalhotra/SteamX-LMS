@@ -95,7 +95,7 @@ describe('getErrorMessage', () => {
       "We couldn't find what you were looking for.",
     );
     expect(getErrorMessage(apiError(429))).toBe(
-      'Too many attempts. Please wait a minute and try again.',
+      'Too many requests. Please try again later.',
     );
   });
 

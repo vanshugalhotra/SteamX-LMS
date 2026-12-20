@@ -15,20 +15,28 @@ export class ApiError extends Error {
   readonly code: string | undefined;
   readonly details: unknown;
   readonly requestId: string | undefined;
+  readonly retryAfterSeconds: number | undefined;
 
-  constructor(status: number, message: string, body?: ApiErrorBody) {
+  constructor(
+    status: number,
+    message: string,
+    body?: ApiErrorBody,
+    retryAfterSeconds?: number,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = body?.code;
     this.details = body?.details;
     this.requestId = body?.requestId;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
 interface Handlers {
   onUnauthorized?: (error: ApiError) => void;
   onForbidden?: (error: ApiError) => void;
+  onRateLimited?: (error: ApiError) => void;
 }
 
 let handlers: Handlers = {};
@@ -43,6 +51,18 @@ export interface ApiRequestOptions extends RequestInit {
    * Use for calls where 401 is an expected answer (session probe, login attempt).
    */
   skipAuthHandlers?: boolean;
+}
+
+function parseRetryAfterSeconds(value: string | null): number | undefined {
+  const retryAfter = value?.trim();
+  if (!retryAfter) return undefined;
+
+  const seconds = Number(retryAfter);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds);
+
+  const retryAt = Date.parse(retryAfter);
+  if (!Number.isFinite(retryAt)) return undefined;
+  return Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
 }
 
 export async function apiFetch<T>(
@@ -83,8 +103,10 @@ export async function apiFetch<T>(
       res.status,
       body?.message ?? `Request failed (${String(res.status)})`,
       body,
+      res.status === 429 ? parseRetryAfterSeconds(res.headers.get('Retry-After')) : undefined,
     );
 
+    if (res.status === 429) handlers.onRateLimited?.(error);
     if (!skipAuthHandlers) {
       if (res.status === 401) handlers.onUnauthorized?.(error);
       if (res.status === 403) handlers.onForbidden?.(error);
