@@ -65,3 +65,8 @@ S3 objects are removed by the storage job `storage-cleanup`, not by these jobs.
 
 Images 10 MiB (`jpeg`, `png`, `webp`), PDFs 50 MiB, videos 1 GiB (`mp4`), minimum 16 bytes. PPTX
 stays in the enum but is not accepted.
+
+## Library list
+
+`GET /assets`: `q` matches the title; filters `type`, `status` (default ACTIVE) and `fileStatus`; sort
+`created` (default, newest first), `title` or `updated`. Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

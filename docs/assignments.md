@@ -96,3 +96,17 @@ passed, the submission shows `GRADED` with `grade: null`, and grade lists and av
 Otherwise a student could change one answer per resubmit and read the score to find each correct
 option. Teacher grades are always shown.
 It never reveals another student's answers, files, or grades.
+
+## Lists
+
+- `GET /assignment-templates`: `q` matches the title; filters `courseId`, `moduleId`, `lessonId`,
+  `status`; sort `updated` (default), `title` or `created`.
+- `GET /deliveries/:id/assignments`: `q` matches the title; filters `status`, `moduleId`, `lessonId`,
+  `needsGrading=true` (at least one SUBMITTED submission); sort `updated` (default), `due` (no due
+  date last), `title` or `created`.
+- `GET /deliveries/:id/assignments/:assignmentId/submissions`: `q` matches student name or SteamX ID;
+  filters `state`, `classSectionId`; sort `name` (default), `submitted` or `grade` (missing values last).
+- `GET /learning/deliveries/:id/assignments`: `q` matches the assignment title only, never item text;
+  fixed order by due date.
+
+Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

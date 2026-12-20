@@ -87,12 +87,14 @@ export class SubscriptionsService {
    * @param actor Platform staff actor.
    * @param query Filters and page settings.
    * @returns A paginated response.
+   * @throws BadRequestException when endTo is before endFrom.
    */
   async findMany(
     actor: AuthContext,
     query: SubscriptionListQueryDto,
   ): Promise<PaginationResponseDto<SubscriptionResponseDto>> {
     assertPlatformStaff(actor);
+    assertEndRange(query.endFrom, query.endTo);
     const today = await this.courseEntitlement.businessToday();
     const { items, total } = await this.subscriptions.findMany(query, today);
     const summaries = await this.subscriptions.findDerivedFieldsBySchoolCourse(
@@ -377,4 +379,14 @@ function withSummary(
 /** Keeps the shared NOT_FOUND code and names the missing body field so clients can tell which id failed. */
 function missingField(field: 'schoolId' | 'courseId', message: string) {
   return { ...API_ERROR.NOT_FOUND, details: [{ field, errors: [message] }] };
+}
+
+/** Rejects a list end-date range whose bounds are reversed. */
+function assertEndRange(endFrom: string | undefined, endTo: string | undefined): void {
+  if (endFrom !== undefined && endTo !== undefined && endTo < endFrom) {
+    throw new BadRequestException({
+      ...API_ERROR.VALIDATION_ERROR,
+      details: [{ field: 'endTo', errors: ['endTo must be on or after endFrom'] }],
+    });
+  }
 }

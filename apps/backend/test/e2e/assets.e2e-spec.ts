@@ -894,7 +894,7 @@ describe('Assets endpoints (e2e)', () => {
     });
     await createDatabaseFile(underscoreDecoyId, AssetFileStatus.READY);
 
-    const defaultList = await getAssets(adminCookie, { search: marker }).expect(200);
+    const defaultList = await getAssets(adminCookie, { q: marker }).expect(200);
     expect(defaultList.body.items.map((item: { id: string }) => item.id)).toContain(readyImageId);
     expect(defaultList.body.items.map((item: { id: string }) => item.id)).toContain(readyPdfId);
     expect(defaultList.body.items.map((item: { id: string }) => item.id)).not.toContain(archivedId);
@@ -926,7 +926,7 @@ describe('Assets endpoints (e2e)', () => {
       defaultList.body.items.find((item: { id: string }) => item.id === noFileAssetId).file,
     ).toBeNull();
     const failedFilter = await getAssets(adminCookie, {
-      search: marker,
+      q: marker,
       fileStatus: AssetFileStatus.FAILED,
     }).expect(200);
     const failedIds = failedFilter.body.items.map((item: { id: string }) => item.id);
@@ -945,7 +945,7 @@ describe('Assets endpoints (e2e)', () => {
       failedFilter.body.items.find((item: { id: string }) => item.id === readyImageId).file.status,
     ).toBe(AssetFileStatus.READY);
     const uploadingFilter = await getAssets(adminCookie, {
-      search: marker,
+      q: marker,
       fileStatus: AssetFileStatus.UPLOADING,
     }).expect(200);
     expect(uploadingFilter.body.items.map((item: { id: string }) => item.id)).toContain(
@@ -956,17 +956,15 @@ describe('Assets endpoints (e2e)', () => {
         .status,
     ).toBe(AssetFileStatus.READY);
     for (const status of [AssetFileStatus.UPLOADED, AssetFileStatus.PROCESSING]) {
-      const filtered = await getAssets(adminCookie, { search: marker, fileStatus: status }).expect(
-        200,
-      );
+      const filtered = await getAssets(adminCookie, { q: marker, fileStatus: status }).expect(200);
       expect(filtered.body.items.map((item: { id: string }) => item.id)).toEqual([
         otherAssetIds.get(status),
       ]);
     }
-    await getAssets(adminCookie, { search: marker, fileStatus: 'junk' }).expect(400);
+    await getAssets(adminCookie, { q: marker, fileStatus: 'junk' }).expect(400);
 
     const readyFilter = await getAssets(adminCookie, {
-      search: marker,
+      q: marker,
       fileStatus: AssetFileStatus.READY,
     }).expect(200);
     expect(readyFilter.body.items.map((item: { id: string }) => item.id)).toContain(readyImageId);
@@ -977,41 +975,41 @@ describe('Assets endpoints (e2e)', () => {
     expect(defaultList.body.limit).toBe(20);
 
     const literalSearch = await getAssets(adminCookie, {
-      search: `${marker} 100%_`,
+      q: `${marker} 100%_`,
     }).expect(200);
     expect(literalSearch.body.items.map((item: { id: string }) => item.id)).toEqual([readyImageId]);
-    const percentSearch = await getAssets(adminCookie, { search: `${marker} 100%` }).expect(200);
+    const percentSearch = await getAssets(adminCookie, { q: `${marker} 100%` }).expect(200);
     expect(percentSearch.body.items.map((item: { id: string }) => item.id).sort()).toEqual(
       [readyImageId, percentDecoyId].sort(),
     );
-    const underscoreSearch = await getAssets(adminCookie, { search: '_match' }).expect(200);
+    const underscoreSearch = await getAssets(adminCookie, { q: '_match' }).expect(200);
     expect(underscoreSearch.body.items.map((item: { id: string }) => item.id).sort()).toEqual(
       [readyImageId, underscoreDecoyId].sort(),
     );
 
     const typeFilter = await getAssets(adminCookie, {
-      search: marker,
+      q: marker,
       type: AssetType.PDF,
     }).expect(200);
     expect(typeFilter.body.items.map((item: { id: string }) => item.id)).toEqual([readyPdfId]);
 
     const archivedList = await getAssets(adminCookie, {
-      search: marker,
+      q: marker,
       status: ContentStatus.ARCHIVED,
     }).expect(200);
     expect(archivedList.body.items.map((item: { id: string }) => item.id)).toEqual([archivedId]);
     const combinedFilters = await getAssets(adminCookie, {
-      search: marker,
+      q: marker,
       status: ContentStatus.ARCHIVED,
       type: AssetType.IMAGE,
     }).expect(200);
     expect(combinedFilters.body.total).toBe(1);
     expect(combinedFilters.body.items.map((item: { id: string }) => item.id)).toEqual([archivedId]);
-    const trimmedSearch = await getAssets(adminCookie, { search: `  ${marker} PDF  ` }).expect(200);
+    const trimmedSearch = await getAssets(adminCookie, { q: `  ${marker} PDF  ` }).expect(200);
     expect(trimmedSearch.body.items.map((item: { id: string }) => item.id)).toEqual([readyPdfId]);
 
     const caseInsensitiveSearch = await getAssets(adminCookie, {
-      search: `${marker.toUpperCase()} PDF`,
+      q: `${marker.toUpperCase()} PDF`,
     }).expect(200);
     expect(caseInsensitiveSearch.body.items.map((item: { id: string }) => item.id)).toEqual([
       readyPdfId,
@@ -1031,32 +1029,30 @@ describe('Assets endpoints (e2e)', () => {
       await createDatabaseFile(assetId, AssetFileStatus.READY);
     }
 
-    const firstPage = await getAssets(adminCookie, { search: marker, limit: 2 }).expect(200);
+    const firstPage = await getAssets(adminCookie, { q: marker, limit: 2 }).expect(200);
     expect(firstPage.body.page).toBe(1);
     expect(firstPage.body.limit).toBe(2);
     expect(firstPage.body.total).toBe(4);
     expect(firstPage.body.items.map((item: { id: string }) => item.id)).toEqual(
       [...ids].sort().reverse().slice(0, 2),
     );
-    const secondPage = await getAssets(adminCookie, { search: marker, page: 2, limit: 2 }).expect(
-      200,
-    );
+    const secondPage = await getAssets(adminCookie, { q: marker, page: 2, limit: 2 }).expect(200);
     expect(secondPage.body.items.map((item: { id: string }) => item.id)).toEqual(
       [...ids].sort().reverse().slice(2),
     );
     const pastLastPage = await getAssets(adminCookie, {
-      search: marker,
+      q: marker,
       page: 3,
       limit: 2,
     }).expect(200);
     expect(pastLastPage.body).toMatchObject({ items: [], total: 4, page: 3, limit: 2 });
-    await getAssets(adminCookie, { search: marker, limit: 100 }).expect(200);
+    await getAssets(adminCookie, { q: marker, limit: 100 }).expect(200);
 
-    await getAssets(adminCookie, { search: marker, status: ContentStatus.DRAFT }).expect(400);
-    await getAssets(adminCookie, { search: marker, status: 'junk' }).expect(400);
-    await getAssets(adminCookie, { search: marker, type: 'junk' }).expect(400);
-    await getAssets(adminCookie, { search: marker, searchExtra: 'unknown' }).expect(400);
-    await getAssets(adminCookie, { search: 'x'.repeat(101) }).expect(400);
+    await getAssets(adminCookie, { q: marker, status: ContentStatus.DRAFT }).expect(400);
+    await getAssets(adminCookie, { q: marker, status: 'junk' }).expect(400);
+    await getAssets(adminCookie, { q: marker, type: 'junk' }).expect(400);
+    await getAssets(adminCookie, { q: marker, searchExtra: 'unknown' }).expect(400);
+    await getAssets(adminCookie, { q: 'x'.repeat(101) }).expect(400);
     await getAssets(adminCookie, { limit: 101 }).expect(400);
 
     const dateMarker = `date-order-${randomUUID()}`;
@@ -1070,7 +1066,7 @@ describe('Assets endpoints (e2e)', () => {
     });
     await createDatabaseFile(olderAssetId, AssetFileStatus.READY);
     await createDatabaseFile(newerAssetId, AssetFileStatus.READY);
-    const dateOrdered = await getAssets(adminCookie, { search: dateMarker }).expect(200);
+    const dateOrdered = await getAssets(adminCookie, { q: dateMarker }).expect(200);
     expect(dateOrdered.body.items.map((item: { id: string }) => item.id)).toEqual([
       newerAssetId,
       olderAssetId,

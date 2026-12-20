@@ -3,13 +3,25 @@ import { Injectable } from '@nestjs/common';
 import { ContentStatus, Prisma } from '../../generated/prisma/client.js';
 import type { AssignmentTemplate } from '../../generated/prisma/client.js';
 import { paginatedSearch } from '../../common/repositories/paginated-search.js';
+import { searchAny } from '../../common/query/text-search.js';
+import { toOrderBy, type SortOption } from '../../common/query/sort.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AssignmentBlueprint } from '../blueprint/blueprint.schema.js';
 import type {
   AssignmentTemplateListQueryDto,
   CreateAssignmentTemplateDto,
+  TemplateSortKey,
   UpdateAssignmentTemplateDto,
 } from './dto/assignment-template-request.dto.js';
+
+const TEMPLATE_SORTS: Record<
+  TemplateSortKey,
+  SortOption<Prisma.AssignmentTemplateOrderByWithRelationInput>
+> = {
+  updated: { defaultOrder: 'desc', orderBy: (order) => ({ updatedAt: order }) },
+  title: { defaultOrder: 'asc', orderBy: (order) => ({ title: order }) },
+  created: { defaultOrder: 'desc', orderBy: (order) => ({ createdAt: order }) },
+};
 
 @Injectable()
 export class AssignmentTemplatesRepository {
@@ -35,7 +47,7 @@ export class AssignmentTemplatesRepository {
     });
   }
 
-  /** Finds visible templates by filters, ordered by most recently updated. */
+  /** Finds visible templates by filters and title search, in the requested order. */
   findMany(
     query: AssignmentTemplateListQueryDto,
     visibility: Prisma.AssignmentTemplateWhereInput,
@@ -48,16 +60,13 @@ export class AssignmentTemplatesRepository {
         query.moduleId === undefined ? {} : { moduleId: query.moduleId },
         query.lessonId === undefined ? {} : { lessonId: query.lessonId },
         query.status === undefined ? {} : { status: query.status },
+        searchAny(['title'], query.q),
       ],
     };
-    const orderBy = [
-      { updatedAt: 'desc' },
-      { id: 'desc' },
-    ] satisfies Prisma.AssignmentTemplateOrderByWithRelationInput[];
 
     return paginatedSearch({
       where,
-      orderBy,
+      orderBy: toOrderBy(TEMPLATE_SORTS, query.sort, query.order),
       page: query.page,
       limit: query.limit,
       findMany: (args) => this.prisma.assignmentTemplate.findMany(args),

@@ -71,3 +71,15 @@ first `releasedAt`. Module release (`POST .../modules/:moduleId`) counts only AC
 `newlyReleased`, `alreadyReleased`, and `skippedNotReleasable` (teacher-only). Un-release
 (`DELETE .../lessons/:lessonId`) is ungated and keeps completions. Release writes need a usable
 delivery, as enroll does.
+
+## Lists
+
+- `GET /deliveries`: `q` matches label, course title, school name or school code; filters `schoolId`
+  (admins), `courseId`, `academicYear`, `status`, `teacherId` (current assignment); sort `created`
+  (default), `course`, `label` or `year`. `teacherId` is combined with teacher visibility using `AND`,
+  so a teacher asking for another teacher's deliveries gets only the ones they also teach.
+- `GET /deliveries/:id/enrollments`: `q` matches student name or SteamX ID; filters `status`,
+  `classSectionId`; sort `name` (default) or `enrolled`.
+- `GET /deliveries/:id/enrollable-students`: `q` (any length) and `classSectionId`; fixed name order.
+
+Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

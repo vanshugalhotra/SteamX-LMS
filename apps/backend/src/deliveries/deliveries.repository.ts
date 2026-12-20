@@ -2,11 +2,23 @@ import { Injectable } from '@nestjs/common';
 import { ContentStatus, DeliveryStatus, Prisma } from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { schoolFilter } from '../access/school-scope.js';
-import { deliveryVisibility } from '../access/delivery-visibility.js';
+import { deliveryVisibility, hasActiveDeliveryAssignment } from '../access/delivery-visibility.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { searchAny, textMatch } from '../common/query/text-search.js';
+import { toOrderBy, type SortOption } from '../common/query/sort.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
-import type { DeliveryListQueryDto } from './dto/delivery-list-query.dto.js';
+import type { DeliveryListQueryDto, DeliverySortKey } from './dto/delivery-list-query.dto.js';
+
+const DELIVERY_SORTS: Record<
+  DeliverySortKey,
+  SortOption<Prisma.DeliveryOrderByWithRelationInput>
+> = {
+  created: { defaultOrder: 'desc', orderBy: (order) => ({ createdAt: order }) },
+  course: { defaultOrder: 'asc', orderBy: (order) => ({ course: { title: order } }) },
+  label: { defaultOrder: 'asc', orderBy: (order) => ({ label: order }) },
+  year: { defaultOrder: 'desc', orderBy: (order) => ({ academicYear: order }) },
+};
 
 const DELIVERY_SELECT = {
   id: true,
@@ -58,20 +70,30 @@ export class DeliveriesRepository {
     actor: AuthContext,
     query: DeliveryListQueryDto,
   ): Promise<{ items: DeliveryRecord[]; total: number }> {
+    // AND, not spread: the teacher filter and teacher visibility both use the `teachers` key,
+    // so a spread would let the filter replace the visibility rule.
     const where: Prisma.DeliveryWhereInput = {
-      ...schoolFilter(scope),
-      ...(query.courseId === undefined ? {} : { courseId: query.courseId }),
-      ...(query.academicYear === undefined ? {} : { academicYear: query.academicYear }),
-      ...(query.status === undefined ? {} : { status: query.status }),
-      ...deliveryVisibility(actor),
+      AND: [
+        schoolFilter(scope),
+        deliveryVisibility(actor),
+        query.courseId === undefined ? {} : { courseId: query.courseId },
+        query.academicYear === undefined ? {} : { academicYear: query.academicYear },
+        query.status === undefined ? {} : { status: query.status },
+        query.teacherId === undefined ? {} : hasActiveDeliveryAssignment(query.teacherId),
+        query.q
+          ? {
+              OR: [
+                { label: textMatch(query.q) },
+                { course: searchAny(['title'], query.q) },
+                { school: searchAny(['name', 'code'], query.q) },
+              ],
+            }
+          : {},
+      ],
     };
-    const orderBy = [
-      { createdAt: 'desc' },
-      { id: 'desc' },
-    ] satisfies Prisma.DeliveryOrderByWithRelationInput[];
     return paginatedSearch({
       where,
-      orderBy,
+      orderBy: toOrderBy(DELIVERY_SORTS, query.sort, query.order),
       page: query.page,
       limit: query.limit,
       findMany: (args) => this.prisma.delivery.findMany({ ...args, select: DELIVERY_SELECT }),

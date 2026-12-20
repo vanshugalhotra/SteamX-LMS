@@ -1,11 +1,18 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { Trim } from '../../common/decorators/trim.decorator.js';
+import { IsEnum, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto.js';
+import {
+  SearchQuery,
+  SortOrderQuery,
+  SortQuery,
+} from '../../common/query/list-query.decorators.js';
+import type { SortOrder } from '../../common/query/sort.js';
 import { USER_ROLE_KEY } from '../../auth/permissions.js';
 import { UserStatus } from '../../generated/prisma/client.js';
 
 const USER_ROLE_KEYS = Object.values(USER_ROLE_KEY);
+export const USER_SORT_KEYS = ['name', 'steamxId', 'created'] as const;
+export type UserSortKey = (typeof USER_SORT_KEYS)[number];
 
 export class UserListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ format: 'uuid' })
@@ -23,10 +30,17 @@ export class UserListQueryDto extends PaginationQueryDto {
   @IsEnum(UserStatus)
   status?: UserStatus;
 
-  @ApiPropertyOptional({ maxLength: 100 })
-  @Trim()
+  @ApiPropertyOptional({ format: 'uuid', description: "Student's current class section" })
   @IsOptional()
-  @IsString()
-  @MaxLength(100)
+  @IsUUID()
+  classSectionId?: string;
+
+  @SearchQuery('name, SteamX ID or email')
   q?: string;
+
+  @SortQuery(USER_SORT_KEYS, 'name')
+  sort: UserSortKey = 'name';
+
+  @SortOrderQuery()
+  order?: SortOrder;
 }

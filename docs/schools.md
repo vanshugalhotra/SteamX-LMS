@@ -24,3 +24,8 @@ their own school (see [Access & scope](./access.md)). See Swagger at `/api/docs`
   It runs with its own 10-minute statement timeout and queues S3 cleanup of `submissions/<schoolId>/`
   ([Storage](./storage.md#cleanup-queue)).
   Operations steps: [School purge runbook](./operations/runbooks/school-purge.md).
+
+## List
+
+`GET /schools`: `q` matches name, code, street address, city or state; filter `status`; sort `name`
+(default), `code` or `created`. Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

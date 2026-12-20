@@ -1,6 +1,6 @@
 /** Request DTOs for teacher-managed delivery assignments. */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   Allow,
   ArrayMaxSize,
@@ -20,6 +20,12 @@ import {
 } from 'class-validator';
 import { AssignmentStatus } from '../../generated/prisma/client.js';
 import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto.js';
+import {
+  SearchQuery,
+  SortOrderQuery,
+  SortQuery,
+} from '../../common/query/list-query.decorators.js';
+import type { SortOrder } from '../../common/query/sort.js';
 import { Trim } from '../../common/decorators/trim.decorator.js';
 import { ASSIGNMENT_LIMITS, RUBRIC_SIZE } from '../blueprint/constants.js';
 import { AssignmentBlueprintDto, AssignmentItemDto } from '../blueprint/blueprint.dto.js';
@@ -152,9 +158,40 @@ export class UpdateDeliveryAssignmentDto {
   items?: AssignmentBlueprintInput['items'];
 }
 
+export const DELIVERY_ASSIGNMENT_SORT_KEYS = ['updated', 'due', 'title', 'created'] as const;
+export type DeliveryAssignmentSortKey = (typeof DELIVERY_ASSIGNMENT_SORT_KEYS)[number];
+
 export class DeliveryAssignmentListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: AssignmentStatus })
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(AssignmentStatus)
   status?: AssignmentStatus;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  moduleId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  lessonId?: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Only assignments with at least one submission waiting for a grade',
+  })
+  @IsOptional()
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  needsGrading = false;
+
+  @SearchQuery('assignment title')
+  q?: string;
+
+  @SortQuery(DELIVERY_ASSIGNMENT_SORT_KEYS, 'updated')
+  sort: DeliveryAssignmentSortKey = 'updated';
+
+  @SortOrderQuery()
+  order?: SortOrder;
 }

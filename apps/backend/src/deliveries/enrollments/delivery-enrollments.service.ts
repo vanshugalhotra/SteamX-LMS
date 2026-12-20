@@ -74,7 +74,7 @@ export class DeliveryEnrollmentsService {
    * Returns a paginated enrollment list for the delivery and requested status.
    * @param actor Authenticated actor.
    * @param deliveryId Delivery whose enrollments are requested.
-   * @param query Status filter and pagination settings.
+   * @param query Filters, search, sort and pagination settings.
    * @returns The paginated enrollment response.
    */
   async findMany(
@@ -83,12 +83,7 @@ export class DeliveryEnrollmentsService {
     query: DeliveryEnrollmentListQueryDto,
   ): Promise<DeliveryEnrollmentListResponseDto> {
     const delivery = await this.deliveryAccess.load(actor, deliveryId);
-    const { items, total } = await this.enrollments.findMany(
-      delivery.id,
-      delivery.schoolId,
-      query.status,
-      query,
-    );
+    const { items, total } = await this.enrollments.findMany(delivery.id, delivery.schoolId, query);
     return paginate(items.map(toDeliveryEnrollmentResponse), query.page, query.limit, total);
   }
 

@@ -4,7 +4,10 @@ import { Prisma, SubmissionStatus } from '../../generated/prisma/client.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeEnrollmentSql } from '../../entitlement/status-rules.js';
+import { ilikeSql } from '../../common/query/text-search.js';
+import { sqlOrder, type SortOption } from '../../common/query/sort.js';
 import type { StudentSubmissionState } from '../assignment-student-rules.js';
+import type { GradingQueryDto, SubmissionSortKey } from './dto/grading-query.dto.js';
 import type { LevelCode } from '../../grading/grade-scale.js';
 
 const REVIEW_SUBMISSION_SELECT = {
@@ -89,9 +92,18 @@ export class GradingRepository {
   async findMany(
     deliveryId: string,
     assignmentId: string,
-    query: { page: number; limit: number; state?: StudentSubmissionState },
+    query: GradingQueryDto,
   ): Promise<{ items: TeacherSubmissionListRecord[]; total: number; dueAt: Date | null } | null> {
-    const stateFilter = listStateFilter(query.state);
+    const classFilter =
+      query.classSectionId === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND sp.class_section_id = ${query.classSectionId}::uuid`;
+    const searchFilter = query.q
+      ? Prisma.sql`AND (${ilikeSql(Prisma.sql`u.name`, query.q)} OR ${ilikeSql(Prisma.sql`u.steamx_id`, query.q)})`
+      : Prisma.empty;
+    const listFilter = Prisma.sql`${listStateFilter(query.state)} ${classFilter} ${searchFilter}`;
+    const sort = SUBMISSION_SORTS[query.sort];
+    const order = query.order ?? sort.defaultOrder;
     const rows = await this.prisma.$queryRaw<TeacherSubmissionListRecord[]>(Prisma.sql`
       SELECT
         u.id::text AS "studentId",
@@ -110,14 +122,14 @@ export class GradingRepository {
         AND s.student_id = e.student_id
       WHERE a.id = ${assignmentId}::uuid
         AND a.delivery_id = ${deliveryId}::uuid
-        AND ${stateFilter}
-      ORDER BY u.name ASC, u.id ASC
+        AND ${listFilter}
+      ORDER BY ${sort.orderBy(order)}, u.id ${sqlOrder(order)}
       LIMIT ${query.limit} OFFSET ${(query.page - 1) * query.limit}
     `);
     const [count] = await this.prisma.$queryRaw<{ total: number; dueAt: Date | null }[]>(
       Prisma.sql`
       SELECT
-        COUNT(e.student_id) FILTER (WHERE ${stateFilter})::int AS total,
+        COUNT(e.student_id) FILTER (WHERE ${listFilter})::int AS total,
         a.due_at AS "dueAt"
       FROM assignments a
       LEFT JOIN delivery_enrollments e
@@ -226,6 +238,19 @@ export class GradingRepository {
     });
   }
 }
+
+// Ungraded or unsubmitted rows go last in either direction.
+const SUBMISSION_SORTS: Record<SubmissionSortKey, SortOption<Prisma.Sql>> = {
+  name: { defaultOrder: 'asc', orderBy: (order) => Prisma.sql`u.name ${sqlOrder(order)}` },
+  submitted: {
+    defaultOrder: 'asc',
+    orderBy: (order) => Prisma.sql`s.submitted_at ${sqlOrder(order)} NULLS LAST`,
+  },
+  grade: {
+    defaultOrder: 'desc',
+    orderBy: (order) => Prisma.sql`s.grade_percent ${sqlOrder(order)} NULLS LAST`,
+  },
+};
 
 /** Returns the submission-state predicate shared by the page query and the total count. */
 function listStateFilter(state?: StudentSubmissionState) {

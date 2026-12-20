@@ -3,6 +3,12 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Allow, IsEnum, IsUUID, Validate, ValidateIf } from 'class-validator';
 import { ContentStatus } from '../../../generated/prisma/client.js';
 import { PaginationQueryDto } from '../../../common/pagination/pagination-query.dto.js';
+import {
+  SearchQuery,
+  SortOrderQuery,
+  SortQuery,
+} from '../../../common/query/list-query.decorators.js';
+import type { SortOrder } from '../../../common/query/sort.js';
 import { AssignmentBlueprintDto } from '../../blueprint/blueprint.dto.js';
 import type { AssignmentBlueprintInput } from '../../blueprint/blueprint.schema.js';
 import { AssignmentDescription, AssignmentTitle } from '../../dto/assignment-text-fields.js';
@@ -62,6 +68,9 @@ export class UpdateAssignmentTemplateStatusDto {
   status!: ContentStatus;
 }
 
+export const TEMPLATE_SORT_KEYS = ['updated', 'title', 'created'] as const;
+export type TemplateSortKey = (typeof TEMPLATE_SORT_KEYS)[number];
+
 export class AssignmentTemplateListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ format: 'uuid' })
   @ValidateIf((_object, value) => value !== undefined)
@@ -82,4 +91,12 @@ export class AssignmentTemplateListQueryDto extends PaginationQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(ContentStatus)
   status?: ContentStatus;
+  @SearchQuery('template title')
+  q?: string;
+
+  @SortQuery(TEMPLATE_SORT_KEYS, 'updated')
+  sort: TemplateSortKey = 'updated';
+
+  @SortOrderQuery()
+  order?: SortOrder;
 }

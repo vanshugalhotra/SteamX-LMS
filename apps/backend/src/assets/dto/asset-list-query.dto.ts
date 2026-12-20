@@ -1,10 +1,17 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
-import { Trim } from '../../common/decorators/trim.decorator.js';
+import { IsEnum, IsIn, IsOptional } from 'class-validator';
 import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto.js';
+import {
+  SearchQuery,
+  SortOrderQuery,
+  SortQuery,
+} from '../../common/query/list-query.decorators.js';
+import type { SortOrder } from '../../common/query/sort.js';
 import { AssetFileStatus, AssetType, ContentStatus } from '../../generated/prisma/client.js';
 
 const ASSET_LIBRARY_STATUSES = [ContentStatus.ACTIVE, ContentStatus.ARCHIVED] as const;
+export const ASSET_SORT_KEYS = ['created', 'title', 'updated'] as const;
+export type AssetSortKey = (typeof ASSET_SORT_KEYS)[number];
 
 export class AssetListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: AssetType })
@@ -26,13 +33,12 @@ export class AssetListQueryDto extends PaginationQueryDto {
   @IsEnum(AssetFileStatus)
   fileStatus?: AssetFileStatus;
 
-  @ApiPropertyOptional({
-    maxLength: 100,
-    description: 'Trimmed, case-insensitive partial match on asset title',
-  })
-  @Trim()
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  search?: string;
+  @SearchQuery('asset title')
+  q?: string;
+
+  @SortQuery(ASSET_SORT_KEYS, 'created')
+  sort: AssetSortKey = 'created';
+
+  @SortOrderQuery()
+  order?: SortOrder;
 }

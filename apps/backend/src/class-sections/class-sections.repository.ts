@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateClassSectionDto } from './dto/create-class-section.dto.js';
 import type { UpdateClassSectionDto } from './dto/update-class-section.dto.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { searchAny } from '../common/query/text-search.js';
 
 /** Runs class-section queries with school scope embedded in the Prisma predicate. */
 @Injectable()
@@ -32,14 +33,7 @@ export class ClassSectionsRepository {
   ): Promise<{ items: ClassSection[]; total: number }> {
     const where: Prisma.ClassSectionWhereInput = {
       ...schoolFilter(scope),
-      ...(query.q === undefined
-        ? {}
-        : {
-            OR: [
-              { className: { contains: query.q, mode: 'insensitive' } },
-              { sectionName: { contains: query.q, mode: 'insensitive' } },
-            ],
-          }),
+      ...searchAny(['className', 'sectionName'], query.q),
     };
     const orderBy = [
       { className: 'asc' },

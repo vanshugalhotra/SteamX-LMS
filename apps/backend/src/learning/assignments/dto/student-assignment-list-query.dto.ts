@@ -1,7 +1,8 @@
-/** Validates paging and anchor/state filters for student assignment lists. */
+/** Validates paging, anchor/state filters and title search for student assignment lists. */
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsUUID, ValidateIf } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/pagination/pagination-query.dto.js';
+import { SearchQuery } from '../../../common/query/list-query.decorators.js';
 import {
   STUDENT_SUBMISSION_STATE,
   type StudentSubmissionState,
@@ -25,4 +26,8 @@ export class StudentAssignmentListQueryDto extends PaginationQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsUUID()
   moduleId?: string;
+
+  // Title only: item prompts and options must never be searchable by students.
+  @SearchQuery('assignment title')
+  q?: string;
 }

@@ -681,14 +681,14 @@ describe('Black-box API invariants', () => {
     const search = `unmatched-${randomUUID()}`;
     const assets = await api.send('GET', assetsPath, {
       cookie: admin,
-      query: { page: 100000, limit: 100, search },
+      query: { page: 100000, limit: 100, q: search },
     });
     assertStatus(assets, 200);
     expect(assets.body).toMatchObject({ page: 100000, limit: 100, items: [] });
     assertStatus(
       await api.send('GET', assetsPath, {
         cookie: admin,
-        query: { search, limit: 101 },
+        query: { q: search, limit: 101 },
       }),
       400,
       'VALIDATION_ERROR',
@@ -696,7 +696,7 @@ describe('Black-box API invariants', () => {
     assertStatus(
       await api.send('GET', assetsPath, {
         cookie: admin,
-        query: { search, page: 100001 },
+        query: { q: search, page: 100001 },
       }),
       400,
       'VALIDATION_ERROR',

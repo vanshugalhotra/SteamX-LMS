@@ -48,3 +48,9 @@ Students and teachers have a profile row. See Swagger at `/api/docs` for fields 
 `user_type` and `school_id` never change (trigger). The profile row must match the type (deferred
 trigger). Students have no email. Email is stored lower-case, and email and SteamX ID are unique
 (409 `EMAIL_TAKEN` / `STEAMX_ID_TAKEN`).
+
+## List
+
+`GET /users`: `q` matches name, SteamX ID or email; filters `schoolId` (admins), `role`, `status` and
+`classSectionId` (student's current class); sort `name` (default), `steamxId` or `created`. Filters
+narrow the caller's visibility and never widen it. Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

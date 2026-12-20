@@ -193,12 +193,15 @@ describe('Courses endpoints (e2e)', () => {
     const tiedB = await createCourseRecord(`CUR3 ${suffix} Tie B`, new Date(base + 2_000));
     const newest = await createCourseRecord(`CUR3 ${suffix} Newest`, new Date(base + 3_000));
     await prisma.course.update({ where: { id: tiedA.id }, data: { status: ContentStatus.ACTIVE } });
+    // The id tiebreak follows the sort direction, so equal createdAt values page newest id first.
     const tiesById = [tiedA, tiedB].sort((left, right) =>
-      left.id < right.id ? -1 : left.id > right.id ? 1 : 0,
+      left.id < right.id ? 1 : left.id > right.id ? -1 : 0,
     );
     const q = `cur3 ${suffix}`;
 
-    const firstPage = await getCourses(cookie, { q, page: 1, limit: 2 }).expect(200);
+    const firstPage = await getCourses(cookie, { q, sort: 'created', page: 1, limit: 2 }).expect(
+      200,
+    );
     await getCourses(cookie, { search: q }).expect(400);
     expect(firstPage.body.total).toBe(4);
     expect(firstPage.body.items.map((course: { id: string }) => course.id)).toEqual([
@@ -208,7 +211,9 @@ describe('Courses endpoints (e2e)', () => {
     expect(firstPage.body.page).toBe(1);
     expect(firstPage.body.limit).toBe(2);
 
-    const secondPage = await getCourses(cookie, { q, page: 2, limit: 2 }).expect(200);
+    const secondPage = await getCourses(cookie, { q, sort: 'created', page: 2, limit: 2 }).expect(
+      200,
+    );
     expect(secondPage.body.items.map((course: { id: string }) => course.id)).toEqual([
       tiesById[1]!.id,
       oldest.id,
