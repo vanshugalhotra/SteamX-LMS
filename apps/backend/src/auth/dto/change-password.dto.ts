@@ -1,16 +1,12 @@
-import { PasswordInput } from '../../common/decorators/password-input.decorator.js';
 import {
-  MAX_PASSWORD_CHARACTERS,
-  MIN_PASSWORD_CHARACTERS,
-} from '../../common/validators/password-policy.js';
+  NewPasswordInput,
+  PasswordInput,
+} from '../../common/decorators/password-input.decorator.js';
 
 export class ChangePasswordDto {
   @PasswordInput()
   currentPassword!: string;
 
-  @PasswordInput({
-    minLength: MIN_PASSWORD_CHARACTERS,
-    maxLength: MAX_PASSWORD_CHARACTERS,
-  })
+  @NewPasswordInput()
   newPassword!: string;
 }

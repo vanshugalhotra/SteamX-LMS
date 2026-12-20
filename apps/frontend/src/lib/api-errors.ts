@@ -167,10 +167,14 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
     'This submission changed while it was being submitted. Refresh the assignment and try again.',
 };
 
-// Mirrors PASSWORD_POLICY_VIOLATION in apps/backend/src/auth/validators/password-policy.ts.
+// Mirrors PASSWORD_POLICY_VIOLATION in apps/backend/src/common/validators/password-policy.ts.
 const PASSWORD_POLICY_MESSAGES: Record<string, string> = {
   PASSWORD_LENGTH: 'Password must be between 8 and 100 characters.',
   PASSWORD_WHITESPACE: 'Password must not start or end with spaces.',
+  PASSWORD_LOWERCASE: 'Password must contain a lowercase letter.',
+  PASSWORD_UPPERCASE: 'Password must contain an uppercase letter.',
+  PASSWORD_NUMBER: 'Password must contain a number.',
+  PASSWORD_SPECIAL: 'Password must contain a special character.',
   PASSWORD_COMMON: 'Password is too common.',
   PASSWORD_CONTAINS_STEAMX_ID: 'Password must not contain your SteamX ID.',
 };

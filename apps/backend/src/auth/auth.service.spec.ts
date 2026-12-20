@@ -120,7 +120,7 @@ describe('AuthService', () => {
           provide: PasswordService,
           useValue: {
             verify: vi.fn().mockResolvedValue(true),
-            hash: vi.fn().mockResolvedValue('new-stored-hash'),
+            hashNewPassword: vi.fn().mockResolvedValue('new-stored-hash'),
           },
         },
         { provide: TokenService, useValue: { sign: vi.fn().mockResolvedValue(SESSION_TOKEN) } },
@@ -210,7 +210,7 @@ describe('AuthService', () => {
             updatePassword: vi.fn(),
           },
         },
-        { provide: PasswordService, useValue: { verify: vi.fn(), hash: vi.fn() } },
+        { provide: PasswordService, useValue: { verify: vi.fn(), hashNewPassword: vi.fn() } },
         { provide: TokenService, useValue: { sign: vi.fn() } },
         { provide: PinoLogger, useValue: { setContext: vi.fn(), info: vi.fn(), warn: vi.fn() } },
       ],
