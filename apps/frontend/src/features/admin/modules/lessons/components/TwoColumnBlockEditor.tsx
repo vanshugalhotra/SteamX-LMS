@@ -1,6 +1,13 @@
 import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { COLUMN_ADDABLE_BLOCKS } from '../model/blocks';
+import {
+  COLUMN_ADDABLE_BLOCKS,
+  COLUMN_GAPS,
+  COLUMN_SPLITS,
+  type BlockContentField,
+} from '../model/blocks';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { COLUMN_GAP_CLASS, COLUMN_SPLIT_CLASS } from '@/components/lesson-content/content-options';
 import type { LessonContentBlock } from '../model/types';
 import { BlockCard } from './BlockCard';
 import { BlockTypeMenu } from './BlockTypeMenu';
@@ -11,6 +18,7 @@ export function TwoColumnBlockEditor({
   block,
   disabled,
   full,
+  onFieldChange,
   renderBlock,
   onAdd,
   onRemove,
@@ -18,15 +26,48 @@ export function TwoColumnBlockEditor({
   block: LessonContentBlock;
   disabled: boolean;
   full: boolean;
+  onFieldChange: (key: BlockContentField, value: string) => void;
   renderBlock: (child: LessonContentBlock, column: ColumnIndex) => ReactNode;
   onAdd: (parentId: string, column: ColumnIndex, child: LessonContentBlock) => void;
   onRemove: (id: string) => void;
 }) {
   const columns = block.columns ?? [null, null];
+  const gap = COLUMN_GAPS.find((item) => item === block.content.gap) ?? 'medium';
+  const split = COLUMN_SPLITS.find((item) => item === block.content.split) ?? '50-50';
+  const gapClass = COLUMN_GAP_CLASS[gap];
+  const splitClass = COLUMN_SPLIT_CLASS[split];
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="flex flex-wrap items-end gap-3">
+        <SegmentedControl
+          label="Space"
+          compact
+          options={COLUMN_GAPS.map((value) => ({
+            value,
+            label: value === 'none' ? 'None' : value[0].toUpperCase() + value.slice(1),
+          }))}
+          value={gap}
+          disabled={disabled}
+          onChange={(value) => {
+            onFieldChange('gap', value);
+          }}
+        />
+        <SegmentedControl
+          label="Split"
+          compact
+          options={COLUMN_SPLITS.map((value) => ({
+            value,
+            label: value.replace('-', ' / '),
+          }))}
+          value={split}
+          disabled={disabled}
+          onChange={(value) => {
+            onFieldChange('split', value);
+          }}
+        />
+      </div>
+      <div className={`grid grid-cols-1 ${gapClass} ${splitClass}`}>
         {([0, 1] as const).map((column) => {
           const child = columns[column];
           const columnLabel = `Column ${String(column + 1)}`;

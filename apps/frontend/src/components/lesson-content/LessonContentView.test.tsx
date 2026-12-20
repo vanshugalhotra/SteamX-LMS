@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { fetchStudentLessonAssetAccess } from '@/features/student/api/api';
@@ -106,6 +106,85 @@ it('renders read-only rich text with safe links', async () => {
   expect(screen.getByLabelText('Lesson text')).toHaveAttribute('contenteditable', 'false');
 });
 
+it('renders canonical color values as theme-mapped data attributes', async () => {
+  const { container } = render(
+    <LessonContentView
+      blocks={[
+        {
+          id: 'text',
+          type: 'RICH_TEXT',
+          content: {
+            doc: {
+              type: 'doc',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [
+                    {
+                      type: 'text',
+                      text: 'Palette',
+                      marks: [
+                        { type: 'textStyle', attrs: { color: 'blue' } },
+                        { type: 'highlight', attrs: { color: 'pink' } },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ]}
+      assets={{}}
+      useAssetUrl={() => readyAccess}
+    />,
+  );
+
+  expect(await screen.findByText('Palette')).toBeInTheDocument();
+  expect(container.querySelector('[data-text-color="blue"]')).toBeInTheDocument();
+  expect(container.querySelector('mark[data-color="pink"]')).toBeInTheDocument();
+  expect(container.querySelector('[data-text-color="blue"]')).not.toHaveAttribute('style');
+  expect(container.querySelector('mark[data-color="pink"]')).not.toHaveAttribute('style');
+});
+
+it('renders callouts with a rounded semantic header and variant icon in student content', async () => {
+  const { container } = render(
+    <LessonContentView
+      blocks={[
+        {
+          id: 'text',
+          type: 'RICH_TEXT',
+          content: {
+            doc: {
+              type: 'doc',
+              content: [
+                {
+                  type: 'callout',
+                  attrs: { variant: 'tip' },
+                  content: [
+                    {
+                      type: 'paragraph',
+                      content: [{ type: 'text', text: 'Helpful suggestion' }],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ]}
+      assets={{}}
+      useAssetUrl={() => readyAccess}
+    />,
+  );
+
+  const callout = container.querySelector('aside[data-callout="tip"]');
+  expect(callout).toHaveClass('lesson-callout');
+  expect(callout?.querySelector('.lesson-callout-heading')).toHaveTextContent('Tip');
+  expect(callout?.querySelector('svg.lesson-callout-icon')).toBeInTheDocument();
+  expect(await screen.findByText('Helpful suggestion')).toBeInTheDocument();
+});
+
 it('renders accordion and two-column blocks', async () => {
   render(
     <LessonContentView
@@ -158,6 +237,113 @@ it('renders accordion and two-column blocks', async () => {
     'min-w-0',
     'max-w-full',
   );
+});
+
+it('shows a student contents list only for three or more saved headings', async () => {
+  const { rerender } = render(
+    <LessonContentView
+      blocks={[
+        {
+          id: 'text',
+          type: 'RICH_TEXT',
+          content: {
+            doc: {
+              type: 'doc',
+              content: [
+                {
+                  type: 'heading',
+                  attrs: { level: 1 },
+                  content: [{ type: 'text', text: 'Start' }],
+                },
+                {
+                  type: 'heading',
+                  attrs: { level: 2 },
+                  content: [{ type: 'text', text: 'Explore' }],
+                },
+              ],
+            },
+          },
+        },
+        {
+          id: 'accordion',
+          type: 'ACCORDION',
+          content: {
+            title: 'Review',
+            body: {
+              doc: {
+                type: 'doc',
+                content: [
+                  {
+                    type: 'heading',
+                    attrs: { level: 2 },
+                    content: [{ type: 'text', text: 'Finish' }],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ]}
+      assets={{}}
+      useAssetUrl={() => readyAccess}
+    />,
+  );
+  const contents = screen.getByRole('navigation', { name: 'Lesson contents' });
+  expect(within(contents).getAllByRole('link')).toHaveLength(3);
+  const preview = screen.getByRole('region', { name: 'Lesson preview' });
+  expect(preview).toHaveClass('lg:grid-cols-[16rem_minmax(0,1fr)]');
+  expect(preview.firstElementChild).toBe(screen.getByRole('complementary'));
+  expect(contents).toHaveClass('border-l', 'border-brand-line');
+  const contentsToggle = screen.getByRole('button', { name: 'Collapse lesson contents' });
+  expect(contentsToggle).toHaveAttribute('aria-expanded', 'true');
+  await waitFor(() => {
+    expect(within(contents).getByRole('link', { name: 'Start' })).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
+  });
+  const linkedHeading = await screen.findByRole('heading', { name: 'Finish' });
+  expect(linkedHeading.id).toBe(
+    within(contents).getByRole('link', { name: 'Finish' }).getAttribute('href')?.slice(1),
+  );
+  const user = userEvent.setup();
+  await user.click(contentsToggle);
+  expect(contentsToggle).toHaveAttribute('aria-expanded', 'false');
+  expect(contents).not.toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Expand lesson contents' }));
+  expect(contents).toBeVisible();
+  expect(within(contents).getAllByRole('link')).toHaveLength(3);
+
+  rerender(
+    <LessonContentView
+      blocks={[
+        {
+          id: 'text',
+          type: 'RICH_TEXT',
+          content: {
+            doc: {
+              type: 'doc',
+              content: [
+                {
+                  type: 'heading',
+                  attrs: { level: 1 },
+                  content: [{ type: 'text', text: 'Only one' }],
+                },
+                {
+                  type: 'heading',
+                  attrs: { level: 2 },
+                  content: [{ type: 'text', text: 'And two' }],
+                },
+              ],
+            },
+          },
+        },
+      ]}
+      assets={{}}
+      useAssetUrl={() => readyAccess}
+    />,
+  );
+  expect(screen.queryByRole('navigation', { name: 'Lesson contents' })).not.toBeInTheDocument();
 });
 
 it('renders unknown blocks with a neutral placeholder', () => {
@@ -442,4 +628,83 @@ it('explains empty, archived, and not-ready asset states', () => {
   expect(screen.getByText('No file chosen.')).toBeInTheDocument();
   expect(screen.getByText('This file has been archived.')).toBeInTheDocument();
   expect(screen.getByText('This file is not ready to preview.')).toBeInTheDocument();
+});
+
+it('renders saved callouts, checklists and tables with disabled display-only checkboxes', async () => {
+  const cell = (type: string, text: string) => ({
+    type,
+    attrs: { colspan: 1, rowspan: 1 },
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  });
+  const { container } = render(
+    <LessonContentView
+      blocks={[
+        {
+          id: 'text',
+          type: 'RICH_TEXT',
+          content: {
+            doc: {
+              type: 'doc',
+              content: [
+                {
+                  type: 'callout',
+                  attrs: { variant: 'warning' },
+                  content: [
+                    { type: 'paragraph', content: [{ type: 'text', text: 'Unplug first' }] },
+                  ],
+                },
+                {
+                  type: 'taskList',
+                  content: [
+                    {
+                      type: 'taskItem',
+                      attrs: { checked: true },
+                      content: [
+                        { type: 'paragraph', content: [{ type: 'text', text: 'Wire it' }] },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  type: 'table',
+                  content: [{ type: 'tableRow', content: [cell('tableHeader', 'Pin')] }],
+                },
+              ],
+            },
+          },
+        },
+      ]}
+      assets={{}}
+      useAssetUrl={() => readyAccess}
+    />,
+  );
+
+  expect(await screen.findByText('Unplug first')).toBeInTheDocument();
+  expect(container.querySelector('[data-callout="warning"]')).toBeInTheDocument();
+  expect(container.querySelector('th')).toHaveTextContent('Pin');
+  const box = container.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  expect(box?.checked).toBe(true);
+  expect(box).toBeDisabled();
+});
+
+it('keeps unsized videos at their original width and only caps explicit sizes', () => {
+  vi.mocked(fetchStudentLessonAssetAccess).mockReturnValue(new Promise(() => undefined));
+  const video = (id: string, size?: string) => ({
+    id,
+    type: 'VIDEO' as const,
+    assetId: 'asset-1',
+    content: size ? { size } : {},
+  });
+  const { container } = render(
+    <LessonContentView
+      blocks={[video('a'), video('b', 'small')]}
+      assets={{ 'asset-1': readyAsset }}
+      useAssetUrl={() => readyAccess}
+      lessonReference={{ deliveryId: 'delivery-1', lessonId: 'lesson-1' }}
+    />,
+  );
+  const wrappers = container.querySelectorAll('figure > div.mx-auto');
+  expect(wrappers[0]).toHaveClass('max-w-full');
+  expect(wrappers[0]).not.toHaveClass('max-w-3xl');
+  expect(wrappers[1]).toHaveClass('max-w-xs');
 });

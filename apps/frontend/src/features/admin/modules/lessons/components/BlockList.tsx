@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import type { Asset } from '@/features/admin/assets/model/types';
 import { LESSON_MAX_BLOCKS } from '../config/lessons.config';
-import { countBlocks, type BlockTextField } from '../model/blocks';
+import { canDuplicateBlock, countBlocks, type BlockContentField } from '../model/blocks';
 import type { LessonContent, LessonContentBlock } from '../model/types';
 import { AddBlockMenu } from './AddBlockMenu';
 import { BlockCard } from './BlockCard';
@@ -19,6 +19,7 @@ export function BlockList({
   onMove,
   onReorder,
   onRemove,
+  onDuplicate,
   onRichTextChange,
   onAttachAsset,
   onFieldChange,
@@ -34,9 +35,10 @@ export function BlockList({
   onMove: (index: number, direction: -1 | 1) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
   onRemove: (id: string) => void;
+  onDuplicate: (id: string) => void;
   onRichTextChange: (id: string, doc: JSONContent) => void;
   onAttachAsset: (id: string, asset: Asset) => void;
-  onFieldChange: (id: string, key: BlockTextField, value: string) => void;
+  onFieldChange: (id: string, key: BlockContentField, value: string) => void;
   onAccordionTitleChange: (id: string, title: string) => void;
   onAddColumnBlock: (parentId: string, column: 0 | 1, block: LessonContentBlock) => void;
 }) {
@@ -95,10 +97,12 @@ export function BlockList({
             />
           )}
           <BlockCard
+            anchorId={`lesson-block-${block.id}`}
             type={block.type}
             index={index}
             count={blocks.length}
             disabled={disabled}
+            duplicateDisabled={!canDuplicateBlock(blocks, block)}
             isDropTarget={dropTargetId === block.id}
             onDragStart={(event) => {
               event.dataTransfer.effectAllowed = 'move';
@@ -114,6 +118,9 @@ export function BlockList({
             }}
             onRemove={() => {
               onRemove(block.id);
+            }}
+            onDuplicate={() => {
+              onDuplicate(block.id);
             }}
           >
             <BlockRenderer

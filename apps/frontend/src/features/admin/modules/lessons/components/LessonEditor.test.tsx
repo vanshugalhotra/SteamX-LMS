@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -12,7 +12,7 @@ import type {
 } from '../model/types';
 import { LessonEditor } from './LessonEditor';
 
-const { saveContent, updateLesson, handout } = vi.hoisted(() => ({
+const { saveContent, updateLesson, handout, imageAsset } = vi.hoisted(() => ({
   saveContent:
     vi.fn<(input: { id: string; body: SaveLessonContentPayload }) => Promise<LessonContent>>(),
   updateLesson: vi.fn<(input: { id: string; body: { title: string } }) => Promise<Lesson>>(),
@@ -32,6 +32,22 @@ const { saveContent, updateLesson, handout } = vi.hoisted(() => ({
       originalFilename: 'handout.pdf',
     },
   },
+  imageAsset: {
+    id: 'image-1',
+    type: 'IMAGE',
+    title: 'Ultrasonic diagram',
+    status: 'ACTIVE',
+    createdAt: '',
+    updatedAt: '',
+    file: {
+      id: 'image-file-1',
+      status: 'READY',
+      lastError: null,
+      mimeType: 'image/png',
+      sizeBytes: 2048,
+      originalFilename: 'diagram.png',
+    },
+  },
 }));
 vi.mock('../queries', () => ({
   useSaveLessonContent: () => ({ mutateAsync: saveContent, isPending: false }),
@@ -39,7 +55,7 @@ vi.mock('../queries', () => ({
 }));
 vi.mock('@/features/admin/assets/queries', () => ({
   useAssets: () => ({
-    data: { items: [handout], page: 1, limit: 24, total: 1 },
+    data: { items: [handout, imageAsset], page: 1, limit: 24, total: 2 },
     isPending: false,
     error: null,
   }),
@@ -205,6 +221,95 @@ it('removes and reorders blocks', async () => {
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   expect(savedBlocks().map((b) => b.id)).toEqual(['b']);
 });
+
+it('duplicates a block with a new id and saves the copy', async () => {
+  const user = userEvent.setup();
+  renderEditor([textBlock('original')]);
+  await user.click(screen.getByRole('button', { name: 'Duplicate Rich text block' }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  const ids = savedBlocks().map((block) => block.id);
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBe('original');
+  expect(ids[1]).not.toBe('original');
+});
+
+it('scrolls to a block from the outline without changing the URL', async () => {
+  const user = userEvent.setup();
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  const { router } = renderEditor([textBlock('a'), textBlock('b')]);
+  const outline = screen.getByRole('navigation', { name: 'Block outline' });
+  const outlineLinks = within(outline).getAllByRole('link');
+  expect(outlineLinks[0].querySelector('[aria-hidden="true"]')).toHaveClass('rounded-full');
+  expect(within(outline).queryByText('1')).not.toBeInTheDocument();
+  await user.click(outlineLinks[1]);
+  expect(scrollIntoView).toHaveBeenCalled();
+  expect(router.state.location.hash).toBe('');
+});
+
+it('undoes a removed block before saving', async () => {
+  const user = userEvent.setup();
+  renderEditor([textBlock('a'), textBlock('b')]);
+  await user.click(screen.getAllByRole('button', { name: 'Remove Rich text block' })[0]);
+  await user.click(screen.getByRole('button', { name: 'Undo remove' }));
+  expect(screen.getAllByRole('button', { name: 'Remove Rich text block' })).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(saveContent).not.toHaveBeenCalled();
+});
+
+it('saves persisted display settings and renders them in the student preview', async () => {
+  const user = userEvent.setup();
+  renderEditor();
+  await addBlock(user, 'Image');
+  await user.click(screen.getByRole('button', { name: 'Choose from Asset Library' }));
+  await user.click(await screen.findByRole('button', { name: /Ultrasonic diagram/ }));
+  await user.click(screen.getByRole('button', { name: 'Use Image' }));
+  await user.type(
+    screen.getByRole('textbox', { name: 'Alt text (describe the image)' }),
+    'Ultrasonic diagram',
+  );
+  await user.click(
+    within(screen.getByRole('radiogroup', { name: 'Media size' })).getByRole('radio', {
+      name: 'Small',
+    }),
+  );
+
+  await addBlock(user, 'Two columns');
+  await user.click(
+    within(screen.getByRole('radiogroup', { name: 'Space' })).getByRole('radio', { name: 'Large' }),
+  );
+  await user.click(
+    within(screen.getByRole('radiogroup', { name: 'Split' })).getByRole('radio', {
+      name: '33 / 67',
+    }),
+  );
+
+  await addBlock(user, 'Accordion');
+  await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Self-check hint');
+  await user.click(
+    within(screen.getByRole('radiogroup', { name: 'Style' })).getByRole('radio', {
+      name: 'Hint / Reveal answer',
+    }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+  expect(savedBlocks()).toMatchObject([
+    { type: 'IMAGE', assetId: 'image-1', content: { size: 'small' } },
+    { type: 'TWO_COLUMN', content: { gap: 'large', split: '33-67' } },
+    { type: 'ACCORDION', content: { title: 'Self-check hint', variant: 'hint' } },
+  ]);
+  await user.click(screen.getByRole('radio', { name: 'Preview' }));
+  expect(screen.getByRole('button', { name: 'Enlarge image: Ultrasonic diagram' })).toHaveClass(
+    'max-w-xs',
+  );
+  const column = screen.getByRole('region', { name: 'Column 1' });
+  expect(column.parentElement).toHaveClass('gap-8', 'md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]');
+  expect(screen.getByText('Hint')).toBeInTheDocument();
+  expect(screen.getByText('Self-check hint').closest('details')).toHaveAttribute(
+    'data-variant',
+    'hint',
+  );
+}, 10_000);
 
 it('reorders blocks by dragging and saves the new order', async () => {
   const user = userEvent.setup();
@@ -379,6 +484,27 @@ it('removes a nested block and leaves its column empty', async () => {
   expect(savedBlocks()).toMatchObject([{ type: 'TWO_COLUMN', columns: [null, null] }]);
 });
 
+it('clears the undo action when a removed column slot is filled', async () => {
+  const user = userEvent.setup();
+  const layout: LessonContentBlock = {
+    id: 'layout',
+    type: 'TWO_COLUMN',
+    content: {},
+    columns: [textBlock('nested'), null],
+  };
+  renderEditor([layout]);
+  await user.click(screen.getByRole('button', { name: 'Remove Rich text block from column 1' }));
+  expect(screen.getByRole('button', { name: 'Undo remove' })).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Add block to column 1' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Rich text' }));
+
+  expect(screen.queryByRole('button', { name: 'Undo remove' })).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Remove Rich text block from column 1' }),
+  ).toBeInTheDocument();
+});
+
 it('blocks saving an image block that has no file', async () => {
   const user = userEvent.setup();
   renderEditor();
@@ -444,10 +570,10 @@ it('shows a backend title error next to the field', async () => {
 it('moves between toolbar buttons with the arrow keys', async () => {
   const user = userEvent.setup();
   renderEditor([textBlock('a')]);
-  const undo = screen.getByRole('button', { name: 'Undo' });
+  const paragraph = screen.getByRole('button', { name: 'Paragraph style' });
   act(() => {
-    undo.focus();
+    paragraph.focus();
   });
   await user.keyboard('{ArrowRight}');
-  expect(screen.getByRole('button', { name: 'Redo' })).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Bold' })).toHaveFocus();
 });

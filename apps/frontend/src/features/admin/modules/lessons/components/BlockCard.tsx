@@ -1,5 +1,5 @@
 import type { DragEvent, ReactNode } from 'react';
-import { ArrowDown, ArrowUp, GripVertical, Trash2, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, GripVertical, Trash2, type LucideIcon } from 'lucide-react';
 import { BLOCK_META, FALLBACK_ACCENT, getBlockLabel } from '../model/blocks';
 import type { LessonContentBlock } from '../model/types';
 import { Badge } from '@/components/ui/badge';
@@ -40,10 +40,13 @@ export function BlockCard({
   disabled,
   nested = false,
   contextLabel,
+  anchorId,
   isDropTarget = false,
   onDragStart,
   onDragEnd,
   onMove,
+  onDuplicate,
+  duplicateDisabled = false,
   onRemove,
   children,
 }: {
@@ -53,10 +56,13 @@ export function BlockCard({
   disabled: boolean;
   nested?: boolean;
   contextLabel?: string;
+  anchorId?: string;
   isDropTarget?: boolean;
   onDragStart?: (event: DragEvent<HTMLButtonElement>) => void;
   onDragEnd?: () => void;
   onMove?: (direction: -1 | 1) => void;
+  onDuplicate?: () => void;
+  duplicateDisabled?: boolean;
   onRemove: () => void;
   children: ReactNode;
 }) {
@@ -69,6 +75,7 @@ export function BlockCard({
         isDropTarget && 'ring-2 ring-primary ring-offset-2',
         accent,
       )}
+      id={anchorId}
     >
       <div className="flex items-center gap-2 px-4 pt-3">
         {!nested && <span className="text-[11px] font-semibold text-gray-600">{index + 1}</span>}
@@ -104,6 +111,14 @@ export function BlockCard({
                   onMove?.(1);
                 }}
               />
+              {onDuplicate && (
+                <BlockAction
+                  icon={Copy}
+                  label={`Duplicate ${label} block`}
+                  disabled={disabled || duplicateDisabled}
+                  onClick={onDuplicate}
+                />
+              )}
             </>
           )}
           <BlockAction

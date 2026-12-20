@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import type { Lesson, LessonContent, LessonContentBlock } from '../model/types';
@@ -9,10 +9,14 @@ import {
   insertBlock,
   moveBlock,
   reorderBlock,
-  removeBlockById,
+  canDuplicateBlock,
+  duplicateBlock as cloneBlock,
+  removeBlockWithLocation,
+  restoreRemovedBlock,
   setBlockField,
   updateBlockById,
-  type BlockTextField,
+  type BlockContentField,
+  type RemovedBlock,
 } from '../model/blocks';
 import { useSaveLessonContent, useUpdateLesson } from '../queries';
 import type { Asset } from '@/features/admin/assets/model/types';
@@ -35,6 +39,15 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
   const [savedAssets, setSavedAssets] = useState(content.assets);
   const [attempted, setAttempted] = useState(false);
   const [resetKey, setResetKey] = useState(0);
+  const [lastRemoved, setLastRemoved] = useState<RemovedBlock | null>(null);
+  const undoTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (undoTimeout.current) clearTimeout(undoTimeout.current);
+    },
+    [],
+  );
 
   const blocksChanged = useMemo(
     () => JSON.stringify(blocks) !== JSON.stringify(savedBlocks),
@@ -107,6 +120,18 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
   };
   const addColumnBlock = (parentId: string, column: 0 | 1, child: LessonContentBlock) => {
     setAttempted(false);
+    const parent = blocks.find((block) => block.id === parentId);
+    const canInsert =
+      countBlocks(blocks) < LESSON_MAX_BLOCKS &&
+      parent?.type === 'TWO_COLUMN' &&
+      !parent.columns?.[column];
+    if (canInsert && lastRemoved?.parentId === parentId && lastRemoved.column === column) {
+      setLastRemoved(null);
+      if (undoTimeout.current) {
+        clearTimeout(undoTimeout.current);
+        undoTimeout.current = null;
+      }
+    }
     setBlocks((current) => {
       if (countBlocks(current) >= LESSON_MAX_BLOCKS) return current;
       return updateBlockById(current, parentId, (block) => {
@@ -120,7 +145,30 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     });
   };
   const removeBlock = (id: string) => {
-    setBlocks((c) => removeBlockById(c, id));
+    const result = removeBlockWithLocation(blocks, id);
+    if (result.removed) {
+      setLastRemoved(result.removed);
+      if (undoTimeout.current) clearTimeout(undoTimeout.current);
+      undoTimeout.current = setTimeout(() => {
+        setLastRemoved(null);
+      }, 6000);
+    }
+    setBlocks(result.blocks);
+  };
+  const undoRemove = () => {
+    if (!lastRemoved) return;
+    setBlocks((current) => restoreRemovedBlock(current, lastRemoved));
+    setLastRemoved(null);
+    if (undoTimeout.current) clearTimeout(undoTimeout.current);
+  };
+  const duplicate = (id: string) => {
+    setBlocks((current) => {
+      const index = current.findIndex((block) => block.id === id);
+      if (index < 0) return current;
+      if (!canDuplicateBlock(current, current[index])) return current;
+      return insertBlock(current, cloneBlock(current[index]), index + 1);
+    });
+    setAttempted(false);
   };
   const move = (index: number, direction: -1 | 1) => {
     setBlocks((c) => moveBlock(c, index, direction));
@@ -148,7 +196,7 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     setAssets((c) => ({ ...c, [asset.id]: asset }));
     updateBlock(id, (b) => ({ ...b, assetId: asset.id }));
   };
-  const setField = (id: string, key: BlockTextField, value: string) => {
+  const setField = (id: string, key: BlockContentField, value: string) => {
     updateBlock(id, (b) => setBlockField(b, key, value));
   };
   const setAccordionTitle = (id: string, title: string) => {
@@ -164,6 +212,8 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     setTitleIssue('');
     setError(null);
     setAttempted(false);
+    setLastRemoved(null);
+    if (undoTimeout.current) clearTimeout(undoTimeout.current);
     setResetKey((current) => current + 1);
   };
 
@@ -182,6 +232,9 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     addBlock,
     addColumnBlock,
     removeBlock,
+    duplicate,
+    lastRemoved,
+    undoRemove,
     move,
     reorder,
     updateRichText,

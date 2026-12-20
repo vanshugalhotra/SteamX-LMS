@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Alert } from '@/components/ui/alert';
 import { useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
@@ -9,7 +10,7 @@ import { ImageIcon, Play } from 'lucide-react';
 import { getErrorMessage } from '@/lib/api-errors';
 import { cn } from '@/lib/utils';
 import { BLOCK_TEXT_MAX_LENGTH } from '../../config/lessons.config';
-import { BLOCK_META, getBlockField, type BlockTextField } from '../../model/blocks';
+import { BLOCK_META, getBlockField, MEDIA_SIZES, type BlockContentField } from '../../model/blocks';
 import type { LessonContentAsset, LessonContentBlock } from '../../model/types';
 import { AssetPickerDialog } from './AssetPickerDialog';
 import { describeFile } from './file-display';
@@ -34,7 +35,7 @@ export function AssetBlockEditor({
   invalid: boolean;
   disabled: boolean;
   onPick: (asset: Asset) => void;
-  onFieldChange: (key: BlockTextField, value: string) => void;
+  onFieldChange: (key: BlockContentField, value: string) => void;
 }) {
   const id = useId();
   const [picking, setPicking] = useState(false);
@@ -202,6 +203,21 @@ export function AssetBlockEditor({
           />
         </div>
       ))}
+      {(block.type === 'IMAGE' || block.type === 'VIDEO') && (
+        <SegmentedControl
+          label="Media size"
+          compact
+          options={MEDIA_SIZES.map((value) => ({
+            value,
+            label: value === 'full' ? 'Full width' : value[0].toUpperCase() + value.slice(1),
+          }))}
+          value={MEDIA_SIZES.find((size) => size === block.content.size) ?? 'full'}
+          disabled={disabled}
+          onChange={(value) => {
+            onFieldChange('size', value);
+          }}
+        />
+      )}
       {picking && (
         <AssetPickerDialog
           assetType={meta.assetType}

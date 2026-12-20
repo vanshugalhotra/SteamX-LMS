@@ -69,6 +69,21 @@
   --color-magenta-800: color-mix(in srgb, var(--color-brand-tertiary) 55%, var(--color-black));
   --color-magenta-900: color-mix(in srgb, var(--color-brand-tertiary) 40%, var(--color-black));
 
+  /* Rich-text palette: the lesson whitelist stores these names, never CSS values. Text colors keep
+     at least 4.5:1 contrast on white. */
+  --color-rt-gray: #4f4e66;
+  --color-rt-red: #b42318;
+  --color-rt-orange: #9a4b00;
+  --color-rt-green: #1d6b5b;
+  --color-rt-blue: #1d4ed8;
+  --color-rt-mark-yellow: #fce7a6;
+  --color-rt-mark-green: #cdebe3;
+  --color-rt-mark-pink: #fad4dc;
+  --color-rt-note: #1d6b5b;
+  --color-rt-tip: #8a5a00;
+  --color-rt-warning: #b42318;
+  --color-rt-objective: #a3294f;
+
   --color-danger: #a83a4a;
   --color-danger-line: #d64550;
   --color-danger-soft: #fdeeee;
