@@ -58,4 +58,33 @@ describe('apiFetch', () => {
     expect(onRateLimited).toHaveBeenCalledTimes(1);
     expect(onRateLimited).toHaveBeenCalledWith(error);
   });
+
+  it('can handle a 403 locally without suppressing global unauthorized handling', async () => {
+    const onForbidden = vi.fn();
+    const onUnauthorized = vi.fn();
+    setApiHandlers({ onForbidden, onUnauthorized });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ code: 'SCHOOL_PURGE_PERMISSION_REQUIRED' }), {
+            status: 403,
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ code: 'UNAUTHORIZED' }), { status: 401 }),
+        ),
+    );
+
+    await expect(
+      apiFetch('/schools/school-1/purge', { skipForbiddenHandler: true }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(apiFetch('/schools/school-1/purge', { skipForbiddenHandler: true })).rejects.toMatchObject({
+      status: 401,
+    });
+
+    expect(onForbidden).not.toHaveBeenCalled();
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
 });

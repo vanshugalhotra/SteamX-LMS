@@ -21,8 +21,9 @@ their own school (see [Access & scope](./access.md)). See Swagger at `/api/docs`
   subscription, confirmed by the exact `confirmSchoolCode`. It returns rows deleted per table, keyed by
   table name. Errors: 400 `SCHOOL_CONFIRMATION_MISMATCH`, 404, 409 `SCHOOL_NOT_INACTIVE` /
   `SCHOOL_HAS_ACTIVE_SUBSCRIPTION`, 403 `SCHOOL_PURGE_PERMISSION_REQUIRED` (DB grant missing).
-  It runs with its own 10-minute statement timeout and queues S3 cleanup of `submissions/<schoolId>/`
-  ([Storage](./storage.md#cleanup-queue)).
+  Admins can start this from the school edit page's Danger zone after deactivation and must type the
+  exact school code. It runs with its own 10-minute statement timeout and queues S3 cleanup of
+  `submissions/<schoolId>/` ([Storage](./storage.md#cleanup-queue)).
   Operations steps: [School purge runbook](./operations/runbooks/school-purge.md).
 
 ## List

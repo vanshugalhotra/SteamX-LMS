@@ -6,8 +6,11 @@ import type {
   School,
   SchoolInput,
   SchoolListParams,
+  SchoolPurgeResponse,
   SchoolStatus,
 } from '../model/types';
+
+const SCHOOL_PURGE_REQUEST_TIMEOUT_MS = 11 * 60_000;
 
 /** GET /schools */
 export function fetchSchools({ page, limit, q, status }: SchoolListParams) {
@@ -38,6 +41,16 @@ export function updateSchoolStatus(id: string, status: SchoolStatus) {
   return apiFetch<School>(SCHOOL_ENDPOINTS.status(id), {
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  });
+}
+
+/** POST /schools/:id/purge */
+export function purgeSchool(id: string, confirmSchoolCode: string) {
+  return apiFetch<SchoolPurgeResponse>(SCHOOL_ENDPOINTS.purge(id), {
+    method: 'POST',
+    body: JSON.stringify({ confirmSchoolCode }),
+    signal: AbortSignal.timeout(SCHOOL_PURGE_REQUEST_TIMEOUT_MS),
+    skipForbiddenHandler: true,
   });
 }
 

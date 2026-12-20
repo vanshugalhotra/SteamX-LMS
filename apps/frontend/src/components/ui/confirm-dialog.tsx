@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from './button';
 import { useNativeDialog } from './use-native-dialog';
 
@@ -7,6 +8,8 @@ interface ConfirmDialogProps {
   title: string;
   description: string;
   confirmLabel: string;
+  confirmDisabled?: boolean;
+  children?: ReactNode;
   pending?: boolean;
   pendingLabel?: string;
   onConfirm: () => void;
@@ -18,6 +21,8 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  confirmDisabled,
+  children,
   pending,
   pendingLabel = 'Working…',
   onConfirm,
@@ -44,11 +49,16 @@ export function ConfirmDialog({
       <p id={descriptionId} className="mt-1.5 text-sm text-gray-600">
         {description}
       </p>
+      {children}
       <div className="mt-5 flex justify-end gap-3">
         <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="button" disabled={pending} onClick={onConfirm}>
+        <Button
+          type="button"
+          disabled={pending === true || confirmDisabled === true}
+          onClick={onConfirm}
+        >
           {pending ? pendingLabel : confirmLabel}
         </Button>
       </div>

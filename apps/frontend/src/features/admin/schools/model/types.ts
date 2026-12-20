@@ -18,6 +18,27 @@ export interface School {
   updatedAt: string;
 }
 
+export type SchoolPurgeResponse = Record<
+  | 'submission_files'
+  | 'submission_answers'
+  | 'submissions'
+  | 'assignment_item_options'
+  | 'assignment_items'
+  | 'assignments'
+  | 'lesson_completions'
+  | 'delivery_lesson_releases'
+  | 'delivery_enrollments'
+  | 'delivery_teachers'
+  | 'deliveries'
+  | 'subscriptions'
+  | 'student_profiles'
+  | 'teacher_profiles'
+  | 'users'
+  | 'class_sections'
+  | 'schools',
+  number
+>;
+
 export interface SchoolListParams {
   page: number;
   limit: number;

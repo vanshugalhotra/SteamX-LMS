@@ -3,6 +3,8 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
+import { useSession } from '@/features/auth/queries';
+import { SchoolPurgeAction } from '../components/SchoolPurgeAction';
 import { SchoolForm } from '../components/SchoolForm';
 import { SchoolFormLayout } from '../components/SchoolFormLayout';
 import { useSchool } from '../queries';
@@ -10,6 +12,7 @@ import { useSchool } from '../queries';
 export function SchoolEditPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const session = useSession();
   const { data: school, isPending, error, refetch } = useSchool(id);
   const backToList = () => {
     void navigate(PATHS.admin.schools);
@@ -40,7 +43,12 @@ export function SchoolEditPage() {
     );
   } else {
     content = (
-      <SchoolForm key={school.id} school={school} onDone={backToList} onCancel={backToList} />
+      <>
+        <SchoolForm key={school.id} school={school} onDone={backToList} onCancel={backToList} />
+        {session?.roleKey === 'admin' && (
+          <SchoolPurgeAction school={school} onPurged={backToList} />
+        )}
+      </>
     );
   }
 
