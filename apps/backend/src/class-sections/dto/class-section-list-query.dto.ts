@@ -2,9 +2,9 @@
  * Validates paging and optional school or name filters for the list route.
  */
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { Trim } from '../../common/decorators/trim.decorator.js';
+import { IsOptional, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto.js';
+import { SearchQuery } from '../../common/query/list-query.decorators.js';
 
 export class ClassSectionListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ format: 'uuid' })
@@ -12,10 +12,6 @@ export class ClassSectionListQueryDto extends PaginationQueryDto {
   @IsUUID()
   schoolId?: string;
 
-  @ApiPropertyOptional({ maxLength: 100 })
-  @Trim()
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
+  @SearchQuery('class or section name')
   q?: string;
 }

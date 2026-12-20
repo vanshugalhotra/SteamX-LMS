@@ -57,3 +57,8 @@ paginate-every-list rule.
   - a lesson: blocks, releases, completions, assignments or templates
 - The message does not say which dependency blocked the delete.
 - Deleting leaves a position gap and touches no S3 objects (assets are separate).
+
+## Course list
+
+`GET /courses`: `q` matches the title; filter `status`; sort `title` (default), `created` or `updated`.
+Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

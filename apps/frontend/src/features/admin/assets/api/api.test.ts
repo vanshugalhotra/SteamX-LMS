@@ -18,6 +18,6 @@ describe('buildAssetListSearchParams', () => {
         fileStatus: 'READY',
         search: 'cover',
       }).toString(),
-    ).toBe('page=2&limit=10&type=IMAGE&status=ACTIVE&fileStatus=READY&search=cover');
+    ).toBe('page=2&limit=10&type=IMAGE&status=ACTIVE&fileStatus=READY&q=cover');
   });
 });

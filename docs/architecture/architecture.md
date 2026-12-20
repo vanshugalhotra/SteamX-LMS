@@ -39,6 +39,18 @@ Roles: Admin = `PLATFORM_STAFF` (no school), Teacher = `SCHOOL_STAFF`, Student =
 8. The global filter maps errors to `{ statusCode, code, message, details?, requestId }`. See
    [Error codes](../api/error-codes.md).
 
+## List queries
+
+Every list is paginated (`page`, `limit` up to 100). Each list declares its own params in its DTO,
+using the shared helpers in `src/common/query/`:
+
+- `q`: trimmed, case-insensitive partial match on the fields that list names; at most 100 characters.
+  `%` and `_` match literally.
+- `sort`: one key from that list's allowlist (not a column name). `order`: `asc` or `desc`; without
+  it each key uses its natural direction. An `id` tiebreak keeps pages stable.
+- Filters are typed fields. They only narrow results: school scope and visibility come from the
+  actor and are combined with filters using `AND`, never replaced by them.
+
 ## Background jobs
 
 These run inside every API task on intervals: `mediaconvert-status-poller` (30 s), `asset-cleanup`

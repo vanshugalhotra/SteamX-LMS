@@ -68,7 +68,7 @@ describe('User read endpoints (e2e)', () => {
     });
   });
 
-  it('pages newest first with defaults and returns an empty page beyond the last one', async () => {
+  it('pages by name with defaults and returns an empty page beyond the last one', async () => {
     const prefix = `Page${randomUUID().slice(0, 8)}`;
     const first = await ctx.newTeacher({ name: `${prefix} A` });
     const second = await ctx.newTeacher({ name: `${prefix} B` });
@@ -78,14 +78,7 @@ describe('User read endpoints (e2e)', () => {
     const beyond = await ctx.listUsers(cookie, { q: prefix, page: 3, limit: 1 }).expect(200);
 
     expect(defaults.body).toMatchObject({ page: 1, limit: 20, total: 2 });
-    const expectedOrder = [first, second]
-      .sort(
-        (left, right) =>
-          Date.parse(right.createdAt) - Date.parse(left.createdAt) ||
-          left.id.localeCompare(right.id),
-      )
-      .map((user) => user.id);
-    expect(ids(defaults)).toEqual(expectedOrder);
+    expect(ids(defaults)).toEqual([first.id, second.id]);
     expect(beyond.body).toMatchObject({ page: 3, total: 2, items: [] });
   });
 

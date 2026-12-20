@@ -26,7 +26,11 @@ it reuses are in [Entitlements](./entitlements.md).
 
 ## Queries
 
+The list takes `q` (student name or SteamX ID), `status`, `classSectionId` and `sort`: `name`
+(default), `class` or `completion` (released lessons completed, least first by default).
+
 The list runs three raw queries however large the page: the page with its filtered total in one
 query, then one grouped query each for lesson counts and assignment counts, limited to the page's
-students. `test/e2e/teacher-progress.e2e-spec.ts` checks the query count, scope and the visibility
+students. The page query counts completed lessons for the whole filtered roster, so `completion`
+sorts before paging; it uses the same released-lesson rule as the lesson counts. `test/e2e/teacher-progress.e2e-spec.ts` checks the query count, scope and the visibility
 rules.

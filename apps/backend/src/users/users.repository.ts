@@ -5,11 +5,19 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma, UserStatus, UserType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { toOrderBy, type SortOption } from '../common/query/sort.js';
 import { USER_DETAIL_SELECT, USER_LIST_SELECT } from './users.types.js';
 import type { UserDetailRecord, UserListRecord } from './users.types.js';
+import type { UserListQueryDto, UserSortKey } from './dto/user-list-query.dto.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { activeUserSql } from '../entitlement/status-rules.js';
 import { USER_ROLE_KEY } from '../auth/permissions.js';
+
+const USER_SORTS: Record<UserSortKey, SortOption<Prisma.UserOrderByWithRelationInput>> = {
+  name: { defaultOrder: 'asc', orderBy: (order) => ({ name: order }) },
+  steamxId: { defaultOrder: 'asc', orderBy: (order) => ({ steamxId: order }) },
+  created: { defaultOrder: 'desc', orderBy: (order) => ({ createdAt: order }) },
+};
 
 export type { UserDetailRecord, UserListRecord } from './users.types.js';
 
@@ -148,24 +156,20 @@ export class UsersRepository {
   }
 
   /**
-   * Lists matching users in newest-first order.
+   * Lists matching users in the requested order.
    * @param where Caller-provided scope and visibility predicates.
-   * @param pagination Requested page and limit.
+   * @param query Requested page, limit and sort.
    * @returns The matching page and total count.
    */
   async findMany(
     where: Prisma.UserWhereInput,
-    pagination: { page: number; limit: number },
+    query: Pick<UserListQueryDto, 'page' | 'limit' | 'sort' | 'order'>,
   ): Promise<{ items: UserListRecord[]; total: number }> {
-    const orderBy = [
-      { createdAt: 'desc' },
-      { id: 'asc' },
-    ] satisfies Prisma.UserOrderByWithRelationInput[];
     return paginatedSearch({
       where,
-      orderBy,
-      page: pagination.page,
-      limit: pagination.limit,
+      orderBy: toOrderBy(USER_SORTS, query.sort, query.order),
+      page: query.page,
+      limit: query.limit,
       findMany: (args) =>
         this.prisma.user.findMany({
           ...args,

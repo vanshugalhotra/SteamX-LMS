@@ -11,6 +11,7 @@ import {
   type StudentSubmissionState,
 } from '../../../assignments/assignment-student-rules.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import { ilikeSql } from '../../../common/query/text-search.js';
 
 const STUDENT_ASSIGNMENT_DETAIL_SELECT = {
   id: true,
@@ -145,12 +146,14 @@ export class StudentAssignmentsRepository {
       state?: StudentSubmissionState;
       lessonId?: string;
       moduleId?: string;
+      q?: string;
     },
     now: Date,
   ): Promise<{ items: StudentAssignmentListRecord[]; total: number }> {
     const filters = Prisma.sql`
       ${query.lessonId === undefined ? Prisma.empty : Prisma.sql`AND a.lesson_id = ${query.lessonId}::uuid`}
       ${query.moduleId === undefined ? Prisma.empty : Prisma.sql`AND a.module_id = ${query.moduleId}::uuid`}
+      ${query.q ? Prisma.sql`AND ${ilikeSql(Prisma.sql`a.title`, query.q)}` : Prisma.empty}
       ${
         query.state === undefined
           ? Prisma.empty

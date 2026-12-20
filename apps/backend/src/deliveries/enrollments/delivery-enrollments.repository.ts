@@ -1,9 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { EnrollmentStatus, Prisma } from '../../generated/prisma/client.js';
 import { paginatedSearch } from '../../common/repositories/paginated-search.js';
+import { searchAny } from '../../common/query/text-search.js';
+import { toOrderBy, type SortOption } from '../../common/query/sort.js';
 import { enrollableStudentSelect } from '../../access/user-visibility.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import type { DeliveryEnrollmentListQueryDto } from './dto/delivery-enrollment-list-query.dto.js';
+import type {
+  DeliveryEnrollmentListQueryDto,
+  EnrollmentSortKey,
+} from './dto/delivery-enrollment-list-query.dto.js';
+import type { EnrollableStudentQueryDto } from './dto/enrollable-student-query.dto.js';
 
 const ENROLLMENT_SELECT = {
   id: true,
@@ -30,6 +36,14 @@ export type EnrollableStudentRecord = Prisma.UserGetPayload<{
 }>;
 
 /** Stores enrollment reads and writes for delivery enrollment workflows. */
+const ENROLLMENT_SORTS: Record<
+  EnrollmentSortKey,
+  SortOption<Prisma.DeliveryEnrollmentOrderByWithRelationInput>
+> = {
+  name: { defaultOrder: 'asc', orderBy: (order) => ({ student: { user: { name: order } } }) },
+  enrolled: { defaultOrder: 'desc', orderBy: (order) => ({ enrolledAt: order }) },
+};
+
 @Injectable()
 export class DeliveryEnrollmentsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -62,7 +76,7 @@ export class DeliveryEnrollmentsRepository {
   }
 
   /**
-   * Lists enrollable students, optionally filtered by name or SteamX ID, leaving out students
+   * Lists enrollable students, optionally filtered by class and by name or SteamX ID, leaving out students
    * already ACTIVE in this delivery. REMOVED and COMPLETED enrollments stay pickable so they can be re-enrolled.
    * @param enrollable Scope from enrollableStudents(actor, delivery.schoolId); required.
    * @param deliveryId Delivery the caller is enrolling into.
@@ -72,9 +86,9 @@ export class DeliveryEnrollmentsRepository {
   findEnrollable(
     enrollable: Prisma.UserWhereInput,
     deliveryId: string,
-    query: { search?: string; page: number; limit: number },
+    query: EnrollableStudentQueryDto,
   ): Promise<{ items: EnrollableStudentRecord[]; total: number }> {
-    // AND keeps the scope rule and the search OR from overwriting each other.
+    // AND keeps the scope rule, the class filter and the search OR from overwriting each other.
     const where: Prisma.UserWhereInput = {
       AND: [
         enrollable,
@@ -85,14 +99,10 @@ export class DeliveryEnrollmentsRepository {
             },
           },
         },
-        query.search === undefined
+        query.classSectionId === undefined
           ? {}
-          : {
-              OR: [
-                { name: { contains: query.search, mode: 'insensitive' } },
-                { steamxId: { contains: query.search, mode: 'insensitive' } },
-              ],
-            },
+          : { studentProfile: { is: { classSectionId: query.classSectionId } } },
+        searchAny(['name', 'steamxId'], query.q),
       ],
     };
     const orderBy = [
@@ -131,33 +141,33 @@ export class DeliveryEnrollmentsRepository {
   }
 
   /**
-   * Returns a paginated list of enrollments in newest-first order.
+   * Returns a paginated list of enrollments in the requested order.
    * @param deliveryId Delivery ID.
    * @param schoolId School that owns the delivery.
-   * @param status Optional enrollment status filter; omitted includes every status.
-   * @param pagination Requested page and limit.
+   * @param query Status, class and search filters, sort and page settings.
    * @returns Enrollment items and the matching total.
    */
   findMany(
     deliveryId: string,
     schoolId: string,
-    status: EnrollmentStatus | undefined,
-    pagination: DeliveryEnrollmentListQueryDto,
+    query: DeliveryEnrollmentListQueryDto,
   ): Promise<{ items: DeliveryEnrollmentRecord[]; total: number }> {
+    // AND, not spread: the class filter and the search both go through `student`.
     const where: Prisma.DeliveryEnrollmentWhereInput = {
-      deliveryId,
-      schoolId,
-      ...(status === undefined ? {} : { status }),
+      AND: [
+        { deliveryId, schoolId },
+        query.status === undefined ? {} : { status: query.status },
+        query.classSectionId === undefined
+          ? {}
+          : { student: { classSectionId: query.classSectionId } },
+        query.q ? { student: { user: searchAny(['name', 'steamxId'], query.q) } } : {},
+      ],
     };
-    const orderBy = [
-      { enrolledAt: 'desc' },
-      { id: 'desc' },
-    ] satisfies Prisma.DeliveryEnrollmentOrderByWithRelationInput[];
     return paginatedSearch({
       where,
-      orderBy,
-      page: pagination.page,
-      limit: pagination.limit,
+      orderBy: toOrderBy(ENROLLMENT_SORTS, query.sort, query.order),
+      page: query.page,
+      limit: query.limit,
       findMany: (args) =>
         this.prisma.deliveryEnrollment.findMany({ ...args, select: ENROLLMENT_SELECT }),
       count: (filter) => this.prisma.deliveryEnrollment.count({ where: filter }),

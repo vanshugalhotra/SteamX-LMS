@@ -174,8 +174,8 @@ describe('Teacher student management (e2e)', () => {
     });
   }
 
-  function picker(cookie: string, search: string, id = deliveryId, extra = {}) {
-    return get(`/deliveries/${id}/enrollable-students`, cookie, { search, ...extra });
+  function picker(cookie: string, q: string, id = deliveryId, extra = {}) {
+    return get(`/deliveries/${id}/enrollable-students`, cookie, { q, ...extra });
   }
 
   function resetPassword(cookie: string, userId: string) {
@@ -317,7 +317,7 @@ describe('Teacher student management (e2e)', () => {
     expectError(
       await request(app.getHttpServer())
         .get(`/api/v1/deliveries/${deliveryId}/enrollable-students`)
-        .query({ search: name }),
+        .query({ q: name }),
       401,
       'AUTHENTICATION_FAILED',
     );
@@ -362,7 +362,7 @@ describe('Teacher student management (e2e)', () => {
     expect(await pickerIds(cookies.teacher, active.steamxId)).toEqual([active.id]);
   });
 
-  it('lists every enrollable student when search is omitted', async () => {
+  it('lists every enrollable student when q is omitted', async () => {
     const unenrolled = await seedStudent(`ACC4 Browse ${randomUUID().slice(0, 8)}`);
     const enrolled = await seedStudent(`ACC4 Browse ${randomUUID().slice(0, 8)}`);
     const otherSchool = await seedStudent(`ACC4 Browse ${randomUUID().slice(0, 8)}`, 'schoolB');
@@ -387,9 +387,9 @@ describe('Teacher student management (e2e)', () => {
     }
   });
 
-  it('validates search length and page size', async () => {
-    expectError(await picker(cookies.teacher, 'a'), 400, 'VALIDATION_ERROR');
-    expectError(await picker(cookies.teacher, '  a  '), 400, 'VALIDATION_ERROR');
+  it('accepts a one-character search and validates search length and page size', async () => {
+    await picker(cookies.teacher, 'a').expect(200);
+    expectError(await picker(cookies.teacher, 'a'.repeat(101)), 400, 'VALIDATION_ERROR');
     expectError(
       await picker(cookies.teacher, 'ACC4', deliveryId, { limit: 101 }),
       400,

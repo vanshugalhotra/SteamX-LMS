@@ -16,3 +16,4 @@ See Swagger at `/api/docs` for fields and limits.
 - **Delete** returns 409 `RESOURCE_IN_USE` while any student profile references the section (FK
   Restrict). Move the students first.
 - **List** is paginated, searchable by `q` (class or section name), and ordered by class, section, id.
+  It has no `sort` param.

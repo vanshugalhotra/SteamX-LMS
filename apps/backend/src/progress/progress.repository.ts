@@ -6,6 +6,9 @@ import {
   studentAssignmentVisibilityWhere,
 } from '../entitlement/learning-visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ilikeSql } from '../common/query/text-search.js';
+import { sqlOrder, type SortOption } from '../common/query/sort.js';
+import type { ProgressQueryDto, ProgressSortKey } from './dto/progress-query.dto.js';
 
 export type ProgressStudentRecord = {
   id: string;
@@ -62,26 +65,68 @@ type ProgressStudentPageRow = { total: number } & (
     }
 );
 
+// Column names refer to the `filtered` CTE in findStudentPage. Completion ties stay alphabetical.
+const PROGRESS_SORTS: Record<ProgressSortKey, SortOption<Prisma.Sql>> = {
+  name: { defaultOrder: 'asc', orderBy: (order) => Prisma.sql`name ${sqlOrder(order)}` },
+  class: {
+    defaultOrder: 'asc',
+    orderBy: (order) =>
+      Prisma.sql`class_name ${sqlOrder(order)}, section_name ${sqlOrder(order)}, name ${sqlOrder(order)}`,
+  },
+  completion: {
+    defaultOrder: 'asc',
+    orderBy: (order) => Prisma.sql`lessons_completed ${sqlOrder(order)}, name ASC`,
+  },
+};
+
 /** Owns read-only progress data access for the teacher progress feature. */
 @Injectable()
 export class ProgressRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Loads one sorted enrollment page and its filtered total in a single query. */
+  /**
+   * Loads one sorted enrollment page and its filtered total in a single query.
+   * Completed-lesson counts are computed for the whole filtered roster so `completion` can sort
+   * before paging; they use the same released-lesson rule as findLessonCounts.
+   */
   async findStudentPage(
     deliveryId: string,
     schoolId: string,
     status: EnrollmentStatus,
-    query: { page: number; limit: number },
+    query: ProgressQueryDto,
   ): Promise<{ items: ProgressStudentRecord[]; total: number }> {
+    const sort = PROGRESS_SORTS[query.sort];
+    const order = query.order ?? sort.defaultOrder;
+    const orderBy = Prisma.sql`${sort.orderBy(order)}, student_id ${sqlOrder(order)}`;
+    const classFilter =
+      query.classSectionId === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND sp.class_section_id = ${query.classSectionId}::uuid`;
+    const searchFilter = query.q
+      ? Prisma.sql`AND (${ilikeSql(Prisma.sql`u.name`, query.q)} OR ${ilikeSql(Prisma.sql`u.steamx_id`, query.q)})`
+      : Prisma.empty;
     const rows = await this.prisma.$queryRaw<ProgressStudentPageRow[]>(Prisma.sql`
-      WITH filtered AS (
+      WITH completed AS (
+        SELECT lc.student_id, COUNT(DISTINCT lc.lesson_id)::int AS lessons_completed
+        FROM lesson_completions lc
+        JOIN delivery_lesson_releases r
+          ON r.delivery_id = lc.delivery_id
+         AND r.lesson_id = lc.lesson_id
+        JOIN lessons l
+          ON l.id = r.lesson_id
+         AND l.course_id = r.course_id
+         AND ${releasedStudentLessonFilter()}
+        WHERE lc.delivery_id = ${deliveryId}::uuid
+        GROUP BY lc.student_id
+      ),
+      filtered AS (
         SELECT
           e.student_id,
           u.name,
           u.steamx_id,
           cs.class_name,
-          cs.section_name
+          cs.section_name,
+          COALESCE(completed.lessons_completed, 0) AS lessons_completed
         FROM delivery_enrollments e
         JOIN student_profiles sp
           ON sp.user_id = e.student_id
@@ -92,14 +137,23 @@ export class ProgressRepository {
         JOIN class_sections cs
           ON cs.id = sp.class_section_id
          AND cs.school_id = sp.school_id
+        LEFT JOIN completed ON completed.student_id = e.student_id
         WHERE e.delivery_id = ${deliveryId}::uuid
           AND e.school_id = ${schoolId}::uuid
           AND e.status = ${status}::enrollment_status
+          ${classFilter}
+          ${searchFilter}
       ),
       page_rows AS (
-        SELECT student_id, name, steamx_id, class_name, section_name
+        SELECT
+          student_id,
+          name,
+          steamx_id,
+          class_name,
+          section_name,
+          ROW_NUMBER() OVER (ORDER BY ${orderBy}) AS position
         FROM filtered
-        ORDER BY name ASC, student_id ASC
+        ORDER BY ${orderBy}
         LIMIT ${query.limit}
         OFFSET ${(query.page - 1) * query.limit}
       ),
@@ -115,7 +169,7 @@ export class ProgressRepository {
         totals.total AS "total"
       FROM totals
       LEFT JOIN page_rows ON TRUE
-      ORDER BY page_rows.name ASC NULLS LAST, page_rows.student_id ASC NULLS LAST
+      ORDER BY page_rows.position ASC NULLS LAST
     `);
 
     const total = rows[0]?.total ?? 0;

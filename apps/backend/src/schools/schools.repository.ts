@@ -6,8 +6,18 @@ import { Prisma, SchoolStatus } from '../generated/prisma/client.js';
 import type { School } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { searchAny } from '../common/query/text-search.js';
+import { toOrderBy, type SortOption } from '../common/query/sort.js';
 import type { CreateSchoolDto } from './dto/create-school.dto.js';
+import type { SchoolListQueryDto, SchoolSortKey } from './dto/school-list-query.dto.js';
 import type { UpdateSchoolDto } from './dto/update-school.dto.js';
+
+const SCHOOL_SEARCH_FIELDS = ['name', 'code', 'streetAddress', 'city', 'state'] as const;
+const SCHOOL_SORTS: Record<SchoolSortKey, SortOption<Prisma.SchoolOrderByWithRelationInput>> = {
+  name: { defaultOrder: 'asc', orderBy: (order) => ({ name: order }) },
+  code: { defaultOrder: 'asc', orderBy: (order) => ({ code: order }) },
+  created: { defaultOrder: 'desc', orderBy: (order) => ({ createdAt: order }) },
+};
 
 const PURGE_STATEMENT_TIMEOUT_MS = 10 * 60_000;
 // Lets PostgreSQL's statement timeout fire first, so a slow purge surfaces as 57014 (503).
@@ -52,32 +62,21 @@ export class SchoolsRepository {
   }
 
   /**
-   * Returns a page and matching total within scope, filtered by status and/or name/code search.
-   * Name then ID ordering keeps page boundaries stable when names match.
+   * Returns a page and matching total within scope, filtered by status and/or text search.
+   * No extra index: the platform has at most a few dozen schools.
    */
   findMany(
     scope: string | undefined,
-    query: { page: number; limit: number; q?: string; status?: SchoolStatus },
+    query: SchoolListQueryDto,
   ): Promise<{ items: School[]; total: number }> {
     const where: Prisma.SchoolWhereInput = {
       ...selfScopeFilter(scope),
       ...(query.status === undefined ? {} : { status: query.status }),
-      ...(query.q === undefined
-        ? {}
-        : {
-            OR: [
-              { name: { contains: query.q, mode: 'insensitive' } },
-              { code: { contains: query.q, mode: 'insensitive' } },
-            ],
-          }),
+      ...searchAny(SCHOOL_SEARCH_FIELDS, query.q),
     };
-    const orderBy = [
-      { name: 'asc' },
-      { id: 'asc' },
-    ] satisfies Prisma.SchoolOrderByWithRelationInput[];
     return paginatedSearch({
       where,
-      orderBy,
+      orderBy: toOrderBy(SCHOOL_SORTS, query.sort, query.order),
       page: query.page,
       limit: query.limit,
       findMany: (args) => this.prisma.school.findMany(args),

@@ -13,6 +13,7 @@ import { USER_ROLE_KEY, type UserRoleKey } from '../auth/permissions.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { resolveSchoolScope, schoolFilter } from '../access/school-scope.js';
 import { paginate } from '../common/pagination/paginate.js';
+import { searchAny } from '../common/query/text-search.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { ClassSectionsService } from '../class-sections/class-sections.service.js';
 import { SchoolsService } from '../schools/schools.service.js';
@@ -226,15 +227,10 @@ export class UsersService {
         userVisibility(actor),
         query.role === undefined ? {} : { role: { is: { key: query.role } } },
         query.status === undefined ? {} : { status: query.status },
-        query.q === undefined
+        query.classSectionId === undefined
           ? {}
-          : {
-              OR: [
-                { name: { contains: query.q, mode: 'insensitive' } },
-                { steamxId: { contains: query.q, mode: 'insensitive' } },
-                { email: { contains: query.q, mode: 'insensitive' } },
-              ],
-            },
+          : { studentProfile: { is: { classSectionId: query.classSectionId } } },
+        searchAny(['name', 'steamxId', 'email'], query.q),
       ],
     };
     const { items, total } = await this.users.findMany(where, query);

@@ -41,3 +41,10 @@ for fields and limits.
 - **Renew** (`POST /subscriptions/:id/renew`): creates a new term for the same pair. `startDate`
   defaults to the source end date + 1, and `maxDeliveries` defaults to the source cap. Same grant
   rules as create.
+
+## List
+
+`GET /subscriptions`: `q` matches school name, school code or course title; filters `schoolId`,
+`courseId`, `status` (derived) and `endFrom`/`endTo` (inclusive dates; `endTo` before `endFrom` returns
+400 `VALIDATION_ERROR`); sort `start` (default, newest first), `end`, `school` or `course`.
+`status=ACTIVE&sort=end` lists the next renewals first. Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

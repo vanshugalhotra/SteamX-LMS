@@ -2,11 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { ContentStatus, Prisma, SchoolStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { searchAny } from '../common/query/text-search.js';
+import { toOrderBy, type SortOption } from '../common/query/sort.js';
 import { courseBlocker, schoolBlocker } from '../entitlement/account-rules.js';
 import { subscriptionStatusWhere } from '../entitlement/subscription-term.js';
 import { activeDeliverySql } from '../entitlement/status-rules.js';
 import type { CreateSubscriptionDto } from './dto/create-subscription.dto.js';
-import type { SubscriptionListQueryDto } from './dto/subscription-list-query.dto.js';
+import type {
+  SubscriptionListQueryDto,
+  SubscriptionSortKey,
+} from './dto/subscription-list-query.dto.js';
 import type { UpdateSubscriptionDto } from './dto/update-subscription.dto.js';
 
 const SUBSCRIPTION_SELECT = {
@@ -41,13 +46,23 @@ export type SubscriptionEligibilityError =
  * Reads and writes subscription rows, including transaction-scoped eligibility checks and
  * school-course summary queries used to build API responses.
  */
+const SUBSCRIPTION_SORTS: Record<
+  SubscriptionSortKey,
+  SortOption<Prisma.SubscriptionOrderByWithRelationInput>
+> = {
+  start: { defaultOrder: 'desc', orderBy: (order) => ({ startDate: order }) },
+  end: { defaultOrder: 'asc', orderBy: (order) => ({ endDate: order }) },
+  school: { defaultOrder: 'asc', orderBy: (order) => ({ school: { name: order } }) },
+  course: { defaultOrder: 'asc', orderBy: (order) => ({ course: { title: order } }) },
+};
+
 @Injectable()
 export class SubscriptionsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   // -------------------- Reads --------------------
   /**
-   * Lists terms matching the requested date-derived status and filters.
+   * Lists terms matching the requested date-derived status, filters and search.
    * @param query Filters and page settings.
    * @param today Database business date used to select date-derived status.
    * @returns The matching page and total count.
@@ -56,19 +71,27 @@ export class SubscriptionsRepository {
     query: SubscriptionListQueryDto,
     today: string,
   ): Promise<{ items: SubscriptionRecord[]; total: number }> {
+    // AND, not spread: the status filter and the end-date range both constrain endDate.
     const where: Prisma.SubscriptionWhereInput = {
-      ...(query.schoolId === undefined ? {} : { schoolId: query.schoolId }),
-      ...(query.courseId === undefined ? {} : { courseId: query.courseId }),
-      ...(query.status === undefined ? {} : subscriptionStatusWhere(query.status, today)),
+      AND: [
+        query.schoolId === undefined ? {} : { schoolId: query.schoolId },
+        query.courseId === undefined ? {} : { courseId: query.courseId },
+        query.status === undefined ? {} : subscriptionStatusWhere(query.status, today),
+        endDateRange(query.endFrom, query.endTo),
+        query.q
+          ? {
+              OR: [
+                { school: searchAny(['name', 'code'], query.q) },
+                { course: searchAny(['title'], query.q) },
+              ],
+            }
+          : {},
+      ],
     };
-    const orderBy = [
-      { startDate: 'desc' },
-      { id: 'desc' },
-    ] satisfies Prisma.SubscriptionOrderByWithRelationInput[];
 
     return paginatedSearch({
       where,
-      orderBy,
+      orderBy: toOrderBy(SUBSCRIPTION_SORTS, query.sort, query.order),
       page: query.page,
       limit: query.limit,
       findMany: (args) =>
@@ -308,6 +331,18 @@ export class SubscriptionsRepository {
 }
 
 /** A YYYY-MM-DD request date as the value Prisma writes to a date column. */
+function endDateRange(from?: string, to?: string): Prisma.SubscriptionWhereInput {
+  if (from === undefined && to === undefined) {
+    return {};
+  }
+  return {
+    endDate: {
+      ...(from === undefined ? {} : { gte: dateValue(from) }),
+      ...(to === undefined ? {} : { lte: dateValue(to) }),
+    },
+  };
+}
+
 function dateValue(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
 }

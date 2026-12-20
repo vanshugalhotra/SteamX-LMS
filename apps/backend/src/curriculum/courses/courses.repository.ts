@@ -4,9 +4,17 @@ import { ContentStatus, Prisma } from '../../generated/prisma/client.js';
 import type { Course } from '../../generated/prisma/client.js';
 import { paginatedSearch } from '../../common/repositories/paginated-search.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import type { CourseListQueryDto } from './dto/course-list-query.dto.js';
+import { searchAny } from '../../common/query/text-search.js';
+import { toOrderBy, type SortOption } from '../../common/query/sort.js';
+import type { CourseListQueryDto, CourseSortKey } from './dto/course-list-query.dto.js';
 import type { CreateCourseDto } from './dto/create-course.dto.js';
 import type { UpdateCourseDto } from './dto/update-course.dto.js';
+
+const COURSE_SORTS: Record<CourseSortKey, SortOption<Prisma.CourseOrderByWithRelationInput>> = {
+  title: { defaultOrder: 'asc', orderBy: (order) => ({ title: order }) },
+  created: { defaultOrder: 'desc', orderBy: (order) => ({ createdAt: order }) },
+  updated: { defaultOrder: 'desc', orderBy: (order) => ({ updatedAt: order }) },
+};
 
 @Injectable()
 export class CoursesRepository {
@@ -24,20 +32,16 @@ export class CoursesRepository {
     });
   }
 
-  /** Searches global courses by optional status and case-insensitive title query. */
+  /** Searches global courses by optional status and title; the catalog is small, so no extra index. */
   findMany(query: CourseListQueryDto): Promise<{ items: Course[]; total: number }> {
     const where: Prisma.CourseWhereInput = {
       ...(query.status === undefined ? {} : { status: query.status }),
-      ...(query.q === undefined ? {} : { title: { contains: query.q, mode: 'insensitive' } }),
+      ...searchAny(['title'], query.q),
     };
-    const orderBy = [
-      { createdAt: 'desc' },
-      { id: 'asc' },
-    ] satisfies Prisma.CourseOrderByWithRelationInput[];
 
     return paginatedSearch({
       where,
-      orderBy,
+      orderBy: toOrderBy(COURSE_SORTS, query.sort, query.order),
       page: query.page,
       limit: query.limit,
       findMany: (args) => this.prisma.course.findMany(args),

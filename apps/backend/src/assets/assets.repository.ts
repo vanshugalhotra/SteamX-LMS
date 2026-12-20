@@ -6,8 +6,10 @@ import { Injectable } from '@nestjs/common';
 import { AssetFileStatus, AssetType, ContentStatus, Prisma } from '../generated/prisma/client.js';
 import type { Asset, AssetFile } from '../generated/prisma/client.js';
 import type { SupportedAssetType } from './asset-rules.js';
-import type { AssetListQueryDto } from './dto/asset-list-query.dto.js';
+import type { AssetListQueryDto, AssetSortKey } from './dto/asset-list-query.dto.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { searchAny } from '../common/query/text-search.js';
+import { toOrderBy, type SortOption } from '../common/query/sort.js';
 import { isForeignKeyViolation, isPrismaKnownError } from '../common/errors/prisma-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -44,36 +46,31 @@ export type {
   UpdateAssetStatusResult,
 } from './assets.types.js';
 
+const ASSET_SORTS: Record<AssetSortKey, SortOption<Prisma.AssetOrderByWithRelationInput>> = {
+  created: { defaultOrder: 'desc', orderBy: (order) => ({ createdAt: order }) },
+  title: { defaultOrder: 'asc', orderBy: (order) => ({ title: order }) },
+  updated: { defaultOrder: 'desc', orderBy: (order) => ({ updatedAt: order }) },
+};
+
 @Injectable()
 export class AssetsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Returns a filtered library page and total count in stable newest-first order. */
+  /** Returns a filtered library page and total count in the requested, stable order. */
   findLibraryItems(
     query: AssetListQueryDto,
   ): Promise<{ items: AssetLibraryRecord[]; total: number }> {
     const where: Prisma.AssetWhereInput = {
       status: query.status,
       ...(query.type === undefined ? {} : { type: query.type }),
-      ...(query.search === undefined
-        ? {}
-        : {
-            title: {
-              contains: query.search.replace(/[\\%_]/g, '\\$&'),
-              mode: 'insensitive',
-            },
-          }),
+      ...searchAny(['title'], query.q),
       ...(query.fileStatus === undefined ? {} : { files: { some: { status: query.fileStatus } } }),
     };
-    const orderBy = [
-      { createdAt: 'desc' },
-      { id: 'desc' },
-    ] satisfies Prisma.AssetOrderByWithRelationInput[];
 
     // The library is small; no additional index is needed for this list query.
     return paginatedSearch({
       where,
-      orderBy,
+      orderBy: toOrderBy(ASSET_SORTS, query.sort, query.order),
       page: query.page,
       limit: query.limit,
       findMany: (args) => this.prisma.asset.findMany({ ...args, select: ASSET_LIBRARY_SELECT }),

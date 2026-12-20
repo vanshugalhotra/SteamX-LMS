@@ -2,8 +2,26 @@
 import { Injectable } from '@nestjs/common';
 import { AssignmentStatus, Prisma, SubmissionStatus } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { paginatedSearch } from '../../common/repositories/paginated-search.js';
+import { searchAny } from '../../common/query/text-search.js';
+import { toOrderBy, type SortOption } from '../../common/query/sort.js';
 import type { AssignmentBlueprint } from '../blueprint/blueprint.schema.js';
-import type { UpdateDeliveryAssignmentDto } from '../dto/delivery-assignment-request.dto.js';
+import type {
+  DeliveryAssignmentListQueryDto,
+  DeliveryAssignmentSortKey,
+  UpdateDeliveryAssignmentDto,
+} from '../dto/delivery-assignment-request.dto.js';
+
+const DELIVERY_ASSIGNMENT_SORTS: Record<
+  DeliveryAssignmentSortKey,
+  SortOption<Prisma.AssignmentOrderByWithRelationInput>
+> = {
+  updated: { defaultOrder: 'desc', orderBy: (order) => ({ updatedAt: order }) },
+  // Drafts without a due date go last in either direction.
+  due: { defaultOrder: 'asc', orderBy: (order) => ({ dueAt: { sort: order, nulls: 'last' } }) },
+  title: { defaultOrder: 'asc', orderBy: (order) => ({ title: order }) },
+  created: { defaultOrder: 'desc', orderBy: (order) => ({ createdAt: order }) },
+};
 
 const ASSIGNMENT_LIST_SELECT = {
   id: true,
@@ -78,29 +96,30 @@ export class DeliveryAssignmentsRepository {
     });
   }
 
-  /** Lists assignment summaries under one delivery and orders newest updates first. */
+  /** Lists assignment summaries under one delivery with filters, title search and sort. */
   findMany(
     deliveryId: string,
-    query: { status?: AssignmentStatus; page: number; limit: number },
+    query: DeliveryAssignmentListQueryDto,
   ): Promise<{ items: AssignmentListRecord[]; total: number }> {
     const where: Prisma.AssignmentWhereInput = {
       deliveryId,
       ...(query.status === undefined ? {} : { status: query.status }),
+      ...(query.moduleId === undefined ? {} : { moduleId: query.moduleId }),
+      ...(query.lessonId === undefined ? {} : { lessonId: query.lessonId }),
+      ...(query.needsGrading
+        ? { submissions: { some: { status: SubmissionStatus.SUBMITTED } } }
+        : {}),
+      ...searchAny(['title'], query.q),
     };
-    const orderBy = [
-      { updatedAt: 'desc' },
-      { id: 'desc' },
-    ] satisfies Prisma.AssignmentOrderByWithRelationInput[];
-    return Promise.all([
-      this.prisma.assignment.findMany({
-        where,
-        orderBy,
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-        select: ASSIGNMENT_LIST_SELECT,
-      }),
-      this.prisma.assignment.count({ where }),
-    ]).then(([items, total]) => ({ items, total }));
+    return paginatedSearch({
+      where,
+      orderBy: toOrderBy(DELIVERY_ASSIGNMENT_SORTS, query.sort, query.order),
+      page: query.page,
+      limit: query.limit,
+      findMany: (args) =>
+        this.prisma.assignment.findMany({ ...args, select: ASSIGNMENT_LIST_SELECT }),
+      count: (filter) => this.prisma.assignment.count({ where: filter }),
+    });
   }
 
   /** Reads item and submission counts using two grouped queries for the requested page. */

@@ -22,7 +22,7 @@ export function buildAssetListSearchParams(params: AssetListParams) {
   if (params.type) search.set('type', params.type);
   if (params.status) search.set('status', params.status);
   if (params.fileStatus) search.set('fileStatus', params.fileStatus);
-  if (params.search) search.set('search', params.search);
+  if (params.search) search.set('q', params.search);
   return search;
 }
 
