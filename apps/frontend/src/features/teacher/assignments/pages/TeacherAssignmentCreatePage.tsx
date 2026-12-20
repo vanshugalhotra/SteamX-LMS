@@ -14,13 +14,15 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
+import { toast } from 'sonner';
 import { Textarea } from '@/components/ui/textarea';
 import { FormSection } from '@/components/form/FormSection';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
+import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
+import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import { useCreateDeliveryAssignment } from '../queries';
 
 function validateBlueprint(
@@ -179,6 +181,7 @@ export function TeacherAssignmentCreatePage() {
   const outline = useDeliveryReleaseOutline(id);
   const defaults = useAssignmentDefaults();
   const create = useCreateDeliveryAssignment();
+  const createAttempt = useCreateAttemptId();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueAt, setDueAt] = useState('');
@@ -246,6 +249,7 @@ export function TeacherAssignmentCreatePage() {
       const created = await create.mutateAsync({
         deliveryId: id,
         payload: {
+          id: createAttempt.id,
           title: title.trim(),
           description: description.trim() ? description.trim() : null,
           dueAt: dueAt ? new Date(dueAt).toISOString() : null,
@@ -262,10 +266,17 @@ export function TeacherAssignmentCreatePage() {
           },
         },
       });
+      createAttempt.renew();
       void navigate(PATHS.teacher.deliveryAssignment(id, created.id), {
         state: { from: PATHS.teacher.deliveryAssignments(id) },
       });
     } catch (error) {
+      if (hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
+        createAttempt.renew();
+        toast.message('Assignment was already created. The assignments list has been refreshed.');
+        void navigate(backTo);
+        return;
+      }
       const mapped = mapServerBlueprintErrors(getFieldErrors(error));
       setFieldErrors(mapped.metadata);
       setBlueprintErrors(mapped.blueprint);

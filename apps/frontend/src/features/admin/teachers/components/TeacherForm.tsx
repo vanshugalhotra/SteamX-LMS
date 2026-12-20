@@ -15,6 +15,7 @@ import {
   getFieldErrors,
   hasErrorCode,
 } from '@/lib/api-errors';
+import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import type { User } from '../../users/model/types';
 import { useCreateTeacher, useUpdateUser, useUpdateUserStatus } from '../../users/queries';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
@@ -51,6 +52,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
   const create = useCreateTeacher();
   const update = useUpdateUser();
   const updateStatus = useUpdateUserStatus();
+  const createAttempt = useCreateAttemptId();
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [selectedSchool, setSelectedSchool] = useState<{ id: string; name: string } | null>(null);
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
@@ -129,16 +131,26 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
         }
       } else {
         await create.mutateAsync({
+          id: createAttempt.id,
           name: values.name,
           password: values.password,
           email: toNull(values.email),
           primaryAssignment: toNull(values.primaryAssignment),
           schoolId: values.schoolId,
         });
+        createAttempt.renew();
       }
       toast.success(teacher ? 'Changes saved' : 'Teacher created');
       onDone();
     } catch (error) {
+      if (!teacher && hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
+        createAttempt.renew();
+        toast.message(
+          'Teacher was already created. The list has been refreshed. If you did not see the temporary password, reset the teacher’s password from the directory.',
+        );
+        onDone();
+        return;
+      }
       showError(error);
     }
   });

@@ -63,7 +63,9 @@ describe('delivery assignment API', () => {
   });
 
   it('creates a direct assignment with direct API parameters', async () => {
+    const id = '550e8400-e29b-41d4-a716-446655440002';
     await createDeliveryAssignment('delivery-1', {
+      id,
       title: 'Lab follow-up',
       description: 'Complete the reflection',
       dueAt: '2026-12-20T10:00:00.000Z',
@@ -73,6 +75,7 @@ describe('delivery assignment API', () => {
     expect(mockedApiFetch).toHaveBeenCalledWith('/deliveries/delivery-1/assignments', {
       method: 'POST',
       body: JSON.stringify({
+        id,
         title: 'Lab follow-up',
         description: 'Complete the reflection',
         dueAt: '2026-12-20T10:00:00.000Z',

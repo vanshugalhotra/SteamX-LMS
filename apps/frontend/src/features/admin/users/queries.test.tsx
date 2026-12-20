@@ -2,9 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchUsers, renameSteamxId, resetUserPassword } from './api/api';
+import { ApiError } from '@/lib/api-client';
+import { createTeacher, fetchUsers, renameSteamxId, resetUserPassword } from './api/api';
 import type { UserListItem } from './model/types';
-import { useActiveStudentSearch, useRenameSteamxId, useResetUserPassword } from './queries';
+import {
+  useActiveStudentSearch,
+  useCreateTeacher,
+  useRenameSteamxId,
+  useResetUserPassword,
+  userKeys,
+} from './queries';
 
 vi.mock('./api/api', () => ({
   createStudent: vi.fn(),
@@ -18,13 +25,15 @@ vi.mock('./api/api', () => ({
 }));
 
 const mockedFetchUsers = vi.mocked(fetchUsers);
+const mockedCreateTeacher = vi.mocked(createTeacher);
 const mockedRenameSteamxId = vi.mocked(renameSteamxId);
 const mockedResetUserPassword = vi.mocked(resetUserPassword);
 
-function createWrapper() {
-  const queryClient = new QueryClient({
+function createWrapper(
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  }),
+) {
   function Wrapper({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
   }
@@ -44,6 +53,26 @@ const student: UserListItem = {
 };
 
 beforeEach(() => vi.resetAllMocks());
+
+describe('create-user duplicate handling', () => {
+  it('invalidates user data when the server reports a duplicate create', async () => {
+    const error = new ApiError(409, 'Duplicate request', { code: 'DUPLICATE_REQUEST' });
+    mockedCreateTeacher.mockRejectedValue(error);
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const Wrapper = createWrapper(queryClient);
+    const { result } = renderHook(() => useCreateTeacher(), { wrapper: Wrapper });
+
+    await expect(
+      result.current.mutateAsync({
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        name: 'Taylor Teacher',
+        password: 'Password123',
+      }),
+    ).rejects.toBe(error);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: userKeys.all });
+  });
+});
 
 describe('active student search', () => {
   it('searches active students by query and delivery school', async () => {
