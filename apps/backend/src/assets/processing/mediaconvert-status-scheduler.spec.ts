@@ -38,7 +38,7 @@ describe('MediaConvertStatusScheduler', () => {
       expect.objectContaining({ job: 'mediaconvert-status-poller', completed: 1 }),
       'Scheduled job completed',
     );
-    scheduler.onApplicationShutdown();
+    scheduler.beforeApplicationShutdown();
   });
 
   async function createScheduler(

@@ -1,13 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsEmail,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-  MaxLength,
-  ValidateIf,
-} from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsDefinedIfPresent } from '../../common/decorators/is-defined-if-present.decorator.js';
 import { Trim } from '../../common/decorators/trim.decorator.js';
 import {
   USER_EMAIL_MAX_LENGTH,
@@ -17,7 +10,7 @@ import {
 
 export class UpdateUserDto {
   @ApiPropertyOptional({ maxLength: USER_NAME_MAX_LENGTH })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @Trim()
   @IsString()
   @IsNotEmpty()
@@ -46,7 +39,7 @@ export class UpdateUserDto {
   guardianName?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsUUID()
   classSectionId?: string;
 }

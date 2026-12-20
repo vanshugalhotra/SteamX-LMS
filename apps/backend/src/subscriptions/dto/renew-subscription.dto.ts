@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsInt, Matches, Max, Min, ValidateIf } from 'class-validator';
+import { IsDateString, IsInt, Matches, Max, Min } from 'class-validator';
+import { IsDefinedIfPresent } from '../../common/decorators/is-defined-if-present.decorator.js';
 import { MAX_DELIVERIES_PER_SUBSCRIPTION } from '../../config/app-constants.js';
 import { DATE_ONLY_PATTERN } from './date-only.js';
 
@@ -10,13 +11,13 @@ export class RenewSubscriptionDto {
   endDate!: string;
 
   @ApiPropertyOptional({ format: 'date', example: '2027-07-01' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @Matches(DATE_ONLY_PATTERN)
   @IsDateString({ strict: true })
   startDate?: string;
 
   @ApiPropertyOptional({ minimum: 1, maximum: MAX_DELIVERIES_PER_SUBSCRIPTION, example: 10 })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsInt()
   @Min(1)
   @Max(MAX_DELIVERIES_PER_SUBSCRIPTION)

@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsDefinedIfPresent } from '../../../common/decorators/is-defined-if-present.decorator.js';
 import { Trim } from '../../../common/decorators/trim.decorator.js';
 import { LessonAudience } from '../../../generated/prisma/client.js';
 
@@ -12,7 +13,7 @@ export class CreateLessonDto {
   title!: string;
 
   @ApiPropertyOptional({ enum: LessonAudience, default: LessonAudience.TEACHER_ONLY })
-  @IsOptional()
+  @IsDefinedIfPresent()
   @IsEnum(LessonAudience)
   audience?: LessonAudience;
 }

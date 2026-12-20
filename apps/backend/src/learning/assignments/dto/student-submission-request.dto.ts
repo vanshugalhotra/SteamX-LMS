@@ -7,15 +7,14 @@ import {
   IsArray,
   IsInt,
   IsNotEmpty,
-  IsOptional,
   IsString,
   IsUUID,
   Max,
   MaxLength,
   Min,
-  ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { IsDefinedIfPresent } from '../../../common/decorators/is-defined-if-present.decorator.js';
 import { ASSIGNMENT_LIMITS } from '../../../assignments/blueprint/constants.js';
 import { MAX_SUBMISSION_FILE_BYTES } from '../../../config/app-constants.js';
 
@@ -25,12 +24,12 @@ export class StudentSubmissionAnswerRequestDto {
   itemId!: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
-  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsUUID()
   selectedOptionId?: string;
 
   @ApiPropertyOptional({ maxLength: ASSIGNMENT_LIMITS.text.maxLength })
-  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsString()
   @MaxLength(ASSIGNMENT_LIMITS.text.maxLength)
   answerText?: string;
@@ -76,7 +75,7 @@ export class StudentSubmissionRequestDto {
   answers!: StudentSubmissionAnswerRequestDto[];
 
   @ApiPropertyOptional({ type: [StudentSubmissionFileItemRequestDto] })
-  @IsOptional()
+  @IsDefinedIfPresent()
   @IsArray()
   @ArrayMaxSize(ASSIGNMENT_LIMITS.maxItems)
   @ValidateNested({ each: true })

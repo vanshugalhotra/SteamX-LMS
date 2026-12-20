@@ -1,5 +1,5 @@
 /** Polls MediaConvert for in-flight video files on a timer in the API process. */
-import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, OnApplicationBootstrap, BeforeApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { IntervalJob } from '../../common/interval-job.js';
@@ -8,7 +8,9 @@ import { MEDIACONVERT_POLL_INTERVAL_SECONDS } from '../../config/app-constants.j
 import { MediaConvertStatusService } from './mediaconvert-status.service.js';
 
 @Injectable()
-export class MediaConvertStatusScheduler implements OnApplicationBootstrap, OnApplicationShutdown {
+export class MediaConvertStatusScheduler
+  implements OnApplicationBootstrap, BeforeApplicationShutdown
+{
   private readonly enabled: boolean;
   private readonly job: IntervalJob;
 
@@ -40,7 +42,8 @@ export class MediaConvertStatusScheduler implements OnApplicationBootstrap, OnAp
     }
   }
 
-  onApplicationShutdown(): void {
+  // Runs before the HTTP server and the DB pool close, so no new run starts on a closing pool.
+  beforeApplicationShutdown(): void {
     this.job.stop();
   }
 }

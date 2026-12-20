@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsDefinedIfPresent } from '../../common/decorators/is-defined-if-present.decorator.js';
 import { Trim } from '../../common/decorators/trim.decorator.js';
 import { USER_NAME_MAX_LENGTH, USER_PROFILE_TEXT_MAX_LENGTH } from '../user-limits.js';
 import { PasswordInput } from '../../common/decorators/password-input.decorator.js';
@@ -10,7 +11,7 @@ import {
 
 export class CreateStudentDto {
   @ApiPropertyOptional({ format: 'uuid', description: 'Optional client-supplied primary key.' })
-  @IsOptional()
+  @IsDefinedIfPresent()
   @IsUUID()
   id?: string;
 
@@ -39,7 +40,7 @@ export class CreateStudentDto {
   guardianName?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
-  @IsOptional()
+  @IsDefinedIfPresent()
   @IsUUID()
   schoolId?: string;
 }

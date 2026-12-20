@@ -35,7 +35,7 @@ describe('StorageCleanupScheduler', () => {
       expect.objectContaining({ job: 'storage-cleanup', queueDone: 2, queueFailed: 1 }),
       'Scheduled job completed',
     );
-    scheduler.onApplicationShutdown();
+    scheduler.beforeApplicationShutdown();
   });
 
   async function createScheduler(enabled: boolean) {
