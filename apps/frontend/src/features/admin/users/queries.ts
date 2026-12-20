@@ -16,9 +16,10 @@ import {
   updateUser,
   updateUserStatus,
 } from './api/api';
-import type { UpdateUserPayload, UserListParams, UserStatus } from './model/types';
+import type { UpdateUserPayload, User, UserListParams, UserStatus } from './model/types';
 import type { AsyncSearchResult } from '@/components/ui/async-select';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 
 export const userKeys = {
   all: ['users'] as const,
@@ -87,14 +88,22 @@ function useInvalidateUsers() {
   return () => queryClient.invalidateQueries({ queryKey: userKeys.all });
 }
 
-export function useCreateTeacher() {
+function useCreateUserMutation<TPayload>(mutationFn: (payload: TPayload) => Promise<User>) {
   const invalidate = useInvalidateUsers();
-  return useMutation({ mutationFn: createTeacher, onSuccess: invalidate });
+  return useMutation({
+    mutationFn,
+    onSuccess: invalidate,
+    onError: (error) =>
+      hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST) ? invalidate() : undefined,
+  });
+}
+
+export function useCreateTeacher() {
+  return useCreateUserMutation(createTeacher);
 }
 
 export function useCreateStudent() {
-  const invalidate = useInvalidateUsers();
-  return useMutation({ mutationFn: createStudent, onSuccess: invalidate });
+  return useCreateUserMutation(createStudent);
 }
 
 export function useUpdateUser() {

@@ -4,11 +4,20 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
+import type { CreateDeliveryAssignmentPayload } from '../model/types';
 
 const mocks = vi.hoisted(() => ({
-  create: vi.fn(),
+  create: vi.fn<
+    (variables: { deliveryId: string; payload: CreateDeliveryAssignmentPayload }) => Promise<{
+      id: string;
+    }>
+  >(),
+  toastMessage: vi.fn(),
 }));
 
+vi.mock('sonner', () => ({
+  toast: { message: mocks.toastMessage },
+}));
 vi.mock('@/features/deliveries/queries', () => ({
   useDelivery: () => ({
     data: {
@@ -84,6 +93,7 @@ function renderPage() {
           path="/steamx/teacher/deliveries/:id/assignments/:assignmentId"
           element={<p>Created assignment detail</p>}
         />
+        <Route path="/steamx/teacher/deliveries/:id/assignments" element={<p>Assignment list</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -92,6 +102,7 @@ function renderPage() {
 describe('TeacherAssignmentCreatePage', () => {
   beforeEach(() => {
     mocks.create.mockReset();
+    mocks.toastMessage.mockReset();
     mocks.create.mockResolvedValue({ id: 'assignment-1' });
   });
 
@@ -130,6 +141,7 @@ describe('TeacherAssignmentCreatePage', () => {
       expect(mocks.create).toHaveBeenCalledWith({
         deliveryId: 'delivery-1',
         payload: {
+          id: mocks.create.mock.calls[0][0].payload.id,
           title: 'Reflection',
           description: null,
           dueAt: null,
@@ -147,6 +159,9 @@ describe('TeacherAssignmentCreatePage', () => {
         },
       });
     });
+    expect(mocks.create.mock.calls[0][0].payload.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
     expect(await screen.findByText('Created assignment detail')).toBeInTheDocument();
   });
 
@@ -168,6 +183,7 @@ describe('TeacherAssignmentCreatePage', () => {
       expect(mocks.create).toHaveBeenCalledWith({
         deliveryId: 'delivery-1',
         payload: {
+          id: mocks.create.mock.calls[0][0].payload.id,
           title: 'Quiz',
           description: null,
           dueAt: null,
@@ -210,6 +226,7 @@ describe('TeacherAssignmentCreatePage', () => {
       expect(mocks.create).toHaveBeenCalledWith({
         deliveryId: 'delivery-1',
         payload: {
+          id: mocks.create.mock.calls[0][0].payload.id,
           title: 'Upload',
           description: null,
           dueAt: null,
@@ -248,6 +265,7 @@ describe('TeacherAssignmentCreatePage', () => {
       expect(mocks.create).toHaveBeenCalledWith({
         deliveryId: 'delivery-1',
         payload: {
+          id: mocks.create.mock.calls[0][0].payload.id,
           title: 'Reflection',
           description: null,
           dueAt: null,
@@ -284,6 +302,32 @@ describe('TeacherAssignmentCreatePage', () => {
     expect(await screen.findByText('Prompt is invalid')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Title *' })).toHaveValue('Keep my title');
     expect(prompt).toHaveValue('Keep my prompt');
+
+    const firstId = mocks.create.mock.calls[0][0].payload.id;
+    await user.clear(prompt);
+    await user.type(prompt, 'Corrected prompt');
+    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await waitFor(() => {
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+    });
+    expect(mocks.create.mock.calls[1][0].payload.id).toBe(firstId);
+  });
+
+  it('treats a duplicate create as already created and returns to the list', async () => {
+    const user = userEvent.setup();
+    mocks.create.mockRejectedValueOnce(
+      new ApiError(409, 'Duplicate request', { code: 'DUPLICATE_REQUEST' }),
+    );
+    renderPage();
+    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Reflection');
+    await user.click(screen.getByRole('button', { name: 'Text' }));
+    await user.type(screen.getByRole('textbox', { name: 'Prompt (required)' }), 'Explain');
+    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+
+    expect(await screen.findByText('Assignment list')).toBeInTheDocument();
+    expect(mocks.toastMessage).toHaveBeenCalledWith(
+      'Assignment was already created. The assignments list has been refreshed.',
+    );
   });
 
   it('exposes keyboard-operable item ordering controls', async () => {
@@ -311,6 +355,7 @@ describe('TeacherAssignmentCreatePage', () => {
       expect(mocks.create).toHaveBeenCalledWith({
         deliveryId: 'delivery-1',
         payload: {
+          id: mocks.create.mock.calls[0][0].payload.id,
           title: 'Ordered',
           description: null,
           dueAt: null,

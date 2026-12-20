@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { studentCourseKeys, studentDeliveryKeys } from '@/features/student/queries';
+import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import {
   createDeliveryAssignment,
   createDeliveryAssignmentFromTemplate,
@@ -156,6 +157,10 @@ export function useCreateDeliveryAssignment() {
       payload: CreateDeliveryAssignmentPayload;
     }) => createDeliveryAssignment(deliveryId, payload),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: (error, variables) =>
+      hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)
+        ? invalidate(variables.deliveryId)
+        : undefined,
   });
 }
 

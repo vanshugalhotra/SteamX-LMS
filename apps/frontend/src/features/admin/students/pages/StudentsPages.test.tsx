@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
-import type { User, UserListParams } from '../../users/model/types';
+import type { CreateStudentPayload, User, UserListParams } from '../../users/model/types';
 
 const {
   useUsersMock,
@@ -15,16 +15,21 @@ const {
   createMock,
   updateMock,
   statusMock,
+  toastMessageMock,
 } = vi.hoisted(() => ({
   useUsersMock: vi.fn(),
   useUserMock: vi.fn(),
   useClassSectionMock: vi.fn(),
   refetchMock: vi.fn(),
-  createMock: vi.fn(),
+  createMock: vi.fn<(payload: CreateStudentPayload) => Promise<unknown>>(),
   updateMock: vi.fn(),
   statusMock: vi.fn(),
+  toastMessageMock: vi.fn(),
 }));
 
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), message: toastMessageMock },
+}));
 vi.mock('../../users/queries', () => ({
   useUsers: useUsersMock,
   useUser: useUserMock,
@@ -188,6 +193,7 @@ describe('Students pages', () => {
 
   it('updates preview and required progress without revealing the password or stale class', async () => {
     const user = userEvent.setup();
+    createMock.mockRejectedValueOnce(new Error('Connection lost'));
     renderPage(PATHS.admin.studentNew);
     const preview = screen.getByRole('complementary', { name: 'Live preview' });
     const progress = within(preview).getByRole('progressbar', {
@@ -217,6 +223,7 @@ describe('Students pages', () => {
     await user.click(screen.getByRole('button', { name: 'Create student' }));
     await waitFor(() => {
       expect(createMock).toHaveBeenCalledWith({
+        id: createMock.mock.calls[0][0].id,
         name: 'Alex Student',
         guardianName: 'Sam',
         schoolId: 'school-2',
@@ -224,6 +231,41 @@ describe('Students pages', () => {
         password: 'Password1',
       });
     });
+
+    const firstId = createMock.mock.calls[0][0].id;
+    expect(firstId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
+    await user.click(screen.getByRole('button', { name: 'Create student' }));
+    await waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(2);
+    });
+    expect(createMock.mock.calls[1][0].id).toBe(firstId);
+  });
+
+  it('treats a duplicate create as already created and explains password reset', async () => {
+    const user = userEvent.setup();
+    createMock.mockRejectedValueOnce(
+      new ApiError(409, 'Duplicate request', { code: 'DUPLICATE_REQUEST' }),
+    );
+    renderPage(PATHS.admin.studentNew);
+
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Alex Student');
+    await user.click(screen.getByRole('combobox', { name: /School/ }));
+    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
+    await user.click(screen.getByRole('combobox', { name: /Class section/ }));
+    await user.click(screen.getByRole('option', { name: 'Grade 5 - A' }));
+    await user.type(screen.getByLabelText(/Password/), 'Password1');
+    await user.click(screen.getByRole('button', { name: 'Create student' }));
+
+    await waitFor(() => {
+      expect(toastMessageMock).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'If you did not see the temporary password, reset the student’s password',
+        ),
+      );
+    });
+    expect(await screen.findByRole('heading', { name: 'Students' })).toBeInTheDocument();
   });
 
   it.each([
