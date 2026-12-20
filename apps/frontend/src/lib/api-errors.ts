@@ -195,10 +195,19 @@ export function hasErrorCode(error: unknown, code: ApiErrorCode): boolean {
   return error instanceof ApiError && error.code === code;
 }
 
+export function getRateLimitMessage(error: ApiError): string {
+  const seconds = error.retryAfterSeconds;
+  if (seconds === undefined) return 'Too many requests. Please try again later.';
+  return `Too many requests. Please wait ${String(seconds)} ${
+    seconds === 1 ? 'second' : 'seconds'
+  } and try again.`;
+}
+
 /** One readable message for any error. Never returns a raw code. */
 export function getErrorMessage(error: unknown, overrides: ErrorOverrides = {}): string {
   if (!(error instanceof ApiError)) return GENERIC_MESSAGE;
   if (error.status === 0) return NETWORK_MESSAGE;
+  if (error.status === 429) return getRateLimitMessage(error);
   if (isKnownCode(error.code)) return overrides[error.code] ?? DEFAULT_MESSAGES[error.code];
   return STATUS_MESSAGES[error.status] ?? GENERIC_MESSAGE;
 }

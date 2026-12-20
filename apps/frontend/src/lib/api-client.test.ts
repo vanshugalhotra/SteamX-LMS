@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiFetch } from './api-client';
+import { ApiError, apiFetch, setApiHandlers } from './api-client';
 
 const mockFetch = (res: Response) => vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res));
 
 describe('apiFetch', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    setApiHandlers({});
   });
 
   it('returns parsed JSON for a 2xx response', async () => {
@@ -32,5 +33,29 @@ describe('apiFetch', () => {
     const error = await apiFetch('/users').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(502);
+  });
+
+  it('includes Retry-After on 429 errors and invokes the global rate-limit handler', async () => {
+    const onRateLimited = vi.fn();
+    setApiHandlers({ onRateLimited });
+    mockFetch(
+      new Response(JSON.stringify({ code: 'TOO_MANY_REQUESTS' }), {
+        status: 429,
+        headers: { 'Retry-After': '8' },
+      }),
+    );
+
+    const error = await apiFetch('/users', { skipAuthHandlers: true }).catch(
+      (requestError: unknown) => requestError,
+    );
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 429,
+      code: 'TOO_MANY_REQUESTS',
+      retryAfterSeconds: 8,
+    });
+    expect(onRateLimited).toHaveBeenCalledTimes(1);
+    expect(onRateLimited).toHaveBeenCalledWith(error);
   });
 });
