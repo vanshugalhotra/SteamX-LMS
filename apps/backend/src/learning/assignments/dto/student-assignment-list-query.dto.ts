@@ -1,6 +1,6 @@
 /** Validates paging, anchor/state filters and title search for student assignment lists. */
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsUUID, ValidateIf } from 'class-validator';
+import { IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/pagination/pagination-query.dto.js';
 import { SearchQuery } from '../../../common/query/list-query.decorators.js';
 import {
@@ -13,17 +13,17 @@ export class StudentAssignmentListQueryDto extends PaginationQueryDto {
     enum: Object.values(STUDENT_SUBMISSION_STATE),
     description: 'Filters using this student’s own submission only.',
   })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsEnum(STUDENT_SUBMISSION_STATE)
   state?: StudentSubmissionState;
 
   @ApiPropertyOptional({ format: 'uuid', description: 'Matches the lesson anchor exactly.' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsUUID()
   lessonId?: string;
 
   @ApiPropertyOptional({ format: 'uuid', description: 'Matches the module anchor exactly.' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsUUID()
   moduleId?: string;
 

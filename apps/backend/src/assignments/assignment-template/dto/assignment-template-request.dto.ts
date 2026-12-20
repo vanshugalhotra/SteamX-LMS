@@ -1,6 +1,7 @@
 /** Request DTOs for assignment template endpoints. */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Allow, IsEnum, IsUUID, Validate, ValidateIf } from 'class-validator';
+import { Allow, IsEnum, IsUUID, Validate } from 'class-validator';
+import { IsDefinedIfPresent } from '../../../common/decorators/is-defined-if-present.decorator.js';
 import { ContentStatus } from '../../../generated/prisma/client.js';
 import { PaginationQueryDto } from '../../../common/pagination/pagination-query.dto.js';
 import {
@@ -21,12 +22,12 @@ export class CreateAssignmentTemplateDto {
   courseId!: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsUUID()
   moduleId?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsUUID()
   lessonId?: string;
 
@@ -73,22 +74,22 @@ export type TemplateSortKey = (typeof TEMPLATE_SORT_KEYS)[number];
 
 export class AssignmentTemplateListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ format: 'uuid' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsUUID()
   courseId?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsUUID()
   moduleId?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsUUID()
   lessonId?: string;
 
   @ApiPropertyOptional({ enum: ContentStatus })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsEnum(ContentStatus)
   status?: ContentStatus;
   @SearchQuery('template title')

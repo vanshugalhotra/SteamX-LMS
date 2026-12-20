@@ -2,12 +2,13 @@
  * Validates class-section fields accepted when creating a section.
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateIf } from 'class-validator';
+import { IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsDefinedIfPresent } from '../../common/decorators/is-defined-if-present.decorator.js';
 import { Trim } from '../../common/decorators/trim.decorator.js';
 
 export class CreateClassSectionDto {
   @ApiPropertyOptional({ format: 'uuid' })
-  @IsOptional()
+  @IsDefinedIfPresent()
   @IsUUID()
   schoolId?: string;
 
@@ -20,7 +21,7 @@ export class CreateClassSectionDto {
 
   @ApiPropertyOptional({ maxLength: 50 })
   @Trim()
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsDefinedIfPresent()
   @IsString()
   @IsNotEmpty()
   @MaxLength(50)

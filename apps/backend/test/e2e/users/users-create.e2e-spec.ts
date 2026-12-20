@@ -267,6 +267,9 @@ describe('User creation endpoints (e2e)', () => {
       ['a name over 120 characters', () => ({ ...teacher(), name: 'N'.repeat(121) })],
       ['an invalid email', () => ({ ...teacher(), email: 'not-email' })],
       ['a non-UUID client id', () => ({ ...teacher(), id: 'not-a-uuid' })],
+      // Regression: a null id used to reach Prisma as `id: null` and return 500.
+      ['a null client id', () => ({ ...teacher(), id: null })],
+      ['a null school id', () => ({ ...teacher(), schoolId: null })],
       ['an unknown field', () => ({ ...teacher(), userType: UserType.PLATFORM_STAFF })],
     ])('rejects a teacher with %s', async (_case, body) => {
       expectError(
