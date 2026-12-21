@@ -4,22 +4,28 @@ import {
   loadEnvironmentConfig,
   parseEnvironmentFlag,
 } from '../lib/environments/index.js';
+import { productionConfig } from '../lib/environments/production.js';
 import { stagingConfig } from '../lib/environments/staging.js';
 import type { EnvConfig } from '../lib/environments/types.js';
 
 const ALERTS = { STEAMX_ALERT_EMAILS: 'oncall@example.com' };
 const only = (config: EnvConfig) => ({ [config.envName]: config });
+// Production's account and signing key are placeholders until its AWS account exists.
+const ACCOUNT_AND_KEY_FROM_STAGING = {
+  account: stagingConfig.account,
+  mediaSigningPublicKeyPem: stagingConfig.mediaSigningPublicKeyPem,
+};
 
 describe('loadEnvironmentConfig', () => {
   it('rejects environments that are not configured', () => {
-    expect(() => loadEnvironmentConfig(ENVIRONMENTS, { env: 'production' }, ALERTS)).toThrow(
-      'Unknown environment "production"; defined: staging.',
+    expect(() => loadEnvironmentConfig(ENVIRONMENTS, { env: 'prod' }, ALERTS)).toThrow(
+      'Unknown environment "prod"; defined: staging, production.',
     );
   });
 
   it('requires -c env, so nothing is synthesized for a default environment', () => {
     expect(() => loadEnvironmentConfig(ENVIRONMENTS, {}, ALERTS)).toThrow(
-      'Name the environment: pnpm infra:synth --<env>, or cdk ... -c env=<name>; defined: staging.',
+      'Name the environment: pnpm infra:synth --<env>, or cdk ... -c env=<name>; defined: staging, production.',
     );
   });
 
@@ -83,6 +89,24 @@ describe('loadEnvironmentConfig', () => {
     ).toThrow('dbFinalSnapshotOnDelete must be true when protectData is true');
   });
 
+  it('rejects an account that is not a 12-digit id, so an unfilled placeholder fails synth', () => {
+    for (const account of ['', '12345', '76177487611a']) {
+      expect(() =>
+        loadEnvironmentConfig(only({ ...stagingConfig, account }), { env: 'staging' }, ALERTS),
+      ).toThrow('account for staging must be a 12-digit AWS account id');
+    }
+  });
+
+  it('rejects a media signing key that is not a PEM public key', () => {
+    expect(() =>
+      loadEnvironmentConfig(
+        only({ ...stagingConfig, mediaSigningPublicKeyPem: '' }),
+        { env: 'staging' },
+        ALERTS,
+      ),
+    ).toThrow('mediaSigningPublicKeyPem for staging must be a PEM public key');
+  });
+
   it('rejects a malformed GitHub repository', () => {
     expect(() =>
       loadEnvironmentConfig(
@@ -118,6 +142,23 @@ describe('loadEnvironmentConfig', () => {
         { STEAMX_ALERT_EMAILS: 'a@example.com; b@example.com' },
       ),
     ).toThrow('STEAMX_ALERT_EMAILS has an invalid address');
+  });
+});
+
+describe('productionConfig', () => {
+  it('protects data and keeps two weeks of backups', () => {
+    expect(productionConfig).toMatchObject({
+      envName: 'production',
+      protectData: true,
+      dbFinalSnapshotOnDelete: true,
+      dbBackupRetentionDays: 14,
+    });
+  });
+
+  it('serves the app from its own zone', () => {
+    const filled = { ...productionConfig, ...ACCOUNT_AND_KEY_FROM_STAGING };
+    const loaded = loadEnvironmentConfig(only(filled), { env: 'production' }, ALERTS);
+    expect(loaded.config.appOrigin).toBe('https://learn.thesteamx.com');
   });
 });
 

@@ -1,11 +1,13 @@
 /** Environment selection and validation. Adding an environment = one config file plus one entry in ENVIRONMENTS. */
 import { recordNameInZone } from '../naming.js';
+import { productionConfig } from './production.js';
 import { stagingConfig } from './staging.js';
 import type { EnvConfig } from './types.js';
 
 /** Every deployable environment, keyed by envName. CDK picks one with `-c env=<name>`. */
 export const ENVIRONMENTS: Readonly<Record<string, EnvConfig>> = {
   staging: stagingConfig,
+  production: productionConfig,
 };
 
 export interface LoadedEnvironment {
@@ -37,6 +39,14 @@ export function loadEnvironmentConfig(
 
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(config.githubRepo)) {
     throw new Error('githubRepo must be in owner/repo format.');
+  }
+
+  // Catches an unfilled placeholder before CDK fails later with a lookup or CloudFront error.
+  if (!/^\d{12}$/.test(config.account)) {
+    throw new Error(`account for ${envName} must be a 12-digit AWS account id.`);
+  }
+  if (!config.mediaSigningPublicKeyPem.trim().startsWith('-----BEGIN PUBLIC KEY-----')) {
+    throw new Error(`mediaSigningPublicKeyPem for ${envName} must be a PEM public key.`);
   }
 
   if (config.protectData && !config.dbFinalSnapshotOnDelete) {
