@@ -13,6 +13,7 @@ import {
   rdsExists,
   run,
   runCapture,
+  runCdk,
   selectEnvironment,
   stackPrefix,
 } from './helpers.js';
@@ -31,15 +32,14 @@ function shouldEnableLocalDev(args: string[], target: Target): boolean {
 }
 
 function deployStack(config: EnvConfig, stackName: string, extraArgs = ''): void {
-  const args = `-c env=${config.envName} ${extraArgs}`.trim();
   console.log(`\n--- cdk diff ${stackName} ---`);
   try {
-    run(`pnpm exec cdk diff ${stackName} ${args}`);
+    runCdk(config, `diff ${stackName} ${extraArgs}`);
   } catch {
     // diff exits non-zero when there are differences; that is expected
   }
   console.log(`\n--- cdk deploy ${stackName} ---`);
-  run(`pnpm exec cdk deploy ${stackName} --exclusively --require-approval broadening ${args}`);
+  runCdk(config, `deploy ${stackName} --exclusively --require-approval broadening ${extraArgs}`);
 }
 
 function deployConsequences(targets: Target[], sha: string): string[] {

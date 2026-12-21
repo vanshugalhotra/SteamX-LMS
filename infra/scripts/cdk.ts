@@ -1,5 +1,5 @@
 /** infra:synth / infra:diff --<env> [stack...] — Run read-only cdk synth or diff for one environment. */
-import { run, selectEnvironment } from './helpers.js';
+import { runCdk, selectEnvironment } from './helpers.js';
 
 const READ_ONLY_COMMANDS = ['synth', 'diff'];
 
@@ -11,7 +11,7 @@ if (!command || !READ_ONLY_COMMANDS.includes(command)) {
 }
 
 try {
-  run(`pnpm exec cdk ${command} -c env=${config.envName} ${rest.join(' ')}`.trim());
+  runCdk(config, [command, ...rest].join(' '));
 } catch (error: unknown) {
   // cdk already printed its output; keep its exit code (diff exits non-zero when there are differences).
   const status =

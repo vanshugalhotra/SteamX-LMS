@@ -1,5 +1,5 @@
 /** infra:destroy --<env> — Destroy the App stack and stop RDS. Data, buckets and images are kept. */
-import { confirmAction, run, selectEnvironment, stackPrefix, stopRds } from './helpers.js';
+import { confirmAction, runCdk, selectEnvironment, stackPrefix, stopRds } from './helpers.js';
 
 async function main(): Promise<void> {
   const { config } = selectEnvironment({ allowProtected: true });
@@ -15,7 +15,7 @@ async function main(): Promise<void> {
     `destroy ${config.envName} app`,
   );
 
-  run(`pnpm exec cdk destroy ${appStack} --exclusively --force`);
+  runCdk(config, `destroy ${appStack} --exclusively --force`);
   stopRds(config);
 
   console.log(

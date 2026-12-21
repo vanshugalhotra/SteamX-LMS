@@ -108,6 +108,11 @@ export function run(
   return typeof result === 'string' ? result : '';
 }
 
+/** The only way scripts call CDK: the app refuses to synthesize without `-c env`. */
+export function runCdk(config: EnvConfig, args: string): void {
+  run(`pnpm exec cdk ${args} -c env=${config.envName}`);
+}
+
 export function runCapture(command: string): string {
   return execSync(command, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 }
@@ -284,7 +289,7 @@ export async function destroyFoundation(config: EnvConfig, deletes: string[]): P
   );
 
   deleteLocalDevAccessKeys(config);
-  run(`pnpm exec cdk destroy ${prefix}Foundation --exclusively --force`);
+  runCdk(config, `destroy ${prefix}Foundation --exclusively --force`);
   deleteMediaSigningPrivateKeySecret(config);
 }
 

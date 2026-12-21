@@ -1,5 +1,5 @@
 /** infra:destroy-all --<env> — Destroy Foundation (data), EdgeProtection and Cert. Never on protected envs. */
-import { destroyFoundation, run, selectEnvironment, stackPrefix } from './helpers.js';
+import { destroyFoundation, runCdk, selectEnvironment, stackPrefix } from './helpers.js';
 
 async function main(): Promise<void> {
   const { config } = selectEnvironment({ allowProtected: false });
@@ -10,8 +10,8 @@ async function main(): Promise<void> {
     'CloudFront WAF web ACL (EdgeProtection)',
     'CloudFront certificate (Cert)',
   ]);
-  run(`pnpm exec cdk destroy ${prefix}EdgeProtection --exclusively --force`);
-  run(`pnpm exec cdk destroy ${prefix}Cert --exclusively --force`);
+  runCdk(config, `destroy ${prefix}EdgeProtection --exclusively --force`);
+  runCdk(config, `destroy ${prefix}Cert --exclusively --force`);
 
   console.log('\n✓ All stacks destroyed.');
 }
