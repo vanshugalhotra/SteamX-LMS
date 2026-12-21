@@ -15,8 +15,11 @@ import {
   getFieldErrors,
   hasErrorCode,
 } from '@/lib/api-errors';
+import { meetsPasswordRules } from '@/lib/password-policy';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import type { User } from '../../users/model/types';
+import type { CredentialSlipData } from '../../users/model/credential-slip';
+import { CredentialSlipDialog } from '../../users/components/CredentialSlip';
 import { useCreateStudent, useUpdateUser, useUpdateUserStatus } from '../../users/queries';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
 import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
@@ -63,6 +66,8 @@ export function StudentForm({
   const updateStatus = useUpdateUserStatus();
   const createAttempt = useCreateAttemptId();
   const [formErrors, setFormErrors] = useState<string[]>([]);
+  // Set after create; the page closes only once the slip is dismissed.
+  const [slip, setSlip] = useState<CredentialSlipData | null>(null);
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [selectedSchool, setSelectedSchool] = useState<AsyncOption | null>(null);
   const [selectedClass, setSelectedClass] = useState<AsyncOption | null>(null);
@@ -94,7 +99,7 @@ export function StudentForm({
         values.name ?? '',
         values.schoolId ?? '',
         values.classSectionId ?? '',
-        (values.password ?? '').length >= 8 ? 'valid' : '',
+        meetsPasswordRules(values.password ?? '') ? 'valid' : '',
       ];
   const filledRequired = requiredValues.filter((value) => value.trim().length > 0).length;
   const previewSchoolName =
@@ -157,7 +162,7 @@ export function StudentForm({
           }
         }
       } else {
-        await create.mutateAsync({
+        const created = await create.mutateAsync({
           id: createAttempt.id,
           name: values.name,
           password: values.password,
@@ -166,8 +171,11 @@ export function StudentForm({
           schoolId: values.schoolId,
         });
         createAttempt.renew();
+        toast.success('Student created');
+        setSlip({ name: created.name, steamxId: created.steamxId, password: values.password });
+        return;
       }
-      toast.success(student ? 'Changes saved' : 'Student created');
+      toast.success('Changes saved');
       onDone();
     } catch (error) {
       if (!student && hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
@@ -289,6 +297,13 @@ export function StudentForm({
             onSuccess={onDone}
           />
         )}
+        <CredentialSlipDialog
+          data={slip}
+          onDone={() => {
+            setSlip(null);
+            onDone();
+          }}
+        />
       </form>
       <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <StudentLivePreview

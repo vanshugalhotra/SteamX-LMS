@@ -53,14 +53,14 @@ describe('ChangePasswordPage', () => {
     await fill('', '', '');
 
     expect(await screen.findByText('Enter your current password')).toBeInTheDocument();
-    expect(screen.getByText('Enter a new password')).toBeInTheDocument();
+    expect(screen.getByText('Enter a password')).toBeInTheDocument();
     expect(screen.getByText('Confirm your new password')).toBeInTheDocument();
     expect(changePasswordApi).not.toHaveBeenCalled();
   });
 
   it('blocks submit when the confirmation does not match', async () => {
     renderPage();
-    await fill('old-pass', 'new-pass-1', 'new-pass-2');
+    await fill('old-pass', 'New-pass-1', 'New-pass-2');
 
     expect(await screen.findByText('Passwords do not match')).toBeInTheDocument();
     expect(changePasswordApi).not.toHaveBeenCalled();
@@ -69,12 +69,12 @@ describe('ChangePasswordPage', () => {
   it('sends only current and new password, then goes home', async () => {
     changePasswordApi.mockResolvedValue({ mustChangePassword: false, roleKey: 'admin' });
     renderPage();
-    await fill('old-pass', 'new-pass-1', 'new-pass-1');
+    await fill('old-pass', 'New-pass-1', 'New-pass-1');
 
     expect(await screen.findByText('Dashboard home')).toBeInTheDocument();
     expect(changePasswordApi).toHaveBeenCalledWith({
       currentPassword: 'old-pass',
-      newPassword: 'new-pass-1',
+      newPassword: 'New-pass-1',
     });
   });
 
@@ -86,7 +86,7 @@ describe('ChangePasswordPage', () => {
       }),
     );
     renderPage();
-    await fill('old-pass', 'abc', 'abc');
+    await fill('old-pass', 'Valid-pass1', 'Valid-pass1');
 
     expect(
       await screen.findByText('Password must be between 8 and 100 characters.'),
@@ -94,12 +94,22 @@ describe('ChangePasswordPage', () => {
     expect(screen.getByText('Password is too common.')).toBeInTheDocument();
   });
 
+  it('blocks a new password that misses a rule and shows which rule', async () => {
+    renderPage();
+    await fill('old-pass', 'lowercase-only1', 'lowercase-only1');
+
+    expect(await screen.findByText('Password does not meet every rule below')).toBeInTheDocument();
+    expect(screen.getByText('An uppercase letter')).toHaveTextContent('(not met)');
+    expect(screen.getByText('A number')).toHaveTextContent('(met)');
+    expect(changePasswordApi).not.toHaveBeenCalled();
+  });
+
   it('shows a single message for a wrong current password', async () => {
     changePasswordApi.mockRejectedValue(
       new ApiError(400, 'bad', { code: 'INVALID_CURRENT_PASSWORD' }),
     );
     renderPage();
-    await fill('wrong', 'new-pass-1', 'new-pass-1');
+    await fill('wrong', 'New-pass-1', 'New-pass-1');
 
     expect(await screen.findByText('Your current password is incorrect.')).toBeInTheDocument();
   });
@@ -107,7 +117,7 @@ describe('ChangePasswordPage', () => {
   it('shows no error on 401 (the global handler redirects to login)', async () => {
     changePasswordApi.mockRejectedValue(new ApiError(401, 'expired', { code: 'UNAUTHORIZED' }));
     renderPage();
-    await fill('old-pass', 'new-pass-1', 'new-pass-1');
+    await fill('old-pass', 'New-pass-1', 'New-pass-1');
 
     await vi.waitFor(() => {
       expect(changePasswordApi).toHaveBeenCalled();
@@ -146,7 +156,7 @@ describe('ChangePasswordPage', () => {
     // eslint-disable-next-line @typescript-eslint/no-empty-function
     changePasswordApi.mockImplementation(() => new Promise(() => {}));
     renderPage();
-    await fill('old-pass', 'new-pass-1', 'new-pass-1');
+    await fill('old-pass', 'New-pass-1', 'New-pass-1');
 
     expect(screen.getByRole('button', { name: /Saving/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled();
@@ -158,8 +168,8 @@ describe('ChangePasswordPage', () => {
     // Fill with invalid data (passwords don't match)
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Current password'), 'old-pass');
-    await user.type(screen.getByLabelText('New password'), 'new-pass-1');
-    await user.type(screen.getByLabelText('Confirm new password'), 'new-pass-2');
+    await user.type(screen.getByLabelText('New password'), 'New-pass-1');
+    await user.type(screen.getByLabelText('Confirm new password'), 'New-pass-2');
 
     // Sign out button should still work
     const signOutButton = screen.getByRole('button', { name: 'Sign out' });

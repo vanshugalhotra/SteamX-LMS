@@ -207,11 +207,11 @@ describe('Students pages', () => {
     await user.click(screen.getByRole('option', { name: 'Greenfield' }));
     await user.click(screen.getByRole('combobox', { name: /Class section/ }));
     await user.click(screen.getByRole('option', { name: 'Grade 5 - A' }));
-    await user.type(screen.getByLabelText(/Password/), 'Password1');
+    await user.type(screen.getByLabelText(/Password/), 'Password1!');
     expect(within(preview).getByText('Alex Student')).toBeInTheDocument();
     expect(within(preview).getByText(/Greenfield/)).toBeInTheDocument();
     expect(within(preview).getByText(/Grade 5 - A · Guardian: Sam/)).toBeInTheDocument();
-    expect(within(preview).queryByText(/Password1/)).not.toBeInTheDocument();
+    expect(within(preview).queryByText(/Password1!/)).not.toBeInTheDocument();
     expect(progress).toHaveAttribute('aria-valuenow', '4');
     await user.click(screen.getByRole('combobox', { name: /School/ }));
     await user.click(screen.getByRole('option', { name: 'Oak School' }));
@@ -228,7 +228,7 @@ describe('Students pages', () => {
         guardianName: 'Sam',
         schoolId: 'school-2',
         classSectionId: 'class-school-2',
-        password: 'Password1',
+        password: 'Password1!',
       });
     });
 
@@ -243,6 +243,33 @@ describe('Students pages', () => {
     expect(createMock.mock.calls[1][0].id).toBe(firstId);
   });
 
+  it('shows the login slip once after create, then returns to the list', async () => {
+    const user = userEvent.setup();
+    createMock.mockResolvedValueOnce(student);
+    renderPage(PATHS.admin.studentNew);
+
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Alex Student');
+    await user.click(screen.getByRole('combobox', { name: /School/ }));
+    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
+    await user.click(screen.getByRole('combobox', { name: /Class section/ }));
+    await user.click(screen.getByRole('option', { name: 'Grade 5 - A' }));
+    await user.click(screen.getByRole('button', { name: 'Generate' }));
+    const generated = screen.getByLabelText<HTMLInputElement>(/Password/).value;
+    expect(generated).toHaveLength(12);
+    expect(screen.queryAllByText('(not met)', { exact: false })).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Create student' }));
+
+    const slip = await screen.findByRole('dialog', { name: 'Login details' });
+    expect(within(slip).getByText(student.steamxId)).toBeInTheDocument();
+    expect(within(slip).getByText(generated)).toBeInTheDocument();
+    expect(within(slip).getByRole('button', { name: 'Print slip' })).toBeInTheDocument();
+    expect(within(slip).getByRole('button', { name: 'Download slip' })).toBeInTheDocument();
+    await user.click(within(slip).getByRole('button', { name: 'Done' }));
+
+    expect(await screen.findByRole('heading', { name: 'Students' })).toBeInTheDocument();
+    expect(screen.queryByText(generated)).not.toBeInTheDocument();
+  });
+
   it('treats a duplicate create as already created and explains password reset', async () => {
     const user = userEvent.setup();
     createMock.mockRejectedValueOnce(
@@ -255,7 +282,7 @@ describe('Students pages', () => {
     await user.click(screen.getByRole('option', { name: 'Greenfield' }));
     await user.click(screen.getByRole('combobox', { name: /Class section/ }));
     await user.click(screen.getByRole('option', { name: 'Grade 5 - A' }));
-    await user.type(screen.getByLabelText(/Password/), 'Password1');
+    await user.type(screen.getByLabelText(/Password/), 'Password1!');
     await user.click(screen.getByRole('button', { name: 'Create student' }));
 
     await waitFor(() => {

@@ -3,6 +3,7 @@ import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
 import type { Algorithm, Version } from '@node-rs/argon2';
 import { Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { assertPasswordPolicy } from '../../common/validators/password-policy.js';
 
 const ARGON2ID_ALGORITHM: Algorithm = 2;
 const ARGON2_VERSION_19: Version = 1;
@@ -43,7 +44,17 @@ export class PasswordService implements OnModuleInit {
     await getDummyHash();
   }
 
-  /** Hashes a password using the service's configured Argon2id parameters. */
+  /**
+   * The only way production code hashes a password being set (create, reset, change, setup),
+   * so no account can skip the policy.
+   * @throws PasswordPolicyError (400 PASSWORD_POLICY) when the password breaks the policy.
+   */
+  async hashNewPassword(password: string, steamxId: string): Promise<string> {
+    assertPasswordPolicy(password, steamxId);
+    return this.hash(password);
+  }
+
+  /** Hashes without a policy check. Only for test fixtures and the testing seed. */
   hash(password: string): Promise<string> {
     return argonHash(password, ARGON2_OPTIONS);
   }

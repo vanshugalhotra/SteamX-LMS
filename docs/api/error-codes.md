@@ -16,10 +16,12 @@ there is no structured detail.
 [{ "field": "profile.email", "errors": ["Email must be valid."] }]
 ```
 
-`PASSWORD_POLICY` details are strings identifying password policy violations:
+`PASSWORD_POLICY` details list every violated rule: `PASSWORD_LENGTH`, `PASSWORD_WHITESPACE`,
+`PASSWORD_LOWERCASE`, `PASSWORD_UPPERCASE`, `PASSWORD_NUMBER`, `PASSWORD_SPECIAL`, `PASSWORD_COMMON`,
+`PASSWORD_CONTAINS_STEAMX_ID`:
 
 ```json
-["PASSWORD_LENGTH"]
+["PASSWORD_UPPERCASE", "PASSWORD_SPECIAL"]
 ```
 
 Other code-specific details are module-owned: `ASSIGNMENT_BLUEPRINT_INVALID` uses

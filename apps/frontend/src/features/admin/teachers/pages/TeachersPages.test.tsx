@@ -169,7 +169,7 @@ describe('Teachers pages', () => {
     expect(screen.getByText(/ID assigned after creation · Greenfield/)).toBeInTheDocument();
     expect(progress).toHaveAttribute('aria-valuenow', '2');
 
-    await user.type(screen.getByLabelText(/Password/), 'Password1');
+    await user.type(screen.getByLabelText(/Password/), 'Password1!');
     expect(progress).toHaveAttribute('aria-valuenow', '3');
   });
 
@@ -183,7 +183,7 @@ describe('Teachers pages', () => {
     await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Alex Teacher');
     await user.click(screen.getByRole('combobox', { name: /School/ }));
     await user.click(screen.getByRole('option', { name: 'Greenfield' }));
-    await user.type(screen.getByLabelText(/Password/), 'Password1');
+    await user.type(screen.getByLabelText(/Password/), 'Password1!');
     await user.click(screen.getByRole('button', { name: 'Create teacher' }));
 
     await waitFor(() => {

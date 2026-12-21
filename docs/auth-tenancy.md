@@ -39,6 +39,19 @@ in [Access & scope](./access.md).
   route except `/auth/me`, `/auth/logout` and `/auth/change-password`
   (`@AllowWhenPasswordChangeRequired()`).
 
+## Password policy
+
+One policy for every account and every way a password is set: create, reset, change, setup CLI
+and admin recovery. Production code hashes only through `PasswordService.hashNewPassword`, which
+checks the policy first (`common/validators/password-policy.ts`).
+
+- 8-100 characters, with a lowercase letter, an uppercase letter, a number and a special character
+  (anything that is not an ASCII letter, digit or whitespace).
+- No leading or trailing whitespace, not on the blocklist, must not contain the SteamX ID.
+- Violations return 400 `PASSWORD_POLICY` with every violated rule in `details`. The frontend
+  checklist mirrors these rules; the backend is the authority.
+- Existing passwords stay valid; the policy applies when a password is set.
+
 ## First admin and recovery
 
 `pnpm --filter @steamx/backend admin:create` creates the first platform admin from `ADMIN_STEAMX_ID`,

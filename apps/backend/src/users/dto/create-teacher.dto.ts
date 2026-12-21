@@ -7,11 +7,7 @@ import {
   USER_NAME_MAX_LENGTH,
   USER_PROFILE_TEXT_MAX_LENGTH,
 } from '../user-limits.js';
-import { PasswordInput } from '../../common/decorators/password-input.decorator.js';
-import {
-  MAX_PASSWORD_CHARACTERS,
-  MIN_PASSWORD_CHARACTERS,
-} from '../../common/validators/password-policy.js';
+import { NewPasswordInput } from '../../common/decorators/password-input.decorator.js';
 
 export class CreateTeacherDto {
   @ApiPropertyOptional({ format: 'uuid', description: 'Optional client-supplied primary key.' })
@@ -33,10 +29,7 @@ export class CreateTeacherDto {
   @MaxLength(USER_EMAIL_MAX_LENGTH)
   email?: string | null;
 
-  @PasswordInput({
-    minLength: MIN_PASSWORD_CHARACTERS,
-    maxLength: MAX_PASSWORD_CHARACTERS,
-  })
+  @NewPasswordInput()
   password!: string;
 
   @ApiPropertyOptional({ maxLength: USER_PROFILE_TEXT_MAX_LENGTH, nullable: true })

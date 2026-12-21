@@ -321,7 +321,7 @@ describe('User creation endpoints (e2e)', () => {
         name: 'N'.repeat(120),
         email,
         primaryAssignment: 'A'.repeat(120),
-        password: 'P'.repeat(100),
+        password: `Pp1!${'P'.repeat(96)}`,
       });
       const studentAtMax = await ctx.newStudent({ guardianName: 'G'.repeat(120) });
 

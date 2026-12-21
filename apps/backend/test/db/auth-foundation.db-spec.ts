@@ -11,7 +11,7 @@ import { withRollback } from '../support/setup/with-rollback.js';
 
 const ADMIN_INPUT = {
   steamxId: '  adm123 ',
-  password: 'very strong phrase 24',
+  password: 'Very strong phrase 24!',
   name: '  First Admin  ',
 };
 const REFERENCE_MIGRATION_SUFFIX = '_reference_data';
@@ -225,7 +225,7 @@ describe('Authentication foundation reference data', () => {
       const repeated = await firstAdmin.create(
         {
           steamxId: 'OTHER123',
-          password: 'another strong phrase 25',
+          password: 'Another strong phrase 25!',
         },
         tx,
       );
