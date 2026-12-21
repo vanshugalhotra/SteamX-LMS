@@ -14,10 +14,7 @@ loadInfraEnv();
 const app = new App();
 const environment = loadEnvironmentConfig(
   ENVIRONMENTS,
-  {
-    env: app.node.tryGetContext('env'),
-    region: app.node.tryGetContext('region'),
-  },
+  { env: app.node.tryGetContext('env') },
   process.env,
 );
 const config = environment.config;

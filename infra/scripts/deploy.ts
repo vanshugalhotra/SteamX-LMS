@@ -1,5 +1,6 @@
-/** staging:deploy — Deploy an explicit stack target or all stacks. Staging only (see helpers.getConfig). */
+/** staging:deploy — Deploy an explicit stack target or all stacks. Unprotected environments only (see helpers.getConfig). */
 import type { EnvConfig } from '../lib/environments/types.js';
+import { ecrRepositoryName } from '../lib/naming.js';
 import {
   assertCleanWorkingTree,
   getConfig,
@@ -79,14 +80,14 @@ async function main(): Promise<void> {
 
         const sha = getGitShortSha();
         const repoUri = runCapture(
-          `aws ecr describe-repositories --repository-names steamx-${config.envName}-api --region ${config.region} --query "repositories[0].repositoryUri" --output text`,
+          `aws ecr describe-repositories --repository-names ${ecrRepositoryName(config.envName)} --region ${config.region} --query "repositories[0].repositoryUri" --output text`,
         );
 
         // Check if image with this tag already exists
         let imageExists = false;
         try {
           runCapture(
-            `aws ecr describe-images --repository-name steamx-${config.envName}-api --image-ids imageTag=${sha} --region ${config.region}`,
+            `aws ecr describe-images --repository-name ${ecrRepositoryName(config.envName)} --image-ids imageTag=${sha} --region ${config.region}`,
           );
           imageExists = true;
         } catch {

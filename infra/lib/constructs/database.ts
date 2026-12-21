@@ -6,6 +6,7 @@ import {
   aws_secretsmanager as secretsmanager,
 } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
+import { DB_INSTANCE_IDENTIFIER } from '../naming.js';
 
 export interface DatabaseProps {
   vpc: ec2.IVpc;
@@ -20,7 +21,8 @@ export interface DatabaseProps {
   logRetention: logs.RetentionDays;
 }
 
-const INSTANCE_IDENTIFIER = 'steamx';
+/** Same in every environment. 20:00 UTC is 01:30 IST; each env's dbBackupWindowUtc must not overlap it. */
+const MAINTENANCE_WINDOW_UTC = 'sun:20:00-sun:20:30';
 /** Statements slower than this are written to the PostgreSQL log (matches the app's SLOW_QUERY_MS). */
 const SLOW_STATEMENT_MS = 1000;
 
@@ -53,7 +55,7 @@ export class Database extends Construct {
     // Created here so retention and removal follow the environment; RDS would otherwise create it
     // with no expiry on the first export.
     const postgresLogGroup = new logs.LogGroup(this, 'PostgresLogGroup', {
-      logGroupName: `/aws/rds/instance/${INSTANCE_IDENTIFIER}/postgresql`,
+      logGroupName: `/aws/rds/instance/${DB_INSTANCE_IDENTIFIER}/postgresql`,
       retention: props.logRetention,
       removalPolicy: props.retainOnDelete ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
@@ -64,7 +66,7 @@ export class Database extends Construct {
       securityGroups: [props.securityGroup],
       engine,
       instanceType: new ec2.InstanceType(props.instanceType),
-      instanceIdentifier: INSTANCE_IDENTIFIER,
+      instanceIdentifier: DB_INSTANCE_IDENTIFIER,
       databaseName: 'steamx',
       credentials: rds.Credentials.fromGeneratedSecret('steamx_owner', {
         excludeCharacters: ' %+~#$&*()|[]{}:;<>?!\'/@"\\=`',
@@ -80,8 +82,7 @@ export class Database extends Construct {
       autoMinorVersionUpgrade: true,
       backupRetention: Duration.days(props.backupRetentionDays),
       preferredBackupWindow: props.backupWindowUtc,
-      // 20:00 UTC is 01:30 IST, after the staging backup window.
-      preferredMaintenanceWindow: 'sun:20:00-sun:20:30',
+      preferredMaintenanceWindow: MAINTENANCE_WINDOW_UTC,
       deletionProtection: props.retainOnDelete,
       deleteAutomatedBackups: !props.retainOnDelete,
       removalPolicy: removalPolicy(props),

@@ -45,24 +45,15 @@ describe('loadEnvironmentConfig', () => {
     ).toThrow('is not inside the hosted zone');
   });
 
-  it('uses the supplied environment configuration and region override', () => {
-    const config = {
-      ...stagingConfig,
-      region: 'us-west-2',
-      domainName: 'example.com',
-      appOrigin: 'https://learn.example.com',
-    };
+  it('takes the region from the environment config only, never from AWS_REGION', () => {
+    const config = { ...stagingConfig, region: 'us-west-2' };
     const loaded = loadEnvironmentConfig(
       only(config),
-      { env: 'staging', region: 'eu-west-1' },
-      ALERTS,
+      { env: 'staging' },
+      { ...ALERTS, AWS_REGION: 'eu-west-1' },
     );
 
-    expect(loaded.config).toMatchObject({
-      ...config,
-      region: 'eu-west-1',
-    });
-    expect(loaded.config).not.toBe(config);
+    expect(loaded.config.region).toBe('us-west-2');
   });
 
   it('includes the account from config', () => {

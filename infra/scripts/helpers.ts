@@ -4,7 +4,12 @@ import { createInterface } from 'node:readline';
 import { loadInfraEnv } from '../lib/load-env.js';
 import { stagingConfig } from '../lib/environments/staging.js';
 import type { EnvConfig } from '../lib/environments/types.js';
-import { stackPrefix as getStackPrefix } from '../lib/naming.js';
+import {
+  DB_INSTANCE_IDENTIFIER,
+  ecsClusterName,
+  localDevUserName,
+  stackPrefix as getStackPrefix,
+} from '../lib/naming.js';
 
 loadInfraEnv();
 
@@ -22,7 +27,7 @@ export function stackPrefix(config: EnvConfig): string {
 }
 
 export function deleteLocalDevAccessKeys(config: EnvConfig): void {
-  const userName = `steamx-${config.envName}-local-dev`;
+  const userName = localDevUserName(config.envName);
   const userCount = runCapture(
     `aws iam list-users --query "Users[?UserName=='${userName}'] | length(@)" --output text`,
   );
@@ -93,7 +98,7 @@ export function getGitShortSha(): string {
 /** @throws Error when the instance does not exist or the CLI call fails. */
 function rdsStatus(config: EnvConfig): string {
   return runCapture(
-    `aws rds describe-db-instances --db-instance-identifier steamx --region ${config.region} --query "DBInstances[0].DBInstanceStatus" --output text`,
+    `aws rds describe-db-instances --db-instance-identifier ${DB_INSTANCE_IDENTIFIER} --region ${config.region} --query "DBInstances[0].DBInstanceStatus" --output text`,
   );
 }
 
@@ -134,7 +139,7 @@ export async function ensureRdsAvailable(config: EnvConfig): Promise<void> {
     ].includes(status)
   ) {
     run(
-      `aws rds wait db-instance-available --db-instance-identifier steamx --region ${config.region}`,
+      `aws rds wait db-instance-available --db-instance-identifier ${DB_INSTANCE_IDENTIFIER} --region ${config.region}`,
     );
     return;
   }
@@ -160,10 +165,10 @@ export function rdsExists(config: EnvConfig): boolean {
 
 export function startRdsAndWait(config: EnvConfig): void {
   console.log('Starting RDS instance...');
-  run(`aws rds start-db-instance --db-instance-identifier steamx --region ${config.region}`);
+  run(`aws rds start-db-instance --db-instance-identifier ${DB_INSTANCE_IDENTIFIER} --region ${config.region}`);
   console.log('Waiting for RDS to become available (this can take several minutes)...');
   run(
-    `aws rds wait db-instance-available --db-instance-identifier steamx --region ${config.region}`,
+    `aws rds wait db-instance-available --db-instance-identifier ${DB_INSTANCE_IDENTIFIER} --region ${config.region}`,
   );
   console.log('✓ RDS is available.');
 }
@@ -178,14 +183,14 @@ export function stopRds(config: EnvConfig): void {
     return;
   }
   console.log('Stopping RDS instance...');
-  run(`aws rds stop-db-instance --db-instance-identifier steamx --region ${config.region}`);
+  run(`aws rds stop-db-instance --db-instance-identifier ${DB_INSTANCE_IDENTIFIER} --region ${config.region}`);
   console.log('✓ RDS stop initiated.');
 }
 
 export function ecsServiceExists(config: EnvConfig): boolean {
   try {
     const result = runCapture(
-      `aws ecs describe-services --cluster steamx-${config.envName} --services api --region ${config.region} --query "services[?status=='ACTIVE']|length(@)" --output text`,
+      `aws ecs describe-services --cluster ${ecsClusterName(config.envName)} --services api --region ${config.region} --query "services[?status=='ACTIVE']|length(@)" --output text`,
     );
     return result !== '0' && result !== '';
   } catch {

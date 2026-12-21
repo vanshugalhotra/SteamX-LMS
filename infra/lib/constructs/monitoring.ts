@@ -65,7 +65,7 @@ export interface DatabaseAlarmsProps {
   topic: sns.ITopic;
 }
 
-/** Metrics stop while RDS is stopped; missing data is not breaching so a stopped staging is quiet. */
+/** Metrics stop while RDS is stopped; missing data is not breaching so a stopped environment is quiet. */
 export class DatabaseAlarms extends Construct {
   constructor(scope: Construct, id: string, props: DatabaseAlarmsProps) {
     super(scope, id);

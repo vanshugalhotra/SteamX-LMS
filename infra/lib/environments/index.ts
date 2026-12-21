@@ -22,7 +22,7 @@ const EMAIL_PATTERN = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 
 export function loadEnvironmentConfig(
   environments: Readonly<Record<string, EnvConfig>>,
-  context: { env?: unknown; region?: unknown },
+  context: { env?: unknown },
   environment: NodeJS.ProcessEnv,
 ): LoadedEnvironment {
   const envName = context.env === undefined ? DEFAULT_ENV : String(context.env);
@@ -46,15 +46,8 @@ export function loadEnvironmentConfig(
 
   const alertEmails = parseAlertEmails(environment.STEAMX_ALERT_EMAILS);
 
-  const contextRegion = context.region === undefined ? undefined : String(context.region).trim();
-
-  return {
-    config: {
-      ...config,
-      region: contextRegion || environment.AWS_REGION || config.region,
-    },
-    alertEmails,
-  };
+  // Region is part of the environment: never taken from the shell or .env, so CDK and the scripts agree.
+  return { config, alertEmails };
 }
 
 /** STEAMX_ALERT_EMAILS is a comma-separated list; each address gets its own SNS email subscription. */

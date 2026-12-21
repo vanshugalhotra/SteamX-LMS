@@ -1,5 +1,5 @@
 /** staging:start — Start RDS and restore ECS service. */
-import { API_NOT_RUNNING_ALARM, alarmName } from '../lib/naming.js';
+import { API_NOT_RUNNING_ALARM, alarmName, ecsClusterName } from '../lib/naming.js';
 import { ensureRdsAvailable, getConfig, run } from './helpers.js';
 
 async function main(): Promise<void> {
@@ -14,12 +14,12 @@ async function main(): Promise<void> {
     `  3. Set desired count to ${config.apiScaling.minTasks} and wait for service stable`,
   );
   console.log('  4. Unmute the api-not-running alarm');
-  console.log(`  Region: ${config.region}, Cluster: steamx-${config.envName}\n`);
+  console.log(`  Region: ${config.region}, Cluster: ${ecsClusterName(config.envName)}\n`);
 
   // Start RDS
   await ensureRdsAvailable(config);
 
-  const cluster = `steamx-${config.envName}`;
+  const cluster = ecsClusterName(config.envName);
   const resourceId = `service/${cluster}/api`;
 
   // Restore autoscaling

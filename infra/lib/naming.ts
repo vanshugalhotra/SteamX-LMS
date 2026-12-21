@@ -14,11 +14,22 @@ export function ecsClusterName(envName: string): string {
   return `steamx-${envName}`;
 }
 
+export function ecrRepositoryName(envName: string): string {
+  return `steamx-${envName}-api`;
+}
+
+export function localDevUserName(envName: string): string {
+  return `steamx-${envName}-local-dev`;
+}
+
+/** Not env-scoped: each environment lives in its own AWS account. */
+export const DB_INSTANCE_IDENTIFIER = 'steamx';
+
 export function alarmName(envName: string, alarm: string): string {
   return `steamx-${envName}-${alarm}`;
 }
 
-/** Disabled by staging:stop so a planned scale-to-zero does not page anyone. */
+/** Disabled by the stop script so a planned scale-to-zero does not page anyone. */
 export const API_NOT_RUNNING_ALARM = 'api-not-running';
 
 export function apiLogGroupName(envName: string): string {

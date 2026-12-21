@@ -1,6 +1,7 @@
 /** staging:create-admin — Run the admin-create script as a one-off ECS Fargate task. */
 import { execFileSync } from 'node:child_process';
 import { loadEnvFile } from '../lib/load-env.js';
+import { ecsClusterName } from '../lib/naming.js';
 import { getConfig, run, runCapture } from './helpers.js';
 
 async function main(): Promise<void> {
@@ -33,7 +34,7 @@ async function main(): Promise<void> {
     throw new Error('Set ADMIN_STEAMX_ID and ADMIN_PASSWORD in apps/backend/.env.');
   }
 
-  const cluster = `steamx-${config.envName}`;
+  const cluster = ecsClusterName(config.envName);
 
   console.log(`\nRunning admin-create as a one-off ECS task in cluster ${cluster}...`);
 
