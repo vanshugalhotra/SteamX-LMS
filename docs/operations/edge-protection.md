@@ -12,7 +12,7 @@ CloudWatch metrics per rule: `SteamxLoginPer5Min`, `SteamxApiPer5Min`, `SteamxAl
 1. Check the rule's `BlockedRequests` metric and the WAF sampled requests to find which rule
    matched. A WAF block is a plain `403` from CloudFront. An app throttle is a JSON
    `429 TOO_MANY_REQUESTS`.
-2. Raise the matching `edge.rateLimitsPer5Min` value and run `pnpm staging:deploy foundation`. In
+2. Raise the matching `edge.rateLimitsPer5Min` value and run `pnpm infra:deploy --staging foundation`. In
    an emergency, edit the rule in the console first, then copy the value back into config and
    deploy, or the next deploy reverts it.
 3. To watch a rule without blocking, switch its action from `Block` to `Count` in CDK, deploy, and

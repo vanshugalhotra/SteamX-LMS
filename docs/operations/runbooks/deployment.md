@@ -9,7 +9,7 @@ settings from the repository-root `.env`. What gets deployed: [Infrastructure](.
   ARM64 image for that commit, pushes it to ECR and updates ECS. Migrations run when the container
   starts. If the App stack is down or the service is at `desiredCount: 0`, the workflow pushes the
   image but skips the deploy and says which command to run. Bring staging up, then re-run it.
-- **Frontend:** merging frontend changes to `main` runs `frontend-deploy.yml`. It syncs `dist/` to
+- **Frontend:** after CI passes on `main`, `frontend-deploy.yml` builds that commit. It syncs `dist/` to
   `media/spa/` with `--delete` and invalidates CloudFront. A tab that is already open may hit a 404
   on a deleted chunk; reloading fixes it.
 
@@ -17,12 +17,12 @@ settings from the repository-root `.env`. What gets deployed: [Infrastructure](.
 
 ```powershell
 pnpm infra:install
-pnpm --dir infra exec cdk bootstrap aws://ACCOUNT_ID/ap-south-1
-pnpm --dir infra exec cdk bootstrap aws://ACCOUNT_ID/us-east-1
+pnpm --dir infra exec cdk bootstrap aws://ACCOUNT_ID/ap-south-1 -c env=staging
+pnpm --dir infra exec cdk bootstrap aws://ACCOUNT_ID/us-east-1 -c env=staging
 # Create the CloudFront signing secret first: cloudfront-media-signing-key.md
-pnpm staging:deploy all            # add --local-dev for direct S3/MediaConvert access from a laptop
+pnpm infra:deploy --staging all            # add --local-dev for direct S3/MediaConvert access from a laptop
 # Set ADMIN_STEAMX_ID, ADMIN_PASSWORD (optional ADMIN_NAME) in apps/backend/.env, then:
-pnpm staging:create-admin
+pnpm infra:create-admin --staging
 ```
 
 Confirm the SNS subscription email that each `STEAMX_ALERT_EMAILS` address receives
@@ -36,18 +36,20 @@ aws iam create-open-id-connect-provider --url https://token.actions.githubuserco
 
 ## Manual commands
 
-| Command                                            | Use                                                                                                                                                                                    |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm staging:deploy [all\|cert\|foundation\|app]` | Infra changes. `app` builds and pushes the image from your local checkout, then runs `cdk deploy`. It replaces the task definition CI registered. It also starts RDS if it is stopped. |
-| `pnpm staging:stop`                                | Scale ECS to 0, mute the `api-not-running` alarm, and stop RDS. The ALB, secrets, WAF and storage keep billing. RDS restarts by itself after 7 days.                                   |
-| `pnpm staging:start`                               | Start RDS, restore autoscaling, wait until the service is stable, and unmute the alarm.                                                                                                |
-| `pnpm staging:destroy`                             | Destroy App and stop RDS. Use this for pauses longer than a few days.                                                                                                                  |
-| `pnpm staging:destroy-data`                        | Destroy Foundation: **all data**, plus the signing secret. Refuses while App exists or `protectData` is true.                                                                          |
-| `pnpm staging:destroy-all`                         | Also destroy EdgeProtection and Cert.                                                                                                                                                  |
-| `pnpm --dir infra staging:media:smoke`             | Check that signed-cookie media access works.                                                                                                                                           |
-| `pnpm staging:create-admin [--reset]`              | Run admin-create as a one-off ECS task ([Admin recovery](./admin-recovery.md)).                                                                                                        |
+Every command names its environment with one flag (`--staging`, or any name in
+`infra/lib/environments`); there is no default. Read-only previews: `pnpm infra:synth --<env>` and
+`pnpm infra:diff --<env> [stack]`. Each prints what it will do and the account
+your AWS credentials belong to, then asks you to type the environment name.
 
-Destructive commands ask for confirmation.
+| Command                                                  | Use                                                                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm infra:deploy --<env> [all\|cert\|foundation\|app]` | Infra changes. Refuses uncommitted or untracked files (the image is tagged with the HEAD sha). On a `protectData` env, HEAD must also be the tip of `origin/main`. `app` builds and pushes the image if it is not in ECR, then runs `cdk deploy`; it replaces the task definition CI registered and starts RDS if it is stopped. |
+| `pnpm infra:stop --<env>`                                | Scale ECS to 0, mute the `api-not-running` alarm, and stop RDS. The site is down. The ALB, secrets, WAF and storage keep billing. RDS restarts by itself after 7 days.                                                                                                                                                           |
+| `pnpm infra:start --<env>`                               | Start RDS, restore autoscaling, wait until the service is stable, and unmute the alarm.                                                                                                                                                                                                                                          |
+| `pnpm infra:destroy --<env>`                             | Destroy App and stop RDS; data is kept. Use this for pauses longer than a few days.                                                                                                                                                                                                                                              |
+| `pnpm infra:destroy-data --<env>`                        | Destroy Foundation: **all data**, plus the signing secret. Refuses while App exists, and on any `protectData` env.                                                                                                                                                                                                               |
+| `pnpm infra:destroy-all --<env>`                         | Also destroy EdgeProtection and Cert. Refuses on any `protectData` env.                                                                                                                                                                                                                                                          |
+| `pnpm infra:create-admin --<env> [--reset]`              | Run admin-create as a one-off ECS task ([Admin recovery](./admin-recovery.md)).                                                                                                                                                                                                                                                  |
 
 ## Rollback
 
@@ -65,6 +67,9 @@ Destructive commands ask for confirmation.
 
 ## Release checklist
 
+- **One-time, next staging infra deploy:** Foundation now owns the API log group
+  `/steamx/<env>/api` (it was in App). Run `pnpm infra:destroy --staging` first, then `pnpm infra:deploy --staging all`;
+  otherwise Foundation fails with "already exists" and rolls back. Remove this line afterwards.
 - A release that adds or changes `purge_school(uuid)` needs the app role grant described in the
   [school purge runbook](./school-purge.md).
 - A new environment variable: add it to the CDK task definition before you deploy the code that

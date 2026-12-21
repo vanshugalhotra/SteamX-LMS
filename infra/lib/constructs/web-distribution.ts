@@ -13,6 +13,7 @@ import {
 } from 'aws-cdk-lib';
 import type { aws_certificatemanager as acm } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
+import { originHostname, recordNameInZone } from '../naming.js';
 
 export interface WebDistributionProps {
   appOrigin: string;
@@ -47,7 +48,7 @@ export class WebDistribution extends cloudfront.Distribution {
 
   constructor(scope: Construct, id: string, props: WebDistributionProps) {
     const hostname = new URL(props.appOrigin).hostname;
-    const apiOrigin = new origins.HttpOrigin(`origin.${props.domainName}`, {
+    const apiOrigin = new origins.HttpOrigin(originHostname(props.domainName), {
       protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
       customHeaders: {
         // This emits a Secrets Manager dynamic reference, so the value is never in the template.
@@ -150,7 +151,7 @@ export class WebDistribution extends cloudfront.Distribution {
 
     new route53.ARecord(scope, 'AppAlias', {
       zone: props.hostedZone,
-      recordName: 'learn',
+      recordName: recordNameInZone(hostname, props.domainName),
       target: route53.RecordTarget.fromAlias(new route53Targets.CloudFrontTarget(this)),
     });
 

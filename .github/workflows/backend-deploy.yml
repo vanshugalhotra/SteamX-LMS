@@ -184,7 +184,7 @@ jobs:
             echo
             echo "- Image pushed or already present: \`$IMAGE_TAG\`"
             echo "- Deployment skipped because the App is $APP_STATE."
-            echo "- Run \`pnpm staging:deploy app\` if the App stack is down, or \`pnpm staging:start\` if staging is stopped, then re-run this workflow."
+            echo "- Run \`pnpm infra:deploy --staging app\` if the App stack is down, or \`pnpm infra:start --staging\` if staging is stopped, then re-run this workflow."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Fetch current task definition

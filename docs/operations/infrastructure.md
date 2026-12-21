@@ -10,12 +10,12 @@ public IP.
 
 ## Stacks
 
-| Stack                 | Region       | Contains                                                                                     |
-| --------------------- | ------------ | -------------------------------------------------------------------------------------------- |
-| `<Env>Cert`           | `us-east-1`  | ACM certificate for CloudFront (CloudFront requires us-east-1)                               |
-| `<Env>EdgeProtection` | `us-east-1`  | CloudFront-scope WAF web ACL                                                                 |
-| `<Env>Foundation`     | `ap-south-1` | VPC, RDS, secrets, S3 buckets, ECR, CloudFront, deploy roles, budget, alert topic, DB alarms |
-| `<Env>App`            | `ap-south-1` | ECS cluster, Fargate service, ALB, Route53 `origin` record, logs, API alarms                 |
+| Stack                 | Region       | Contains                                                                                                                    |
+| --------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `<Env>Cert`           | `us-east-1`  | ACM certificate for CloudFront (CloudFront requires us-east-1)                                                              |
+| `<Env>EdgeProtection` | `us-east-1`  | CloudFront-scope WAF web ACL                                                                                                |
+| `<Env>Foundation`     | `ap-south-1` | VPC, RDS, secrets, S3 buckets, ECR, CloudFront, deploy roles, budget, alert topic, DB alarms, API and PostgreSQL log groups |
+| `<Env>App`            | `ap-south-1` | ECS cluster, Fargate service, ALB, Route53 `origin` record, API alarms                                                      |
 
 Foundation never references App. Destroying App leaves the SPA up, but API calls return 502.
 Destroying Foundation deletes all data.
@@ -23,7 +23,7 @@ Destroying Foundation deletes all data.
 ## Network
 
 - Two AZs with no NAT gateway. The ALB and Fargate tasks are in public subnets; tasks get public IPs
-  for outbound traffic only. RDS is single-AZ in isolated subnets.
+  for outbound traffic only. RDS is in isolated subnets; Multi-AZ is `dbMultiAz` (off on staging).
 - Security-group chain: the ALB accepts 443 only from the CloudFront origin-facing prefix list,
   and its listener also requires the secret `X-Origin-Verify` header. Tasks accept traffic only
   from the ALB, and RDS accepts traffic only from the tasks.
@@ -42,7 +42,7 @@ Destroying Foundation deletes all data.
 - Do not add distribution-level custom error responses. They would turn API and media errors into
   `index.html`.
 - The cookie policy resource is the viewer URL `https://<host>/media/<assetId>/<fileId>/hls/*`.
-  This was verified by `pnpm --dir infra staging:media:smoke`. Playback works only on the
+  This was verified on staging. Playback works only on the
   deployed domain.
 - The WAF is described in [Rate limiting](../architecture/rate-limiting-strategy.md) and
   [Edge protection](./edge-protection.md).
@@ -88,11 +88,16 @@ Destroying Foundation deletes all data.
 
 ## Monitoring
 
-Six CloudWatch alarms email the SNS topic `steamx-<env>-alerts` (addresses from
+Eight CloudWatch alarms email the SNS topic `steamx-<env>-alerts` (addresses from
 `STEAMX_ALERT_EMAILS`), plus the monthly budget (`monthlyBudgetUsd`; 50% and 80% actual, 100%
 forecast, published to the same topic). Thresholds live in `alarms` in the environment config. No
 dashboards, error-tracking service, tracing or outside-in uptime check. What each alarm means and
 what to do: [Alarms runbook](./runbooks/alarms.md).
+
+## Database logs
+
+RDS exports the PostgreSQL log to `/aws/rds/instance/steamx/postgresql` (same retention as the API
+logs). Statements slower than 1 s are logged without their bind values (`log_parameter_max_length=0`).
 
 ## Not built yet
 

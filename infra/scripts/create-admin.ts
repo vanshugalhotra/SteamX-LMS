@@ -1,16 +1,21 @@
-/** staging:create-admin — Run the admin-create script as a one-off ECS Fargate task. */
+/** infra:create-admin --<env> [--reset] — Run the admin-create script as a one-off ECS Fargate task. */
 import { execFileSync } from 'node:child_process';
 import { loadEnvFile } from '../lib/load-env.js';
-import { getConfig, run, runCapture } from './helpers.js';
+import { ecsClusterName } from '../lib/naming.js';
+import { confirmAction, run, runCapture, selectEnvironment } from './helpers.js';
 
 async function main(): Promise<void> {
-  const config = getConfig();
+  const { config, args } = selectEnvironment({ allowProtected: true });
 
-  const args = process.argv.slice(2);
   const reset = args.length === 1 && args[0] === '--reset';
   if (args.length > 0 && !reset) {
-    throw new Error('Usage: pnpm staging:create-admin [--reset]');
+    throw new Error('Usage: pnpm infra:create-admin --<env> [--reset]');
   }
+  await confirmAction(config, reset ? 'Reset the admin password' : 'Create the admin account', [
+    reset
+      ? 'Replaces the admin password with ADMIN_PASSWORD from apps/backend/.env.'
+      : 'Creates the admin from ADMIN_STEAMX_ID and ADMIN_PASSWORD in apps/backend/.env.',
+  ]);
 
   const existingEnvironmentKeys = new Set(Object.keys(process.env));
   let steamxId: string | undefined;
@@ -33,7 +38,7 @@ async function main(): Promise<void> {
     throw new Error('Set ADMIN_STEAMX_ID and ADMIN_PASSWORD in apps/backend/.env.');
   }
 
-  const cluster = `steamx-${config.envName}`;
+  const cluster = ecsClusterName(config.envName);
 
   console.log(`\nRunning admin-create as a one-off ECS task in cluster ${cluster}...`);
 

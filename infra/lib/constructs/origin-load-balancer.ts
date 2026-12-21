@@ -10,6 +10,7 @@ import {
 } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import { API_PORT } from './network.js';
+import { ORIGIN_RECORD_NAME } from '../naming.js';
 
 export interface OriginLoadBalancerProps {
   vpc: ec2.IVpc;
@@ -81,7 +82,7 @@ export class OriginLoadBalancer extends Construct {
 
     new route53.ARecord(this, 'OriginAlias', {
       zone: props.hostedZone,
-      recordName: 'origin',
+      recordName: ORIGIN_RECORD_NAME,
       target: route53.RecordTarget.fromAlias(
         new route53Targets.LoadBalancerTarget(this.loadBalancer),
       ),

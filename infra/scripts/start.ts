@@ -1,25 +1,20 @@
-/** staging:start — Start RDS and restore ECS service. */
-import { API_NOT_RUNNING_ALARM, alarmName } from '../lib/naming.js';
-import { ensureRdsAvailable, getConfig, run } from './helpers.js';
+/** infra:start --<env> — Start RDS, restore the API's autoscaling and unmute the api-not-running alarm. */
+import { API_NOT_RUNNING_ALARM, alarmName, ecsClusterName } from '../lib/naming.js';
+import { confirmAction, ensureRdsAvailable, run, selectEnvironment } from './helpers.js';
 
 async function main(): Promise<void> {
-  const config = getConfig();
-
-  console.log('This will:');
-  console.log('  1. Start RDS and wait for it to become available');
-  console.log(
-    `  2. Restore ECS autoscaling to ${config.apiScaling.minTasks}–${config.apiScaling.maxTasks}`,
-  );
-  console.log(
-    `  3. Set desired count to ${config.apiScaling.minTasks} and wait for service stable`,
-  );
-  console.log('  4. Unmute the api-not-running alarm');
-  console.log(`  Region: ${config.region}, Cluster: steamx-${config.envName}\n`);
+  const { config } = selectEnvironment({ allowProtected: true });
+  const { minTasks, maxTasks } = config.apiScaling;
+  await confirmAction(config, 'Start the environment', [
+    'Starts the database if stopped (takes several minutes).',
+    `Restores the API to ${minTasks}-${maxTasks} tasks and waits until it is stable.`,
+    'Unmutes the api-not-running alarm once the API is up.',
+  ]);
 
   // Start RDS
   await ensureRdsAvailable(config);
 
-  const cluster = `steamx-${config.envName}`;
+  const cluster = ecsClusterName(config.envName);
   const resourceId = `service/${cluster}/api`;
 
   // Restore autoscaling
