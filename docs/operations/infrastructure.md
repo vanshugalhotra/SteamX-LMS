@@ -5,8 +5,8 @@ CDK app in `infra/`, `ap-south-1`. Two environments, each in its own AWS account
 `learn.thesteamx.com`, not deployed yet). Configs are in `infra/lib/environments/`. How to deploy
 and operate them: [Deployment runbook](./runbooks/deployment.md).
 
-Production is sized for 2-30 schools and is single-AZ on purpose: RDS `t4g.small` with no standby,
-1-3 API tasks, 14 days of PITR, 90-day logs. Its `account` and `mediaSigningPublicKeyPem` stay empty until the production account exists.
+Production is sized for the first 2-10 schools and is single-AZ on purpose: RDS `t4g.micro` (storage up to 50 GB) with no standby,
+1-2 API tasks, 14 days of PITR, 90-day logs. Its `account` and `mediaSigningPublicKeyPem` stay empty until the production account exists.
 
 ![AWS architecture](../architecture/aws_architecture.jpg)
 
@@ -54,7 +54,7 @@ Destroying Foundation deletes all data.
 
 ## Compute and roles
 
-- ECS service `api`: ARM64, 0.5 vCPU / 1 GB, scaling at 60% CPU (staging 1-2 tasks, production 1-3). Deployments are rolling
+- ECS service `api`: ARM64, 0.5 vCPU / 1 GB, scaling at 60% CPU (1-2 tasks on both environments). Deployments are rolling
   (100%/200%) with a circuit breaker that rolls back. The ALB health check is `/health/live`.
 - The task role can write only `media/assets/*` and `uploads/submissions/*`. It can create
   MediaConvert jobs on the Default queue and pass only the Foundation MediaConvert role. That role
