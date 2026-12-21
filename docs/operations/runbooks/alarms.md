@@ -9,7 +9,7 @@ entry below. Code: `infra/lib/constructs/monitoring.ts`. Thresholds: `alarms` in
 
 - Set `STEAMX_ALERT_EMAILS=a@example.com,b@example.com` in the repository-root `.env`. `cdk synth`
   fails without it. The same addresses also get the budget emails.
-- After `pnpm staging:deploy foundation`, each new address gets an "AWS Notification - Subscription
+- After `pnpm infra:deploy --staging foundation`, each new address gets an "AWS Notification - Subscription
   Confirmation" email. **Click the link once.** Until then that address gets no alarms. Check:
 
   ```bash
@@ -21,7 +21,7 @@ entry below. Code: `infra/lib/constructs/monitoring.ts`. Thresholds: `alarms` in
   `PendingConfirmation` means someone still has to click. Removing an address from the list removes
   its subscription on the next deploy.
 
-- The topic is in the Foundation stack, so `staging:destroy` (App only) keeps the confirmations.
+- The topic is in the Foundation stack, so `infra:destroy` (App only) keeps the confirmations.
 - The budget `steamx-<env>-monthly-budget` publishes to the same topic, so it needs the same
   confirmation. Alerts fire at 50% and 80% of actual spend and 100% of forecast spend. The limit
   comes from `monthlyBudgetUsd`. The budget's subscriber is the topic, not the addresses, because
@@ -49,8 +49,8 @@ aws ecs describe-services --region ap-south-1 --cluster steamx-staging --service
   --query "services[0].[runningCount,desiredCount,events[:5].message]"
 ```
 
-`staging:stop` mutes this alarm and `staging:start` turns it back on. A first
-`staging:deploy app` after `staging:destroy` can send one ALARM and then one OK while the task starts.
+`infra:stop` mutes this alarm and `infra:start` turns it back on. A first
+`infra:deploy app` after `infra:destroy` can send one ALARM and then one OK while the task starts.
 
 ### api-5xx
 
@@ -74,7 +74,7 @@ header no longer matches the listener rule, so **every API call fails** while ta
 This happens when `OriginVerifySecret` changed and only one of Foundation (CloudFront) or App (load
 balancer) was redeployed.
 **First check:** open the app; if every page fails to load data, redeploy both stacks
-(`pnpm staging:deploy foundation`, then `pnpm staging:deploy app`) so they read the same secret value.
+(`pnpm infra:deploy --staging foundation`, then `pnpm infra:deploy --staging app`) so they read the same secret value.
 
 ### api-error-logs
 
@@ -90,7 +90,7 @@ jobs or cleanup entries that are stuck. Client mistakes are `warn` and never cou
 **Means:** RDS free storage is below `dbFreeStorageGb`. Storage autoscaling stops at
 `dbMaxAllocatedStorageGb`, and a full disk stops every write. This is the most urgent DB alarm.
 **First check:** RDS console → `steamx` → Monitoring (Free storage) and Configuration (allocated and
-maximum storage). Fix: raise `dbMaxAllocatedStorageGb` and run `pnpm staging:deploy foundation`, or
+maximum storage). Fix: raise `dbMaxAllocatedStorageGb` and run `pnpm infra:deploy --staging foundation`, or
 remove data.
 
 ### db-cpu
@@ -130,12 +130,12 @@ sleep 5; aws logs get-query-results --region ap-south-1 --query-id "$id"
 
 Fill this in on staging. Tune a threshold in config if an alarm fires falsely during the first week.
 
-| Check                                                                                                                                                                                              | Date | Delay to email | Result |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------- | ------ |
-| Subscriptions confirmed (`list-subscriptions-by-topic` shows no `PendingConfirmation`)                                                                                                             |      | n/a            |        |
-| Budget subscribers present (`aws budgets describe-notifications-for-budget --account-id <account> --budget-name steamx-staging-monthly-budget`)                                                    |      | n/a            |        |
-| API stopped **without** `staging:stop`: run its two commands by hand (autoscaling min/max 0, desired count 0). Expect `api-not-running`. Restore with `pnpm staging:start`                         |      |                |        |
-| Dependency error: `aws rds stop-db-instance --db-instance-identifier steamx`, then call any API route. Expect `api-error-logs` and a 503 `DATABASE_UNAVAILABLE`. Restore with `pnpm staging:start` |      |                |        |
-| The 503's `requestId` found with the query above, showing `dependency: postgres`                                                                                                                   |      | n/a            |        |
-| Wrong password plus an invalid request body: no alarm, and no `error` lines for their request IDs                                                                                                  |      | n/a            |        |
-| One week of normal staging use with no false alarm                                                                                                                                                 |      | n/a            |        |
+| Check                                                                                                                                                                                                      | Date | Delay to email | Result |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------- | ------ |
+| Subscriptions confirmed (`list-subscriptions-by-topic` shows no `PendingConfirmation`)                                                                                                                     |      | n/a            |        |
+| Budget subscribers present (`aws budgets describe-notifications-for-budget --account-id <account> --budget-name steamx-staging-monthly-budget`)                                                            |      | n/a            |        |
+| API stopped **without** `infra:stop`: run its two commands by hand (autoscaling min/max 0, desired count 0). Expect `api-not-running`. Restore with `pnpm infra:start --staging`                           |      |                |        |
+| Dependency error: `aws rds stop-db-instance --db-instance-identifier steamx`, then call any API route. Expect `api-error-logs` and a 503 `DATABASE_UNAVAILABLE`. Restore with `pnpm infra:start --staging` |      |                |        |
+| The 503's `requestId` found with the query above, showing `dependency: postgres`                                                                                                                           |      | n/a            |        |
+| Wrong password plus an invalid request body: no alarm, and no `error` lines for their request IDs                                                                                                          |      | n/a            |        |
+| One week of normal staging use with no false alarm                                                                                                                                                         |      | n/a            |        |

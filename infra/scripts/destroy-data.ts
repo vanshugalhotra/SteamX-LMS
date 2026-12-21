@@ -1,8 +1,8 @@
-/** staging:destroy-data — Destroy the Foundation stack (deletes database, buckets, secrets). */
-import { destroyFoundation, getConfig } from './helpers.js';
+/** infra:destroy-data --<env> — Destroy the Foundation stack (database, buckets, secrets). Never on protected envs. */
+import { destroyFoundation, selectEnvironment } from './helpers.js';
 
 async function main(): Promise<void> {
-  await destroyFoundation(getConfig(), [
+  await destroyFoundation(selectEnvironment({ allowProtected: false }).config, [
     'The RDS database and all data',
     'S3 buckets (media and uploads) and all objects',
     'ECR repository and all images',

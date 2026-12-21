@@ -12,14 +12,13 @@
     "build": "tsc --noEmit",
     "test": "vitest run test",
     "synth": "cdk synth",
-    "staging:deploy": "tsx scripts/deploy.ts",
-    "staging:stop": "tsx scripts/stop.ts",
-    "staging:start": "tsx scripts/start.ts",
-    "staging:destroy": "tsx scripts/destroy.ts",
-    "staging:destroy-data": "tsx scripts/destroy-data.ts",
-    "staging:destroy-all": "tsx scripts/destroy-all.ts",
-    "staging:create-admin": "tsx scripts/create-admin.ts",
-    "staging:media:smoke": "tsx scripts/media-smoke.ts"
+    "infra:deploy": "tsx scripts/deploy.ts",
+    "infra:stop": "tsx scripts/stop.ts",
+    "infra:start": "tsx scripts/start.ts",
+    "infra:destroy": "tsx scripts/destroy.ts",
+    "infra:destroy-data": "tsx scripts/destroy-data.ts",
+    "infra:destroy-all": "tsx scripts/destroy-all.ts",
+    "infra:create-admin": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
     "aws-cdk-lib": "2.274.0",

@@ -42,7 +42,7 @@ Destroying Foundation deletes all data.
 - Do not add distribution-level custom error responses. They would turn API and media errors into
   `index.html`.
 - The cookie policy resource is the viewer URL `https://<host>/media/<assetId>/<fileId>/hls/*`.
-  This was verified by `pnpm --dir infra staging:media:smoke`. Playback works only on the
+  This was verified on staging. Playback works only on the
   deployed domain.
 - The WAF is described in [Rate limiting](../architecture/rate-limiting-strategy.md) and
   [Edge protection](./edge-protection.md).

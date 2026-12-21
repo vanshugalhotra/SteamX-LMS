@@ -33,16 +33,14 @@
     "infra:install": "pnpm --dir infra install --ignore-workspace --allow-build esbuild",
     "infra:synth": "pnpm --dir infra exec cdk synth",
     "infra:diff": "pnpm --dir infra exec cdk diff",
-    "infra:deploy": "pnpm --dir infra exec cdk deploy --require-approval broadening",
-    "infra:destroy": "pnpm --dir infra exec cdk destroy",
     "infra:test": "pnpm --dir infra exec vitest run",
-    "staging:deploy": "pnpm --dir infra staging:deploy",
-    "staging:stop": "pnpm --dir infra staging:stop",
-    "staging:start": "pnpm --dir infra staging:start",
-    "staging:destroy": "pnpm --dir infra staging:destroy",
-    "staging:destroy-data": "pnpm --dir infra staging:destroy-data",
-    "staging:destroy-all": "pnpm --dir infra staging:destroy-all",
-    "staging:create-admin": "pnpm --dir infra staging:create-admin"
+    "infra:deploy": "pnpm --dir infra infra:deploy",
+    "infra:stop": "pnpm --dir infra infra:stop",
+    "infra:start": "pnpm --dir infra infra:start",
+    "infra:destroy": "pnpm --dir infra infra:destroy",
+    "infra:destroy-data": "pnpm --dir infra infra:destroy-data",
+    "infra:destroy-all": "pnpm --dir infra infra:destroy-all",
+    "infra:create-admin": "pnpm --dir infra infra:create-admin"
   },
   "devDependencies": {
     "prettier": "^3.9.9",

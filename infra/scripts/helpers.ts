@@ -1,8 +1,11 @@
-/** Shared helpers for lifecycle scripts. These scripts manage staging only; production deploys run through GitHub Actions. */
+/**
+ * Shared helpers for the infra:* lifecycle scripts. Every script names its environment with a `--<env>` flag
+ * and asks for confirmation; data-destroying scripts refuse environments with protectData.
+ */
 import { execSync, type ExecSyncOptionsWithBufferEncoding } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { loadInfraEnv } from '../lib/load-env.js';
-import { stagingConfig } from '../lib/environments/staging.js';
+import { ENVIRONMENTS, parseEnvironmentFlag } from '../lib/environments/index.js';
 import type { EnvConfig } from '../lib/environments/types.js';
 import {
   DB_INSTANCE_IDENTIFIER,
@@ -13,13 +16,42 @@ import {
 
 loadInfraEnv();
 
-/** @throws Error when pointed at a protected (production) environment. */
-export function getConfig(): EnvConfig {
-  const config = stagingConfig;
-  if (config.protectData) {
-    throw new Error('Local lifecycle scripts are for unprotected environments only.');
+/** Reads the `--<env>` flag from the command line; exits with the reason when it is missing or not allowed. */
+export function selectEnvironment(options: { allowProtected: boolean }): {
+  config: EnvConfig;
+  args: string[];
+} {
+  try {
+    return parseEnvironmentFlag(ENVIRONMENTS, process.argv.slice(2), options.allowProtected);
+  } catch (error: unknown) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
   }
-  return config;
+}
+
+/**
+ * Prints what the command is about to do and which AWS account the current credentials belong to (a note for
+ * the operator, not a check), then waits for the phrase (the environment name by default).
+ * @throws Error when the phrase does not match.
+ */
+export async function confirmAction(
+  config: EnvConfig,
+  action: string,
+  consequences: string[],
+  phrase = config.envName,
+): Promise<void> {
+  console.log(`\n⚠️  ${action}: ${config.envName} (account ${config.account}, ${config.region})`);
+  for (const consequence of consequences) console.log(`  - ${consequence}`);
+  console.log(`  Your AWS credentials are for account ${currentAwsAccount()}.\n`);
+  await promptConfirmation(phrase);
+}
+
+function currentAwsAccount(): string {
+  try {
+    return runCapture('aws sts get-caller-identity --query Account --output text');
+  } catch {
+    return 'unknown (aws sts get-caller-identity failed)';
+  }
 }
 
 export function stackPrefix(config: EnvConfig): string {
@@ -80,7 +112,7 @@ export function runCapture(command: string): string {
   return execSync(command, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 }
 
-export async function promptConfirmation(phrase: string): Promise<void> {
+async function promptConfirmation(phrase: string): Promise<void> {
   const rl = createInterface({ input: process.stdin, output: process.stderr });
   const answer = await new Promise<string>((resolve) => {
     rl.question(`Type "${phrase}" to confirm: `, resolve);
@@ -93,6 +125,20 @@ export async function promptConfirmation(phrase: string): Promise<void> {
 
 export function getGitShortSha(): string {
   return runCapture('git rev-parse --short HEAD');
+}
+
+/**
+ * A protected environment gets only the code CI is releasing: HEAD must be the tip of origin/main.
+ * Older commits are refused too, so a stale checkout cannot roll back what CI deployed.
+ * @throws Error when HEAD differs from origin/main after a fetch.
+ */
+export function assertHeadIsOriginMain(): void {
+  runCapture('git fetch origin main --quiet');
+  if (runCapture('git rev-parse HEAD') !== runCapture('git rev-parse origin/main')) {
+    throw new Error(
+      'HEAD is not the tip of origin/main. Protected environments deploy only merged, current code: check out main and pull.',
+    );
+  }
 }
 
 /** @throws Error when the instance does not exist or the CLI call fails. */
@@ -226,14 +272,16 @@ export async function destroyFoundation(config: EnvConfig, deletes: string[]): P
   const prefix = stackPrefix(config);
   if (appStackExists(config)) {
     throw new Error(
-      `The ${prefix}App stack still exists. Run staging:destroy first to remove the App stack.`,
+      `The ${prefix}App stack still exists. Run infra:destroy --${config.envName} first to remove the App stack.`,
     );
   }
 
-  console.log('⚠️  This will PERMANENTLY DELETE:');
-  for (const item of deletes) console.log(`  - ${item}`);
-  console.log('');
-  await promptConfirmation('destroy staging data');
+  await confirmAction(
+    config,
+    'PERMANENTLY DELETE (cannot be undone)',
+    deletes,
+    `destroy ${config.envName} data`,
+  );
 
   deleteLocalDevAccessKeys(config);
   run(`pnpm exec cdk destroy ${prefix}Foundation --exclusively --force`);
@@ -244,7 +292,7 @@ export async function destroyFoundation(config: EnvConfig, deletes: string[]): P
 export function assertCleanWorkingTree(): void {
   if (runCapture('git status --porcelain') !== '') {
     throw new Error(
-      'Uncommitted or untracked files found. Commit or stash them: the image is tagged with the HEAD sha.',
+      'Uncommitted or untracked files found. Commit or stash them: a deploy must match a commit (the image is tagged with its sha).',
     );
   }
 }

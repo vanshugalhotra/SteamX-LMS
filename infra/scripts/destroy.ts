@@ -1,18 +1,19 @@
-/** staging:destroy — Destroy the App stack and stop RDS. */
-import { getConfig, promptConfirmation, run, stackPrefix, stopRds } from './helpers.js';
+/** infra:destroy --<env> — Destroy the App stack and stop RDS. Data, buckets and images are kept. */
+import { confirmAction, run, selectEnvironment, stackPrefix, stopRds } from './helpers.js';
 
 async function main(): Promise<void> {
-  const config = getConfig();
+  const { config } = selectEnvironment({ allowProtected: true });
+  const appStack = `${stackPrefix(config)}App`;
 
-  const prefix = stackPrefix(config);
-  const appStack = `${prefix}App`;
-
-  console.log('This will:');
-  console.log(`  1. Run cdk destroy ${appStack} --exclusively`);
-  console.log('  2. Stop RDS');
-  console.log(`  Region: ${config.region}\n`);
-
-  await promptConfirmation(`destroy ${config.envName} app`);
+  await confirmAction(
+    config,
+    `Destroy ${appStack}`,
+    [
+      `Deletes the API service, load balancer and DNS record: the site is down until infra:deploy --${config.envName} app.`,
+      'Stops the database. Data, buckets, secrets and images are kept.',
+    ],
+    `destroy ${config.envName} app`,
+  );
 
   run(`pnpm exec cdk destroy ${appStack} --exclusively --force`);
   stopRds(config);

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ENVIRONMENTS, loadEnvironmentConfig } from '../lib/environments/index.js';
+import {
+  ENVIRONMENTS,
+  loadEnvironmentConfig,
+  parseEnvironmentFlag,
+} from '../lib/environments/index.js';
 import { stagingConfig } from '../lib/environments/staging.js';
 import type { EnvConfig } from '../lib/environments/types.js';
 
@@ -102,5 +106,38 @@ describe('loadEnvironmentConfig', () => {
         { STEAMX_ALERT_EMAILS: 'a@example.com; b@example.com' },
       ),
     ).toThrow('STEAMX_ALERT_EMAILS has an invalid address');
+  });
+});
+
+describe('parseEnvironmentFlag', () => {
+  const production: EnvConfig = {
+    ...stagingConfig,
+    envName: 'production',
+    protectData: true,
+    dbFinalSnapshotOnDelete: true,
+  };
+  const environments = { staging: stagingConfig, production };
+
+  it('selects the flagged environment and passes the other args through in order', () => {
+    const parsed = parseEnvironmentFlag(environments, ['app', '--staging', '--local-dev'], true);
+    expect(parsed.config.envName).toBe('staging');
+    expect(parsed.args).toEqual(['app', '--local-dev']);
+  });
+
+  it('requires exactly one known environment flag, so nothing runs against a default', () => {
+    for (const argv of [[], ['app'], ['--prod'], ['--staging', '--production']]) {
+      expect(() => parseEnvironmentFlag(environments, argv, true)).toThrow(
+        'Pass exactly one environment flag: --staging, --production.',
+      );
+    }
+  });
+
+  it('refuses a protected environment for data-destroying commands and lists only the allowed ones', () => {
+    expect(() => parseEnvironmentFlag(environments, ['--production'], false)).toThrow(
+      'Not allowed on production: its data is protected. Allowed: --staging.',
+    );
+    expect(parseEnvironmentFlag(environments, ['--production'], true).config.envName).toBe(
+      'production',
+    );
   });
 });

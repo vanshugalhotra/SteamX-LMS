@@ -1,8 +1,8 @@
-/** staging:destroy-all — Destroy everything: Foundation (data), EdgeProtection, and Cert. */
-import { destroyFoundation, getConfig, run, stackPrefix } from './helpers.js';
+/** infra:destroy-all --<env> — Destroy Foundation (data), EdgeProtection and Cert. Never on protected envs. */
+import { destroyFoundation, run, selectEnvironment, stackPrefix } from './helpers.js';
 
 async function main(): Promise<void> {
-  const config = getConfig();
+  const { config } = selectEnvironment({ allowProtected: false });
   const prefix = stackPrefix(config);
 
   await destroyFoundation(config, [

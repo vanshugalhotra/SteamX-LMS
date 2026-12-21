@@ -50,6 +50,36 @@ export function loadEnvironmentConfig(
   return { config, alertEmails };
 }
 
+/**
+ * Picks the environment named by exactly one `--<envName>` flag (lifecycle scripts) and returns the other args.
+ * Data-destroying commands pass allowProtected=false so they never run where protectData is true.
+ * @throws Error when there is no flag, more than one, or a protected environment is not allowed.
+ */
+export function parseEnvironmentFlag(
+  environments: Readonly<Record<string, EnvConfig>>,
+  argv: string[],
+  allowProtected: boolean,
+): { config: EnvConfig; args: string[] } {
+  const isEnvironmentFlag = (arg: string) =>
+    arg.startsWith('--') && Object.hasOwn(environments, arg.slice(2));
+  const allowedFlags = Object.values(environments)
+    .filter((config) => allowProtected || !config.protectData)
+    .map((config) => `--${config.envName}`)
+    .join(', ');
+
+  const flags = argv.filter(isEnvironmentFlag);
+  if (flags.length !== 1) {
+    throw new Error(`Pass exactly one environment flag: ${allowedFlags}.`);
+  }
+  const config = environments[flags[0]!.slice(2)]!;
+  if (config.protectData && !allowProtected) {
+    throw new Error(
+      `Not allowed on ${config.envName}: its data is protected. Allowed: ${allowedFlags}.`,
+    );
+  }
+  return { config, args: argv.filter((arg) => !isEnvironmentFlag(arg)) };
+}
+
 /** STEAMX_ALERT_EMAILS is a comma-separated list; each address gets its own SNS email subscription. */
 function parseAlertEmails(value: string | undefined): string[] {
   const emails = (value ?? '')

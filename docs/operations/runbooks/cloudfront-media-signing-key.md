@@ -3,7 +3,7 @@
 CDK deploys the public key (`mediaSigningPublicKeyPem` in the environment config). The private key
 lives only in the Secrets Manager secret named by `mediaSigningPrivateKeySecretName`. The App stack
 injects it into the API as `CLOUDFRONT_PRIVATE_KEY`. CDK does not create the secret.
-`staging:destroy-data` deletes it.
+`infra:destroy-data` deletes it.
 
 ## Setup
 
@@ -14,7 +14,7 @@ aws secretsmanager create-secret --name <secret-name> --region <region> --secret
 ```
 
 Use `put-secret-value` if the secret already exists. Paste `public_key.pem` into
-`mediaSigningPublicKeyPem`. Deploy Foundation and App, run `pnpm --dir infra staging:media:smoke`,
+`mediaSigningPublicKeyPem`. Deploy Foundation and App, check that a video plays on the deployed site,
 then delete the local private key. Never commit it.
 
 ## Rotation
