@@ -26,7 +26,7 @@ folder with a raw-SQL repository. List shapes and caps are in Swagger.
   even after the assignment is unpublished or its lesson is un-released, because it still needs a
   grade. Auto-graded multiple-choice work is never listed.
 - **Unreleased-anchor assignments are not "due".** A published assignment anchored to an unreleased
-  lesson does not appear in the teacher's due-soon and overdue lists or the student's list, because
+  lesson, or to a module with no released student lesson, does not appear in the teacher's due-soon and overdue lists or the student's list, because
   students cannot see it yet.
 - **Student progress never shows 100% for unfinished work.** Completions are limited to the current
   released set, so un-releasing cannot push progress over 100%, and rounding never makes an

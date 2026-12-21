@@ -78,6 +78,21 @@ export function AccordionBlockEditor({
           </p>
         )}
       </div>
+      <SegmentedControl
+        label="Style"
+        options={[
+          { value: 'default', label: 'Accordion' },
+          { value: 'hint', label: 'Hint / Reveal answer' },
+        ]}
+        value={variant}
+        disabled={disabled}
+        onChange={(value) => {
+          onVariantChange(block.id, value);
+        }}
+      />
+      <p className="-mt-2 text-[11px] text-gray-600">
+        Students tap the title to open or close the content.
+      </p>
       <div>
         <p className="mb-1 text-xs font-semibold">Content</p>
         <RichTextEditor

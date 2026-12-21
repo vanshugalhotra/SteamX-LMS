@@ -95,7 +95,8 @@ takes it away; only un-releasing does.
 - **Servable** (existing release still counts): released; lesson, module and course ACTIVE or ARCHIVED;
   audience STUDENT. `releasedStudentLessonFilter` (`entitlement/learning-visibility.ts`); DB:
   `guard_lesson_completion`.
-- **Student-visible assignment**: PUBLISHED, and a lesson anchor is servable in the assignment's delivery.
+- **Student-visible assignment**: PUBLISHED, and its anchor is open in the assignment's delivery: a lesson
+  anchor is a servable released lesson, a module anchor holds at least one.
   `studentVisibleAssignmentSql(alias)` for any query; `studentAssignmentVisibilityWhere` wraps it for one
   delivery. Used by learning, progress and the student and teacher dashboards.
 - **Grade visible to its student**: a teacher grade always shows; an auto-graded score shows once

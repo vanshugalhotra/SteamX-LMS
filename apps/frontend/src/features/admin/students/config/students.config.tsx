@@ -151,9 +151,8 @@ export function getStudentFieldGroups(isEdit: boolean, classLabel = ''): Student
             {
               name: 'password',
               label: 'Password',
-              type: 'password',
+              type: 'new-password',
               required: true,
-              width: 'half',
             },
           ],
     },

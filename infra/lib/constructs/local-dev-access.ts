@@ -1,5 +1,6 @@
 import { ArnFormat, Stack, aws_iam as iam } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
+import { localDevUserName } from '../naming.js';
 import type { PrivateBucket } from './private-bucket.js';
 
 const MEDIA_OBJECT_PREFIX = 'assets/*';
@@ -33,7 +34,7 @@ export class LocalDevAccess extends Construct {
     });
 
     this.user = new iam.User(this, 'LocalDevUser', {
-      userName: `steamx-${envName}-local-dev`,
+      userName: localDevUserName(envName),
     });
 
     this.user.addToPolicy(

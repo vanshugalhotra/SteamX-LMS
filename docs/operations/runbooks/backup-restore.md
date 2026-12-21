@@ -82,7 +82,7 @@ List existing snapshots: `aws rds describe-db-snapshots --db-instance-identifier
 
 The database is private. Reach it from inside a running API task, which already has the
 credentials, the RDS certificate and the `pg` driver. No psql needed. If `TASK` is `None`, run
-`pnpm staging:start` first.
+`pnpm infra:start --staging` first.
 
 ```bash
 TASK=$(aws ecs list-tasks --cluster $CLUSTER --service-name api --query "taskArns[0]" --output text)
@@ -208,7 +208,7 @@ already copy storage autoscaling, copy-tags and the tags, and the snapshot keeps
 windows. Two things are left: the temporary `purpose` tag, and deletion protection (restores start
 with it off; not set at restore so unused copies stay easy to delete). No downtime.
 
-> Do not use `pnpm staging:deploy foundation` for this: CDK only changes resources when the template
+> Do not use `pnpm infra:deploy --staging foundation` for this: CDK only changes resources when the template
 > changes, so it does nothing. `cdk deploy --revert-drift` fixes tags only, misses storage
 > autoscaling, and also rewrites unrelated CloudFront settings (tested on staging, 2026-12-19).
 
@@ -409,7 +409,7 @@ aws rds describe-db-instances --db-instance-identifier steamx --query "DBInstanc
 | -------------------- | ------------------------------------------------------------------------------------ |
 | `DBInstanceNotFound` | Deleted. Continue below.                                                             |
 | `deleting`           | Being deleted; it cannot be stopped. Wait until `DBInstanceNotFound`, then continue. |
-| `stopped`            | Not deleted. Run `pnpm staging:start`.                                               |
+| `stopped`            | Not deleted. Run `pnpm infra:start --staging`.                                       |
 | `available`          | The database is fine. Look elsewhere ([Alarms](./alarms.md)).                        |
 
 Also check the Foundation stack still exists:
@@ -643,7 +643,7 @@ Settings per environment: [Infrastructure](../infrastructure.md#data-protection-
 - Database changes older than the backup window, unless a manual snapshot covers them.
 - Writes made after the chosen restore point.
 - S3 versions older than 30 days, including a purged school's files.
-- Anything removed by `staging:destroy-data` while `protectData` is false (no final snapshot;
+- Anything removed by `infra:destroy-data` while `protectData` is false (no final snapshot;
   backups and bucket versions are deleted).
 - A region-wide outage: there are no cross-region copies.
 

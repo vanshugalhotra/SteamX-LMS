@@ -21,8 +21,7 @@ Students and teachers have a profile row. See Swagger at `/api/docs` for fields 
 - School users get a generated SteamX ID: `<SCHOOLCODE>-<4-8 name letters><3 digits>`. It is retried
   up to 3 times on a collision, then 409 `STEAMX_ID_UNAVAILABLE`. Admins choose their own ID
   (`^[A-Z0-9][A-Z0-9._-]{2,31}$`, 409 `STEAMX_ID_TAKEN` when used).
-- New accounts must change their password at first login. A password containing the SteamX ID is
-  rejected (400 `PASSWORD_POLICY`).
+- New accounts must change their password at first login.
 - An optional client `id` makes create retry-safe: a repeat returns 409 `DUPLICATE_REQUEST`, and no
   second row is created (see [Retry safety](./api/retry-safety.md)).
 

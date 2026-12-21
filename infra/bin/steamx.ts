@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { App } from 'aws-cdk-lib';
-import { loadEnvironmentConfig } from '../lib/environments/index.js';
-import { stagingConfig } from '../lib/environments/staging.js';
+import { ENVIRONMENTS, loadEnvironmentConfig } from '../lib/environments/index.js';
 import { loadInfraEnv } from '../lib/load-env.js';
 import { AppStack } from '../lib/app-stack.js';
 import { FoundationStack } from '../lib/foundation-stack.js';
@@ -14,11 +13,8 @@ loadInfraEnv();
 
 const app = new App();
 const environment = loadEnvironmentConfig(
-  stagingConfig,
-  {
-    env: app.node.tryGetContext('env'),
-    region: app.node.tryGetContext('region'),
-  },
+  ENVIRONMENTS,
+  { env: app.node.tryGetContext('env') },
   process.env,
 );
 const config = environment.config;
@@ -64,6 +60,7 @@ const appStack = new AppStack(app, `${prefix}App`, config, {
   originVerifySecret: foundationStack.originVerifySecret,
   databaseCredentialsSecret: foundationStack.database.secret,
   alertTopic: foundationStack.alertTopic.topic,
+  apiLogGroup: foundationStack.apiLogGroup,
   stackName: `${prefix}App`,
   env: { account: config.account, region: config.region },
 });

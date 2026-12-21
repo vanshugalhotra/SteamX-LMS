@@ -36,6 +36,9 @@ aQIDAQAB
   },
   alarms: {
     api5xxPer5Min: 5,
+    loadBalancer5xxPer5Min: 5,
+    // App 4xx count as target 4xx, not here. Clients closing early (460) add a little noise.
+    loadBalancer4xxPer5Min: 50,
     // Every error line means "a human should look" (logging.md), so one is enough.
     appErrorLinesPer5Min: 1,
     dbCpuPercent: 80,
@@ -45,6 +48,7 @@ aQIDAQAB
     dbConnections: 60,
   },
   dbInstanceType: 't4g.micro',
+  dbMultiAz: false,
   dbBackupRetentionDays: 1,
   // 19:00 UTC is 00:30 IST.
   dbBackupWindowUtc: '19:00-19:30',

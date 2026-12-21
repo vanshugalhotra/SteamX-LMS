@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
+import { NewPasswordInput } from '@/components/ui/new-password-input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { ApiError } from '@/lib/api-client';
 import { queryClient } from '@/lib/query-client';
 import { changePassword } from '../api/api';
 import { AuthLayout } from '../components/AuthLayout';
 import { getErrorMessages } from '@/lib/api-errors';
+import { newPasswordSchema } from '@/lib/password-policy';
 import { getHomePath } from '../model/redirects';
 import { sessionQueryOptions, useLogout } from '../queries';
 import { Spinner } from '@/components/ui/spinner';
@@ -19,7 +21,7 @@ import { Spinner } from '@/components/ui/spinner';
 const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Enter your current password'),
-    newPassword: z.string().min(1, 'Enter a new password'),
+    newPassword: newPasswordSchema,
     confirmPassword: z.string().min(1, 'Confirm your new password'),
   })
   .refine((v) => v.newPassword === v.confirmPassword, {
@@ -36,6 +38,7 @@ export function ChangePasswordPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<ChangePasswordValues>({
@@ -98,14 +101,23 @@ export function ChangePasswordPage() {
         </FormField>
 
         <FormField label="New password" error={errors.newPassword?.message}>
-          {(control) => (
-            <PasswordInput
-              {...control}
-              {...register('newPassword')}
-              className="bg-gray-100"
-              autoComplete="new-password"
-              placeholder="Enter a new password"
-              disabled={isSubmitting}
+          {(aria) => (
+            <Controller
+              control={control}
+              name="newPassword"
+              render={({ field }) => (
+                <NewPasswordInput
+                  {...aria}
+                  name={field.name}
+                  ref={field.ref}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                  className="bg-gray-100"
+                  placeholder="Enter a new password"
+                  disabled={isSubmitting}
+                />
+              )}
             />
           )}
         </FormField>

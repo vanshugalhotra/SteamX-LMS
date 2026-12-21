@@ -6,7 +6,6 @@ import { accountBlocker } from '../entitlement/account-rules.js';
 import { AuthContextRepository } from './auth-context.repository.js';
 import { PasswordService } from './services/password.service.js';
 import { TokenService } from './services/token.service.js';
-import { getPasswordPolicyViolations } from '../common/validators/password-policy.js';
 import { normalizeSteamxId } from '../common/validators/steamx-id.js';
 import { type AuthContext, toAuthContext } from './types/auth-context.js';
 import { type AuthProfile, toAuthProfile } from './types/auth-profile.js';
@@ -48,10 +47,8 @@ export class AuthService {
       // Any account blocker is the same generic 401; the client never learns which one.
       accountBlocker(user) !== null
     ) {
-      this.logger.warn(
-        { steamxId: steamxId.slice(0, 64), reason: 'invalid_credentials' },
-        'Login failed',
-      );
+      // Never log the typed ID: users sometimes type their password into the ID box.
+      this.logger.warn({ userId: user?.id ?? null, reason: 'invalid_credentials' }, 'Login failed');
       throw new UnauthorizedException(API_ERROR.AUTHENTICATION_FAILED);
     }
 
@@ -101,24 +98,11 @@ export class AuthService {
       });
     }
 
-    this.validateNewPassword(newPassword, credentials.steamxId);
-    const passwordHash = await this.passwords.hash(newPassword);
+    const passwordHash = await this.passwords.hashNewPassword(newPassword, credentials.steamxId);
     await this.users.updatePassword(auth.userId, passwordHash, false);
     this.logger.info({ userId: auth.userId }, 'Password change successful');
 
     const profile = toAuthProfile({ ...auth, mustChangePassword: false });
     return { token: await this.tokens.sign(auth.userId), profile };
-  }
-
-  // ─────────────────────────────────────────
-  // Helpers
-  // ─────────────────────────────────────────
-
-  /** Rejects a password that violates the configured policy for the supplied account ID. */
-  private validateNewPassword(password: string, steamxId: string): void {
-    const violations = getPasswordPolicyViolations(password, steamxId);
-    if (violations.length > 0) {
-      throw new BadRequestException({ ...API_ERROR.PASSWORD_POLICY, details: violations });
-    }
   }
 }

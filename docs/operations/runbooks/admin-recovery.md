@@ -9,7 +9,7 @@ password. The temporary password must pass the password policy and must not cont
 Set `ADMIN_STEAMX_ID` and a temporary `ADMIN_PASSWORD` in `apps/backend/.env`, then run:
 
 ```powershell
-pnpm staging:create-admin --reset
+pnpm infra:create-admin --staging --reset
 ```
 
 This runs `admin-create` as a one-off ECS task. Never point the local command at staging.

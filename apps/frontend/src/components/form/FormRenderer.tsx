@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/async-select';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { NewPasswordInput } from '@/components/ui/new-password-input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -27,7 +28,9 @@ export interface FieldOption {
 export interface FieldConfig<T extends FieldValues> {
   name: Path<T>;
   label: string;
-  type?: 'text' | 'email' | 'tel' | 'password' | 'select' | 'async-select' | 'textarea';
+  /** `new-password` sets someone's password: policy checklist and a Generate button. */
+  type?:
+    'text' | 'email' | 'tel' | 'password' | 'new-password' | 'select' | 'async-select' | 'textarea';
   placeholder?: string;
   maxLength?: number;
   rows?: number;
@@ -174,6 +177,28 @@ export function FormRenderer<T extends FieldValues>({
                       disabled={disabled}
                       readOnly={field.readOnly}
                       className={cn(field.readOnly && 'border-dashed bg-gray-50 text-gray-600')}
+                    />
+                  );
+                }
+                if (field.type === 'new-password') {
+                  return (
+                    <Controller
+                      control={control}
+                      name={field.name}
+                      render={({ field: f }) => (
+                        <NewPasswordInput
+                          {...aria}
+                          name={f.name}
+                          ref={f.ref}
+                          value={typeof f.value === 'string' ? f.value : ''}
+                          onValueChange={f.onChange}
+                          onBlur={f.onBlur}
+                          placeholder={field.placeholder}
+                          className="h-10.5"
+                          disabled={disabled}
+                          allowGenerate
+                        />
+                      )}
                     />
                   );
                 }

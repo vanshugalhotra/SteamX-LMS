@@ -3,11 +3,7 @@ import { IsEmail, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'cl
 import { IsDefinedIfPresent } from '../../common/decorators/is-defined-if-present.decorator.js';
 import { Trim } from '../../common/decorators/trim.decorator.js';
 import { USER_EMAIL_MAX_LENGTH, USER_NAME_MAX_LENGTH } from '../user-limits.js';
-import { PasswordInput } from '../../common/decorators/password-input.decorator.js';
-import {
-  MAX_PASSWORD_CHARACTERS,
-  MIN_PASSWORD_CHARACTERS,
-} from '../../common/validators/password-policy.js';
+import { NewPasswordInput } from '../../common/decorators/password-input.decorator.js';
 
 export class CreateAdminDto {
   @ApiPropertyOptional({ format: 'uuid', description: 'Optional client-supplied primary key.' })
@@ -36,9 +32,6 @@ export class CreateAdminDto {
   @MaxLength(USER_EMAIL_MAX_LENGTH)
   email?: string | null;
 
-  @PasswordInput({
-    minLength: MIN_PASSWORD_CHARACTERS,
-    maxLength: MAX_PASSWORD_CHARACTERS,
-  })
+  @NewPasswordInput()
   password!: string;
 }

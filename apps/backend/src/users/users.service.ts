@@ -17,7 +17,6 @@ import { searchAny } from '../common/query/text-search.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { ClassSectionsService } from '../class-sections/class-sections.service.js';
 import { SchoolsService } from '../schools/schools.service.js';
-import { getPasswordPolicyViolations } from '../common/validators/password-policy.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import {
   isEmailUniqueViolation,
@@ -84,8 +83,7 @@ export class UsersService {
       return await this.steamxIds.withUniqueSteamxId(
         { schoolCode: school.code, name: body.name },
         async (steamxId) => {
-          this.validatePassword(body.password, steamxId);
-          const passwordHash = await this.passwords.hash(body.password);
+          const passwordHash = await this.passwords.hashNewPassword(body.password, steamxId);
           const user = await this.users.createTeacher({
             id: body.id,
             steamxId,
@@ -123,8 +121,7 @@ export class UsersService {
     }
 
     const role = await this.resolveRole(USER_ROLE_KEY.ADMIN, UserType.PLATFORM_STAFF);
-    this.validatePassword(body.password, steamxId);
-    const passwordHash = await this.passwords.hash(body.password);
+    const passwordHash = await this.passwords.hashNewPassword(body.password, steamxId);
 
     try {
       const user = await this.users.createAdmin({
@@ -175,8 +172,7 @@ export class UsersService {
       return await this.steamxIds.withUniqueSteamxId(
         { schoolCode: school.code, name: body.name },
         async (steamxId) => {
-          this.validatePassword(body.password, steamxId);
-          const passwordHash = await this.passwords.hash(body.password);
+          const passwordHash = await this.passwords.hashNewPassword(body.password, steamxId);
           const user = await this.users.createStudent({
             id: body.id,
             steamxId,
@@ -459,8 +455,7 @@ export class UsersService {
     if (user.id === actor.userId) {
       throw new BadRequestException(API_ERROR.CANNOT_RESET_OWN_PASSWORD);
     }
-    this.validatePassword(newPassword, user.steamxId);
-    const passwordHash = await this.passwords.hash(newPassword);
+    const passwordHash = await this.passwords.hashNewPassword(newPassword, user.steamxId);
     const updated = await this.users.resetPassword(where, passwordHash);
     if (!updated) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
@@ -551,18 +546,5 @@ export class UsersService {
       throw new InternalServerErrorException(API_ERROR.ROLE_CONFIGURATION_ERROR);
     }
     return { id: role.id };
-  }
-
-  /**
-   * Applies the shared password policy for account creation and administrative resets.
-   * @param password Plaintext password to validate.
-   * @param steamxId Account ID checked by the password policy.
-   * @throws BadRequestException when the password violates policy.
-   */
-  private validatePassword(password: string, steamxId: string): void {
-    const violations = getPasswordPolicyViolations(password, steamxId);
-    if (violations.length > 0) {
-      throw new BadRequestException({ ...API_ERROR.PASSWORD_POLICY, details: violations });
-    }
   }
 }

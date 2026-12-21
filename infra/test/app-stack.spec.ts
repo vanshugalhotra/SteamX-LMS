@@ -56,6 +56,7 @@ function createTemplates(imageTag?: string, overrides: Partial<EnvConfig> = {}) 
     originVerifySecret: foundation.originVerifySecret,
     databaseCredentialsSecret: foundation.database.secret,
     alertTopic: foundation.alertTopic.topic,
+    apiLogGroup: foundation.apiLogGroup,
   });
   return {
     foundationTemplate: Template.fromStack(foundation),
@@ -192,11 +193,16 @@ describe('AppStack', () => {
     expect(services[0]?.Properties.HealthCheckGracePeriodSeconds).toBe(120);
   });
 
-  it('creates a 30-day log group with delete-on-stack-removal behavior', () => {
-    const template = createAppTemplate();
-    const logGroups = Object.values(template.findResources('AWS::Logs::LogGroup'));
-    expect(logGroups).toHaveLength(1);
-    expect(logGroups[0]).toMatchObject({
+  it('keeps the API log group in Foundation so App can be destroyed and recreated', () => {
+    const { appTemplate, foundationTemplate } = createTemplates();
+    appTemplate.resourceCountIs('AWS::Logs::LogGroup', 0);
+    const apiLogGroups = Object.values(
+      foundationTemplate.findResources('AWS::Logs::LogGroup', {
+        Properties: { LogGroupName: '/steamx/staging/api' },
+      }),
+    );
+    expect(apiLogGroups).toHaveLength(1);
+    expect(apiLogGroups[0]).toMatchObject({
       DeletionPolicy: 'Delete',
       Properties: { RetentionInDays: 30 },
     });
@@ -418,14 +424,14 @@ describe('AppStack alarms', () => {
     template.hasResourceProperties('AWS::Logs::MetricFilter', {
       // The OBS-1 log contract: changing it silently breaks the error alarm.
       FilterPattern: '{ ($.level = "error") || ($.level = "fatal") }',
-      LogGroupName: { Ref: Match.stringLikeRegexp('ApiLogGroup') },
+      LogGroupName: { 'Fn::ImportValue': Match.stringLikeRegexp('ApiLogGroup') },
       MetricTransformations: [
         { MetricNamespace: 'SteamX/staging', MetricName: 'ApiErrorLogLines', MetricValue: '1' },
       ],
     });
   });
 
-  it('creates the 5xx, not-running and error-log alarms, each notifying the alert topic', () => {
+  it('creates the API, load balancer, not-running and error-log alarms, each notifying the alert topic', () => {
     const template = createAppTemplate();
     const thresholds = stagingConfig.alarms;
     const expected = [
@@ -436,6 +442,27 @@ describe('AppStack alarms', () => {
         Statistic: 'Sum',
         Period: 300,
         Threshold: thresholds.api5xxPer5Min,
+        ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+        TreatMissingData: 'notBreaching',
+      },
+      {
+        AlarmName: 'steamx-staging-alb-5xx',
+        Namespace: 'AWS/ApplicationELB',
+        MetricName: 'HTTPCode_ELB_5XX_Count',
+        Statistic: 'Sum',
+        Period: 300,
+        Threshold: thresholds.loadBalancer5xxPer5Min,
+        ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+        TreatMissingData: 'notBreaching',
+      },
+      {
+        // The listener's default 403: catches CloudFront and the ALB disagreeing on X-Origin-Verify.
+        AlarmName: 'steamx-staging-alb-4xx',
+        Namespace: 'AWS/ApplicationELB',
+        MetricName: 'HTTPCode_ELB_4XX_Count',
+        Statistic: 'Sum',
+        Period: 300,
+        Threshold: thresholds.loadBalancer4xxPer5Min,
         ComparisonOperator: 'GreaterThanOrEqualToThreshold',
         TreatMissingData: 'notBreaching',
       },
@@ -495,7 +522,7 @@ describe('AppStack alarms', () => {
     const descriptions = Object.values(
       createAppTemplate().findResources('AWS::CloudWatch::Alarm'),
     ).map((resource) => String(getProperties(resource).AlarmDescription));
-    expect(descriptions).toHaveLength(3);
+    expect(descriptions).toHaveLength(5);
     for (const description of descriptions) {
       expect(description.endsWith(` Error logs: ${link}`)).toBe(true);
     }
@@ -504,6 +531,8 @@ describe('AppStack alarms', () => {
   it('takes alarm thresholds from the environment config', () => {
     const alarms = {
       api5xxPer5Min: 11,
+      loadBalancer5xxPer5Min: 13,
+      loadBalancer4xxPer5Min: 17,
       appErrorLinesPer5Min: 7,
       dbCpuPercent: 91,
       dbFreeStorageGb: 3,
@@ -522,6 +551,8 @@ describe('AppStack alarms', () => {
 
     expect(thresholdOf(appTemplate, 'steamx-staging-api-5xx')).toEqual([11]);
     expect(thresholdOf(appTemplate, 'steamx-staging-api-error-logs')).toEqual([7]);
+    expect(thresholdOf(appTemplate, 'steamx-staging-alb-5xx')).toEqual([13]);
+    expect(thresholdOf(appTemplate, 'steamx-staging-alb-4xx')).toEqual([17]);
     expect(thresholdOf(appTemplate, 'steamx-staging-api-not-running')).toEqual([2]);
     expect(thresholdOf(foundationTemplate, 'steamx-staging-db-cpu')).toEqual([91]);
     expect(thresholdOf(foundationTemplate, 'steamx-staging-db-free-storage')).toEqual([
