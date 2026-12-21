@@ -300,7 +300,7 @@ describe('Student dashboard (e2e)', () => {
       expect(items.map(({ assignmentId }) => assignmentId).sort()).toEqual(visible.sort());
     });
 
-    it('returns a module anchor only while that module has a released lesson', async () => {
+    it('lists module-anchored work only while that module has a released lesson', async () => {
       const delivery = await enrolledDelivery();
       const dueAt = new Date(Date.now() + DAY_MS);
       const releasedModule = await createModuleRow(prisma, delivery.courseId, 1);
@@ -339,7 +339,7 @@ describe('Student dashboard (e2e)', () => {
         lessonId: releasedLesson,
       });
       expect(anchors.get(moduleAnchored)).toEqual({ moduleId: releasedModule, lessonId: null });
-      expect(anchors.get(hiddenModuleAnchored)).toEqual({ moduleId: null, lessonId: null });
+      expect(anchors.has(hiddenModuleAnchored)).toBe(false);
     });
   });
 

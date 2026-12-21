@@ -47,10 +47,8 @@ export class AuthService {
       // Any account blocker is the same generic 401; the client never learns which one.
       accountBlocker(user) !== null
     ) {
-      this.logger.warn(
-        { steamxId: steamxId.slice(0, 64), reason: 'invalid_credentials' },
-        'Login failed',
-      );
+      // Never log the typed ID: users sometimes type their password into the ID box.
+      this.logger.warn({ userId: user?.id ?? null, reason: 'invalid_credentials' }, 'Login failed');
       throw new UnauthorizedException(API_ERROR.AUTHENTICATION_FAILED);
     }
 

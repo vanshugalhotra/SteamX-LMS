@@ -19,7 +19,8 @@ it reuses are in [Entitlements](./entitlements.md).
   module and course ACTIVE or ARCHIVED). Completions of unreleased lessons stay in the database but
   are not counted. The totals match the student's own `GET /learning/deliveries/:id/progress`.
 - **Assignments**: those that pass `studentAssignmentVisibilityWhere`, the same rule the student
-  views use: PUBLISHED, and either not lesson-anchored or anchored to a servable released lesson.
+  views use: PUBLISHED, and either unanchored, anchored to a servable released lesson, or anchored to a
+  module that holds one.
   Each one is not submitted, submitted or graded.
 - **Average grade**: graded work only, each assignment weighted equally, rounded to two decimals.
   The level comes from the shared grade scale.

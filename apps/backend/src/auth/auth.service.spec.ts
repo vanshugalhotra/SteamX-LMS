@@ -41,12 +41,36 @@ describe('AuthService', () => {
     expect(findLoginUser).toHaveBeenCalledWith(rawSteamxId.toUpperCase());
     expect(verify).toHaveBeenCalledWith(null, LOGIN_PASSWORD);
     expect(logger.warn).toHaveBeenCalledWith(
-      { steamxId: 'X'.repeat(64), reason: 'invalid_credentials' },
+      { userId: null, reason: 'invalid_credentials' },
       'Login failed',
     );
     const loggedArgs = JSON.stringify([...logger.info.mock.calls, ...logger.warn.mock.calls]);
     expect(loggedArgs).not.toContain(LOGIN_PASSWORD);
     expect(loggedArgs).not.toContain(SESSION_TOKEN);
+    await moduleRef.close();
+  });
+
+  it('does not log the typed ID when a password is typed into the ID box', async () => {
+    const typedPassword = 'Testing-password-1';
+    const logger = { setContext: vi.fn(), info: vi.fn(), warn: vi.fn() };
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        {
+          provide: AuthContextRepository,
+          useValue: { findLoginUser: vi.fn().mockResolvedValue(null) },
+        },
+        { provide: PasswordService, useValue: { verify: vi.fn().mockResolvedValue(false) } },
+        { provide: TokenService, useValue: { sign: vi.fn() } },
+        { provide: PinoLogger, useValue: logger },
+      ],
+    }).compile();
+    const service = moduleRef.get(AuthService);
+
+    await expect(service.login(typedPassword, 'anything')).rejects.toThrow(UnauthorizedException);
+
+    const loggedArgs = JSON.stringify(logger.warn.mock.calls).toUpperCase();
+    expect(loggedArgs).not.toContain(typedPassword.toUpperCase());
     await moduleRef.close();
   });
 
