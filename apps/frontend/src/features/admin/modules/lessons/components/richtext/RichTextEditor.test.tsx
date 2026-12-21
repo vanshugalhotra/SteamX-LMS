@@ -8,6 +8,10 @@ import { TOOLBAR_ITEMS } from './toolbar-config';
 const doc: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
 
 beforeEach(() => {
+  Object.defineProperty(document, 'elementFromPoint', {
+    configurable: true,
+    value: () => document.querySelector('.ProseMirror'),
+  });
   Object.defineProperty(Range.prototype, 'getClientRects', {
     configurable: true,
     value: () => [],
@@ -38,6 +42,46 @@ it('keeps common formatting visible and groups the remaining actions in More opt
   expect(await screen.findByRole('button', { name: 'Strikethrough' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Superscript' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Numbered list' })).toBeInTheDocument();
+});
+
+it('creates checklist items and toggles their checked state when clicked', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn<(value: JSONContent) => void>();
+  const { container } = render(<RichTextEditor initialValue={doc} editable onChange={onChange} />);
+  screen.getByRole('textbox', { name: 'Lesson text' }).focus();
+
+  await user.click(screen.getByRole('button', { name: 'Checklist' }));
+  const checkbox = await screen.findByRole('checkbox');
+  const taskItem = container.querySelector('ul[data-type="taskList"] > li');
+  expect(checkbox).not.toBeChecked();
+  expect(taskItem).toHaveAttribute('data-checked', 'false');
+  expect(container.querySelector('.lesson-rich-text ul[data-type="taskList"]')).toBeInTheDocument();
+  await user.click(checkbox);
+
+  expect(checkbox).toBeChecked();
+  expect(taskItem).toHaveAttribute('data-checked', 'true');
+  expect(
+    onChange.mock.lastCall?.[0].content?.find((node) => node.type === 'taskList')?.content?.[0]
+      ?.attrs?.checked,
+  ).toBe(true);
+});
+
+it('keeps the More options panel within the editor card width', async () => {
+  const user = userEvent.setup();
+  render(<RichTextEditor initialValue={doc} editable onChange={vi.fn()} />);
+  const toolbar = screen.getByRole('toolbar', { name: 'Text formatting' });
+  const editorCard = toolbar.parentElement;
+  if (!editorCard) throw new Error('Expected the editor toolbar to be inside its card');
+  vi.spyOn(editorCard, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 500, 300));
+  vi.spyOn(
+    within(toolbar).getByRole('button', { name: 'More options' }),
+    'getBoundingClientRect',
+  ).mockReturnValue(new DOMRect(520, 0, 40, 30));
+
+  await user.click(within(toolbar).getByRole('button', { name: 'More options' }));
+
+  const panel = await screen.findByRole('region', { name: 'More text options' });
+  expect(panel.parentElement).toHaveStyle({ width: '460px' });
 });
 
 it('toggles the pressed state of a formatting button', async () => {
@@ -145,6 +189,57 @@ it('can remove a callout again', async () => {
   expect(onChange.mock.lastCall?.[0].content?.[0].type).toBe('paragraph');
 });
 
+it('shows callout controls when its content is clicked and saves variant changes', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn<(value: JSONContent) => void>();
+  const calloutDoc: JSONContent = {
+    type: 'doc',
+    content: [
+      {
+        type: 'callout',
+        attrs: { variant: 'note' },
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Callout text' }] }],
+      },
+    ],
+  };
+  render(<RichTextEditor initialValue={calloutDoc} editable onChange={onChange} />);
+  await user.click(screen.getByText('Note'));
+
+  const controls = await screen.findByRole('toolbar', { name: 'Callout controls' });
+  await user.click(within(controls).getByRole('button', { name: 'Learning objective' }));
+  expect(onChange.mock.lastCall?.[0].content?.[0]).toMatchObject({
+    type: 'callout',
+    attrs: { variant: 'objective' },
+  });
+  await user.click(within(controls).getByRole('button', { name: 'Remove callout box' }));
+  expect(onChange.mock.lastCall?.[0].content?.[0].type).toBe('paragraph');
+});
+
+it('shows code-language choices on the selected block and saves the language', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn<(value: JSONContent) => void>();
+  const codeDoc: JSONContent = {
+    type: 'doc',
+    content: [
+      {
+        type: 'codeBlock',
+        attrs: { language: null },
+        content: [{ type: 'text', text: 'print("hello")' }],
+      },
+    ],
+  };
+  render(<RichTextEditor initialValue={codeDoc} editable onChange={onChange} />);
+  await user.click(screen.getByText('print("hello")'));
+
+  const controls = await screen.findByRole('toolbar', { name: 'Code block controls' });
+  expect(within(controls).getByRole('button', { name: 'Remove code block' })).toBeInTheDocument();
+  await user.click(within(controls).getByRole('button', { name: 'Python' }));
+  expect(onChange.mock.lastCall?.[0].content?.[0]).toMatchObject({
+    type: 'codeBlock',
+    attrs: { language: 'python' },
+  });
+});
+
 it('keeps the main toolbar compact and exposes formatting through More options', async () => {
   const user = userEvent.setup();
   render(<RichTextEditor initialValue={doc} editable onChange={vi.fn()} />);
@@ -158,6 +253,9 @@ it('keeps the main toolbar compact and exposes formatting through More options',
   expect(within(moreOptions).getByRole('button', { name: 'Strikethrough' })).toBeInTheDocument();
   expect(screen.getByRole('group', { name: 'Text alignment' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Numbered list' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Insert callout' })).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: 'Insert table' })).toHaveLength(2);
+  expect(moreOptions.parentElement).toHaveClass('bg-brand-side');
 });
 
 it('opens color and highlight swatches instead of native dropdowns', async () => {

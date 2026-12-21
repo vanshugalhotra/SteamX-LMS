@@ -187,36 +187,46 @@ export function AssetBlockEditor({
             </Button>
           </div>
         )}
-      {meta.fields?.map(({ key, label }) => (
-        <div key={key}>
-          <label htmlFor={`${id}-${key}`} className="mb-1 block text-xs font-medium">
-            {label}
-          </label>
-          <Input
-            id={`${id}-${key}`}
-            maxLength={BLOCK_TEXT_MAX_LENGTH}
-            readOnly={disabled}
-            value={getBlockField(block, key)}
-            onChange={(event) => {
-              onFieldChange(key, event.target.value);
+      <div className="grid gap-3 sm:grid-cols-2">
+        {meta.fields?.map(({ key, label }) => (
+          <div key={key} className={meta.fields?.length === 1 ? 'sm:col-span-2' : undefined}>
+            <label htmlFor={`${id}-${key}`} className="mb-1 block text-xs font-medium">
+              {label}
+            </label>
+            <Input
+              id={`${id}-${key}`}
+              maxLength={BLOCK_TEXT_MAX_LENGTH}
+              readOnly={disabled}
+              value={getBlockField(block, key)}
+              onChange={(event) => {
+                onFieldChange(key, event.target.value);
+              }}
+            />
+          </div>
+        ))}
+      </div>
+      {(block.type === 'IMAGE' || block.type === 'VIDEO') && (
+        <div className="space-y-1.5">
+          <SegmentedControl
+            label="Size"
+            compact
+            inline
+            options={MEDIA_SIZES.map((value) => ({
+              value,
+              label: value[0].toUpperCase() + value.slice(1),
+            }))}
+            value={MEDIA_SIZES.find((size) => size === block.content.size) ?? 'full'}
+            disabled={disabled}
+            onChange={(value) => {
+              onFieldChange('size', value);
             }}
           />
+          <p className="text-xs leading-5 text-gray-600">
+            {block.type === 'IMAGE'
+              ? 'Sets how wide the image appears to students. Students tap an image to zoom.'
+              : 'Sets how wide the video appears to students.'}
+          </p>
         </div>
-      ))}
-      {(block.type === 'IMAGE' || block.type === 'VIDEO') && (
-        <SegmentedControl
-          label="Media size"
-          compact
-          options={MEDIA_SIZES.map((value) => ({
-            value,
-            label: value === 'full' ? 'Full width' : value[0].toUpperCase() + value.slice(1),
-          }))}
-          value={MEDIA_SIZES.find((size) => size === block.content.size) ?? 'full'}
-          disabled={disabled}
-          onChange={(value) => {
-            onFieldChange('size', value);
-          }}
-        />
       )}
       {picking && (
         <AssetPickerDialog

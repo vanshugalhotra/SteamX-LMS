@@ -181,8 +181,42 @@ it('renders callouts with a rounded semantic header and variant icon in student 
   const callout = container.querySelector('aside[data-callout="tip"]');
   expect(callout).toHaveClass('lesson-callout');
   expect(callout?.querySelector('.lesson-callout-heading')).toHaveTextContent('Tip');
-  expect(callout?.querySelector('svg.lesson-callout-icon')).toBeInTheDocument();
+  expect(callout?.querySelector('img.lesson-callout-icon')?.getAttribute('src')).toMatch(
+    /^data:image\/svg\+xml,%3Csvg/,
+  );
   expect(await screen.findByText('Helpful suggestion')).toBeInTheDocument();
+});
+
+it('renders hint accordions with a highlighted title and bordered reveal content', async () => {
+  const user = userEvent.setup();
+  const { container } = render(
+    <LessonContentView
+      blocks={[
+        {
+          id: 'hint',
+          type: 'ACCORDION',
+          content: {
+            title: 'Try measuring again',
+            variant: 'hint',
+            body: { doc: { type: 'doc', content: [{ type: 'paragraph' }] } },
+          },
+        },
+      ]}
+      assets={{}}
+      useAssetUrl={() => readyAccess}
+    />,
+  );
+  const details = container.querySelector('details[data-variant="hint"]');
+  expect(details).toHaveClass('bg-brand-side');
+  expect(details).not.toHaveClass('bg-brand-draft');
+  const titleBadge = details?.querySelector('summary .group-open\\/accordion\\:hidden');
+  expect(titleBadge).toHaveClass('bg-brand-draft');
+  expect(titleBadge?.querySelector('svg.lucide-lightbulb')).toBeInTheDocument();
+  expect(details?.querySelector('summary')).toHaveTextContent('Try measuring again');
+  await user.click(screen.getByText('Try measuring again'));
+  expect(details).toHaveAttribute('open');
+  expect(details?.querySelector('summary')).toHaveTextContent('Hide');
+  expect(details?.querySelector('.border-dashed.border-brand-accent')).toBeInTheDocument();
 });
 
 it('renders accordion and two-column blocks', async () => {
@@ -291,9 +325,9 @@ it('shows a student contents list only for three or more saved headings', async 
   const contents = screen.getByRole('navigation', { name: 'Lesson contents' });
   expect(within(contents).getAllByRole('link')).toHaveLength(3);
   const preview = screen.getByRole('region', { name: 'Lesson preview' });
-  expect(preview).toHaveClass('lg:grid-cols-[16rem_minmax(0,1fr)]');
+  expect(preview).toHaveClass('lg:grid-cols-[12.5rem_minmax(0,1fr)]');
   expect(preview.firstElementChild).toBe(screen.getByRole('complementary'));
-  expect(contents).toHaveClass('border-l', 'border-brand-line');
+  expect(contents).toHaveClass('border-l-2', 'border-brand-line');
   const contentsToggle = screen.getByRole('button', { name: 'Collapse lesson contents' });
   expect(contentsToggle).toHaveAttribute('aria-expanded', 'true');
   await waitFor(() => {
@@ -663,6 +697,11 @@ it('renders saved callouts, checklists and tables with disabled display-only che
                         { type: 'paragraph', content: [{ type: 'text', text: 'Wire it' }] },
                       ],
                     },
+                    {
+                      type: 'taskItem',
+                      attrs: { checked: true },
+                      content: [{ type: 'paragraph' }],
+                    },
                   ],
                 },
                 {
@@ -685,6 +724,8 @@ it('renders saved callouts, checklists and tables with disabled display-only che
   const box = container.querySelector<HTMLInputElement>('input[type="checkbox"]');
   expect(box?.checked).toBe(true);
   expect(box).toBeDisabled();
+  expect(container.querySelectorAll('ul[data-type="taskList"] > li')).toHaveLength(2);
+  expect(container.querySelectorAll('ul[data-type="taskList"] > li[hidden]')).toHaveLength(1);
 });
 
 it('keeps unsized videos at their original width and only caps explicit sizes', () => {

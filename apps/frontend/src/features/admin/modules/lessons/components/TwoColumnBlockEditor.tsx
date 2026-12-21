@@ -39,10 +39,11 @@ export function TwoColumnBlockEditor({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <SegmentedControl
           label="Space"
           compact
+          inline
           options={COLUMN_GAPS.map((value) => ({
             value,
             label: value === 'none' ? 'None' : value[0].toUpperCase() + value.slice(1),
@@ -56,6 +57,7 @@ export function TwoColumnBlockEditor({
         <SegmentedControl
           label="Split"
           compact
+          inline
           options={COLUMN_SPLITS.map((value) => ({
             value,
             label: value.replace('-', ' / '),
@@ -99,13 +101,14 @@ export function TwoColumnBlockEditor({
                   items={COLUMN_ADDABLE_BLOCKS}
                   disabled={disabled || full}
                   label={`Add block to ${columnLabel.toLowerCase()}`}
-                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-brand-line text-xs font-medium text-gray-600 outline-none hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  className="flex min-h-35 w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-brand-line text-xs text-gray-600 outline-none hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                   onSelect={(create) => {
                     onAdd(block.id, column, create());
                   }}
                 >
-                  <Plus className="size-4" aria-hidden="true" />
-                  Add block to {columnLabel.toLowerCase()}
+                  <Plus className="size-5" aria-hidden="true" />
+                  <span className="font-semibold">Add a block</span>
+                  <span className="text-[11px]">One block per column</span>
                 </BlockTypeMenu>
               )}
             </section>
@@ -113,7 +116,8 @@ export function TwoColumnBlockEditor({
         })}
       </div>
       <p className="text-xs leading-5 text-gray-600">
-        Columns hold text, image, video, PDF, and accordion blocks. Layouts can’t be nested.
+        Each column holds one block: text, image, video, PDF or accordion. On phones the columns
+        stack and the split doesn’t apply.
       </p>
     </div>
   );

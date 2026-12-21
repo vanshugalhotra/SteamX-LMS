@@ -18,6 +18,8 @@ interface SegmentedControlProps<T extends string> {
   disabled?: boolean;
   hideLabel?: boolean;
   compact?: boolean;
+  /** Label sits to the left of a content-sized control instead of above a full-width one. */
+  inline?: boolean;
   className?: string;
 }
 
@@ -29,6 +31,7 @@ export function SegmentedControl<T extends string>({
   disabled,
   hideLabel = false,
   compact = false,
+  inline = false,
   className,
 }: SegmentedControlProps<T>) {
   const labelId = useId();
@@ -58,18 +61,28 @@ export function SegmentedControl<T extends string>({
   };
 
   return (
-    <div className={className}>
-      <p id={labelId} className={cn('mb-1.5 text-xs font-medium', hideLabel && 'sr-only')}>
+    <div className={cn(inline && 'flex flex-wrap items-center gap-3', className)}>
+      <p
+        id={labelId}
+        className={cn(
+          'text-xs font-medium',
+          inline ? 'text-gray-600' : 'mb-1.5',
+          hideLabel && 'sr-only',
+        )}
+      >
         {label}
       </p>
       <div
         role="radiogroup"
         aria-labelledby={labelId}
         className={cn(
-          'grid gap-1 rounded-xl border border-brand-line bg-brand-side p-1',
+          'gap-1 rounded-xl border border-brand-line bg-brand-side p-1',
+          inline ? 'inline-grid max-w-full' : 'grid',
           compact ? 'h-9' : 'h-10.5',
         )}
-        style={{ gridTemplateColumns: `repeat(${String(options.length)}, minmax(0, 1fr))` }}
+        style={{
+          gridTemplateColumns: `repeat(${String(options.length)}, ${inline ? 'max-content' : 'minmax(0, 1fr)'})`,
+        }}
         onKeyDown={onKeyDown}
       >
         {options.map((option) => {

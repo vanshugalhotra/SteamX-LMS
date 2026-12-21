@@ -106,8 +106,10 @@ it('keeps palette values, callouts, checklists, tables and code through a save/r
   expect(html).toContain('data-color="green"');
   expect(html).toContain('data-callout="objective"');
   expect(html).toContain('lesson-callout-icon');
-  expect(html).toContain('Objective');
+  expect(html).toContain('Learning objective');
   expect(html).toContain('data-checked="true"');
+  expect(html).toContain('lesson-code-language');
+  expect(html).toContain('C++');
   expect(html).toContain('<th');
   expect(reloaded.getJSON()).toEqual(first.getJSON());
 });
