@@ -36,7 +36,8 @@ rubric text can change only while unlocked.
 
 Students see only `PUBLISHED` assignments in an active delivery where they are enrolled and the
 school has current course access. Lesson-anchored assignments also need an active or archived
-`STUDENT` lesson released to that delivery. `DRAFT` and `UNPUBLISHED` assignments are hidden.
+`STUDENT` lesson released to that delivery; module-anchored ones need at least one such lesson in
+that module. `DRAFT` and `UNPUBLISHED` assignments are hidden.
 
 Only assignments with no submissions can be deleted. Unpublishing a `DRAFT` is rejected;
 repeated unpublishing of an `UNPUBLISHED` assignment is idempotent.

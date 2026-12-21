@@ -72,6 +72,7 @@ describe('Student assignment reads (e2e)', () => {
   let unpublishedAssignmentId: string;
   let draftAssignmentId: string;
   let unreleasedAssignmentId: string;
+  let unreleasedModuleAssignmentId: string;
   let archivedAssignmentId: string;
   let otherDeliveryAssignmentId: string;
   let courseAssignmentId: string;
@@ -347,6 +348,24 @@ describe('Student assignment reads (e2e)', () => {
       lessonId: unreleasedLessonId,
       dueAt: futureDueDate,
       blueprint: { items: [{ type: 'TEXT', prompt: 'Hidden until released.' }], rubric: null },
+    });
+    const unreleasedModule = await prisma.module.create({
+      data: {
+        courseId,
+        title: `Unreleased module ${randomUUID()}`,
+        position: 2,
+        status: ContentStatus.ACTIVE,
+      },
+      select: { id: true },
+    });
+    unreleasedModuleAssignmentId = await createPublishedAssignment({
+      title: 'Unreleased module assignment',
+      moduleId: unreleasedModule.id,
+      dueAt: futureDueDate,
+      blueprint: {
+        items: [{ type: 'TEXT', prompt: 'Hidden until a lesson is released.' }],
+        rubric: null,
+      },
     });
     archivedAssignmentId = await createPublishedAssignment({
       title: 'Archived lesson assignment',
@@ -794,6 +813,7 @@ describe('Student assignment reads (e2e)', () => {
       isLate: true,
     });
     expect(byId.has(unreleasedAssignmentId)).toBe(false);
+    expect(byId.has(unreleasedModuleAssignmentId)).toBe(false);
     expect(byId.has(draftAssignmentId)).toBe(false);
     expect(byId.has(unpublishedAssignmentId)).toBe(false);
     expect(byId.has(courseAssignmentId)).toBe(true);
@@ -921,19 +941,21 @@ describe('Student assignment reads (e2e)', () => {
   it.each([
     ['a draft assignment', () => draftAssignmentId],
     ['an assignment on an unreleased lesson', () => unreleasedAssignmentId],
+    ['an assignment on a module with no released lesson', () => unreleasedModuleAssignmentId],
     ['an unpublished assignment', () => unpublishedAssignmentId],
     ['another delivery’s assignment', () => otherDeliveryAssignmentId],
   ])('rejects a submit to %s with 404, matching student reads', async (_case, assignmentId) => {
     expectError(await submitAssignment(assignmentId(), []), 404, 'NOT_FOUND');
   });
 
-  it('hides drafts, unpublished assignments, other deliveries’ assignments, and unreleased lessons', async () => {
+  it('hides drafts, unpublished assignments, other deliveries’ assignments, and unreleased anchors', async () => {
     for (const hiddenId of [
       draftAssignmentId,
       unpublishedAssignmentId,
       otherDeliveryAssignmentId,
       foreignAssignmentId,
       unreleasedAssignmentId,
+      unreleasedModuleAssignmentId,
     ]) {
       expectError(await getAssignment(hiddenId), 404, 'NOT_FOUND');
     }
