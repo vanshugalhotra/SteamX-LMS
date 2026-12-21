@@ -1,7 +1,7 @@
 # AWS infrastructure
 
 CDK app in `infra/`. Only **staging** exists (`infra/lib/environments/staging.ts`, `ap-south-1`).
-Production is not defined yet; it will live in its own AWS account ([Adding production](#adding-production)). How to deploy and operate it: [Deployment runbook](./runbooks/deployment.md).
+Production is not defined yet. How to deploy and operate it: [Deployment runbook](./runbooks/deployment.md).
 
 ![AWS architecture](../architecture/aws_architecture.jpg)
 
@@ -99,16 +99,6 @@ what to do: [Alarms runbook](./runbooks/alarms.md).
 RDS exports the PostgreSQL log to `/aws/rds/instance/steamx/postgresql` (same retention as the API
 logs). Statements slower than 1 s are logged without their bind values (`log_parameter_max_length=0`).
 
-## Adding production
+## Not built yet
 
-Staging and production share all code; only the config differs. Production uses its own AWS account,
-so resource names (`steamx` RDS instance, `origin` record) do not collide.
-
-1. Copy `infra/lib/environments/staging.ts` to `production.ts`. Set `envName: 'production'`,
-   `account`, `domainName`, `appOrigin` (any host inside that zone), a new media signing key,
-   `protectData: true`, `dbFinalSnapshotOnDelete: true`, `dbBackupRetentionDays: 14`, `dbMultiAz`,
-   instance size, scaling, budget and `cloudWatchRetentionDays: 90`.
-2. Add it to `ENVIRONMENTS` in `infra/lib/environments/index.ts`.
-3. Deploy the stacks with `-c env=production` from the production account. The `staging:*`
-   scripts refuse protected environments; app releases go through a GitHub workflow that uses the
-   `production` environment (copy the staging workflows and change their `env:` block and trigger).
+The production environment.

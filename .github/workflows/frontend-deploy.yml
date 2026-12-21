@@ -1,7 +1,5 @@
 name: Frontend deploy (staging)
 
-# Runs only after CI passed on a push to main, like the backend deploy, so a red commit never ships.
-# workflow_run has no path filter, so every green main build redeploys the SPA (about a minute).
 on:
   workflow_run:
     workflows: ['CI']
