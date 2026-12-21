@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { LessonContentAsset, LessonContentBlock } from '../../model/types';
 
@@ -6,6 +6,12 @@ const { useAssetAccessMock } = vi.hoisted(() => ({ useAssetAccessMock: vi.fn() }
 
 vi.mock('@/features/admin/assets/queries', () => ({
   useAssetAccess: useAssetAccessMock,
+}));
+
+vi.mock('@/components/lesson-content/ProtectedPdfViewer', () => ({
+  ProtectedPdfViewer: ({ reference, title }: { reference: { assetId: string }; title: string }) => (
+    <div role="region" aria-label={title} data-asset-id={reference.assetId} />
+  ),
 }));
 
 import { AssetBlockEditor } from './AssetBlockEditor';
@@ -89,3 +95,50 @@ it.each(['IMAGE', 'VIDEO'] as const)(
     expect(fallback).not.toHaveClass('hidden');
   },
 );
+
+it('opens and closes the protected PDF preview on demand', async () => {
+  const asset: LessonContentAsset = {
+    id: 'asset-pdf',
+    type: 'PDF',
+    title: 'PDF lesson asset',
+    status: 'ACTIVE',
+    file: {
+      status: 'READY',
+      mimeType: 'application/pdf',
+      sizeBytes: 1024,
+      originalFilename: 'lesson.pdf',
+      lastError: null,
+    },
+  };
+  const block: LessonContentBlock = {
+    id: 'block-pdf',
+    type: 'PDF',
+    assetId: asset.id,
+    content: {},
+  };
+
+  render(
+    <AssetBlockEditor
+      block={block}
+      asset={asset}
+      invalid={false}
+      disabled={false}
+      onPick={vi.fn()}
+      onFieldChange={vi.fn()}
+    />,
+  );
+
+  const openButton = screen.getByRole('button', { name: 'Open' });
+  expect(openButton).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByRole('region', { name: asset.title })).not.toBeInTheDocument();
+
+  fireEvent.click(openButton);
+  expect(await screen.findByRole('region', { name: asset.title })).toHaveAttribute(
+    'data-asset-id',
+    asset.id,
+  );
+  expect(screen.getByRole('button', { name: 'Close' })).toHaveAttribute('aria-expanded', 'true');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('region', { name: asset.title })).not.toBeInTheDocument();
+});

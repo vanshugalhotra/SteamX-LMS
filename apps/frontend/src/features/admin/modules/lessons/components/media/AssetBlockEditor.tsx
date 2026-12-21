@@ -1,9 +1,10 @@
-import { useId, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Alert } from '@/components/ui/alert';
+import { Spinner } from '@/components/ui/spinner';
 import { useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
 import { ImageIcon, Play } from 'lucide-react';
@@ -15,6 +16,12 @@ import type { LessonContentAsset, LessonContentBlock } from '../../model/types';
 import { AssetPickerDialog } from './AssetPickerDialog';
 import { describeFile } from './file-display';
 import { AssetThumb } from './AssetThumb';
+
+const LazyProtectedPdfViewer = lazy(() =>
+  import('@/components/lesson-content/ProtectedPdfViewer').then(({ ProtectedPdfViewer }) => ({
+    default: ProtectedPdfViewer,
+  })),
+);
 
 // Existing references may stay after archiving or losing the file; flag them.
 function assetNote(asset: LessonContentAsset): string | null {
@@ -39,9 +46,15 @@ export function AssetBlockEditor({
 }) {
   const id = useId();
   const [picking, setPicking] = useState(false);
+  const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
   const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
   const [loadedPreviewUrl, setLoadedPreviewUrl] = useState<string | null>(null);
   const meta = BLOCK_META[block.type];
+  const pdfPreviewReady =
+    block.type === 'PDF' &&
+    asset?.type === 'PDF' &&
+    asset.status === 'ACTIVE' &&
+    asset.file?.status === 'READY';
   const previewAssetId =
     (block.type === 'IMAGE' || block.type === 'VIDEO') &&
     asset?.status === 'ACTIVE' &&
@@ -131,6 +144,20 @@ export function AssetBlockEditor({
             </span>
           </p>
           {note && <Badge variant="neutral">{note}</Badge>}
+          {pdfPreviewReady && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-expanded={pdfPreviewOpen}
+              aria-controls={pdfPreviewOpen ? `${id}-pdf-preview` : undefined}
+              onClick={() => {
+                setPdfPreviewOpen((open) => !open);
+              }}
+            >
+              {pdfPreviewOpen ? 'Close' : 'Open'}
+            </Button>
+          )}
           <Button
             type="button"
             variant="secondary"
@@ -163,6 +190,30 @@ export function AssetBlockEditor({
               Choose a file to save this block.
             </p>
           )}
+        </div>
+      )}
+      {pdfPreviewOpen && pdfPreviewReady && (
+        <div
+          id={`${id}-pdf-preview`}
+          className="overflow-hidden rounded-2xl border border-brand-line"
+        >
+          <Suspense
+            fallback={
+              <div
+                className="grid min-h-64 place-items-center rounded-2xl bg-brand-side"
+                role="status"
+                aria-label="Loading protected PDF viewer"
+              >
+                <Spinner />
+              </div>
+            }
+          >
+            <LazyProtectedPdfViewer
+              key={asset.id}
+              reference={{ kind: 'asset', assetId: asset.id }}
+              title={asset.title}
+            />
+          </Suspense>
         </div>
       )}
       {previewReady &&
