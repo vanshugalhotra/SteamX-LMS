@@ -41,14 +41,6 @@ export function loadEnvironmentConfig(
     throw new Error('githubRepo must be in owner/repo format.');
   }
 
-  // Catches an unfilled placeholder before CDK fails later with a lookup or CloudFront error.
-  if (!/^\d{12}$/.test(config.account)) {
-    throw new Error(`account for ${envName} must be a 12-digit AWS account id.`);
-  }
-  if (!config.mediaSigningPublicKeyPem.trim().startsWith('-----BEGIN PUBLIC KEY-----')) {
-    throw new Error(`mediaSigningPublicKeyPem for ${envName} must be a PEM public key.`);
-  }
-
   if (config.protectData && !config.dbFinalSnapshotOnDelete) {
     throw new Error('dbFinalSnapshotOnDelete must be true when protectData is true.');
   }

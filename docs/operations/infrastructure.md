@@ -6,8 +6,7 @@ CDK app in `infra/`, `ap-south-1`. Two environments, each in its own AWS account
 and operate them: [Deployment runbook](./runbooks/deployment.md).
 
 Production is sized for 2-30 schools and is single-AZ on purpose: RDS `t4g.small` with no standby,
-1-3 API tasks, 14 days of PITR, 90-day logs. Its `account` and `mediaSigningPublicKeyPem` are empty
-until the production account exists, and synth refuses to run until both are filled in.
+1-3 API tasks, 14 days of PITR, 90-day logs. Its `account` and `mediaSigningPublicKeyPem` stay empty until the production account exists.
 
 ![AWS architecture](../architecture/aws_architecture.jpg)
 

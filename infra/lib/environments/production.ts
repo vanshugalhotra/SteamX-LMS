@@ -1,14 +1,10 @@
-/**
- * Production: 2-30 schools, one AWS account of its own, single-AZ on purpose.
- * Recovery from an AZ or instance failure is a restore from backup (docs/operations/runbooks/backup-restore.md).
- */
 import type { EnvConfig } from './types.js';
 
 const DOMAIN_NAME = 'thesteamx.com';
 
 export const productionConfig: EnvConfig = {
   envName: 'production',
-  // Placeholder until the production account exists; synth refuses an empty account.
+  // Fill in once the production account exists.
   account: '',
   region: 'ap-south-1',
   githubRepo: 'vanshugalhotra/SteamX-LMS',
@@ -24,11 +20,10 @@ export const productionConfig: EnvConfig = {
   apiScaling: {
     // One task is enough at this scale; a crashed task is replaced in about two minutes.
     minTasks: 1,
-    maxTasks: 3,
+    maxTasks: 2,
     cpuTargetPercent: 60,
   },
   edge: {
-    // Same as staging: already sized for 30 schools that each share one NAT IP (rate-limiting-strategy.md).
     rateLimitsPer5Min: {
       login: 600,
       api: 10000,
@@ -42,13 +37,10 @@ export const productionConfig: EnvConfig = {
     appErrorLinesPer5Min: 1,
     dbCpuPercent: 80,
     dbFreeStorageGb: 5,
-    // t4g.small allows about 190 connections; mid-deploy peak is 6 tasks x DB_POOL_MAX 10.
     dbConnections: 150,
   },
-  // micro (1 GB) is too tight for PostgreSQL under real load; small (2 GB) leaves room for 30 schools.
   dbInstanceType: 't4g.small',
   dbMultiAz: false,
-  // INFRA-16: two weeks of point-in-time recovery.
   dbBackupRetentionDays: 14,
   // 19:00 UTC is 00:30 IST.
   dbBackupWindowUtc: '19:00-19:30',
@@ -56,6 +48,5 @@ export const productionConfig: EnvConfig = {
   dbMaxAllocatedStorageGb: 100,
   protectData: true,
   logLevel: 'info',
-  // Three months, so a problem a school reports late can still be traced.
   cloudWatchRetentionDays: 90,
 };

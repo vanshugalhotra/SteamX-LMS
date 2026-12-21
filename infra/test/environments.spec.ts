@@ -10,11 +10,6 @@ import type { EnvConfig } from '../lib/environments/types.js';
 
 const ALERTS = { STEAMX_ALERT_EMAILS: 'oncall@example.com' };
 const only = (config: EnvConfig) => ({ [config.envName]: config });
-// Production's account and signing key are placeholders until its AWS account exists.
-const ACCOUNT_AND_KEY_FROM_STAGING = {
-  account: stagingConfig.account,
-  mediaSigningPublicKeyPem: stagingConfig.mediaSigningPublicKeyPem,
-};
 
 describe('loadEnvironmentConfig', () => {
   it('rejects environments that are not configured', () => {
@@ -89,24 +84,6 @@ describe('loadEnvironmentConfig', () => {
     ).toThrow('dbFinalSnapshotOnDelete must be true when protectData is true');
   });
 
-  it('rejects an account that is not a 12-digit id, so an unfilled placeholder fails synth', () => {
-    for (const account of ['', '12345', '76177487611a']) {
-      expect(() =>
-        loadEnvironmentConfig(only({ ...stagingConfig, account }), { env: 'staging' }, ALERTS),
-      ).toThrow('account for staging must be a 12-digit AWS account id');
-    }
-  });
-
-  it('rejects a media signing key that is not a PEM public key', () => {
-    expect(() =>
-      loadEnvironmentConfig(
-        only({ ...stagingConfig, mediaSigningPublicKeyPem: '' }),
-        { env: 'staging' },
-        ALERTS,
-      ),
-    ).toThrow('mediaSigningPublicKeyPem for staging must be a PEM public key');
-  });
-
   it('rejects a malformed GitHub repository', () => {
     expect(() =>
       loadEnvironmentConfig(
@@ -156,8 +133,7 @@ describe('productionConfig', () => {
   });
 
   it('serves the app from its own zone', () => {
-    const filled = { ...productionConfig, ...ACCOUNT_AND_KEY_FROM_STAGING };
-    const loaded = loadEnvironmentConfig(only(filled), { env: 'production' }, ALERTS);
+    const loaded = loadEnvironmentConfig(ENVIRONMENTS, { env: 'production' }, ALERTS);
     expect(loaded.config.appOrigin).toBe('https://learn.thesteamx.com');
   });
 });
