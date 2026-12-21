@@ -17,7 +17,13 @@ describe('loadEnvironmentConfig', () => {
     );
   });
 
-  it('selects the environment named by -c env and defaults to staging', () => {
+  it('requires -c env, so nothing is synthesized for a default environment', () => {
+    expect(() => loadEnvironmentConfig(ENVIRONMENTS, {}, ALERTS)).toThrow(
+      'Name the environment: pnpm infra:synth --<env>, or cdk ... -c env=<name>; defined: staging.',
+    );
+  });
+
+  it('selects the environment named by -c env', () => {
     const production: EnvConfig = {
       ...stagingConfig,
       envName: 'production',
@@ -27,7 +33,9 @@ describe('loadEnvironmentConfig', () => {
     };
     const environments = { staging: stagingConfig, production };
 
-    expect(loadEnvironmentConfig(environments, {}, ALERTS).config.envName).toBe('staging');
+    expect(loadEnvironmentConfig(environments, { env: 'staging' }, ALERTS).config.envName).toBe(
+      'staging',
+    );
     expect(loadEnvironmentConfig(environments, { env: 'production' }, ALERTS).config.account).toBe(
       '000000000000',
     );
@@ -43,7 +51,7 @@ describe('loadEnvironmentConfig', () => {
     expect(() =>
       loadEnvironmentConfig(
         only({ ...stagingConfig, appOrigin: 'https://learn.other.example' }),
-        {},
+        { env: 'staging' },
         ALERTS,
       ),
     ).toThrow('is not inside the hosted zone');
@@ -61,7 +69,7 @@ describe('loadEnvironmentConfig', () => {
   });
 
   it('includes the account from config', () => {
-    const loaded = loadEnvironmentConfig(ENVIRONMENTS, {}, ALERTS);
+    const loaded = loadEnvironmentConfig(ENVIRONMENTS, { env: 'staging' }, ALERTS);
     expect(loaded.config.account).toBe(stagingConfig.account);
   });
 
@@ -69,7 +77,7 @@ describe('loadEnvironmentConfig', () => {
     expect(() =>
       loadEnvironmentConfig(
         only({ ...stagingConfig, protectData: true, dbFinalSnapshotOnDelete: false }),
-        {},
+        { env: 'staging' },
         ALERTS,
       ),
     ).toThrow('dbFinalSnapshotOnDelete must be true when protectData is true');
@@ -77,22 +85,26 @@ describe('loadEnvironmentConfig', () => {
 
   it('rejects a malformed GitHub repository', () => {
     expect(() =>
-      loadEnvironmentConfig(only({ ...stagingConfig, githubRepo: 'owner/repo/extra' }), {}, ALERTS),
+      loadEnvironmentConfig(
+        only({ ...stagingConfig, githubRepo: 'owner/repo/extra' }),
+        { env: 'staging' },
+        ALERTS,
+      ),
     ).toThrow('githubRepo must be in owner/repo format');
   });
 
   it('requires at least one alert email', () => {
     for (const value of [undefined, '', ' , ']) {
-      expect(() => loadEnvironmentConfig(ENVIRONMENTS, {}, { STEAMX_ALERT_EMAILS: value })).toThrow(
-        'STEAMX_ALERT_EMAILS is required',
-      );
+      expect(() =>
+        loadEnvironmentConfig(ENVIRONMENTS, { env: 'staging' }, { STEAMX_ALERT_EMAILS: value }),
+      ).toThrow('STEAMX_ALERT_EMAILS is required');
     }
   });
 
   it('reads a comma-separated alert email list, trimmed and without duplicates', () => {
     const loaded = loadEnvironmentConfig(
       ENVIRONMENTS,
-      {},
+      { env: 'staging' },
       { STEAMX_ALERT_EMAILS: ' a@example.com, b@example.com ,a@example.com,' },
     );
     expect(loaded.alertEmails).toEqual(['a@example.com', 'b@example.com']);
@@ -102,7 +114,7 @@ describe('loadEnvironmentConfig', () => {
     expect(() =>
       loadEnvironmentConfig(
         ENVIRONMENTS,
-        {},
+        { env: 'staging' },
         { STEAMX_ALERT_EMAILS: 'a@example.com; b@example.com' },
       ),
     ).toThrow('STEAMX_ALERT_EMAILS has an invalid address');

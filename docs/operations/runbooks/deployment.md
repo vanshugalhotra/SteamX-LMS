@@ -17,8 +17,8 @@ settings from the repository-root `.env`. What gets deployed: [Infrastructure](.
 
 ```powershell
 pnpm infra:install
-pnpm --dir infra exec cdk bootstrap aws://ACCOUNT_ID/ap-south-1
-pnpm --dir infra exec cdk bootstrap aws://ACCOUNT_ID/us-east-1
+pnpm --dir infra exec cdk bootstrap aws://ACCOUNT_ID/ap-south-1 -c env=staging
+pnpm --dir infra exec cdk bootstrap aws://ACCOUNT_ID/us-east-1 -c env=staging
 # Create the CloudFront signing secret first: cloudfront-media-signing-key.md
 pnpm infra:deploy --staging all            # add --local-dev for direct S3/MediaConvert access from a laptop
 # Set ADMIN_STEAMX_ID, ADMIN_PASSWORD (optional ADMIN_NAME) in apps/backend/.env, then:
@@ -37,7 +37,8 @@ aws iam create-open-id-connect-provider --url https://token.actions.githubuserco
 ## Manual commands
 
 Every command names its environment with one flag (`--staging`, or any name in
-`infra/lib/environments`); there is no default. Each prints what it will do and the account
+`infra/lib/environments`); there is no default. Read-only previews: `pnpm infra:synth --<env>` and
+`pnpm infra:diff --<env> [stack]`. Each prints what it will do and the account
 your AWS credentials belong to, then asks you to type the environment name.
 
 | Command                                                  | Use                                                                                                                                                                                                                                                                                                                              |

@@ -7,8 +7,8 @@ entry below. Code: `infra/lib/constructs/monitoring.ts`. Thresholds: `alarms` in
 
 ## Setup
 
-- Set `STEAMX_ALERT_EMAILS=a@example.com,b@example.com` in the repository-root `.env`. `cdk synth`
-  fails without it. The same addresses also get the budget emails.
+- Set `STEAMX_ALERT_EMAILS=a@example.com,b@example.com` in the repository-root `.env`. Synth (and so
+  every deploy) fails without it. The same addresses also get the budget emails.
 - After `pnpm infra:deploy --staging foundation`, each new address gets an "AWS Notification - Subscription
   Confirmation" email. **Click the link once.** Until then that address gets no alarms. Check:
 

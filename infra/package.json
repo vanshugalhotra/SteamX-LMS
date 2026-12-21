@@ -11,7 +11,8 @@
   "scripts": {
     "build": "tsc --noEmit",
     "test": "vitest run test",
-    "synth": "cdk synth",
+    "infra:synth": "tsx scripts/cdk.ts synth",
+    "infra:diff": "tsx scripts/cdk.ts diff",
     "infra:deploy": "tsx scripts/deploy.ts",
     "infra:stop": "tsx scripts/stop.ts",
     "infra:start": "tsx scripts/start.ts",

@@ -1,4 +1,4 @@
-/** Environment selection and validation. Adding production = one config file plus one entry in ENVIRONMENTS. */
+/** Environment selection and validation. Adding an environment = one config file plus one entry in ENVIRONMENTS. */
 import { recordNameInZone } from '../naming.js';
 import { stagingConfig } from './staging.js';
 import type { EnvConfig } from './types.js';
@@ -7,9 +7,6 @@ import type { EnvConfig } from './types.js';
 export const ENVIRONMENTS: Readonly<Record<string, EnvConfig>> = {
   staging: stagingConfig,
 };
-
-/** Used when no `-c env` is given, so a production deploy always has to name itself. */
-export const DEFAULT_ENV = 'staging';
 
 export interface LoadedEnvironment {
   config: EnvConfig;
@@ -25,12 +22,17 @@ export function loadEnvironmentConfig(
   context: { env?: unknown },
   environment: NodeJS.ProcessEnv,
 ): LoadedEnvironment {
-  const envName = context.env === undefined ? DEFAULT_ENV : String(context.env);
+  const defined = Object.keys(environments).join(', ');
+  // No default: a synth, diff or deploy always names its environment, so nothing lands on one by accident.
+  if (context.env === undefined) {
+    throw new Error(
+      `Name the environment: pnpm infra:synth --<env>, or cdk ... -c env=<name>; defined: ${defined}.`,
+    );
+  }
+  const envName = String(context.env);
   const config = environments[envName];
   if (!config || config.envName !== envName) {
-    throw new Error(
-      `Unknown environment "${envName}"; defined: ${Object.keys(environments).join(', ')}.`,
-    );
+    throw new Error(`Unknown environment "${envName}"; defined: ${defined}.`);
   }
 
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(config.githubRepo)) {
