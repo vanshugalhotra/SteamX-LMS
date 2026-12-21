@@ -1,7 +1,7 @@
 # AWS infrastructure
 
 CDK app in `infra/`. Only **staging** exists (`infra/lib/environments/staging.ts`, `ap-south-1`).
-Production is not defined yet. How to deploy and operate it: [Deployment runbook](./runbooks/deployment.md).
+Production is not defined yet; it will live in its own AWS account ([Adding production](#adding-production)). How to deploy and operate it: [Deployment runbook](./runbooks/deployment.md).
 
 ![AWS architecture](../architecture/aws_architecture.jpg)
 
@@ -10,12 +10,12 @@ public IP.
 
 ## Stacks
 
-| Stack                 | Region       | Contains                                                                                     |
-| --------------------- | ------------ | -------------------------------------------------------------------------------------------- |
-| `<Env>Cert`           | `us-east-1`  | ACM certificate for CloudFront (CloudFront requires us-east-1)                               |
-| `<Env>EdgeProtection` | `us-east-1`  | CloudFront-scope WAF web ACL                                                                 |
-| `<Env>Foundation`     | `ap-south-1` | VPC, RDS, secrets, S3 buckets, ECR, CloudFront, deploy roles, budget, alert topic, DB alarms |
-| `<Env>App`            | `ap-south-1` | ECS cluster, Fargate service, ALB, Route53 `origin` record, logs, API alarms                 |
+| Stack                 | Region       | Contains                                                                                                                    |
+| --------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `<Env>Cert`           | `us-east-1`  | ACM certificate for CloudFront (CloudFront requires us-east-1)                                                              |
+| `<Env>EdgeProtection` | `us-east-1`  | CloudFront-scope WAF web ACL                                                                                                |
+| `<Env>Foundation`     | `ap-south-1` | VPC, RDS, secrets, S3 buckets, ECR, CloudFront, deploy roles, budget, alert topic, DB alarms, API and PostgreSQL log groups |
+| `<Env>App`            | `ap-south-1` | ECS cluster, Fargate service, ALB, Route53 `origin` record, API alarms                                                      |
 
 Foundation never references App. Destroying App leaves the SPA up, but API calls return 502.
 Destroying Foundation deletes all data.
@@ -23,7 +23,7 @@ Destroying Foundation deletes all data.
 ## Network
 
 - Two AZs with no NAT gateway. The ALB and Fargate tasks are in public subnets; tasks get public IPs
-  for outbound traffic only. RDS is single-AZ in isolated subnets.
+  for outbound traffic only. RDS is in isolated subnets; Multi-AZ is `dbMultiAz` (off on staging).
 - Security-group chain: the ALB accepts 443 only from the CloudFront origin-facing prefix list,
   and its listener also requires the secret `X-Origin-Verify` header. Tasks accept traffic only
   from the ALB, and RDS accepts traffic only from the tasks.
@@ -88,12 +88,27 @@ Destroying Foundation deletes all data.
 
 ## Monitoring
 
-Six CloudWatch alarms email the SNS topic `steamx-<env>-alerts` (addresses from
+Eight CloudWatch alarms email the SNS topic `steamx-<env>-alerts` (addresses from
 `STEAMX_ALERT_EMAILS`), plus the monthly budget (`monthlyBudgetUsd`; 50% and 80% actual, 100%
 forecast, published to the same topic). Thresholds live in `alarms` in the environment config. No
 dashboards, error-tracking service, tracing or outside-in uptime check. What each alarm means and
 what to do: [Alarms runbook](./runbooks/alarms.md).
 
-## Not built yet
+## Database logs
 
-The production environment.
+RDS exports the PostgreSQL log to `/aws/rds/instance/steamx/postgresql` (same retention as the API
+logs). Statements slower than 1 s are logged without their bind values (`log_parameter_max_length=0`).
+
+## Adding production
+
+Staging and production share all code; only the config differs. Production uses its own AWS account,
+so resource names (`steamx` RDS instance, `origin` record) do not collide.
+
+1. Copy `infra/lib/environments/staging.ts` to `production.ts`. Set `envName: 'production'`,
+   `account`, `domainName`, `appOrigin` (any host inside that zone), a new media signing key,
+   `protectData: true`, `dbFinalSnapshotOnDelete: true`, `dbBackupRetentionDays: 14`, `dbMultiAz`,
+   instance size, scaling, budget and `cloudWatchRetentionDays: 90`.
+2. Add it to `ENVIRONMENTS` in `infra/lib/environments/index.ts`.
+3. Deploy the stacks with `-c env=production` from the production account. The `staging:*`
+   scripts refuse protected environments; app releases go through a GitHub workflow that uses the
+   `production` environment (copy the staging workflows and change their `env:` block and trigger).

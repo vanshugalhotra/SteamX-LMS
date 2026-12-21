@@ -945,6 +945,18 @@ describe('protectData flag', () => {
     }
   });
 
+  it('retains the API and PostgreSQL log groups when protectData is true', () => {
+    const { template } = createFoundationStack(true);
+    const logGroups = Object.values(template.findResources('AWS::Logs::LogGroup'));
+    const names = logGroups.map((group) => group.Properties?.LogGroupName);
+    expect(names).toEqual(
+      expect.arrayContaining(['/steamx/staging/api', '/aws/rds/instance/steamx/postgresql']),
+    );
+    for (const group of logGroups) {
+      expect(group.DeletionPolicy).toBe('Retain');
+    }
+  });
+
   it('retains secrets when protectData is true', () => {
     const { template } = createFoundationStack(true);
     const secrets = Object.values(template.findResources('AWS::SecretsManager::Secret'));

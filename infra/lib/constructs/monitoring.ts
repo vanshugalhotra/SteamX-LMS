@@ -125,6 +125,7 @@ export class DatabaseAlarms extends Construct {
 
 export interface ApiAlarmsProps {
   config: EnvConfig;
+  loadBalancer: elbv2.ApplicationLoadBalancer;
   targetGroup: elbv2.ApplicationTargetGroup;
   logGroup: logs.ILogGroup;
   topic: sns.ITopic;
@@ -133,7 +134,7 @@ export interface ApiAlarmsProps {
 export class ApiAlarms extends Construct {
   constructor(scope: Construct, id: string, props: ApiAlarmsProps) {
     super(scope, id);
-    const { config, targetGroup, logGroup, topic } = props;
+    const { config, loadBalancer, targetGroup, logGroup, topic } = props;
     const thresholds = config.alarms;
     const logsLink = errorLogsLink(config);
 
@@ -152,6 +153,51 @@ export class ApiAlarms extends Construct {
             logsLink,
           ),
           threshold: thresholds.api5xxPer5Min,
+          evaluationPeriods: 1,
+          comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        }),
+    );
+
+    // Responses the load balancer makes itself never reach the app, so api-5xx and api-error-logs miss them.
+    notify(
+      topic,
+      loadBalancer.metrics
+        .httpCodeElb(elbv2.HttpCodeElb.ELB_5XX_COUNT, {
+          period: FIVE_MINUTES,
+          statistic: cloudwatch.Stats.SUM,
+        })
+        .createAlarm(this, 'LoadBalancer5xx', {
+          alarmName: alarmName(config.envName, 'alb-5xx'),
+          alarmDescription: describe(
+            `Load balancer returned ${thresholds.loadBalancer5xxPer5Min} or more of its own 5xx in 5 minutes.`,
+            'alb-5xx',
+            logsLink,
+          ),
+          threshold: thresholds.loadBalancer5xxPer5Min,
+          evaluationPeriods: 1,
+          comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        }),
+    );
+
+    // The listener's default 403 answers any request without the X-Origin-Verify header. If CloudFront
+    // and the listener disagree on the secret, every API call ends here while targets look healthy.
+    notify(
+      topic,
+      loadBalancer.metrics
+        .httpCodeElb(elbv2.HttpCodeElb.ELB_4XX_COUNT, {
+          period: FIVE_MINUTES,
+          statistic: cloudwatch.Stats.SUM,
+        })
+        .createAlarm(this, 'LoadBalancer4xx', {
+          alarmName: alarmName(config.envName, 'alb-4xx'),
+          alarmDescription: describe(
+            `Load balancer returned ${thresholds.loadBalancer4xxPer5Min} or more of its own 4xx in 5 minutes.`,
+            'alb-4xx',
+            logsLink,
+          ),
+          threshold: thresholds.loadBalancer4xxPer5Min,
           evaluationPeriods: 1,
           comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
           treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,

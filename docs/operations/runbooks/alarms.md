@@ -1,6 +1,6 @@
 # Alarms runbook
 
-Six CloudWatch alarms email the SNS topic `steamx-<env>-alerts`. An email titled `ALARM: "<name>"`
+Eight CloudWatch alarms email the SNS topic `steamx-<env>-alerts`. An email titled `ALARM: "<name>"`
 means act now. A later `OK: "<name>"` means it recovered. The first line of the email links to the
 entry below. Code: `infra/lib/constructs/monitoring.ts`. Thresholds: `alarms` in
 `infra/lib/environments/<env>.ts`. Cost is about USD 1/month.
@@ -57,6 +57,24 @@ aws ecs describe-services --region ap-south-1 --cluster steamx-staging --service
 **Means:** the API returned `api5xxPer5Min` or more 5xx responses in 5 minutes. Users are seeing errors.
 **First check:** run the "All error and fatal lines" query in [Logging](../logging.md#tracing-a-user-report).
 `api-error-logs` usually fires as well. A `dependency` field (`postgres`, `s3`) means an outage, not a bug.
+
+### alb-5xx
+
+**Means:** the load balancer itself returned `loadBalancer5xxPer5Min` or more 5xx (502, 503, 504) in
+5 minutes. These never reach the app, so `api-5xx` and `api-error-logs` stay quiet. 502: a task closed
+the connection or crashed. 503: no healthy task. 504: a task took longer than 60 s.
+**First check:** `api-not-running` and the ECS service events (see above), then slow routes with the
+p95 query in [Logging](../logging.md#tracing-a-user-report).
+
+### alb-4xx
+
+**Means:** the load balancer itself returned `loadBalancer4xxPer5Min` or more 4xx in 5 minutes. App
+4xx do not count here. The usual cause is its default `403 Forbidden`: CloudFront's `X-Origin-Verify`
+header no longer matches the listener rule, so **every API call fails** while tasks look healthy.
+This happens when `OriginVerifySecret` changed and only one of Foundation (CloudFront) or App (load
+balancer) was redeployed.
+**First check:** open the app; if every page fails to load data, redeploy both stacks
+(`pnpm staging:deploy foundation`, then `pnpm staging:deploy app`) so they read the same secret value.
 
 ### api-error-logs
 

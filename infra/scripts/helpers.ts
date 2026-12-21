@@ -1,4 +1,4 @@
-/** Shared helpers for lifecycle scripts. */
+/** Shared helpers for lifecycle scripts. These scripts manage staging only; production deploys run through GitHub Actions. */
 import { execSync, type ExecSyncOptionsWithBufferEncoding } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { loadInfraEnv } from '../lib/load-env.js';
@@ -8,8 +8,13 @@ import { stackPrefix as getStackPrefix } from '../lib/naming.js';
 
 loadInfraEnv();
 
+/** @throws Error when pointed at a protected (production) environment. */
 export function getConfig(): EnvConfig {
-  return stagingConfig;
+  const config = stagingConfig;
+  if (config.protectData) {
+    throw new Error('Local lifecycle scripts are for unprotected environments only.');
+  }
+  return config;
 }
 
 export function stackPrefix(config: EnvConfig): string {
@@ -85,10 +90,15 @@ export function getGitShortSha(): string {
   return runCapture('git rev-parse --short HEAD');
 }
 
-export async function ensureRdsAvailable(config: EnvConfig): Promise<void> {
-  let status = runCapture(
+/** @throws Error when the instance does not exist or the CLI call fails. */
+function rdsStatus(config: EnvConfig): string {
+  return runCapture(
     `aws rds describe-db-instances --db-instance-identifier steamx --region ${config.region} --query "DBInstances[0].DBInstanceStatus" --output text`,
   );
+}
+
+export async function ensureRdsAvailable(config: EnvConfig): Promise<void> {
+  let status = rdsStatus(config);
 
   if (status === 'available') {
     return;
@@ -100,9 +110,7 @@ export async function ensureRdsAvailable(config: EnvConfig): Promise<void> {
         throw new Error(`Timed out waiting 15 minutes for RDS to stop (last status: ${status}).`);
       }
       await new Promise<void>((resolve) => setTimeout(resolve, 15_000));
-      status = runCapture(
-        `aws rds describe-db-instances --db-instance-identifier steamx --region ${config.region} --query "DBInstances[0].DBInstanceStatus" --output text`,
-      );
+      status = rdsStatus(config);
     }
   }
   if (status === 'stopped') {
@@ -135,10 +143,7 @@ export async function ensureRdsAvailable(config: EnvConfig): Promise<void> {
 
 export function isRdsStopped(config: EnvConfig): boolean {
   try {
-    const result = runCapture(
-      `aws rds describe-db-instances --db-instance-identifier steamx --region ${config.region} --query "DBInstances[0].DBInstanceStatus" --output text`,
-    );
-    return result === 'stopped';
+    return rdsStatus(config) === 'stopped';
   } catch {
     return false;
   }
@@ -146,9 +151,7 @@ export function isRdsStopped(config: EnvConfig): boolean {
 
 export function rdsExists(config: EnvConfig): boolean {
   try {
-    runCapture(
-      `aws rds describe-db-instances --db-instance-identifier steamx --region ${config.region} --query "DBInstances[0].DBInstanceIdentifier" --output text`,
-    );
+    rdsStatus(config);
     return true;
   } catch {
     return false;
@@ -199,5 +202,40 @@ export function appStackExists(config: EnvConfig): boolean {
     return !status.includes('DELETE_COMPLETE');
   } catch {
     return false;
+  }
+}
+
+/**
+ * Deletes the Foundation stack (database, buckets, secrets, ECR, VPC) and the external signing secret.
+ * Asks for confirmation first.
+ * @throws Error when data is protected or the App stack still exists.
+ */
+export async function destroyFoundation(config: EnvConfig, deletes: string[]): Promise<void> {
+  if (config.protectData) {
+    throw new Error('Cannot destroy data: protectData is true for this environment.');
+  }
+  const prefix = stackPrefix(config);
+  if (appStackExists(config)) {
+    throw new Error(
+      `The ${prefix}App stack still exists. Run staging:destroy first to remove the App stack.`,
+    );
+  }
+
+  console.log('⚠️  This will PERMANENTLY DELETE:');
+  for (const item of deletes) console.log(`  - ${item}`);
+  console.log('');
+  await promptConfirmation('destroy staging data');
+
+  deleteLocalDevAccessKeys(config);
+  run(`pnpm exec cdk destroy ${prefix}Foundation --exclusively --force`);
+  deleteMediaSigningPrivateKeySecret(config);
+}
+
+/** @throws Error when the working tree has uncommitted or untracked files. */
+export function assertCleanWorkingTree(): void {
+  if (runCapture('git status --porcelain') !== '') {
+    throw new Error(
+      'Uncommitted or untracked files found. Commit or stash them: the image is tagged with the HEAD sha.',
+    );
   }
 }

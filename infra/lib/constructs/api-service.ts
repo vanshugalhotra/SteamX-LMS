@@ -1,7 +1,6 @@
 import {
   ArnFormat,
   Duration,
-  RemovalPolicy,
   Stack,
   aws_ec2 as ec2,
   aws_ecr as ecr,
@@ -14,7 +13,7 @@ import {
 import { Construct } from 'constructs';
 import { API_PORT } from './network.js';
 import type { EnvConfig } from '../environments/types.js';
-import { apiLogGroupName, ecsClusterName } from '../naming.js';
+import { ecsClusterName } from '../naming.js';
 
 export interface ApiServiceProps {
   config: EnvConfig;
@@ -28,12 +27,12 @@ export interface ApiServiceProps {
   jwtSecret: secretsmanager.ISecret;
   databaseCredentialsSecret: secretsmanager.ISecret;
   mediaSigningPrivateKeySecret: secretsmanager.ISecret;
+  logGroup: logs.ILogGroup;
 }
 
 export class ApiService extends Construct {
   public readonly cluster: ecs.Cluster;
   public readonly service: ecs.FargateService;
-  public readonly logGroup: logs.LogGroup;
 
   constructor(scope: Construct, id: string, props: ApiServiceProps) {
     super(scope, id);
@@ -125,15 +124,6 @@ export class ApiService extends Construct {
     props.databaseCredentialsSecret.grantRead(executionRole);
     props.jwtSecret.grantRead(executionRole);
 
-    const removalPolicy = props.config.protectData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
-    this.logGroup = new logs.LogGroup(this, 'ApiLogGroup', {
-      logGroupName: apiLogGroupName(props.config.envName),
-      retention:
-        props.config.cloudWatchRetentionDays === 90
-          ? logs.RetentionDays.THREE_MONTHS
-          : logs.RetentionDays.ONE_MONTH,
-      removalPolicy,
-    });
     const imageTag = resolveImageTag(this);
     const container = taskDefinition.addContainer('ApiContainer', {
       containerName: 'api',
@@ -160,7 +150,7 @@ export class ApiService extends Construct {
         CLOUDFRONT_PRIVATE_KEY: ecs.Secret.fromSecretsManager(props.mediaSigningPrivateKeySecret),
       },
       logging: ecs.LogDrivers.awsLogs({
-        logGroup: this.logGroup,
+        logGroup: props.logGroup,
         streamPrefix: 'api',
       }),
       stopTimeout: Duration.seconds(30),

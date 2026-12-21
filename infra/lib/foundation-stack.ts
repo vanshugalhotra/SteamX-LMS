@@ -6,6 +6,7 @@ import {
   aws_budgets as budgets,
   aws_certificatemanager as acm,
   aws_iam as iam,
+  aws_logs as logs,
   aws_route53 as route53,
   aws_secretsmanager as secretsmanager,
 } from 'aws-cdk-lib';
@@ -22,6 +23,7 @@ import { PrivateBucket } from './constructs/private-bucket.js';
 import { WebDistribution } from './constructs/web-distribution.js';
 import type { EnvConfig } from './environments/types.js';
 import { LOCAL_DEV_CORS_ORIGINS } from './local-dev.js';
+import { apiLogGroupName, originHostname } from './naming.js';
 
 export interface FoundationStackProps extends StackProps {
   edgeCertificate: acm.ICertificate;
@@ -44,6 +46,8 @@ export class FoundationStack extends Stack {
   public readonly mediaConvertRole: iam.Role;
   public readonly mediaSigningPublicKeyId: string;
   public readonly alertTopic: AlertTopic;
+  /** Lives here, not in App: a retained log group with a fixed name would block recreating App. */
+  public readonly apiLogGroup: logs.LogGroup;
 
   constructor(scope: Construct, id: string, config: EnvConfig, props: FoundationStackProps) {
     const { edgeCertificate, edgeWebAclArn, localDev, alertEmails, ...stackProps } = props;
@@ -64,7 +68,7 @@ export class FoundationStack extends Stack {
       domainName: config.domainName,
     });
     this.originCertificate = new acm.Certificate(this, 'OriginCertificate', {
-      domainName: `origin.${config.domainName}`,
+      domainName: originHostname(config.domainName),
       validation: acm.CertificateValidation.fromDns(this.hostedZone),
     });
 
@@ -112,15 +116,23 @@ export class FoundationStack extends Stack {
       expirePendingSubmissions: true,
     });
 
+    this.apiLogGroup = new logs.LogGroup(this, 'ApiLogGroup', {
+      logGroupName: apiLogGroupName(config.envName),
+      retention: retentionDays(config),
+      removalPolicy,
+    });
+
     this.database = new Database(this, 'Database', {
       vpc: this.network.vpc,
       securityGroup: this.network.dbSg,
       instanceType: config.dbInstanceType,
+      multiAz: config.dbMultiAz,
       backupRetentionDays: config.dbBackupRetentionDays,
       backupWindowUtc: config.dbBackupWindowUtc,
       finalSnapshotOnDelete: config.dbFinalSnapshotOnDelete,
       maxAllocatedStorageGb: config.dbMaxAllocatedStorageGb,
       retainOnDelete: config.protectData,
+      logRetention: retentionDays(config),
     });
 
     if (localDev) {
@@ -256,4 +268,10 @@ export class FoundationStack extends Stack {
     // Budgets checks it may publish when the budget is created, so the topic policy must exist first.
     budget.node.addDependency(this.alertTopic);
   }
+}
+
+export function retentionDays(config: EnvConfig): logs.RetentionDays {
+  return config.cloudWatchRetentionDays === 90
+    ? logs.RetentionDays.THREE_MONTHS
+    : logs.RetentionDays.ONE_MONTH;
 }

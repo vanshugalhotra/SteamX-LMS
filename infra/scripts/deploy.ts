@@ -1,5 +1,7 @@
-/** staging:deploy — Deploy an explicit stack target or all stacks. */
+/** staging:deploy — Deploy an explicit stack target or all stacks. Staging only (see helpers.getConfig). */
+import type { EnvConfig } from '../lib/environments/types.js';
 import {
+  assertCleanWorkingTree,
   getConfig,
   getGitShortSha,
   ensureRdsAvailable,
@@ -22,17 +24,16 @@ function shouldEnableLocalDev(args: string[], target: Target): boolean {
   return args.includes('--local-dev');
 }
 
-function deployStack(stackName: string, extraArgs = ''): void {
+function deployStack(config: EnvConfig, stackName: string, extraArgs = ''): void {
+  const args = `-c env=${config.envName} ${extraArgs}`.trim();
   console.log(`\n--- cdk diff ${stackName} ---`);
   try {
-    run(`pnpm exec cdk diff ${stackName} ${extraArgs}`.trim());
+    run(`pnpm exec cdk diff ${stackName} ${args}`);
   } catch {
     // diff exits non-zero when there are differences; that is expected
   }
   console.log(`\n--- cdk deploy ${stackName} ---`);
-  run(
-    `pnpm exec cdk deploy ${stackName} --exclusively --require-approval broadening ${extraArgs}`.trim(),
-  );
+  run(`pnpm exec cdk deploy ${stackName} --exclusively --require-approval broadening ${args}`);
 }
 
 async function main(): Promise<void> {
@@ -58,7 +59,7 @@ async function main(): Promise<void> {
     switch (t) {
       case 'cert': {
         console.log('\n=== Deploying Cert stack ===');
-        deployStack(`${prefix}Cert`);
+        deployStack(config, `${prefix}Cert`);
         break;
       }
       case 'foundation': {
@@ -66,12 +67,14 @@ async function main(): Promise<void> {
         if (rdsExists(config)) {
           await ensureRdsAvailable(config);
         }
-        deployStack(`${prefix}EdgeProtection`);
-        deployStack(`${prefix}Foundation`, `-c localDev=${localDev}`);
+        deployStack(config, `${prefix}EdgeProtection`);
+        deployStack(config, `${prefix}Foundation`, `-c localDev=${localDev}`);
         break;
       }
       case 'app': {
         console.log('\n=== Deploying App stack ===');
+        // The image is tagged with the HEAD sha in an immutable repo; a dirty build would own that tag.
+        assertCleanWorkingTree();
         await ensureRdsAvailable(config);
 
         const sha = getGitShortSha();
@@ -103,7 +106,7 @@ async function main(): Promise<void> {
           );
         }
 
-        deployStack(`${prefix}App`, `-c imageTag=${sha}`);
+        deployStack(config, `${prefix}App`, `-c imageTag=${sha}`);
         break;
       }
     }

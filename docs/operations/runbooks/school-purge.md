@@ -17,7 +17,7 @@ IDs become reusable afterwards.
    (`business_today()`, Asia/Kolkata). Purge refuses while any subscription is unexpired.
 2. An Admin runs the purge with the exact school code.
 3. If the browser shows a gateway error, the purge may still have committed. It can run for up to
-   10 minutes, longer than the ALB idle timeout. Check whether the school still exists before you
+   10 minutes, longer than CloudFront's 30-second origin timeout (the ALB's 60 s idle timeout is never reached first). Check whether the school still exists before you
    retry. A retry after a committed purge returns 404.
 4. After 75 minutes, confirm the S3 cleanup has drained:
 
