@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type KeyboardEvent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -17,6 +17,8 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   disabled?: boolean;
   hideLabel?: boolean;
+  compact?: boolean;
+  className?: string;
 }
 
 export function SegmentedControl<T extends string>({
@@ -26,18 +28,49 @@ export function SegmentedControl<T extends string>({
   onChange,
   disabled,
   hideLabel = false,
+  compact = false,
+  className,
 }: SegmentedControlProps<T>) {
   const labelId = useId();
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const isBackward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+    const isForward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+    if (!isBackward && !isForward && event.key !== 'Home' && event.key !== 'End') return;
+    const enabled = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'),
+    );
+    if (!enabled.length || !(event.target instanceof HTMLButtonElement)) return;
+    const currentIndex = enabled.indexOf(event.target);
+    if (currentIndex < 0) return;
+    event.preventDefault();
+    const nextIndex =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? enabled.length - 1
+          : (currentIndex + (isBackward ? -1 : 1) + enabled.length) % enabled.length;
+    const next = enabled[nextIndex];
+    const value = next.dataset.value;
+    const option = options.find((candidate) => candidate.value === value);
+    if (!option) return;
+    next.focus();
+    onChange(option.value);
+  };
 
   return (
-    <div>
+    <div className={className}>
       <p id={labelId} className={cn('mb-1.5 text-xs font-medium', hideLabel && 'sr-only')}>
         {label}
       </p>
       <div
         role="radiogroup"
         aria-labelledby={labelId}
-        className="grid h-10.5 grid-cols-2 gap-1 rounded-xl border border-gray-200 bg-gray-50 p-1"
+        className={cn(
+          'grid gap-1 rounded-xl border border-brand-line bg-brand-side p-1',
+          compact ? 'h-9' : 'h-10.5',
+        )}
+        style={{ gridTemplateColumns: `repeat(${String(options.length)}, minmax(0, 1fr))` }}
+        onKeyDown={onKeyDown}
       >
         {options.map((option) => {
           const selected = option.value === value;
@@ -48,23 +81,26 @@ export function SegmentedControl<T extends string>({
               type="button"
               role="radio"
               aria-checked={selected}
+              data-value={option.value}
+              tabIndex={selected ? 0 : -1}
               disabled={disabled}
               onClick={() => {
                 onChange(option.value);
               }}
               className={cn(
-                'flex items-center justify-center gap-2 rounded-lg px-3 text-[13px] font-medium text-gray-600 outline-none focus-visible:ring-4 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60',
-                selected && 'bg-white text-foreground shadow-sm',
+                'flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-xs font-medium text-gray-600 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
+                !compact && 'text-[13px]',
+                selected && 'bg-white text-brand-navy shadow-sm',
               )}
             >
               {Icon ? (
                 <Icon className="size-3.5" aria-hidden="true" />
-              ) : (
+              ) : option.dotClass ? (
                 <span
                   aria-hidden="true"
-                  className={cn('size-2 rounded-full bg-gray-400', selected && option.dotClass)}
+                  className={cn('size-2 shrink-0 rounded-full', option.dotClass)}
                 />
-              )}
+              ) : null}
               {option.label}
             </button>
           );

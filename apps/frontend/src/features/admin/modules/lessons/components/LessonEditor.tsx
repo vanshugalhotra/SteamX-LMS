@@ -9,6 +9,8 @@ import { BlockList } from './BlockList';
 import { LessonEditorHeader, type LessonEditorView } from './LessonEditorHeader';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { getBlockLabel } from '../model/blocks';
+import { LessonEditorSidebar } from './LessonEditorSidebar';
 
 const useAdminAssetUrl = (assetId: string) => useAssetAccess(assetId);
 
@@ -66,23 +68,33 @@ export function LessonEditor({
         </Alert>
       )}
       {view === 'edit' ? (
-        <BlockList
-          key={editor.resetKey}
-          blocks={editor.blocks}
-          assets={editor.assets}
-          incompleteIds={editor.incompleteIds}
-          invalidAccordionIds={editor.invalidAccordionIds}
-          disabled={editor.pending}
-          onAdd={editor.addBlock}
-          onAddColumnBlock={editor.addColumnBlock}
-          onMove={editor.move}
-          onReorder={editor.reorder}
-          onRemove={editor.removeBlock}
-          onRichTextChange={editor.updateRichText}
-          onAttachAsset={editor.attachAsset}
-          onFieldChange={editor.setField}
-          onAccordionTitleChange={editor.setAccordionTitle}
-        />
+        <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
+          <div className="min-w-0">
+            <BlockList
+              key={editor.resetKey}
+              blocks={editor.blocks}
+              assets={editor.assets}
+              incompleteIds={editor.incompleteIds}
+              invalidAccordionIds={editor.invalidAccordionIds}
+              disabled={editor.pending}
+              onAdd={editor.addBlock}
+              onAddColumnBlock={editor.addColumnBlock}
+              onMove={editor.move}
+              onReorder={editor.reorder}
+              onRemove={editor.removeBlock}
+              onDuplicate={editor.duplicate}
+              onRichTextChange={editor.updateRichText}
+              onAttachAsset={editor.attachAsset}
+              onFieldChange={editor.setField}
+              onAccordionTitleChange={editor.setAccordionTitle}
+            />
+          </div>
+          <LessonEditorSidebar
+            blocks={editor.blocks}
+            assets={editor.assets}
+            onViewChange={setView}
+          />
+        </div>
       ) : (
         <div className="min-w-0 max-w-full space-y-5 overflow-x-clip border-t border-brand-line pt-5">
           {editor.hasChanges && (
@@ -116,6 +128,22 @@ export function LessonEditor({
           setDiscardOpen(false);
         }}
       />
+      {editor.lastRemoved && view === 'edit' && (
+        <div
+          role="status"
+          className="fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-brand-navy px-4 py-3 text-sm text-white shadow-xl"
+        >
+          <span>{getBlockLabel(editor.lastRemoved.block.type)} block removed.</span>
+          <button
+            type="button"
+            aria-label="Undo remove"
+            className="font-semibold underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-white"
+            onClick={editor.undoRemove}
+          >
+            Undo
+          </button>
+        </div>
+      )}
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         title="Leave without saving?"

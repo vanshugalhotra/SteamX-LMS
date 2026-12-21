@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/react';
 import type { Asset } from '@/features/admin/assets/model/types';
-import { getBlockLabel, getRichTextDoc, type BlockTextField } from '../model/blocks';
+import { getBlockLabel, getRichTextDoc, type BlockContentField } from '../model/blocks';
 import type { LessonContent, LessonContentBlock } from '../model/types';
 import { AccordionBlockEditor } from './AccordionBlockEditor';
 import { AssetBlockEditor } from './media/AssetBlockEditor';
@@ -19,7 +19,7 @@ interface BlockRendererProps {
   disabled: boolean;
   onRichTextChange: (id: string, doc: JSONContent) => void;
   onAttachAsset: (id: string, asset: Asset) => void;
-  onFieldChange: (id: string, key: BlockTextField, value: string) => void;
+  onFieldChange: (id: string, key: BlockContentField, value: string) => void;
   onAccordionTitleChange: (id: string, title: string) => void;
   onAddColumnBlock: (parentId: string, column: 0 | 1, block: LessonContentBlock) => void;
   onRemoveBlock: (id: string) => void;
@@ -65,6 +65,9 @@ export function BlockRenderer({
           disabled={disabled}
           onTitleChange={onAccordionTitleChange}
           onBodyChange={onRichTextChange}
+          onVariantChange={(id, value) => {
+            onFieldChange(id, 'variant', value);
+          }}
         />
       );
     case 'TWO_COLUMN':
@@ -80,6 +83,9 @@ export function BlockRenderer({
           block={block}
           disabled={disabled}
           full={full}
+          onFieldChange={(key, value) => {
+            onFieldChange(block.id, key, value);
+          }}
           onAdd={onAddColumnBlock}
           onRemove={onRemoveBlock}
           renderBlock={(child, column) => (

@@ -1,8 +1,9 @@
 import type { JSONContent } from '@tiptap/react';
 import { useId } from 'react';
 import { Input } from '@/components/ui/input';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ACCORDION_TITLE_MAX_LENGTH } from '../config/lessons.config';
-import { getRichTextDocument } from '../model/blocks';
+import { ACCORDION_VARIANTS, getRichTextDocument } from '../model/blocks';
 import type { LessonContentBlock } from '../model/types';
 import { RichTextEditor } from './richtext/RichTextEditor';
 
@@ -19,6 +20,7 @@ export function AccordionBlockEditor({
   disabled,
   onTitleChange,
   onBodyChange,
+  onVariantChange,
 }: {
   block: LessonContentBlock;
   contextLabel?: string;
@@ -26,9 +28,11 @@ export function AccordionBlockEditor({
   disabled: boolean;
   onTitleChange: (id: string, value: string) => void;
   onBodyChange: (id: string, doc: JSONContent) => void;
+  onVariantChange: (id: string, value: string) => void;
 }) {
   const id = useId();
   const title = typeof block.content.title === 'string' ? block.content.title : '';
+  const variant = ACCORDION_VARIANTS.find((item) => item === block.content.variant) ?? 'default';
   const errorId = `${id}-error`;
 
   return (
@@ -54,6 +58,21 @@ export function AccordionBlockEditor({
           </p>
         )}
       </div>
+      <SegmentedControl
+        label="Style"
+        options={[
+          { value: 'default', label: 'Accordion' },
+          { value: 'hint', label: 'Hint / Reveal answer' },
+        ]}
+        value={variant}
+        disabled={disabled}
+        onChange={(value) => {
+          onVariantChange(block.id, value);
+        }}
+      />
+      <p className="-mt-2 text-[11px] text-gray-600">
+        Students tap the title to open or close the content.
+      </p>
       <div>
         <p className="mb-1 text-xs font-medium">Content</p>
         <RichTextEditor
