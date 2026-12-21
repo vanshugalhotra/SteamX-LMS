@@ -1,5 +1,6 @@
 import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
+import { PasswordPolicyError } from '../../common/validators/password-policy.js';
 import { PasswordService } from './password.service.js';
 
 describe('PasswordService', () => {
@@ -15,6 +16,15 @@ describe('PasswordService', () => {
 
     expect(encodedHash).toMatch(/^\$argon2id\$/);
     expect(await passwords.verify(encodedHash, 'correct horse battery staple')).toBe(true);
+  });
+
+  it('hashes a new password only when it meets the policy', async () => {
+    await expect(passwords.hashNewPassword('weakpass', 'USER123')).rejects.toBeInstanceOf(
+      PasswordPolicyError,
+    );
+
+    const encodedHash = await passwords.hashNewPassword('Strong-pass1', 'USER123');
+    expect(await passwords.verify(encodedHash, 'Strong-pass1')).toBe(true);
   });
 
   // A wrong password or an unknown account is a routine client mistake: no error line.

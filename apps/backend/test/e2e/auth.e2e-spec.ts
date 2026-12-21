@@ -434,14 +434,21 @@ describe('Authentication endpoints (e2e)', () => {
   });
 
   // No character-composition rule is imposed when the password otherwise meets policy.
-  it('accepts a valid password without digits or special characters', async () => {
+  it('reports each missing character class for a new password', async () => {
     const user = await createUser();
     const cookie = getCookie(await login(user.steamxId, TEST_PASSWORD).expect(200));
 
-    await postWithSession('/api/v1/auth/change-password', cookie, {
+    const response = await postWithSession('/api/v1/auth/change-password', cookie, {
       currentPassword: TEST_PASSWORD,
       newPassword: 'plainletters',
-    }).expect(200);
+    }).expect(400);
+
+    expectError(response, 400, 'PASSWORD_POLICY');
+    expect(response.body.details).toEqual([
+      'PASSWORD_UPPERCASE',
+      'PASSWORD_NUMBER',
+      'PASSWORD_SPECIAL',
+    ]);
   });
 
   // The maximum policy length is inclusive and remains within the DTO field limit.
@@ -451,7 +458,7 @@ describe('Authentication endpoints (e2e)', () => {
 
     await postWithSession('/api/v1/auth/change-password', cookie, {
       currentPassword: TEST_PASSWORD,
-      newPassword: 'a'.repeat(100),
+      newPassword: `Aa1!${'a'.repeat(96)}`,
     }).expect(200);
   });
 

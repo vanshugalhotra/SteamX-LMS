@@ -3,7 +3,7 @@ import type { PrismaClient } from '../../../src/generated/prisma/client.js';
 import { PasswordService } from '../../../src/auth/services/password.service.js';
 import { buildSteamxId } from '../../../src/users/steamx-id/steamx-id.js';
 
-const DEV_PASSWORD = 'testing-password';
+const DEV_PASSWORD = 'Testing-password-1';
 
 export type LoginRecord = {
   steamxId: string;

@@ -156,9 +156,8 @@ export function getTeacherFieldGroups(isEdit: boolean): TeacherFieldGroup[] {
             {
               name: 'password',
               label: 'Password',
-              type: 'password',
+              type: 'new-password',
               required: true,
-              width: 'half',
             },
           ],
     },

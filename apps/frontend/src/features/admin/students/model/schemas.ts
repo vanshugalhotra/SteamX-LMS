@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { newPasswordSchema } from '@/lib/password-policy';
 
 // Limits mirror the backend DTOs (CreateStudentDto).
 const base = {
@@ -14,8 +15,8 @@ const base = {
 export const createStudentSchema = z.object({
   ...base,
   schoolId: z.string().min(1, 'Choose a school'),
-  // The backend enforces the full policy; the rest is shown from its response.
-  password: z.string().min(8, 'Use at least 8 characters').max(100, 'Use at most 100 characters'),
+  // The backend also checks the blocklist and SteamX ID; those come back from its response.
+  password: newPasswordSchema,
 });
 
 export const editStudentSchema = z.object({ ...base, schoolId: z.string(), password: z.string() });

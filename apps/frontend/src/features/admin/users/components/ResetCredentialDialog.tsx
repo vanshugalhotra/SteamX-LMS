@@ -1,27 +1,23 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
-import { PasswordInput } from '@/components/ui/password-input';
+import { NewPasswordInput } from '@/components/ui/new-password-input';
 import { Alert } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
 import { API_ERROR_CODE, getErrorMessages, hasErrorCode } from '@/lib/api-errors';
+import { newPasswordSchema } from '@/lib/password-policy';
 import { useResetUserPassword } from '../queries';
 import type { User } from '../model/types';
+import type { CredentialSlipData } from '../model/credential-slip';
+import { CredentialSlip } from './CredentialSlip';
 
-const resetPasswordSchema = z
-  .object({
-    newPassword: z.string().min(1, 'Enter a new password'),
-    confirmPassword: z.string().min(1, 'Confirm the new password'),
-  })
-  .refine((v) => v.newPassword === v.confirmPassword, {
-    path: ['confirmPassword'],
-    message: 'Passwords do not match',
-  });
+// No confirm field: the slip shown after the reset displays the exact password that was set.
+const resetPasswordSchema = z.object({ newPassword: newPasswordSchema });
 
 type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 
@@ -41,18 +37,27 @@ export function ResetCredentialDialog({
   const { dialogRef } = useNativeDialog(open);
   const resetPassword = useResetUserPassword();
   const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [slip, setSlip] = useState<CredentialSlipData | null>(null);
 
   const {
-    register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<ResetPasswordValues>({
     resolver: zodResolver(resetPasswordSchema),
-    defaultValues: { newPassword: '', confirmPassword: '' },
+    defaultValues: { newPassword: '' },
   });
 
   const busy = isSubmitting || resetPassword.isPending;
+
+  // The dialog stays mounted between opens, so drop the password and errors on every close.
+  const handleClose = () => {
+    setSlip(null);
+    setFormErrors([]);
+    reset();
+    onClose();
+  };
 
   const onSubmit = handleSubmit(async ({ newPassword }) => {
     setFormErrors([]);
@@ -62,9 +67,8 @@ export function ResetCredentialDialog({
         newPassword,
       });
       toast.success('Password reset successfully');
-      reset();
       onSuccess();
-      onClose();
+      setSlip({ name: user.name, steamxId: user.steamxId, password: newPassword });
     } catch (error) {
       if (hasErrorCode(error, API_ERROR_CODE.CANNOT_RESET_OWN_PASSWORD)) {
         setFormErrors(['You cannot reset your own password.']);
@@ -77,82 +81,88 @@ export function ResetCredentialDialog({
   return (
     <dialog
       ref={dialogRef}
-      onClose={onClose}
+      onClose={handleClose}
       onCancel={(event) => {
         if (busy) event.preventDefault();
       }}
       aria-labelledby="reset-credential-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-gray-200 bg-white p-6 text-foreground shadow-2xl backdrop:bg-ink/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-gray-200 bg-white p-6 text-foreground shadow-2xl backdrop:bg-ink/40"
     >
       <h2 id="reset-credential-title" className="text-lg font-semibold">
         Reset password
       </h2>
-      <p className="mt-1.5 text-sm text-gray-600">
-        Set a new password for <span className="font-semibold">{user.steamxId}</span> ({user.name}).
-        They will need to change it after their next login.
-      </p>
-
-      {formErrors.length > 0 && (
-        <Alert className="mt-4 mb-4">
-          {formErrors.length === 1 ? (
-            formErrors[0]
-          ) : (
-            <ul className="list-disc pl-4">
-              {formErrors.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          )}
-        </Alert>
-      )}
-
-      <form
-        noValidate
-        onSubmit={(e) => {
-          void onSubmit(e);
-        }}
-        className="mt-4 space-y-4"
-      >
-        <FormField label="New password" error={errors.newPassword?.message}>
-          {(control) => (
-            <PasswordInput
-              {...control}
-              {...register('newPassword')}
-              autoComplete="new-password"
-              placeholder="Enter a new password"
-              disabled={busy}
-            />
-          )}
-        </FormField>
-
-        <FormField label="Confirm new password" error={errors.confirmPassword?.message}>
-          {(control) => (
-            <PasswordInput
-              {...control}
-              {...register('confirmPassword')}
-              autoComplete="new-password"
-              placeholder="Re-enter the new password"
-              disabled={busy}
-            />
-          )}
-        </FormField>
-
-        <div className="mt-5 flex justify-end gap-3">
-          <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? (
-              <>
-                <Spinner />
-                Resetting…
-              </>
-            ) : (
-              'Reset password'
-            )}
-          </Button>
+      {slip ? (
+        <div className="mt-1.5">
+          <CredentialSlip data={slip} onDone={handleClose} />
         </div>
-      </form>
+      ) : (
+        <>
+          <p className="mt-1.5 text-sm text-gray-600">
+            Set a new password for <span className="font-semibold">{user.steamxId}</span> (
+            {user.name}). They will need to change it after their next login.
+          </p>
+
+          {formErrors.length > 0 && (
+            <Alert className="mt-4 mb-4">
+              {formErrors.length === 1 ? (
+                formErrors[0]
+              ) : (
+                <ul className="list-disc pl-4">
+                  {formErrors.map((message) => (
+                    <li key={message}>{message}</li>
+                  ))}
+                </ul>
+              )}
+            </Alert>
+          )}
+
+          <form
+            noValidate
+            onSubmit={(e) => {
+              void onSubmit(e);
+            }}
+            className="mt-4 space-y-4"
+          >
+            <FormField label="New password" error={errors.newPassword?.message}>
+              {(aria) => (
+                <Controller
+                  control={control}
+                  name="newPassword"
+                  render={({ field }) => (
+                    <NewPasswordInput
+                      {...aria}
+                      name={field.name}
+                      ref={field.ref}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      placeholder="Enter or generate a password"
+                      disabled={busy}
+                      allowGenerate
+                    />
+                  )}
+                />
+              )}
+            </FormField>
+
+            <div className="mt-5 flex justify-end gap-3">
+              <Button type="button" variant="secondary" disabled={busy} onClick={handleClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? (
+                  <>
+                    <Spinner />
+                    Resetting…
+                  </>
+                ) : (
+                  'Reset password'
+                )}
+              </Button>
+            </div>
+          </form>
+        </>
+      )}
     </dialog>
   );
 }

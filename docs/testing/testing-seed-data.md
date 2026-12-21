@@ -13,7 +13,7 @@ wipe or upsert data; it refuses production mode, database names containing a `te
 and databases that already contain application records. It creates database rows only; it does not
 upload objects to S3.
 
-All accounts use the password **`testing-password`**. The seed prints this login table on success.
+All accounts use the password **`Testing-password-1`**. The seed prints this login table on success.
 
 | SteamX ID           | Role    | School   | Status   |
 | ------------------- | ------- | -------- | -------- |

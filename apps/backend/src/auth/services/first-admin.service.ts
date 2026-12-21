@@ -5,7 +5,7 @@ import { isPrismaKnownError } from '../../common/errors/prisma-error.js';
 import { AuthContextRepository } from '../auth-context.repository.js';
 import { PasswordService } from './password.service.js';
 import { USER_ROLE_KEY } from '../permissions.js';
-import { validatePasswordPolicy } from '../../common/validators/password-policy.js';
+import { PasswordPolicyError } from '../../common/validators/password-policy.js';
 import { isValidSteamxId, normalizeSteamxId } from '../../common/validators/steamx-id.js';
 import {
   FirstAdminError,
@@ -42,12 +42,7 @@ export class FirstAdminService {
         throw new FirstAdminError(`SteamX ID ${steamxId} does not belong to an admin.`);
       }
 
-      const passwordErrors = validatePasswordPolicy(input.password, steamxId);
-      if (passwordErrors.length > 0) {
-        throw new FirstAdminError(passwordErrors.join(' '));
-      }
-
-      const passwordHash = await this.passwords.hash(input.password);
+      const passwordHash = await this.hashForCli(input.password, steamxId);
       await this.users.updatePassword(user.id, passwordHash, true);
       return steamxId;
     } catch (error) {
@@ -74,7 +69,7 @@ export class FirstAdminService {
     transaction?: Prisma.TransactionClient,
   ): Promise<FirstAdminResult> {
     const normalized = this.validateInput(input);
-    const passwordHash = await this.passwords.hash(normalized.password);
+    const passwordHash = await this.hashForCli(normalized.password, normalized.steamxId);
 
     try {
       if (transaction) {
@@ -100,18 +95,25 @@ export class FirstAdminService {
     }
   }
 
-  /** Normalizes and validates setup input before hashing or opening a transaction. */
+  /** Hashes through the shared policy and turns violations into readable CLI output. */
+  private async hashForCli(password: string, steamxId: string): Promise<string> {
+    try {
+      return await this.passwords.hashNewPassword(password, steamxId);
+    } catch (error) {
+      if (error instanceof PasswordPolicyError) {
+        throw new FirstAdminError(error.messages.join(' '));
+      }
+      throw error;
+    }
+  }
+
+  /** Normalizes setup input before hashing or opening a transaction. */
   private validateInput(input: FirstAdminInput): NormalizedFirstAdminInput {
     const steamxId = normalizeSteamxId(input.steamxId);
     if (!isValidSteamxId(steamxId)) {
       throw new FirstAdminError(
         'ADMIN_STEAMX_ID must be 3–32 characters: letters, numbers, dot, underscore, or hyphen.',
       );
-    }
-
-    const passwordErrors = validatePasswordPolicy(input.password, steamxId);
-    if (passwordErrors.length > 0) {
-      throw new FirstAdminError(passwordErrors.join(' '));
     }
 
     const name = input.name === undefined ? DEFAULT_ADMIN_NAME : input.name.trim();

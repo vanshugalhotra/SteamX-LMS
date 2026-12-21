@@ -3,11 +3,7 @@ import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-valid
 import { IsDefinedIfPresent } from '../../common/decorators/is-defined-if-present.decorator.js';
 import { Trim } from '../../common/decorators/trim.decorator.js';
 import { USER_NAME_MAX_LENGTH, USER_PROFILE_TEXT_MAX_LENGTH } from '../user-limits.js';
-import { PasswordInput } from '../../common/decorators/password-input.decorator.js';
-import {
-  MAX_PASSWORD_CHARACTERS,
-  MIN_PASSWORD_CHARACTERS,
-} from '../../common/validators/password-policy.js';
+import { NewPasswordInput } from '../../common/decorators/password-input.decorator.js';
 
 export class CreateStudentDto {
   @ApiPropertyOptional({ format: 'uuid', description: 'Optional client-supplied primary key.' })
@@ -22,10 +18,7 @@ export class CreateStudentDto {
   @MaxLength(USER_NAME_MAX_LENGTH)
   name!: string;
 
-  @PasswordInput({
-    minLength: MIN_PASSWORD_CHARACTERS,
-    maxLength: MAX_PASSWORD_CHARACTERS,
-  })
+  @NewPasswordInput()
   password!: string;
 
   @ApiProperty({ format: 'uuid' })
