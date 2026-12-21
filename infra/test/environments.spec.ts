@@ -4,6 +4,7 @@ import {
   loadEnvironmentConfig,
   parseEnvironmentFlag,
 } from '../lib/environments/index.js';
+import { productionConfig } from '../lib/environments/production.js';
 import { stagingConfig } from '../lib/environments/staging.js';
 import type { EnvConfig } from '../lib/environments/types.js';
 
@@ -12,14 +13,14 @@ const only = (config: EnvConfig) => ({ [config.envName]: config });
 
 describe('loadEnvironmentConfig', () => {
   it('rejects environments that are not configured', () => {
-    expect(() => loadEnvironmentConfig(ENVIRONMENTS, { env: 'production' }, ALERTS)).toThrow(
-      'Unknown environment "production"; defined: staging.',
+    expect(() => loadEnvironmentConfig(ENVIRONMENTS, { env: 'prod' }, ALERTS)).toThrow(
+      'Unknown environment "prod"; defined: staging, production.',
     );
   });
 
   it('requires -c env, so nothing is synthesized for a default environment', () => {
     expect(() => loadEnvironmentConfig(ENVIRONMENTS, {}, ALERTS)).toThrow(
-      'Name the environment: pnpm infra:synth --<env>, or cdk ... -c env=<name>; defined: staging.',
+      'Name the environment: pnpm infra:synth --<env>, or cdk ... -c env=<name>; defined: staging, production.',
     );
   });
 
@@ -118,6 +119,22 @@ describe('loadEnvironmentConfig', () => {
         { STEAMX_ALERT_EMAILS: 'a@example.com; b@example.com' },
       ),
     ).toThrow('STEAMX_ALERT_EMAILS has an invalid address');
+  });
+});
+
+describe('productionConfig', () => {
+  it('protects data and keeps two weeks of backups', () => {
+    expect(productionConfig).toMatchObject({
+      envName: 'production',
+      protectData: true,
+      dbFinalSnapshotOnDelete: true,
+      dbBackupRetentionDays: 14,
+    });
+  });
+
+  it('serves the app from its own zone', () => {
+    const loaded = loadEnvironmentConfig(ENVIRONMENTS, { env: 'production' }, ALERTS);
+    expect(loaded.config.appOrigin).toBe('https://learn.thesteamx.com');
   });
 });
 

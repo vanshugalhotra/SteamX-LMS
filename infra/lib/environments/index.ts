@@ -1,11 +1,13 @@
 /** Environment selection and validation. Adding an environment = one config file plus one entry in ENVIRONMENTS. */
 import { recordNameInZone } from '../naming.js';
+import { productionConfig } from './production.js';
 import { stagingConfig } from './staging.js';
 import type { EnvConfig } from './types.js';
 
 /** Every deployable environment, keyed by envName. CDK picks one with `-c env=<name>`. */
 export const ENVIRONMENTS: Readonly<Record<string, EnvConfig>> = {
   staging: stagingConfig,
+  production: productionConfig,
 };
 
 export interface LoadedEnvironment {

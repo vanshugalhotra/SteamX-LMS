@@ -1,7 +1,12 @@
 # AWS infrastructure
 
-CDK app in `infra/`. Only **staging** exists (`infra/lib/environments/staging.ts`, `ap-south-1`).
-Production is not defined yet. How to deploy and operate it: [Deployment runbook](./runbooks/deployment.md).
+CDK app in `infra/`, `ap-south-1`. Two environments, each in its own AWS account and hosted zone:
+**staging** (`version26.in`, deployed) and **production** (`thesteamx.com`, app at
+`learn.thesteamx.com`, not deployed yet). Configs are in `infra/lib/environments/`. How to deploy
+and operate them: [Deployment runbook](./runbooks/deployment.md).
+
+Production is sized for the first 2-10 schools and is single-AZ on purpose: RDS `t4g.micro` (storage up to 50 GB) with no standby,
+1-2 API tasks, 14 days of PITR, 90-day logs. Its `account` and `mediaSigningPublicKeyPem` stay empty until the production account exists.
 
 ![AWS architecture](../architecture/aws_architecture.jpg)
 
@@ -23,7 +28,7 @@ Destroying Foundation deletes all data.
 ## Network
 
 - Two AZs with no NAT gateway. The ALB and Fargate tasks are in public subnets; tasks get public IPs
-  for outbound traffic only. RDS is in isolated subnets; Multi-AZ is `dbMultiAz` (off on staging).
+  for outbound traffic only. RDS is in isolated subnets; Multi-AZ is `dbMultiAz` (off on both environments).
 - Security-group chain: the ALB accepts 443 only from the CloudFront origin-facing prefix list,
   and its listener also requires the secret `X-Origin-Verify` header. Tasks accept traffic only
   from the ALB, and RDS accepts traffic only from the tasks.
@@ -49,7 +54,7 @@ Destroying Foundation deletes all data.
 
 ## Compute and roles
 
-- ECS service `api`: ARM64, 0.5 vCPU / 1 GB, 1-2 tasks scaling at 60% CPU. Deployments are rolling
+- ECS service `api`: ARM64, 0.5 vCPU / 1 GB, scaling at 60% CPU (1-2 tasks on both environments). Deployments are rolling
   (100%/200%) with a circuit breaker that rolls back. The ALB health check is `/health/live`.
 - The task role can write only `media/assets/*` and `uploads/submissions/*`. It can create
   MediaConvert jobs on the Default queue and pass only the Foundation MediaConvert role. That role
@@ -66,7 +71,7 @@ Destroying Foundation deletes all data.
 
 ## Data protection and backups
 
-| Setting (environment config)           | Staging       | Production (required when its config is added)  |
+| Setting (environment config)           | Staging       | Production                                      |
 | -------------------------------------- | ------------- | ----------------------------------------------- |
 | `protectData`                          | `false`       | `true`                                          |
 | `dbBackupRetentionDays` (= PITR reach) | 1             | 14 (INFRA-16; the CDK test requires at least 7) |
@@ -101,4 +106,7 @@ logs). Statements slower than 1 s are logged without their bind values (`log_par
 
 ## Not built yet
 
-The production environment.
+The production deployment. Before the first deploy: create the account, fill in `account`, create the
+signing key ([runbook](./runbooks/cloudfront-media-signing-key.md)) and paste its public key, create
+the `thesteamx.com` hosted zone in that account, add a reviewer-protected `production` GitHub
+environment, and work through "Before production" in [Edge protection](./edge-protection.md).
