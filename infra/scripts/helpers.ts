@@ -165,7 +165,9 @@ export function rdsExists(config: EnvConfig): boolean {
 
 export function startRdsAndWait(config: EnvConfig): void {
   console.log('Starting RDS instance...');
-  run(`aws rds start-db-instance --db-instance-identifier ${DB_INSTANCE_IDENTIFIER} --region ${config.region}`);
+  run(
+    `aws rds start-db-instance --db-instance-identifier ${DB_INSTANCE_IDENTIFIER} --region ${config.region}`,
+  );
   console.log('Waiting for RDS to become available (this can take several minutes)...');
   run(
     `aws rds wait db-instance-available --db-instance-identifier ${DB_INSTANCE_IDENTIFIER} --region ${config.region}`,
@@ -183,7 +185,9 @@ export function stopRds(config: EnvConfig): void {
     return;
   }
   console.log('Stopping RDS instance...');
-  run(`aws rds stop-db-instance --db-instance-identifier ${DB_INSTANCE_IDENTIFIER} --region ${config.region}`);
+  run(
+    `aws rds stop-db-instance --db-instance-identifier ${DB_INSTANCE_IDENTIFIER} --region ${config.region}`,
+  );
   console.log('✓ RDS stop initiated.');
 }
 
