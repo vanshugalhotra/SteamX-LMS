@@ -148,6 +148,23 @@ describe('TeacherDeliveryPage', () => {
     expect(screen.getByRole('button', { name: 'Unrelease How plants make food' })).toBeEnabled();
   });
 
+  it('shows Overview | Students tabs with Overview active and a link to Students', () => {
+    mockDelivery();
+    mockOutline();
+
+    renderPage();
+
+    const tabs = screen.getByRole('navigation', { name: 'Delivery sections' });
+    expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(tabs).getByRole('link', { name: 'Students' })).toHaveAttribute(
+      'href',
+      PATHS.teacher.deliveryStudents('delivery-1'),
+    );
+  });
+
   it('shows and expands modules and lessons returned by the release outline endpoint', async () => {
     const user = userEvent.setup();
     mockDelivery();

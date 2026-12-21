@@ -2,6 +2,7 @@ import { useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { TeacherDeliveryTabs } from '../components/TeacherDeliveryTabs';
 import { DeliveryReleaseOutline } from '@/features/deliveries/components/DeliveryReleaseOutline';
 import { DeliveryStudentLessonProgress } from '@/features/deliveries/components/DeliveryStudentLessonProgress';
 import { ApiError } from '@/lib/api-client';
@@ -89,6 +90,7 @@ export function TeacherDeliveryPage() {
       backTo={PATHS.teacher.deliveries}
       backLabel="My Deliveries"
       className="max-w-6xl"
+      tabs={id ? <TeacherDeliveryTabs deliveryId={id} /> : undefined}
     >
       {content}
     </FormPageLayout>
