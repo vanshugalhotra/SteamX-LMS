@@ -159,13 +159,13 @@ export function TeacherAssignmentEditPage() {
             )}
           </FormField>
           <Checkbox
-  label="Allow resubmission"
-  checked={allowResubmission}
-              onChange={(event) => {
-                setAllowResubmission(event.currentTarget.checked);
-              }}
-              disabled={update.isPending}
-/>
+            label="Allow resubmission"
+            checked={allowResubmission}
+            onChange={(event) => {
+              setAllowResubmission(event.currentTarget.checked);
+            }}
+            disabled={update.isPending}
+          />
         </FormSection>
         <FormSection title="Anchor context">
           <div className="flex flex-wrap gap-2">

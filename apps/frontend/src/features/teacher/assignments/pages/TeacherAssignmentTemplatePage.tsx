@@ -320,14 +320,14 @@ export function TeacherAssignmentTemplatePage() {
                 )}
               </FormField>
               <Checkbox
-  label="Clear copied description"
-  checked={clearDescription}
-                  disabled={copy.isPending}
-                  onChange={(event) => {
-                    setClearDescription(event.currentTarget.checked);
-                    if (event.currentTarget.checked) setDescription('');
-                  }}
-/>
+                label="Clear copied description"
+                checked={clearDescription}
+                disabled={copy.isPending}
+                onChange={(event) => {
+                  setClearDescription(event.currentTarget.checked);
+                  if (event.currentTarget.checked) setDescription('');
+                }}
+              />
               <FormField label="Due date" error={fieldErrors.dueAt}>
                 {(aria) => (
                   <Input
@@ -342,13 +342,13 @@ export function TeacherAssignmentTemplatePage() {
                 )}
               </FormField>
               <Checkbox
-  label="Allow resubmission"
-  checked={resubmissionOverride ?? selectedTemplate.blueprint.allowResubmission}
-                  disabled={copy.isPending}
-                  onChange={(event) => {
-                    setResubmissionOverride(event.currentTarget.checked);
-                  }}
-/>
+                label="Allow resubmission"
+                checked={resubmissionOverride ?? selectedTemplate.blueprint.allowResubmission}
+                disabled={copy.isPending}
+                onChange={(event) => {
+                  setResubmissionOverride(event.currentTarget.checked);
+                }}
+              />
             </section>
             {selectedTemplate.blueprint.rubric && (
               <AssignmentRubricEditor

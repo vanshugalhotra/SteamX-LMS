@@ -404,13 +404,13 @@ export function TeacherAssignmentCreatePage() {
             )}
           </FormField>
           <Checkbox
-  label="Allow resubmission"
-  checked={allowResubmission}
-              onChange={(event) => {
-                setAllowResubmission(event.currentTarget.checked);
-              }}
-              disabled={create.isPending}
-/>
+            label="Allow resubmission"
+            checked={allowResubmission}
+            onChange={(event) => {
+              setAllowResubmission(event.currentTarget.checked);
+            }}
+            disabled={create.isPending}
+          />
         </FormSection>
         <AssignmentBlueprintEditor
           items={blueprintItems}
