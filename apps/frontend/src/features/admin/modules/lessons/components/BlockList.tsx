@@ -2,7 +2,15 @@ import { useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import type { Asset } from '@/features/admin/assets/model/types';
 import { LESSON_MAX_BLOCKS } from '../config/lessons.config';
-import { canDuplicateBlock, countBlocks, type BlockContentField } from '../model/blocks';
+import {
+  ADDABLE_BLOCKS,
+  canDuplicateBlock,
+  countBlocks,
+  type BlockChangeSummary,
+  type BlockContentField,
+} from '../model/blocks';
+import { BLOCK_ICON_BACKGROUNDS } from './block-icon-styles';
+import { cn } from '@/lib/utils';
 import type { LessonContent, LessonContentBlock } from '../model/types';
 import { AddBlockMenu } from './AddBlockMenu';
 import { BlockCard } from './BlockCard';
@@ -14,6 +22,7 @@ export function BlockList({
   assets,
   incompleteIds,
   invalidAccordionIds,
+  changes,
   disabled,
   onAdd,
   onMove,
@@ -30,6 +39,7 @@ export function BlockList({
   assets: LessonContent['assets'];
   incompleteIds: string[];
   invalidAccordionIds: string[];
+  changes: BlockChangeSummary;
   disabled: boolean;
   onAdd: (block: LessonContentBlock, index?: number) => void;
   onMove: (index: number, direction: -1 | 1) => void;
@@ -104,6 +114,13 @@ export function BlockList({
             disabled={disabled}
             duplicateDisabled={!canDuplicateBlock(blocks, block)}
             isDropTarget={dropTargetId === block.id}
+            changeState={
+              changes.addedIds.has(block.id)
+                ? 'new'
+                : changes.editedIds.has(block.id)
+                  ? 'edited'
+                  : undefined
+            }
             onDragStart={(event) => {
               event.dataTransfer.effectAllowed = 'move';
               event.dataTransfer.setData('text/plain', block.id);
@@ -141,13 +158,36 @@ export function BlockList({
           </BlockCard>
         </div>
       ))}
-      <div className="pt-4">
+      <div className="pt-5">
         <p className="mb-2 text-xs text-gray-600">
           {full
             ? `A lesson can have up to ${String(LESSON_MAX_BLOCKS)} blocks.`
             : 'Add a block to the end of the lesson'}
         </p>
-        <AddBlockMenu disabled={addDisabled} onAdd={onAdd} />
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {ADDABLE_BLOCKS.map(({ type, label, icon: Icon, create }) => (
+            <button
+              key={type}
+              type="button"
+              disabled={addDisabled}
+              aria-label={`Add ${label} block`}
+              onClick={() => {
+                onAdd(create());
+              }}
+              className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-400/60 bg-white px-1.5 py-2 text-center text-xs font-medium text-brand-navy outline-none hover:border-primary hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span
+                className={cn(
+                  'grid size-8 place-items-center rounded-lg',
+                  BLOCK_ICON_BACKGROUNDS[type],
+                )}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+              </span>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );

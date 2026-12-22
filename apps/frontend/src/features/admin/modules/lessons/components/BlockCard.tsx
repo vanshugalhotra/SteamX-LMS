@@ -1,8 +1,7 @@
 import type { DragEvent, ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Copy, GripVertical, Trash2, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronUp, Copy, GripVertical, Trash2, type LucideIcon } from 'lucide-react';
 import { BLOCK_META, FALLBACK_ACCENT, getBlockLabel } from '../model/blocks';
 import type { LessonContentBlock } from '../model/types';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 function BlockAction({
@@ -42,6 +41,7 @@ export function BlockCard({
   contextLabel,
   anchorId,
   isDropTarget = false,
+  changeState,
   onDragStart,
   onDragEnd,
   onMove,
@@ -58,6 +58,8 @@ export function BlockCard({
   contextLabel?: string;
   anchorId?: string;
   isDropTarget?: boolean;
+  /** Marks blocks that differ from the last saved version. */
+  changeState?: 'edited' | 'new';
   onDragStart?: (event: DragEvent<HTMLButtonElement>) => void;
   onDragEnd?: () => void;
   onMove?: (direction: -1 | 1) => void;
@@ -71,32 +73,39 @@ export function BlockCard({
   return (
     <article
       className={cn(
-        'relative rounded-2xl border border-brand-line bg-white before:absolute before:inset-y-3 before:-left-px before:w-1 before:rounded-r',
+        'relative rounded-2xl border border-brand-line bg-white before:absolute before:inset-y-3 before:-left-px before:w-1.5 before:rounded-full',
         isDropTarget && 'ring-2 ring-primary ring-offset-2',
         accent,
       )}
       id={anchorId}
     >
       <div className="flex items-center gap-2 px-4 pt-3">
-        {!nested && <span className="text-[11px] font-semibold text-gray-600">{index + 1}</span>}
-        <Badge variant="neutral">{label}</Badge>
+        {!nested && (
+          <button
+            type="button"
+            aria-label={`Drag ${label} block to reorder`}
+            title={`Drag ${label} block to reorder`}
+            draggable={!disabled}
+            disabled={disabled}
+            onDragStart={onDragStart}
+            onDragEnd={onDragEnd}
+            className="grid size-8 cursor-grab place-items-center rounded-lg text-gray-400 outline-none hover:bg-gray-100 hover:text-gray-600 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <GripVertical className="size-4" aria-hidden="true" />
+          </button>
+        )}
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
+          <span className="size-2 rounded-full bg-gray-400" aria-hidden="true" />
+          {label}
+        </span>
+        {changeState && (
+          <span className="text-xs text-gray-600">{changeState === 'new' ? 'New' : 'Edited'}</span>
+        )}
         <div className="ml-auto flex">
           {!nested && (
             <>
-              <button
-                type="button"
-                aria-label={`Drag ${label} block to reorder`}
-                title={`Drag ${label} block to reorder`}
-                draggable={!disabled}
-                disabled={disabled}
-                onDragStart={onDragStart}
-                onDragEnd={onDragEnd}
-                className="grid size-8 cursor-grab place-items-center rounded-lg text-gray-600 outline-none hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <GripVertical className="size-4" aria-hidden="true" />
-              </button>
               <BlockAction
-                icon={ArrowUp}
+                icon={ChevronUp}
                 label={`Move ${label} block up`}
                 disabled={disabled || index === 0}
                 onClick={() => {
@@ -104,7 +113,7 @@ export function BlockCard({
                 }}
               />
               <BlockAction
-                icon={ArrowDown}
+                icon={ChevronDown}
                 label={`Move ${label} block down`}
                 disabled={disabled || index === count - 1}
                 onClick={() => {

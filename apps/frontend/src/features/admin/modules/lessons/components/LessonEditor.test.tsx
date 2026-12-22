@@ -113,8 +113,13 @@ function renderEditor(blocks: LessonContentBlock[] = [], onReload = vi.fn()) {
 const savedBlocks = () => saveContent.mock.calls[0][0].body.blocks;
 
 async function addBlock(user: ReturnType<typeof userEvent.setup>, label: string) {
-  await user.click(screen.getByRole('button', { name: 'Add a block' }));
-  await user.click(await screen.findByRole('menuitem', { name: label }));
+  const menuButton = screen.queryByRole('button', { name: 'Add a block' });
+  if (menuButton) {
+    await user.click(menuButton);
+    await user.click(await screen.findByRole('menuitem', { name: label }));
+  } else {
+    await user.click(screen.getByRole('button', { name: `Add ${label} block` }));
+  }
 }
 
 beforeEach(() => {
@@ -147,13 +152,13 @@ it('previews the unsaved draft and keeps it when switching back to edit', async 
   expect(screen.getByText('Previewing unsaved changes')).toBeInTheDocument();
   expect(screen.getByText('No file chosen.')).toBeInTheDocument();
   expect(screen.queryByText(/blocks need a file before this lesson can be saved/)).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Add a block' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Add Rich text block' })).not.toBeInTheDocument();
   expect(updateLesson).not.toHaveBeenCalled();
   expect(saveContent).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole('radio', { name: 'Edit' }));
   expect(screen.getByRole('textbox', { name: 'Lesson title' })).toHaveValue('Draft lesson title');
-  expect(screen.getByRole('button', { name: 'Add a block' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Add Rich text block' })).toBeInTheDocument();
 });
 
 it('confirms discarding changes and restores the saved draft', async () => {
@@ -269,12 +274,14 @@ it('saves persisted display settings and renders them in the student preview', a
     'Ultrasonic diagram',
   );
   await user.click(
-    within(screen.getByRole('radiogroup', { name: 'Media size' })).getByRole('radio', {
+    within(screen.getByRole('radiogroup', { name: 'Size' })).getByRole('radio', {
       name: 'Small',
     }),
   );
 
   await addBlock(user, 'Two columns');
+  expect(screen.getAllByText('One block per column')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Add block to column 1' })).toHaveClass('min-h-35');
   await user.click(
     within(screen.getByRole('radiogroup', { name: 'Space' })).getByRole('radio', { name: 'Large' }),
   );
@@ -304,7 +311,7 @@ it('saves persisted display settings and renders them in the student preview', a
   );
   const column = screen.getByRole('region', { name: 'Column 1' });
   expect(column.parentElement).toHaveClass('gap-8', 'md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]');
-  expect(screen.getByText('Hint')).toBeInTheDocument();
+  expect(screen.getByText('Self-check hint').closest('summary')).toHaveClass('cursor-pointer');
   expect(screen.getByText('Self-check hint').closest('details')).toHaveAttribute(
     'data-variant',
     'hint',
@@ -372,13 +379,14 @@ it('offers every block type in the divider menu', async () => {
   }
 });
 
-it('offers the same horizontal block picker at the end of the lesson', async () => {
+it('offers one-click block tiles at the end of the lesson', async () => {
   const user = userEvent.setup();
   renderEditor([textBlock('a')]);
-  await user.click(screen.getByRole('button', { name: 'Add a block' }));
   for (const name of ['Rich text', 'Accordion', 'Two columns', 'Image', 'Video', 'PDF']) {
-    expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Add ${name} block` })).toBeInTheDocument();
   }
+  await user.click(screen.getByRole('button', { name: 'Add Accordion block' }));
+  expect(screen.getByRole('textbox', { name: 'Title' })).toBeInTheDocument();
 });
 
 it('requires an accordion title and saves its content shape', async () => {
