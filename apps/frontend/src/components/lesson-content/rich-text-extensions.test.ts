@@ -1,5 +1,5 @@
 import { Editor, type JSONContent } from '@tiptap/core';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { RICH_TEXT_EXTENSIONS } from './rich-text-extensions';
 
 const NODES = new Set([
@@ -33,6 +33,14 @@ const MARKS = new Set([
   'highlight',
   'textStyle',
 ]);
+const editors: Editor[] = [];
+
+afterEach(() => {
+  editors.forEach((editor) => {
+    editor.destroy();
+  });
+  editors.length = 0;
+});
 
 const cell = (type: 'tableHeader' | 'tableCell', text: string): JSONContent => ({
   type,
@@ -84,7 +92,9 @@ const DOC: JSONContent = {
 };
 
 function createEditor(content: string | JSONContent) {
-  return new Editor({ extensions: RICH_TEXT_EXTENSIONS, content });
+  const editor = new Editor({ extensions: RICH_TEXT_EXTENSIONS, content });
+  editors.push(editor);
+  return editor;
 }
 
 function collect(node: JSONContent, found: { nodes: Set<string>; marks: Set<string> }) {
