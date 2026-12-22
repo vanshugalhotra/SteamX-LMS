@@ -23,25 +23,31 @@ interface BlockRendererProps {
   onAccordionTitleChange: (id: string, title: string) => void;
   onAddColumnBlock: (parentId: string, column: 0 | 1, block: LessonContentBlock) => void;
   onRemoveBlock: (id: string) => void;
+  /** Adds a block right after this top-level block (the "/" menu). */
+  onInsertAfter?: (block: LessonContentBlock) => void;
 }
 
-export function BlockRenderer({
-  block,
-  index,
-  contextLabel,
-  allowLayout = true,
-  full,
-  assets,
-  incompleteIds,
-  invalidAccordionIds,
-  disabled,
-  onRichTextChange,
-  onAttachAsset,
-  onFieldChange,
-  onAccordionTitleChange,
-  onAddColumnBlock,
-  onRemoveBlock,
-}: BlockRendererProps) {
+export function BlockRenderer(props: BlockRendererProps) {
+  const {
+    block,
+    index,
+    contextLabel,
+    allowLayout = true,
+    full,
+    assets,
+    incompleteIds,
+    invalidAccordionIds,
+    disabled,
+    onRichTextChange,
+    onAttachAsset,
+    onFieldChange,
+    onAccordionTitleChange,
+    onAddColumnBlock,
+    onRemoveBlock,
+    onInsertAfter,
+  } = props;
+  const nested = contextLabel !== undefined;
+
   switch (block.type) {
     case 'RICH_TEXT':
       return (
@@ -49,8 +55,10 @@ export function BlockRenderer({
           label={
             contextLabel ? `${contextLabel} rich text` : `Rich text block ${String(index + 1)}`
           }
+          placement={nested ? 'column' : 'top'}
           initialValue={getRichTextDoc(block)}
           editable={!disabled}
+          onInsertBlock={full ? undefined : onInsertAfter}
           onChange={(doc) => {
             onRichTextChange(block.id, doc);
           }}
@@ -73,7 +81,7 @@ export function BlockRenderer({
     case 'TWO_COLUMN':
       if (!allowLayout) {
         return (
-          <p className="rounded-xl bg-brand-side p-3 text-xs leading-5 text-gray-600">
+          <p className="le-mt rounded-xl bg-[var(--lx-side)] p-3">
             Layout blocks can’t be nested inside columns.
           </p>
         );
@@ -83,6 +91,7 @@ export function BlockRenderer({
           block={block}
           disabled={disabled}
           full={full}
+          invalidIds={[...incompleteIds, ...invalidAccordionIds]}
           onFieldChange={(key, value) => {
             onFieldChange(block.id, key, value);
           }}
@@ -90,21 +99,11 @@ export function BlockRenderer({
           onRemove={onRemoveBlock}
           renderBlock={(child, column) => (
             <BlockRenderer
+              {...props}
               block={child}
-              index={index}
               contextLabel={`Column ${String(column + 1)}`}
               allowLayout={false}
-              assets={assets}
-              full={full}
-              incompleteIds={incompleteIds}
-              invalidAccordionIds={invalidAccordionIds}
-              disabled={disabled}
-              onRichTextChange={onRichTextChange}
-              onAttachAsset={onAttachAsset}
-              onFieldChange={onFieldChange}
-              onAccordionTitleChange={onAccordionTitleChange}
-              onAddColumnBlock={onAddColumnBlock}
-              onRemoveBlock={onRemoveBlock}
+              onInsertAfter={undefined}
             />
           )}
         />
@@ -118,6 +117,7 @@ export function BlockRenderer({
           asset={block.assetId ? assets[block.assetId] : undefined}
           invalid={incompleteIds.includes(block.id)}
           disabled={disabled}
+          nested={nested}
           onPick={(asset) => {
             onAttachAsset(block.id, asset);
           }}
@@ -128,7 +128,7 @@ export function BlockRenderer({
       );
     default:
       return (
-        <p className="rounded-xl bg-brand-side p-3 text-xs leading-5 text-gray-600">
+        <p className="le-mt rounded-xl bg-[var(--lx-side)] p-3">
           This {getBlockLabel(block.type)} block is preserved. Editing it will be added in a
           follow-up.
         </p>

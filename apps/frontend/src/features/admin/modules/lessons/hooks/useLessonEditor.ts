@@ -71,16 +71,17 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     setTitle(value);
     setTitleIssue('');
   };
-  const save = async () => {
+  /** Resolves to true once everything that changed has been saved. */
+  const save = async (): Promise<boolean> => {
     const nextTitle = title.trim();
     if (!nextTitle) {
       setTitleIssue('Add a title for this lesson.');
-      return;
+      return false;
     }
 
     if (findIncompleteBlockIds(blocks).length > 0 || findInvalidAccordionIds(blocks).length > 0) {
       setAttempted(true);
-      return;
+      return false;
     }
     setAttempted(false);
     setTitleIssue('');
@@ -102,11 +103,12 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
         setSavedAssets(result.assets);
         setVersion(result.version);
       }
+      return true;
     } catch (e) {
       const titleError = getFieldErrors(e).title;
       if (titleError) {
         setTitleIssue(titleError);
-        return;
+        return false;
       }
       setError({
         conflict: hasErrorCode(e, API_ERROR_CODE.VERSION_CONFLICT),
@@ -114,6 +116,7 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
           VERSION_CONFLICT: 'This lesson changed while you were editing.',
         }),
       });
+      return false;
     }
   };
 

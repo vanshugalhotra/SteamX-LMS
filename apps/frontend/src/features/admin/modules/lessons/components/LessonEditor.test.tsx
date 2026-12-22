@@ -132,10 +132,10 @@ beforeEach(() => {
 it('disables save until something changes', async () => {
   const user = userEvent.setup();
   renderEditor();
-  const save = screen.getByRole('button', { name: 'Save changes' });
-  expect(save).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(screen.getByText('Nothing to save yet')).toBeInTheDocument();
   await addBlock(user, 'Rich text');
-  expect(save).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
 });
 
 it('previews the unsaved draft and keeps it when switching back to edit', async () => {
@@ -149,9 +149,8 @@ it('previews the unsaved draft and keeps it when switching back to edit', async 
   await user.click(screen.getByRole('radio', { name: 'Preview' }));
 
   expect(screen.getByRole('heading', { name: 'Draft lesson title' })).toBeInTheDocument();
-  expect(screen.getByText('Previewing unsaved changes')).toBeInTheDocument();
   expect(screen.getByText('No file chosen.')).toBeInTheDocument();
-  expect(screen.queryByText(/blocks need a file before this lesson can be saved/)).toBeNull();
+  expect(screen.queryByText(/need attention before this lesson can be saved/)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Add Rich text block' })).not.toBeInTheDocument();
   expect(updateLesson).not.toHaveBeenCalled();
   expect(saveContent).not.toHaveBeenCalled();
@@ -178,7 +177,7 @@ it('confirms discarding changes and restores the saved draft', async () => {
   await user.click(screen.getByRole('button', { name: 'Discard changes' }));
   await user.click(screen.getByRole('button', { name: 'Discard edits' }));
   expect(screen.getByRole('textbox', { name: 'Lesson title' })).toHaveValue('Ultrasonic sensors');
-  expect(screen.getByRole('button', { name: 'Add a block' })).toBeInTheDocument();
+  expect(screen.getByText('This lesson is empty')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   expect(updateLesson).not.toHaveBeenCalled();
   expect(saveContent).not.toHaveBeenCalled();
@@ -240,15 +239,15 @@ it('duplicates a block with a new id and saves the copy', async () => {
 
 it('scrolls to a block from the outline without changing the URL', async () => {
   const user = userEvent.setup();
-  const scrollIntoView = vi.fn();
-  Element.prototype.scrollIntoView = scrollIntoView;
+  const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
   const { router } = renderEditor([textBlock('a'), textBlock('b')]);
   const outline = screen.getByRole('navigation', { name: 'Block outline' });
   const outlineLinks = within(outline).getAllByRole('link');
-  expect(outlineLinks[0].querySelector('[aria-hidden="true"]')).toHaveClass('rounded-full');
-  expect(within(outline).queryByText('1')).not.toBeInTheDocument();
+  expect(outlineLinks[0]).toHaveAttribute('aria-current', 'location');
   await user.click(outlineLinks[1]);
   expect(scrollIntoView).toHaveBeenCalled();
+  expect(outlineLinks[1]).toHaveAttribute('aria-current', 'location');
+  expect(outlineLinks[0]).not.toHaveAttribute('aria-current');
   expect(router.state.location.hash).toBe('');
 });
 
@@ -258,7 +257,7 @@ it('undoes a removed block before saving', async () => {
   await user.click(screen.getAllByRole('button', { name: 'Remove Rich text block' })[0]);
   await user.click(screen.getByRole('button', { name: 'Undo remove' }));
   expect(screen.getAllByRole('button', { name: 'Remove Rich text block' })).toHaveLength(2);
-  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled();
   expect(saveContent).not.toHaveBeenCalled();
 });
 
@@ -269,10 +268,7 @@ it('saves persisted display settings and renders them in the student preview', a
   await user.click(screen.getByRole('button', { name: 'Choose from Asset Library' }));
   await user.click(await screen.findByRole('button', { name: /Ultrasonic diagram/ }));
   await user.click(screen.getByRole('button', { name: 'Use Image' }));
-  await user.type(
-    screen.getByRole('textbox', { name: 'Alt text (describe the image)' }),
-    'Ultrasonic diagram',
-  );
+  await user.type(screen.getByRole('textbox', { name: 'Alt text' }), 'Ultrasonic diagram');
   await user.click(
     within(screen.getByRole('radiogroup', { name: 'Size' })).getByRole('radio', {
       name: 'Small',
@@ -281,7 +277,7 @@ it('saves persisted display settings and renders them in the student preview', a
 
   await addBlock(user, 'Two columns');
   expect(screen.getAllByText('One block per column')).toHaveLength(2);
-  expect(screen.getByRole('button', { name: 'Add block to column 1' })).toHaveClass('min-h-35');
+  expect(screen.getByRole('button', { name: 'Add block to column 1' })).toHaveClass('le-sl');
   await user.click(
     within(screen.getByRole('radiogroup', { name: 'Space' })).getByRole('radio', { name: 'Large' }),
   );
@@ -306,16 +302,14 @@ it('saves persisted display settings and renders them in the student preview', a
     { type: 'ACCORDION', content: { title: 'Self-check hint', variant: 'hint' } },
   ]);
   await user.click(screen.getByRole('radio', { name: 'Preview' }));
-  expect(screen.getByRole('button', { name: 'Enlarge image: Ultrasonic diagram' })).toHaveClass(
-    'max-w-xs',
-  );
-  const column = screen.getByRole('region', { name: 'Column 1' });
-  expect(column.parentElement).toHaveClass('gap-8', 'md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]');
-  expect(screen.getByText('Self-check hint').closest('summary')).toHaveClass('cursor-pointer');
-  expect(screen.getByText('Self-check hint').closest('details')).toHaveAttribute(
-    'data-variant',
-    'hint',
-  );
+  const enlarge = screen.getByRole('button', { name: 'Enlarge image: Ultrasonic diagram' });
+  expect(enlarge.style.getPropertyValue('--sz')).toBe('35%');
+  const columns = screen.getByRole('region', { name: 'Column 1' }).parentElement;
+  expect(columns).toHaveAttribute('data-gap', 'large');
+  expect(columns?.style.getPropertyValue('--lx-split')).toBe('minmax(0,1fr) minmax(0,2fr)');
+  const hint = screen.getByRole('button', { name: 'Self-check hint' });
+  expect(hint).toHaveAttribute('aria-expanded', 'false');
+  expect(hint.closest('[data-variant]')).toHaveAttribute('data-variant', 'hint');
 }, 10_000);
 
 it('reorders blocks by dragging and saves the new order', async () => {
@@ -394,7 +388,10 @@ it('requires an accordion title and saves its content shape', async () => {
   renderEditor();
   await addBlock(user, 'Accordion');
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
-  expect(screen.getByText('Add an accordion title to save this block.')).toBeInTheDocument();
+  expect(screen.getByText('Add a title so students know what’s inside.')).toBeInTheDocument();
+  expect(
+    screen.getByText('1 block needs attention before this lesson can be saved.'),
+  ).toBeInTheDocument();
   expect(saveContent).not.toHaveBeenCalled();
 
   await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Common wiring mistakes');
@@ -416,7 +413,10 @@ it('adds and saves a block inside a column without allowing nested layouts', asy
   await addBlock(user, 'Two columns');
   await user.click(screen.getByRole('button', { name: 'Add block to column 1' }));
   expect(await screen.findByRole('menuitem', { name: 'Rich text' })).toBeInTheDocument();
-  expect(screen.queryByRole('menuitem', { name: 'Two columns' })).not.toBeInTheDocument();
+  expect(screen.getByRole('menuitem', { name: /Two columns/ })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   await user.click(screen.getByRole('menuitem', { name: 'Rich text' }));
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   expect(savedBlocks()).toMatchObject([
@@ -434,7 +434,7 @@ it('blocks saving a column child that needs an asset', async () => {
   await user.click(screen.getByRole('button', { name: 'Add block to column 1' }));
   await user.click(await screen.findByRole('menuitem', { name: 'Image' }));
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
-  expect(screen.getByText('Choose a file to save this block.')).toBeInTheDocument();
+  expect(screen.getByText('Choose an image to save this block.')).toBeInTheDocument();
   expect(saveContent).not.toHaveBeenCalled();
 });
 
@@ -518,11 +518,13 @@ it('blocks saving an image block that has no file', async () => {
   renderEditor();
   await addBlock(user, 'Image');
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
-  expect(screen.getByText('Choose a file to save this block.')).toBeInTheDocument();
+  expect(screen.getByText('Choose an image to save this block.')).toBeInTheDocument();
+  await user.click(screen.getByRole('link', { name: 'Block 1 · Image needs a file' }));
+  expect(screen.getByRole('button', { name: 'Choose from Asset Library' })).toBeInTheDocument();
   expect(saveContent).not.toHaveBeenCalled();
 });
 
-it('saves a picked asset with its caption on a PDF block', async () => {
+it('saves a picked asset with its caption and display on a PDF block', async () => {
   const user = userEvent.setup();
   renderEditor();
   await addBlock(user, 'PDF');
@@ -530,9 +532,12 @@ it('saves a picked asset with its caption on a PDF block', async () => {
   await user.click(screen.getByRole('button', { name: /Handout/ }));
   await user.click(screen.getByRole('button', { name: 'Use PDF' }));
   await user.type(screen.getByRole('textbox', { name: 'Caption (optional)' }), 'Read first');
+  const showAs = screen.getByRole('radiogroup', { name: 'Show as' });
+  expect(within(showAs).getByRole('radio', { name: 'Compact card' })).toBeChecked();
+  await user.click(within(showAs).getByRole('radio', { name: 'Scrolling viewer' }));
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   expect(savedBlocks()).toMatchObject([
-    { type: 'PDF', assetId: 'asset-1', content: { caption: 'Read first' } },
+    { type: 'PDF', assetId: 'asset-1', content: { caption: 'Read first', display: 'viewer' } },
   ]);
 });
 
@@ -578,9 +583,9 @@ it('shows a backend title error next to the field', async () => {
 it('moves between toolbar buttons with the arrow keys', async () => {
   const user = userEvent.setup();
   renderEditor([textBlock('a')]);
-  const paragraph = screen.getByRole('button', { name: 'Paragraph style' });
+  const textStyle = screen.getByRole('combobox', { name: 'Text style' });
   act(() => {
-    paragraph.focus();
+    textStyle.focus();
   });
   await user.keyboard('{ArrowRight}');
   expect(screen.getByRole('button', { name: 'Bold' })).toHaveFocus();

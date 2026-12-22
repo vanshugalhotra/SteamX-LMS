@@ -1,80 +1,80 @@
 import { useId, useState, type SyntheticEvent } from 'react';
 import type { Editor } from '@tiptap/react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { normalizeLinkUrl } from './link';
 
+const URL_PREFIX = 'https://';
+
+/** Link address form shown in the toolbar's Link popover. */
 export function LinkForm({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const id = useId();
   const errorId = `${id}-error`;
+  const hasLink = editor.isActive('link');
   const [url, setUrl] = useState(() => {
     const href: unknown = editor.getAttributes('link').href;
-    return typeof href === 'string' ? href : '';
+    return typeof href === 'string' ? href : URL_PREFIX;
   });
   const [error, setError] = useState('');
 
-  const cancel = () => {
-    onClose();
-    editor.commands.focus();
-  };
-
   const submit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const href = normalizeLinkUrl(url);
+    const href = normalizeLinkUrl(url === URL_PREFIX ? '' : url);
     if (!href) {
       setError('Enter a valid http, https or mailto link.');
       return;
     }
-    editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
-    onClose();
-  };
-
-  const remove = () => {
-    editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    const chain = editor.chain().focus();
+    if (editor.state.selection.empty && !hasLink) {
+      chain.insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] });
+    } else {
+      chain.extendMarkRange('link').setLink({ href });
+    }
+    chain.run();
     onClose();
   };
 
   return (
-    <form
-      className="flex flex-wrap items-start gap-2 border-b border-brand-line p-2"
-      onSubmit={submit}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') cancel();
-      }}
-    >
-      <div className="min-w-60 flex-1">
+    <form onSubmit={submit}>
+      <div className="le-lk">
         <label htmlFor={id} className="sr-only">
-          Link URL
+          Link address
         </label>
-        <Input
+        <input
           id={id}
+          type="url"
+          className="le-in"
           value={url}
-          placeholder="https://example.com"
           autoFocus
+          onFocus={(event) => {
+            event.currentTarget.select();
+          }}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          onChange={(e) => {
-            setUrl(e.target.value);
+          onChange={(event) => {
+            setUrl(event.target.value);
             setError('');
           }}
         />
-        {error && (
-          <p id={errorId} role="alert" className="mt-1 text-xs text-danger">
-            {error}
-          </p>
-        )}
+        <button type="submit" className="lx-btn lx-btn-pr">
+          {hasLink ? 'Update link' : 'Add link'}
+        </button>
       </div>
-      <Button type="submit" size="sm">
-        Apply
-      </Button>
-      {editor.isActive('link') && (
-        <Button type="button" size="sm" variant="secondary" onClick={remove}>
-          Remove link
-        </Button>
+      {error && (
+        <p id={errorId} role="alert" className="le-err">
+          {error}
+        </p>
       )}
-      <Button type="button" size="sm" variant="secondary" onClick={cancel}>
-        Cancel
-      </Button>
+      {hasLink && (
+        <button
+          type="button"
+          className="le-err cursor-pointer underline underline-offset-2"
+          onClick={() => {
+            editor.chain().focus().extendMarkRange('link').unsetLink().run();
+            onClose();
+          }}
+        >
+          Remove link
+        </button>
+      )}
     </form>
   );
 }

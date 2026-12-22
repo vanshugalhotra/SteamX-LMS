@@ -1,13 +1,5 @@
-import {
-  Columns2,
-  File as FileIcon,
-  FileText,
-  ImageIcon,
-  ListCollapse,
-  Video,
-  type LucideIcon,
-} from 'lucide-react';
 import type { AssetType } from '../../../assets/model/types';
+import type { LessonIconName } from '@/components/lesson-content/lesson-icons';
 import type { JSONContent } from '@tiptap/react';
 import type { LessonContentBlock } from './types';
 import { ACCORDION_TITLE_MAX_LENGTH, LESSON_MAX_BLOCKS } from '../config/lessons.config';
@@ -16,11 +8,13 @@ import {
   COLUMN_GAPS,
   COLUMN_SPLITS,
   MEDIA_SIZES,
+  PDF_DISPLAYS,
 } from '@/components/lesson-content/content-options';
 
 type BlockType = LessonContentBlock['type'];
 
-export type BlockContentField = 'alt' | 'caption' | 'size' | 'gap' | 'split' | 'variant';
+export type BlockContentField =
+  'alt' | 'caption' | 'size' | 'gap' | 'split' | 'variant' | 'display';
 
 export interface RemovedBlock {
   block: LessonContentBlock;
@@ -29,12 +23,11 @@ export interface RemovedBlock {
   column?: 0 | 1;
 }
 
-export { ACCORDION_VARIANTS, COLUMN_GAPS, COLUMN_SPLITS, MEDIA_SIZES };
+export { ACCORDION_VARIANTS, COLUMN_GAPS, COLUMN_SPLITS, MEDIA_SIZES, PDF_DISPLAYS };
 
 export interface BlockMeta {
   label: string;
-  icon: LucideIcon;
-  accent: string;
+  icon: LessonIconName;
   create?: () => LessonContentBlock;
   /** Asset-backed blocks only: the asset type the picker is filtered by. */
   assetType?: AssetType;
@@ -52,9 +45,10 @@ export function getRichTextDocument(value: unknown): JSONContent {
   return isJSONContent(value) ? value : EMPTY_DOC;
 }
 
-export const FALLBACK_ACCENT = 'before:bg-gray-300';
-
 const CAPTION = { key: 'caption', label: 'Caption (optional)' } as const;
+
+/** Default label for a new hint block, so students see a sensible button right away. */
+export const HINT_DEFAULT_LABEL = 'Show hint';
 
 const newAssetBlock = (type: BlockType) => (): LessonContentBlock => ({
   id: crypto.randomUUID(),
@@ -65,47 +59,45 @@ const newAssetBlock = (type: BlockType) => (): LessonContentBlock => ({
 export const BLOCK_META: Partial<Record<BlockType, BlockMeta>> = {
   RICH_TEXT: {
     label: 'Rich text',
-    icon: FileText,
-    accent: 'before:bg-teal-400',
+    icon: 'text',
     create: newRichTextBlock,
   },
   IMAGE: {
     label: 'Image',
-    icon: ImageIcon,
-    accent: 'before:bg-coral-500',
+    icon: 'image',
     create: newAssetBlock('IMAGE'),
     assetType: 'IMAGE',
-    fields: [{ key: 'alt', label: 'Alt text (describe the image)' }, CAPTION],
+    fields: [{ key: 'alt', label: 'Alt text' }, CAPTION],
   },
   VIDEO: {
     label: 'Video',
-    icon: Video,
-    accent: 'before:bg-magenta-500',
+    icon: 'video',
     create: newAssetBlock('VIDEO'),
     assetType: 'VIDEO',
     fields: [CAPTION],
   },
   ACCORDION: {
     label: 'Accordion',
-    icon: ListCollapse,
-    accent: 'before:bg-teal-400',
+    icon: 'accordion',
     create: newAccordionBlock,
   },
   TWO_COLUMN: {
     label: 'Two columns',
-    icon: Columns2,
-    accent: 'before:bg-gray-400',
+    icon: 'columns',
     create: newTwoColumnBlock,
   },
   PDF: {
     label: 'PDF',
-    icon: FileIcon,
-    accent: 'before:bg-yellow-500',
-    create: newAssetBlock('PDF'),
+    icon: 'pdf',
+    // New PDFs start as a compact card so a long handout doesn't push the lesson down.
+    create: () => ({ ...newAssetBlock('PDF')(), content: { display: 'card' } }),
     assetType: 'PDF',
     fields: [CAPTION],
   },
 };
+
+/** DOM id of a block card, used by the outline, the issue banner and focus after adding. */
+export const blockAnchorId = (id: string) => `lesson-block-${id}`;
 
 export const getBlockLabel = (type: BlockType) =>
   BLOCK_META[type]?.label ??
@@ -154,6 +146,11 @@ export function newAccordionBlock(): LessonContentBlock {
     type: 'ACCORDION',
     content: { title: '', body: { format: 'tiptap', doc: EMPTY_DOC } },
   };
+}
+
+export function newHintBlock(): LessonContentBlock {
+  const block = newAccordionBlock();
+  return { ...block, content: { ...block.content, title: HINT_DEFAULT_LABEL, variant: 'hint' } };
 }
 
 export function newTwoColumnBlock(): LessonContentBlock {
@@ -340,14 +337,13 @@ export const getBlockField = (block: LessonContentBlock, key: BlockContentField)
 
 /** Block types the editor can create, in menu order. */
 export const ADDABLE_BLOCKS = (
-  ['RICH_TEXT', 'ACCORDION', 'TWO_COLUMN', 'IMAGE', 'VIDEO', 'PDF'] as const
+  ['RICH_TEXT', 'ACCORDION', 'IMAGE', 'VIDEO', 'PDF', 'TWO_COLUMN'] as const
 ).flatMap((type) => {
   const meta = BLOCK_META[type];
   return meta?.create ? [{ type, label: meta.label, icon: meta.icon, create: meta.create }] : [];
 });
 
 export type AddableBlock = (typeof ADDABLE_BLOCKS)[number];
-export const COLUMN_ADDABLE_BLOCKS = ADDABLE_BLOCKS.filter(({ type }) => type !== 'TWO_COLUMN');
 
 export interface BlockChangeSummary {
   /** Top-level blocks that exist in both versions but whose content differs. */
@@ -387,19 +383,43 @@ export function summarizeBlockChanges(
   };
 }
 
+/** Headings the student contents list is built from: rich text only, columns included. */
 export function countDocHeadings(blocks: LessonContentBlock[]): number {
   const count = (node: JSONContent): number =>
     (node.type === 'heading' && nodeHasText(node) ? 1 : 0) +
     (node.type === 'heading' ? 0 : (node.content ?? []).reduce((sum, c) => sum + count(c), 0));
-  return visitBlocks(blocks).reduce((sum, block) => {
-    if (block.type === 'RICH_TEXT') return sum + count(getRichTextDoc(block));
-    if (block.type === 'ACCORDION') {
-      const body = block.content.body;
-      const doc = typeof body === 'object' && body !== null && 'doc' in body ? body.doc : undefined;
-      return sum + count(getRichTextDocument(doc));
-    }
-    return sum;
-  }, 0);
+  return visitBlocks(blocks).reduce(
+    (sum, block) => (block.type === 'RICH_TEXT' ? sum + count(getRichTextDoc(block)) : sum),
+    0,
+  );
+}
+
+export interface BlockIssue {
+  /** The top-level block to scroll to (the parent two-column block for a column child). */
+  anchorId: string;
+  /** The block that needs fixing. */
+  blockId: string;
+  message: string;
+}
+
+/** One message per block that blocks saving, in lesson order, for the editor's banner. */
+export function listBlockIssues(
+  blocks: LessonContentBlock[],
+  incompleteIds: readonly string[],
+  invalidAccordionIds: readonly string[],
+): BlockIssue[] {
+  return blocks.flatMap((top, index) =>
+    visitBlocks([top]).flatMap((block) => {
+      const prefix = `Block ${String(index + 1)} · ${getBlockLabel(block.type)}`;
+      if (incompleteIds.includes(block.id)) {
+        return [{ anchorId: top.id, blockId: block.id, message: `${prefix} needs a file` }];
+      }
+      if (invalidAccordionIds.includes(block.id)) {
+        return [{ anchorId: top.id, blockId: block.id, message: `${prefix} needs a title` }];
+      }
+      return [];
+    }),
+  );
 }
 
 function nodeHasText(node: JSONContent): boolean {

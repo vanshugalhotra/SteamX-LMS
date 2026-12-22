@@ -20,3 +20,9 @@ Object.defineProperty(HTMLDialogElement.prototype, 'close', {
     this.dispatchEvent(new Event('close'));
   },
 });
+
+// jsdom has no layout, so it does not implement scrolling an element into view.
+Object.defineProperty(Element.prototype, 'scrollIntoView', {
+  configurable: true,
+  value: vi.fn(),
+});

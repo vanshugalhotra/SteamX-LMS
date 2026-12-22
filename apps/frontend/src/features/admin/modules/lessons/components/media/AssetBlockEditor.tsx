@@ -1,27 +1,65 @@
+// Editor for image, video and PDF blocks: live preview, size, file card and text fields.
 import { lazy, Suspense, useId, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { SegmentedControl } from '@/components/ui/segmented-control';
-import { Alert } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
 import { useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
-import { ImageIcon, Play } from 'lucide-react';
+import { formatAssetSize } from '@/features/admin/assets/config/assets.config';
+import { LessonIcon } from '@/components/lesson-content/lesson-icons';
+import { LessonImage } from '@/components/lesson-content/LessonMedia';
+import { frameStyle } from '@/components/lesson-content/media';
 import { getErrorMessage } from '@/lib/api-errors';
-import { cn } from '@/lib/utils';
 import { BLOCK_TEXT_MAX_LENGTH } from '../../config/lessons.config';
-import { BLOCK_META, getBlockField, MEDIA_SIZES, type BlockContentField } from '../../model/blocks';
+import {
+  BLOCK_META,
+  getBlockField,
+  MEDIA_SIZES,
+  PDF_DISPLAYS,
+  type BlockContentField,
+} from '../../model/blocks';
 import type { LessonContentAsset, LessonContentBlock } from '../../model/types';
+import { ControlRow, Segmented } from '../editor-ui';
 import { AssetPickerDialog } from './AssetPickerDialog';
-import { describeFile } from './file-display';
-import { AssetThumb } from './AssetThumb';
 
 const LazyProtectedPdfViewer = lazy(() =>
   import('@/components/lesson-content/ProtectedPdfViewer').then(({ ProtectedPdfViewer }) => ({
     default: ProtectedPdfViewer,
   })),
 );
+
+const SIZE_OPTIONS = MEDIA_SIZES.map((value) => ({
+  value,
+  label: value[0].toUpperCase() + value.slice(1),
+}));
+
+const PDF_DISPLAY_LABELS: Record<(typeof PDF_DISPLAYS)[number], string> = {
+  card: 'Compact card',
+  viewer: 'Scrolling viewer',
+};
+const PDF_DISPLAY_OPTIONS = PDF_DISPLAYS.map((value) => ({
+  value,
+  label: PDF_DISPLAY_LABELS[value],
+}));
+
+/** Lower-case noun with its article, as the placeholder and error messages need it. */
+const ASSET_NOUN = {
+  IMAGE: { noun: 'image', withArticle: 'an image' },
+  VIDEO: { noun: 'video', withArticle: 'a video' },
+  PDF: { noun: 'PDF', withArticle: 'a PDF' },
+} as const;
+
+// Common shapes get a friendly name; anything else shows its pixel size.
+const KNOWN_RATIOS: [ratio: number, label: string][] = [
+  [16 / 9, '16:9'],
+  [4 / 3, '4:3'],
+  [1, '1:1'],
+  [9 / 16, '9:16'],
+];
+
+function describeShape(width: number, height: number) {
+  const ratio = width / height;
+  const known = KNOWN_RATIOS.find(([value]) => Math.abs(value - ratio) < 0.02);
+  return known ? known[1] : `${String(width)} × ${String(height)}`;
+}
 
 // Existing references may stay after archiving or losing the file; flag them.
 function assetNote(asset: LessonContentAsset): string | null {
@@ -34,6 +72,7 @@ export function AssetBlockEditor({
   asset,
   invalid,
   disabled,
+  nested = false,
   onPick,
   onFieldChange,
 }: {
@@ -41,244 +80,311 @@ export function AssetBlockEditor({
   asset: LessonContentAsset | undefined;
   invalid: boolean;
   disabled: boolean;
+  /** Inside a column the media fills the column, so the size control is hidden. */
+  nested?: boolean;
   onPick: (asset: Asset) => void;
   onFieldChange: (key: BlockContentField, value: string) => void;
 }) {
   const id = useId();
   const [picking, setPicking] = useState(false);
-  const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
-  const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
-  const [loadedPreviewUrl, setLoadedPreviewUrl] = useState<string | null>(null);
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [videoSize, setVideoSize] = useState<{ width: number; height: number } | null>(null);
   const meta = BLOCK_META[block.type];
-  const pdfPreviewReady =
-    block.type === 'PDF' &&
-    asset?.type === 'PDF' &&
-    asset.status === 'ACTIVE' &&
-    asset.file?.status === 'READY';
+  const usable = asset?.status === 'ACTIVE' && asset.file?.status === 'READY';
   const previewAssetId =
-    (block.type === 'IMAGE' || block.type === 'VIDEO') &&
-    asset?.status === 'ACTIVE' &&
-    asset.file?.status === 'READY'
-      ? asset.id
-      : '';
-  const previewReady = previewAssetId !== '';
+    (block.type === 'IMAGE' || block.type === 'VIDEO') && usable ? asset.id : '';
   const access = useAssetAccess(previewAssetId);
-  if (!meta?.assetType) return null;
+  if (
+    !meta?.assetType ||
+    (block.type !== 'IMAGE' && block.type !== 'VIDEO' && block.type !== 'PDF')
+  ) {
+    return null;
+  }
 
+  const { noun, withArticle } = ASSET_NOUN[block.type];
+  const size = MEDIA_SIZES.find((value) => value === block.content.size) ?? 'full';
+  const caption = getBlockField(block, 'caption');
+  const url = access.data?.url;
+  const previewFailed = access.isError || (url !== undefined && failedUrl === url);
   const note = asset ? assetNote(asset) : null;
   const errorId = `${id}-error`;
-  const previewUrl = access.data?.url;
-  const previewLoaded =
-    previewUrl !== undefined && loadedPreviewUrl === previewUrl && failedPreviewUrl !== previewUrl;
   const openPicker = () => {
     setPicking(true);
   };
+  const replaceButton = (
+    <button
+      type="button"
+      className="lx-btn lx-btn-gh"
+      aria-label={`Replace ${noun}`}
+      disabled={disabled}
+      onClick={openPicker}
+    >
+      Replace
+    </button>
+  );
+  const sizeRow = (
+    <ControlRow
+      className="le-sz"
+      label="Size"
+      options={SIZE_OPTIONS}
+      value={size}
+      disabled={disabled}
+      onChange={(value) => {
+        onFieldChange('size', value);
+      }}
+    />
+  );
+  const fileSize = asset?.file ? formatAssetSize(asset.file.sizeBytes) : '';
 
-  return (
-    <div className="space-y-3">
-      {(asset?.type === 'IMAGE' || asset?.type === 'VIDEO') && (
-        <div className="relative grid aspect-16/5 min-h-32 max-h-60 place-items-center overflow-hidden rounded-2xl">
-          <div
-            data-thumbnail-fallback
-            aria-hidden="true"
-            className={cn(
-              'absolute inset-0 grid place-items-center bg-brand-side',
-              previewLoaded && 'hidden',
-            )}
+  const preview = () => {
+    if (!asset || block.type === 'PDF') return null;
+    if (previewFailed) {
+      return (
+        <div className="le-ph" role="alert">
+          <p>
+            {access.isError
+              ? getErrorMessage(access.error)
+              : `The ${noun} preview couldn't be loaded.`}
+          </p>
+          <button
+            type="button"
+            className="lx-btn lx-btn-gh"
+            disabled={access.isFetching}
+            onClick={() => {
+              setFailedUrl(null);
+              void access.refetch();
+            }}
           >
-            {asset.type === 'VIDEO' ? (
-              <Play className="size-10 fill-current text-brand-navy" />
-            ) : (
-              <ImageIcon className="size-10 text-brand-navy" />
-            )}
-          </div>
-          {asset.type === 'IMAGE' && previewUrl && failedPreviewUrl !== previewUrl && (
-            <img
-              src={previewUrl}
-              alt=""
-              loading="lazy"
-              onLoad={() => {
-                setLoadedPreviewUrl(previewUrl);
-              }}
-              onError={() => {
-                setFailedPreviewUrl(previewUrl);
-              }}
-              className={cn(
-                'absolute inset-0 size-full object-contain transition-opacity',
-                previewLoaded ? 'opacity-100' : 'opacity-0',
-              )}
-            />
-          )}
-          {asset.type === 'VIDEO' && previewUrl && failedPreviewUrl !== previewUrl && (
+            Retry preview
+          </button>
+        </div>
+      );
+    }
+    if (block.type === 'IMAGE' && url) {
+      const alt = getBlockField(block, 'alt');
+      return (
+        <LessonImage
+          url={url}
+          alt={alt}
+          label={alt.trim() ? alt : asset.title}
+          caption={caption}
+          size={size}
+          onError={() => {
+            setFailedUrl(url);
+          }}
+        />
+      );
+    }
+    return (
+      <figure className="lx-figure">
+        {/* Until the first frame loads, a soft teal frame stands in; then the frame takes the
+            video's own shape, so nothing shows around it. */}
+        <div
+          className="lx-mf le-vf"
+          style={frameStyle(size, videoSize)}
+          data-loaded={videoSize ? '' : undefined}
+        >
+          {block.type === 'VIDEO' && url && (
             <video
-              src={previewUrl}
+              // #t asks the browser to paint a real frame instead of a blank poster.
+              src={`${url}#t=0.1`}
               aria-label={`${asset.title} thumbnail`}
               preload="metadata"
               muted
               playsInline
-              onLoadedData={() => {
-                setLoadedPreviewUrl(previewUrl);
+              onLoadedMetadata={(event) => {
+                const { videoWidth, videoHeight } = event.currentTarget;
+                if (videoWidth && videoHeight)
+                  setVideoSize({ width: videoWidth, height: videoHeight });
               }}
               onError={() => {
-                setFailedPreviewUrl(previewUrl);
+                setFailedUrl(url);
               }}
-              className={cn(
-                'absolute inset-0 size-full object-contain transition-opacity',
-                previewLoaded ? 'opacity-100' : 'opacity-0',
-              )}
             />
           )}
+          {block.type === 'VIDEO' ? (
+            <span className="lx-play" aria-hidden="true" />
+          ) : (
+            usable && <Spinner />
+          )}
         </div>
-      )}
-      {asset ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-brand-line bg-brand-side/50 p-3">
-          <AssetThumb
-            type={asset.type}
-            mimeType={asset.file?.mimeType}
-            className={cn(asset.type === 'IMAGE' ? 'size-14' : 'size-11')}
-          />
-          <p className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-semibold">{asset.title}</span>
-            <span className="block truncate text-[11px] text-gray-600">
-              {describeFile(asset.file)}
-            </span>
-          </p>
-          {note && <Badge variant="neutral">{note}</Badge>}
-          {pdfPreviewReady && (
-            <Button
+        <figcaption>{caption}</figcaption>
+      </figure>
+    );
+  };
+
+  return (
+    <div>
+      {!asset && (
+        <>
+          <div className="le-ph">
+            <p>No {noun} chosen</p>
+            <button
               type="button"
-              variant="secondary"
-              size="sm"
-              aria-expanded={pdfPreviewOpen}
-              aria-controls={pdfPreviewOpen ? `${id}-pdf-preview` : undefined}
-              onClick={() => {
-                setPdfPreviewOpen((open) => !open);
-              }}
+              className="lx-btn lx-btn-pr"
+              disabled={disabled}
+              aria-describedby={invalid ? errorId : undefined}
+              onClick={openPicker}
             >
-              {pdfPreviewOpen ? 'Close' : 'Open'}
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={disabled}
-            onClick={openPicker}
-          >
-            Replace
-          </Button>
-        </div>
-      ) : (
-        <div
-          className={cn(
-            'rounded-2xl border-2 border-dashed p-5 text-center',
-            invalid ? 'border-danger-line bg-danger-soft' : 'border-brand-line',
-          )}
-        >
-          <p className="mb-2 text-xs font-medium">No {meta.label} chosen</p>
-          <Button
-            type="button"
-            size="sm"
-            disabled={disabled}
-            aria-describedby={invalid ? errorId : undefined}
-            onClick={openPicker}
-          >
-            Choose from Asset Library
-          </Button>
+              <LessonIcon name="library" />
+              Choose from Asset Library
+            </button>
+          </div>
           {invalid && (
-            <p id={errorId} role="alert" className="mt-2 text-xs font-medium text-danger">
-              Choose a file to save this block.
+            <p id={errorId} role="alert" className="le-err">
+              <LessonIcon name="warning" />
+              Choose {withArticle} to save this block.
             </p>
           )}
-        </div>
+        </>
       )}
-      {pdfPreviewOpen && pdfPreviewReady && (
-        <div
-          id={`${id}-pdf-preview`}
-          className="overflow-hidden rounded-2xl border border-brand-line"
-        >
-          <Suspense
-            fallback={
-              <div
-                className="grid min-h-64 place-items-center rounded-2xl bg-brand-side"
-                role="status"
-                aria-label="Loading protected PDF viewer"
+
+      {asset && block.type !== 'PDF' && (
+        <>
+          {preview()}
+          {block.type === 'IMAGE' ? (
+            <div className="le-ctl">
+              {!nested && (
+                <>
+                  <span aria-hidden="true">Size</span>
+                  <Segmented
+                    label="Size"
+                    options={SIZE_OPTIONS}
+                    value={size}
+                    disabled={disabled}
+                    onChange={(value) => {
+                      onFieldChange('size', value);
+                    }}
+                  />
+                </>
+              )}
+              {replaceButton}
+              {note && <span className="lx-pill lx-pill-er">{note}</span>}
+            </div>
+          ) : (
+            sizeRow
+          )}
+          {block.type === 'IMAGE' && (
+            <p className="le-mt le-note">
+              Phones always show full width. Images are never enlarged past their real size, and
+              very tall ones are scaled down to fit a 420 px height. Students tap to zoom.
+            </p>
+          )}
+          {block.type === 'VIDEO' && (
+            <div className="le-as">
+              <span className="le-th le-th-video" aria-hidden="true">
+                <LessonIcon name="video" />
+              </span>
+              <p>
+                <span className="le-as-name">{asset.title}</span>
+                <br />
+                <span className="le-as-sub">
+                  {[
+                    'Video',
+                    fileSize,
+                    nested
+                      ? 'fills its column'
+                      : videoSize && describeShape(videoSize.width, videoSize.height),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </p>
+              {note && <span className="lx-pill lx-pill-er">{note}</span>}
+              {replaceButton}
+            </div>
+          )}
+        </>
+      )}
+
+      {asset && block.type === 'PDF' && (
+        <>
+          <div className="le-as">
+            <span className="le-pg" aria-hidden="true">
+              PDF
+            </span>
+            <p>
+              <span className="le-as-name">{asset.title}</span>
+              <br />
+              <span className="le-as-sub">{fileSize}</span>
+            </p>
+            {note && <span className="lx-pill lx-pill-er">{note}</span>}
+            {usable && (
+              <button
+                type="button"
+                className="lx-btn lx-btn-gh"
+                aria-expanded={pdfOpen}
+                aria-controls={pdfOpen ? `${id}-pdf` : undefined}
+                onClick={() => {
+                  setPdfOpen((open) => !open);
+                }}
               >
-                <Spinner />
-              </div>
-            }
-          >
-            <LazyProtectedPdfViewer
-              key={asset.id}
-              reference={{ kind: 'asset', assetId: asset.id }}
-              title={asset.title}
-            />
-          </Suspense>
-        </div>
-      )}
-      {previewReady &&
-        (access.isError || (previewUrl !== undefined && failedPreviewUrl === previewUrl)) && (
-          <div className="space-y-2">
-            <Alert>
-              {access.isError
-                ? getErrorMessage(access.error)
-                : `The ${block.type === 'VIDEO' ? 'video' : 'image'} thumbnail couldn't be loaded.`}
-            </Alert>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={access.isFetching}
-              onClick={() => {
-                setFailedPreviewUrl(null);
-                void access.refetch();
-              }}
-            >
-              Retry thumbnail
-            </Button>
+                {pdfOpen ? 'Close' : 'Open'}
+              </button>
+            )}
+            {replaceButton}
           </div>
-        )}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {meta.fields?.map(({ key, label }) => (
-          <div key={key} className={meta.fields?.length === 1 ? 'sm:col-span-2' : undefined}>
-            <label htmlFor={`${id}-${key}`} className="mb-1 block text-xs font-medium">
-              {label}
-            </label>
-            <Input
-              id={`${id}-${key}`}
-              maxLength={BLOCK_TEXT_MAX_LENGTH}
-              readOnly={disabled}
-              value={getBlockField(block, key)}
-              onChange={(event) => {
-                onFieldChange(key, event.target.value);
-              }}
-            />
-          </div>
-        ))}
-      </div>
-      {(block.type === 'IMAGE' || block.type === 'VIDEO') && (
-        <div className="space-y-1.5">
-          <SegmentedControl
-            label="Size"
-            compact
-            inline
-            options={MEDIA_SIZES.map((value) => ({
-              value,
-              label: value[0].toUpperCase() + value.slice(1),
-            }))}
-            value={MEDIA_SIZES.find((size) => size === block.content.size) ?? 'full'}
+          {pdfOpen && usable && (
+            <div id={`${id}-pdf`} className="le-pdfv">
+              <Suspense
+                fallback={
+                  <div
+                    className="grid min-h-64 place-items-center"
+                    role="status"
+                    aria-label="Loading protected PDF viewer"
+                  >
+                    <Spinner />
+                  </div>
+                }
+              >
+                <LazyProtectedPdfViewer
+                  key={asset.id}
+                  reference={{ kind: 'asset', assetId: asset.id }}
+                  title={asset.title}
+                />
+              </Suspense>
+            </div>
+          )}
+          <ControlRow
+            label="Show as"
+            options={PDF_DISPLAY_OPTIONS}
+            value={PDF_DISPLAYS.find((value) => value === block.content.display) ?? 'viewer'}
             disabled={disabled}
             onChange={(value) => {
-              onFieldChange('size', value);
+              onFieldChange('display', value);
             }}
           />
-          <p className="text-xs leading-5 text-gray-600">
-            {block.type === 'IMAGE'
-              ? 'Sets how wide the image appears to students. Students tap an image to zoom.'
-              : 'Sets how wide the video appears to students.'}
+          <p className="le-mt le-note">
+            {block.content.display === 'card'
+              ? 'Students see this card and open the PDF when they need it.'
+              : 'Students scroll through the PDF right inside the lesson.'}
           </p>
+        </>
+      )}
+
+      {meta.fields && (
+        <div className="le-f2">
+          {meta.fields.map(({ key, label }) => (
+            <label key={key} className="le-fl">
+              {label}
+              <input
+                className="le-in"
+                maxLength={BLOCK_TEXT_MAX_LENGTH}
+                readOnly={disabled}
+                value={getBlockField(block, key)}
+                placeholder={
+                  key === 'alt' ? 'Describe the image for screen readers' : 'Add a caption'
+                }
+                onChange={(event) => {
+                  onFieldChange(key, event.target.value);
+                }}
+              />
+            </label>
+          ))}
         </div>
       )}
+
       {picking && (
         <AssetPickerDialog
           assetType={meta.assetType}

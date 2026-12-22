@@ -1,77 +1,94 @@
-import {
-  Bold,
-  Code,
-  Heading1,
-  Heading2,
-  Heading3,
-  Italic,
-  Link2,
-  List,
-  ListChecks,
-  ListOrdered,
-  Pilcrow,
-  Quote,
-  Redo2,
-  SquareCode,
-  Strikethrough,
-  Subscript,
-  Superscript,
-  SeparatorHorizontal,
-  Underline,
-  Undo2,
-  type LucideIcon,
-} from 'lucide-react';
 import type { ChainedCommands, Editor } from '@tiptap/react';
+import type { LessonIconName } from '@/components/lesson-content/lesson-icons';
 
 export interface ToolbarItem {
   label: string;
-  group: string;
-  icon: LucideIcon;
+  icon: LessonIconName;
   /** Arguments for editor.isActive(); leave out for actions without an on/off state. */
   active?: [name: string, attrs?: Record<string, unknown>];
   /** The item is unavailable when this returns false (undo/redo). */
   can?: (editor: Editor) => boolean;
-  /** 'link' opens the link form instead of running a command. */
-  run: 'link' | ((chain: ChainedCommands) => ChainedCommands);
+  run: (chain: ChainedCommands) => ChainedCommands;
 }
 
 const tool = (
-  group: string,
   label: string,
-  icon: LucideIcon,
+  icon: LessonIconName,
   run: ToolbarItem['run'],
   extra: Partial<ToolbarItem> = {},
-): ToolbarItem => ({ group, label, icon, run, ...extra });
+): ToolbarItem => ({ label, icon, run, ...extra });
 
-export const TOOLBAR_ITEMS: ToolbarItem[] = [
-  tool('history', 'Undo', Undo2, (c) => c.undo(), { can: (e) => e.can().undo() }),
-  tool('history', 'Redo', Redo2, (c) => c.redo(), { can: (e) => e.can().redo() }),
-  tool('blocks', 'Paragraph', Pilcrow, (c) => c.setParagraph(), { active: ['paragraph'] }),
-  tool('blocks', 'Heading 1', Heading1, (c) => c.toggleHeading({ level: 1 }), {
-    active: ['heading', { level: 1 }],
+const TABLE = { rows: 2, cols: 3, withHeaderRow: true };
+
+export const TOOLBAR_ITEMS = {
+  undo: tool('Undo', 'undo', (c) => c.undo(), { can: (e) => e.can().undo() }),
+  redo: tool('Redo', 'redo', (c) => c.redo(), { can: (e) => e.can().redo() }),
+  bold: tool('Bold', 'bold', (c) => c.toggleBold(), { active: ['bold'] }),
+  italic: tool('Italic', 'italic', (c) => c.toggleItalic(), { active: ['italic'] }),
+  underline: tool('Underline', 'underline', (c) => c.toggleUnderline(), {
+    active: ['underline'],
   }),
-  tool('blocks', 'Heading 2', Heading2, (c) => c.toggleHeading({ level: 2 }), {
-    active: ['heading', { level: 2 }],
-  }),
-  tool('blocks', 'Heading 3', Heading3, (c) => c.toggleHeading({ level: 3 }), {
-    active: ['heading', { level: 3 }],
-  }),
-  tool('marks', 'Bold', Bold, (c) => c.toggleBold(), { active: ['bold'] }),
-  tool('marks', 'Italic', Italic, (c) => c.toggleItalic(), { active: ['italic'] }),
-  tool('marks', 'Underline', Underline, (c) => c.toggleUnderline(), { active: ['underline'] }),
-  tool('marks', 'Strikethrough', Strikethrough, (c) => c.toggleStrike(), { active: ['strike'] }),
-  tool('marks', 'Inline code', Code, (c) => c.toggleCode(), { active: ['code'] }),
-  tool('marks', 'Superscript', Superscript, (c) => c.toggleSuperscript(), {
+  strike: tool('Strikethrough', 'strike', (c) => c.toggleStrike(), { active: ['strike'] }),
+  superscript: tool('Superscript', 'superscript', (c) => c.toggleSuperscript(), {
     active: ['superscript'],
   }),
-  tool('marks', 'Subscript', Subscript, (c) => c.toggleSubscript(), { active: ['subscript'] }),
-  tool('marks', 'Link', Link2, 'link', { active: ['link'] }),
-  tool('lists', 'Bullet list', List, (c) => c.toggleBulletList(), { active: ['bulletList'] }),
-  tool('lists', 'Numbered list', ListOrdered, (c) => c.toggleOrderedList(), {
+  subscript: tool('Subscript', 'subscript', (c) => c.toggleSubscript(), {
+    active: ['subscript'],
+  }),
+  inlineCode: tool('Inline code', 'code', (c) => c.toggleCode(), { active: ['code'] }),
+  clear: tool('Clear formatting', 'clearFormat', (c) => c.unsetAllMarks().clearNodes()),
+  bulletList: tool('Bullet list', 'bulletList', (c) => c.toggleBulletList(), {
+    active: ['bulletList'],
+  }),
+  orderedList: tool('Numbered list', 'orderedList', (c) => c.toggleOrderedList(), {
     active: ['orderedList'],
   }),
-  tool('lists', 'Checklist', ListChecks, (c) => c.toggleTaskList(), { active: ['taskList'] }),
-  tool('lists', 'Blockquote', Quote, (c) => c.toggleBlockquote(), { active: ['blockquote'] }),
-  tool('lists', 'Code block', SquareCode, (c) => c.toggleCodeBlock(), { active: ['codeBlock'] }),
-  tool('lists', 'Divider', SeparatorHorizontal, (c) => c.setHorizontalRule()),
-];
+  taskList: tool('Checklist', 'checklist', (c) => c.toggleTaskList(), { active: ['taskList'] }),
+  quote: tool('Quote', 'quote', (c) => c.toggleBlockquote(), { active: ['blockquote'] }),
+  codeBlock: tool('Code block', 'code', (c) => c.toggleCodeBlock(), { active: ['codeBlock'] }),
+  table: tool('Table', 'table', (c) => c.insertTable(TABLE)),
+  divider: tool('Divider', 'divider', (c) => c.setHorizontalRule()),
+} satisfies Record<string, ToolbarItem>;
+
+export const ALIGNMENTS = [
+  { label: 'Align left', value: 'left', icon: 'alignLeft' },
+  { label: 'Align centre', value: 'center', icon: 'alignCenter' },
+  { label: 'Align right', value: 'right', icon: 'alignRight' },
+  { label: 'Justify', value: 'justify', icon: 'alignJustify' },
+] as const satisfies readonly { label: string; value: string; icon: LessonIconName }[];
+
+export const TEXT_STYLES = [
+  { value: 'p', label: 'Paragraph' },
+  { value: '1', label: 'Heading 1' },
+  { value: '2', label: 'Heading 2' },
+  { value: '3', label: 'Heading 3' },
+] as const;
+
+export const CALLOUT_LABELS = {
+  note: 'Note',
+  tip: 'Tip',
+  warning: 'Warning',
+  objective: 'Learning objective',
+} as const;
+
+export const CALLOUT_ICONS = {
+  note: 'info',
+  tip: 'hint',
+  warning: 'warning',
+  objective: 'target',
+} as const satisfies Record<keyof typeof CALLOUT_LABELS, LessonIconName>;
+
+// Swatch colours for the palette names the backend stores; they match lesson-content.css.
+export const TEXT_COLOR_SWATCHES = {
+  gray: '#4f4e66',
+  red: '#b42318',
+  orange: '#9a4b00',
+  green: '#1d6b5b',
+  blue: '#1d4ed8',
+} as const;
+
+export const HIGHLIGHT_SWATCHES = {
+  yellow: '#fce7a6',
+  green: '#cdebe3',
+  pink: '#fad4dc',
+} as const;

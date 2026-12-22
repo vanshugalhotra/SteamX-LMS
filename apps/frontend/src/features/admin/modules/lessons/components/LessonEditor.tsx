@@ -1,76 +1,186 @@
-import { useState } from 'react';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+// Lesson builder: header, canvas and side panel in Edit mode, the student view in Preview mode.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LessonContentView } from '@/components/lesson-content/LessonContentView';
+import { LessonIcon } from '@/components/lesson-content/lesson-icons';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAssetAccess } from '@/features/admin/assets/queries';
+import type { Asset } from '@/features/admin/assets/model/types';
+import { scrollToElement } from '@/lib/scroll';
 import { useLessonEditor } from '../hooks/useLessonEditor';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { blockAnchorId, getBlockLabel, listBlockIssues } from '../model/blocks';
 import type { Lesson, LessonContent } from '../model/types';
 import { BlockList } from './BlockList';
-import { LessonEditorHeader, type LessonEditorView } from './LessonEditorHeader';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
-import { getBlockLabel } from '../model/blocks';
+import {
+  LessonEditorHeader,
+  type LessonBreadcrumb,
+  type LessonEditorView,
+  type SaveState,
+} from './LessonEditorHeader';
 import { LessonEditorSidebar } from './LessonEditorSidebar';
+import '@/components/lesson-content/lesson-content.css';
+import './lesson-editor.css';
+
+const NOTICE_MS = 2400;
 
 const useAdminAssetUrl = (assetId: string) => useAssetAccess(assetId);
+
+interface Notice {
+  id: number;
+  message: string;
+  /** Save notices show a check mark and the new version number. */
+  saved?: boolean;
+}
 
 export function LessonEditor({
   lesson,
   content,
+  crumbs = {},
   onReload,
 }: {
   lesson: Lesson;
   content: LessonContent;
+  crumbs?: LessonBreadcrumb;
   onReload: () => void;
 }) {
   const editor = useLessonEditor(lesson, content);
   const [view, setView] = useState<LessonEditorView>('edit');
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(content.blocks.at(0)?.id ?? null);
+  const [justSaved, setJustSaved] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const blocker = useUnsavedChangesGuard(editor.hasChanges);
-  const missing = editor.incompleteIds.length;
-  const invalidAccordions = editor.invalidAccordionIds.length;
+
+  const issues = useMemo(
+    () => listBlockIssues(editor.blocks, editor.incompleteIds, editor.invalidAccordionIds),
+    [editor.blocks, editor.incompleteIds, editor.invalidAccordionIds],
+  );
+  const invalidAnchorIds = useMemo(() => new Set(issues.map((issue) => issue.anchorId)), [issues]);
+
+  const saveState: SaveState = editor.pending
+    ? 'saving'
+    : editor.error?.conflict
+      ? 'conflict'
+      : issues.length > 0
+        ? 'invalid'
+        : editor.hasChanges
+          ? 'unsaved'
+          : editor.blocks.length === 0
+            ? 'empty'
+            : 'saved';
+
+  // The header is sticky; the student contents list and heading jumps sit just below it.
+  useEffect(() => {
+    const header = headerRef.current;
+    const root = rootRef.current;
+    if (!header || !root || typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty('--lx-sticky-offset', `${String(header.offsetHeight)}px`);
+    });
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => {
+      setNotice(null);
+    }, NOTICE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [notice]);
+
+  const showNotice = (message: string, saved = false) => {
+    setNotice({ id: Date.now(), message, saved });
+  };
+
+  const save = async () => {
+    const saved = await editor.save();
+    setJustSaved(saved);
+    if (saved) showNotice('Lesson saved', true);
+  };
+
+  const goToBlock = (anchorId: string) => {
+    setSelectedId(anchorId);
+    const target = document.getElementById(blockAnchorId(anchorId));
+    if (target) scrollToElement(target);
+  };
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div ref={rootRef} className="lesson-ui min-w-0">
       <LessonEditorHeader
+        ref={headerRef}
         lesson={lesson}
+        crumbs={crumbs}
         title={editor.title}
         titleIssue={editor.titleIssue}
         version={editor.version}
-        hasChanges={editor.hasChanges}
+        state={saveState}
         editCount={editor.editCount}
-        pending={editor.pending}
+        issueCount={issues.length}
+        justSaved={justSaved && !editor.hasChanges}
         view={view}
         onViewChange={setView}
         onTitleChange={editor.setTitle}
         onDiscard={() => {
           setDiscardOpen(true);
         }}
-        onSave={() => void editor.save()}
+        onSave={() => void save()}
+        onReload={onReload}
       />
-      {editor.error && (
-        <Alert>
-          {editor.error.message}
-          {editor.error.conflict && (
-            <Button type="button" variant="secondary" size="sm" onClick={onReload}>
-              Reload latest version
-            </Button>
-          )}
-        </Alert>
-      )}
-      {view === 'edit' && missing > 0 && (
-        <Alert>
-          {`${String(missing)} ${missing === 1 ? 'block needs' : 'blocks need'} a file before this lesson can be saved.`}
-        </Alert>
-      )}
-      {view === 'edit' && invalidAccordions > 0 && (
-        <Alert>
-          {`${String(invalidAccordions)} accordion ${invalidAccordions === 1 ? 'needs' : 'blocks need'} a title before this lesson can be saved.`}
-        </Alert>
-      )}
+
       {view === 'edit' ? (
-        <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
-          <div className="min-w-0">
+        <div className="le-grid">
+          <section aria-label="Lesson canvas" className="min-w-0">
+            {issues.length > 0 && (
+              <div className="le-banner" role="alert">
+                <LessonIcon name="warning" />
+                <div>
+                  <b>
+                    {issues.length === 1
+                      ? '1 block needs attention before this lesson can be saved.'
+                      : `${String(issues.length)} blocks need attention before this lesson can be saved.`}
+                  </b>
+                  <br />
+                  {issues.map((issue, index) => (
+                    <span key={issue.blockId}>
+                      {index > 0 && ' · '}
+                      <a
+                        href={`#${blockAnchorId(issue.anchorId)}`}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          goToBlock(issue.anchorId);
+                        }}
+                      >
+                        {issue.message}
+                      </a>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {editor.error && (
+              <div
+                className={editor.error.conflict ? 'le-banner le-banner-conflict' : 'le-banner'}
+                role="alert"
+              >
+                <LessonIcon name="warning" />
+                <div>
+                  <b>{editor.error.message}</b>
+                </div>
+                {editor.error.conflict && (
+                  <button type="button" className="lx-btn lx-btn-pr" onClick={onReload}>
+                    <LessonIcon name="reload" />
+                    Reload latest version
+                  </button>
+                )}
+              </div>
+            )}
             <BlockList
               key={editor.resetKey}
               blocks={editor.blocks}
@@ -79,35 +189,41 @@ export function LessonEditor({
               invalidAccordionIds={editor.invalidAccordionIds}
               changes={editor.changes}
               disabled={editor.pending}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
               onAdd={editor.addBlock}
               onAddColumnBlock={editor.addColumnBlock}
               onMove={editor.move}
               onReorder={editor.reorder}
               onRemove={editor.removeBlock}
-              onDuplicate={editor.duplicate}
+              onDuplicate={(id) => {
+                editor.duplicate(id);
+                showNotice('Block duplicated');
+              }}
               onRichTextChange={editor.updateRichText}
-              onAttachAsset={editor.attachAsset}
+              onAttachAsset={(id: string, asset: Asset) => {
+                editor.attachAsset(id, asset);
+                showNotice(
+                  asset.type === 'PPTX' ? 'File added' : `${getBlockLabel(asset.type)} added`,
+                );
+              }}
               onFieldChange={editor.setField}
               onAccordionTitleChange={editor.setAccordionTitle}
             />
-          </div>
+          </section>
           <LessonEditorSidebar
             blocks={editor.blocks}
             assets={editor.assets}
-            onViewChange={setView}
+            selectedId={selectedId}
+            invalidAnchorIds={invalidAnchorIds}
+            onSelect={setSelectedId}
+            onPreview={() => {
+              setView('preview');
+            }}
           />
         </div>
       ) : (
-        <div className="min-w-0 max-w-full space-y-5 overflow-x-clip border-t border-brand-line pt-5">
-          {editor.hasChanges && (
-            <p
-              className="inline-flex items-center gap-2 rounded-full bg-brand-draft px-3 py-1 text-xs font-medium text-brand-draft-ink"
-              role="status"
-            >
-              <span className="size-2 rounded-full bg-yellow-500" aria-hidden="true" />
-              Previewing unsaved changes
-            </p>
-          )}
+        <div className="le-preview">
           <LessonContentView
             blocks={editor.blocks}
             assets={editor.assets}
@@ -115,6 +231,7 @@ export function LessonEditor({
           />
         </div>
       )}
+
       <ConfirmDialog
         open={discardOpen}
         title="Discard unsaved changes?"
@@ -130,21 +247,22 @@ export function LessonEditor({
           setDiscardOpen(false);
         }}
       />
-      {editor.lastRemoved && view === 'edit' && (
-        <div
-          role="status"
-          className="fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-brand-navy px-4 py-3 text-sm text-white shadow-xl"
-        >
-          <span>{getBlockLabel(editor.lastRemoved.block.type)} block removed.</span>
-          <button
-            type="button"
-            aria-label="Undo remove"
-            className="font-semibold underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-white"
-            onClick={editor.undoRemove}
-          >
+      {editor.lastRemoved && view === 'edit' ? (
+        <div role="status" className="le-toast">
+          <span>{getBlockLabel(editor.lastRemoved.block.type)} block removed</span>
+          <button type="button" aria-label="Undo remove" onClick={editor.undoRemove}>
             Undo
           </button>
         </div>
+      ) : (
+        notice && (
+          <div key={notice.id} role="status" className="le-toast">
+            {notice.saved && <LessonIcon name="check" />}
+            {notice.saved
+              ? `${notice.message} · version ${String(editor.version)}`
+              : notice.message}
+          </div>
+        )
       )}
       <ConfirmDialog
         open={blocker.state === 'blocked'}
