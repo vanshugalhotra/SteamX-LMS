@@ -92,6 +92,67 @@
   --color-success-soft: #f1f8f3;
 }
 
+.lesson-rich-text .lesson-callout[data-callout='note'] .lesson-callout-heading {
+  color: var(--color-rt-note);
+}
+
+.lesson-rich-text .lesson-callout[data-callout='tip'] .lesson-callout-heading {
+  color: var(--color-rt-tip);
+}
+
+.lesson-rich-text .lesson-callout[data-callout='warning'] .lesson-callout-heading {
+  color: var(--color-rt-warning);
+}
+
+.lesson-rich-text .lesson-callout[data-callout='objective'] .lesson-callout-heading {
+  color: var(--color-rt-objective);
+}
+
+.lesson-rich-text ul[data-type='taskList'] > li > label {
+  position: relative;
+  display: inline-grid;
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  place-items: center;
+  margin-top: 0.25rem;
+}
+
+.lesson-rich-text ul[data-type='taskList'] > li > label > input[type='checkbox'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+
+.lesson-rich-text ul[data-type='taskList'] > li > label::after {
+  width: 0.45rem;
+  height: 0.25rem;
+  content: '';
+  border-bottom: 2px solid var(--color-brand-secondary);
+  border-left: 2px solid var(--color-brand-secondary);
+  opacity: 1;
+  transform: translateY(-0.1rem) rotate(-45deg);
+  pointer-events: none;
+}
+
+.lesson-rich-text ul[data-type='taskList'] > li[data-checked='true'] > label::after {
+  border-color: var(--color-brand-active-ink);
+  opacity: 1;
+}
+
+.lesson-rich-text .lesson-code-block {
+  margin: 0.75rem 0;
+}
+
+.lesson-rich-text .lesson-code-block pre {
+  margin: 0;
+  background: transparent;
+  padding: 0;
+}
+
 @theme inline {
   --font-sans: 'Poppins', system-ui, sans-serif;
   --color-background: var(--color-gray-50);

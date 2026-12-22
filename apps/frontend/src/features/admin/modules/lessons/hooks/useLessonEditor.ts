@@ -14,6 +14,7 @@ import {
   removeBlockWithLocation,
   restoreRemovedBlock,
   setBlockField,
+  summarizeBlockChanges,
   updateBlockById,
   type BlockContentField,
   type RemovedBlock,
@@ -54,6 +55,8 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     [blocks, savedBlocks],
   );
   const hasChanges = title.trim() !== savedTitle || blocksChanged;
+  const changes = useMemo(() => summarizeBlockChanges(savedBlocks, blocks), [savedBlocks, blocks]);
+  const editCount = changes.total + (title.trim() !== savedTitle ? 1 : 0);
 
   const incompleteIds = useMemo(
     () => (attempted ? findIncompleteBlockIds(blocks) : []),
@@ -226,6 +229,8 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     error,
     pending,
     hasChanges,
+    changes,
+    editCount,
     resetKey,
     discardChanges,
     save,

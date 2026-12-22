@@ -38,6 +38,7 @@ export function LessonEditor({
         titleIssue={editor.titleIssue}
         version={editor.version}
         hasChanges={editor.hasChanges}
+        editCount={editor.editCount}
         pending={editor.pending}
         view={view}
         onViewChange={setView}
@@ -76,6 +77,7 @@ export function LessonEditor({
               assets={editor.assets}
               incompleteIds={editor.incompleteIds}
               invalidAccordionIds={editor.invalidAccordionIds}
+              changes={editor.changes}
               disabled={editor.pending}
               onAdd={editor.addBlock}
               onAddColumnBlock={editor.addColumnBlock}

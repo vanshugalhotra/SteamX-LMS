@@ -1,5 +1,5 @@
 import { Editor, type JSONContent } from '@tiptap/core';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { RICH_TEXT_EXTENSIONS } from './rich-text-extensions';
 
 const NODES = new Set([
@@ -83,21 +83,9 @@ const DOC: JSONContent = {
   ],
 };
 
-const editors: Editor[] = [];
-
 function createEditor(content: string | JSONContent) {
-  const editor = new Editor({ extensions: RICH_TEXT_EXTENSIONS, content });
-  editors.push(editor);
-  return editor;
+  return new Editor({ extensions: RICH_TEXT_EXTENSIONS, content });
 }
-
-// ProseMirror schedules a 20ms DOM flush on updates. A live editor whose timer fires after
-// jsdom is torn down throws "document is not defined"; a destroyed one skips the flush.
-afterEach(() => {
-  editors.splice(0).forEach((editor) => {
-    editor.destroy();
-  });
-});
 
 function collect(node: JSONContent, found: { nodes: Set<string>; marks: Set<string> }) {
   if (node.type) found.nodes.add(node.type);
@@ -118,8 +106,10 @@ it('keeps palette values, callouts, checklists, tables and code through a save/r
   expect(html).toContain('data-color="green"');
   expect(html).toContain('data-callout="objective"');
   expect(html).toContain('lesson-callout-icon');
-  expect(html).toContain('Objective');
+  expect(html).toContain('Learning objective');
   expect(html).toContain('data-checked="true"');
+  expect(html).toContain('lesson-code-language');
+  expect(html).toContain('C++');
   expect(html).toContain('<th');
   expect(reloaded.getJSON()).toEqual(first.getJSON());
 });

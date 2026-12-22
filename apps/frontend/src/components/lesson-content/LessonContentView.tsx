@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { ChevronDown, FileText, Image as ImageIcon, Menu, ZoomIn } from 'lucide-react';
+import { ChevronDown, FileText, Image as ImageIcon, Lightbulb, Menu, ZoomIn } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -68,6 +68,7 @@ const PROSE_CLASS =
 interface TocHeading {
   id: string;
   label: string;
+  level: number;
 }
 
 interface HeadingCollection {
@@ -90,7 +91,8 @@ function collectDocHeadings(value: unknown, blockId: string, collection: Heading
       collection.nextId += 1;
       const label = nodeText(node).trim();
       ids.push(id);
-      if (label) collection.headings.push({ id, label });
+      const level = typeof node.attrs?.level === 'number' ? node.attrs.level : 2;
+      if (label) collection.headings.push({ id, label, level });
       return;
     }
     node.content?.forEach(visit);
@@ -125,6 +127,12 @@ function collectHeadings(blocks: LessonBlock[], prefix: string): HeadingCollecti
   return collection;
 }
 
+function isNarrowViewport() {
+  return (
+    typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 1023px)').matches
+  );
+}
+
 function getDocument(value: unknown): JSONContent {
   if (typeof value !== 'object' || value === null || !('type' in value)) return EMPTY_DOC;
   return value as JSONContent;
@@ -152,6 +160,12 @@ function RichTextView({ value, headingIds }: { value: unknown; headingIds: strin
       const id = headingIds.at(index);
       if (id) heading.id = id;
     });
+    editor.view.dom
+      .querySelectorAll<HTMLLIElement>('ul[data-type="taskList"] > li')
+      .forEach((item) => {
+        const taskText = item.querySelector('div > p')?.textContent;
+        if (!taskText?.replace(/[\s\u200B\uFEFF]/g, '')) item.hidden = true;
+      });
     // Checklists are display-only; keep students from tabbing to boxes that cannot change.
     editor.view.dom.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((box) => {
       box.disabled = true;
@@ -414,19 +428,39 @@ function LessonBlockView({
       return (
         <details
           data-variant={hint ? 'hint' : 'default'}
-          className="group/accordion min-w-0 rounded-2xl border border-brand-line px-4 py-3"
+          className="group/accordion min-w-0 rounded-2xl border border-brand-line bg-brand-side p-4"
         >
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg font-medium outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
             <span className="min-w-0">
-              {hint && <span className="mr-2 text-xs font-semibold text-primary">Hint</span>}
-              {title}
+              {hint ? (
+                <>
+                  <span className="inline-flex items-center gap-2 rounded-full bg-brand-draft px-3 py-1.5 text-sm font-semibold text-brand-draft-ink group-open/accordion:hidden">
+                    <Lightbulb className="size-4 shrink-0" aria-hidden="true" />
+                    {title}
+                  </span>
+                  <span className="hidden items-center gap-2 rounded-full border border-brand-accent bg-white px-3 py-1.5 text-sm font-semibold text-brand-navy group-open/accordion:inline-flex">
+                    <Lightbulb className="size-4 shrink-0" aria-hidden="true" />
+                    Hide
+                  </span>
+                </>
+              ) : (
+                title
+              )}
             </span>
-            <ChevronDown
-              className="size-3.5 shrink-0 transition-transform group-open/accordion:rotate-180"
-              aria-hidden="true"
-            />
+            {!hint && (
+              <ChevronDown
+                className="size-3.5 shrink-0 transition-transform group-open/accordion:rotate-180"
+                aria-hidden="true"
+              />
+            )}
           </summary>
-          <div className="pt-3">
+          <div
+            className={
+              hint
+                ? 'mt-3 rounded-2xl border border-dashed border-brand-accent bg-white px-4 py-6'
+                : 'pt-3'
+            }
+          >
             <RichTextView value={bodyDoc} headingIds={headingIdsByBlock.get(block.id) ?? []} />
           </div>
         </details>
@@ -496,7 +530,12 @@ export function LessonContentView({
   );
   const hasContents = headingCollection.headings.length >= 3;
   const [activeHeading, setActiveHeading] = useState(headingCollection.headings[0]?.id ?? '');
-  const [contentsOpen, setContentsOpen] = useState(true);
+  // On phones the contents sit above the lesson, so start collapsed to keep the text in view.
+  const [contentsOpen, setContentsOpen] = useState(
+    () =>
+      typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 1023px)').matches,
+  );
+  const minLevel = Math.min(...headingCollection.headings.map((heading) => heading.level));
 
   useEffect(() => {
     if (!hasContents) return;
@@ -530,7 +569,7 @@ export function LessonContentView({
     <section
       ref={rootRef}
       aria-label="Lesson preview"
-      className={`w-full min-w-0 max-w-full ${hasContents ? 'grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-10' : ''}`}
+      className={`w-full min-w-0 max-w-full ${hasContents ? 'grid gap-8 lg:grid-cols-[12.5rem_minmax(0,1fr)] lg:items-start lg:gap-10' : ''}`}
     >
       {hasContents && (
         <aside className="order-first min-w-0 lg:sticky lg:top-4 lg:self-start">
@@ -553,7 +592,7 @@ export function LessonContentView({
             id={`${contentsId}-contents-nav`}
             aria-label="Lesson contents"
             hidden={!contentsOpen}
-            className="mt-3 border-l border-brand-line"
+            className="mt-2 border-l-2 border-brand-line"
           >
             <ol>
               {headingCollection.headings.map((heading) => (
@@ -561,7 +600,10 @@ export function LessonContentView({
                   <a
                     href={`#${heading.id}`}
                     aria-current={activeHeading === heading.id ? 'location' : undefined}
-                    className={`-ml-0.5 block border-l-2 px-3 py-1.5 text-sm outline-none hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring ${
+                    style={{
+                      paddingLeft: `${String(0.75 + Math.min(heading.level - minLevel, 2) * 0.75)}rem`,
+                    }}
+                    className={`-ml-0.5 block border-l-2 py-1.5 pr-3 text-xs leading-snug outline-none hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring ${
                       activeHeading === heading.id
                         ? 'border-brand-primary font-semibold text-brand-navy'
                         : 'border-transparent text-gray-500'
@@ -573,6 +615,7 @@ export function LessonContentView({
                       target.closest('details')?.setAttribute('open', '');
                       scrollToElement(target);
                       setActiveHeading(heading.id);
+                      if (isNarrowViewport()) setContentsOpen(false);
                     }}
                   >
                     {heading.label}

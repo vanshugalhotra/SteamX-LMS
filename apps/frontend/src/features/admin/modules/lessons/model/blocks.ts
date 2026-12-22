@@ -348,3 +348,60 @@ export const ADDABLE_BLOCKS = (
 
 export type AddableBlock = (typeof ADDABLE_BLOCKS)[number];
 export const COLUMN_ADDABLE_BLOCKS = ADDABLE_BLOCKS.filter(({ type }) => type !== 'TWO_COLUMN');
+
+export interface BlockChangeSummary {
+  /** Top-level blocks that exist in both versions but whose content differs. */
+  editedIds: ReadonlySet<string>;
+  /** Top-level blocks that were not in the saved version. */
+  addedIds: ReadonlySet<string>;
+  removedCount: number;
+  reordered: boolean;
+  /** One per added, removed or edited block, plus one if the order changed. */
+  total: number;
+}
+
+/** Compares top-level blocks with the last saved version, for the editor's "Edited" markers. */
+export function summarizeBlockChanges(
+  saved: LessonContentBlock[],
+  current: LessonContentBlock[],
+): BlockChangeSummary {
+  const savedById = new Map(saved.map((block) => [block.id, JSON.stringify(block)]));
+  const editedIds = new Set<string>();
+  const addedIds = new Set<string>();
+  for (const block of current) {
+    const before = savedById.get(block.id);
+    if (before === undefined) addedIds.add(block.id);
+    else if (before !== JSON.stringify(block)) editedIds.add(block.id);
+  }
+  const currentIds = new Set(current.map((block) => block.id));
+  const removedCount = saved.filter((block) => !currentIds.has(block.id)).length;
+  const keptSaved = saved.filter((block) => currentIds.has(block.id)).map((block) => block.id);
+  const keptCurrent = current.filter((block) => savedById.has(block.id)).map((block) => block.id);
+  const reordered = keptSaved.some((id, index) => id !== keptCurrent[index]);
+  return {
+    editedIds,
+    addedIds,
+    removedCount,
+    reordered,
+    total: editedIds.size + addedIds.size + removedCount + (reordered ? 1 : 0),
+  };
+}
+
+export function countDocHeadings(blocks: LessonContentBlock[]): number {
+  const count = (node: JSONContent): number =>
+    (node.type === 'heading' && nodeHasText(node) ? 1 : 0) +
+    (node.type === 'heading' ? 0 : (node.content ?? []).reduce((sum, c) => sum + count(c), 0));
+  return visitBlocks(blocks).reduce((sum, block) => {
+    if (block.type === 'RICH_TEXT') return sum + count(getRichTextDoc(block));
+    if (block.type === 'ACCORDION') {
+      const body = block.content.body;
+      const doc = typeof body === 'object' && body !== null && 'doc' in body ? body.doc : undefined;
+      return sum + count(getRichTextDocument(doc));
+    }
+    return sum;
+  }, 0);
+}
+
+function nodeHasText(node: JSONContent): boolean {
+  return Boolean(node.text?.trim()) || (node.content ?? []).some(nodeHasText);
+}

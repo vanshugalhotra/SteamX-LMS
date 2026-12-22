@@ -1,14 +1,12 @@
 import { Popover } from '@base-ui/react/popover';
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { useEditorState, type ChainedCommands, type Editor } from '@tiptap/react';
+import { useEditorState, type Editor } from '@tiptap/react';
 import {
   AlignCenter,
   AlignJustify,
   AlignLeft,
   AlignRight,
   ALargeSmall,
-  BetweenHorizontalStart,
-  BetweenVerticalStart,
   ChevronDown,
   Ellipsis,
   Highlighter,
@@ -20,11 +18,10 @@ import {
   MessageSquareText,
   Pilcrow,
   RemoveFormatting,
-  Rows3,
   Table2,
-  TriangleAlert,
-  Trash2,
   Target,
+  Trash2,
+  TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
 import { LinkForm } from './LinkForm';
@@ -69,33 +66,6 @@ const ALIGNMENTS = [
   { label: 'Align right', value: 'right', icon: AlignRight },
   { label: 'Justify', value: 'justify', icon: AlignJustify },
 ] as const;
-
-const TABLE_CONTROLS: {
-  label: string;
-  icon: LucideIcon;
-  run: (chain: ChainedCommands) => ChainedCommands;
-  needs?: 'canDeleteRow' | 'canDeleteColumn';
-  danger?: boolean;
-}[] = [
-  { label: 'Toggle table header row', icon: Rows3, run: (c) => c.toggleHeaderRow() },
-  { label: 'Add table row', icon: BetweenHorizontalStart, run: (c) => c.addRowAfter() },
-  { label: 'Add table column', icon: BetweenVerticalStart, run: (c) => c.addColumnAfter() },
-  {
-    label: 'Remove table row',
-    icon: Rows3,
-    run: (c) => c.deleteRow(),
-    needs: 'canDeleteRow',
-    danger: true,
-  },
-  {
-    label: 'Remove table column',
-    icon: BetweenVerticalStart,
-    run: (c) => c.deleteColumn(),
-    needs: 'canDeleteColumn',
-    danger: true,
-  },
-  { label: 'Delete table', icon: Trash2, run: (c) => c.deleteTable(), danger: true },
-];
 
 interface PaletteOption {
   label: string;
@@ -231,6 +201,7 @@ export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [morePopupWidth, setMorePopupWidth] = useState(0);
   const [styleOpen, setStyleOpen] = useState(false);
   const [calloutOpen, setCalloutOpen] = useState(false);
   const state = useEditorState({
@@ -246,12 +217,7 @@ export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled
         getStringAttribute(e, 'paragraph', 'textAlign') ??
         getStringAttribute(e, 'heading', 'textAlign') ??
         'left',
-      codeLanguage: getStringAttribute(e, 'codeBlock', 'language') ?? '',
-      code: e.isActive('codeBlock'),
       calloutVariant: getStringAttribute(e, 'callout', 'variant') ?? '',
-      table: e.isActive('table'),
-      canDeleteRow: e.can().deleteRow(),
-      canDeleteColumn: e.can().deleteColumn(),
       blockStyle: e.isActive('heading', { level: 1 })
         ? 'Heading 1'
         : e.isActive('heading', { level: 2 })
@@ -513,7 +479,24 @@ export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled
         />
         {renderAction('Code block')}
 
-        <Popover.Root open={moreOpen} onOpenChange={setMoreOpen}>
+        <Popover.Root
+          open={moreOpen}
+          onOpenChange={(open) => {
+            setMoreOpen(open);
+            if (open) {
+              const editor = toolbarRef.current?.parentElement;
+              const editorRect = editor?.getBoundingClientRect();
+              const triggerRect = toolbarRef.current
+                ?.querySelector('[aria-label="More options"]')
+                ?.getBoundingClientRect();
+              const availableWidth =
+                editorRect && triggerRect
+                  ? triggerRect.right - Math.max(editorRect.left, 16)
+                  : (editorRect?.width ?? 784);
+              setMorePopupWidth(Math.max(0, Math.min(784, availableWidth, window.innerWidth - 32)));
+            }
+          }}
+        >
           <Popover.Trigger
             type="button"
             aria-label="More options"
@@ -529,11 +512,15 @@ export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Positioner side="bottom" align="end" sideOffset={6} className="z-50">
-              <Popover.Popup className="w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-brand-line bg-white p-3 shadow-xl outline-none">
-                <section aria-label="More text options">
-                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-600">
-                    Text
-                  </p>
+              <Popover.Popup
+                style={{ width: morePopupWidth || undefined, maxWidth: 'calc(100vw - 2rem)' }}
+                className="rounded-2xl border border-brand-line bg-brand-side p-3 shadow-xl outline-none"
+              >
+                <section
+                  className="flex flex-wrap items-center gap-3"
+                  aria-label="More text options"
+                >
+                  <p className="w-12 shrink-0 text-[10px] font-semibold text-gray-600">Text</p>
                   <div className="flex flex-wrap items-center gap-1">
                     {(['Strikethrough', 'Superscript', 'Subscript', 'Inline code'] as const).map(
                       renderAction,
@@ -549,10 +536,11 @@ export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled
                     />
                   </div>
                 </section>
-                <section className="mt-3 border-t border-brand-line pt-3" aria-label="Alignment">
-                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-600">
-                    Align
-                  </p>
+                <section
+                  className="mt-2 flex flex-wrap items-center gap-3 border-t border-brand-line pt-2"
+                  aria-label="Alignment"
+                >
+                  <p className="w-12 shrink-0 text-[10px] font-semibold text-gray-600">Align</p>
                   <div className="flex items-center gap-1" role="group" aria-label="Text alignment">
                     {ALIGNMENTS.map(({ label, value, icon: Icon }) => (
                       <ToolbarButton
@@ -570,83 +558,43 @@ export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled
                   </div>
                 </section>
                 <section
-                  className="mt-3 border-t border-brand-line pt-3"
+                  className="mt-2 flex flex-wrap items-center gap-3 border-t border-brand-line pt-2"
                   aria-label="Insert options"
                 >
-                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-600">
-                    Insert
-                  </p>
+                  <p className="w-12 shrink-0 text-[10px] font-semibold text-gray-600">Insert</p>
                   <div className="flex flex-wrap items-center gap-1">
-                    {(['Numbered list', 'Blockquote', 'Divider'] as const).map(renderAction)}
+                    {renderAction('Numbered list')}
+                    <ToolbarButton
+                      label="Insert callout"
+                      icon={MessageSquareText}
+                      disabled={disabled}
+                      onClick={() => {
+                        setMoreOpen(false);
+                        setCalloutOpen(true);
+                      }}
+                    />
+                    {renderAction('Blockquote')}
+                    {renderAction('Code block')}
+                    <ToolbarButton
+                      label="Insert table"
+                      icon={Table2}
+                      disabled={disabled}
+                      onClick={() => {
+                        editor
+                          .chain()
+                          .focus()
+                          .insertTable({ rows: 2, cols: 3, withHeaderRow: true })
+                          .run();
+                        setMoreOpen(false);
+                      }}
+                    />
+                    {renderAction('Divider')}
                   </div>
                 </section>
-                {state.code && (
-                  <section
-                    className="mt-3 border-t border-brand-line pt-3"
-                    aria-label="Code language"
-                  >
-                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-600">
-                      Code language
-                    </p>
-                    <div className="flex flex-wrap gap-1">
-                      {[
-                        { label: 'Plain text', value: '' },
-                        { label: 'Python', value: 'python' },
-                        { label: 'C++', value: 'cpp' },
-                        { label: 'JavaScript', value: 'javascript' },
-                        { label: 'HTML', value: 'html' },
-                        { label: 'Java', value: 'java' },
-                      ].map(({ label, value }) => (
-                        <button
-                          key={value || 'plain'}
-                          type="button"
-                          aria-pressed={state.codeLanguage === value}
-                          className="rounded-lg px-2 py-1.5 text-xs text-brand-navy outline-none hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-brand-side aria-pressed:font-semibold"
-                          onMouseDown={(event) => {
-                            event.preventDefault();
-                          }}
-                          onClick={() => {
-                            editor
-                              .chain()
-                              .focus()
-                              .updateAttributes('codeBlock', { language: value || null })
-                              .run();
-                            setMoreOpen(false);
-                          }}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                )}
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>
-
-        {state.table && (
-          <div
-            className="flex items-center gap-1 border-l border-brand-line pl-1"
-            role="group"
-            aria-label="Table controls"
-          >
-            {TABLE_CONTROLS.map((control) => {
-              const Icon = control.icon;
-              return (
-                <ToolbarButton
-                  key={control.label}
-                  label={control.label}
-                  icon={Icon}
-                  disabled={disabled || (control.needs !== undefined && !state[control.needs])}
-                  onClick={() => {
-                    control.run(editor.chain().focus()).run();
-                  }}
-                />
-              );
-            })}
-          </div>
-        )}
         <span className="ml-auto" aria-hidden="true" />
         {renderAction('Undo')}
         {renderAction('Redo')}

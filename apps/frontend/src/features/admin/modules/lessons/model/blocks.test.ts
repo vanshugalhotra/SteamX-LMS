@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   canDuplicateBlock,
   duplicateBlock,
@@ -8,6 +8,7 @@ import {
   reorderBlock,
   restoreRemovedBlock,
   setBlockField,
+  summarizeBlockChanges,
 } from './blocks';
 import { LESSON_MAX_BLOCKS } from '../config/lessons.config';
 import type { LessonContentBlock } from './types';
@@ -88,4 +89,23 @@ it('restores a removed column block to its original empty slot', () => {
   expect(removed.blocks[0].columns).toEqual([null, null]);
   if (!removed.removed) throw new Error('Expected the target block to be removed.');
   expect(restoreRemovedBlock(removed.blocks, removed.removed)[0].columns?.[0]?.id).toBe('child');
+});
+
+describe('summarizeBlockChanges', () => {
+  const block = (id: string, text = ''): LessonContentBlock => ({
+    id,
+    type: 'ACCORDION',
+    content: { title: text },
+  });
+
+  it('counts edited, added, removed and reordered blocks', () => {
+    const saved = [block('a'), block('b'), block('c')];
+    expect(summarizeBlockChanges(saved, saved).total).toBe(0);
+    const changed = summarizeBlockChanges([saved[0], saved[2], block('d')], saved);
+    expect(changed.removedCount).toBe(1);
+    expect(changed.addedIds.has('b')).toBe(true);
+    const edited = summarizeBlockChanges(saved, [block('a', 'x'), saved[1], saved[2]]);
+    expect([...edited.editedIds]).toEqual(['a']);
+    expect(summarizeBlockChanges(saved, [saved[1], saved[0], saved[2]]).reordered).toBe(true);
+  });
 });

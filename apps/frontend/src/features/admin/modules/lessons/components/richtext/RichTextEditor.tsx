@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ChainedCommands, Editor, JSONContent } from '@tiptap/react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { RICH_TEXT_CONTENT_CLASS, RICH_TEXT_EXTENSIONS } from './extensions';
+import { RichTextContextToolbar } from './RichTextContextToolbar';
 import { RichTextToolbar } from './RichTextToolbar';
 
 const CONTENT_CLASS =
@@ -269,6 +270,7 @@ export function RichTextEditor({
   return (
     <div ref={containerRef} className="relative rounded-xl border border-brand-line bg-white">
       <RichTextToolbar editor={editor} disabled={!editable} />
+      <RichTextContextToolbar editor={editor} containerRef={containerRef} disabled={!editable} />
       <EditorContent editor={editor} className={`${CONTENT_CLASS} ${RICH_TEXT_CONTENT_CLASS}`} />
       {editable && slash && (
         <div

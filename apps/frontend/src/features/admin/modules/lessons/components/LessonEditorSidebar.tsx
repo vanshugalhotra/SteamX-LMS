@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { Button } from '@/components/ui/button';
 import { scrollToElement } from '@/lib/scroll';
-import { getBlockLabel, getRichTextDoc } from '../model/blocks';
+import { Eye } from 'lucide-react';
+import { countDocHeadings, getBlockLabel, getRichTextDoc } from '../model/blocks';
 import type { LessonContent, LessonContentBlock } from '../model/types';
 import type { LessonEditorView } from './LessonEditorHeader';
 
@@ -55,6 +56,7 @@ export function LessonEditorSidebar({
   assets: LessonContent['assets'];
   onViewChange: (view: LessonEditorView) => void;
 }) {
+  const headingCount = useMemo(() => countDocHeadings(blocks), [blocks]);
   const [activeBlockId, setActiveBlockId] = useState(blocks.at(0)?.id ?? '');
   const blockIdsKey = blocks.map((block) => block.id).join('\u0000');
   const blockIds = useMemo(() => (blockIdsKey ? blockIdsKey.split('\u0000') : []), [blockIdsKey]);
@@ -85,8 +87,8 @@ export function LessonEditorSidebar({
 
   return (
     <aside className="space-y-4 xl:sticky xl:top-28">
-      <section className="rounded-2xl bg-brand-side p-4">
-        <h2 className="mb-2 text-sm font-semibold">Outline</h2>
+      <section className="rounded-3xl bg-brand-side p-5">
+        <h2 className="mb-3 text-sm font-bold">Outline</h2>
         {blocks.length ? (
           <nav aria-label="Block outline">
             <ol className="space-y-1">
@@ -105,8 +107,10 @@ export function LessonEditorSidebar({
                         scrollToElement(target);
                         setActiveBlockId(block.id);
                       }}
-                      className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-xs outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-ring ${
-                        active ? 'bg-white font-semibold shadow-sm' : 'text-gray-600'
+                      className={`flex min-w-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-ring ${
+                        active
+                          ? 'bg-white font-semibold text-brand-navy shadow-sm'
+                          : 'text-gray-600'
                       }`}
                     >
                       <span
@@ -124,32 +128,40 @@ export function LessonEditorSidebar({
           <p className="text-xs leading-5 text-gray-600">Blocks you add will appear here.</p>
         )}
       </section>
-      <section className="rounded-2xl bg-brand-side p-4">
-        <h2 className="text-sm font-semibold">Student view</h2>
+      <section className="rounded-3xl bg-brand-side p-5">
+        <h2 className="text-sm font-bold">Student view</h2>
         <p className="mt-1 text-xs leading-5 text-gray-600">
-          The student preview uses the same protected media and rich-text renderer as the lesson. A
-          contents list appears automatically when there are at least three headings.
+          A table of contents is built from the lesson’s headings and shown automatically when there
+          are 3 or more.{' '}
+          <strong className="font-semibold text-brand-navy">
+            This lesson has {String(headingCount)} {headingCount === 1 ? 'heading' : 'headings'}.
+          </strong>
         </p>
         <Button
           type="button"
-          variant="secondary"
-          className="mt-3 w-full"
+          variant="outline"
+          className="mt-3 w-full font-semibold"
           onClick={() => {
             onViewChange('preview');
           }}
         >
+          <Eye className="size-4" aria-hidden="true" />
           Preview as student
         </Button>
       </section>
-      <section className="rounded-2xl bg-brand-side p-4">
-        <h2 className="text-sm font-semibold">Quick insert</h2>
+      <section className="rounded-3xl bg-brand-side p-5">
+        <h2 className="text-sm font-bold">Quick insert</h2>
         <p className="mt-1 text-xs leading-5 text-gray-600">
-          Type <kbd className="rounded bg-white px-1">/</kbd> in a rich-text block to search
-          headings, lists, callouts, tables, code blocks, and dividers.
+          Type{' '}
+          <kbd className="rounded border border-brand-line bg-white px-1.5 font-mono text-[11px]">
+            /
+          </kbd>{' '}
+          at the start of a line, or after a space, to insert any block or element. Keep typing to
+          search.
         </p>
       </section>
-      <section className="rounded-2xl bg-brand-side p-4">
-        <h2 className="text-sm font-semibold">Move, duplicate, remove</h2>
+      <section className="rounded-3xl bg-brand-side p-5">
+        <h2 className="text-sm font-bold">Move, duplicate, remove</h2>
         <p className="mt-1 text-xs leading-5 text-gray-600">
           Drag a block or use the arrows to reorder. Duplicate adds a copy below. Remove can be
           undone briefly; it only removes the lesson reference, not the asset.
