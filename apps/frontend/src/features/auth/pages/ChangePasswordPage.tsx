@@ -61,9 +61,7 @@ export function ChangePasswordPage() {
   return (
     <AuthLayout>
       <p className="text-sm font-medium text-primary">Account security</p>
-      <h1 className="mt-1 text-xl font-semibold sm:text-2xl">
-        Set a new password
-      </h1>
+      <h1 className="mt-1 text-xl font-semibold sm:text-2xl">Set a new password</h1>
       <p className="mt-2 text-sm text-neutral-600">
         You need to change your password before continuing.
       </p>

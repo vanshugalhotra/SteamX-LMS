@@ -165,9 +165,7 @@ export function LoginPage() {
           strokeWidth={1.75}
           aria-hidden="true"
         />
-        <p>
-          Forgot your password or SteamX ID? Ask your teacher. They can reset it for you.
-        </p>
+        <p>Forgot your password or SteamX ID? Ask your teacher. They can reset it for you.</p>
       </div>
       {marketingUrl && (
         <a
