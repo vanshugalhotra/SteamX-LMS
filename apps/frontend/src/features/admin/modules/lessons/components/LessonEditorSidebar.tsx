@@ -23,7 +23,9 @@ function nodeText(node: JSONContent): string {
 function textLabel(block: LessonContentBlock): string {
   const doc = getRichTextDoc(block);
   const heading = doc.content?.find((node) => node.type === 'heading' && nodeText(node).trim());
-  const text = nodeText(heading ?? doc).replace(/\s+/g, ' ').trim();
+  const text = nodeText(heading ?? doc)
+    .replace(/\s+/g, ' ')
+    .trim();
   return text ? text.slice(0, OUTLINE_LABEL_MAX) : 'Empty text';
 }
 

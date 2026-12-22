@@ -43,12 +43,11 @@ it('keeps common formatting visible and groups the remaining actions in More opt
     expect(within(toolbar).getByRole('button', { name: label })).toBeInTheDocument();
   }
   const style = within(toolbar).getByRole('combobox', { name: 'Text style' });
-  expect(within(style).getAllByRole('option').map((option) => option.textContent)).toEqual([
-    'Paragraph',
-    'Heading 1',
-    'Heading 2',
-    'Heading 3',
-  ]);
+  expect(
+    within(style)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['Paragraph', 'Heading 1', 'Heading 2', 'Heading 3']);
   await user.keyboard('{Escape}');
   await user.click(within(toolbar).getByRole('button', { name: 'More options' }));
   expect(await screen.findByRole('button', { name: 'Strikethrough' })).toBeInTheDocument();

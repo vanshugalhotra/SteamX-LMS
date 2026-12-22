@@ -9,14 +9,14 @@ the limits in `validation/limits.ts`, and the rich-text whitelist in `rich-text/
 
 Every block is `{ id, type, content }`. Asset blocks also have a top-level `assetId`.
 
-| `type`       | `assetId` | `content`                                                      | Optional display option (inside `content`)                                    |
-| ------------ | --------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `RICH_TEXT`  | no        | `{ format: "tiptap", doc }`                                    |                                                                               |
-| `ACCORDION`  | no        | `{ title, body: { format: "tiptap", doc } }`                   | `variant`: `default`, `hint`                                                  |
-| `IMAGE`      | yes       | `{ alt?, caption? }`                                           | `size`: `small`, `medium`, `full`                                             |
-| `VIDEO`      | yes       | `{ caption? }`                                                 | `size`: `small`, `medium`, `full`                                             |
+| `type`       | `assetId` | `content`                                                      | Optional display option (inside `content`)                                     |
+| ------------ | --------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `RICH_TEXT`  | no        | `{ format: "tiptap", doc }`                                    |                                                                                |
+| `ACCORDION`  | no        | `{ title, body: { format: "tiptap", doc } }`                   | `variant`: `default`, `hint`                                                   |
+| `IMAGE`      | yes       | `{ alt?, caption? }`                                           | `size`: `small`, `medium`, `full`                                              |
+| `VIDEO`      | yes       | `{ caption? }`                                                 | `size`: `small`, `medium`, `full`                                              |
 | `PDF`        | yes       | `{ caption? }`                                                 | `display`: `card` (opens the viewer on demand), `viewer` (inline; the default) |
-| `TWO_COLUMN` | no        | `{}`, plus top-level `columns: [block \| null, block \| null]` | `gap`: `none`, `small`, `medium`, `large`; `split`: `50-50`, `33-67`, `67-33` |
+| `TWO_COLUMN` | no        | `{}`, plus top-level `columns: [block \| null, block \| null]` | `gap`: `none`, `small`, `medium`, `large`; `split`: `50-50`, `33-67`, `67-33`  |
 
 Titles, alt text and captions are trimmed. An empty optional alt text or caption is omitted.
 

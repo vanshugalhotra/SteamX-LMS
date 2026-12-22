@@ -57,7 +57,8 @@ export function highlightTokens(source: string, language: string): Token[] {
   if (language === 'html') return htmlTokens(source);
   const keywords = KEYWORDS[language];
   if (!keywords) return [];
-  const comment = language === 'python' ? String.raw`#[^\n]*` : String.raw`\/\/[^\n]*|\/\*[\s\S]*?\*\/`;
+  const comment =
+    language === 'python' ? String.raw`#[^\n]*` : String.raw`\/\/[^\n]*|\/\*[\s\S]*?\*\/`;
   const pattern = new RegExp(
     String.raw`(${comment})|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\x60[^\x60]*\x60)|(\b\d+(?:\.\d+)?\b)|(#?[A-Za-z_]\w*)(\s*\()?`,
     'g',

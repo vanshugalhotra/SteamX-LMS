@@ -18,8 +18,7 @@ const VIEW_OPTIONS = [
   { value: 'preview', label: 'Preview' },
 ] as const;
 
-const plural = (count: number, word: string) =>
-  `${String(count)} ${word}${count === 1 ? '' : 's'}`;
+const plural = (count: number, word: string) => `${String(count)} ${word}${count === 1 ? '' : 's'}`;
 
 export interface LessonBreadcrumb {
   courseTitle?: string;

@@ -52,27 +52,67 @@ const format = (
 ): SlashItem => ({ group: 'format', label, description, keywords, icon, run, ...extra });
 
 const SLASH_ITEMS: SlashItem[] = [
-  format('Heading 1', 'Large section title', 'heading title h1 large', 'text', (c) =>
-    c.setHeading({ level: 1 }), { tile: 'H1' }),
-  format('Heading 2', 'Medium section title', 'heading subheading h2', 'text', (c) =>
-    c.setHeading({ level: 2 }), { tile: 'H2' }),
-  format('Heading 3', 'Small section title', 'heading h3 small', 'text', (c) =>
-    c.setHeading({ level: 3 }), { tile: 'H3' }),
+  format(
+    'Heading 1',
+    'Large section title',
+    'heading title h1 large',
+    'text',
+    (c) => c.setHeading({ level: 1 }),
+    { tile: 'H1' },
+  ),
+  format(
+    'Heading 2',
+    'Medium section title',
+    'heading subheading h2',
+    'text',
+    (c) => c.setHeading({ level: 2 }),
+    { tile: 'H2' },
+  ),
+  format(
+    'Heading 3',
+    'Small section title',
+    'heading h3 small',
+    'text',
+    (c) => c.setHeading({ level: 3 }),
+    { tile: 'H3' },
+  ),
   format('Bullet list', 'Simple bulleted list', 'bullet list unordered', 'bulletList', (c) =>
     c.toggleBulletList(),
   ),
   format('Numbered list', 'Steps in order', 'numbered ordered list steps', 'orderedList', (c) =>
     c.toggleOrderedList(),
   ),
-  format('Checklist', 'List with check marks', 'checklist materials needed check', 'checklist', (c) =>
-    c.toggleTaskList(),
+  format(
+    'Checklist',
+    'List with check marks',
+    'checklist materials needed check',
+    'checklist',
+    (c) => c.toggleTaskList(),
   ),
-  format('Note', 'Callout box', 'callout note box info', 'callout', (c) =>
-    c.wrapIn('callout', { variant: 'note' }), { tone: 'var(--lx-t5)' }),
-  format('Tip', 'Callout box', 'callout tip', 'callout', (c) =>
-    c.wrapIn('callout', { variant: 'tip' }), { tone: 'var(--lx-y5)' }),
-  format('Warning', 'Callout box', 'callout warning caution danger safety', 'callout', (c) =>
-    c.wrapIn('callout', { variant: 'warning' }), { tone: 'var(--lx-c5)' }),
+  format(
+    'Note',
+    'Callout box',
+    'callout note box info',
+    'callout',
+    (c) => c.wrapIn('callout', { variant: 'note' }),
+    { tone: 'var(--lx-t5)' },
+  ),
+  format(
+    'Tip',
+    'Callout box',
+    'callout tip',
+    'callout',
+    (c) => c.wrapIn('callout', { variant: 'tip' }),
+    { tone: 'var(--lx-y5)' },
+  ),
+  format(
+    'Warning',
+    'Callout box',
+    'callout warning caution danger safety',
+    'callout',
+    (c) => c.wrapIn('callout', { variant: 'warning' }),
+    { tone: 'var(--lx-c5)' },
+  ),
   format(
     'Learning objective',
     'Callout box',
@@ -81,11 +121,13 @@ const SLASH_ITEMS: SlashItem[] = [
     (c) => c.wrapIn('callout', { variant: 'objective' }),
     { tone: 'var(--lx-m5)' },
   ),
-  format('Quote', 'Quoted text', 'quote blockquote citation', 'quote', (c) =>
-    c.toggleBlockquote(),
-  ),
-  format('Code block', 'Code with syntax colours', 'code snippet program python javascript', 'code', (c) =>
-    c.toggleCodeBlock(),
+  format('Quote', 'Quoted text', 'quote blockquote citation', 'quote', (c) => c.toggleBlockquote()),
+  format(
+    'Code block',
+    'Code with syntax colours',
+    'code snippet program python javascript',
+    'code',
+    (c) => c.toggleCodeBlock(),
   ),
   format('Table', 'Rows and columns', 'table grid rows columns', 'table', (c) =>
     c.insertTable({ rows: 2, cols: 3, withHeaderRow: true }),
@@ -217,7 +259,8 @@ export function RichTextEditor({
   };
 
   const setSlashState = (next: SlashState | null) => {
-    if (next && slashRef.current?.query !== next.query) setIndex(firstEnabled(findSlashItems(next.query)));
+    if (next && slashRef.current?.query !== next.query)
+      setIndex(firstEnabled(findSlashItems(next.query)));
     slashRef.current = next;
     setSlash(next);
     if (!next) {
@@ -239,7 +282,10 @@ export function RichTextEditor({
     }
     const before = $from.parent.textBetween(0, $from.parentOffset, '\n', '\ufffc');
     const match = /(?:^|\s)\/([\w-]*)$/u.exec(before.replace(/\u00a0/g, ' '));
-    if (!match || (match[1].length > MAX_UNMATCHED_QUERY && findSlashItems(match[1]).length === 0)) {
+    if (
+      !match ||
+      (match[1].length > MAX_UNMATCHED_QUERY && findSlashItems(match[1]).length === 0)
+    ) {
       setSlashState(null);
       return;
     }
@@ -287,7 +333,9 @@ export function RichTextEditor({
           // Step past disabled items, at most one full lap.
           const count = items.length;
           const next = items
-            .map((_, offset) => (slashIndexRef.current + step * (offset + 1) + count * count) % count)
+            .map(
+              (_, offset) => (slashIndexRef.current + step * (offset + 1) + count * count) % count,
+            )
             .find((index) => !isDisabled(items[index]));
           if (next !== undefined) setIndex(next);
           return true;
@@ -398,9 +446,7 @@ export function RichTextEditor({
                       applySlashItem(item, editor, slash);
                     }}
                   >
-                    <span className="le-tp">
-                      {item.tile ?? <LessonIcon name={item.icon} />}
-                    </span>
+                    <span className="le-tp">{item.tile ?? <LessonIcon name={item.icon} />}</span>
                     <span>
                       <b>{item.label}</b>
                       <small>{disabled ? blockReason : item.description}</small>

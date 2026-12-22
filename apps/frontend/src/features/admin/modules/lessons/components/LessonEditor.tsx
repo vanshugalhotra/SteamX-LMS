@@ -203,7 +203,9 @@ export function LessonEditor({
               onRichTextChange={editor.updateRichText}
               onAttachAsset={(id: string, asset: Asset) => {
                 editor.attachAsset(id, asset);
-                showNotice(asset.type === 'PPTX' ? 'File added' : `${getBlockLabel(asset.type)} added`);
+                showNotice(
+                  asset.type === 'PPTX' ? 'File added' : `${getBlockLabel(asset.type)} added`,
+                );
               }}
               onFieldChange={editor.setField}
               onAccordionTitleChange={editor.setAccordionTitle}
@@ -279,4 +281,3 @@ export function LessonEditor({
     </div>
   );
 }
-
