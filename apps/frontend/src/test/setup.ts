@@ -1,5 +1,10 @@
 import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
 import { vi } from 'vitest';
+
+// findBy*/waitFor default to 1s, which a busy CI runner can exceed while a
+// popover or mutation settles. A wrong result still fails, just later.
+configure({ asyncUtilTimeout: 3000 });
 
 vi.mock('@/lib/env', () => ({
   env: { VITE_API_URL: 'http://localhost:3333' },
