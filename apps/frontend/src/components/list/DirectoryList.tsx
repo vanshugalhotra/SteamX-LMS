@@ -92,10 +92,10 @@ export function DirectoryList<T>({
               to={card.to}
               aria-current={current ? 'true' : undefined}
               className={cn(
-                'outline-none focus-visible:ring-4 focus-visible:ring-ring/40',
+                'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                 card.content
-                  ? 'group block h-full overflow-hidden rounded-3xl bg-white shadow-sm transition-shadow duration-200 hover:shadow-md motion-reduce:transition-none'
-                  : 'flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 hover:shadow-md',
+                  ? 'group block h-full overflow-hidden rounded-lg border border-border bg-white transition-colors hover:border-neutral-400 motion-reduce:transition-none'
+                  : 'flex items-center gap-3 rounded-lg border border-border bg-white p-3 transition-colors hover:border-neutral-400 motion-reduce:transition-none',
                 current && 'ring-2 ring-coral-500',
               )}
             >

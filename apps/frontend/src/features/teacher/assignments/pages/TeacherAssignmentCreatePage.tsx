@@ -16,6 +16,7 @@ import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { toast } from 'sonner';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/choice';
 import { FormSection } from '@/components/form/FormSection';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
@@ -360,7 +361,7 @@ export function TeacherAssignmentCreatePage() {
     content = (
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
         {formError && <Alert>{formError}</Alert>}
-        <FormSection title="Assignment details" accent="coral">
+        <FormSection title="Assignment details">
           <FormField label="Title *" error={fieldErrors.title}>
             {(aria) => (
               <Input
@@ -402,18 +403,14 @@ export function TeacherAssignmentCreatePage() {
               />
             )}
           </FormField>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={allowResubmission}
-              onChange={(event) => {
-                setAllowResubmission(event.currentTarget.checked);
-              }}
-              disabled={create.isPending}
-              className="size-4 accent-coral-600"
-            />
-            Allow resubmission
-          </label>
+          <Checkbox
+            label="Allow resubmission"
+            checked={allowResubmission}
+            onChange={(event) => {
+              setAllowResubmission(event.currentTarget.checked);
+            }}
+            disabled={create.isPending}
+          />
         </FormSection>
         <AssignmentBlueprintEditor
           items={blueprintItems}
@@ -441,7 +438,7 @@ export function TeacherAssignmentCreatePage() {
           blockedByChoice={blueprintItems.some((item) => item.type === 'SINGLE_CHOICE')}
           errors={blueprintErrors}
         />
-        <FormSection title="Course anchor" accent="teal">
+        <FormSection title="Course anchor">
           {outline.isPending ? (
             <p role="status" className="text-sm text-gray-600">
               Loading course anchors…

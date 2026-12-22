@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/choice';
 import { FormSection } from '@/components/form/FormSection';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { ApiError } from '@/lib/api-client';
@@ -115,7 +116,7 @@ export function TeacherAssignmentEditPage() {
             description, due date, and resubmission setting remain editable where allowed.
           </Alert>
         )}
-        <FormSection title="Assignment details" accent="coral">
+        <FormSection title="Assignment details">
           <FormField label="Title *" error={fieldErrors.title}>
             {(aria) => (
               <Input
@@ -157,20 +158,16 @@ export function TeacherAssignmentEditPage() {
               />
             )}
           </FormField>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={allowResubmission}
-              onChange={(event) => {
-                setAllowResubmission(event.currentTarget.checked);
-              }}
-              disabled={update.isPending}
-              className="size-4 accent-coral-600"
-            />
-            Allow resubmission
-          </label>
+          <Checkbox
+            label="Allow resubmission"
+            checked={allowResubmission}
+            onChange={(event) => {
+              setAllowResubmission(event.currentTarget.checked);
+            }}
+            disabled={update.isPending}
+          />
         </FormSection>
-        <FormSection title="Anchor context" accent="teal">
+        <FormSection title="Anchor context">
           <div className="flex flex-wrap gap-2">
             {detail.moduleId && <Badge variant="neutral">Module anchor preserved</Badge>}
             {detail.lessonId && <Badge variant="neutral">Lesson anchor preserved</Badge>}

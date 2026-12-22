@@ -1,7 +1,6 @@
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import type { SchoolFormValues } from '../model/schemas';
 import type { SchoolStatusFilter } from '../model/types';
-import type { FormSectionAccent } from '@/components/form/FormSection';
 
 export const SCHOOLS_PAGE_SIZE = 10;
 export const SCHOOLS_SEARCH_MAX_LENGTH = 120;
@@ -9,7 +8,6 @@ export const SCHOOLS_SEARCH_MAX_LENGTH = 120;
 export interface SchoolFieldGroup {
   id: string;
   title: string;
-  accent: FormSectionAccent;
   fields: FieldConfig<SchoolFormValues>[];
 }
 
@@ -24,7 +22,6 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
     {
       id: 'basic',
       title: 'Basic information',
-      accent: 'coral',
       fields: [
         {
           name: 'name',
@@ -47,7 +44,6 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
     {
       id: 'address',
       title: 'School address',
-      accent: 'teal',
       fields: [
         { name: 'streetAddress', label: 'Street address', placeholder: 'Building, street, area' },
         { name: 'city', label: 'City', required: true, width: 'half' },
@@ -59,7 +55,6 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
     {
       id: 'contact',
       title: 'Contact information',
-      accent: 'yellow',
       fields: [
         { name: 'contactName', label: 'Contact person name', width: 'third' },
         {

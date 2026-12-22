@@ -1,6 +1,5 @@
 import { Pencil } from 'lucide-react';
 import type { FieldConfig } from '@/components/form/FormRenderer';
-import type { FormSectionAccent } from '@/components/form/FormSection';
 import { AvatarInitial } from '@/components/ui/avatar-initial';
 import { ButtonLink } from '@/components/ui/button-link';
 import type { DataTableColumn } from '@/components/ui/data-table';
@@ -83,7 +82,6 @@ export function getStudentColumns(
 export interface StudentFieldGroup {
   id: string;
   title: string;
-  accent: FormSectionAccent;
   fields: FieldConfig<StudentFormValues>[];
 }
 
@@ -92,7 +90,6 @@ export function getStudentFieldGroups(isEdit: boolean, classLabel = ''): Student
     {
       id: 'basic',
       title: 'Basic information',
-      accent: 'coral',
       fields: [
         { name: 'name', label: 'Full name', required: true, width: 'half' },
         { name: 'guardianName', label: 'Guardian name', width: 'half', placeholder: 'Optional' },
@@ -101,7 +98,6 @@ export function getStudentFieldGroups(isEdit: boolean, classLabel = ''): Student
     {
       id: 'school',
       title: 'School and class',
-      accent: 'teal',
       fields: [
         ...(isEdit
           ? ([
@@ -143,7 +139,6 @@ export function getStudentFieldGroups(isEdit: boolean, classLabel = ''): Student
     {
       id: 'account',
       title: 'Account',
-      accent: 'yellow',
       // On edit this section holds the status control (rendered by the form).
       fields: isEdit
         ? []

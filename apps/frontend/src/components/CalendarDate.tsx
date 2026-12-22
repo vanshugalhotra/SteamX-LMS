@@ -31,19 +31,18 @@ export function CalendarDate() {
     >
       <span
         aria-hidden="true"
-        className="grid h-12 w-11 shrink-0 grid-rows-[16px_3px_1fr] overflow-hidden rounded-xl border border-gray-200 bg-white text-center shadow-sm"
+        className="grid h-12 w-11 shrink-0 grid-rows-[16px_1fr] overflow-hidden rounded-lg border border-border bg-white text-center"
       >
-        <span className="bg-[#1B1840] text-[10px] leading-4 font-semibold text-white uppercase">
+        <span className="bg-secondary text-xs leading-4 font-medium text-secondary-foreground">
           {format(today, { month: 'short' })}
         </span>
-        <span className="h-0.75 shrink-0 bg-spectrum-x" />
-        <span className="grid flex-1 place-items-center text-[19px] leading-none font-bold text-[#1B1840]">
+        <span className="grid flex-1 place-items-center text-lg leading-none font-semibold text-neutral-900">
           {today.getDate()}
         </span>
       </span>
       <span className="hidden min-w-0 leading-tight sm:block">
-        <span className="block text-xs font-semibold text-brand-navy">{weekday}</span>
-        <span className="block truncate text-[11px] text-gray-600">{longDate}</span>
+        <span className="block text-sm font-medium text-neutral-900">{weekday}</span>
+        <span className="block truncate text-xs text-neutral-600">{longDate}</span>
       </span>
     </time>
   );

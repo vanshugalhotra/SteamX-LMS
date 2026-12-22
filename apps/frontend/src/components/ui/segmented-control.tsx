@@ -65,8 +65,8 @@ export function SegmentedControl<T extends string>({
       <p
         id={labelId}
         className={cn(
-          'text-xs font-medium',
-          inline ? 'text-gray-600' : 'mb-1.5',
+          'text-sm font-medium',
+          inline ? 'text-neutral-600' : 'mb-1 text-neutral-800',
           hideLabel && 'sr-only',
         )}
       >
@@ -76,9 +76,9 @@ export function SegmentedControl<T extends string>({
         role="radiogroup"
         aria-labelledby={labelId}
         className={cn(
-          'gap-1 rounded-xl border border-brand-line bg-brand-side p-1',
+          'gap-1 rounded-lg border border-border bg-neutral-100 p-1',
           inline ? 'inline-grid max-w-full' : 'grid',
-          compact ? 'h-9' : 'h-10.5',
+          compact ? 'h-9' : 'h-11',
         )}
         style={{
           gridTemplateColumns: `repeat(${String(options.length)}, ${inline ? 'max-content' : 'minmax(0, 1fr)'})`,
@@ -101,13 +101,13 @@ export function SegmentedControl<T extends string>({
                 onChange(option.value);
               }}
               className={cn(
-                'flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-xs font-medium text-gray-600 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
-                !compact && 'text-[13px]',
-                selected && 'bg-white text-brand-navy shadow-sm',
+                'flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 font-medium text-neutral-600 outline-none hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
+                compact ? 'text-xs' : 'text-sm',
+                selected && 'bg-white text-neutral-900 shadow-sm',
               )}
             >
               {Icon ? (
-                <Icon className="size-3.5" aria-hidden="true" />
+                <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />
               ) : option.dotClass ? (
                 <span
                   aria-hidden="true"

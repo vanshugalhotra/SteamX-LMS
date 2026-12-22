@@ -1,0 +1,124 @@
+# SteamX LMS: Design Guide
+
+Read this before changing any screen. It is the reference for how the LMS looks and behaves. Tokens live in `apps/frontend/src/index.css`; if you change a value there, change it here too.
+
+## 1. Feel
+
+- Professional, cheerful, trustworthy, calm: a well-run school, not a startup landing page.
+- Users: admins (few, desktop, want density), teachers (daily, task-focused, want speed), students (many, often under 18, need clarity and encouragement).
+- Cheer comes from spacing, friendly copy and small progress moments, not loud colour.
+
+**Never use:** gradients on surfaces or buttons, glass or blur, glow, neon, emoji as icons, pill buttons everywhere, heavy or stacked shadows, marketing-style hero blocks inside the app, placeholder copy ("Lorem ipsum", "Item 1", "Test").
+
+## 2. Colour
+
+Use tokens only. No hex values outside `index.css`.
+
+| Token                                   | Value                             | Use                                                                             |
+| --------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------- |
+| `primary`                               | `#0057d1`                         | Main action, links, focus ring, selected state                                  |
+| `primary-dark`                          | `#0a3f8f`                         | Hover/pressed, text on `primary-tint`                                           |
+| `primary-tint`                          | `#e6effc`                         | Selected rows, active nav item                                                  |
+| `secondary`                             | `#0b1b33`                         | Wordmark navy. Brand surfaces, and the `brand` button on coloured header panels |
+| `accent` / `accent-ink` / `accent-tint` | `#c85a15` / `#a34a12` / `#fdf0e6` | Progress and completion moments only                                            |
+
+**Neutrals (cool, navy-tinted):** 50 `#f7f8fa` (page background), 100 `#eff1f5` (muted fill, hover), 200 `#e2e6ec` (borders), 300 `#cbd2db` (button borders), 400 `#8a94a3` (input borders), 500 `#5f6b7d` (muted text, placeholders), 600 `#4b5565` (secondary text), 700 `#364152`, 800 `#1f2937` (body text), 900 `#0f1b2d` (headings). Cards are white. Never use pure black text.
+
+**Semantic:** solid for icons, borders and filled buttons; ink for text on tint; tint for backgrounds.
+
+| Tone    | Solid                                          | Ink       | Tint      |
+| ------- | ---------------------------------------------- | --------- | --------- |
+| Success | `#1a7f50`                                      | `#13643d` | `#e8f5ee` |
+| Warning | `#b27a00` (icons and borders only, never text) | `#7d5600` | `#fdf5dc` |
+| Danger  | `#c92a3a`                                      | `#9e1c2b` | `#fdecee` |
+| Info    | `#2b7a94`                                      | `#075c7a` | `#e5f5fa` |
+
+**Category colours** tell courses, avatars and asset types apart. They never signal status. Scales are `coral-*`, `teal-*`, `yellow-*`, `magenta-*` (50 to 900); the bases (500) are `#f07a4a`, `#12a594`, `#f2b705`, `#e05aad`. Put `neutral-900` text on a 500, never white. Prefer the 50 to 200 tints for large areas. The `logo-*` tokens are the raw logo colours, for small icons only.
+
+**Rules**
+
+- One primary action per screen.
+- Status is never colour alone: pair it with text or an icon.
+- Badges and notices use tints, not solid fills.
+- Contrast: body text at least 4.5:1, large text and control borders at least 3:1. Every token above meets this for its stated use.
+- Legacy names (`gray-*`, `brand-navy`, `brand-chip`, `brand-line`, `ink`…) are aliases kept for old pages. Don't use them in new code.
+
+## 3. Typography
+
+- **Fonts:** Inter for body and UI (`font-sans`, the default); Poppins 600 for headings (`font-heading`, applied to `h1` to `h4` automatically).
+- **Sizes:** `text-xs` 12, `text-sm` 14 (UI default), `text-base` 16 (student reading content and inputs on phones), `text-lg` 18, `text-xl` 24, `text-2xl` 32. Don't use `text-3xl` or larger, or arbitrary sizes like `text-[13px]`.
+- **Weights:** 400 body, 500 labels and buttons, 600 headings. No bold everywhere.
+- **Line height and length:** 1.5 for body, 1.25 for headings. Keep lines to about 70 characters.
+- **Case:** sentence case everywhere ("Add student"). No ALL CAPS.
+
+## 4. Spacing, shape, elevation
+
+- **Spacing (px):** 4, 8, 12, 16, 24, 32, 48, 64.
+- **Radius:** `rounded-lg` (8px) for cards, inputs and buttons; `rounded-sm` (4px) for badges; `rounded-full` only for avatars and switches.
+- **Borders:** 1px `border-border` (`neutral-200`). Prefer borders to shadows.
+- **Shadows:** `shadow-sm` is a faint card lift. `shadow-overlay` is only for modals, menus and toasts.
+- **Max widths:** 1200px for lists and detail pages, 720px for forms and reading content.
+
+## 5. Layout
+
+- **App shell:** left sidebar (icons on tablet, drawer on phone) and a top bar with the user menu.
+  - Admin: Dashboard, Schools, Users, Courses, Assets, Subscriptions, Deliveries.
+  - Teacher: Dashboard, My classes, Assignments, Grading.
+  - Student: Dashboard, My courses, Assignments, Grades.
+- **Page header:** breadcrumb (on detail and form pages), title, an optional one-line description, and one primary action on the right.
+- **Templates:**
+  - List: header, search, filters, table, pagination.
+  - Detail: header, summary, tabs or sections.
+  - Form: `FormPageLayout`, single column.
+- **Responsive:** design for 360, 768 and 1280px. Teacher and student screens must fully work on a phone. Admin screens are desktop-first but must not break on a phone.
+- **Touch targets:** at least 44px on teacher and student screens.
+
+## 6. Components
+
+Use the shared components; don't restyle them per page. If a page needs something new, add it to the shared set first.
+
+- **`components/ui/`:**
+  - Actions: `Button` (`default` primary, `secondary`, `ghost`, `danger`, `dangerOutline`, `brand` navy for header panels; `loading` prop), `ButtonLink`, `CopyButton`, `ActionMenu` (dropdown), `Tooltip`.
+  - Form controls: `Input`, `Textarea`, `Select`, `PasswordInput`, `NewPasswordInput`, `Checkbox`/`Radio` (`choice.tsx`), `Switch`, `SegmentedControl`, `AsyncSelect`, `FormField`.
+  - Data and status: `Table` (sortable, selectable, dense), `DataTable` (responsive card list), `Pagination`, `Badge`, `StatusBadge`, `AvatarInitial`, `Progress`, `StatsCard`, `Card`.
+  - Feedback: `Alert`, `Toaster` (call `toast.*` from `sonner`), `Modal`, `ConfirmDialog` (`tone="danger"` for destructive actions), `EmptyState`, `Skeleton`, `Spinner`.
+  - Navigation: `Tabs`, `Breadcrumb`, `BackLink`.
+- **`components/form/`:** `FormPageLayout`, `FormSection`, `FormRenderer` (config-driven fields), `FormActions` (sticky save bar).
+- **Icons:** Lucide only, stroke width 1.75, 16 or 20px.
+- **Focus:** 2px `primary` ring on every interactive element. Tab order follows reading order.
+
+## 7. Forms
+
+- One column on phones, a 6-column grid from tablet up (`width: 'full' | 'half' | 'third'` in field config).
+- **Label:** above the field. A red `*` marks required fields (`required` prop). Help text goes under the label (`help` prop). Errors go under the field, in plain words that say how to fix the problem.
+- **Inputs:** 44px tall (48px on the login screens); read-only fields have a grey fill; disabled fields are dimmed.
+- **Validation:** on blur (`mode: 'onTouched'`). Keep the user's input after a server error.
+- **Save bar:** `FormActions` sticks to the bottom. Cancel sits left of the main action; the main action names what it does and shows "Saving…" while busy.
+- **Leaving:** warn before leaving with unsaved changes (`useUnsavedChangesGuard`).
+
+## 8. Behaviour
+
+- **List pages:**
+  - Search, relevant filters and a sensible default sort.
+  - Result count and pagination.
+  - Loading skeleton.
+  - Empty state with a next step.
+  - Error state with a Retry button.
+- **Dangerous actions:** delete, deactivate, revoke and remove use a confirm dialog that names the thing and says what will happen.
+- **Sensitive results:** a new account or a password reset is shown once, with a copy button and a "this will not be shown again" note.
+- **Feedback:** every action gets a toast or an inline message. No silent success or failure.
+- **Errors:** never show codes or stack traces; show the request ID in small text.
+- **Copy buttons:** on IDs, SteamX IDs and credentials.
+- **Dates:** friendly form, with the full date on hover.
+- **Status words:** always Active, Inactive, Draft, Archived, Published or Expired, each with one badge style (`StatusBadge`).
+- **By role:**
+  - Students: warm and uncluttered, with a clear next step ("Continue lesson 3"), visible progress, and a small completion moment. Never show scores in a way that shames.
+  - Teachers: common tasks (enroll, grade, reset password) within two or three clicks. Remember their last filters.
+  - Admins: density, bulk actions, and quick filters ("Inactive", "Expiring soon").
+
+## 9. Working on the UI
+
+1. Change tokens first, then shared components, then pages.
+2. No hard-coded colour, radius, spacing or font size in pages.
+3. Check changed screens at 360, 768 and 1280px.
+4. Don't change backend behaviour while polishing the UI; list API needs separately.

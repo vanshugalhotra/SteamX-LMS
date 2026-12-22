@@ -60,15 +60,14 @@ export function ChangePasswordPage() {
 
   return (
     <AuthLayout>
-      <h1 className="text-2xl leading-tight font-semibold tracking-tight min-[600px]:text-[28px]">
-        Set a new password
-      </h1>
-      <p className="mt-2 mb-7 max-w-[36ch] text-gray-600">
+      <p className="text-sm font-medium text-primary">Account security</p>
+      <h1 className="mt-1 text-xl font-semibold sm:text-2xl">Set a new password</h1>
+      <p className="mt-2 text-sm text-neutral-600">
         You need to change your password before continuing.
       </p>
 
       {errorMessages.length > 0 && (
-        <Alert className="mb-5">
+        <Alert className="mt-6">
           {errorMessages.length === 1 ? (
             errorMessages[0]
           ) : (
@@ -83,6 +82,7 @@ export function ChangePasswordPage() {
 
       <form
         noValidate
+        className="mt-8"
         onSubmit={(e) => {
           void onSubmit(e);
         }}
@@ -92,9 +92,9 @@ export function ChangePasswordPage() {
             <PasswordInput
               {...control}
               {...register('currentPassword')}
-              className="bg-gray-100"
               autoComplete="current-password"
               placeholder="Enter your current password"
+              className="h-12"
               disabled={isSubmitting}
             />
           )}
@@ -113,8 +113,8 @@ export function ChangePasswordPage() {
                   value={field.value}
                   onValueChange={field.onChange}
                   onBlur={field.onBlur}
-                  className="bg-gray-100"
                   placeholder="Enter a new password"
+                  className="h-12"
                   disabled={isSubmitting}
                 />
               )}
@@ -127,9 +127,9 @@ export function ChangePasswordPage() {
             <PasswordInput
               {...control}
               {...register('confirmPassword')}
-              className="bg-gray-100"
               autoComplete="new-password"
               placeholder="Re-enter your new password"
+              className="h-12"
               disabled={isSubmitting}
             />
           )}
@@ -138,7 +138,7 @@ export function ChangePasswordPage() {
         <Button
           type="submit"
           size="lg"
-          className="mt-1.5 w-full shadow-lg shadow-coral-700/25"
+          className="mt-2 w-full"
           disabled={isSubmitting || logout.isPending}
         >
           {isSubmitting ? (

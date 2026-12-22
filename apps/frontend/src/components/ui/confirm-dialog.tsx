@@ -1,14 +1,17 @@
-import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from './button';
-import { useNativeDialog } from './use-native-dialog';
+import { Modal } from './modal';
 
 interface ConfirmDialogProps {
   open: boolean;
+  /** Name the thing being affected, e.g. "Remove Aarav Sharma from Robotics 7A?". */
   title: string;
+  /** Say what will happen. */
   description: string;
   confirmLabel: string;
   confirmDisabled?: boolean;
+  /** danger: delete, deactivate, revoke, remove. */
+  tone?: 'default' | 'danger';
   children?: ReactNode;
   pending?: boolean;
   pendingLabel?: string;
@@ -22,46 +25,39 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   confirmDisabled,
+  tone = 'default',
   children,
-  pending,
+  pending = false,
   pendingLabel = 'Working…',
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  const { dialogRef } = useNativeDialog(open);
-  const titleId = useId();
-  const descriptionId = useId();
-
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={titleId}
-      aria-describedby={descriptionId}
+    <Modal
+      open={open}
+      title={title}
+      description={description}
+      size="sm"
+      locked={pending}
       onClose={onCancel}
-      onCancel={(event) => {
-        if (pending) event.preventDefault();
-      }}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-gray-200 bg-white p-6 text-foreground shadow-2xl backdrop:bg-ink/40"
+      footer={
+        <>
+          <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant={tone === 'danger' ? 'danger' : 'default'}
+            loading={pending}
+            disabled={confirmDisabled === true}
+            onClick={onConfirm}
+          >
+            {pending ? pendingLabel : confirmLabel}
+          </Button>
+        </>
+      }
     >
-      <h2 id={titleId} className="text-lg font-semibold">
-        {title}
-      </h2>
-      <p id={descriptionId} className="mt-1.5 text-sm text-gray-600">
-        {description}
-      </p>
       {children}
-      <div className="mt-5 flex justify-end gap-3">
-        <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          disabled={pending === true || confirmDisabled === true}
-          onClick={onConfirm}
-        >
-          {pending ? pendingLabel : confirmLabel}
-        </Button>
-      </div>
-    </dialog>
+    </Modal>
   );
 }

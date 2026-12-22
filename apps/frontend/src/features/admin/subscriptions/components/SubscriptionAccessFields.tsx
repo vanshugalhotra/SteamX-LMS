@@ -25,7 +25,7 @@ export function SubscriptionAccessFields({
   courses,
 }: SubscriptionAccessFieldsProps) {
   return (
-    <FormSection title="Access" accent="coral">
+    <FormSection title="Access">
       <div className="grid gap-x-4 sm:grid-cols-2">
         <FormField label="School *" error={errors.schoolId?.message}>
           {(aria) => (

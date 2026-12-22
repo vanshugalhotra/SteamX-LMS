@@ -31,12 +31,14 @@ export function SearchBox({
   return (
     <label
       className={cn(
-        'portal-search-control flex max-w-xs min-w-0 flex-1 items-center gap-2 rounded-full bg-gray-100 px-5 py-3 text-gray-600',
-        'focus-within:portal-search-control focus-within:bg-white focus-within:text-brand-navy focus-within:shadow-[0_8px_22px_-10px_rgba(27,24,64,.35)]',
+        'flex h-11 max-w-xs min-w-0 flex-1 items-center gap-2 rounded-lg border border-input bg-white px-3 text-neutral-500 transition-colors hover:border-neutral-500 motion-reduce:transition-none',
+        'focus-within:border-primary focus-within:text-neutral-800 focus-within:ring-1 focus-within:ring-primary',
         className,
       )}
     >
-      {iconPosition === 'start' && <Search className="size-4 shrink-0" aria-hidden="true" />}
+      {iconPosition === 'start' && (
+        <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      )}
       <input
         type="search"
         value={value}
@@ -47,13 +49,14 @@ export function SearchBox({
         placeholder={placeholder}
         aria-label={label}
         className={cn(
-          'w-full min-w-0 bg-transparent text-xs text-foreground outline-none placeholder:text-gray-400',
-          iconPosition === 'start' && 'flex-1 text-sm',
+          'w-full min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-sm',
         )}
       />
-      {iconPosition === 'end' && <Search className="size-4 shrink-0" aria-hidden="true" />}
+      {iconPosition === 'end' && (
+        <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      )}
       {shortcut && (
-        <kbd className="shrink-0 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-semibold text-gray-600 max-sm:hidden">
+        <kbd className="shrink-0 rounded-sm border border-border bg-neutral-50 px-1.5 py-0.5 font-sans text-xs text-neutral-600 max-sm:hidden">
           Ctrl K
         </kbd>
       )}
@@ -85,7 +88,9 @@ export function ListToolbar<T extends string>({
       role="group"
       aria-label={filterLabel}
       className={cn(
-        segmented ? 'inline-flex gap-0.5 rounded-full bg-gray-100 p-1' : 'flex flex-wrap gap-2',
+        segmented
+          ? 'inline-flex gap-1 rounded-lg border border-border bg-neutral-100 p-1'
+          : 'flex flex-wrap gap-2',
         className,
       )}
     >
@@ -98,14 +103,20 @@ export function ListToolbar<T extends string>({
             onFilterChange(f.value);
           }}
           className={cn(
-            'rounded-full px-4 py-2 text-[11px] font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/40',
+            'inline-flex h-9 items-center text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             segmented
-              ? filter === f.value
-                ? 'bg-white text-foreground shadow-sm'
-                : 'text-gray-600'
-              : filter === f.value
-                ? 'bg-gray-900 text-white'
-                : 'bg-gray-100',
+              ? cn(
+                  'rounded-md px-3',
+                  filter === f.value
+                    ? 'bg-white text-neutral-900 shadow-sm'
+                    : 'text-neutral-600 hover:text-neutral-900',
+                )
+              : cn(
+                  'rounded-lg border px-3',
+                  filter === f.value
+                    ? 'border-primary bg-primary-tint text-primary-dark'
+                    : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100',
+                ),
           )}
         >
           {f.indicatorClassName && (

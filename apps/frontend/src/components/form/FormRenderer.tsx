@@ -18,7 +18,6 @@ import { NewPasswordInput } from '@/components/ui/new-password-input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { cn } from '@/lib/utils';
 
 export interface FieldOption {
   value: string;
@@ -28,6 +27,8 @@ export interface FieldOption {
 export interface FieldConfig<T extends FieldValues> {
   name: Path<T>;
   label: string;
+  /** Short hint shown under the label. */
+  help?: string;
   /** `new-password` sets someone's password: policy checklist and a Generate button. */
   type?:
     'text' | 'email' | 'tel' | 'password' | 'new-password' | 'select' | 'async-select' | 'textarea';
@@ -125,7 +126,7 @@ export function FormRenderer<T extends FieldValues>({
   const errorMap = errors as Record<string, { message?: unknown } | undefined>;
 
   return (
-    <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-6">
+    <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-6">
       {fields.map((field) => {
         const message = errorMap[field.name]?.message;
         const isDisabled = Boolean(disabled) || Boolean(field.readOnly);
@@ -133,7 +134,9 @@ export function FormRenderer<T extends FieldValues>({
         return (
           <div key={field.name} className={SPAN[field.width ?? 'full']}>
             <FormField
-              label={field.required ? `${field.label} *` : field.label}
+              label={field.label}
+              help={field.help}
+              required={field.required}
               error={typeof message === 'string' ? message : undefined}
             >
               {(aria) => {
@@ -176,7 +179,6 @@ export function FormRenderer<T extends FieldValues>({
                       placeholder={field.placeholder}
                       disabled={disabled}
                       readOnly={field.readOnly}
-                      className={cn(field.readOnly && 'border-dashed bg-gray-50 text-gray-600')}
                     />
                   );
                 }
@@ -194,7 +196,6 @@ export function FormRenderer<T extends FieldValues>({
                           onValueChange={f.onChange}
                           onBlur={f.onBlur}
                           placeholder={field.placeholder}
-                          className="h-10.5"
                           disabled={disabled}
                           allowGenerate
                         />
@@ -209,7 +210,6 @@ export function FormRenderer<T extends FieldValues>({
                       {...register(field.name)}
                       placeholder={field.placeholder}
                       maxLength={field.maxLength}
-                      className="h-10.5"
                       autoComplete={field.autoComplete ?? 'new-password'}
                       disabled={disabled}
                     />
@@ -223,10 +223,6 @@ export function FormRenderer<T extends FieldValues>({
                     placeholder={field.placeholder}
                     maxLength={field.maxLength}
                     readOnly={field.readOnly}
-                    className={cn(
-                      'h-10.5',
-                      field.readOnly && 'border-dashed bg-gray-50 text-gray-600',
-                    )}
                     autoComplete={field.autoComplete ?? 'off'}
                     autoCapitalize={field.autoCapitalize}
                     disabled={disabled}

@@ -130,7 +130,11 @@ describe('TeacherDeliveryPage', () => {
     expect(screen.queryByRole('link', { name: 'Assignments' })).not.toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('link', { name: 'Back to my deliveries' }));
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', {
+        name: 'My Deliveries',
+      }),
+    );
     expect(screen.getByText('My deliveries')).toBeInTheDocument();
   });
 

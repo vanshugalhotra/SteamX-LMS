@@ -7,6 +7,7 @@ import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { FormActions } from '@/components/form/FormActions';
 import type { AsyncOption } from '@/components/ui/async-select';
 import {
   API_ERROR_CODE,
@@ -81,6 +82,7 @@ export function StudentForm({
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<StudentFormValues>({
+    mode: 'onTouched',
     resolver: zodResolver(student ? editStudentSchema : createStudentSchema),
     defaultValues: toDefaults(student, schoolName),
   });
@@ -225,7 +227,7 @@ export function StudentForm({
         {getStudentFieldGroups(Boolean(student), classLabel)
           .filter((group) => group.fields.length > 0 || (student && group.id === 'account'))
           .map((group) => (
-            <FormSection key={group.id} title={group.title} accent={group.accent}>
+            <FormSection key={group.id} title={group.title}>
               {group.fields.length > 0 && (
                 <FormRenderer
                   fields={group.fields}
@@ -273,19 +275,12 @@ export function StudentForm({
             </FormSection>
           ))}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-5">
-          <p className="text-xs text-gray-600">
-            <span className="text-coral-600">*</span> Required fields
-          </p>
-          <div className="ml-auto flex gap-3">
-            <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? 'Saving…' : student ? 'Save changes' : 'Create student'}
-            </Button>
-          </div>
-        </div>
+        <FormActions
+          busy={busy}
+          submitLabel={student ? 'Save changes' : 'Create student'}
+          onCancel={onCancel}
+          showRequiredNote
+        />
 
         {student && (
           <RenameSteamxIdDialog

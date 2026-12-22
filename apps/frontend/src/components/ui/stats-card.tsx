@@ -1,11 +1,13 @@
 import { cn } from '@/lib/utils';
+import { Skeleton } from './skeleton';
 
+// Soft category tints; "plain" is the default white card.
 const TONES = {
-  teal: 'bg-teal-500 text-brand-navy',
-  yellow: 'bg-yellow-500 text-brand-navy',
-  coral: 'bg-coral-500 text-brand-navy',
-  rose: 'bg-magenta-500 text-gray-900',
-  plain: 'bg-gray-50 text-foreground',
+  teal: 'border-teal-200 bg-teal-50',
+  yellow: 'border-yellow-300 bg-yellow-50',
+  coral: 'border-coral-200 bg-coral-50',
+  rose: 'border-magenta-200 bg-magenta-50',
+  plain: 'border-border bg-white',
 } as const;
 
 interface StatsCardProps {
@@ -18,16 +20,23 @@ interface StatsCardProps {
 
 export function StatsCard({ label, value, hint, tone = 'plain', isPending }: StatsCardProps) {
   return (
-    <div className={cn('flex min-h-30 flex-col justify-between rounded-2xl p-5', TONES[tone])}>
+    <div
+      className={cn(
+        'flex min-h-30 flex-col justify-between rounded-lg border p-4 text-neutral-900',
+        TONES[tone],
+      )}
+    >
       <div>
+        <p className="text-sm font-medium text-neutral-600">{label}</p>
         {isPending ? (
-          <div className="h-8 w-16 animate-pulse rounded bg-white/40" aria-hidden="true" />
+          <Skeleton className="mt-2 h-8 w-16" />
         ) : (
-          <p className="text-3xl leading-none font-semibold">{value?.toLocaleString() ?? '-'}</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums">
+            {value?.toLocaleString() ?? '-'}
+          </p>
         )}
-        <p className="mt-2 text-xs font-medium">{label}</p>
       </div>
-      {hint && <p className="mt-3 text-[10px]">{hint}</p>}
+      {hint && <p className="mt-3 text-xs text-neutral-600">{hint}</p>}
     </div>
   );
 }

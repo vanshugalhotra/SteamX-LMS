@@ -6,6 +6,7 @@ import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
+import { FormActions } from '@/components/form/FormActions';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -48,6 +49,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<DeliveryFormValues>({
+    mode: 'onTouched',
     resolver: zodResolver(deliveryFormSchema),
     defaultValues: {
       schoolId: delivery?.schoolId ?? '',
@@ -106,7 +108,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
       </div>
       {formError && <Alert>{formError}</Alert>}
       {delivery ? (
-        <FormSection title="Delivery name" accent="teal">
+        <FormSection title="Delivery name">
           <FormField label="Name *" error={errors.label?.message}>
             {(aria) => (
               <Input
@@ -122,7 +124,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
         </FormSection>
       ) : (
         <>
-          <FormSection title="Delivery details" accent="coral">
+          <FormSection title="Delivery details">
             <FormField label="School *" error={errors.schoolId?.message}>
               {(aria) => (
                 <Controller
@@ -199,20 +201,14 @@ export function DeliveryForm(props: DeliveryFormProps) {
           </p>
         </>
       )}
-      <div className="flex flex-wrap justify-end gap-3 border-t border-gray-200 pt-5">
-        <Button type="button" variant="secondary" disabled={busy} onClick={props.onCancel}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={
-            busy ||
-            (isCreate && (courses.isPending || courses.isError || !courses.data.items.length))
-          }
-        >
-          {busy ? 'Saving…' : delivery ? 'Save name' : 'Create delivery'}
-        </Button>
-      </div>
+      <FormActions
+        busy={busy}
+        submitLabel={delivery ? 'Save name' : 'Create delivery'}
+        onCancel={props.onCancel}
+        submitDisabled={
+          isCreate && (courses.isPending || courses.isError || !courses.data.items.length)
+        }
+      />
     </form>
   );
 }

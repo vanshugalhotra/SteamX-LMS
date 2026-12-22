@@ -6,7 +6,7 @@ import { FormRenderer } from '@/components/form/FormRenderer';
 import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { FormActions } from '@/components/form/FormActions';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { getSchoolFieldGroups } from '../config/schools.config';
 import { createSchoolSchema, editSchoolSchema, type SchoolFormValues } from '../model/schemas';
@@ -70,6 +70,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
     setFocus,
     formState: { errors, isSubmitting },
   } = useForm<SchoolFormValues>({
+    mode: 'onTouched',
     resolver: zodResolver(school ? editSchoolSchema : createSchoolSchema),
     defaultValues: toDefaults(school),
   });
@@ -153,7 +154,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
 
         <div className="min-w-0">
           {getSchoolFieldGroups(Boolean(school)).map((group, index) => (
-            <FormSection key={group.id} title={group.title} accent={group.accent}>
+            <FormSection key={group.id} title={group.title}>
               <FormRenderer
                 fields={group.fields}
                 register={register}
@@ -177,19 +178,12 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
             </FormSection>
           ))}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-5">
-            <p className="text-xs text-gray-600">
-              <span className="text-coral-600">*</span> Required fields
-            </p>
-            <div className="ml-auto flex gap-3">
-              <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? 'Saving…' : school ? 'Save changes' : 'Create school'}
-              </Button>
-            </div>
-          </div>
+          <FormActions
+            busy={busy}
+            submitLabel={school ? 'Save changes' : 'Create school'}
+            onCancel={onCancel}
+            showRequiredNote
+          />
         </div>
       </form>
 

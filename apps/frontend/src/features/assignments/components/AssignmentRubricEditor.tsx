@@ -1,6 +1,7 @@
 import { Alert } from '@/components/ui/alert';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import type { AssignmentDefaults, AssignmentRubricCategory } from '../model/types';
 
 interface Props {
@@ -39,22 +40,13 @@ export function AssignmentRubricEditor({
           <h2 className="text-[17px] font-bold text-brand-navy">Rubric</h2>
           <p className="mt-1 text-[13px] text-gray-500">{description}</p>
         </div>
-        <label className="flex min-h-10 shrink-0 cursor-pointer items-center gap-2.5 text-[13.5px] font-semibold text-brand-navy">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={enabled}
-            disabled={disabled}
-            aria-label={toggleLabel}
-            className={`relative h-6.5 w-11 appearance-none rounded-full border-0 outline-none transition-colors before:absolute before:left-0.75 before:top-0.75 before:size-5 before:rounded-full before:bg-white before:shadow-sm before:transition-transform before:content-[''] checked:before:translate-x-4.5 ${
-              enabled ? 'bg-brand-navy' : 'bg-[#D6D4E3]'
-            } ${disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer'} focus-visible:ring-4 focus-visible:ring-[#2F6BFF]/40`}
-            onChange={(event) => {
-              onEnabledChange(event.target.checked);
-            }}
-          />
-          {toggleLabel}
-        </label>
+        <Switch
+          label={toggleLabel}
+          checked={enabled}
+          disabled={disabled}
+          onCheckedChange={onEnabledChange}
+          className="shrink-0 font-medium"
+        />
       </div>
       {blockedByChoice && (
         <Alert className="mt-4">A rubric is unavailable for all-Single-choice blueprints.</Alert>

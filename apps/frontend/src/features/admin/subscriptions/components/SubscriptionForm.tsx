@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { FormActions } from '@/components/form/FormActions';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
@@ -91,6 +91,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
     setFocus,
     formState: { errors, isSubmitting },
   } = useForm<SubscriptionFormValues>({
+    mode: 'onTouched',
     resolver: zodResolver(subscriptionFormSchema),
     defaultValues: {
       schoolId: subscription?.schoolId ?? '',
@@ -182,7 +183,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
       )}
 
       {subscription ? (
-        <FormSection title="Access" accent="coral">
+        <FormSection title="Access">
           <div className="grid gap-x-4 sm:grid-cols-2">
             <FormField label="School">
               {(aria) => (
@@ -212,30 +213,21 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
         startDateDisabled={mode === 'edit'}
       />
 
-      <div className="flex flex-wrap justify-end gap-3 border-t border-gray-200 pt-5">
-        <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={
-            busy ||
-            (!subscription && (courses.isPending || courses.isError || !courses.data.items.length))
-          }
-        >
-          {busy
-            ? mode === 'create'
-              ? 'Creating…'
-              : mode === 'edit'
-                ? 'Saving…'
-                : 'Renewing…'
-            : mode === 'create'
-              ? 'Create subscription'
-              : mode === 'edit'
-                ? 'Save changes'
-                : 'Renew subscription'}
-        </Button>
-      </div>
+      <FormActions
+        busy={busy}
+        busyLabel={mode === 'create' ? 'Creating…' : mode === 'edit' ? 'Saving…' : 'Renewing…'}
+        submitLabel={
+          mode === 'create'
+            ? 'Create subscription'
+            : mode === 'edit'
+              ? 'Save changes'
+              : 'Renew subscription'
+        }
+        onCancel={onCancel}
+        submitDisabled={
+          !subscription && (courses.isPending || courses.isError || !courses.data.items.length)
+        }
+      />
     </form>
   );
 }

@@ -162,21 +162,21 @@ describe('DashboardPage', () => {
     expect(teachersCard).toHaveAttribute('href', PATHS.admin.teachers);
     const studentsCard = screen.getByRole('link', { name: 'Active students: 100. View students' });
     expect(studentsCard).toHaveAttribute('href', PATHS.admin.students);
-    expect(schoolsCard.querySelector('svg g')).toHaveClass('fill-[#2F6BFF]');
+    expect(schoolsCard.querySelector('svg g')).toHaveClass('fill-logo-blue');
     expect(schoolsCard.querySelector('svg')?.parentElement).toHaveClass('bg-coral-200');
     expect(
       screen
         .getByRole('link', { name: 'Valid subscriptions: 30. View subscriptions' })
         .querySelector('svg g'),
-    ).toHaveClass('fill-[#B02BD8]');
+    ).toHaveClass('fill-logo-magenta');
     expect(
       screen
         .getByRole('link', { name: 'Valid subscriptions: 30. View subscriptions' })
         .querySelector('svg')?.parentElement,
     ).toHaveClass('bg-teal-200');
-    expect(teachersCard.querySelector('svg g')).toHaveClass('fill-[#F2336E]');
+    expect(teachersCard.querySelector('svg g')).toHaveClass('fill-logo-red');
     expect(teachersCard.querySelector('svg')?.parentElement).toHaveClass('bg-yellow-200');
-    expect(studentsCard.querySelector('svg g')).toHaveClass('fill-[#19D3F3]');
+    expect(studentsCard.querySelector('svg g')).toHaveClass('fill-logo-cyan');
     expect(studentsCard.querySelector('svg')?.parentElement).toHaveClass('bg-magenta-200');
 
     expect(screen.getByText('Showing 1 of 25 reported')).toBeInTheDocument();

@@ -1,8 +1,9 @@
+/** Thin bar along the top of a form card. Segmented shows the four logo category hues. */
 export function FormAccentBar({ segmented = false }: { segmented?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-0 flex h-1 overflow-hidden rounded-t-2xl"
+      className="pointer-events-none absolute inset-x-0 top-0 flex h-1 overflow-hidden rounded-t-lg"
     >
       {segmented ? (
         <>
@@ -12,13 +13,7 @@ export function FormAccentBar({ segmented = false }: { segmented?: boolean }) {
           <span className="flex-1 bg-coral-500" />
         </>
       ) : (
-        <span
-          className="w-full"
-          style={{
-            backgroundImage:
-              'linear-gradient(90deg, #ff9a1f, var(--color-brand-primary), #ed2b91, #9b2bff, #2364ff, #00cce8)',
-          }}
-        />
+        <span className="w-full bg-primary" />
       )}
     </span>
   );
