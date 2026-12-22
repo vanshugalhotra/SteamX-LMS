@@ -8,11 +8,13 @@ import {
   COLUMN_GAPS,
   COLUMN_SPLITS,
   MEDIA_SIZES,
+  PDF_DISPLAYS,
 } from '@/components/lesson-content/content-options';
 
 type BlockType = LessonContentBlock['type'];
 
-export type BlockContentField = 'alt' | 'caption' | 'size' | 'gap' | 'split' | 'variant';
+export type BlockContentField =
+  'alt' | 'caption' | 'size' | 'gap' | 'split' | 'variant' | 'display';
 
 export interface RemovedBlock {
   block: LessonContentBlock;
@@ -21,7 +23,7 @@ export interface RemovedBlock {
   column?: 0 | 1;
 }
 
-export { ACCORDION_VARIANTS, COLUMN_GAPS, COLUMN_SPLITS, MEDIA_SIZES };
+export { ACCORDION_VARIANTS, COLUMN_GAPS, COLUMN_SPLITS, MEDIA_SIZES, PDF_DISPLAYS };
 
 export interface BlockMeta {
   label: string;
@@ -87,7 +89,8 @@ export const BLOCK_META: Partial<Record<BlockType, BlockMeta>> = {
   PDF: {
     label: 'PDF',
     icon: 'pdf',
-    create: newAssetBlock('PDF'),
+    // New PDFs start as a compact card so a long handout doesn't push the lesson down.
+    create: () => ({ ...newAssetBlock('PDF')(), content: { display: 'card' } }),
     assetType: 'PDF',
     fields: [CAPTION],
   },

@@ -423,15 +423,12 @@
   font-weight: 700;
 }
 .le-sw button[aria-pressed='true'] b {
-  box-shadow: 0 0 0 2px var(--lx-app), 0 0 0 4px var(--lx-ink);
+  box-shadow:
+    0 0 0 2px var(--lx-app),
+    0 0 0 4px var(--lx-ink);
 }
 .le-sw b.le-none {
-  background: linear-gradient(
-    135deg,
-    transparent 46%,
-    var(--lx-m7) 46% 54%,
-    transparent 54%
-  );
+  background: linear-gradient(135deg, transparent 46%, var(--lx-m7) 46% 54%, transparent 54%);
 }
 .le-cl3 {
   display: grid;
@@ -559,6 +556,21 @@
   background: linear-gradient(135deg, var(--k), color-mix(in srgb, var(--k) 45%, var(--lx-y5)));
   color: #fff;
 }
+.le-th-video {
+  background: var(--lx-t5);
+}
+.le-th .lx-i {
+  width: 20px;
+  height: 20px;
+}
+/* Editor video frame: teal stand-in until the first frame paints. */
+.le-vf {
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--lx-t5), color-mix(in srgb, var(--lx-t5) 70%, #fff));
+}
+.le-vf[data-loaded] {
+  background: none;
+}
 .le-pg {
   display: grid;
   width: 44px;
@@ -677,18 +689,6 @@
 .le-apk button:hover {
   background: var(--lx-chip);
 }
-.le-acp {
-  margin-top: 14px;
-  border-top: 1px dashed var(--lx-line);
-  padding-top: 12px;
-}
-.le-acpl {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--lx-mute);
-  font-size: 11px;
-  font-weight: 500;
-}
 
 /* ---------- rich text toolbar ---------- */
 .le-tb {
@@ -788,7 +788,9 @@
   padding: 4px 8px;
   color: var(--lx-app);
   content: attr(data-tip);
-  font: 500 11px/1.4 Poppins, sans-serif;
+  font:
+    500 11px/1.4 Poppins,
+    sans-serif;
   opacity: 0;
   pointer-events: none;
   transform: translateX(-50%);
@@ -845,7 +847,10 @@
   background: var(--lx-app);
   padding: 2px 5px;
   color: var(--lx-ink);
-  font: 600 10px/1 ui-monospace, Menlo, monospace;
+  font:
+    600 10px/1 ui-monospace,
+    Menlo,
+    monospace;
 }
 
 /* Context bar for tables, callouts and code */

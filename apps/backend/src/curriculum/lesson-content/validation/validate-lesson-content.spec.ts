@@ -327,7 +327,7 @@ describe('validateLessonContent', () => {
   );
 
   describe('display options', () => {
-    it('keeps valid options on image, video, two-column and accordion blocks', () => {
+    it('keeps valid options on image, video, PDF, two-column and accordion blocks', () => {
       const result = validateLessonContent({
         blocks: [
           block(BlockType.IMAGE, 1, { assetId: id(40), content: { size: 'small' } }),
@@ -339,6 +339,7 @@ describe('validateLessonContent', () => {
           block(BlockType.ACCORDION, 4, {
             content: { title: 'Hint', body: richDoc, variant: 'hint' },
           }),
+          block(BlockType.PDF, 5, { assetId: id(45), content: { display: 'card' } }),
         ],
       });
       expect(result.ok).toBe(true);
@@ -348,6 +349,7 @@ describe('validateLessonContent', () => {
         { size: 'full' },
         { gap: 'large', split: '33-67' },
         { title: 'Hint', body: richDoc, variant: 'hint' },
+        { display: 'card' },
       ]);
     });
 
@@ -364,6 +366,7 @@ describe('validateLessonContent', () => {
         block(BlockType.ACCORDION, 1, { content: { title: 'T', body: richDoc, variant: 'quiz' } }),
         'variant',
       ],
+      [block(BlockType.PDF, 1, { assetId: id(44), content: { display: 'inline' } }), 'display'],
     ])('rejects an invalid option %j', (item, field) => {
       const result = validateLessonContent({ blocks: [item] });
       expect(result.ok).toBe(false);

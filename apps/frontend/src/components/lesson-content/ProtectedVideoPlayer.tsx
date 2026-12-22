@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type Hls from 'hls.js';
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
@@ -155,6 +155,8 @@ export function ProtectedVideoPlayer({
   const [muted, setMuted] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  // The frame takes the video's own shape once known, so portrait clips get no wide side bars.
+  const [ratio, setRatio] = useState<number | null>(null);
   const [levels, setLevels] = useState<RenditionLevel[]>([]);
   const [selectedLevel, setSelectedLevel] = useState(-1);
   const [accessRequestId, setAccessRequestId] = useState(0);
@@ -392,7 +394,7 @@ export function ProtectedVideoPlayer({
       <div className="space-y-3">
         {playback.status === 'loading' ? (
           <div
-            className="grid aspect-video place-items-center rounded-2xl bg-brand-navy"
+            className="protected-video protected-video-loading"
             role="status"
             aria-label={message}
           >
@@ -418,120 +420,122 @@ export function ProtectedVideoPlayer({
   }
 
   return (
-    <Watermark
-      identity={playback.access.viewer}
-      className="mx-auto aspect-video w-full max-w-3xl overflow-hidden rounded-2xl bg-brand-navy"
-    >
-      <video
-        ref={videoRef}
-        aria-label={title}
-        controls={false}
-        controlsList="nodownload noremoteplayback"
-        disablePictureInPicture
-        disableRemotePlayback
-        playsInline
-        preload="metadata"
-        muted={muted}
-        onContextMenu={(event) => {
-          event.preventDefault();
-        }}
-        onPlay={() => {
-          setPlaying(true);
-        }}
-        onPause={() => {
-          setPlaying(false);
-        }}
-        onEnded={() => {
-          setPlaying(false);
-        }}
-        onTimeUpdate={() => {
-          setCurrentTime(videoRef.current?.currentTime ?? 0);
-        }}
-        onDurationChange={() => {
-          const nextDuration = videoRef.current?.duration;
-          if (nextDuration !== undefined && Number.isFinite(nextDuration)) {
-            setDuration(nextDuration);
-          }
-        }}
-        onError={onMediaError}
-        className="aspect-video w-full bg-brand-navy"
-      />
-      <div className="watermark-video-controls">
-        <button
-          type="button"
-          aria-label={playing ? 'Pause video' : 'Play video'}
-          onClick={onPlayPause}
-          className="grid size-8 shrink-0 place-items-center rounded-full text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
-        >
-          {playing ? (
-            <Pause className="size-4 fill-current" aria-hidden="true" />
-          ) : (
-            <Play className="size-4 fill-current" aria-hidden="true" />
-          )}
-        </button>
-        <input
-          type="range"
-          aria-label="Seek video"
-          min={0}
-          max={duration || 1}
-          step={0.1}
-          value={Math.min(currentTime, duration || 0)}
-          disabled={!duration}
-          onChange={(event) => {
-            const nextTime = Number(event.currentTarget.value);
-            if (videoRef.current) videoRef.current.currentTime = nextTime;
-            setCurrentTime(nextTime);
+    <div style={ratio ? ({ '--r': String(ratio) } as CSSProperties) : undefined}>
+      <Watermark identity={playback.access.viewer} className="protected-video">
+        <video
+          ref={videoRef}
+          aria-label={title}
+          controls={false}
+          controlsList="nodownload noremoteplayback"
+          disablePictureInPicture
+          disableRemotePlayback
+          playsInline
+          preload="metadata"
+          muted={muted}
+          onContextMenu={(event) => {
+            event.preventDefault();
           }}
-          className="min-w-0 flex-1 accent-brand-coral disabled:opacity-50"
+          onPlay={() => {
+            setPlaying(true);
+          }}
+          onPause={() => {
+            setPlaying(false);
+          }}
+          onEnded={() => {
+            setPlaying(false);
+          }}
+          onTimeUpdate={() => {
+            setCurrentTime(videoRef.current?.currentTime ?? 0);
+          }}
+          onDurationChange={() => {
+            const nextDuration = videoRef.current?.duration;
+            if (nextDuration !== undefined && Number.isFinite(nextDuration)) {
+              setDuration(nextDuration);
+            }
+          }}
+          onLoadedMetadata={(event) => {
+            const { videoWidth, videoHeight } = event.currentTarget;
+            if (videoWidth > 0 && videoHeight > 0) setRatio(videoWidth / videoHeight);
+          }}
+          onError={onMediaError}
         />
-        <span className="shrink-0 text-xs tabular-nums text-white" aria-live="off">
-          {formatTime(currentTime)} / {formatTime(duration)}
-        </span>
-        <button
-          type="button"
-          aria-label={muted ? 'Unmute video' : 'Mute video'}
-          onClick={() => {
-            const nextMuted = !muted;
-            if (videoRef.current) videoRef.current.muted = nextMuted;
-            setMuted(nextMuted);
-          }}
-          className="grid size-8 shrink-0 place-items-center rounded-full text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
-        >
-          {muted ? (
-            <VolumeX className="size-4" aria-hidden="true" />
-          ) : (
-            <Volume2 className="size-4" aria-hidden="true" />
-          )}
-        </button>
-        {levels.length > 0 && (
-          <label className="sr-only" htmlFor={`video-quality-${reference.assetId}`}>
-            Video quality
-          </label>
-        )}
-        {levels.length > 0 && (
-          <select
-            id={`video-quality-${reference.assetId}`}
-            aria-label="Video quality"
-            value={selectedLevel}
-            onChange={(event) => {
-              const level = Number(event.currentTarget.value);
-              setSelectedLevel(level);
-              if (hlsRef.current) hlsRef.current.currentLevel = level;
-            }}
-            className="max-w-20 rounded bg-black/70 px-1.5 py-1 text-xs text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
+        <div className="watermark-video-controls">
+          <button
+            type="button"
+            aria-label={playing ? 'Pause video' : 'Play video'}
+            onClick={onPlayPause}
+            className="grid size-8 shrink-0 place-items-center rounded-full text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
           >
-            <option value={-1}>Auto</option>
-            {levels.map(({ height, level }) => {
-              const option = renditionOptions.find((rendition) => rendition.height === height);
-              return (
-                <option key={height} value={level}>
-                  {option?.label ?? `${String(height)}p`}
-                </option>
-              );
-            })}
-          </select>
-        )}
-      </div>
-    </Watermark>
+            {playing ? (
+              <Pause className="size-4 fill-current" aria-hidden="true" />
+            ) : (
+              <Play className="size-4 fill-current" aria-hidden="true" />
+            )}
+          </button>
+          <input
+            type="range"
+            aria-label="Seek video"
+            min={0}
+            max={duration || 1}
+            step={0.1}
+            value={Math.min(currentTime, duration || 0)}
+            disabled={!duration}
+            onChange={(event) => {
+              const nextTime = Number(event.currentTarget.value);
+              if (videoRef.current) videoRef.current.currentTime = nextTime;
+              setCurrentTime(nextTime);
+            }}
+            className="min-w-0 flex-1 accent-brand-coral disabled:opacity-50"
+          />
+          <span className="shrink-0 text-xs tabular-nums text-white" aria-live="off">
+            {formatTime(currentTime)} / {formatTime(duration)}
+          </span>
+          <button
+            type="button"
+            aria-label={muted ? 'Unmute video' : 'Mute video'}
+            onClick={() => {
+              const nextMuted = !muted;
+              if (videoRef.current) videoRef.current.muted = nextMuted;
+              setMuted(nextMuted);
+            }}
+            className="grid size-8 shrink-0 place-items-center rounded-full text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
+          >
+            {muted ? (
+              <VolumeX className="size-4" aria-hidden="true" />
+            ) : (
+              <Volume2 className="size-4" aria-hidden="true" />
+            )}
+          </button>
+          {levels.length > 0 && (
+            <label className="sr-only" htmlFor={`video-quality-${reference.assetId}`}>
+              Video quality
+            </label>
+          )}
+          {levels.length > 0 && (
+            <select
+              id={`video-quality-${reference.assetId}`}
+              aria-label="Video quality"
+              value={selectedLevel}
+              onChange={(event) => {
+                const level = Number(event.currentTarget.value);
+                setSelectedLevel(level);
+                if (hlsRef.current) hlsRef.current.currentLevel = level;
+              }}
+              className="max-w-20 rounded bg-black/70 px-1.5 py-1 text-xs text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <option value={-1}>Auto</option>
+              {levels.map(({ height, level }) => {
+                const option = renditionOptions.find((rendition) => rendition.height === height);
+                return (
+                  <option key={height} value={level}>
+                    {option?.label ?? `${String(height)}p`}
+                  </option>
+                );
+              })}
+            </select>
+          )}
+        </div>
+      </Watermark>
+    </div>
   );
 }

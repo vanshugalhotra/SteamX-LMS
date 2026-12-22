@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { EditorContent, useEditor } from '@tiptap/react';
@@ -22,7 +23,13 @@ import type { WatermarkIdentity } from './Watermark';
 import type { ProtectedPdfReference } from './ProtectedPdfViewer';
 import type { ProtectedVideoReference } from './ProtectedVideoPlayer';
 import { RICH_TEXT_CONTENT_CLASS, RICH_TEXT_EXTENSIONS } from './rich-text-extensions';
-import { COLUMN_GAPS, COLUMN_SPLITS, getAccordionBody, MEDIA_SIZES } from './content-options';
+import {
+  COLUMN_GAPS,
+  COLUMN_SPLITS,
+  getAccordionBody,
+  MEDIA_SIZES,
+  PDF_DISPLAYS,
+} from './content-options';
 import { LessonIcon } from './lesson-icons';
 import { LessonImage } from './LessonMedia';
 import { MEDIA_SIZE_WIDTH } from './media';
@@ -280,15 +287,43 @@ export function RichTextView({
 }
 
 /** Student view of an accordion or a hint / reveal-answer block. */
-export function AccordionView({
-  title,
-  hint,
-  body,
-}: {
-  title: string;
-  hint: boolean;
-  body: unknown;
-}) {
+/** Compact PDF: a file card; the viewer loads only when the student opens it. */
+function PdfCard({ title, children }: { title: string; children: ReactNode }) {
+  const viewerId = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="lx-pdf">
+        <span className="lx-pdf-pg" aria-hidden="true">
+          PDF
+        </span>
+        <p>
+          <b>{title}</b>
+          <span>PDF document</span>
+        </p>
+        <button
+          type="button"
+          className="lx-btn lx-btn-gh"
+          aria-expanded={open}
+          aria-controls={open ? viewerId : undefined}
+          onClick={() => {
+            setOpen((value) => !value);
+          }}
+        >
+          <LessonIcon name="eye" />
+          {open ? 'Close' : 'Open'}
+        </button>
+      </div>
+      {open && (
+        <div id={viewerId} className="lx-pdfv">
+          {children}
+        </div>
+      )}
+    </>
+  );
+}
+
+function AccordionView({ title, hint, body }: { title: string; hint: boolean; body: unknown }) {
   const [revealed, setRevealed] = useState(false);
   const contentId = useId();
 
@@ -382,7 +417,7 @@ function AssetBlockView({
           <Suspense
             fallback={
               <div
-                className="grid aspect-video place-items-center rounded-2xl bg-brand-navy"
+                className="protected-video protected-video-loading"
                 role="status"
                 aria-label="Loading protected video player"
               >
@@ -415,27 +450,31 @@ function AssetBlockView({
       reference.kind === 'lesson'
         ? `lesson:${reference.deliveryId}:${reference.lessonId}:${reference.assetId}`
         : `asset:${reference.assetId}`;
+    const title = asset?.title ?? 'Lesson PDF';
+    const viewer = (
+      <Suspense
+        fallback={
+          <div
+            className="grid min-h-64 place-items-center rounded-xl bg-brand-side"
+            role="status"
+            aria-label="Loading protected PDF viewer"
+          >
+            <Spinner />
+          </div>
+        }
+      >
+        <div className="overflow-hidden rounded-xl">
+          <LazyProtectedPdfViewer key={viewerKey} reference={reference} title={title} />
+        </div>
+      </Suspense>
+    );
     return (
       <figure className="lx-figure">
-        <Suspense
-          fallback={
-            <div
-              className="grid min-h-64 place-items-center rounded-xl bg-brand-side"
-              role="status"
-              aria-label="Loading protected PDF viewer"
-            >
-              <Spinner />
-            </div>
-          }
-        >
-          <div className="overflow-hidden rounded-xl">
-            <LazyProtectedPdfViewer
-              key={viewerKey}
-              reference={reference}
-              title={asset?.title ?? 'Lesson PDF'}
-            />
-          </div>
-        </Suspense>
+        {getOption(PDF_DISPLAYS, block.content.display, 'viewer') === 'card' ? (
+          <PdfCard title={title}>{viewer}</PdfCard>
+        ) : (
+          viewer
+        )}
         {figcaption}
       </figure>
     );
@@ -620,9 +659,7 @@ function ContentsList({
         <LessonIcon name="contents" />
         <span>
           Contents
-          {card && (
-            <span className="lx-toc-count">{` · ${String(headings.length)} sections`}</span>
-          )}
+          {card && <span className="lx-toc-count">{` · ${String(headings.length)} sections`}</span>}
         </span>
         <LessonIcon name="down" className="lx-chev" />
       </button>

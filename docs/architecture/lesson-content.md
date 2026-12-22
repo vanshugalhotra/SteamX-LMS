@@ -15,7 +15,7 @@ Every block is `{ id, type, content }`. Asset blocks also have a top-level `asse
 | `ACCORDION`  | no        | `{ title, body: { format: "tiptap", doc } }`                   | `variant`: `default`, `hint`                                                  |
 | `IMAGE`      | yes       | `{ alt?, caption? }`                                           | `size`: `small`, `medium`, `full`                                             |
 | `VIDEO`      | yes       | `{ caption? }`                                                 | `size`: `small`, `medium`, `full`                                             |
-| `PDF`        | yes       | `{ caption? }`                                                 |                                                                               |
+| `PDF`        | yes       | `{ caption? }`                                                 | `display`: `card` (opens the viewer on demand), `viewer` (inline; the default) |
 | `TWO_COLUMN` | no        | `{}`, plus top-level `columns: [block \| null, block \| null]` | `gap`: `none`, `small`, `medium`, `large`; `split`: `50-50`, `33-67`, `67-33` |
 
 Titles, alt text and captions are trimmed. An empty optional alt text or caption is omitted.

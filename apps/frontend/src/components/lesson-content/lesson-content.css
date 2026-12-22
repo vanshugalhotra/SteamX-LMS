@@ -348,7 +348,12 @@
   margin: 0;
   overflow-x: auto;
   padding: 28px 14px 12px;
-  font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font:
+    12.5px/1.6 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
   tab-size: 2;
   white-space: pre;
 }
@@ -787,4 +792,47 @@ button.lx-mf:is(:hover, :focus-visible)::after {
 
 .lesson-ui .lesson-rich-text :is(h1, h2, h3) {
   scroll-margin-top: calc(var(--lx-sticky-offset, 0px) + 24px);
+}
+
+/* Compact PDF card (student view); matches the editor's file card */
+.lx-pdf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--lx-line);
+  border-radius: 14px;
+  background: var(--lx-side);
+  padding: 10px;
+}
+.lx-pdf p {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+}
+.lx-pdf b {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lx-pdf p span {
+  color: var(--lx-mute);
+  font-size: 11px;
+}
+.lx-pdf-pg {
+  display: grid;
+  width: 44px;
+  height: 58px;
+  flex: none;
+  place-items: end center;
+  border: 1px solid var(--lx-line);
+  border-radius: 6px;
+  background: var(--lx-app);
+  padding-bottom: 6px;
+  color: var(--lx-erc);
+  font-size: 10px;
+  font-weight: 700;
+}
+.lx-pdfv {
+  margin-top: 8px;
 }

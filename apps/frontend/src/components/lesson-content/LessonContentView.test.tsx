@@ -346,11 +346,11 @@ it('shows a student contents list only for three or more saved headings', async 
   );
   const contents = screen.getByRole('navigation', { name: 'Lesson contents' });
   // Headings inside accordions stay hidden until opened, so they are not listed.
-  expect(within(contents).getAllByRole('link').map((link) => link.textContent)).toEqual([
-    'Start',
-    'Explore',
-    'Finish',
-  ]);
+  expect(
+    within(contents)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['Start', 'Explore', 'Finish']);
   const preview = screen.getByRole('region', { name: 'Lesson preview' });
   expect(preview).toHaveClass('grid-cols-[200px_minmax(0,760px)]');
   expect(preview.firstElementChild).toBe(screen.getByRole('complementary'));
@@ -641,6 +641,25 @@ it('loads the protected PDF viewer without requesting a cached lesson URL', asyn
   expect(container.querySelector('iframe, embed, object, a[href]')).not.toBeInTheDocument();
   expect(screen.getByText(readyAsset.title)).toBeInTheDocument();
   expect(screen.getByText('Read this handout')).toBeInTheDocument();
+});
+
+it('shows a compact PDF card that loads the viewer only when opened', async () => {
+  const user = userEvent.setup();
+  render(
+    <LessonContentView
+      blocks={[{ id: 'pdf', type: 'PDF', assetId: readyAsset.id, content: { display: 'card' } }]}
+      assets={{ [readyAsset.id]: readyAsset }}
+      useAssetUrl={() => readyAccess}
+    />,
+  );
+  expect(screen.getByText(readyAsset.title)).toBeInTheDocument();
+  expect(screen.queryByTestId('protected-pdf-viewer')).not.toBeInTheDocument();
+  const open = screen.getByRole('button', { name: 'Open' });
+  expect(open).toHaveAttribute('aria-expanded', 'false');
+  await user.click(open);
+  expect(await screen.findByTestId('protected-pdf-viewer')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByTestId('protected-pdf-viewer')).not.toBeInTheDocument();
 });
 
 it('shows loading and retries asset access errors', async () => {

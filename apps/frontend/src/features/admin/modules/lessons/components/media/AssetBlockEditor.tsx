@@ -1,5 +1,5 @@
 // Editor for image, video and PDF blocks: live preview, size, file card and text fields.
-import { lazy, Suspense, useId, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import { Spinner } from '@/components/ui/spinner';
 import { useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
@@ -9,7 +9,13 @@ import { LessonImage } from '@/components/lesson-content/LessonMedia';
 import { frameStyle } from '@/components/lesson-content/media';
 import { getErrorMessage } from '@/lib/api-errors';
 import { BLOCK_TEXT_MAX_LENGTH } from '../../config/lessons.config';
-import { BLOCK_META, getBlockField, MEDIA_SIZES, type BlockContentField } from '../../model/blocks';
+import {
+  BLOCK_META,
+  getBlockField,
+  MEDIA_SIZES,
+  PDF_DISPLAYS,
+  type BlockContentField,
+} from '../../model/blocks';
 import type { LessonContentAsset, LessonContentBlock } from '../../model/types';
 import { ControlRow, Segmented } from '../editor-ui';
 import { AssetPickerDialog } from './AssetPickerDialog';
@@ -23,6 +29,15 @@ const LazyProtectedPdfViewer = lazy(() =>
 const SIZE_OPTIONS = MEDIA_SIZES.map((value) => ({
   value,
   label: value[0].toUpperCase() + value.slice(1),
+}));
+
+const PDF_DISPLAY_LABELS: Record<(typeof PDF_DISPLAYS)[number], string> = {
+  card: 'Compact card',
+  viewer: 'Scrolling viewer',
+};
+const PDF_DISPLAY_OPTIONS = PDF_DISPLAYS.map((value) => ({
+  value,
+  label: PDF_DISPLAY_LABELS[value],
 }));
 
 /** Lower-case noun with its article, as the placeholder and error messages need it. */
@@ -74,13 +89,16 @@ export function AssetBlockEditor({
   const [picking, setPicking] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const [videoShape, setVideoShape] = useState('');
+  const [videoSize, setVideoSize] = useState<{ width: number; height: number } | null>(null);
   const meta = BLOCK_META[block.type];
   const usable = asset?.status === 'ACTIVE' && asset.file?.status === 'READY';
   const previewAssetId =
     (block.type === 'IMAGE' || block.type === 'VIDEO') && usable ? asset.id : '';
   const access = useAssetAccess(previewAssetId);
-  if (!meta?.assetType || (block.type !== 'IMAGE' && block.type !== 'VIDEO' && block.type !== 'PDF')) {
+  if (
+    !meta?.assetType ||
+    (block.type !== 'IMAGE' && block.type !== 'VIDEO' && block.type !== 'PDF')
+  ) {
     return null;
   }
 
@@ -160,21 +178,25 @@ export function AssetBlockEditor({
     }
     return (
       <figure className="lx-figure">
+        {/* Until the first frame loads, a soft teal frame stands in; then the frame takes the
+            video's own shape, so nothing shows around it. */}
         <div
-          className="lx-mf rounded-xl bg-[var(--lx-chip)]"
-          style={frameStyle(size, null)}
-          data-thumbnail-fallback={url ? undefined : ''}
+          className="lx-mf le-vf"
+          style={frameStyle(size, videoSize)}
+          data-loaded={videoSize ? '' : undefined}
         >
           {block.type === 'VIDEO' && url && (
             <video
-              src={url}
+              // #t asks the browser to paint a real frame instead of a blank poster.
+              src={`${url}#t=0.1`}
               aria-label={`${asset.title} thumbnail`}
               preload="metadata"
               muted
               playsInline
               onLoadedMetadata={(event) => {
                 const { videoWidth, videoHeight } = event.currentTarget;
-                if (videoWidth && videoHeight) setVideoShape(describeShape(videoWidth, videoHeight));
+                if (videoWidth && videoHeight)
+                  setVideoSize({ width: videoWidth, height: videoHeight });
               }}
               onError={() => {
                 setFailedUrl(url);
@@ -250,13 +272,21 @@ export function AssetBlockEditor({
             </p>
           )}
           {block.type === 'VIDEO' && (
-            <div className="le-as" style={{ '--k': 'var(--lx-m5)' } as CSSProperties}>
-              <span className="le-th" aria-hidden="true" />
+            <div className="le-as">
+              <span className="le-th le-th-video" aria-hidden="true">
+                <LessonIcon name="video" />
+              </span>
               <p>
                 <span className="le-as-name">{asset.title}</span>
                 <br />
                 <span className="le-as-sub">
-                  {['Video', fileSize, nested ? 'fills its column' : videoShape]
+                  {[
+                    'Video',
+                    fileSize,
+                    nested
+                      ? 'fills its column'
+                      : videoSize && describeShape(videoSize.width, videoSize.height),
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -316,6 +346,20 @@ export function AssetBlockEditor({
               </Suspense>
             </div>
           )}
+          <ControlRow
+            label="Show as"
+            options={PDF_DISPLAY_OPTIONS}
+            value={PDF_DISPLAYS.find((value) => value === block.content.display) ?? 'viewer'}
+            disabled={disabled}
+            onChange={(value) => {
+              onFieldChange('display', value);
+            }}
+          />
+          <p className="le-mt le-note">
+            {block.content.display === 'card'
+              ? 'Students see this card and open the PDF when they need it.'
+              : 'Students scroll through the PDF right inside the lesson.'}
+          </p>
         </>
       )}
 

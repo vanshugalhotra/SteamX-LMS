@@ -268,10 +268,7 @@ it('saves persisted display settings and renders them in the student preview', a
   await user.click(screen.getByRole('button', { name: 'Choose from Asset Library' }));
   await user.click(await screen.findByRole('button', { name: /Ultrasonic diagram/ }));
   await user.click(screen.getByRole('button', { name: 'Use Image' }));
-  await user.type(
-    screen.getByRole('textbox', { name: 'Alt text' }),
-    'Ultrasonic diagram',
-  );
+  await user.type(screen.getByRole('textbox', { name: 'Alt text' }), 'Ultrasonic diagram');
   await user.click(
     within(screen.getByRole('radiogroup', { name: 'Size' })).getByRole('radio', {
       name: 'Small',
@@ -392,7 +389,9 @@ it('requires an accordion title and saves its content shape', async () => {
   await addBlock(user, 'Accordion');
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   expect(screen.getByText('Add a title so students know what’s inside.')).toBeInTheDocument();
-  expect(screen.getByText('1 block needs attention before this lesson can be saved.')).toBeInTheDocument();
+  expect(
+    screen.getByText('1 block needs attention before this lesson can be saved.'),
+  ).toBeInTheDocument();
   expect(saveContent).not.toHaveBeenCalled();
 
   await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Common wiring mistakes');
@@ -525,7 +524,7 @@ it('blocks saving an image block that has no file', async () => {
   expect(saveContent).not.toHaveBeenCalled();
 });
 
-it('saves a picked asset with its caption on a PDF block', async () => {
+it('saves a picked asset with its caption and display on a PDF block', async () => {
   const user = userEvent.setup();
   renderEditor();
   await addBlock(user, 'PDF');
@@ -533,9 +532,12 @@ it('saves a picked asset with its caption on a PDF block', async () => {
   await user.click(screen.getByRole('button', { name: /Handout/ }));
   await user.click(screen.getByRole('button', { name: 'Use PDF' }));
   await user.type(screen.getByRole('textbox', { name: 'Caption (optional)' }), 'Read first');
+  const showAs = screen.getByRole('radiogroup', { name: 'Show as' });
+  expect(within(showAs).getByRole('radio', { name: 'Compact card' })).toBeChecked();
+  await user.click(within(showAs).getByRole('radio', { name: 'Scrolling viewer' }));
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   expect(savedBlocks()).toMatchObject([
-    { type: 'PDF', assetId: 'asset-1', content: { caption: 'Read first' } },
+    { type: 'PDF', assetId: 'asset-1', content: { caption: 'Read first', display: 'viewer' } },
   ]);
 });
 
