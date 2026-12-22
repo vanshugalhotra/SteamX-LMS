@@ -81,7 +81,7 @@ export function BlockRenderer(props: BlockRendererProps) {
     case 'TWO_COLUMN':
       if (!allowLayout) {
         return (
-          <p className="le-mt rounded-xl bg-[var(--lx-side)] p-3">
+          <p className="le-mt rounded-xl bg-(--lx-side) p-3">
             Layout blocks can’t be nested inside columns.
           </p>
         );
@@ -128,7 +128,7 @@ export function BlockRenderer(props: BlockRendererProps) {
       );
     default:
       return (
-        <p className="le-mt rounded-xl bg-[var(--lx-side)] p-3">
+        <p className="le-mt rounded-xl bg-(--lx-side) p-3">
           This {getBlockLabel(block.type)} block is preserved. Editing it will be added in a
           follow-up.
         </p>

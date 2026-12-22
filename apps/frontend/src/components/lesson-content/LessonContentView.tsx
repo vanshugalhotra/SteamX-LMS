@@ -764,7 +764,7 @@ export function LessonContentView({
         'lesson-ui w-full min-w-0 max-w-full',
         sideBySide
           ? 'grid grid-cols-[200px_minmax(0,760px)] items-start justify-center gap-10'
-          : 'mx-auto max-w-[820px]',
+          : 'mx-auto max-w-205',
       )}
     >
       {contents}

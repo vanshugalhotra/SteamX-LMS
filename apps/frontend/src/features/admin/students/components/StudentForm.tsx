@@ -33,7 +33,7 @@ import { StudentLivePreview } from './StudentLivePreview';
 
 const toNull = (value: string) => (value === '' ? null : value);
 
-function toDefaults(student?: User, schoolName = ''): StudentFormValues {
+function toDefaults(student?: User, schoolName = '', fixedSchoolId = ''): StudentFormValues {
   return {
     name: student?.name ?? '',
     guardianName: student?.profile?.guardianName ?? '',
@@ -41,12 +41,23 @@ function toDefaults(student?: User, schoolName = ''): StudentFormValues {
     status: student?.status ?? 'ACTIVE',
     steamxId: student?.steamxId ?? '',
     schoolName,
-    schoolId: student?.schoolId ?? '',
+    schoolId: student?.schoolId ?? fixedSchoolId,
     password: '',
   };
 }
 
+/** Teacher mode: create inside one delivery, optionally enrolling the new student. */
+export interface StudentDeliveryContext {
+  schoolId: string;
+  /** Why enrollment is unavailable (inactive delivery / expired subscription), else null. */
+  enrollBlockReason: string | null;
+  /** Enrolls the new student in the delivery; rejects with the API error. */
+  enrollStudent: (studentId: string) => Promise<unknown>;
+  onChanged: () => void;
+}
+
 interface StudentFormProps {
+  delivery?: StudentDeliveryContext;
   /** Present when editing. */
   student?: User;
   schoolName?: string;
@@ -56,6 +67,7 @@ interface StudentFormProps {
 }
 
 export function StudentForm({
+  delivery,
   student,
   schoolName,
   classLabel,
@@ -63,6 +75,8 @@ export function StudentForm({
   onCancel,
 }: StudentFormProps) {
   const create = useCreateStudent();
+  const [enroll, setEnroll] = useState(true);
+  const canEnroll = delivery?.enrollBlockReason === null;
   const update = useUpdateUser();
   const updateStatus = useUpdateUserStatus();
   const createAttempt = useCreateAttemptId();
@@ -84,7 +98,7 @@ export function StudentForm({
   } = useForm<StudentFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(student ? editStudentSchema : createStudentSchema),
-    defaultValues: toDefaults(student, schoolName),
+    defaultValues: toDefaults(student, schoolName, delivery?.schoolId),
   });
 
   // A class section belongs to one school, so choosing another school clears the class.
@@ -94,12 +108,15 @@ export function StudentForm({
   }, [schoolId, student, setValue]);
 
   const busy = isSubmitting || create.isPending || update.isPending || updateStatus.isPending;
-  const values = useWatch({ control, defaultValue: toDefaults(student, schoolName) });
+  const values = useWatch({
+    control,
+    defaultValue: toDefaults(student, schoolName, delivery?.schoolId),
+  });
   const requiredValues = student
     ? [values.name ?? '', values.classSectionId ?? '']
     : [
         values.name ?? '',
-        values.schoolId ?? '',
+        ...(delivery ? [] : [values.schoolId ?? '']),
         values.classSectionId ?? '',
         meetsPasswordRules(values.password ?? '') ? 'valid' : '',
       ];
@@ -170,10 +187,30 @@ export function StudentForm({
           password: values.password,
           classSectionId: values.classSectionId,
           guardianName: toNull(values.guardianName),
-          schoolId: values.schoolId,
+          schoolId: delivery?.schoolId ?? values.schoolId,
         });
         createAttempt.renew();
-        toast.success('Student created');
+        let enrollFailure: string | null = null;
+        if (delivery) {
+          if (enroll && canEnroll) {
+            try {
+              await delivery.enrollStudent(created.id);
+            } catch (error) {
+              enrollFailure = getErrorMessage(error);
+            }
+          }
+          delivery.onChanged();
+        }
+        if (enrollFailure) {
+          // The student exists; say so rather than implying the whole action failed.
+          toast.error(
+            `Student created, but enrolling them in this delivery failed: ${enrollFailure} You can enroll them from the roster search.`,
+          );
+        } else {
+          toast.success(
+            delivery && enroll && canEnroll ? 'Student created and enrolled' : 'Student created',
+          );
+        }
         setSlip({ name: created.name, steamxId: created.steamxId, password: values.password });
         return;
       }
@@ -182,6 +219,7 @@ export function StudentForm({
     } catch (error) {
       if (!student && hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
         createAttempt.renew();
+        delivery?.onChanged();
         toast.message(
           'Student was already created. The list has been refreshed. If you did not see the temporary password, reset the student’s password from the directory.',
         );
@@ -216,15 +254,17 @@ export function StudentForm({
           </Alert>
         )}
 
-        <p className="mb-4 text-xs text-gray-600">
-          No class sections yet?{' '}
-          <Link to={PATHS.admin.classSectionNew} className="font-medium text-coral-700 underline">
-            Create one
-          </Link>
-          .
-        </p>
+        {!delivery && (
+          <p className="mb-4 text-xs text-gray-600">
+            No class sections yet?{' '}
+            <Link to={PATHS.admin.classSectionNew} className="font-medium text-coral-700 underline">
+              Create one
+            </Link>
+            .
+          </p>
+        )}
 
-        {getStudentFieldGroups(Boolean(student), classLabel)
+        {getStudentFieldGroups(Boolean(student), classLabel, Boolean(delivery))
           .filter((group) => group.fields.length > 0 || (student && group.id === 'account'))
           .map((group) => (
             <FormSection key={group.id} title={group.title}>
@@ -275,6 +315,25 @@ export function StudentForm({
             </FormSection>
           ))}
 
+        {delivery && (
+          <div className="mb-4">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={enroll && canEnroll}
+                disabled={busy || !canEnroll}
+                onChange={(event) => {
+                  setEnroll(event.target.checked);
+                }}
+              />
+              Enroll in this delivery
+            </label>
+            {delivery.enrollBlockReason && (
+              <p className="mt-1 text-xs text-gray-600">{delivery.enrollBlockReason}</p>
+            )}
+          </div>
+        )}
+
         <FormActions
           busy={busy}
           submitLabel={student ? 'Save changes' : 'Create student'}
@@ -311,7 +370,7 @@ export function StudentForm({
           filledRequired={filledRequired}
           requiredFieldCount={requiredValues.length}
         />
-        <StudentDirectory currentId={student?.id} />
+        {!delivery && <StudentDirectory currentId={student?.id} />}
       </div>
     </div>
   );

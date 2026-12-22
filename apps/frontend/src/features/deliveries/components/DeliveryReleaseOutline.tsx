@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -31,12 +32,15 @@ interface DeliveryReleaseOutlineProps {
   deliveryId: string;
   outline: ReleaseOutlineResponse;
   releaseDisabledReason?: string;
+  /** When set, lesson titles link to this URL (teacher lesson viewer). */
+  lessonHref?: (lessonId: string) => string;
 }
 
 export function DeliveryReleaseOutline({
   deliveryId,
   outline,
   releaseDisabledReason,
+  lessonHref,
 }: DeliveryReleaseOutlineProps) {
   const [expandedModules, setExpandedModules] = useState(
     () => new Set(outline.modules.map((module) => module.id)),
@@ -218,7 +222,16 @@ export function DeliveryReleaseOutline({
                           className="flex flex-wrap items-center gap-3 border-b border-gray-200 py-3 last:border-b-0"
                         >
                           <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium">{lesson.title}</span>
+                            {lessonHref ? (
+                              <Link
+                                to={lessonHref(lesson.id)}
+                                className="block text-sm font-medium text-brand-navy underline-offset-2 hover:underline"
+                              >
+                                {lesson.title}
+                              </Link>
+                            ) : (
+                              <span className="block text-sm font-medium">{lesson.title}</span>
+                            )}
                             <span className="block text-xs text-gray-600">
                               {lesson.audience === 'TEACHER_ONLY'
                                 ? 'Teacher only'

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReleaseOutlineResponse } from '../model/types';
 import { createReleaseLesson, releaseOutlineFixture } from '@/test/fixtures/release-outline';
@@ -157,5 +158,27 @@ describe('DeliveryReleaseOutline release controls', () => {
       deliveryId: 'delivery-1',
       lessonIds: ['released-lesson', 'second-released-lesson'],
     });
+  });
+
+  it('links lesson titles only when a lessonHref is provided', () => {
+    const { unmount } = renderOutline();
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    unmount();
+
+    render(
+      <MemoryRouter>
+        <DeliveryReleaseOutline
+          deliveryId="delivery-1"
+          outline={releaseOutlineFixture}
+          lessonHref={(lessonId) => `/lessons/${lessonId}`}
+        />
+      </MemoryRouter>,
+    );
+    const lessons = releaseOutlineFixture.modules.flatMap((module) => module.lessons);
+    expect(screen.getAllByRole('link')).toHaveLength(lessons.length);
+    expect(screen.getAllByRole('link')[0]).toHaveAttribute(
+      'href',
+      `/lessons/${lessons[0]?.id ?? ''}`,
+    );
   });
 });

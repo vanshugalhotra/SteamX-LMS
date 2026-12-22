@@ -111,7 +111,7 @@ export function LessonEditorSidebar({
         <p className="le-mt m-0">
           A table of contents is built from the lesson’s headings and shown automatically when there
           are {String(MIN_CONTENTS_HEADINGS)} or more.{' '}
-          <b className="font-semibold text-[var(--lx-ink)]">
+          <b className="font-semibold text-(--lx-ink)">
             This lesson has {String(headingCount)} {headingCount === 1 ? 'heading' : 'headings'}
             {headingCount < MIN_CONTENTS_HEADINGS ? ', so no contents list yet.' : '.'}
           </b>

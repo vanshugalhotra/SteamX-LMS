@@ -22,7 +22,7 @@ const resetPasswordSchema = z.object({ newPassword: newPasswordSchema });
 type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 
 interface ResetCredentialDialogProps {
-  user: User;
+  user: Pick<User, 'id' | 'name' | 'steamxId'>;
   open: boolean;
   onClose: () => void;
   onSuccess: () => void;

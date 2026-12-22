@@ -51,6 +51,9 @@ export const PATHS = {
     assignments: `${TEACHER_BASE}/assignments`,
     delivery: (id: string) => `${TEACHER_BASE}/deliveries/${id}`,
     deliveryStudents: (id: string) => `${TEACHER_BASE}/deliveries/${id}/students`,
+    deliveryLesson: (deliveryId: string, lessonId: string) =>
+      `${TEACHER_BASE}/deliveries/${deliveryId}/lessons/${lessonId}`,
+    deliveryStudentNew: (id: string) => `${TEACHER_BASE}/deliveries/${id}/students/new`,
     deliveryAssignments: (id: string) => `${TEACHER_BASE}/deliveries/${id}/assignments`,
     deliveryAssignment: (deliveryId: string, assignmentId: string) =>
       `${TEACHER_BASE}/deliveries/${deliveryId}/assignments/${assignmentId}`,

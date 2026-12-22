@@ -21,6 +21,20 @@ vi.mock('@/features/admin/deliveries/queries', () => ({
   useEnrollDeliveryStudents: () => ({ mutateAsync: mocks.enroll, isPending: false }),
   useRemoveDeliveryStudent: () => ({ mutateAsync: mocks.remove, isPending: false }),
 }));
+// The admin reset dialog has its own tests; a stub exposes the props this page passes it.
+vi.mock('@/features/admin/users/components/ResetCredentialDialog', () => ({
+  ResetCredentialDialog: (props: {
+    user: { id: string; name: string; steamxId: string };
+    onClose: () => void;
+  }) => (
+    <div role="dialog" aria-label="Reset stub">
+      reset:{props.user.id}:{props.user.name}:{props.user.steamxId}
+      <button type="button" onClick={props.onClose}>
+        close
+      </button>
+    </div>
+  ),
+}));
 vi.mock('../enrollments/queries', () => ({
   useEnrollableStudentSearch: () => ({ options: [], isPending: false, isError: false }),
   useInvalidateEnrollableStudents: () => mocks.refreshPicker,
@@ -217,6 +231,34 @@ describe('TeacherDeliveryStudentsPage', () => {
     );
     expect(within(tabs).getByRole('link', { name: 'Overview' })).not.toHaveAttribute(
       'aria-current',
+    );
+  });
+
+  it('offers Reset password only for active enrollments, never removed ones', () => {
+    renderPage();
+    expect(screen.getAllByRole('button', { name: /Reset password for/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Reset password for Sam Student' })).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Reset password for Rae Removed' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens the admin reset dialog for the chosen student and unmounts it on close', async () => {
+    renderPage();
+    expect(screen.queryByRole('dialog', { name: 'Reset stub' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset password for Sam Student' }));
+    expect(screen.getByRole('dialog', { name: 'Reset stub' })).toHaveTextContent(
+      'reset:st1:Sam Student:SCH-SAM001',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'close' }));
+    expect(screen.queryByRole('dialog', { name: 'Reset stub' })).not.toBeInTheDocument();
+  });
+
+  it('links Create student to the delivery create page', () => {
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Create student' })).toHaveAttribute(
+      'href',
+      '/steamx/teacher/deliveries/d1/students/new',
     );
   });
 });
