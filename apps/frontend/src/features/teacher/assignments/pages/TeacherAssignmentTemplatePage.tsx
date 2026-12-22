@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/choice';
 import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
 import type { AssignmentRubricCategory } from '@/features/assignments/model/types';
 import {
@@ -318,19 +319,15 @@ export function TeacherAssignmentTemplatePage() {
                   />
                 )}
               </FormField>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={clearDescription}
+              <Checkbox
+  label="Clear copied description"
+  checked={clearDescription}
                   disabled={copy.isPending}
                   onChange={(event) => {
                     setClearDescription(event.currentTarget.checked);
                     if (event.currentTarget.checked) setDescription('');
                   }}
-                  className="size-4 accent-coral-600"
-                />
-                Clear copied description
-              </label>
+/>
               <FormField label="Due date" error={fieldErrors.dueAt}>
                 {(aria) => (
                   <Input
@@ -344,18 +341,14 @@ export function TeacherAssignmentTemplatePage() {
                   />
                 )}
               </FormField>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={resubmissionOverride ?? selectedTemplate.blueprint.allowResubmission}
+              <Checkbox
+  label="Allow resubmission"
+  checked={resubmissionOverride ?? selectedTemplate.blueprint.allowResubmission}
                   disabled={copy.isPending}
                   onChange={(event) => {
                     setResubmissionOverride(event.currentTarget.checked);
                   }}
-                  className="size-4 accent-coral-600"
-                />
-                Allow resubmission
-              </label>
+/>
             </section>
             {selectedTemplate.blueprint.rubric && (
               <AssignmentRubricEditor

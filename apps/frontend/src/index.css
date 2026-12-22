@@ -204,28 +204,6 @@
   --shadow-2xl: var(--shadow-overlay);
 }
 
-/* The dev gallery pins hover and focus with data-preview so every state can be seen side by side.
-   Real hover keeps its (hover: hover) guard so touch screens don't get stuck hover styles. */
-@custom-variant hover {
-  @media (hover: hover) {
-    &:hover {
-      @slot;
-    }
-  }
-  &[data-preview~='hover'] {
-    @slot;
-  }
-}
-
-@custom-variant focus-visible {
-  &:focus-visible {
-    @slot;
-  }
-  &[data-preview~='focus'] {
-    @slot;
-  }
-}
-
 @layer base {
   body {
     @apply bg-background font-sans text-base text-foreground antialiased;

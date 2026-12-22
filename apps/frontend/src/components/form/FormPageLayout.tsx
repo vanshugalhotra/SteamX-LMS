@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
+import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
 interface FormPageLayoutProps {
@@ -47,11 +48,7 @@ export function FormPageLayout({
         <p className="mt-1 max-w-[70ch] text-sm text-neutral-600">{subtitle}</p>
       </header>
       {tabs}
-      <section
-        className={cn('rounded-lg border border-border bg-white p-4 sm:p-6', contentClassName)}
-      >
-        {children}
-      </section>
+      <Card className={contentClassName}>{children}</Card>
       {below}
     </div>
   );

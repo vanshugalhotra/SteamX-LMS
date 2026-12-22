@@ -476,18 +476,6 @@ export const router = createBrowserRouter([
           { path: PATHS.student.base, loader: () => redirect(PATHS.student.dashboard) },
         ],
       },
-      // Vite replaces import.meta.env.DEV with false in production, so the gallery chunk is dropped.
-      ...(import.meta.env.DEV
-        ? [
-            {
-              path: PATHS.devGallery,
-              lazy: async () => {
-                const { GalleryPage } = await import('@/features/dev-gallery/GalleryPage');
-                return { Component: GalleryPage };
-              },
-            },
-          ]
-        : []),
       { path: '*', element: <div className="p-6">Page not found</div> },
     ],
   },

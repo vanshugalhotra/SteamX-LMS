@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/choice';
 import { FormSection } from '@/components/form/FormSection';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { ApiError } from '@/lib/api-client';
@@ -157,18 +158,14 @@ export function TeacherAssignmentEditPage() {
               />
             )}
           </FormField>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={allowResubmission}
+          <Checkbox
+  label="Allow resubmission"
+  checked={allowResubmission}
               onChange={(event) => {
                 setAllowResubmission(event.currentTarget.checked);
               }}
               disabled={update.isPending}
-              className="size-4 accent-coral-600"
-            />
-            Allow resubmission
-          </label>
+/>
         </FormSection>
         <FormSection title="Anchor context">
           <div className="flex flex-wrap gap-2">

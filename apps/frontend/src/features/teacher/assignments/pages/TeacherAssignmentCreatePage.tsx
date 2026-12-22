@@ -16,6 +16,7 @@ import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { toast } from 'sonner';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/choice';
 import { FormSection } from '@/components/form/FormSection';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
@@ -402,18 +403,14 @@ export function TeacherAssignmentCreatePage() {
               />
             )}
           </FormField>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={allowResubmission}
+          <Checkbox
+  label="Allow resubmission"
+  checked={allowResubmission}
               onChange={(event) => {
                 setAllowResubmission(event.currentTarget.checked);
               }}
               disabled={create.isPending}
-              className="size-4 accent-coral-600"
-            />
-            Allow resubmission
-          </label>
+/>
         </FormSection>
         <AssignmentBlueprintEditor
           items={blueprintItems}

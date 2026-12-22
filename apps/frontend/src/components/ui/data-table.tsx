@@ -2,6 +2,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { Inbox } from 'lucide-react';
+import { EmptyState } from './empty-state';
 import { Skeleton } from './skeleton';
 
 export interface DataTableColumn<T> {
@@ -61,11 +63,7 @@ export function DataTable<T>({
   }
 
   if (!rows?.length) {
-    return (
-      <p className="rounded-lg border border-dashed border-neutral-300 bg-white p-8 text-center text-sm text-neutral-600">
-        {emptyMessage}
-      </p>
-    );
+    return <EmptyState icon={Inbox} title={emptyMessage} />;
   }
 
   const template = columns.map((c) => c.width ?? '1fr').join(' ');

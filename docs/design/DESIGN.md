@@ -75,7 +75,7 @@ Use tokens only. No hex values outside `index.css`.
 
 ## 6. Components
 
-Use the shared components; don't restyle them per page. If a page needs something new, add it to the shared set and the gallery first.
+Use the shared components; don't restyle them per page. If a page needs something new, add it to the shared set first.
 
 - **`components/ui/`:**
   - Actions: `Button` (`default` primary, `secondary`, `ghost`, `danger`, `dangerOutline`, `brand` navy for header panels; `loading` prop), `ButtonLink`, `CopyButton`, `ActionMenu` (dropdown), `Tooltip`.
@@ -86,7 +86,6 @@ Use the shared components; don't restyle them per page. If a page needs somethin
 - **`components/form/`:** `FormPageLayout`, `FormSection`, `FormRenderer` (config-driven fields), `FormActions` (sticky save bar).
 - **Icons:** Lucide only, stroke width 1.75, 16 or 20px.
 - **Focus:** 2px `primary` ring on every interactive element. Tab order follows reading order.
-- **Gallery:** `/dev/gallery` (dev builds only) shows every component in every state. Check changes there.
 
 ## 7. Forms
 

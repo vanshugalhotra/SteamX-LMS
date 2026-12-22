@@ -6,8 +6,6 @@ export const PATHS = {
   home: '/',
   login: '/login',
   changePassword: '/change-password',
-  /** Dev-only component gallery; the route does not exist in production builds. */
-  devGallery: '/dev/gallery',
   admin: {
     base: ADMIN_BASE,
     dashboard: `${ADMIN_BASE}/dashboard`,
