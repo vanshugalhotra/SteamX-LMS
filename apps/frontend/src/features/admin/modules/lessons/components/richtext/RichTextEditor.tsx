@@ -1,122 +1,183 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+// Lesson text editor: toolbar, context bar and the "/" quick-insert menu around one TipTap editor.
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { ChainedCommands, Editor, JSONContent } from '@tiptap/react';
 import { EditorContent, useEditor } from '@tiptap/react';
+import { LessonIcon, type LessonIconName } from '@/components/lesson-content/lesson-icons';
+import { BLOCK_META, newHintBlock } from '../../model/blocks';
+import type { BlockType, LessonContentBlock } from '../../model/types';
 import { RICH_TEXT_CONTENT_CLASS, RICH_TEXT_EXTENSIONS } from './extensions';
 import { RichTextContextToolbar } from './RichTextContextToolbar';
 import { RichTextToolbar } from './RichTextToolbar';
 
-const CONTENT_CLASS =
-  'min-h-32 px-4 py-4 text-sm leading-6 [&_.ProseMirror]:min-h-24 [&_.ProseMirror]:outline-none ' +
-  '[&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:text-lg [&_h3]:font-semibold ' +
-  '[&_a]:text-primary [&_a]:underline';
+/** Where the editor sits; blocks can only be added below a top-level text block. */
+export type RichTextPlacement = 'top' | 'column' | 'accordion';
+
+// The slash menu hides itself when a long query matches nothing (the author is just typing).
+const MAX_UNMATCHED_QUERY = 10;
+const MENU_GAP = 6;
 
 interface SlashState {
   from: number;
   to: number;
   query: string;
-  left: number;
-  top: number;
 }
 
-interface SlashCommand {
+interface SlashItem {
+  group: 'format' | 'block';
   label: string;
   description: string;
   keywords: string;
-  run: (chain: ChainedCommands) => ChainedCommands;
+  /** Short text tile (H1) instead of an icon. */
+  tile?: string;
+  icon: LessonIconName;
+  /** CSS colour for the icon tile. */
+  tone?: string;
+  run?: (chain: ChainedCommands) => ChainedCommands;
+  createBlock?: () => LessonContentBlock;
 }
 
-const SLASH_COMMANDS: SlashCommand[] = [
+const createBlock = (type: BlockType) => () => {
+  const create = BLOCK_META[type]?.create;
+  if (!create) throw new Error(`No creator for ${type}`);
+  return create();
+};
+
+const format = (
+  label: string,
+  description: string,
+  keywords: string,
+  icon: LessonIconName,
+  run: SlashItem['run'],
+  extra: Partial<SlashItem> = {},
+): SlashItem => ({ group: 'format', label, description, keywords, icon, run, ...extra });
+
+const SLASH_ITEMS: SlashItem[] = [
+  format('Heading 1', 'Large section title', 'heading title h1 large', 'text', (c) =>
+    c.setHeading({ level: 1 }), { tile: 'H1' }),
+  format('Heading 2', 'Medium section title', 'heading subheading h2', 'text', (c) =>
+    c.setHeading({ level: 2 }), { tile: 'H2' }),
+  format('Heading 3', 'Small section title', 'heading h3 small', 'text', (c) =>
+    c.setHeading({ level: 3 }), { tile: 'H3' }),
+  format('Bullet list', 'Simple bulleted list', 'bullet list unordered', 'bulletList', (c) =>
+    c.toggleBulletList(),
+  ),
+  format('Numbered list', 'Steps in order', 'numbered ordered list steps', 'orderedList', (c) =>
+    c.toggleOrderedList(),
+  ),
+  format('Checklist', 'List with check marks', 'checklist materials needed check', 'checklist', (c) =>
+    c.toggleTaskList(),
+  ),
+  format('Note', 'Callout box', 'callout note box info', 'callout', (c) =>
+    c.wrapIn('callout', { variant: 'note' }), { tone: 'var(--lx-t5)' }),
+  format('Tip', 'Callout box', 'callout tip', 'callout', (c) =>
+    c.wrapIn('callout', { variant: 'tip' }), { tone: 'var(--lx-y5)' }),
+  format('Warning', 'Callout box', 'callout warning caution danger safety', 'callout', (c) =>
+    c.wrapIn('callout', { variant: 'warning' }), { tone: 'var(--lx-c5)' }),
+  format(
+    'Learning objective',
+    'Callout box',
+    'callout learning objective goal outcome',
+    'callout',
+    (c) => c.wrapIn('callout', { variant: 'objective' }),
+    { tone: 'var(--lx-m5)' },
+  ),
+  format('Quote', 'Quoted text', 'quote blockquote citation', 'quote', (c) =>
+    c.toggleBlockquote(),
+  ),
+  format('Code block', 'Code with syntax colours', 'code snippet program python javascript', 'code', (c) =>
+    c.toggleCodeBlock(),
+  ),
+  format('Table', 'Rows and columns', 'table grid rows columns', 'table', (c) =>
+    c.insertTable({ rows: 2, cols: 3, withHeaderRow: true }),
+  ),
+  format('Divider', 'Horizontal line', 'divider line rule separator', 'divider', (c) =>
+    c.setHorizontalRule(),
+  ),
   {
-    label: 'Heading 1',
-    description: 'Large section heading',
-    keywords: 'heading title',
-    run: (chain) => chain.toggleHeading({ level: 1 }),
+    group: 'block',
+    label: 'Text block',
+    description: 'New rich text block',
+    keywords: 'text paragraph block',
+    icon: 'text',
+    createBlock: createBlock('RICH_TEXT'),
   },
   {
-    label: 'Heading 2',
-    description: 'Medium section heading',
-    keywords: 'heading subheading',
-    run: (chain) => chain.toggleHeading({ level: 2 }),
+    group: 'block',
+    label: 'Image',
+    description: 'From Asset Library',
+    keywords: 'image picture photo',
+    icon: 'image',
+    tone: 'var(--lx-c5)',
+    createBlock: createBlock('IMAGE'),
   },
   {
-    label: 'Heading 3',
-    description: 'Small section heading',
-    keywords: 'heading subheading',
-    run: (chain) => chain.toggleHeading({ level: 3 }),
+    group: 'block',
+    label: 'Video',
+    description: 'From Asset Library',
+    keywords: 'video clip movie',
+    icon: 'video',
+    tone: 'var(--lx-m5)',
+    createBlock: createBlock('VIDEO'),
   },
   {
-    label: 'Bullet list',
-    description: 'Unordered list',
-    keywords: 'list bullet',
-    run: (chain) => chain.toggleBulletList(),
+    group: 'block',
+    label: 'PDF',
+    description: 'Document or worksheet',
+    keywords: 'pdf document file worksheet',
+    icon: 'pdf',
+    tone: 'var(--lx-y5)',
+    createBlock: createBlock('PDF'),
   },
   {
-    label: 'Numbered list',
-    description: 'Ordered steps',
-    keywords: 'list ordered steps',
-    run: (chain) => chain.toggleOrderedList(),
+    group: 'block',
+    label: 'Accordion',
+    description: 'Collapsible section',
+    keywords: 'accordion collapse expand toggle',
+    icon: 'accordion',
+    tone: 'var(--lx-t5)',
+    createBlock: createBlock('ACCORDION'),
   },
   {
-    label: 'Checklist',
-    description: 'List with check marks',
-    keywords: 'list task check',
-    run: (chain) => chain.toggleTaskList(),
+    group: 'block',
+    label: 'Hint / Reveal answer',
+    description: 'Self-check question',
+    keywords: 'hint reveal answer self check quiz',
+    icon: 'hint',
+    tone: 'var(--lx-t5)',
+    createBlock: newHintBlock,
   },
   {
-    label: 'Callout',
-    description: 'Note for students',
-    keywords: 'callout note box',
-    run: (chain) => chain.wrapIn('callout', { variant: 'note' }),
-  },
-  {
-    label: 'Tip callout',
-    description: 'Helpful suggestion',
-    keywords: 'callout tip',
-    run: (chain) => chain.wrapIn('callout', { variant: 'tip' }),
-  },
-  {
-    label: 'Warning callout',
-    description: 'Important caution',
-    keywords: 'callout warning safety',
-    run: (chain) => chain.wrapIn('callout', { variant: 'warning' }),
-  },
-  {
-    label: 'Objective callout',
-    description: 'Learning objective',
-    keywords: 'callout objective goal',
-    run: (chain) => chain.wrapIn('callout', { variant: 'objective' }),
-  },
-  {
-    label: 'Quote',
-    description: 'Quoted text',
-    keywords: 'quote blockquote',
-    run: (chain) => chain.toggleBlockquote(),
-  },
-  {
-    label: 'Code block',
-    description: 'Preformatted code',
-    keywords: 'code snippet',
-    run: (chain) => chain.toggleCodeBlock(),
-  },
-  {
-    label: 'Table',
-    description: 'Table with a header row',
-    keywords: 'table rows columns grid',
-    run: (chain) => chain.insertTable({ rows: 2, cols: 3, withHeaderRow: true }),
-  },
-  {
-    label: 'Divider',
-    description: 'Horizontal divider',
-    keywords: 'divider horizontal rule',
-    run: (chain) => chain.setHorizontalRule(),
+    group: 'block',
+    label: 'Two columns',
+    description: 'One block on each side',
+    keywords: 'columns layout two side split',
+    icon: 'columns',
+    createBlock: createBlock('TWO_COLUMN'),
   },
 ];
 
-function findSlashCommands(query: string) {
+const GROUP_TITLES = { format: 'Format text', block: 'Add a block below' } as const;
+
+function blockUnavailableReason(placement: RichTextPlacement, canInsert: boolean) {
+  if (placement === 'accordion') return 'Not inside an accordion';
+  if (placement === 'column') return 'Each column holds one block';
+  return canInsert ? '' : 'The lesson is full';
+}
+
+function findSlashItems(query: string) {
   const search = query.trim().toLowerCase();
-  return SLASH_COMMANDS.filter((item) =>
+  return SLASH_ITEMS.filter((item) =>
     `${item.label} ${item.keywords}`.toLowerCase().includes(search),
   );
+}
+
+function caretRect(editor: Editor, pos: number) {
+  try {
+    return editor.view.coordsAtPos(pos);
+  } catch {
+    // Environments without layout (tests) cannot measure text; anchor to the editor instead.
+    return editor.view.dom.getBoundingClientRect();
+  }
 }
 
 /** `initialValue` is only read on mount; the editor owns the document afterwards. */
@@ -125,33 +186,45 @@ export function RichTextEditor({
   onChange,
   editable,
   label = 'Lesson text',
+  placement = 'top',
+  onInsertBlock,
 }: {
   initialValue: JSONContent;
   onChange: (doc: JSONContent) => void;
   editable: boolean;
   label?: string;
+  placement?: RichTextPlacement;
+  /** Adds a block right after this one; slash-menu block items are disabled without it. */
+  onInsertBlock?: (block: LessonContentBlock) => void;
 }) {
   const [slash, setSlash] = useState<SlashState | null>(null);
-  const [slashIndex, setSlashIndex] = useState(0);
+  const [menuPosition, setMenuPosition] = useState<{ left: number; top: number } | null>(null);
+  const [slashIndex, setSlashIndex] = useState(-1);
   const slashRef = useRef<SlashState | null>(null);
-  const slashIndexRef = useRef(0);
+  const slashIndexRef = useRef(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<Editor | null>(null);
   const menuId = useId();
+  const blockReason = blockUnavailableReason(placement, Boolean(onInsertBlock));
+
+  const isDisabled = (item: SlashItem) => item.group === 'block' && blockReason !== '';
+  const firstEnabled = (items: SlashItem[]) => items.findIndex((item) => !isDisabled(item));
+
+  const setIndex = (index: number) => {
+    slashIndexRef.current = index;
+    setSlashIndex(index);
+  };
 
   const setSlashState = (next: SlashState | null) => {
-    if (next && slashRef.current?.query !== next.query) {
-      slashIndexRef.current = 0;
-      setSlashIndex(0);
-    }
+    if (next && slashRef.current?.query !== next.query) setIndex(firstEnabled(findSlashItems(next.query)));
     slashRef.current = next;
     setSlash(next);
     if (!next) {
-      slashIndexRef.current = 0;
-      setSlashIndex(0);
+      setIndex(-1);
+      setMenuPosition(null);
     }
   };
-
-  const editorRef = useRef<Editor | null>(null);
 
   const updateSlash = (current: Editor | null) => {
     if (!current?.isEditable) {
@@ -165,26 +238,32 @@ export function RichTextEditor({
       return;
     }
     const before = $from.parent.textBetween(0, $from.parentOffset, '\n', '\ufffc');
-    const match = /(?:^|\s)\/([\w-]*)$/u.exec(before);
-    if (!match) {
+    const match = /(?:^|\s)\/([\w-]*)$/u.exec(before.replace(/\u00a0/g, ' '));
+    if (!match || (match[1].length > MAX_UNMATCHED_QUERY && findSlashItems(match[1]).length === 0)) {
       setSlashState(null);
       return;
     }
-    const slashOffset = match.index + match[0].lastIndexOf('/');
-    const from = $from.start() + slashOffset;
-    const editorRect = containerRef.current?.getBoundingClientRect();
-    if (!editorRect) return;
-    const position = current.view.domAtPos(from);
-    const anchor =
-      position.node instanceof HTMLElement ? position.node : position.node.parentElement;
-    const caret = anchor?.getBoundingClientRect();
-    setSlashState({
-      from,
-      to: selection.from,
-      query: match[1],
-      left: caret ? caret.left - editorRect.left : 8,
-      top: caret ? caret.bottom - editorRect.top + 4 : 48,
-    });
+    const from = $from.start() + match.index + match[0].lastIndexOf('/');
+    const caret = caretRect(current, from);
+    setMenuPosition({ left: caret.left, top: caret.bottom + MENU_GAP });
+    setSlashState({ from, to: selection.from, query: match[1] });
+  };
+
+  const applySlashItem = (item: SlashItem, current: Editor, range: SlashState) => {
+    if (isDisabled(item)) return;
+    setSlashState(null);
+    const chain = current.chain().focus().deleteRange({ from: range.from, to: range.to });
+    if (item.run) {
+      item.run(chain).run();
+      return;
+    }
+    chain.run();
+    // Drop the line the author typed "/" on when it is now empty, unless it is the only line.
+    const { $from } = current.state.selection;
+    if ($from.depth === 1 && !$from.parent.textContent && current.state.doc.childCount > 1) {
+      current.commands.deleteNode($from.parent.type.name);
+    }
+    if (item.createBlock) onInsertBlock?.(item.createBlock());
   };
 
   const editor = useEditor({
@@ -195,31 +274,29 @@ export function RichTextEditor({
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label },
       handleKeyDown: (_view, event) => {
         const current = slashRef.current;
-        if (!current) return false;
-        const items = findSlashCommands(current.query);
+        const currentEditor = editorRef.current;
+        if (!current || !currentEditor) return false;
+        const items = findSlashItems(current.query);
         if (event.key === 'Escape') {
           setSlashState(null);
           return true;
         }
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
           event.preventDefault();
-          if (items.length) {
-            const direction = event.key === 'ArrowDown' ? 1 : -1;
-            const nextIndex = (slashIndexRef.current + direction + items.length) % items.length;
-            slashIndexRef.current = nextIndex;
-            setSlashIndex(nextIndex);
-          }
+          const step = event.key === 'ArrowDown' ? 1 : -1;
+          // Step past disabled items, at most one full lap.
+          const count = items.length;
+          const next = items
+            .map((_, offset) => (slashIndexRef.current + step * (offset + 1) + count * count) % count)
+            .find((index) => !isDisabled(items[index]));
+          if (next !== undefined) setIndex(next);
           return true;
         }
-        if (event.key === 'Enter' && items.length > 0) {
+        if ((event.key === 'Enter' || event.key === 'Tab') && slashIndexRef.current >= 0) {
+          const item = items.at(slashIndexRef.current);
+          if (!item) return false;
           event.preventDefault();
-          const item = items[slashIndexRef.current] ?? items[0];
-          const currentEditor = editorRef.current;
-          if (!currentEditor) return false;
-          setSlashState(null);
-          item
-            .run(currentEditor.chain().focus().deleteRange({ from: current.from, to: current.to }))
-            .run();
+          applySlashItem(item, currentEditor, current);
           return true;
         }
         return false;
@@ -243,20 +320,25 @@ export function RichTextEditor({
     editor.setEditable(editable, false);
   }, [editor, editable]);
 
-  const slashItems = useMemo(() => (slash ? findSlashCommands(slash.query) : []), [slash]);
+  const slashItems = useMemo(() => (slash ? findSlashItems(slash.query) : []), [slash]);
 
-  const applySlashCommand = (item: SlashCommand) => {
-    if (!editable || !slash) return;
-    const range = { from: slash.from, to: slash.to };
-    setSlashState(null);
-    item.run(editor.chain().focus().deleteRange(range)).run();
-  };
+  // Keep the menu on screen: flip above the caret when there is no room below.
+  useEffect(() => {
+    const menu = menuRef.current;
+    if (!menu || !menuPosition) return;
+    const rect = menu.getBoundingClientRect();
+    if (rect.bottom > window.innerHeight - 8) {
+      menu.style.top = `${String(Math.max(8, menuPosition.top - MENU_GAP * 2 - rect.height - 18))}px`;
+    }
+    menu.style.left = `${String(Math.max(8, Math.min(menuPosition.left, window.innerWidth - rect.width - 8)))}px`;
+    menu.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [menuPosition, slashIndex, slashItems]);
 
   useEffect(() => {
     const dom = editor.view.dom;
     if (editable && slash) {
       dom.setAttribute('aria-controls', menuId);
-      if (slashItems[slashIndex]) {
+      if (slashIndex >= 0 && slashItems[slashIndex]) {
         dom.setAttribute('aria-activedescendant', `${menuId}-item-${String(slashIndex)}`);
       } else {
         dom.removeAttribute('aria-activedescendant');
@@ -267,43 +349,77 @@ export function RichTextEditor({
     }
   }, [editor, editable, slash, slashIndex, slashItems, menuId]);
 
+  const touch =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
   return (
-    <div ref={containerRef} className="relative rounded-xl border border-brand-line bg-white">
+    <div ref={containerRef} className="relative">
       <RichTextToolbar editor={editor} disabled={!editable} />
       <RichTextContextToolbar editor={editor} containerRef={containerRef} disabled={!editable} />
-      <EditorContent editor={editor} className={`${CONTENT_CLASS} ${RICH_TEXT_CONTENT_CLASS}`} />
-      {editable && slash && (
+      <EditorContent editor={editor} className={RICH_TEXT_CONTENT_CLASS} />
+      {placement === 'top' && (
+        <p className="le-sh2">
+          <kbd>/</kbd>Type / on a new line for headings, lists, callouts, tables or a new block
+        </p>
+      )}
+      {editable && slash && menuPosition && (
         <div
+          ref={menuRef}
           id={menuId}
           role="listbox"
           aria-label="Quick insert"
-          className="absolute z-20 max-h-72 w-72 overflow-y-auto rounded-xl border border-brand-line bg-white p-2 shadow-xl"
-          style={{ left: Math.max(0, slash.left), top: slash.top }}
+          className="lesson-ui le-slm"
+          style={{ left: menuPosition.left, top: menuPosition.top }}
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
         >
           {slashItems.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-gray-600">No matching commands.</p>
+            <p className="le-slm-none">No matches for “{slash.query}”</p>
           ) : (
-            slashItems.map((item, index) => (
-              <button
-                key={item.label}
-                id={`${menuId}-item-${String(index)}`}
-                type="button"
-                role="option"
-                aria-selected={index === slashIndex}
-                className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left outline-none hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-brand-side"
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                }}
-                onClick={() => {
-                  applySlashCommand(item);
-                }}
-              >
-                <span className="text-xs font-medium">{item.label}</span>
-                <span className="text-[11px] text-gray-600">{item.description}</span>
-              </button>
-            ))
+            slashItems.map((item, index) => {
+              const disabled = isDisabled(item);
+              return (
+                <Fragment key={item.label}>
+                  {item.group !== slashItems[index - 1]?.group && (
+                    <h5 role="presentation" className="le-h5">
+                      {GROUP_TITLES[item.group]}
+                    </h5>
+                  )}
+                  <button
+                    id={`${menuId}-item-${String(index)}`}
+                    type="button"
+                    role="option"
+                    aria-selected={index === slashIndex}
+                    disabled={disabled}
+                    className="le-slm-it"
+                    style={item.tone ? ({ '--k': item.tone } as CSSProperties) : undefined}
+                    onClick={() => {
+                      applySlashItem(item, editor, slash);
+                    }}
+                  >
+                    <span className="le-tp">
+                      {item.tile ?? <LessonIcon name={item.icon} />}
+                    </span>
+                    <span>
+                      <b>{item.label}</b>
+                      <small>{disabled ? blockReason : item.description}</small>
+                    </span>
+                  </button>
+                </Fragment>
+              );
+            })
           )}
-          <p className="px-3 py-2 text-[10px] text-gray-600">Use ↑/↓, Enter, or Esc</p>
+          <div className="le-slm-foot">
+            {touch ? (
+              'Tap an item to insert'
+            ) : (
+              <>
+                <kbd>↑</kbd>
+                <kbd>↓</kbd> to move · <kbd>Enter</kbd> to insert · <kbd>Esc</kbd> to close
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>

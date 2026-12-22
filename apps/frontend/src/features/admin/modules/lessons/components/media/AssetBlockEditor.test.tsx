@@ -63,38 +63,56 @@ beforeEach(() => {
   });
 });
 
-it.each(['IMAGE', 'VIDEO'] as const)(
-  'shows a static fallback until the %s thumbnail loads',
-  (type) => {
-    const { container } = renderAsset(type);
-    const fallback = container.querySelector('[data-thumbnail-fallback]');
-    expect(fallback).toHaveClass('bg-brand-side');
+it('frames the image at its real shape and offers a retry when it fails to load', () => {
+  const { container } = renderAsset('IMAGE');
+  const frame = screen.getByRole('button', { name: 'Enlarge image: IMAGE lesson asset' });
+  const image = container.querySelector('img');
+  if (!image) throw new Error('Expected an image preview');
+  Object.defineProperty(image, 'naturalWidth', { value: 900 });
+  Object.defineProperty(image, 'naturalHeight', { value: 1400 });
 
-    if (type === 'IMAGE') {
-      const image = container.querySelector('img');
-      if (!image) throw new Error('Expected an image thumbnail');
-      expect(image).toHaveClass('opacity-0');
-      fireEvent.load(image);
-      expect(image).toHaveClass('opacity-100');
-      expect(fallback).toHaveClass('hidden');
-      fireEvent.error(image);
-      expect(container.querySelector('img')).not.toBeInTheDocument();
-    } else {
-      const video = container.querySelector('video');
-      if (!video) throw new Error('Expected a video thumbnail');
-      expect(video).toHaveAttribute('preload', 'metadata');
-      expect(video).toHaveProperty('muted', true);
-      expect(video).toHaveClass('opacity-0');
-      fireEvent.loadedData(video);
-      expect(video).toHaveClass('opacity-100');
-      expect(fallback).toHaveClass('hidden');
-      fireEvent.error(video);
-      expect(container.querySelector('video')).not.toBeInTheDocument();
-    }
+  fireEvent.load(image);
 
-    expect(fallback).not.toHaveClass('hidden');
-  },
-);
+  expect(frame.style.getPropertyValue('--nw')).toBe('900px');
+  expect(Number(frame.style.getPropertyValue('--r'))).toBeCloseTo(900 / 1400);
+  expect(screen.getByRole('radiogroup', { name: 'Size' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Replace image' })).toBeInTheDocument();
+  fireEvent.error(image);
+  expect(container.querySelector('img')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry preview' })).toBeInTheDocument();
+});
+
+it('shows the video frame with its file card and detected shape', () => {
+  const { container } = renderAsset('VIDEO');
+  const video = container.querySelector('video');
+  if (!video) throw new Error('Expected a video preview');
+  expect(video).toHaveAttribute('preload', 'metadata');
+  expect(video).toHaveProperty('muted', true);
+  Object.defineProperty(video, 'videoWidth', { value: 1280 });
+  Object.defineProperty(video, 'videoHeight', { value: 720 });
+
+  fireEvent.loadedMetadata(video);
+
+  expect(screen.getByText('Video · 1 KB · 16:9')).toBeInTheDocument();
+  fireEvent.error(video);
+  expect(container.querySelector('video')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry preview' })).toBeInTheDocument();
+});
+
+it('asks for a file with the type-specific message when the block is invalid', () => {
+  render(
+    <AssetBlockEditor
+      block={{ id: 'block-empty', type: 'PDF', content: {} }}
+      asset={undefined}
+      invalid
+      disabled={false}
+      onPick={vi.fn()}
+      onFieldChange={vi.fn()}
+    />,
+  );
+  expect(screen.getByText('No PDF chosen')).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose a PDF to save this block.');
+});
 
 it('opens and closes the protected PDF preview on demand', async () => {
   const asset: LessonContentAsset = {

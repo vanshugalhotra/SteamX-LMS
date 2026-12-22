@@ -1,25 +1,9 @@
+// Floating bar above the table, callout or code block the caret is in.
 import { useEffect, useState, type RefObject, type ReactNode } from 'react';
-import {
-  BetweenHorizontalStart,
-  BetweenVerticalStart,
-  Check,
-  Info,
-  Lightbulb,
-  Rows3,
-  Target,
-  Trash2,
-  TriangleAlert,
-  type LucideIcon,
-} from 'lucide-react';
 import { useEditorState, type Editor } from '@tiptap/react';
 import { CALLOUT_VARIANTS } from '@/components/lesson-content/content-options';
-
-const CALLOUT_ICONS: Record<(typeof CALLOUT_VARIANTS)[number], LucideIcon> = {
-  note: Info,
-  tip: Lightbulb,
-  warning: TriangleAlert,
-  objective: Target,
-};
+import { LessonIcon } from '@/components/lesson-content/lesson-icons';
+import { CALLOUT_LABELS } from './toolbar-config';
 
 const CODE_LANGUAGES = [
   { label: 'Plain text', value: '' },
@@ -74,11 +58,10 @@ function ContextButton({
     <button
       type="button"
       aria-label={label}
+      title={danger && typeof children !== 'string' ? label : undefined}
       aria-pressed={pressed}
       disabled={disabled}
-      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium outline-none hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 ${
-        danger ? 'text-danger' : 'text-brand-navy'
-      } ${pressed ? 'bg-brand-side' : ''}`}
+      className={danger ? 'le-danger' : undefined}
       onMouseDown={(event) => {
         event.preventDefault();
       }}
@@ -88,6 +71,8 @@ function ContextButton({
     </button>
   );
 }
+
+const Divider = () => <i className="le-dv" aria-hidden="true" />;
 
 export function RichTextContextToolbar({
   editor,
@@ -131,8 +116,9 @@ export function RichTextContextToolbar({
       const nodeRect = node.getBoundingClientRect();
       const containerRect = container.getBoundingClientRect();
       setPosition({
-        left: Math.max(8, nodeRect.left - containerRect.left),
-        top: Math.max(0, nodeRect.top - containerRect.top - 44),
+        left: Math.max(0, nodeRect.left - containerRect.left),
+        // Bar height (38px) plus the 6px gap from the reference design.
+        top: nodeRect.top - containerRect.top - 44,
       });
     });
     return () => {
@@ -140,57 +126,25 @@ export function RichTextContextToolbar({
     };
   }, [containerRef, disabled, editor, state.pos, state.type]);
 
-  useEffect(() => {
-    const handleClick = (event: MouseEvent) => {
-      if (disabled) return;
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      const callout = target.closest('.lesson-callout');
-      if (!callout || target.closest('.lesson-callout-content')) return;
-      const content = callout.querySelector('.lesson-callout-content');
-      if (!content) return;
-      editor.commands.setTextSelection(editor.view.posAtDOM(content, 0));
-    };
-    editor.view.dom.addEventListener('click', handleClick);
-    return () => {
-      editor.view.dom.removeEventListener('click', handleClick);
-    };
-  }, [disabled, editor]);
-
   if (disabled || !state.type || !position) return null;
 
   if (state.type === 'callout') {
     return (
-      <div
-        role="toolbar"
-        aria-label="Callout controls"
-        className="absolute z-20 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-0.5 rounded-2xl border border-brand-line bg-white p-1.5 shadow-xl"
-        style={position}
-      >
-        <span className="px-2 text-[10px] font-semibold text-gray-500">Callout</span>
-        {CALLOUT_VARIANTS.map((variant) => {
-          const Icon = CALLOUT_ICONS[variant];
-          return (
-            <ContextButton
-              key={variant}
-              label={
-                variant === 'objective'
-                  ? 'Learning objective'
-                  : variant[0].toUpperCase() + variant.slice(1)
-              }
-              pressed={state.variant === variant}
-              onClick={() => {
-                editor.chain().focus().updateAttributes('callout', { variant }).run();
-              }}
-            >
-              <Icon className="size-3.5" aria-hidden="true" />
-              {variant === 'objective'
-                ? 'Learning objective'
-                : variant[0].toUpperCase() + variant.slice(1)}
-            </ContextButton>
-          );
-        })}
-        <span className="mx-1 h-5 w-px bg-brand-line" aria-hidden="true" />
+      <div role="toolbar" aria-label="Callout controls" className="le-cx" style={position}>
+        <small>Callout</small>
+        {CALLOUT_VARIANTS.map((variant) => (
+          <ContextButton
+            key={variant}
+            label={CALLOUT_LABELS[variant]}
+            pressed={state.variant === variant}
+            onClick={() => {
+              editor.chain().focus().updateAttributes('callout', { variant }).run();
+            }}
+          >
+            {CALLOUT_LABELS[variant]}
+          </ContextButton>
+        ))}
+        <Divider />
         <ContextButton
           label="Remove callout box"
           danger
@@ -206,13 +160,8 @@ export function RichTextContextToolbar({
 
   if (state.type === 'codeBlock') {
     return (
-      <div
-        role="toolbar"
-        aria-label="Code block controls"
-        className="absolute z-20 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-0.5 rounded-2xl border border-brand-line bg-white p-1.5 shadow-xl"
-        style={position}
-      >
-        <span className="px-2 text-[10px] font-semibold text-gray-500">Language</span>
+      <div role="toolbar" aria-label="Code block controls" className="le-cx" style={position}>
+        <small>Language</small>
         {CODE_LANGUAGES.map(({ label, value }) => (
           <ContextButton
             key={value || 'plain'}
@@ -229,7 +178,7 @@ export function RichTextContextToolbar({
             {label}
           </ContextButton>
         ))}
-        <span className="mx-1 h-5 w-px bg-brand-line" aria-hidden="true" />
+        <Divider />
         <ContextButton
           label="Remove code block"
           danger
@@ -244,13 +193,8 @@ export function RichTextContextToolbar({
   }
 
   return (
-    <div
-      role="group"
-      aria-label="Table controls"
-      className="absolute z-20 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-0.5 rounded-2xl border border-brand-line bg-white p-1.5 shadow-xl"
-      style={position}
-    >
-      <span className="px-2 text-[10px] font-semibold text-gray-500">Table</span>
+    <div role="group" aria-label="Table controls" className="le-cx" style={position}>
+      <small>Table</small>
       <ContextButton
         label="Toggle table header row"
         pressed={state.hasHeader}
@@ -258,22 +202,19 @@ export function RichTextContextToolbar({
           editor.chain().focus().toggleHeaderRow().run();
         }}
       >
-        <span
-          aria-hidden="true"
-          className={`grid size-4 place-items-center rounded ${state.hasHeader ? 'bg-brand-secondary text-brand-navy' : 'border border-brand-line'}`}
-        >
-          {state.hasHeader && <Check className="size-3" />}
+        <span className="le-chk" aria-hidden="true">
+          {state.hasHeader && <LessonIcon name="check" />}
         </span>
         Header row
       </ContextButton>
-      <span className="mx-1 h-5 w-px bg-brand-line" aria-hidden="true" />
+      <Divider />
       <ContextButton
         label="Add table row"
         onClick={() => {
           editor.chain().focus().addRowAfter().run();
         }}
       >
-        <BetweenHorizontalStart className="size-3.5" aria-hidden="true" />
+        <LessonIcon name="plus" />
         Row
       </ContextButton>
       <ContextButton
@@ -282,30 +223,26 @@ export function RichTextContextToolbar({
           editor.chain().focus().addColumnAfter().run();
         }}
       >
-        <BetweenVerticalStart className="size-3.5" aria-hidden="true" />
+        <LessonIcon name="plus" />
         Column
       </ContextButton>
-      <span className="mx-1 h-5 w-px bg-brand-line" aria-hidden="true" />
+      <Divider />
       <ContextButton
         label="Remove table row"
         disabled={!state.canDeleteRow}
-        danger
         onClick={() => {
           editor.chain().focus().deleteRow().run();
         }}
       >
-        <Rows3 className="size-3.5" aria-hidden="true" />
         Remove row
       </ContextButton>
       <ContextButton
         label="Remove table column"
         disabled={!state.canDeleteColumn}
-        danger
         onClick={() => {
           editor.chain().focus().deleteColumn().run();
         }}
       >
-        <BetweenVerticalStart className="size-3.5" aria-hidden="true" />
         Remove column
       </ContextButton>
       <ContextButton
@@ -315,7 +252,7 @@ export function RichTextContextToolbar({
           editor.chain().focus().deleteTable().run();
         }}
       >
-        <Trash2 className="size-3.5" aria-hidden="true" />
+        <LessonIcon name="trash" />
       </ContextButton>
     </div>
   );

@@ -19,3 +19,9 @@ export const COLUMN_SPLIT_CLASS: Record<(typeof COLUMN_SPLITS)[number], string> 
   '33-67': 'md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]',
   '67-33': 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]',
 };
+
+/** The rich-text document inside an accordion block's `body`. */
+export function getAccordionBody(content: Record<string, unknown>): unknown {
+  const body = content.body;
+  return typeof body === 'object' && body !== null && 'doc' in body ? body.doc : undefined;
+}

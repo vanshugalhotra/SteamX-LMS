@@ -1,195 +1,95 @@
+// Formatting toolbar shown above every lesson text editor (text blocks, columns, accordions).
 import { Popover } from '@base-ui/react/popover';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useEditorState, type Editor } from '@tiptap/react';
-import {
-  AlignCenter,
-  AlignJustify,
-  AlignLeft,
-  AlignRight,
-  ALargeSmall,
-  ChevronDown,
-  Ellipsis,
-  Highlighter,
-  Heading1,
-  Heading2,
-  Heading3,
-  Info,
-  Lightbulb,
-  MessageSquareText,
-  Pilcrow,
-  RemoveFormatting,
-  Table2,
-  Target,
-  Trash2,
-  TriangleAlert,
-  type LucideIcon,
-} from 'lucide-react';
+import { LessonIcon, type LessonIconName } from '@/components/lesson-content/lesson-icons';
+import { CALLOUT_VARIANTS } from '@/components/lesson-content/content-options';
 import { LinkForm } from './LinkForm';
-import { TOOLBAR_ITEMS } from './toolbar-config';
 import {
-  CALLOUT_VARIANTS,
-  HIGHLIGHT_COLORS,
-  TEXT_COLORS,
-} from '@/components/lesson-content/content-options';
+  ALIGNMENTS,
+  CALLOUT_ICONS,
+  CALLOUT_LABELS,
+  HIGHLIGHT_SWATCHES,
+  TEXT_COLOR_SWATCHES,
+  TEXT_STYLES,
+  TOOLBAR_ITEMS,
+  type ToolbarItem,
+} from './toolbar-config';
 
-const TEXT_SWATCHES: Record<(typeof TEXT_COLORS)[number], string> = {
-  gray: 'bg-rt-gray',
-  red: 'bg-rt-red',
-  orange: 'bg-rt-orange',
-  green: 'bg-rt-green',
-  blue: 'bg-rt-blue',
-};
-
-const HIGHLIGHT_SWATCHES: Record<(typeof HIGHLIGHT_COLORS)[number], string> = {
-  yellow: 'bg-rt-mark-yellow',
-  green: 'bg-rt-mark-green',
-  pink: 'bg-rt-mark-pink',
-};
-
-const CALLOUT_ICONS: Record<(typeof CALLOUT_VARIANTS)[number], LucideIcon> = {
-  note: Info,
-  tip: Lightbulb,
-  warning: TriangleAlert,
-  objective: Target,
-};
-
-const BLOCK_STYLES = [
-  { label: 'Paragraph', icon: Pilcrow },
-  { label: 'Heading 1', icon: Heading1 },
-  { label: 'Heading 2', icon: Heading2 },
-  { label: 'Heading 3', icon: Heading3 },
-] as const;
-
-const ALIGNMENTS = [
-  { label: 'Align left', value: 'left', icon: AlignLeft },
-  { label: 'Align center', value: 'center', icon: AlignCenter },
-  { label: 'Align right', value: 'right', icon: AlignRight },
-  { label: 'Justify', value: 'justify', icon: AlignJustify },
-] as const;
-
-interface PaletteOption {
-  label: string;
-  value: string;
-  swatchClass: string;
-}
+type PopoverKind = 'color' | 'highlight' | 'callout' | 'calloutMore' | 'link';
+type CalloutVariant = (typeof CALLOUT_VARIANTS)[number];
 
 function getStringAttribute(editor: Editor, name: string, attribute: string): string | undefined {
-  const attributes: unknown = editor.getAttributes(name);
-  if (typeof attributes !== 'object' || attributes === null || !(attribute in attributes)) {
-    return undefined;
-  }
-  const value: unknown = Reflect.get(attributes, attribute);
+  const value: unknown = (editor.getAttributes(name) as Record<string, unknown>)[attribute];
   return typeof value === 'string' ? value : undefined;
 }
 
-function ToolbarButton({
+const keepSelection = (event: { preventDefault: () => void }) => {
+  event.preventDefault();
+};
+
+function ToolButton({
   label,
-  icon: Icon,
-  active = false,
-  disabled = false,
+  icon,
+  pressed,
+  disabled,
   onClick,
 }: {
   label: string;
-  icon: LucideIcon;
-  active?: boolean;
-  disabled?: boolean;
+  icon: LessonIconName;
+  pressed?: boolean;
+  disabled: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
-      title={label}
-      aria-pressed={active}
+      data-tip={label}
+      aria-pressed={pressed}
       data-toolbar-item
       disabled={disabled}
-      className="grid size-9 shrink-0 place-items-center rounded-lg text-brand-navy outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:bg-white aria-pressed:shadow-sm"
-      onMouseDown={(event) => {
-        event.preventDefault();
-      }}
+      onMouseDown={keepSelection}
       onClick={onClick}
     >
-      <Icon className="size-4" aria-hidden="true" />
+      <LessonIcon name={icon} />
     </button>
   );
 }
 
-function PalettePopover({
+/** A toolbar button that opens a small floating panel. */
+function ToolPopover({
+  open,
+  onOpenChange,
   label,
-  icon: Icon,
-  value,
-  options,
-  onSelect,
-  markerClass,
   disabled,
+  trigger,
+  children,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   label: string;
-  icon: LucideIcon;
-  value: string;
-  options: PaletteOption[];
-  onSelect: (value: string) => void;
-  markerClass?: string;
   disabled: boolean;
+  trigger: ReactNode;
+  children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger
         type="button"
         aria-label={label}
-        title={label}
+        data-tip={label}
         data-toolbar-item
         disabled={disabled}
-        className="relative grid size-9 shrink-0 place-items-center rounded-lg text-brand-navy outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-        onMouseDown={(event) => {
-          event.preventDefault();
-        }}
+        onMouseDown={keepSelection}
       >
-        <Icon className="size-4" aria-hidden="true" />
-        <span
-          aria-hidden="true"
-          className={`absolute bottom-1.5 left-2 right-2 h-0.5 rounded-full ${
-            value ? (markerClass ?? 'bg-brand-primary') : 'bg-transparent'
-          }`}
-        />
+        {trigger}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-50">
-          <Popover.Popup className="min-w-60 rounded-2xl border border-brand-line bg-white p-4 shadow-xl outline-none">
-            <Popover.Title className="mb-3 text-[10px] font-semibold uppercase tracking-wide text-gray-600">
-              {label}
-            </Popover.Title>
-            <div role="group" aria-label={`${label} options`} className="flex flex-wrap gap-2">
-              {options.map((option) => (
-                <button
-                  key={option.value || 'none'}
-                  type="button"
-                  aria-label={option.label}
-                  aria-pressed={value === option.value}
-                  className="flex min-w-12 flex-col items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-brand-navy outline-none hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring"
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                  }}
-                  onClick={() => {
-                    onSelect(option.value);
-                    setOpen(false);
-                  }}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`relative size-8 rounded-full border border-brand-line ${
-                      option.swatchClass || 'bg-white'
-                    } ${
-                      option.value === ''
-                        ? 'after:absolute after:inset-0 after:bg-[linear-gradient(135deg,transparent_47%,#d64550_48%,#d64550_52%,transparent_53%)]'
-                        : ''
-                    } ${value === option.value ? 'ring-2 ring-brand-navy ring-offset-2' : ''}`}
-                  />
-                  {option.label}
-                </button>
-              ))}
-            </div>
+          <Popover.Popup className="lesson-ui le-fp">
+            <Popover.Title className="le-h5">{label}</Popover.Title>
+            {children}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -197,416 +97,342 @@ function PalettePopover({
   );
 }
 
+function Swatch({
+  label,
+  pressed,
+  onSelect,
+  children,
+}: {
+  label: string;
+  pressed: boolean;
+  onSelect: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={pressed}
+      onMouseDown={keepSelection}
+      onClick={onSelect}
+    >
+      {children}
+      {label}
+    </button>
+  );
+}
+
+export function CalloutOptions({
+  current,
+  onSelect,
+}: {
+  current: string;
+  onSelect: (variant: CalloutVariant) => void;
+}) {
+  return (
+    <div className="le-cl3" role="group" aria-label="Callout styles">
+      {CALLOUT_VARIANTS.map((variant) => (
+        <button
+          key={variant}
+          type="button"
+          className="le-co-o lx-co-tone"
+          data-k={variant}
+          aria-pressed={current === variant}
+          onMouseDown={keepSelection}
+          onClick={() => {
+            onSelect(variant);
+          }}
+        >
+          <LessonIcon name={CALLOUT_ICONS[variant]} />
+          {CALLOUT_LABELS[variant]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
   const toolbarRef = useRef<HTMLDivElement>(null);
-  const [linkOpen, setLinkOpen] = useState(false);
+  const [open, setOpen] = useState<PopoverKind | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [morePopupWidth, setMorePopupWidth] = useState(0);
-  const [styleOpen, setStyleOpen] = useState(false);
-  const [calloutOpen, setCalloutOpen] = useState(false);
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
-      items: TOOLBAR_ITEMS.map((item) => ({
-        active: item.active ? e.isActive(...item.active) : false,
-        enabled: item.can?.(e) ?? true,
-      })),
+      active: Object.fromEntries(
+        Object.entries(TOOLBAR_ITEMS).map(([key, item]: [string, ToolbarItem]) => [
+          key,
+          item.active ? e.isActive(...item.active) : false,
+        ]),
+      ),
+      canUndo: e.can().undo(),
+      canRedo: e.can().redo(),
       color: getStringAttribute(e, 'textStyle', 'color') ?? '',
-      highlight: getStringAttribute(e, 'highlight', 'color') ?? '',
+      highlight: e.isActive('highlight') ? (getStringAttribute(e, 'highlight', 'color') ?? '') : '',
       alignment:
         getStringAttribute(e, 'paragraph', 'textAlign') ??
         getStringAttribute(e, 'heading', 'textAlign') ??
         'left',
-      calloutVariant: getStringAttribute(e, 'callout', 'variant') ?? '',
-      blockStyle: e.isActive('heading', { level: 1 })
-        ? 'Heading 1'
+      callout: e.isActive('callout') ? (getStringAttribute(e, 'callout', 'variant') ?? '') : '',
+      link: e.isActive('link'),
+      textStyle: e.isActive('heading', { level: 1 })
+        ? '1'
         : e.isActive('heading', { level: 2 })
-          ? 'Heading 2'
+          ? '2'
           : e.isActive('heading', { level: 3 })
-            ? 'Heading 3'
-            : 'Paragraph',
+            ? '3'
+            : 'p',
     }),
   });
 
-  const itemIndex = (label: string) => TOOLBAR_ITEMS.findIndex((item) => item.label === label);
-  const itemState = (label: string) => state.items[itemIndex(label)];
-  const runItem = (label: string) => {
-    const item = TOOLBAR_ITEMS.find((candidate) => candidate.label === label);
-    if (!item || disabled || !(item.can?.(editor) ?? true)) return;
-    if (item.run === 'link') {
-      setLinkOpen(true);
-      return;
-    }
-    item.run(editor.chain().focus()).run();
+  const popoverProps = (kind: PopoverKind) => ({
+    open: open === kind,
+    onOpenChange: (next: boolean) => {
+      setOpen(next ? kind : null);
+    },
+    disabled,
+  });
+
+  const run = (key: keyof typeof TOOLBAR_ITEMS) => {
+    if (disabled) return;
+    TOOLBAR_ITEMS[key].run(editor.chain().focus()).run();
   };
-  const renderAction = (label: string) => {
-    const item = TOOLBAR_ITEMS.find((candidate) => candidate.label === label);
-    const itemStatus = itemState(label);
-    if (!item) return null;
+  const action = (key: keyof typeof TOOLBAR_ITEMS) => {
+    const item = TOOLBAR_ITEMS[key];
+    const enabled = key === 'undo' ? state.canUndo : key === 'redo' ? state.canRedo : true;
     return (
-      <ToolbarButton
-        key={label}
-        label={label}
+      <ToolButton
+        key={key}
+        label={item.label}
         icon={item.icon}
-        active={itemStatus.active}
-        disabled={disabled || !itemStatus.enabled}
+        pressed={item.active ? state.active[key] : undefined}
+        disabled={disabled || !enabled}
         onClick={() => {
-          runItem(label);
-          setMoreOpen(false);
+          run(key);
         }}
       />
     );
   };
+
+  const setCallout = (variant: CalloutVariant) => {
+    const chain = editor.chain().focus();
+    if (editor.isActive('callout')) chain.updateAttributes('callout', { variant }).run();
+    else chain.wrapIn('callout', { variant }).run();
+    setOpen(null);
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
-      setStyleOpen(false);
-      setCalloutOpen(false);
+      setOpen(null);
       setMoreOpen(false);
       return;
     }
-    if (
-      !(event.target instanceof HTMLButtonElement) ||
-      !event.target.hasAttribute('data-toolbar-item')
-    ) {
+    if (!(event.target instanceof HTMLElement) || !event.target.hasAttribute('data-toolbar-item')) {
       return;
     }
-    const actions = Array.from(
-      toolbarRef.current?.querySelectorAll<HTMLButtonElement>(
-        '[data-toolbar-item]:not(:disabled)',
-      ) ?? [],
-    );
-    const current = actions.indexOf(event.target);
-    if (current < 0) return;
+    const items = Array.from(
+      toolbarRef.current?.querySelectorAll<HTMLElement>('[data-toolbar-item]:not(:disabled)') ?? [],
+    ).filter((item) => {
+      // Narrow toolbars hide whole groups with container queries; skip those buttons.
+      const group = item.closest<HTMLElement>('.le-wide, .le-ur');
+      return !group || getComputedStyle(group).display !== 'none';
+    });
+    const current = items.indexOf(event.target);
     const next =
       event.key === 'ArrowRight'
-        ? (current + 1) % actions.length
+        ? (current + 1) % items.length
         : event.key === 'ArrowLeft'
-          ? (current - 1 + actions.length) % actions.length
+          ? (current - 1 + items.length) % items.length
           : event.key === 'Home'
             ? 0
             : event.key === 'End'
-              ? actions.length - 1
+              ? items.length - 1
               : -1;
-    if (next < 0) return;
+    if (current < 0 || next < 0) return;
     event.preventDefault();
-    actions[next]?.focus();
+    items[next]?.focus();
   };
-  const colorOptions: PaletteOption[] = [
-    { label: 'None', value: '', swatchClass: '' },
-    ...TEXT_COLORS.map((value) => ({
-      label: value[0].toUpperCase() + value.slice(1),
-      value,
-      swatchClass: TEXT_SWATCHES[value],
-    })),
-  ];
-  const highlightOptions: PaletteOption[] = [
-    ...HIGHLIGHT_COLORS.map((value) => ({
-      label: value[0].toUpperCase() + value.slice(1),
-      value,
-      swatchClass: HIGHLIGHT_SWATCHES[value],
-    })),
-    { label: 'None', value: '', swatchClass: '' },
-  ];
+
+  const colorBar = state.color
+    ? TEXT_COLOR_SWATCHES[state.color as keyof typeof TEXT_COLOR_SWATCHES]
+    : undefined;
+  const calloutPopover = (kind: 'callout' | 'calloutMore') => (
+    <ToolPopover
+      {...popoverProps(kind)}
+      label="Callout box"
+      trigger={<LessonIcon name="callout" />}
+    >
+      <CalloutOptions current={state.callout} onSelect={setCallout} />
+    </ToolPopover>
+  );
 
   return (
-    <>
-      <div
-        ref={toolbarRef}
-        role="toolbar"
-        aria-label="Text formatting"
-        className="flex flex-wrap items-center gap-1 border-b border-brand-line bg-brand-side/50 p-2"
-        onKeyDown={onKeyDown}
+    <div
+      ref={toolbarRef}
+      role="toolbar"
+      aria-label="Text formatting"
+      className="le-tb"
+      onKeyDown={onKeyDown}
+    >
+      <select
+        aria-label="Text style"
+        data-toolbar-item
+        disabled={disabled}
+        value={state.textStyle}
+        onChange={(event) => {
+          const level = Number(event.target.value);
+          const chain = editor.chain().focus();
+          if (level === 1 || level === 2 || level === 3) chain.setHeading({ level }).run();
+          else chain.setParagraph().run();
+        }}
       >
-        <Popover.Root open={styleOpen} onOpenChange={setStyleOpen}>
-          <Popover.Trigger
-            type="button"
-            aria-label="Paragraph style"
-            data-toolbar-item
-            disabled={disabled}
-            className="flex h-9 min-w-32 items-center justify-between gap-2 rounded-lg bg-brand-chip px-3 text-xs font-medium text-brand-navy outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-            onMouseDown={(event) => {
-              event.preventDefault();
+        {TEXT_STYLES.map((style) => (
+          <option key={style.value} value={style.value}>
+            {style.label}
+          </option>
+        ))}
+      </select>
+      <i className="le-dv" aria-hidden="true" />
+      {action('bold')}
+      {action('italic')}
+      {action('underline')}
+      <ToolPopover
+        {...popoverProps('color')}
+        label="Text colour"
+        trigger={
+          <span className="le-ta" style={{ '--cur': colorBar } as CSSProperties}>
+            A<i />
+          </span>
+        }
+      >
+        <div className="le-sw" role="group" aria-label="Text colour options">
+          <Swatch
+            label="Default"
+            pressed={!state.color}
+            onSelect={() => {
+              editor.chain().focus().unsetColor().run();
+              setOpen(null);
             }}
           >
-            {state.blockStyle}
-            <ChevronDown className="size-3.5" aria-hidden="true" />
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-50">
-              <Popover.Popup className="min-w-44 rounded-xl border border-brand-line bg-white p-1.5 shadow-xl outline-none">
-                <div role="group" aria-label="Paragraph style options">
-                  {BLOCK_STYLES.map(({ label, icon: Icon }) => (
-                    <button
-                      key={label}
-                      type="button"
-                      aria-pressed={state.blockStyle === label}
-                      className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-xs text-brand-navy outline-none hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-brand-side aria-pressed:font-semibold"
-                      onMouseDown={(event) => {
-                        event.preventDefault();
-                      }}
-                      onClick={() => {
-                        runItem(label);
-                        setStyleOpen(false);
-                      }}
-                    >
-                      <Icon className="size-3.5" aria-hidden="true" />
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </Popover.Popup>
-            </Popover.Positioner>
-          </Popover.Portal>
-        </Popover.Root>
-
-        <span
-          role="separator"
-          aria-orientation="vertical"
-          className="mx-1 h-5 w-px bg-brand-line"
-        />
-        {(['Bold', 'Italic', 'Underline'] as const).map(renderAction)}
-        <PalettePopover
-          label="Text color"
-          icon={ALargeSmall}
-          value={state.color}
-          options={colorOptions}
-          disabled={disabled}
-          markerClass={
-            state.color ? TEXT_SWATCHES[state.color as (typeof TEXT_COLORS)[number]] : ''
-          }
-          onSelect={(value) => {
-            const chain = editor.chain().focus();
-            if (value) chain.setColor(value).run();
-            else chain.unsetColor().run();
-          }}
-        />
-        <PalettePopover
-          label="Highlight"
-          icon={Highlighter}
-          value={state.highlight}
-          options={highlightOptions}
-          disabled={disabled}
-          markerClass={
-            state.highlight
-              ? HIGHLIGHT_SWATCHES[state.highlight as (typeof HIGHLIGHT_COLORS)[number]]
-              : ''
-          }
-          onSelect={(value) => {
-            const chain = editor.chain().focus();
-            if (value) chain.setHighlight({ color: value }).run();
-            else chain.unsetHighlight().run();
-          }}
-        />
-        <span
-          role="separator"
-          aria-orientation="vertical"
-          className="mx-1 h-5 w-px bg-brand-line"
-        />
-        {(['Bullet list', 'Checklist', 'Link'] as const).map(renderAction)}
-
-        <Popover.Root open={calloutOpen} onOpenChange={setCalloutOpen}>
-          <Popover.Trigger
-            type="button"
-            aria-label="Callout"
-            aria-pressed={Boolean(state.calloutVariant)}
-            data-toolbar-item
-            disabled={disabled}
-            className="grid size-9 shrink-0 place-items-center rounded-lg text-brand-navy outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 aria-pressed:bg-white aria-pressed:shadow-sm"
-            onMouseDown={(event) => {
-              event.preventDefault();
+            <b style={{ color: 'var(--lx-ink)' }}>A</b>
+          </Swatch>
+          {Object.entries(TEXT_COLOR_SWATCHES).map(([name, hex]) => (
+            <Swatch
+              key={name}
+              label={name[0].toUpperCase() + name.slice(1)}
+              pressed={state.color === name}
+              onSelect={() => {
+                editor.chain().focus().setColor(name).run();
+                setOpen(null);
+              }}
+            >
+              <b style={{ color: hex }}>A</b>
+            </Swatch>
+          ))}
+        </div>
+      </ToolPopover>
+      <ToolPopover
+        {...popoverProps('highlight')}
+        label="Highlight"
+        trigger={<LessonIcon name="highlight" />}
+      >
+        <div className="le-sw" role="group" aria-label="Highlight options">
+          {Object.entries(HIGHLIGHT_SWATCHES).map(([name, hex]) => (
+            <Swatch
+              key={name}
+              label={name[0].toUpperCase() + name.slice(1)}
+              pressed={state.highlight === name}
+              onSelect={() => {
+                editor.chain().focus().setHighlight({ color: name }).run();
+                setOpen(null);
+              }}
+            >
+              <b style={{ background: hex, borderColor: 'transparent' }} />
+            </Swatch>
+          ))}
+          <Swatch
+            label="None"
+            pressed={!state.highlight}
+            onSelect={() => {
+              editor.chain().focus().unsetHighlight().run();
+              setOpen(null);
             }}
           >
-            <MessageSquareText className="size-4" aria-hidden="true" />
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-50">
-              <Popover.Popup className="min-w-48 rounded-xl border border-brand-line bg-white p-1.5 shadow-xl outline-none">
-                <div role="group" aria-label="Callout styles">
-                  {CALLOUT_VARIANTS.map((variant) => {
-                    const Icon = CALLOUT_ICONS[variant];
-                    return (
-                      <button
-                        key={variant}
-                        type="button"
-                        aria-pressed={state.calloutVariant === variant}
-                        className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-xs text-brand-navy outline-none hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-brand-side aria-pressed:font-semibold"
-                        onMouseDown={(event) => {
-                          event.preventDefault();
-                        }}
-                        onClick={() => {
-                          const chain = editor.chain().focus();
-                          if (editor.isActive('callout')) {
-                            chain.updateAttributes('callout', { variant }).run();
-                          } else {
-                            chain.wrapIn('callout', { variant }).run();
-                          }
-                          setCalloutOpen(false);
-                        }}
-                      >
-                        <Icon className="size-4" aria-hidden="true" />
-                        {variant[0].toUpperCase() + variant.slice(1)}
-                      </button>
-                    );
-                  })}
-                  {state.calloutVariant && (
-                    <button
-                      type="button"
-                      className="mt-1 flex h-9 w-full items-center gap-2 rounded-lg border-t border-brand-line px-3 text-xs text-danger outline-none hover:bg-danger-soft focus-visible:ring-2 focus-visible:ring-ring"
-                      onMouseDown={(event) => {
-                        event.preventDefault();
-                      }}
-                      onClick={() => {
-                        editor.chain().focus().lift('callout').run();
-                        setCalloutOpen(false);
-                      }}
-                    >
-                      <Trash2 className="size-4" aria-hidden="true" />
-                      Remove callout
-                    </button>
-                  )}
-                </div>
-              </Popover.Popup>
-            </Popover.Positioner>
-          </Popover.Portal>
-        </Popover.Root>
-        <ToolbarButton
-          label="Insert table"
-          icon={Table2}
-          disabled={disabled}
-          onClick={() => {
-            editor.chain().focus().insertTable({ rows: 2, cols: 3, withHeaderRow: true }).run();
-          }}
-        />
-        {renderAction('Code block')}
-
-        <Popover.Root
-          open={moreOpen}
-          onOpenChange={(open) => {
-            setMoreOpen(open);
-            if (open) {
-              const editor = toolbarRef.current?.parentElement;
-              const editorRect = editor?.getBoundingClientRect();
-              const triggerRect = toolbarRef.current
-                ?.querySelector('[aria-label="More options"]')
-                ?.getBoundingClientRect();
-              const availableWidth =
-                editorRect && triggerRect
-                  ? triggerRect.right - Math.max(editorRect.left, 16)
-                  : (editorRect?.width ?? 784);
-              setMorePopupWidth(Math.max(0, Math.min(784, availableWidth, window.innerWidth - 32)));
-            }
-          }}
-        >
-          <Popover.Trigger
-            type="button"
-            aria-label="More options"
-            title="More options"
-            data-toolbar-item
-            disabled={disabled}
-            className="grid size-9 shrink-0 place-items-center rounded-lg text-brand-navy outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 aria-expanded:bg-white"
-            onMouseDown={(event) => {
-              event.preventDefault();
-            }}
-          >
-            <Ellipsis className="size-4" aria-hidden="true" />
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Positioner side="bottom" align="end" sideOffset={6} className="z-50">
-              <Popover.Popup
-                style={{ width: morePopupWidth || undefined, maxWidth: 'calc(100vw - 2rem)' }}
-                className="rounded-2xl border border-brand-line bg-brand-side p-3 shadow-xl outline-none"
-              >
-                <section
-                  className="flex flex-wrap items-center gap-3"
-                  aria-label="More text options"
-                >
-                  <p className="w-12 shrink-0 text-[10px] font-semibold text-gray-600">Text</p>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {(['Strikethrough', 'Superscript', 'Subscript', 'Inline code'] as const).map(
-                      renderAction,
-                    )}
-                    <ToolbarButton
-                      label="Clear formatting"
-                      icon={RemoveFormatting}
-                      disabled={disabled}
-                      onClick={() => {
-                        editor.chain().focus().unsetAllMarks().clearNodes().run();
-                        setMoreOpen(false);
-                      }}
-                    />
-                  </div>
-                </section>
-                <section
-                  className="mt-2 flex flex-wrap items-center gap-3 border-t border-brand-line pt-2"
-                  aria-label="Alignment"
-                >
-                  <p className="w-12 shrink-0 text-[10px] font-semibold text-gray-600">Align</p>
-                  <div className="flex items-center gap-1" role="group" aria-label="Text alignment">
-                    {ALIGNMENTS.map(({ label, value, icon: Icon }) => (
-                      <ToolbarButton
-                        key={value}
-                        label={label}
-                        icon={Icon}
-                        active={state.alignment === value}
-                        disabled={disabled}
-                        onClick={() => {
-                          editor.chain().focus().setTextAlign(value).run();
-                          setMoreOpen(false);
-                        }}
-                      />
-                    ))}
-                  </div>
-                </section>
-                <section
-                  className="mt-2 flex flex-wrap items-center gap-3 border-t border-brand-line pt-2"
-                  aria-label="Insert options"
-                >
-                  <p className="w-12 shrink-0 text-[10px] font-semibold text-gray-600">Insert</p>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {renderAction('Numbered list')}
-                    <ToolbarButton
-                      label="Insert callout"
-                      icon={MessageSquareText}
-                      disabled={disabled}
-                      onClick={() => {
-                        setMoreOpen(false);
-                        setCalloutOpen(true);
-                      }}
-                    />
-                    {renderAction('Blockquote')}
-                    {renderAction('Code block')}
-                    <ToolbarButton
-                      label="Insert table"
-                      icon={Table2}
-                      disabled={disabled}
-                      onClick={() => {
-                        editor
-                          .chain()
-                          .focus()
-                          .insertTable({ rows: 2, cols: 3, withHeaderRow: true })
-                          .run();
-                        setMoreOpen(false);
-                      }}
-                    />
-                    {renderAction('Divider')}
-                  </div>
-                </section>
-              </Popover.Popup>
-            </Popover.Positioner>
-          </Popover.Portal>
-        </Popover.Root>
-        <span className="ml-auto" aria-hidden="true" />
-        {renderAction('Undo')}
-        {renderAction('Redo')}
-      </div>
-      {linkOpen && (
+            <b className="le-none" />
+          </Swatch>
+        </div>
+      </ToolPopover>
+      <i className="le-dv" aria-hidden="true" />
+      {action('bulletList')}
+      {action('taskList')}
+      <ToolPopover {...popoverProps('link')} label="Link" trigger={<LessonIcon name="link" />}>
         <LinkForm
           editor={editor}
           onClose={() => {
-            setLinkOpen(false);
+            setOpen(null);
           }}
         />
+      </ToolPopover>
+      <i className="le-dv le-wide" aria-hidden="true" />
+      <span className="le-gp le-wide">
+        {calloutPopover('callout')}
+        {action('table')}
+        {action('codeBlock')}
+      </span>
+      <button
+        type="button"
+        className="le-more"
+        aria-label="More options"
+        data-tip="More options"
+        aria-expanded={moreOpen}
+        data-toolbar-item
+        disabled={disabled}
+        onMouseDown={keepSelection}
+        onClick={() => {
+          setMoreOpen((current) => !current);
+        }}
+      >
+        <LessonIcon name="more" />
+      </button>
+      <span className="le-ur">
+        {action('undo')}
+        {action('redo')}
+      </span>
+      {moreOpen && (
+        <div className="le-xt">
+          <span className="le-gp" role="group" aria-label="More text options">
+            <small>Text</small>
+            {action('strike')}
+            {action('superscript')}
+            {action('subscript')}
+            {action('inlineCode')}
+            {action('clear')}
+          </span>
+          <span className="le-gp" role="group" aria-label="Text alignment">
+            <small>Align</small>
+            {ALIGNMENTS.map(({ label, value, icon }) => (
+              <ToolButton
+                key={value}
+                label={label}
+                icon={icon}
+                pressed={state.alignment === value}
+                disabled={disabled}
+                onClick={() => {
+                  editor.chain().focus().setTextAlign(value).run();
+                }}
+              />
+            ))}
+          </span>
+          <span className="le-gp" role="group" aria-label="Insert options">
+            <small>Insert</small>
+            {action('orderedList')}
+            {calloutPopover('calloutMore')}
+            {action('quote')}
+            {action('codeBlock')}
+            {action('table')}
+            {action('divider')}
+          </span>
+        </div>
       )}
-    </>
+    </div>
   );
 }

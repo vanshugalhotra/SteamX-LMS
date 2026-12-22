@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
-import { BackLink } from '@/components/ui/back-link';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
 import { getErrorMessage } from '@/lib/api-errors';
-import { PATHS } from '@/lib/paths';
+import { useCourse } from '@/features/admin/courses/queries';
+import { useCourseModule } from '@/features/admin/modules/queries';
 import { LessonEditor } from '../components/LessonEditor';
 import { useLesson, useLessonContent } from '../queries';
 
@@ -13,6 +13,9 @@ export function LessonEditorPage() {
   const { id = '' } = useParams();
   const lesson = useLesson(id);
   const content = useLessonContent(id);
+  // Breadcrumb names only; the editor works without them while they load.
+  const course = useCourse(lesson.data?.courseId ?? '');
+  const courseModule = useCourseModule(lesson.data?.moduleId ?? '');
   const [reloadCount, setReloadCount] = useState(0);
 
   if (lesson.isPending || content.isPending) {
@@ -40,14 +43,16 @@ export function LessonEditorPage() {
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-7xl space-y-5">
-      <BackLink to={PATHS.admin.courseCurriculum(lesson.data.courseId)}>
-        Back to course curriculum
-      </BackLink>
+    <div className="mx-auto w-full min-w-0 max-w-7xl">
       <LessonEditor
         key={`${lesson.data.id}-${String(reloadCount)}`}
         lesson={lesson.data}
         content={content.data}
+        crumbs={{
+          courseTitle: course.data?.title,
+          moduleTitle: courseModule.data?.title,
+          modulePosition: courseModule.data?.position,
+        }}
         onReload={() => {
           void content.refetch().then((result) => {
             if (result.isSuccess) {

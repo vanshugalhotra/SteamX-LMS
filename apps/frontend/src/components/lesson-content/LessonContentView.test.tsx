@@ -206,17 +206,15 @@ it('renders hint accordions with a highlighted title and bordered reveal content
       useAssetUrl={() => readyAccess}
     />,
   );
-  const details = container.querySelector('details[data-variant="hint"]');
-  expect(details).toHaveClass('bg-brand-side');
-  expect(details).not.toHaveClass('bg-brand-draft');
-  const titleBadge = details?.querySelector('summary .group-open\\/accordion\\:hidden');
-  expect(titleBadge).toHaveClass('bg-brand-draft');
-  expect(titleBadge?.querySelector('svg.lucide-lightbulb')).toBeInTheDocument();
-  expect(details?.querySelector('summary')).toHaveTextContent('Try measuring again');
-  await user.click(screen.getByText('Try measuring again'));
-  expect(details).toHaveAttribute('open');
-  expect(details?.querySelector('summary')).toHaveTextContent('Hide');
-  expect(details?.querySelector('.border-dashed.border-brand-accent')).toBeInTheDocument();
+  expect(container.querySelector('[data-variant="hint"]')).toHaveClass('lx-hnt');
+  const reveal = screen.getByRole('button', { name: 'Try measuring again' });
+  expect(reveal).toHaveAttribute('aria-expanded', 'false');
+  const hidden = container.querySelector('.lx-hbx');
+  expect(hidden).not.toBeVisible();
+  await user.click(reveal);
+  expect(reveal).toHaveAttribute('aria-expanded', 'true');
+  expect(reveal).toHaveTextContent('Hide');
+  expect(hidden).toBeVisible();
 });
 
 it('renders accordion and two-column blocks', async () => {
@@ -269,7 +267,7 @@ it('renders accordion and two-column blocks', async () => {
   expect(screen.getByRole('region', { name: 'Column 2' })).not.toHaveClass('bg-white', 'shadow-sm');
   expect(screen.getByRole('region', { name: 'Lesson preview' })).toHaveClass(
     'min-w-0',
-    'max-w-full',
+    'max-w-[820px]',
   );
 });
 
@@ -310,12 +308,36 @@ it('shows a student contents list only for three or more saved headings', async 
                   {
                     type: 'heading',
                     attrs: { level: 2 },
-                    content: [{ type: 'text', text: 'Finish' }],
+                    content: [{ type: 'text', text: 'Hidden answer' }],
                   },
                 ],
               },
             },
           },
+        },
+        {
+          id: 'columns',
+          type: 'TWO_COLUMN',
+          content: {},
+          columns: [
+            {
+              id: 'column-text',
+              type: 'RICH_TEXT',
+              content: {
+                doc: {
+                  type: 'doc',
+                  content: [
+                    {
+                      type: 'heading',
+                      attrs: { level: 2 },
+                      content: [{ type: 'text', text: 'Finish' }],
+                    },
+                  ],
+                },
+              },
+            },
+            null,
+          ],
         },
       ]}
       assets={{}}
@@ -323,11 +345,15 @@ it('shows a student contents list only for three or more saved headings', async 
     />,
   );
   const contents = screen.getByRole('navigation', { name: 'Lesson contents' });
-  expect(within(contents).getAllByRole('link')).toHaveLength(3);
+  // Headings inside accordions stay hidden until opened, so they are not listed.
+  expect(within(contents).getAllByRole('link').map((link) => link.textContent)).toEqual([
+    'Start',
+    'Explore',
+    'Finish',
+  ]);
   const preview = screen.getByRole('region', { name: 'Lesson preview' });
-  expect(preview).toHaveClass('lg:grid-cols-[12.5rem_minmax(0,1fr)]');
+  expect(preview).toHaveClass('grid-cols-[200px_minmax(0,760px)]');
   expect(preview.firstElementChild).toBe(screen.getByRole('complementary'));
-  expect(contents).toHaveClass('border-l-2', 'border-brand-line');
   const contentsToggle = screen.getByRole('button', { name: 'Collapse lesson contents' });
   expect(contentsToggle).toHaveAttribute('aria-expanded', 'true');
   await waitFor(() => {
@@ -342,11 +368,19 @@ it('shows a student contents list only for three or more saved headings', async 
   );
   const user = userEvent.setup();
   await user.click(contentsToggle);
-  expect(contentsToggle).toHaveAttribute('aria-expanded', 'false');
-  expect(contents).not.toBeVisible();
+  // Collapsed on a wide screen: the list hides and the lesson takes the full column.
+  const expandToggle = screen.getByRole('button', { name: 'Expand lesson contents' });
+  expect(expandToggle).toHaveAttribute('aria-expanded', 'false');
+  const controlledNav = document.getElementById(expandToggle.getAttribute('aria-controls') ?? '');
+  expect(controlledNav).not.toBeVisible();
+  expect(screen.queryByRole('navigation', { name: 'Lesson contents' })).not.toBeInTheDocument();
+  expect(preview).not.toHaveClass('grid-cols-[200px_minmax(0,760px)]');
   await user.click(screen.getByRole('button', { name: 'Expand lesson contents' }));
-  expect(contents).toBeVisible();
-  expect(within(contents).getAllByRole('link')).toHaveLength(3);
+  expect(screen.getByRole('navigation', { name: 'Lesson contents' })).toBeVisible();
+  expect(preview).toHaveClass('grid-cols-[200px_minmax(0,760px)]');
+  expect(
+    within(screen.getByRole('navigation', { name: 'Lesson contents' })).getAllByRole('link'),
+  ).toHaveLength(3);
 
   rerender(
     <LessonContentView
@@ -728,7 +762,7 @@ it('renders saved callouts, checklists and tables with disabled display-only che
   expect(container.querySelectorAll('ul[data-type="taskList"] > li[hidden]')).toHaveLength(1);
 });
 
-it('keeps unsized videos at their original width and only caps explicit sizes', () => {
+it('sizes videos to the chosen share of the column, full width by default', () => {
   vi.mocked(fetchStudentLessonAssetAccess).mockReturnValue(new Promise(() => undefined));
   const video = (id: string, size?: string) => ({
     id,
@@ -744,8 +778,7 @@ it('keeps unsized videos at their original width and only caps explicit sizes', 
       lessonReference={{ deliveryId: 'delivery-1', lessonId: 'lesson-1' }}
     />,
   );
-  const wrappers = container.querySelectorAll('figure > div.mx-auto');
-  expect(wrappers[0]).toHaveClass('max-w-full');
-  expect(wrappers[0]).not.toHaveClass('max-w-3xl');
-  expect(wrappers[1]).toHaveClass('max-w-xs');
+  const wrappers = container.querySelectorAll<HTMLElement>('[data-media-size]');
+  expect(wrappers[0].style.getPropertyValue('--sz')).toBe('100%');
+  expect(wrappers[1].style.getPropertyValue('--sz')).toBe('35%');
 });
