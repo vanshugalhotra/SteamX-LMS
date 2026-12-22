@@ -194,7 +194,10 @@ describe('AssignmentTemplateForm', () => {
         allowResubmission: false,
       },
     });
-    expect(screen.getByRole('switch', { name: 'Include rubric' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Include rubric' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.getByRole('textbox', { name: 'Category 1' })).toBeDisabled();
     expect(screen.getAllByRole('textbox', { name: 'What it looks for' })[0]).toBeDisabled();
   });
@@ -330,7 +333,10 @@ describe('AssignmentTemplateForm', () => {
     const user = userEvent.setup();
     renderForm();
     await user.click(screen.getByRole('button', { name: 'Single choice' }));
-    expect(screen.getByRole('switch', { name: 'Include rubric' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Include rubric' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('activates a publishable draft after saving its current blueprint', async () => {
