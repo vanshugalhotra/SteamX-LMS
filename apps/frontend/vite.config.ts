@@ -12,5 +12,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    // Full form flows (typing, popover selects) take 1-2s locally and several
+    // times that on shared 2-vCPU CI runners; the 5s default made them flaky.
+    testTimeout: 15_000,
   },
 });

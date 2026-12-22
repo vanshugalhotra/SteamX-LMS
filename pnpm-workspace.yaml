@@ -14,3 +14,4 @@ overrides:
   semver@7.8.5: 7.8.6
   vite: ^8.3.7
   qs: 6.16.1
+  mysql2: 3.26.1
