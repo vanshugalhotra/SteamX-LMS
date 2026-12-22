@@ -19,7 +19,7 @@ export function TeacherSidebar() {
     /^\/steamx\/teacher\/deliveries\/[^/]+\/assignments(?:\/|$)/.test(pathname);
   const isDeliveriesPath =
     pathname === PATHS.teacher.deliveries ||
-    /^\/steamx\/teacher\/deliveries\/[^/]+\/?$/.test(pathname);
+    /^\/steamx\/teacher\/deliveries\/[^/]+(?:\/students)?\/?$/.test(pathname);
 
   return (
     <aside

@@ -16,6 +16,8 @@ interface FormPageLayoutProps {
   className?: string;
   contentClassName?: string;
   children: ReactNode;
+  /** Optional tab navigation shown between the header and the content card. */
+  tabs?: ReactNode;
   /** Extra content below the form card (e.g. the school directory). */
   below?: ReactNode;
 }
@@ -31,6 +33,7 @@ export function FormPageLayout({
   className,
   contentClassName,
   children,
+  tabs,
   below,
 }: FormPageLayoutProps) {
   return (
@@ -68,6 +71,7 @@ export function FormPageLayout({
         </h1>
         <p className="mt-1 text-sm text-gray-600">{subtitle}</p>
       </div>
+      {tabs}
       <section
         className={cn('rounded-2xl border border-gray-200 bg-white p-5 lg:p-6', contentClassName)}
       >
