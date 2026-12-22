@@ -85,7 +85,12 @@ export interface StudentFieldGroup {
   fields: FieldConfig<StudentFormValues>[];
 }
 
-export function getStudentFieldGroups(isEdit: boolean, classLabel = ''): StudentFieldGroup[] {
+/** `fixedSchool`: the school is known (teacher in a delivery), so no school field is shown. */
+export function getStudentFieldGroups(
+  isEdit: boolean,
+  classLabel = '',
+  fixedSchool = false,
+): StudentFieldGroup[] {
   return [
     {
       id: 'basic',
@@ -114,22 +119,24 @@ export function getStudentFieldGroups(isEdit: boolean, classLabel = ''): Student
                 width: 'half',
               },
             ] satisfies FieldConfig<StudentFormValues>[])
-          : ([
-              {
-                name: 'schoolId',
-                label: 'School',
-                type: 'async-select',
-                required: true,
-                placeholder: 'Search schools by name or code',
-                useSearch: useSchoolSearch,
-              },
-            ] satisfies FieldConfig<StudentFormValues>[])),
+          : fixedSchool
+            ? []
+            : ([
+                {
+                  name: 'schoolId',
+                  label: 'School',
+                  type: 'async-select',
+                  required: true,
+                  placeholder: 'Search schools by name or code',
+                  useSearch: useSchoolSearch,
+                },
+              ] satisfies FieldConfig<StudentFormValues>[])),
         {
           name: 'classSectionId',
           label: 'Class section',
           type: 'async-select',
           required: true,
-          placeholder: isEdit ? 'Search class sections' : 'Choose a school first',
+          placeholder: isEdit || fixedSchool ? 'Search class sections' : 'Choose a school first',
           useSearch: useClassSectionSearch,
           dependsOn: 'schoolId',
           initialLabel: classLabel,

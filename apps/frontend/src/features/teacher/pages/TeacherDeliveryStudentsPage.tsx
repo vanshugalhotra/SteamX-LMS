@@ -32,6 +32,8 @@ import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { TeacherDeliveryTabs } from '../components/TeacherDeliveryTabs';
 import { useListParams } from '@/lib/use-list-params';
+import { ResetCredentialDialog } from '@/features/admin/users/components/ResetCredentialDialog';
+import { ButtonLink } from '@/components/ui/button-link';
 import {
   useEnrollableStudentSearch,
   useInvalidateEnrollableStudents,
@@ -44,6 +46,11 @@ function StudentsRoster({
   deliveryId: string;
   blockReason: string | null;
 }) {
+  const [resetTarget, setResetTarget] = useState<{
+    id: string;
+    name: string;
+    steamxId: string;
+  } | null>(null);
   const [selected, setSelected] = useState<AsyncOption[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
@@ -124,6 +131,10 @@ function StudentsRoster({
     removeStudent.isPending ? removeStudent.variables.studentId : null,
     enrollStudents.isPending ? enrollStudents.variables.body.studentIds[0] : null,
     locked,
+    (studentId) => {
+      const row = enrollments.data?.items.find((item) => item.studentId === studentId);
+      if (row) setResetTarget({ id: studentId, name: row.name, steamxId: row.steamxId });
+    },
   );
 
   return (
@@ -161,6 +172,9 @@ function StudentsRoster({
                 ? `Enroll ${String(selected.length)} student${selected.length === 1 ? '' : 's'}`
                 : 'Enroll students'}
           </Button>
+          <ButtonLink to={PATHS.teacher.deliveryStudentNew(deliveryId)} variant="outline">
+            Create student
+          </ButtonLink>
         </div>
         <p className="mt-2 text-xs text-gray-600" aria-live="polite">
           {String(selected.length)} selected (maximum {String(MAX_DELIVERY_ENROLLMENT_BATCH_SIZE)}).
@@ -206,6 +220,17 @@ function StudentsRoster({
           />
         )}
       </section>
+
+      {resetTarget && (
+        <ResetCredentialDialog
+          user={resetTarget}
+          open
+          onClose={() => {
+            setResetTarget(null);
+          }}
+          onSuccess={() => undefined}
+        />
+      )}
 
       <ConfirmDialog
         open={removeTarget !== null}

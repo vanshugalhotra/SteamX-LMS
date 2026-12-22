@@ -352,6 +352,22 @@ export const router = createBrowserRouter([
             },
           },
           {
+            path: `${PATHS.teacher.deliveries}/:id/lessons/:lessonId`,
+            lazy: async () => {
+              const { TeacherLessonPage } =
+                await import('@/features/teacher/pages/TeacherLessonPage');
+              return { Component: TeacherLessonPage };
+            },
+          },
+          {
+            path: `${PATHS.teacher.deliveries}/:id/students/new`,
+            lazy: async () => {
+              const { TeacherStudentCreatePage } =
+                await import('@/features/teacher/pages/TeacherStudentCreatePage');
+              return { Component: TeacherStudentCreatePage };
+            },
+          },
+          {
             path: `${PATHS.teacher.deliveries}/:id/assignments`,
             lazy: async () => {
               const { TeacherAssignmentsPage } =

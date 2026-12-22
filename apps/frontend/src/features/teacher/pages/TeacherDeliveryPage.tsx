@@ -72,6 +72,7 @@ export function TeacherDeliveryPage() {
             deliveryId={id}
             outline={outline}
             releaseDisabledReason={releaseDisabledReason}
+            lessonHref={(lessonId) => PATHS.teacher.deliveryLesson(id, lessonId)}
           />
         </section>
       </div>

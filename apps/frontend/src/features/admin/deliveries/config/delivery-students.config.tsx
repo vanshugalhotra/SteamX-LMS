@@ -32,6 +32,8 @@ export function getDeliveryEnrollmentColumns(
   removingId: string | null,
   reactivatingId: string | null,
   enrollmentWritesBlocked: boolean,
+  /** Teacher-only: shown for ACTIVE rows when provided. */
+  onResetPassword?: (studentId: string) => void,
 ): DataTableColumn<DeliveryEnrollment>[] {
   return [
     {
@@ -72,17 +74,33 @@ export function getDeliveryEnrollmentColumns(
       className: 'md:justify-self-end',
       cell: (enrollment) =>
         enrollment.status === 'ACTIVE' ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="dangerOutline"
-            disabled={pending}
-            onClick={() => {
-              onRemove(enrollment.studentId);
-            }}
-          >
-            {removingId === enrollment.studentId ? 'Removing…' : 'Remove'}
-          </Button>
+          <div className="flex gap-2">
+            {onResetPassword && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={pending}
+                aria-label={`Reset password for ${enrollment.name}`}
+                onClick={() => {
+                  onResetPassword(enrollment.studentId);
+                }}
+              >
+                Reset password
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="dangerOutline"
+              disabled={pending}
+              onClick={() => {
+                onRemove(enrollment.studentId);
+              }}
+            >
+              {removingId === enrollment.studentId ? 'Removing…' : 'Remove'}
+            </Button>
+          </div>
         ) : (
           <div className="space-y-1">
             <Button
