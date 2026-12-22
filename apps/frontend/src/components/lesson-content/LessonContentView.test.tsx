@@ -267,7 +267,7 @@ it('renders accordion and two-column blocks', async () => {
   expect(screen.getByRole('region', { name: 'Column 2' })).not.toHaveClass('bg-white', 'shadow-sm');
   expect(screen.getByRole('region', { name: 'Lesson preview' })).toHaveClass(
     'min-w-0',
-    'max-w-[820px]',
+    'max-w-205',
   );
 });
 
