@@ -122,7 +122,7 @@ describe('Class section pages', () => {
     });
     expect(progress).toHaveAttribute('aria-valuenow', '0');
     expect(progress).toHaveAttribute('aria-valuemax', '2');
-    await user.type(screen.getByRole('textbox', { name: /Class \*/ }), 'Grade 8');
+    await user.type(screen.getByRole('textbox', { name: /Class \(required\)/ }), 'Grade 8');
     await user.click(screen.getByRole('combobox', { name: /^School/ }));
     await user.click(screen.getByRole('option', { name: 'Greenfield' }));
     expect(within(preview).getByText('Grade 8 - All')).toBeInTheDocument();
@@ -156,7 +156,7 @@ describe('Class section pages', () => {
     expect(directory.parentElement?.parentElement).toHaveClass(
       'xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]',
     );
-    const form = screen.getByRole('textbox', { name: /Class \*/ }).closest('form');
+    const form = screen.getByRole('textbox', { name: /Class \(required\)/ }).closest('form');
     const card = form?.parentElement;
     const preview = screen.getByRole('complementary', { name: 'Live preview' });
     expect(card?.parentElement).toBe(preview.parentElement);
@@ -171,7 +171,7 @@ describe('Class section pages', () => {
       expect(link).toHaveAttribute('aria-current', 'true');
       expect(within(preview).getByText('Grade 8 - A')).toBeInTheDocument();
       expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
-      await user.clear(screen.getByRole('textbox', { name: /Section \*/ }));
+      await user.clear(screen.getByRole('textbox', { name: /Section \(required\)/ }));
       expect(within(preview).getByText('Grade 8 - Section')).toBeInTheDocument();
       expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
       await user.click(screen.getByRole('button', { name: 'Delete' }));
@@ -191,8 +191,8 @@ describe('Class section pages', () => {
   it('saves edited values and keeps deletion behind confirmation', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.classSectionEdit(section.id));
-    await user.clear(screen.getByRole('textbox', { name: /Section \*/ }));
-    await user.type(screen.getByRole('textbox', { name: /Section \*/ }), 'B');
+    await user.clear(screen.getByRole('textbox', { name: /Section \(required\)/ }));
+    await user.type(screen.getByRole('textbox', { name: /Section \(required\)/ }), 'B');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
       expect(updateMock).toHaveBeenCalledWith({

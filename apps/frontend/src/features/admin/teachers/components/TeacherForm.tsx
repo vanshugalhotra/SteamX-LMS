@@ -8,6 +8,7 @@ import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { FormActions } from '@/components/form/FormActions';
 import {
   API_ERROR_CODE,
   getErrorMessage,
@@ -70,6 +71,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
     setFocus,
     formState: { errors, isSubmitting },
   } = useForm<TeacherFormValues>({
+    mode: 'onTouched',
     resolver: zodResolver(teacher ? editTeacherSchema : createTeacherSchema),
     defaultValues: toDefaults(teacher, schoolName),
   });
@@ -190,7 +192,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
         {getTeacherFieldGroups(Boolean(teacher))
           .filter((group) => group.fields.length > 0 || (teacher && group.id === 'account'))
           .map((group) => (
-            <FormSection key={group.id} title={group.title} accent={group.accent}>
+            <FormSection key={group.id} title={group.title}>
               {group.fields.length > 0 && (
                 <FormRenderer
                   fields={group.fields}
@@ -236,19 +238,12 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
             </FormSection>
           ))}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-5">
-          <p className="text-xs text-gray-600">
-            <span className="text-coral-600">*</span> Required fields
-          </p>
-          <div className="ml-auto flex gap-3">
-            <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? 'Saving…' : teacher ? 'Save changes' : 'Create teacher'}
-            </Button>
-          </div>
-        </div>
+        <FormActions
+          busy={busy}
+          submitLabel={teacher ? 'Save changes' : 'Create teacher'}
+          onCancel={onCancel}
+          showRequiredNote
+        />
         {teacher && (
           <RenameSteamxIdDialog
             user={teacher}

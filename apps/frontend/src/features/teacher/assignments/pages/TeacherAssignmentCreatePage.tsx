@@ -360,7 +360,7 @@ export function TeacherAssignmentCreatePage() {
     content = (
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
         {formError && <Alert>{formError}</Alert>}
-        <FormSection title="Assignment details" accent="coral">
+        <FormSection title="Assignment details">
           <FormField label="Title *" error={fieldErrors.title}>
             {(aria) => (
               <Input
@@ -441,7 +441,7 @@ export function TeacherAssignmentCreatePage() {
           blockedByChoice={blueprintItems.some((item) => item.type === 'SINGLE_CHOICE')}
           errors={blueprintErrors}
         />
-        <FormSection title="Course anchor" accent="teal">
+        <FormSection title="Course anchor">
           {outline.isPending ? (
             <p role="status" className="text-sm text-gray-600">
               Loading course anchors…

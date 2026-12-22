@@ -18,7 +18,7 @@ export function SubscriptionTermsFields({
   startDateDisabled = false,
 }: SubscriptionTermsFieldsProps) {
   return (
-    <FormSection title="Subscription terms" accent="teal">
+    <FormSection title="Subscription terms">
       <div className="grid gap-x-4 sm:grid-cols-2">
         <FormField label="Start date *" error={errors.startDate?.message}>
           {(aria) => (

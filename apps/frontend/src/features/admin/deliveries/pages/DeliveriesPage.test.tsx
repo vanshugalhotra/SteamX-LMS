@@ -91,7 +91,7 @@ describe('DeliveriesPage', () => {
 
     const createLink = screen.getByRole('link', { name: 'Create delivery' });
     expect(createLink).toHaveAttribute('href', PATHS.admin.deliveryNew);
-    expect(createLink).toHaveClass('bg-brand-navy', 'text-white');
+    expect(createLink).toHaveClass('bg-primary', 'text-primary-foreground');
   });
 
   it('combines status, course, and school filters', async () => {

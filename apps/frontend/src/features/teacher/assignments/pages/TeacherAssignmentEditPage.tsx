@@ -115,7 +115,7 @@ export function TeacherAssignmentEditPage() {
             description, due date, and resubmission setting remain editable where allowed.
           </Alert>
         )}
-        <FormSection title="Assignment details" accent="coral">
+        <FormSection title="Assignment details">
           <FormField label="Title *" error={fieldErrors.title}>
             {(aria) => (
               <Input
@@ -170,7 +170,7 @@ export function TeacherAssignmentEditPage() {
             Allow resubmission
           </label>
         </FormSection>
-        <FormSection title="Anchor context" accent="teal">
+        <FormSection title="Anchor context">
           <div className="flex flex-wrap gap-2">
             {detail.moduleId && <Badge variant="neutral">Module anchor preserved</Badge>}
             {detail.lessonId && <Badge variant="neutral">Lesson anchor preserved</Badge>}

@@ -6,7 +6,6 @@ import { PATHS } from '@/lib/paths';
 import { UserStatusBadge } from '../../users/components/UserStatusBadge';
 import type { UserListItem, UserStatusFilter } from '../../users/model/types';
 import type { FieldConfig } from '@/components/form/FormRenderer';
-import type { FormSectionAccent } from '@/components/form/FormSection';
 import type { TeacherFormValues } from '../model/schemas';
 import { useSchoolSearch } from '../../schools/queries';
 
@@ -24,7 +23,6 @@ export const TEACHER_STATUS_FILTERS: { value: UserStatusFilter; label: string }[
 export interface TeacherFieldGroup {
   id: string;
   title: string;
-  accent: FormSectionAccent;
   fields: FieldConfig<TeacherFormValues>[];
 }
 
@@ -98,7 +96,6 @@ export function getTeacherFieldGroups(isEdit: boolean): TeacherFieldGroup[] {
     {
       id: 'basic',
       title: 'Basic information',
-      accent: 'coral',
       fields: [
         { name: 'name', label: 'Full name', required: true, width: 'half' },
         {
@@ -118,7 +115,6 @@ export function getTeacherFieldGroups(isEdit: boolean): TeacherFieldGroup[] {
     {
       id: 'school',
       title: 'School',
-      accent: 'teal',
       fields: isEdit
         ? [
             {
@@ -148,7 +144,6 @@ export function getTeacherFieldGroups(isEdit: boolean): TeacherFieldGroup[] {
     {
       id: 'account',
       title: 'Account',
-      accent: 'yellow',
       // On edit this section holds the status control (rendered by the form).
       fields: isEdit
         ? []

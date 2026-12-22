@@ -14,7 +14,6 @@ export function SchoolFormLayout({
   return (
     <FormPageLayout
       {...props}
-      compactHeader
       className="max-w-7xl space-y-3"
       contentClassName="border-0 bg-transparent p-0"
       backTo={PATHS.admin.schools}

@@ -304,9 +304,7 @@ describe('Students pages', () => {
     const directory = screen.getByRole('region', { name: 'Student Directory' });
     const form = screen.getByRole('textbox', { name: /Full name/ }).closest('form');
     expect(form?.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(form?.firstElementChild?.firstElementChild?.getAttribute('style')).toContain(
-      'linear-gradient',
-    );
+    expect(form?.firstElementChild?.firstElementChild).toHaveClass('bg-primary');
     expect(screen.getAllByRole('region', { name: 'Student Directory' })).toHaveLength(1);
     expect(directory.parentElement).toHaveClass('xl:sticky', 'xl:overflow-y-auto');
     expect(directory.parentElement?.parentElement).toHaveClass(

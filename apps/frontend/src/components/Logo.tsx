@@ -7,6 +7,8 @@ interface LogoProps {
   markClassName?: string;
   accent?: 'white' | 'teal';
   variant?: 'compact' | 'wordmark';
+  /** Mark + wordmark size for the default lockup. */
+  size?: 'md' | 'lg';
 }
 
 export function Logo({
@@ -14,6 +16,7 @@ export function Logo({
   markClassName,
   accent = 'teal',
   variant = 'wordmark',
+  size = 'md',
 }: LogoProps) {
   if (variant === 'compact') {
     return (
@@ -46,9 +49,13 @@ export function Logo({
 
   return (
     <span className={cn('inline-flex items-center', className)}>
-      <img className="size-12 object-contain" src={logoMark} alt="" />
       <img
-        className="-ml-4 h-auto w-36 object-contain"
+        className={cn('object-contain', size === 'lg' ? 'size-20' : 'size-12')}
+        src={logoMark}
+        alt=""
+      />
+      <img
+        className={cn('h-auto object-contain', size === 'lg' ? '-ml-6 w-60' : '-ml-4 w-36')}
         src={logoWordmark}
         alt="SteamX, Curiosity to Creation"
       />

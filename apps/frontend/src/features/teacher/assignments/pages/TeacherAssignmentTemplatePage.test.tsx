@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -247,10 +247,11 @@ describe('TeacherAssignmentTemplatePage', () => {
   it('sends only supported copy overrides, navigates on success, and exposes back navigation', async () => {
     const user = userEvent.setup();
     renderPage();
-    expect(screen.getByRole('link', { name: 'Back to assignments' })).toHaveAttribute(
-      'href',
-      PATHS.teacher.deliveryAssignments('delivery-1'),
-    );
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', {
+        name: 'Assignments',
+      }),
+    ).toHaveAttribute('href', PATHS.teacher.deliveryAssignments('delivery-1'));
     await user.click(await screen.findByRole('radio', { name: 'Use Design reflection' }));
     expect(await screen.findByText('Copy details')).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'Title override' }), 'My reflection');
@@ -322,7 +323,9 @@ describe('TeacherAssignmentTemplatePage', () => {
     const user = userEvent.setup();
     renderPage('/steamx/teacher/deliveries/assignments/use-template');
     expect(screen.getByText('Delivery not found.')).toBeInTheDocument();
-    const back = screen.getByRole('link', { name: 'Back to deliveries' });
+    const back = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', {
+      name: 'Deliveries',
+    });
     expect(back).toHaveAttribute('href', PATHS.teacher.deliveries);
     await user.click(back);
     expect(await screen.findByText('Deliveries index')).toBeInTheDocument();

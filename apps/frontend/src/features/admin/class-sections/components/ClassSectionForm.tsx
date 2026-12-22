@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { FormActions } from '@/components/form/FormActions';
 import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
 import { getClassSectionFields } from '../config/class-sections.config';
 import {
@@ -46,6 +46,7 @@ export function ClassSectionForm({
     setError,
     formState: { errors, isSubmitting },
   } = useForm<ClassSectionFormValues>({
+    mode: 'onTouched',
     resolver: zodResolver(section ? editClassSectionSchema : createClassSectionSchema),
     defaultValues: {
       schoolId: section?.schoolId ?? '',
@@ -125,14 +126,12 @@ export function ClassSectionForm({
             if (fieldName === 'schoolId') setSelectedSchool(option);
           }}
         />
-        <div className="flex justify-end gap-3 border-t border-gray-200 pt-5">
-          <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : section ? 'Save changes' : 'Add class section'}
-          </Button>
-        </div>
+        <FormActions
+          busy={busy}
+          submitLabel={section ? 'Save changes' : 'Add class section'}
+          onCancel={onCancel}
+          showRequiredNote
+        />
       </form>
       {actions}
     </ClassSectionFormGrid>

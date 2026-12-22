@@ -109,12 +109,11 @@ export function PortalSearch({
     <div className={cn('relative w-full max-w-130', className)}>
       <label
         className={cn(
-          'portal-search-control flex h-11 items-center gap-2 rounded-full border border-transparent bg-gray-100 px-4 text-gray-600',
-          'hover:bg-[#efeef9]',
-          'focus-within:text-brand-navy focus-within:shadow-[0_8px_22px_-10px_rgba(27,24,64,.35)]',
+          'flex h-11 items-center gap-2 rounded-lg border border-input bg-white px-3 text-neutral-500 transition-colors hover:border-neutral-500 motion-reduce:transition-none',
+          'focus-within:border-primary focus-within:text-neutral-800 focus-within:ring-1 focus-within:ring-primary',
         )}
       >
-        <Search className="size-4 shrink-0" aria-hidden="true" />
+        <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
         <input
           ref={inputRef}
           type="search"
@@ -140,9 +139,9 @@ export function PortalSearch({
           }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-gray-400"
+          className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-sm"
         />
-        <kbd className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-semibold text-gray-600 max-sm:hidden">
+        <kbd className="rounded-sm border border-border bg-neutral-50 px-1.5 py-0.5 font-sans text-xs text-neutral-600 max-sm:hidden">
           Ctrl K
         </kbd>
       </label>
@@ -150,9 +149,9 @@ export function PortalSearch({
         <div
           id="portal-search-results"
           role="listbox"
-          className="absolute top-[calc(100%+8px)] left-0 z-50 w-full rounded-2xl border border-gray-200 bg-white p-2 shadow-2xl"
+          className="absolute top-[calc(100%+8px)] left-0 z-50 w-full rounded-lg border border-border bg-white p-1 shadow-overlay"
         >
-          <p className="px-3 py-1.5 text-xs font-semibold text-gray-600">
+          <p className="px-3 py-1.5 text-xs font-medium text-neutral-600">
             {normalized
               ? results.length
                 ? 'Pages'
@@ -173,13 +172,13 @@ export function PortalSearch({
                   selectItem(item);
                 }}
                 className={cn(
-                  'flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold',
-                  selected === index ? 'bg-brand-chip text-brand-navy' : 'hover:bg-[#f5f4fa]',
+                  'flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium text-neutral-800',
+                  selected === index ? 'bg-neutral-100 text-neutral-900' : 'hover:bg-neutral-50',
                 )}
               >
                 <span className="flex items-center gap-3">
                   {item.icon && (
-                    <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-gray-200 bg-white">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-white">
                       {item.icon}
                     </span>
                   )}

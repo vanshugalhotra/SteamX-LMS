@@ -21,7 +21,6 @@ export function StudentFormLayout({
       subtitle={subtitle}
       tag={tag}
       tagVariant={tagVariant}
-      compactHeader
       className="max-w-7xl space-y-3"
       contentClassName="border-0 bg-transparent p-0"
       backTo={PATHS.admin.students}

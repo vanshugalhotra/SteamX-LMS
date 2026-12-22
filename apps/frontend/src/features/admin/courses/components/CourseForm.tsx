@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { FormActions } from '@/components/form/FormActions';
 import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
 import type { Course } from '../model/types';
 import { courseFields } from '../config/courses.config';
@@ -29,6 +29,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<CourseFormValues>({
+    mode: 'onTouched',
     resolver: zodResolver(courseSchema),
     defaultValues: {
       title: course?.title ?? '',
@@ -82,7 +83,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
         onSubmit={(event) => {
           void onSubmit(event);
         }}
-        className="min-w-0 space-y-5 rounded-3xl bg-gray-50 p-5 sm:p-6"
+        className="min-w-0 rounded-lg border border-border bg-white p-4 sm:p-6"
       >
         {formError && <Alert className="mb-2">{formError}</Alert>}
         <FormRenderer
@@ -92,14 +93,12 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
           control={control}
           disabled={busy}
         />
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-gray-200 pt-5">
-          <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : course ? 'Save changes' : 'Add course'}
-          </Button>
-        </div>
+        <FormActions
+          busy={busy}
+          submitLabel={course ? 'Save changes' : 'Add course'}
+          onCancel={onCancel}
+          showRequiredNote
+        />
       </form>
       <CourseStatusSection course={course} />
     </div>

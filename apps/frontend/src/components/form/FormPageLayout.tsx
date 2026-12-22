@@ -1,17 +1,17 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { cn } from '@/lib/utils';
 
 interface FormPageLayoutProps {
   title: string;
   subtitle: string;
-  /** Where "Back" and the breadcrumb go. */
+  /** Where the breadcrumb's parent link goes. */
   backTo: string;
   backLabel: string;
   tag?: string;
   tagVariant?: 'success' | 'warning';
+  /** Kept for callers that ask for a tighter header; the header is now always compact. */
   compactHeader?: boolean;
   className?: string;
   contentClassName?: string;
@@ -22,6 +22,7 @@ interface FormPageLayoutProps {
   below?: ReactNode;
 }
 
+/** Form page template: breadcrumb, title, one-line description, then the form in one card. */
 export function FormPageLayout({
   title,
   subtitle,
@@ -29,7 +30,6 @@ export function FormPageLayout({
   backLabel,
   tag,
   tagVariant = 'success',
-  compactHeader = false,
   className,
   contentClassName,
   children,
@@ -37,43 +37,18 @@ export function FormPageLayout({
   below,
 }: FormPageLayoutProps) {
   return (
-    <div className={cn('max-w-4xl space-y-5', className)}>
-      <div>
-        <div
-          className={cn(
-            compactHeader && 'flex flex-wrap items-center justify-between gap-x-4 gap-y-2',
-          )}
-        >
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-gray-600">
-            <Link
-              to={backTo}
-              className="rounded outline-none hover:text-foreground hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
-            >
-              {backLabel}
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span className="font-medium">{title}</span>
-          </nav>
-          <Link
-            to={backTo}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg text-xs font-medium outline-none hover:text-coral-700 focus-visible:ring-4 focus-visible:ring-ring/40',
-              !compactHeader && 'mt-3',
-            )}
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            Back to {backLabel.toLowerCase()}
-          </Link>
-        </div>
-        <h1 className="mt-4 flex flex-wrap items-center gap-3 text-2xl leading-tight font-bold">
+    <div className={cn('max-w-4xl space-y-6', className)}>
+      <header>
+        <Breadcrumb items={[{ label: backLabel, to: backTo }, { label: title }]} />
+        <h1 className="mt-3 flex flex-wrap items-center gap-3 text-xl font-semibold">
           {title}
           {tag && <Badge variant={tagVariant}>{tag}</Badge>}
         </h1>
-        <p className="mt-1 text-sm text-gray-600">{subtitle}</p>
-      </div>
+        <p className="mt-1 max-w-[70ch] text-sm text-neutral-600">{subtitle}</p>
+      </header>
       {tabs}
       <section
-        className={cn('rounded-2xl border border-gray-200 bg-white p-5 lg:p-6', contentClassName)}
+        className={cn('rounded-lg border border-border bg-white p-4 sm:p-6', contentClassName)}
       >
         {children}
       </section>
