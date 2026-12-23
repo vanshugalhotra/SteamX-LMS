@@ -19,6 +19,7 @@ import {
   SubmissionStatus,
 } from '../../src/generated/prisma/client.js';
 import { StudentSubmissionsRepository } from '../../src/learning/assignments/submissions/student-submissions.repository.js';
+import { StorageCleanupQueueService } from '../../src/storage/storage-cleanup-queue.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import {
   assignTeacherRow,
@@ -760,6 +761,37 @@ describe('Assignment submissions and grading (e2e)', () => {
       await prisma.storageCleanupQueue.count({ where: { objectKey: orphan, doneAt: null } }),
     ).toBe(1);
     expect(await prisma.submission.count({ where: { assignmentId: assignment.id } })).toBe(0);
+  });
+
+  // The connection can drop after the commit, so the app sees an error for work that was saved.
+  it('keeps the files of a submission that was saved although the write reported an error', async () => {
+    const assignment = await publishAssignment(fileBlueprint(1));
+    const itemId = assignment.items[0]!.id;
+    const pendingKey = await uploadPdf(assignment.id, itemId);
+    const repository = app.get(StudentSubmissionsRepository);
+    const realSubmit = repository.submit.bind(repository);
+    const lostReply = vi.spyOn(repository, 'submit').mockImplementationOnce(async (input) => {
+      await realSubmit(input);
+      throw new Error('connection lost at commit');
+    });
+    try {
+      await submitFiles(assignment.id, itemId, [pendingKey]).expect(500);
+    } finally {
+      lostReply.mockRestore();
+    }
+    const { storageKey } = (await storedSubmission(assignment.id)).files[0]!;
+    const queued = await prisma.storageCleanupQueue.updateMany({
+      where: { objectKey: storageKey, doneAt: null },
+      data: { queuedAt: new Date(Date.now() - 2 * 60 * 60 * 1_000) },
+    });
+    expect(queued.count).toBe(1);
+
+    await app.get(StorageCleanupQueueService).drain();
+
+    expect(storage.has(storageKey)).toBe(true);
+    expect(
+      await prisma.storageCleanupQueue.count({ where: { objectKey: storageKey, doneAt: null } }),
+    ).toBe(0);
   });
 
   it.each(['readFirstBytes', 'copyObject'] as const)(

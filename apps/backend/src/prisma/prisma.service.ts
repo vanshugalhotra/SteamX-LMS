@@ -68,6 +68,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnAppli
       // violations the app maps to 409/404. Real failures are thrown and logged once by the caller.
       log: [
         { emit: 'event', level: 'warn' },
+        // For local debugging. Deployed databases log slow statements themselves (RDS PostgreSQL log).
         ...(['debug', 'trace'].includes(logLevel)
           ? [{ emit: 'event' as const, level: 'query' as const }]
           : []),

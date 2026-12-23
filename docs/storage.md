@@ -56,6 +56,9 @@ they stay in the database and only appear in `Content-Disposition`. Responses ne
 - AFTER DELETE triggers queue `assets/<assetId>/<fileId>/` (prefix) for asset files and the exact
   key for submission files. School purge queues `submissions/<schoolId>/`. The app queues copied
   objects when a submission write fails.
+- Before deleting a single file, the drain checks `submission_files`. If a saved submission still uses
+  the file, it is kept and the entry is completed ("Storage cleanup kept a file still in use", `warn`).
+  This covers a submit that was saved although the connection dropped before the reply.
 - A partial unique index makes queuing idempotent while an entry is pending.
 - The drain runs every 5 minutes (`storage-cleanup` job in `StorageCleanupScheduler`, off when
   `CLEANUP_ENABLED=false`), at most 1000 entries per run. An entry is eligible 75 minutes after

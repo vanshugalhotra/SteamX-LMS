@@ -103,7 +103,7 @@ It never reveals another student's answers, files, or grades.
 - `GET /assignment-templates`: `q` matches the title; filters `courseId`, `moduleId`, `lessonId`,
   `status`; sort `updated` (default), `title` or `created`.
 - `GET /deliveries/:id/assignments`: `q` matches the title; filters `status`, `moduleId`, `lessonId`,
-  `needsGrading=true` (at least one SUBMITTED submission); sort `updated` (default), `due` (no due
+  `needsGrading=true` (a SUBMITTED submission from an active student); sort `updated` (default), `due` (no due
   date last), `title` or `created`.
 - `GET /deliveries/:id/assignments/:assignmentId/submissions`: `q` matches student name or SteamX ID;
   filters `state`, `classSectionId`; sort `name` (default), `submitted` or `grade` (missing values last).

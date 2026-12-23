@@ -7,7 +7,11 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
-import { AssignmentStatus, ContentStatus } from '../../src/generated/prisma/client.js';
+import {
+  AssignmentStatus,
+  ContentStatus,
+  EnrollmentStatus,
+} from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { createTestApp } from '../support/create-test-app.js';
 import { expectError } from '../support/expect-error.js';
@@ -326,6 +330,29 @@ describe('List queries (e2e)', () => {
       draftId,
     ]);
     expectError(await get(path, teacherCookie, { needsGrading: 'yes' }), 400, 'VALIDATION_ERROR');
+  });
+
+  it('leaves out assignments whose only ungraded work is from a removed student', async () => {
+    const schoolId = fixture.schoolA.school.id;
+    const delivery = await createDeliveryRef(prisma, schoolId, courseId, `${tag} Removed`);
+    await assignTeacherRow(prisma, { ...delivery, teacherId: fixture.schoolA.teacher.id });
+    await enrollStudent(prisma, delivery, dan.id);
+    const assignmentId = await createAssignmentRow(prisma, delivery, {
+      title: `${tag} Removed work`,
+      dueAt: new Date(Date.now() + DAY_MS),
+    });
+    await createSubmissionRow(prisma, delivery, assignmentId, dan.id);
+    const path = `/deliveries/${delivery.deliveryId}/assignments`;
+    expect(await listIds(path, teacherCookie, { needsGrading: true })).toEqual([assignmentId]);
+
+    await prisma.deliveryEnrollment.updateMany({
+      where: { deliveryId: delivery.deliveryId, studentId: dan.id },
+      data: { status: EnrollmentStatus.REMOVED, endedAt: new Date() },
+    });
+
+    expect(await listIds(path, teacherCookie, { needsGrading: true })).toEqual([]);
+    // The work itself is kept.
+    expect(await listIds(path, teacherCookie)).toEqual([assignmentId]);
   });
 
   it('searches, filters and sorts the grading list', async () => {

@@ -180,7 +180,8 @@ export class DeliveryAssignmentListQueryDto extends PaginationQueryDto {
 
   @ApiPropertyOptional({
     default: false,
-    description: 'Only assignments with at least one submission waiting for a grade',
+    description:
+      'Only assignments where an actively enrolled student has a submission waiting for a grade',
   })
   @IsOptional()
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))

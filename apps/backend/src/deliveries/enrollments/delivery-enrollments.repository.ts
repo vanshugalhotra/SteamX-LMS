@@ -35,7 +35,6 @@ export type EnrollableStudentRecord = Prisma.UserGetPayload<{
   select: typeof enrollableStudentSelect;
 }>;
 
-/** Stores enrollment reads and writes for delivery enrollment workflows. */
 const ENROLLMENT_SORTS: Record<
   EnrollmentSortKey,
   SortOption<Prisma.DeliveryEnrollmentOrderByWithRelationInput>
@@ -44,6 +43,7 @@ const ENROLLMENT_SORTS: Record<
   enrolled: { defaultOrder: 'desc', orderBy: (order) => ({ enrolledAt: order }) },
 };
 
+/** Stores enrollment reads and writes for delivery enrollment workflows. */
 @Injectable()
 export class DeliveryEnrollmentsRepository {
   constructor(private readonly prisma: PrismaService) {}

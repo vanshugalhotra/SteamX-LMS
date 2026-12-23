@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import type { INestApplication } from '@nestjs/common';
 import { validateEnv, type Env } from '../../src/config/env.schema.js';
+import { mapPrismaError } from '../../src/common/errors/prisma-error.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { createTestApp } from '../support/create-test-app.js';
 import { getTestDatabaseUrl } from '../support/setup/setup-env.js';
@@ -43,11 +44,18 @@ describe('database pool exhaustion (e2e)', () => {
         "SELECT count(*)::int AS count FROM pg_stat_activity WHERE application_name = 'steamx-api' AND state = 'active' AND query LIKE '%pg_sleep%'",
       );
       expect(activeBefore.rows[0]?.count).toBe(1);
-      const [poolError, response] = await Promise.all([
+      const [poolError, transactionError, response] = await Promise.all([
         prisma.$queryRaw`SELECT 1`.then(
           () => undefined,
           (error: unknown) => error,
         ),
+        // Transactions give up earlier than plain queries and with a different Prisma error.
+        prisma
+          .$transaction((tx) => tx.$queryRaw`SELECT 1`)
+          .then(
+            () => undefined,
+            (error: unknown) => error,
+          ),
         request(app.getHttpServer())
           .post('/api/v1/auth/login')
           .set('Origin', origin)
@@ -58,6 +66,10 @@ describe('database pool exhaustion (e2e)', () => {
       );
       expect(poolError).toMatchObject({
         message: 'timeout exceeded when trying to connect',
+      });
+      expect(transactionError).toMatchObject({ code: 'P2028' });
+      expect(mapPrismaError(transactionError)?.getResponse()).toMatchObject({
+        code: 'DATABASE_UNAVAILABLE',
       });
       expect(response.status).toBe(503);
       expect(response.body).toMatchObject({

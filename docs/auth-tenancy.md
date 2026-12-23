@@ -47,7 +47,8 @@ checks the policy first (`common/validators/password-policy.ts`).
 
 - 8-100 characters, with a lowercase letter, an uppercase letter, a number and a special character
   (anything that is not an ASCII letter, digit or whitespace).
-- No leading or trailing whitespace, not on the blocklist, must not contain the SteamX ID.
+- No leading or trailing whitespace, must not contain the SteamX ID, not on the blocklist. The
+  blocklist ignores case and special characters, so `Password@123` counts as `password123`.
 - Violations return 400 `PASSWORD_POLICY` with every violated rule in `details`. The frontend
   checklist mirrors these rules; the backend is the authority.
 - Existing passwords stay valid; the policy applies when a password is set.

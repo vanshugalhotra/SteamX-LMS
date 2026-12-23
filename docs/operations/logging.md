@@ -14,13 +14,13 @@
 
 A level says who has to act.
 
-| Level   | Meaning                                                                     | Examples                                                                           |
-| ------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `fatal` | The process is exiting.                                                     | `Fatal process error` (startup failure, uncaught exception, unhandled rejection)   |
-| `error` | Our fault or a dependency's, and a human should look.                       | Unexpected 500, dependency outage, failed video, stuck job or cleanup entry        |
-| `warn`  | Unusual but handled, or retried automatically. No action unless it repeats. | Every 4xx (access log), login failures, first failure of a retried job, slow query |
-| `info`  | Normal business events.                                                     | Created/updated/deleted records, completed jobs, recoveries                        |
-| `debug` | Developer detail. Off in production.                                        | Idle job ticks, signed-URL issuance, S3 metadata reads                             |
+| Level   | Meaning                                                                     | Examples                                                                         |
+| ------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `fatal` | The process is exiting.                                                     | `Fatal process error` (startup failure, uncaught exception, unhandled rejection) |
+| `error` | Our fault or a dependency's, and a human should look.                       | Unexpected 500, dependency outage, failed video, stuck job or cleanup entry      |
+| `warn`  | Unusual but handled, or retried automatically. No action unless it repeats. | Every 4xx (access log), login failures, first failure of a retried job           |
+| `info`  | Normal business events.                                                     | Created/updated/deleted records, completed jobs, recoveries                      |
+| `debug` | Developer detail. Off in production.                                        | Idle job ticks, signed-URL issuance, S3 metadata reads                           |
 
 Rules:
 
@@ -63,6 +63,21 @@ change for this alarm. Change the metric filter in the same PR. Runbook: [Alarms
 | CloudFront cookie signing       | `MediaCookieSigner` (local crypto)     | A bad key throws; the request fails as a 500 at `error`.                                                                                                                                                                                                                                                             |
 | Argon2 (native module)          | `PasswordService`                      | Wrong password is silent. Malformed stored hash or a native failure: `error`; the login still fails with the generic 401.                                                                                                                                                                                            |
 | Secrets Manager                 | ECS task definition only, not app code | Not visible in app logs: a failure stops the task before the app starts. Covered by the `api-not-running` alarm.                                                                                                                                                                                                     |
+
+## Slow queries
+
+RDS logs every statement slower than 1 s to `/aws/rds/instance/steamx/postgresql`, without bind
+values (`infra/lib/constructs/database.ts`). Use that log group in staging and production. The app's
+own `Slow Prisma query` line only appears with `LOG_LEVEL=debug` or `trace`, for local work.
+
+```sql
+fields @timestamp, @message
+| filter @message like /duration: /
+| sort @timestamp desc
+| limit 50
+```
+
+These lines carry no `requestId`. Match them to a slow request by time and `responseTime`.
 
 ## Must not be logged
 

@@ -4,7 +4,7 @@ import { CourseEntitlementService } from '../../entitlement/course-entitlement.s
 import { AdminAttentionResponseDto } from '../dto/admin-attention-response.dto.js';
 import { AdminSummaryResponseDto } from '../dto/admin-summary-response.dto.js';
 import { AdminDashboardRepository } from './admin-dashboard.repository.js';
-import { toAdminSummaryResponse, toStorageCleanup } from './admin-dashboard.mapper.js';
+import { toStorageCleanup } from './admin-dashboard.mapper.js';
 
 @Injectable()
 export class AdminDashboardService {
@@ -15,7 +15,7 @@ export class AdminDashboardService {
 
   async getSummary(): Promise<AdminSummaryResponseDto> {
     const today = await this.courseEntitlement.businessToday();
-    return toAdminSummaryResponse(await this.dashboard.getAdminSummary(today));
+    return this.dashboard.getAdminSummary(today);
   }
 
   async getAttention(): Promise<AdminAttentionResponseDto> {

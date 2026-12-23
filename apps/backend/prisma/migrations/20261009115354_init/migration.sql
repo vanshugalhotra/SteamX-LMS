@@ -624,6 +624,9 @@ CREATE UNIQUE INDEX "submissions_id_assignment_id_school_id_key" ON "submissions
 CREATE INDEX "submission_answers_school_id_idx" ON "submission_answers"("school_id");
 
 -- CreateIndex
+CREATE INDEX "submission_answers_item_id_idx" ON "submission_answers"("item_id");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "submission_answers_submission_id_item_id_key" ON "submission_answers"("submission_id", "item_id");
 
 -- CreateIndex
@@ -634,6 +637,9 @@ CREATE INDEX "submission_files_submission_id_idx" ON "submission_files"("submiss
 
 -- CreateIndex
 CREATE INDEX "submission_files_school_id_idx" ON "submission_files"("school_id");
+
+-- CreateIndex
+CREATE INDEX "submission_files_item_id_idx" ON "submission_files"("item_id");
 
 -- AddForeignKey
 ALTER TABLE "role_permissions" ADD CONSTRAINT "role_permissions_role_id_fkey" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;

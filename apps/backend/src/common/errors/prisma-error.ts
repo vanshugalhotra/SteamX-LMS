@@ -9,9 +9,13 @@ import { API_ERROR } from './api-errors.js';
 
 const PG_POOL_TIMEOUT_MESSAGE = 'timeout exceeded when trying to connect';
 
-// Prisma's "can't reach server", "connect timed out" and "server closed the connection". They mean
-// the database is down or restarting (snapshot, failover, instance switch), not a bug in the request.
-const DB_UNREACHABLE_CODES: ReadonlySet<string> = new Set(['P1001', 'P1002', 'P1017']);
+// The database is down, restarting or too busy, so the client can safely retry.
+const DB_UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
+  'P1001', // can't reach server
+  'P1002', // connect timed out
+  'P1017', // server closed the connection
+  'P2028', // transaction got no connection in time, or ran too long and was rolled back
+]);
 
 /** Identifies pg-pool's connection-acquisition timeout without matching unrelated failures. */
 export function isPgPoolTimeoutError(error: unknown): error is Error {
@@ -189,7 +193,7 @@ export function mapPrismaError(error: unknown): HttpException | undefined {
   if (!isPrismaKnownError(error)) {
     return undefined;
   }
-  if (DB_UNREACHABLE_CODES.has(error.code)) {
+  if (DB_UNAVAILABLE_CODES.has(error.code)) {
     return new ServiceUnavailableException(API_ERROR.DATABASE_UNAVAILABLE);
   }
 
