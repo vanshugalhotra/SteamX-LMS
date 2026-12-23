@@ -6,7 +6,12 @@ import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { FormActions } from '@/components/form/FormActions';
-import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
+import {
+  API_ERROR_CODE,
+  getErrorMessage,
+  getErrorMessageWithRef,
+  hasErrorCode,
+} from '@/lib/api-errors';
 import { getClassSectionFields } from '../config/class-sections.config';
 import {
   createClassSectionSchema,
@@ -103,7 +108,7 @@ export function ClassSectionForm({
         setError('className', { message: getErrorMessage(error) });
         return;
       }
-      setFormError(getErrorMessage(error));
+      setFormError(getErrorMessageWithRef(error));
     }
   });
 

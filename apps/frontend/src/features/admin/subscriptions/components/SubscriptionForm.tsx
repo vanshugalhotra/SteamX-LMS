@@ -8,7 +8,13 @@ import { Alert } from '@/components/ui/alert';
 import { FormActions } from '@/components/form/FormActions';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import {
+  API_ERROR_CODE,
+  getErrorMessage,
+  getErrorMessageWithRef,
+  getFieldErrors,
+  hasErrorCode,
+} from '@/lib/api-errors';
 import { formatDate } from '@/lib/date-helper';
 import { useCourses } from '@/features/admin/courses/queries';
 import type {
@@ -129,7 +135,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
       setFocus('maxDeliveries');
       return;
     }
-    setFormError(getErrorMessage(error));
+    setFormError(getErrorMessageWithRef(error));
   };
 
   const onSubmit = handleSubmit(async (values) => {

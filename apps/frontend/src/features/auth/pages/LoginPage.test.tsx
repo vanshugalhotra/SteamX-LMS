@@ -122,7 +122,9 @@ describe('LoginPage', () => {
     await fillAndSubmit('SCH-001', 'secret-pass');
 
     expect(
-      await screen.findByText('Network error. Please check your connection.'),
+      await screen.findByText(
+        "We can't reach the server. Check your internet connection and try again.",
+      ),
     ).toBeInTheDocument();
   });
 

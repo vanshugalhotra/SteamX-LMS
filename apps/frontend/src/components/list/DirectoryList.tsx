@@ -24,7 +24,8 @@ interface DirectoryListProps<T> {
   onRetry: () => void;
   /** A short title, or a full empty state with its own action. */
   emptyMessage: ReactNode;
-  errorMessage: string;
+  /** The query error; drives the message, retry and reference id. */
+  error?: unknown;
   loadingLabel: string;
   /** Uses taller skeletons for cards with custom visual content. */
   cardLayout?: 'compact' | 'featured';
@@ -41,7 +42,7 @@ export function DirectoryList<T>({
   isError,
   onRetry,
   emptyMessage,
-  errorMessage,
+  error,
   loadingLabel,
   cardLayout = 'compact',
   columns = 2,
@@ -70,7 +71,7 @@ export function DirectoryList<T>({
     );
   }
   if (isError) {
-    return <ListError message={errorMessage} onRetry={onRetry} />;
+    return <ListError error={error} onRetry={onRetry} />;
   }
   if (!rows?.length) {
     return typeof emptyMessage === 'string' ? (

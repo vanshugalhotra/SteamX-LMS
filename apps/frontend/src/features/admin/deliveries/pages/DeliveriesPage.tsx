@@ -29,7 +29,7 @@ export function DeliveriesPage() {
   const [courseId, setCourseId] = list.id('courseId');
   const [sort, setSort] = list.option('sort', DELIVERY_SORT_OPTIONS);
   const courses = useCourses({ page: 1, limit: 100, q: '' });
-  const { data, isPending, isError, isPlaceholderData, refetch } = useDeliveries({
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useDeliveries({
     page: list.page,
     limit: DELIVERIES_PAGE_SIZE,
     schoolId: schoolId || undefined,
@@ -144,10 +144,7 @@ export function DeliveriesPage() {
             Loading deliveries…
           </p>
         ) : isError ? (
-          <ListError
-            message="We couldn't load the deliveries. Please try again."
-            onRetry={() => void refetch()}
-          />
+          <ListError error={error} onRetry={() => void refetch()} />
         ) : data.items.length ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {data.items.map((delivery) => (

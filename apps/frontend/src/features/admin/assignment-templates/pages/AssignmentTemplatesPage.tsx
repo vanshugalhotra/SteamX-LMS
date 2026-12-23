@@ -148,6 +148,7 @@ export function AssignmentTemplatesPage() {
         data={templates.data}
         isPending={templates.isPending}
         isError={templates.isError}
+        error={templates.error}
         isRefreshing={templates.isPlaceholderData}
         hasFilters={hasFilters}
         onClearFilters={list.clear}

@@ -280,7 +280,7 @@ describe('CourseCurriculumPage', () => {
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Something went wrong. Please try again.',
+      'Something went wrong. Please try again, and contact support if it keeps happening.',
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
@@ -559,7 +559,9 @@ describe('CourseCurriculumPage', () => {
     mockOutline({ data: undefined, error: new Error('Request failed'), isError: true, refetch });
 
     renderPage();
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Something went wrong. Please try again, and contact support if it keeps happening.',
+    );
 
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
@@ -575,7 +577,9 @@ describe('CourseCurriculumPage', () => {
     rerender(pageElement());
 
     expect(screen.getByRole('heading', { name: 'Plants & Energy' })).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Something went wrong. Please try again, and contact support if it keeps happening.',
+    );
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
   });

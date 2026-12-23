@@ -23,7 +23,6 @@ describe('DataTable', () => {
         isError={false}
         onRetry={vi.fn()}
         emptyMessage="No people yet"
-        errorMessage="Could not load"
       />,
       { wrapper: TestRouter },
     );

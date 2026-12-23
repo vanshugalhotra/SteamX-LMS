@@ -1,9 +1,9 @@
 import { useState } from 'react';
+import { toastError } from '@/lib/toast-error';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { ASSIGNMENT_ERRORS } from '../config';
 import type { DeliveryAssignmentStatus } from '../model/types';
@@ -54,7 +54,7 @@ export function AssignmentLifecycleActions({
         toast.success('Assignment published successfully.', { duration: 5000 });
       } catch (error) {
         setDialog(null);
-        toast.error(getErrorMessage(error, ASSIGNMENT_ERRORS), {
+        toastError(error, ASSIGNMENT_ERRORS, {
           id: 'assignment-publish-failed',
           duration: 6000,
         });
@@ -68,7 +68,7 @@ export function AssignmentLifecycleActions({
         toast.success('Assignment unpublished successfully.', { duration: 5000 });
       } catch (error) {
         setDialog(null);
-        toast.error(getErrorMessage(error, ASSIGNMENT_ERRORS), {
+        toastError(error, ASSIGNMENT_ERRORS, {
           id: 'assignment-unpublish-failed',
           duration: 6000,
         });
@@ -83,7 +83,7 @@ export function AssignmentLifecycleActions({
         void navigate(PATHS.teacher.deliveryAssignments(deliveryId));
       } catch (error) {
         setDialog(null);
-        toast.error(getErrorMessage(error, ASSIGNMENT_ERRORS), {
+        toastError(error, ASSIGNMENT_ERRORS, {
           id: 'assignment-delete-failed',
           duration: 6000,
         });

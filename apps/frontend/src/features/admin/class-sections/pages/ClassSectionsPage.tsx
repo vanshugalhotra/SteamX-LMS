@@ -17,7 +17,7 @@ import { useClassSections } from '../queries';
 export function ClassSectionsPage() {
   const list = useUrlListParams();
   const [schoolId, setSchoolId] = list.id('schoolId');
-  const { data, isPending, isError, isPlaceholderData, refetch } = useClassSections({
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useClassSections({
     page: list.page,
     limit: CLASS_SECTIONS_PAGE_SIZE,
     q: list.q,
@@ -77,7 +77,7 @@ export function ClassSectionsPage() {
               onClearFilters={list.clear}
             />
           }
-          errorMessage="We couldn't load the class sections. Please try again."
+          error={error}
           loadingLabel="Loading class sections"
         />
       </ListResults>

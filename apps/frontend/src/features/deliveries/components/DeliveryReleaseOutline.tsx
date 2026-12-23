@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toastError } from '@/lib/toast-error';
 import { Link } from 'react-router';
 import { ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
@@ -70,7 +71,7 @@ export function DeliveryReleaseOutline({
       await releaseLesson.mutateAsync({ deliveryId, lessonId });
       toast.success('Lesson released');
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      toastError(error);
     }
   };
 
@@ -79,7 +80,7 @@ export function DeliveryReleaseOutline({
       await unreleaseLesson.mutateAsync({ deliveryId, lessonId });
       toast.success('Lesson unreleased');
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      toastError(error);
     }
   };
 
@@ -94,7 +95,7 @@ export function DeliveryReleaseOutline({
         }`,
       );
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      toastError(error);
     }
   };
 

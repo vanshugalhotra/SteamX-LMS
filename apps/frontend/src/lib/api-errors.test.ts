@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   API_ERROR_CODE,
+  getErrorKind,
   getErrorMessage,
+  getErrorMessageWithRef,
+  getSupportRequestId,
+  isRetryable,
   getErrorMessages,
   getFieldErrors,
   hasErrorCode,
@@ -21,13 +25,17 @@ describe('hasErrorCode', () => {
 
 describe('getErrorMessage', () => {
   it('returns a generic message for non-ApiError values', () => {
-    expect(getErrorMessage(new Error('boom'))).toBe('Something went wrong. Please try again.');
-    expect(getErrorMessage(null)).toBe('Something went wrong. Please try again.');
+    expect(getErrorMessage(new Error('boom'))).toBe(
+      'Something went wrong. Please try again, and contact support if it keeps happening.',
+    );
+    expect(getErrorMessage(null)).toBe(
+      'Something went wrong. Please try again, and contact support if it keeps happening.',
+    );
   });
 
   it('returns the network message when status is 0', () => {
     expect(getErrorMessage(new ApiError(0, 'Network error'))).toBe(
-      'Network error. Please check your connection.',
+      "We can't reach the server. Check your internet connection and try again.",
     );
   });
 
@@ -86,26 +94,26 @@ describe('getErrorMessage', () => {
   it('ignores overrides for other codes', () => {
     const error = apiError(401, 'UNAUTHORIZED');
     expect(getErrorMessage(error, { FORBIDDEN: 'nope' })).toBe(
-      'Your session has expired. Please log in again.',
+      'Your session has expired. Please sign in again.',
     );
   });
 
   it('falls back to the HTTP status when the code is unknown', () => {
     expect(getErrorMessage(apiError(404, 'SOMETHING_NEW'))).toBe(
-      "We couldn't find what you were looking for.",
+      "We couldn't find what you were looking for. It may have been removed, or you may not have access.",
     );
     expect(getErrorMessage(apiError(429))).toBe('Too many requests. Please try again later.');
   });
 
   it('falls back to the generic message for unknown code and status', () => {
     expect(getErrorMessage(apiError(418, 'TEAPOT'))).toBe(
-      'Something went wrong. Please try again.',
+      'Something went wrong. Please try again, and contact support if it keeps happening.',
     );
   });
 
   it('does not treat Object prototype keys as known codes', () => {
     expect(getErrorMessage(apiError(500, 'toString'))).toBe(
-      'Something went wrong on our side. Please try again.',
+      'Something went wrong on our side. Please try again, and contact support if it keeps happening.',
     );
   });
 });
@@ -113,7 +121,7 @@ describe('getErrorMessage', () => {
 describe('getErrorMessages', () => {
   it('wraps a normal error in a one-item array', () => {
     expect(getErrorMessages(apiError(404, 'NOT_FOUND'))).toEqual([
-      "We couldn't find what you were looking for.",
+      "We couldn't find what you were looking for. It may have been removed, or you may not have access.",
     ]);
   });
 
@@ -187,5 +195,76 @@ describe('getFieldErrors', () => {
       { field: 'ok', errors: ['fine'] },
     ]);
     expect(getFieldErrors(error)).toEqual({ ok: 'fine' });
+  });
+});
+
+describe('central mapping: code, then status, then network/unknown', () => {
+  const status = (s: number, code?: string, requestId?: string) =>
+    new ApiError(s, 'raw backend text', { code, requestId });
+
+  it('gives every code in docs/api/error-codes.md a non-empty message and never leaks raw text', () => {
+    for (const code of Object.values(API_ERROR_CODE)) {
+      const message = getErrorMessage(status(409, code));
+      expect(message.length).toBeGreaterThan(0);
+      expect(message).not.toContain('raw backend text');
+      expect(message).not.toContain('undefined');
+    }
+  });
+
+  it('does not know codes the backend never sends', () => {
+    expect(Object.values(API_ERROR_CODE)).not.toContain('CLASS_SECTION_IN_USE');
+    expect(Object.values(API_ERROR_CODE)).not.toContain('STEAMX_ID_NOT_RENAMABLE');
+  });
+
+  it('prefers the code over the status', () => {
+    expect(getErrorMessage(status(409, 'SCHOOL_NOT_INACTIVE'))).toMatch(/Deactivate the school/);
+    expect(getErrorMessage(status(503, 'STORAGE_UNAVAILABLE'))).toMatch(/File storage/);
+  });
+
+  it('falls back to a status-based message for unknown codes', () => {
+    expect(getErrorMessage(status(503, 'NEW_CODE'))).toMatch(/temporarily unavailable/);
+    expect(getErrorMessage(status(504))).toMatch(/taking too long/);
+    expect(getErrorMessage(status(422))).toMatch(/could not process/i);
+    expect(getErrorMessage(status(409, 'NEW_CODE'))).toMatch(/conflicts/);
+  });
+
+  it('uses a calm generic message for unknown failures and non-API errors', () => {
+    expect(getErrorMessage(status(418, 'TEAPOT'))).toMatch(/contact support/);
+    expect(getErrorMessage(undefined)).toMatch(/contact support/);
+    expect(getErrorMessage(new ApiError(200, 'Invalid response from server.'))).toMatch(
+      /contact support/,
+    );
+  });
+
+  it('classifies errors by behavior', () => {
+    expect(getErrorKind(status(0))).toBe('network');
+    expect(getErrorKind(status(401))).toBe('unauthorized');
+    expect(getErrorKind(status(403))).toBe('forbidden');
+    expect(getErrorKind(status(404))).toBe('not-found');
+    expect(getErrorKind(status(400, 'VALIDATION_ERROR'))).toBe('validation');
+    expect(getErrorKind(status(409))).toBe('conflict');
+    expect(getErrorKind(status(429))).toBe('rate-limited');
+    expect(getErrorKind(status(503))).toBe('server');
+    expect(getErrorKind(new Error('x'))).toBe('unknown');
+  });
+
+  it('only retries when retrying can help', () => {
+    expect(isRetryable(status(404))).toBe(false);
+    expect(isRetryable(status(403))).toBe(false);
+    expect(isRetryable(status(401))).toBe(false);
+    expect(isRetryable(status(503))).toBe(true);
+    expect(isRetryable(status(0))).toBe(true);
+  });
+
+  it('exposes the requestId only for unexpected errors', () => {
+    expect(getSupportRequestId(status(500, 'INTERNAL_ERROR', 'req-1'))).toBe('req-1');
+    expect(getSupportRequestId(status(503, 'DATABASE_UNAVAILABLE', 'req-2'))).toBe('req-2');
+    expect(getSupportRequestId(status(404, 'NOT_FOUND', 'req-3'))).toBeUndefined();
+    expect(getSupportRequestId(status(409, 'SCHOOL_INACTIVE', 'req-4'))).toBeUndefined();
+    expect(getSupportRequestId(status(500, 'INTERNAL_ERROR'))).toBeUndefined();
+    expect(getErrorMessageWithRef(status(500, 'INTERNAL_ERROR', 'req-1'))).toContain(
+      '(Reference: req-1)',
+    );
+    expect(getErrorMessageWithRef(status(404, 'NOT_FOUND', 'req-3'))).not.toContain('Reference');
   });
 });

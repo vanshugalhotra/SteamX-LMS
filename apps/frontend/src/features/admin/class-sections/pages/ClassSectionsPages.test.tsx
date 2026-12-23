@@ -138,7 +138,9 @@ describe('Class section pages', () => {
     listMock.mockReturnValue({ isPending: false, isError: true, refetch: refetchMock });
     renderPage(PATHS.admin.classSections);
     expect(
-      screen.getByText("We couldn't load the class sections. Please try again."),
+      screen.getByText(
+        'Something went wrong. Please try again, and contact support if it keeps happening.',
+      ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetchMock).toHaveBeenCalledOnce();

@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { PATHS } from '@/lib/paths';
 
 interface Props {
   children: ReactNode;
@@ -27,15 +28,26 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
           <h1 className="text-xl font-semibold">Something went wrong</h1>
           <p className="max-w-sm text-sm text-neutral-600">
-            Something on this page stopped working. Reload the page to try again.
+            Something on this page stopped working. Reload the page to try again, or go back. If it
+            keeps happening, contact support.
           </p>
-          <Button
-            onClick={() => {
-              window.location.reload();
-            }}
-          >
-            Reload page
-          </Button>
+          <div className="flex gap-3">
+            <Button
+              onClick={() => {
+                window.location.reload();
+              }}
+            >
+              Reload page
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                window.location.assign(PATHS.home);
+              }}
+            >
+              Go to home
+            </Button>
+          </div>
         </div>
       );
     }

@@ -190,7 +190,11 @@ describe('TeacherAssignmentTemplatePage', () => {
     const user = userEvent.setup();
     setListState({ data: undefined, isError: true, error: new Error('network') });
     renderPage();
-    expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'Something went wrong. Please try again, and contact support if it keeps happening.',
+      ),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.listRefetch).toHaveBeenCalledOnce();
   });

@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
 import { Pagination } from '@/components/ui/pagination';
 import { useActiveTeacherSearch } from '@/features/admin/users/queries';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessageWithRef } from '@/lib/api-errors';
 import type { Delivery } from '../model/types';
 import { getPageAfterRemoval } from '../model/rules';
 import { DELIVERY_ASSIGNMENTS_PAGE_SIZE } from '../config/deliveries.config';
@@ -40,7 +40,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
       setTeacherId('');
       toast.success('Teacher assigned');
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError(getErrorMessageWithRef(error));
     }
   };
 
@@ -56,7 +56,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
       }
       toast.success('Teacher removed');
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError(getErrorMessageWithRef(error));
     } finally {
       setRemoving(null);
     }
@@ -113,7 +113,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
           isError={teachers.isError}
           onRetry={() => void teachers.refetch()}
           emptyMessage="No teachers assigned yet."
-          errorMessage="We couldn't load assigned teachers."
+          error={teachers.error}
           loadingLabel="Loading teachers"
         />
         {teachers.data && teachers.data.total > 0 && (

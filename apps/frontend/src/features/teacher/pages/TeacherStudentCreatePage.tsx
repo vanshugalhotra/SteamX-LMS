@@ -1,13 +1,11 @@
 import { useNavigate, useParams } from 'react-router';
+import { ErrorState } from '@/components/ui/error-state';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { useEnrollDeliveryStudents } from '@/features/admin/deliveries/queries';
 import { getDeliveryEnrollmentBlockReason } from '@/features/admin/deliveries/model/rules';
 import { StudentForm } from '@/features/admin/students/components/StudentForm';
 import { useDelivery } from '@/features/deliveries/queries';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useInvalidateEnrollableStudents } from '../enrollments/queries';
 
@@ -32,16 +30,8 @@ export function TeacherStudentCreatePage() {
       </p>
     );
   } else if (deliveryQuery.error) {
-    const notFound = deliveryQuery.error instanceof ApiError && deliveryQuery.error.status === 404;
     content = (
-      <div className="space-y-3">
-        <Alert>{notFound ? 'Delivery not found.' : getErrorMessage(deliveryQuery.error)}</Alert>
-        {!notFound && (
-          <Button variant="secondary" onClick={() => void deliveryQuery.refetch()}>
-            Retry
-          </Button>
-        )}
-      </div>
+      <ErrorState error={deliveryQuery.error} onRetry={() => void deliveryQuery.refetch()} />
     );
   } else if (!delivery) {
     content = <Alert>Delivery details could not be loaded.</Alert>;

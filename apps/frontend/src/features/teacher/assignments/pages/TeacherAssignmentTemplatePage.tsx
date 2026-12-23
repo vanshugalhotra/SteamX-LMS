@@ -15,7 +15,7 @@ import {
 } from '@/features/assignments/queries';
 import { useDelivery } from '@/features/deliveries/queries';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
+import { getErrorMessage, getErrorMessageWithRef, getFieldErrors } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { useCreateDeliveryAssignmentFromTemplate } from '../queries';
@@ -151,7 +151,7 @@ export function TeacherAssignmentTemplatePage() {
         DUPLICATE_REQUEST: 'This request was already processed. Check the assignment list.',
         CONFLICT: 'The delivery changed while you were copying. Refresh and try again.',
       } as const;
-      setFormError(getErrorMessage(error, codeOverrides));
+      setFormError(getErrorMessageWithRef(error, codeOverrides));
     }
   };
 

@@ -20,7 +20,7 @@ export function CoursesPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', COURSE_STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', COURSE_SORT_OPTIONS);
-  const { data, isPending, isError, isPlaceholderData, refetch } = useCourses({
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useCourses({
     page: list.page,
     limit: COURSES_PAGE_SIZE,
     q: list.q,
@@ -78,10 +78,7 @@ export function CoursesPage() {
             ))}
           </div>
         ) : isError ? (
-          <ListError
-            message="We couldn't load the courses. Please try again."
-            onRetry={() => void refetch()}
-          />
+          <ListError error={error} onRetry={() => void refetch()} />
         ) : !data.items.length ? (
           <ListEmptyState
             plural="courses"

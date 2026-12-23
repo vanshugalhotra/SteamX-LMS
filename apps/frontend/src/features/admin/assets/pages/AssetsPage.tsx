@@ -20,7 +20,7 @@ export function AssetsPage() {
   const [status, setStatus] = list.option('status', ASSET_STATUS_FILTERS);
   const [type, setType] = list.option('type', ASSET_TYPE_FILTERS);
   const [sort, setSort] = list.option('sort', ASSET_SORT_OPTIONS);
-  const { data, isPending, isError, isPlaceholderData, refetch } = useAssets({
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useAssets({
     page: list.page,
     limit: ASSETS_PAGE_SIZE,
     search: list.q,
@@ -96,6 +96,7 @@ export function AssetsPage() {
         data={data}
         isPending={isPending}
         isError={isError}
+        error={error}
         isRefreshing={isPlaceholderData}
         emptyState={
           <ListEmptyState

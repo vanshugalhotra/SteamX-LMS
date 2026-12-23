@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessageWithRef } from '@/lib/api-errors';
 import type { CourseOutlineLesson } from '../model/types';
 import type { LessonAudience } from '@/features/admin/modules/lessons/model/types';
 import { LESSON_TITLE_MAX_LENGTH } from '@/features/admin/modules/lessons/config/lessons.config';
@@ -46,7 +46,7 @@ export function LessonFormDialog({
       await onSave(normalizedTitle, audience);
       close();
     } catch (error) {
-      setSubmitError(getErrorMessage(error));
+      setSubmitError(getErrorMessageWithRef(error));
     }
   };
 

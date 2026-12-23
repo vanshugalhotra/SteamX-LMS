@@ -23,7 +23,7 @@ export function ClassSectionDirectory({ currentId }: { currentId?: string }) {
     page,
     setPage,
   } = useListParams<'ALL'>('ALL');
-  const { data, isPending, isError, refetch } = useClassSections({
+  const { data, isPending, isError, error, refetch } = useClassSections({
     page,
     limit: CLASS_SECTIONS_PAGE_SIZE,
     q,
@@ -78,7 +78,7 @@ export function ClassSectionDirectory({ currentId }: { currentId?: string }) {
             void refetch();
           }}
           emptyMessage="No class sections match your filters."
-          errorMessage="We couldn't load the class sections. Please try again."
+          error={error}
           loadingLabel="Loading class sections"
           cardLayout="compact"
           columns={1}

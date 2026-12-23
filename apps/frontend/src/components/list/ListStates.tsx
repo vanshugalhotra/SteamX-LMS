@@ -1,22 +1,13 @@
 /** Error and empty blocks shared by every list, whether it shows rows or cards. */
 import { Inbox, SearchX } from 'lucide-react';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 
-export function ListError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <Alert
-      action={
-        <Button variant="secondary" size="sm" onClick={onRetry}>
-          Retry
-        </Button>
-      }
-    >
-      {message}
-    </Alert>
-  );
+/** Failed list or page load: message, retry and reference id all come from the central mapping. */
+export function ListError({ error, onRetry }: { error?: unknown; onRetry: () => void }) {
+  return <ErrorState error={error} onRetry={onRetry} />;
 }
 
 interface ListEmptyStateProps {

@@ -30,7 +30,7 @@ export function SubscriptionsPage() {
   const [sort, setSort] = list.option('sort', SUBSCRIPTION_SORT_OPTIONS);
   const schoolNames = useSchoolNames();
   const courses = useCourses({ page: 1, limit: 100, q: '' });
-  const { data, isPending, isError, isPlaceholderData, refetch } = useSubscriptions({
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useSubscriptions({
     page: list.page,
     limit: SUBSCRIPTIONS_PAGE_SIZE,
     schoolId: schoolId || undefined,
@@ -148,10 +148,7 @@ export function SubscriptionsPage() {
             ))}
           </div>
         ) : isError ? (
-          <ListError
-            message="We couldn't load the subscriptions. Please try again."
-            onRetry={() => void refetch()}
-          />
+          <ListError error={error} onRetry={() => void refetch()} />
         ) : data.items.length ? (
           <div className="grid gap-4 p-2 sm:grid-cols-2 xl:grid-cols-3">
             {data.items.map((subscription) => (

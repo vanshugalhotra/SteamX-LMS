@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Alert } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
-import { API_ERROR_CODE, getErrorMessages, hasErrorCode } from '@/lib/api-errors';
+import { getErrorMessages } from '@/lib/api-errors';
 import { useRenameSteamxId } from '../queries';
 import type { User } from '../model/types';
 
@@ -73,26 +73,7 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
       handleClose();
     } catch (error) {
       console.error('Rename failed:', error);
-      if (hasErrorCode(error, API_ERROR_CODE.STEAMX_ID_NOT_RENAMABLE)) {
-        setFormErrors(['Platform staff SteamX IDs cannot be renamed.']);
-        return;
-      }
-      if (hasErrorCode(error, API_ERROR_CODE.STEAMX_ID_TAKEN)) {
-        setFormErrors(['This SteamX ID is already in use.']);
-        return;
-      }
-      if (hasErrorCode(error, API_ERROR_CODE.INVALID_STEAMX_ID)) {
-        setFormErrors(['This SteamX ID does not match the school format.']);
-        return;
-      }
-      if (hasErrorCode(error, API_ERROR_CODE.USER_NOT_MANAGEABLE)) {
-        setFormErrors(["You don't have permission to rename this SteamX ID."]);
-        return;
-      }
-      const messages = getErrorMessages(error);
-      setFormErrors(
-        messages.length > 0 ? messages : ['Failed to rename SteamX ID. Please try again.'],
-      );
+      setFormErrors(getErrorMessages(error));
     }
   });
 

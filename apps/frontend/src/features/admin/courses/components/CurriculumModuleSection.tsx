@@ -3,7 +3,7 @@ import { Archive, ArrowDown, ArrowUp, Check, ChevronDown, Pencil, Plus } from 'l
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessageWithRef } from '@/lib/api-errors';
 import { cn } from '@/lib/utils';
 import type { CourseOutlineModule, CourseOutlineLesson } from '../model/types';
 import { ActionMenu } from '@/components/ui/action-menu';
@@ -75,7 +75,7 @@ export function CurriculumModuleSection({
     try {
       await onMove(direction);
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError(getErrorMessageWithRef(error));
     }
   };
 
@@ -88,7 +88,7 @@ export function CurriculumModuleSection({
       setConfirmStatus(null);
     } catch (error) {
       setConfirmStatus(null);
-      setActionError(getErrorMessage(error));
+      setActionError(getErrorMessageWithRef(error));
     }
   };
 
@@ -101,7 +101,7 @@ export function CurriculumModuleSection({
       setLessonStatusAction(null);
     } catch (error) {
       setLessonStatusAction(null);
-      setActionError(getErrorMessage(error));
+      setActionError(getErrorMessageWithRef(error));
     }
   };
 

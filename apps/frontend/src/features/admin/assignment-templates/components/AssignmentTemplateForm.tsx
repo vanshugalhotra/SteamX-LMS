@@ -13,7 +13,7 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useCourse, useCourseOutline, useCourses } from '@/features/admin/courses/queries';
-import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
+import { getErrorMessageWithRef, getFieldErrors } from '@/lib/api-errors';
 import type { AssignmentTemplate } from '../model/types';
 import { assignmentTemplateFormSchema, type AssignmentTemplateFormValues } from '../model/schemas';
 import {
@@ -153,7 +153,7 @@ export function AssignmentTemplateForm({
         mapped = true;
       }
     }
-    if (!mapped) setFormError(getErrorMessage(error));
+    if (!mapped) setFormError(getErrorMessageWithRef(error));
   };
 
   const validateBlueprint = (items: AssignmentTemplateFormValues['blueprint']['items']) => {
@@ -377,7 +377,7 @@ export function AssignmentTemplateForm({
       );
     } catch (error) {
       setNextStatus(null);
-      setStatusError(getErrorMessage(error));
+      setStatusError(getErrorMessageWithRef(error));
     }
   };
 
@@ -398,7 +398,7 @@ export function AssignmentTemplateForm({
           toast.success('Template reactivated');
         } catch (error) {
           setNextStatus(null);
-          setStatusError(getErrorMessage(error));
+          setStatusError(getErrorMessageWithRef(error));
         }
         return;
       }
@@ -408,7 +408,7 @@ export function AssignmentTemplateForm({
         toast.success('Template archived');
       } catch (error) {
         setNextStatus(null);
-        setStatusError(getErrorMessage(error));
+        setStatusError(getErrorMessageWithRef(error));
       }
       return;
     }
@@ -503,7 +503,7 @@ export function AssignmentTemplateForm({
       if (createdId) onDone?.(createdId);
     } catch (error) {
       setNextStatus(null);
-      setStatusError(getErrorMessage(error));
+      setStatusError(getErrorMessageWithRef(error));
     }
   });
 

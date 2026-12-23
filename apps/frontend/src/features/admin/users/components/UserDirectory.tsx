@@ -40,7 +40,7 @@ export function UserDirectory({
 }: UserDirectoryProps) {
   const { search, setSearch, filter, setFilter, q, page, setPage } =
     useListParams<UserStatusFilter>('ALL');
-  const { data, isPending, isError, refetch } = useUsers({
+  const { data, isPending, isError, error, refetch } = useUsers({
     page,
     limit: pageSize,
     q,
@@ -116,7 +116,7 @@ export function UserDirectory({
           isError={isError}
           onRetry={() => void refetch()}
           emptyMessage={`No ${plural} match your filters.`}
-          errorMessage={`We couldn't load the ${plural}. Please try again.`}
+          error={error}
           loadingLabel={`Loading ${plural}`}
           currentId={currentId}
           cardLayout="compact"

@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessageWithRef } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 import type { CourseOutlineLesson } from '../model/types';
@@ -37,7 +37,7 @@ export function CurriculumLessonRow({
     try {
       await onMove(direction);
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError(getErrorMessageWithRef(error));
     }
   };
 

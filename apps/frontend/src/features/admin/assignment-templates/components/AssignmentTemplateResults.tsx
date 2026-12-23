@@ -9,7 +9,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Alert } from '@/components/ui/alert';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessageWithRef } from '@/lib/api-errors';
 import type { PageChangeOptions, Paginated } from '@/lib/pagination';
 import { PATHS } from '@/lib/paths';
 import type { AssignmentTemplateStatus, AssignmentTemplateSummary } from '../model/types';
@@ -35,6 +35,7 @@ interface AssignmentTemplateResultsProps {
   data: Paginated<AssignmentTemplateSummary> | undefined;
   isPending: boolean;
   isError: boolean;
+  error?: unknown;
   isRefreshing: boolean;
   hasFilters: boolean;
   onClearFilters: () => void;
@@ -49,6 +50,7 @@ export function AssignmentTemplateResults({
   data,
   isPending,
   isError,
+  error,
   isRefreshing,
   hasFilters,
   onClearFilters,
@@ -76,7 +78,7 @@ export function AssignmentTemplateResults({
       toast.success(selected.status === 'ACTIVE' ? 'Template activated' : 'Template archived');
       setSelected(null);
     } catch (error) {
-      setStatusError(getErrorMessage(error));
+      setStatusError(getErrorMessageWithRef(error));
       setSelected(null);
     }
   };
@@ -231,7 +233,7 @@ export function AssignmentTemplateResults({
               onClearFilters={onClearFilters}
             />
           }
-          errorMessage="We couldn’t load assignment templates. Please try again."
+          error={error}
           loadingLabel="Loading assignment templates"
         />
       </ListResults>

@@ -6,7 +6,7 @@ import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { FormActions } from '@/components/form/FormActions';
-import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
+import { getErrorMessageWithRef, getFieldErrors } from '@/lib/api-errors';
 import type { Course } from '../model/types';
 import { courseFields } from '../config/courses.config';
 import { CourseStatusSection } from './CourseStatusSection';
@@ -54,7 +54,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
       return;
     }
 
-    setFormError(getErrorMessage(error));
+    setFormError(getErrorMessageWithRef(error));
   };
 
   const onSubmit = handleSubmit(async (values) => {

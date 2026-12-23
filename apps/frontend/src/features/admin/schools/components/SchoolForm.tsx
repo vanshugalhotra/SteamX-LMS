@@ -9,7 +9,13 @@ import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormActions } from '@/components/form/FormActions';
-import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import {
+  API_ERROR_CODE,
+  getErrorMessage,
+  getErrorMessageWithRef,
+  getFieldErrors,
+  hasErrorCode,
+} from '@/lib/api-errors';
 import { getSchoolFieldGroups } from '../config/schools.config';
 import { createSchoolSchema, editSchoolSchema, type SchoolFormValues } from '../model/schemas';
 import type { School, SchoolInput } from '../model/types';
@@ -116,7 +122,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
       }
       return;
     }
-    setFormError(getErrorMessage(error));
+    setFormError(getErrorMessageWithRef(error));
   };
 
   const save = async (values: SchoolFormValues) => {

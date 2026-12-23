@@ -29,7 +29,8 @@ interface DataTableProps<T> {
   onRetry: () => void;
   /** A short title, or a full empty state with its own action. */
   emptyMessage: ReactNode;
-  errorMessage: string;
+  /** The query error; drives the message, retry and reference id. */
+  error?: unknown;
   loadingLabel?: string;
 }
 
@@ -42,7 +43,7 @@ export function DataTable<T>({
   isError,
   onRetry,
   emptyMessage,
-  errorMessage,
+  error,
   loadingLabel = 'Loading',
 }: DataTableProps<T>) {
   if (isPending) {
@@ -56,7 +57,7 @@ export function DataTable<T>({
   }
 
   if (isError) {
-    return <ListError message={errorMessage} onRetry={onRetry} />;
+    return <ListError error={error} onRetry={onRetry} />;
   }
 
   if (!rows?.length) {

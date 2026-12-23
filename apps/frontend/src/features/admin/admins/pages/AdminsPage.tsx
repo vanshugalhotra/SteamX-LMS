@@ -16,7 +16,7 @@ export function AdminsPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
-  const { data, isPending, isError, isPlaceholderData, refetch } = useUsers({
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useUsers({
     page: list.page,
     limit: ADMINS_PAGE_SIZE,
     q: list.q,
@@ -72,7 +72,7 @@ export function AdminsPage() {
               onClearFilters={list.clear}
             />
           }
-          errorMessage="We couldn't load the admins. Please try again."
+          error={error}
           loadingLabel="Loading admins"
         />
       </ListResults>

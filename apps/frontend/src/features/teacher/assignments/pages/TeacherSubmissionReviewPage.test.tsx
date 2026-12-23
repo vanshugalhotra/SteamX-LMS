@@ -570,7 +570,7 @@ describe('Teacher submission review', () => {
     [
       'API',
       new ApiError(500, 'Server error', { code: 'INTERNAL_ERROR' }),
-      'Something went wrong on our side. Please try again.',
+      'Something went wrong on our side. Please try again, and contact support if it keeps happening.',
     ],
   ])('shows the shared error message for %s grading errors', async (_label, error, message) => {
     const user = userEvent.setup();

@@ -104,7 +104,11 @@ describe('TeacherStudentCreatePage', () => {
     unmount();
     mockDelivery({ data: undefined, error: new ApiError(404, 'x', { code: 'NOT_FOUND' }) });
     renderPage();
-    expect(screen.getByText('Delivery not found.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "We couldn't find what you were looking for. It may have been removed, or you may not have access.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it('hides admin-only parts: school field and the /users directory', () => {

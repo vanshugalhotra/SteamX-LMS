@@ -5,22 +5,14 @@ import {
   type AsyncSearchResult,
 } from '@/components/ui/async-select';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { ButtonLink } from '@/components/ui/button-link';
+import { ErrorState } from '@/components/ui/error-state';
 import { useSession } from '@/features/auth/queries';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
 import { getCourseAccent } from '@/lib/course-accent';
-import { PATHS } from '@/lib/paths';
 import type { StudentLearningCourse } from '../model/types';
 import { makeStudentGradeRows } from '../model/grade-history';
 import { StudentGradeResults } from '../components/StudentGradeResults';
 import { StudentGradeSummary } from '../components/StudentGradeSummary';
 import { useAllStudentCourses, useStudentGradeHistory } from '../queries';
-
-function isApiStatus(error: unknown, status: number) {
-  return error instanceof ApiError && error.status === status;
-}
 
 function courseSearchText(course: StudentLearningCourse) {
   return `${course.course.title} ${course.label} ${course.academicYear}`.toLowerCase();
@@ -29,45 +21,7 @@ function courseSearchText(course: StudentLearningCourse) {
 const EMPTY_COURSES: StudentLearningCourse[] = [];
 
 function CourseAccessError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  if (isApiStatus(error, 401)) {
-    return (
-      <div className="space-y-3">
-        <Alert>Your session has ended. Sign in again to view your grades.</Alert>
-        <ButtonLink to={PATHS.login}>Sign in</ButtonLink>
-      </div>
-    );
-  }
-  if (isApiStatus(error, 403)) {
-    return (
-      <div className="space-y-3">
-        <Alert>
-          Grade access is unavailable. This course subscription may be inactive or expired. Choose
-          another active course above if you are enrolled in one.
-        </Alert>
-        <Button variant="secondary" onClick={onRetry}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  if (isApiStatus(error, 404)) {
-    return (
-      <div className="space-y-3">
-        <Alert>This delivery is no longer available. Choose another active course above.</Alert>
-        <Button variant="secondary" onClick={onRetry}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-3">
-      <Alert>{`We couldn't load grades. ${getErrorMessage(error)}`}</Alert>
-      <Button variant="secondary" onClick={onRetry}>
-        Try again
-      </Button>
-    </div>
-  );
+  return <ErrorState error={error} onRetry={onRetry} />;
 }
 
 export function StudentGradesPage() {

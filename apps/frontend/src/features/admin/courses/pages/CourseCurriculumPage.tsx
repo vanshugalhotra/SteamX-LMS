@@ -3,7 +3,6 @@ import { useParams } from 'react-router';
 import { BackLink } from '@/components/ui/back-link';
 import { ListError } from '@/components/list/ListStates';
 import { RecordError } from '@/components/ui/record-error';
-import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import type { CourseOutline, CourseOutlineModule } from '../model/types';
 import { CourseSummaryHeader } from '../components/CourseSummaryHeader';
@@ -62,7 +61,7 @@ export function CourseCurriculumPage() {
 
     return (
       <>
-        {isError && <ListError message={getErrorMessage(error)} onRetry={retry} />}
+        {isError && <ListError error={error} onRetry={retry} />}
         <CourseCurriculumContent key={id} outline={data} />
       </>
     );

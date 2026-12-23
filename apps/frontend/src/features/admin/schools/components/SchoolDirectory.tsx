@@ -16,7 +16,7 @@ import { PATHS } from '@/lib/paths';
 export function SchoolDirectory({ currentId }: { currentId?: string }) {
   const { search, setSearch, filter, setFilter, q, page, setPage } =
     useListParams<SchoolStatusFilter>('ALL');
-  const { data, isPending, isError, refetch } = useSchools({
+  const { data, isPending, isError, error, refetch } = useSchools({
     page,
     limit: SCHOOLS_PAGE_SIZE,
     q,
@@ -72,7 +72,7 @@ export function SchoolDirectory({ currentId }: { currentId?: string }) {
           isError={isError}
           onRetry={() => void refetch()}
           emptyMessage="No schools match your filters."
-          errorMessage="We couldn't load the schools. Please try again."
+          error={error}
           loadingLabel="Loading schools"
           cardLayout="compact"
           columns={1}

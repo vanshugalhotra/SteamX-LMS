@@ -1,4 +1,5 @@
 import { useParams } from 'react-router';
+import { ErrorState } from '@/components/ui/error-state';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
@@ -6,7 +7,6 @@ import { TeacherDeliveryTabs } from '../components/TeacherDeliveryTabs';
 import { DeliveryReleaseOutline } from '@/features/deliveries/components/DeliveryReleaseOutline';
 import { DeliveryStudentLessonProgress } from '@/features/deliveries/components/DeliveryStudentLessonProgress';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 
@@ -15,7 +15,7 @@ function DeliveryPageError({ error, onRetry }: { error: unknown; onRetry: () => 
 
   return (
     <div className="space-y-3">
-      <Alert>{notFound ? 'Delivery not found.' : getErrorMessage(error)}</Alert>
+      <ErrorState error={error} />
       {!notFound && (
         <Button variant="secondary" onClick={onRetry}>
           Retry

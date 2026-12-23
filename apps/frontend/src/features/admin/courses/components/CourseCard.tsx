@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { toastError } from '@/lib/toast-error';
 import { Archive, ArrowRight, BookOpen, Check, Ellipsis, Pencil } from 'lucide-react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
-import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 import { formatDate } from '@/lib/date-helper';
@@ -64,7 +64,7 @@ export function CourseCard({ course }: { course: Course }) {
       toast.success(target === 'ACTIVE' ? 'Course published' : 'Course archived');
     } catch (error) {
       setNextStatus(null);
-      toast.error(getErrorMessage(error));
+      toastError(error);
     }
   };
 

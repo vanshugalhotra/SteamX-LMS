@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ErrorState } from '@/components/ui/error-state';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
@@ -28,7 +29,7 @@ import {
 } from '@/features/admin/deliveries/queries';
 import { useDelivery } from '@/features/deliveries/queries';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessageWithRef } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { TeacherDeliveryTabs } from '../components/TeacherDeliveryTabs';
 import { useListParams } from '@/lib/use-list-params';
@@ -80,7 +81,7 @@ function StudentsRoster({
       void refreshPicker();
       return counts;
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError(getErrorMessageWithRef(error));
       return null;
     }
   };
@@ -115,7 +116,7 @@ function StudentsRoster({
       }
       toast.success('Student removed');
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError(getErrorMessageWithRef(error));
     } finally {
       setRemoveTarget(null);
     }
@@ -208,7 +209,7 @@ function StudentsRoster({
           isError={enrollments.isError}
           onRetry={() => void enrollments.refetch()}
           emptyMessage="No students enrolled yet."
-          errorMessage="We couldn't load enrolled students."
+          error={enrollments.error}
           loadingLabel="Loading students"
         />
         {enrollments.data && enrollments.data.total > 0 && (
@@ -266,7 +267,7 @@ export function TeacherDeliveryStudentsPage() {
     const notFound = deliveryQuery.error instanceof ApiError && deliveryQuery.error.status === 404;
     content = (
       <div className="space-y-3">
-        <Alert>{notFound ? 'Delivery not found.' : getErrorMessage(deliveryQuery.error)}</Alert>
+        <ErrorState error={deliveryQuery.error} />
         {!notFound && (
           <Button variant="secondary" onClick={() => void deliveryQuery.refetch()}>
             Retry

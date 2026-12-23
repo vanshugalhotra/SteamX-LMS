@@ -6,7 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api-client';
-import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
+import { getErrorMessage } from '@/lib/api-errors';
 import { useQueryClient } from '@tanstack/react-query';
 import type { School } from '../model/types';
 import { schoolKeys, usePurgeSchool } from '../queries';
@@ -14,24 +14,6 @@ import { schoolKeys, usePurgeSchool } from '../queries';
 interface SchoolPurgeActionProps {
   school: School;
   onPurged: () => void;
-}
-
-function getPurgeErrorMessage(error: unknown) {
-  if (error instanceof ApiError && error.status === 403) {
-    return "You don't have permission to permanently delete school data.";
-  }
-  if (error instanceof ApiError && error.status === 409) {
-    if (hasErrorCode(error, API_ERROR_CODE.SCHOOL_NOT_INACTIVE)) {
-      return `${error.message} Deactivate the school first.`;
-    }
-    if (hasErrorCode(error, API_ERROR_CODE.SCHOOL_HAS_ACTIVE_SUBSCRIPTION)) {
-      return `${error.message} This school still has a current or future subscription.`;
-    }
-  }
-  if (hasErrorCode(error, API_ERROR_CODE.SCHOOL_CONFIRMATION_MISMATCH)) {
-    return 'The school code did not match. Enter the exact code to continue.';
-  }
-  return getErrorMessage(error);
 }
 
 export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) {
@@ -69,7 +51,7 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
         onPurged();
         return;
       }
-      setErrorMessage(getPurgeErrorMessage(error));
+      setErrorMessage(getErrorMessage(error));
     } finally {
       submitting.current = false;
     }

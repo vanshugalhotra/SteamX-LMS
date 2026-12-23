@@ -4,19 +4,22 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useLocation } from 'react-router';
 import { Alert } from '@/components/ui/alert';
+import { RequestId } from '@/components/ui/error-state';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { AuthLayout } from '../components/AuthLayout';
-import { getPostLoginPath, SESSION_EXPIRED } from '../model/redirects';
+import { getPostLoginPath, getReturnPath, SESSION_EXPIRED } from '../model/redirects';
 import { useLogin } from '../queries';
 import { loginSchema, type LoginValues } from '../model/schemas';
-import { getErrorMessage, type ErrorOverrides } from '@/lib/api-errors';
+import { getErrorMessage, getSupportRequestId, type ErrorOverrides } from '@/lib/api-errors';
 import { ApiError } from '@/lib/api-client';
 import { env } from '@/lib/env';
 
 const LOGIN_ERRORS: ErrorOverrides = {
+  AUTHENTICATION_FAILED:
+    'We couldn’t sign you in. Check your SteamX ID and password, or ask your teacher.',
   UNAUTHORIZED: 'We couldn’t sign you in. Check your SteamX ID and password, or ask your teacher.',
 };
 
@@ -66,7 +69,8 @@ export function LoginPage() {
   const onSubmit = handleSubmit((values) => {
     login.mutate(values, {
       onSuccess: (profile) => {
-        void navigate(getPostLoginPath(profile), { replace: true });
+        const returnTo = profile.mustChangePassword ? undefined : getReturnPath(location.state);
+        void navigate(returnTo ?? getPostLoginPath(profile), { replace: true });
       },
       onError: (error) => {
         if (
@@ -96,7 +100,12 @@ export function LoginPage() {
       )}
 
       {login.isError && (
-        <Alert className="mt-6">{getErrorMessage(login.error, LOGIN_ERRORS)}</Alert>
+        <Alert className="mt-6">
+          {getErrorMessage(login.error, LOGIN_ERRORS)}
+          {getSupportRequestId(login.error) && (
+            <RequestId requestId={getSupportRequestId(login.error) ?? ''} />
+          )}
+        </Alert>
       )}
 
       <form

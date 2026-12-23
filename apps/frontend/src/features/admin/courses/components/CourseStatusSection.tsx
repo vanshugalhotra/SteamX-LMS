@@ -5,7 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CourseStatusBadge } from '@/components/ui/CourseStatusBadge';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessageWithRef } from '@/lib/api-errors';
 import { cn } from '@/lib/utils';
 import type { Course } from '../model/types';
 import {
@@ -45,7 +45,7 @@ export function CourseStatusSection({
       toast.success(`Course ${target === 'ACTIVE' ? 'published' : 'archived'}`);
     } catch (error) {
       setNextStatus(null);
-      setStatusError(getErrorMessage(error));
+      setStatusError(getErrorMessageWithRef(error));
     }
   };
 

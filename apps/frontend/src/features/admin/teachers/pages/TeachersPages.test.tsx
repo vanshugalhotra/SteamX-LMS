@@ -150,7 +150,9 @@ describe('Teachers pages', () => {
     renderPage(PATHS.admin.teachers);
 
     expect(
-      screen.getByText("We couldn't load the teachers. Please try again."),
+      screen.getByText(
+        'Something went wrong. Please try again, and contact support if it keeps happening.',
+      ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetchMock).toHaveBeenCalledOnce();

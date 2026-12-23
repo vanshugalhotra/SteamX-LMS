@@ -59,9 +59,9 @@ function getPutFailureMessage(error: unknown): string {
       return 'This upload link has already been used. Retry to request a fresh link.';
     }
     if (error.status !== undefined) {
-      return `The storage service rejected the upload (HTTP ${String(error.status)}). Retry for a fresh upload link.`;
+      return 'The storage service rejected the upload. Retry to request a fresh upload link.';
     }
-    return `${error.message} Check your connection and retry for a fresh upload link.`;
+    return "We couldn't reach file storage. Check your connection and retry to request a fresh upload link.";
   }
   return 'The upload could not be completed. Retry to request a fresh upload link.';
 }

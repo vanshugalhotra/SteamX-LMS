@@ -300,8 +300,8 @@ export function StudentAssignmentSubmissionForm({
           const message =
             error instanceof SubmissionFilePutError
               ? error.status
-                ? `The upload failed (HTTP ${String(error.status)}). Retry this file.`
-                : error.message
+                ? 'The upload failed. Retry this file.'
+                : 'The upload could not be completed. Check your connection and retry this file.'
               : getErrorMessage(error, {
                   SUBMISSION_UPLOAD_NOT_COMPLETE: 'The upload is not complete. Retry this file.',
                 });

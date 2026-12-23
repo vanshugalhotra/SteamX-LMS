@@ -294,22 +294,22 @@ describe('Student grades page', () => {
   it('handles unauthorized, forbidden, and missing delivery responses with recovery options', async () => {
     mockedGrades.mockRejectedValueOnce(new ApiError(401, 'Unauthorized'));
     const unauthorized = renderPage();
-    expect(await screen.findByText(/Your session has ended/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your session has expired/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', PATHS.login);
     unauthorized.unmount();
     unauthorized.clear();
 
     mockedGrades.mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
     const forbidden = renderPage();
-    expect(await screen.findByText(/Grade access is unavailable/)).toBeInTheDocument();
+    expect(await screen.findByText(/You don't have access/)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Search courses' })).toBeInTheDocument();
     forbidden.unmount();
     forbidden.clear();
 
     mockedGrades.mockRejectedValueOnce(new ApiError(404, 'Missing'));
     const missing = renderPage();
-    expect(await screen.findByText(/This delivery is no longer available/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(await screen.findByText(/couldn't find what you were looking for/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     missing.unmount();
     missing.clear();
   });
@@ -319,7 +319,7 @@ describe('Student grades page', () => {
     mockedGrades.mockRejectedValueOnce(new ApiError(500, 'Server error'));
     const view = renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    await user.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('No assignments to show')).toBeInTheDocument();
     expect(mockedGrades).toHaveBeenCalledTimes(2);
     view.unmount();

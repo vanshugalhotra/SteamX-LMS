@@ -4,7 +4,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessageWithRef } from '@/lib/api-errors';
 import { COURSE_MODULE_TITLE_MAX_LENGTH } from '@/features/admin/modules/config/modules.config';
 import type { CourseOutlineModule } from '../model/types';
 
@@ -41,7 +41,7 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
       await onSave(normalizedTitle);
       close();
     } catch (saveError) {
-      setSubmitError(getErrorMessage(saveError));
+      setSubmitError(getErrorMessageWithRef(saveError));
     }
   };
 

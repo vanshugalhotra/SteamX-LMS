@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useCourses } from '@/features/admin/courses/queries';
 import { useSchoolSearch } from '@/features/admin/schools/queries';
-import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
+import { getErrorMessageWithRef, getFieldErrors } from '@/lib/api-errors';
 import type { Delivery } from '../model/types';
 import { deliveryFormSchema, type DeliveryFormValues } from '../model/schemas';
 import { useCreateDelivery, useUpdateDeliveryLabel } from '../queries';
@@ -83,7 +83,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
           hasFieldError = true;
         }
       }
-      if (!hasFieldError) setFormError(getErrorMessage(error));
+      if (!hasFieldError) setFormError(getErrorMessageWithRef(error));
     } finally {
       props.onBusyChange?.(false);
     }

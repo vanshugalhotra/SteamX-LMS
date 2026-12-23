@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/choice';
 import { FormSection } from '@/components/form/FormSection';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
+import { getErrorMessageWithRef, getFieldErrors } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useDeliveryAssignment, useUpdateDeliveryAssignment } from '../queries';
 
@@ -74,7 +74,7 @@ export function TeacherAssignmentEditPage() {
     } catch (error) {
       const serverFields = getFieldErrors(error);
       setFieldErrors(serverFields);
-      if (!Object.keys(serverFields).length) setFormError(getErrorMessage(error));
+      if (!Object.keys(serverFields).length) setFormError(getErrorMessageWithRef(error));
     }
   };
 

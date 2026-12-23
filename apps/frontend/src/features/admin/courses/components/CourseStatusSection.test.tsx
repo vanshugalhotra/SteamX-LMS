@@ -97,6 +97,8 @@ describe('CourseStatusSection', () => {
     await user.click(screen.getByRole('button', { name: 'Archive' }));
     await user.click(screen.getByRole('button', { name: 'Confirm Archive' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Something went wrong. Please try again, and contact support if it keeps happening.',
+    );
   });
 });

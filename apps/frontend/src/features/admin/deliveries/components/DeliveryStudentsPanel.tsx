@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
 import { Pagination } from '@/components/ui/pagination';
 import { useActiveStudentSearch } from '@/features/admin/users/queries';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessageWithRef } from '@/lib/api-errors';
 import { useListParams } from '@/lib/use-list-params';
 import type { Delivery } from '../model/types';
 import { getDeliveryEnrollmentBlockReason, getPageAfterRemoval } from '../model/rules';
@@ -68,7 +68,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
         `Enrollment results: ${String(counts.enrolled)} enrolled, ${String(counts.reactivated)} reactivated, ${String(counts.alreadyEnrolled)} already enrolled`,
       );
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError(getErrorMessageWithRef(error));
     }
   };
 
@@ -82,7 +82,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
       }
       toast.success('Student removed');
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError(getErrorMessageWithRef(error));
     } finally {
       setRemoving(null);
     }
@@ -98,7 +98,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
       });
       toast.success(counts.reactivated ? 'Student reactivated' : 'Student is already active');
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError(getErrorMessageWithRef(error));
     }
   };
 
@@ -192,7 +192,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
           isError={enrollments.isError}
           onRetry={() => void enrollments.refetch()}
           emptyMessage="No students enrolled yet."
-          errorMessage="We couldn't load enrolled students."
+          error={enrollments.error}
           loadingLabel="Loading students"
         />
         {enrollments.data && enrollments.data.total > 0 && (

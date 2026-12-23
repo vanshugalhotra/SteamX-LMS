@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ButtonLink } from '@/components/ui/button-link';
 import { DeliveryCardArtwork } from '@/features/deliveries/components/DeliveryCardArtwork';
 import { DeliveryStatusBadges } from '@/features/deliveries/components/DeliveryStatusBadges';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessageWithRef } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { DeliveryFormDialog } from './DeliveryFormDialog';
 import { useUpdateDeliveryStatus } from '../queries';
@@ -33,7 +33,7 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
       toast.success(`Delivery ${nextStatus === 'ACTIVE' ? 'activated' : 'deactivated'}`);
     } catch (error) {
       setConfirmStatus(false);
-      setStatusError(getErrorMessage(error));
+      setStatusError(getErrorMessageWithRef(error));
     }
   };
 

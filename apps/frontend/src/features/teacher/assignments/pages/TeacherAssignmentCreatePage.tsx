@@ -21,7 +21,12 @@ import { FormSection } from '@/components/form/FormSection';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 import { ApiError } from '@/lib/api-client';
-import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import {
+  API_ERROR_CODE,
+  getErrorMessageWithRef,
+  getFieldErrors,
+  hasErrorCode,
+} from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import { useCreateDeliveryAssignment } from '../queries';
@@ -281,7 +286,7 @@ export function TeacherAssignmentCreatePage() {
       const mapped = mapServerBlueprintErrors(getFieldErrors(error));
       setFieldErrors(mapped.metadata);
       setBlueprintErrors(mapped.blueprint);
-      setFormError(getErrorMessage(error));
+      setFormError(getErrorMessageWithRef(error));
     }
   };
 
