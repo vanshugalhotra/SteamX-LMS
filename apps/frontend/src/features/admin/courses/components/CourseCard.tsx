@@ -3,7 +3,7 @@ import { Archive, ArrowRight, BookOpen, Check, Ellipsis, Pencil } from 'lucide-r
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { ButtonLink } from '@/components/ui/button-link';
+import { stretchedLinkClass } from '@/components/ui/stretched-link';
 import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
@@ -69,7 +69,7 @@ export function CourseCard({ course }: { course: Course }) {
   };
 
   return (
-    <article className="overflow-hidden rounded-3xl bg-white shadow-md transition-shadow hover:shadow-lg">
+    <article className="relative isolate overflow-hidden rounded-3xl bg-white shadow-md transition-shadow hover:shadow-lg">
       <div className="relative">
         <div
           aria-hidden="true"
@@ -82,7 +82,7 @@ export function CourseCard({ course }: { course: Course }) {
           <span className="absolute -right-3 -top-4 size-14 rounded-full bg-white/20" />
           <BookOpen className="relative size-9 text-indigo-950" />
         </div>
-        <div ref={menuRef} className="absolute right-3 top-3">
+        <div ref={menuRef} className="absolute right-3 top-3 z-10">
           <button
             ref={menuTriggerRef}
             type="button"
@@ -140,7 +140,14 @@ export function CourseCard({ course }: { course: Course }) {
       </div>
       <div className="flex min-h-48 flex-col gap-3 p-5">
         <div className="flex items-start justify-between gap-2">
-          <h2 className="min-w-0 truncate text-sm font-semibold">{course.title}</h2>
+          <h2 className="min-w-0 text-sm font-semibold">
+            <Link
+              to={PATHS.admin.courseCurriculum(course.id)}
+              className={cn(stretchedLinkClass, 'truncate')}
+            >
+              {course.title}
+            </Link>
+          </h2>
           <CourseStatusBadge status={course.status} />
         </div>
         <p className="line-clamp-2 min-h-8 text-[11px] text-gray-600">
@@ -155,27 +162,25 @@ export function CourseCard({ course }: { course: Course }) {
                 ? 'Counts unavailable'
                 : `${String(moduleCount)} ${moduleCount === 1 ? 'module' : 'modules'} · ${String(lessonCount)} ${lessonCount === 1 ? 'lesson' : 'lessons'}`}
           </p>
-          <ButtonLink
-            to={PATHS.admin.courseCurriculum(course.id)}
-            variant="secondary"
-            size="sm"
-            className="h-auto rounded-none bg-transparent px-0 py-0 text-indigo-950 hover:bg-transparent hover:text-teal-800"
+          {/* The title link covers the card, so this is only a visual cue. */}
+          <span
+            aria-hidden="true"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-950"
           >
             View curriculum
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </ButtonLink>
+            <ArrowRight className="size-3.5" />
+          </span>
         </div>
       </div>
       <ConfirmDialog
         open={nextStatus !== null}
+        tone={nextStatus === 'ARCHIVED' ? 'danger' : 'default'}
         title={
           nextStatus
-            ? getCourseStatusConfirmationTitle(nextStatus, course.status)
+            ? getCourseStatusConfirmationTitle(course.title, nextStatus, course.status)
             : 'Change course status?'
         }
-        description={
-          nextStatus ? getCourseStatusConfirmationDescription(course.title, nextStatus) : ''
-        }
+        description={nextStatus ? getCourseStatusConfirmationDescription(nextStatus) : ''}
         confirmLabel={
           nextStatus ? getCourseStatusActionLabel(nextStatus, course.status) : 'Confirm'
         }

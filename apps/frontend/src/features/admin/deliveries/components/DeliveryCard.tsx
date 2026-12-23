@@ -103,11 +103,12 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
       )}
       <ConfirmDialog
         open={confirmStatus}
-        title={`${nextStatus === 'ACTIVE' ? 'Activate' : 'Deactivate'} delivery?`}
+        tone={nextStatus === 'ACTIVE' ? 'default' : 'danger'}
+        title={`${nextStatus === 'ACTIVE' ? 'Activate' : 'Deactivate'} ${delivery.displayName}?`}
         description={
           nextStatus === 'ACTIVE'
-            ? 'Activating requires an active course, a current subscription, and available delivery capacity.'
-            : `Students will no longer have access to ${delivery.displayName}.`
+            ? 'Activating requires a published course, a current subscription, and available delivery capacity.'
+            : 'Its students lose access until you activate it again. Nothing is deleted.'
         }
         confirmLabel={nextStatus === 'ACTIVE' ? 'Activate delivery' : 'Deactivate delivery'}
         pending={updateStatus.isPending}

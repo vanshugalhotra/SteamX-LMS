@@ -3,9 +3,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormActions } from '@/components/form/FormActions';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { getSchoolFieldGroups } from '../config/schools.config';
@@ -52,7 +54,8 @@ function toDefaults(school?: School): SchoolFormValues {
 interface SchoolFormProps {
   /** Present when editing. */
   school?: School;
-  onDone: () => void;
+  /** Called after a create. Saving an edit stays on the page. */
+  onDone?: () => void;
   onCancel: () => void;
 }
 
@@ -61,14 +64,17 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
   const update = useUpdateSchool();
   const updateStatus = useUpdateSchoolStatus();
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
 
   const {
     register,
     control,
     handleSubmit,
+    reset,
     setError,
     setFocus,
-    formState: { errors, isSubmitting },
+    setValue,
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<SchoolFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(school ? editSchoolSchema : createSchoolSchema),
@@ -113,7 +119,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
     setFormError(getErrorMessage(error));
   };
 
-  const onSubmit = handleSubmit(async (values) => {
+  const save = async (values: SchoolFormValues) => {
     if (busy) return;
     setFormError(null);
     try {
@@ -123,21 +129,33 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
           try {
             await updateStatus.mutateAsync({ id: school.id, status: values.status });
           } catch (error) {
-            // Details are already saved; only the status change failed.
+            // Details are already saved; only the status change is still unsaved.
+            reset({ ...values, status: school.status });
+            setValue('status', values.status, { shouldDirty: true });
             setFormError(
               `Details saved, but the status was not changed. ${getErrorMessage(error)}`,
             );
             return;
           }
         }
-      } else {
-        await create.mutateAsync({ code: values.code, ...toInput(values) });
+        reset(values);
+        toast.success('Changes saved');
+        return;
       }
-      toast.success(school ? 'Changes saved' : 'School created');
-      onDone();
+      await create.mutateAsync({ code: values.code, ...toInput(values) });
+      toast.success('School created');
+      onDone?.();
     } catch (error) {
       showError(error);
     }
+  };
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (school?.status === 'ACTIVE' && values.status === 'INACTIVE') {
+      setConfirmingDeactivation(true);
+      return;
+    }
+    await save(values);
   });
 
   return (
@@ -186,6 +204,24 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
           />
         </div>
       </form>
+      <UnsavedChangesGuard when={isDirty && !isSubmitting} />
+      <ConfirmDialog
+        open={confirmingDeactivation}
+        tone="danger"
+        title={`Deactivate ${school?.name ?? 'this school'}?`}
+        description="Its teachers and students will not be able to sign in until you activate it again. Nothing is deleted."
+        confirmLabel="Save and deactivate"
+        pending={busy}
+        pendingLabel="Saving…"
+        onConfirm={() => {
+          void handleSubmit(save)().finally(() => {
+            setConfirmingDeactivation(false);
+          });
+        }}
+        onCancel={() => {
+          setConfirmingDeactivation(false);
+        }}
+      />
 
       <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <SchoolLivePreview
@@ -197,7 +233,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
           filledRequired={filledRequired}
           requiredFieldCount={requiredValues.length}
         />
-        <SchoolDirectory currentId={school?.id} />
+        {school && <SchoolDirectory currentId={school.id} />}
       </div>
     </div>
   );

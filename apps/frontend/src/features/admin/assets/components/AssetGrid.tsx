@@ -1,8 +1,9 @@
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Pagination } from '@/components/ui/pagination';
-import type { Paginated } from '@/lib/pagination';
+import { useState, type ReactNode } from 'react';
+import { ListResults } from '@/components/list/ListResults';
+import { ListError } from '@/components/list/ListStates';
+import type { PageChangeOptions, Paginated } from '@/lib/pagination';
 import type { Asset } from '../model/types';
+import { ArchiveAssetDialog } from './ArchiveAssetDialog';
 import { AssetCard } from './AssetCard';
 import { useToggleAssetStatus } from '../hooks/use-asset-actions';
 
@@ -10,8 +11,10 @@ interface AssetGridProps {
   data: Paginated<Asset> | undefined;
   isPending: boolean;
   isError: boolean;
+  isRefreshing: boolean;
+  emptyState: ReactNode;
   onRetry: () => void;
-  onPageChange: (page: number) => void;
+  onPageChange: (page: number, options?: PageChangeOptions) => void;
 }
 
 function AssetGridSkeleton() {
@@ -28,50 +31,62 @@ function AssetGridSkeleton() {
   );
 }
 
-export function AssetGrid({ data, isPending, isError, onRetry, onPageChange }: AssetGridProps) {
+export function AssetGrid({
+  data,
+  isPending,
+  isError,
+  isRefreshing,
+  emptyState,
+  onRetry,
+  onPageChange,
+}: AssetGridProps) {
   const { toggleStatus, statusPendingId } = useToggleAssetStatus();
+  const [archiving, setArchiving] = useState<Asset | null>(null);
 
-  if (isPending) return <AssetGridSkeleton />;
-
-  if (isError) {
-    return (
-      <div className="space-y-3 rounded-2xl bg-gray-50 p-4">
-        <Alert>We couldn&apos;t load the assets. Please try again.</Alert>
-        <Button variant="secondary" onClick={onRetry}>
-          Retry
-        </Button>
-      </div>
+  let content: ReactNode;
+  if (isPending) content = <AssetGridSkeleton />;
+  else if (isError)
+    content = (
+      <ListError message="We couldn't load the assets. Please try again." onRetry={onRetry} />
     );
-  }
-
-  if (!data?.items.length) {
-    return (
-      <p className="rounded-2xl bg-gray-50 p-8 text-center text-sm text-gray-600">
-        No assets match your search and filters.
-      </p>
-    );
-  }
-
-  return (
-    <section aria-label="Assets">
+  else if (!data?.items.length) content = emptyState;
+  else
+    content = (
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {data.items.map((asset) => (
           <AssetCard
             key={asset.id}
             asset={asset}
-            onToggleStatus={toggleStatus}
+            onToggleStatus={(target) => {
+              if (target.status === 'ACTIVE') setArchiving(target);
+              else toggleStatus(target);
+            }}
             statusPending={statusPendingId === asset.id}
           />
         ))}
       </div>
-      <div className="mt-2 rounded-2xl bg-gray-50 pb-3">
-        <Pagination
-          page={data.page}
-          limit={data.limit}
-          total={data.total}
-          onPageChange={onPageChange}
-        />
-      </div>
-    </section>
+    );
+
+  return (
+    <>
+      <ListResults
+        label="Assets"
+        data={data}
+        isRefreshing={isRefreshing}
+        onPageChange={onPageChange}
+      >
+        {content}
+      </ListResults>
+      <ArchiveAssetDialog
+        title={archiving?.title ?? null}
+        onConfirm={() => {
+          if (archiving) toggleStatus(archiving);
+          setArchiving(null);
+        }}
+        onCancel={() => {
+          setArchiving(null);
+        }}
+      />
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Subscription } from '../model/types';
 
@@ -86,7 +87,9 @@ describe('SubscriptionForm', () => {
     const user = userEvent.setup();
     const onDone = vi.fn();
 
-    render(<SubscriptionForm mode="create" onDone={onDone} onCancel={vi.fn()} />);
+    render(<SubscriptionForm mode="create" onDone={onDone} onCancel={vi.fn()} />, {
+      wrapper: TestRouter,
+    });
 
     await user.click(screen.getByRole('combobox', { name: 'School *' }));
     await user.click(screen.getByRole('option', { name: 'Greenfield School' }));
@@ -116,7 +119,9 @@ describe('SubscriptionForm', () => {
   it('rejects a reversed date range before making the request', async () => {
     const user = userEvent.setup();
 
-    render(<SubscriptionForm mode="create" onDone={vi.fn()} onCancel={vi.fn()} />);
+    render(<SubscriptionForm mode="create" onDone={vi.fn()} onCancel={vi.fn()} />, {
+      wrapper: TestRouter,
+    });
 
     await user.click(screen.getByRole('combobox', { name: 'School *' }));
     await user.click(screen.getByRole('option', { name: 'Greenfield School' }));
@@ -139,7 +144,9 @@ describe('SubscriptionForm', () => {
   it('requires a delivery limit instead of defaulting new subscriptions to one', async () => {
     const user = userEvent.setup();
 
-    render(<SubscriptionForm mode="create" onDone={vi.fn()} onCancel={vi.fn()} />);
+    render(<SubscriptionForm mode="create" onDone={vi.fn()} onCancel={vi.fn()} />, {
+      wrapper: TestRouter,
+    });
 
     await user.click(screen.getByRole('combobox', { name: 'School *' }));
     await user.click(screen.getByRole('option', { name: 'Greenfield School' }));
@@ -161,6 +168,7 @@ describe('SubscriptionForm', () => {
         onDone={onDone}
         onCancel={vi.fn()}
       />,
+      { wrapper: TestRouter },
     );
 
     expect(useCoursesMock).toHaveBeenCalledWith(
@@ -196,6 +204,7 @@ describe('SubscriptionForm', () => {
         onDone={onDone}
         onCancel={vi.fn()}
       />,
+      { wrapper: TestRouter },
     );
 
     expect(screen.getByLabelText('Start date *')).toBeDisabled();
@@ -216,6 +225,7 @@ describe('SubscriptionForm', () => {
     });
     expect(createMutateAsyncMock).not.toHaveBeenCalled();
     expect(renewMutateAsyncMock).not.toHaveBeenCalled();
-    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Max deliveries *')).toHaveValue(5);
   });
 });

@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { FormRenderer } from '@/components/form/FormRenderer';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormActions } from '@/components/form/FormActions';
 import {
   API_ERROR_CODE,
@@ -48,7 +50,8 @@ interface TeacherFormProps {
   /** Present when editing. */
   teacher?: User;
   schoolName?: string;
-  onDone: () => void;
+  /** Called after a create. Saving an edit stays on the page. */
+  onDone?: () => void;
   onCancel: () => void;
 }
 
@@ -62,19 +65,30 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
   const [slip, setSlip] = useState<CredentialSlipData | null>(null);
   const [selectedSchool, setSelectedSchool] = useState<{ id: string; name: string } | null>(null);
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
+  const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
 
   const {
     register,
     control,
     handleSubmit,
+    reset,
+    resetField,
     setError,
     setFocus,
-    formState: { errors, isSubmitting },
+    setValue,
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<TeacherFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(teacher ? editTeacherSchema : createTeacherSchema),
     defaultValues: toDefaults(teacher, schoolName),
   });
+
+  // Read-only fields: the school name loads later, and a rename changes the SteamX ID.
+  const steamxId = teacher?.steamxId ?? '';
+  useEffect(() => {
+    resetField('schoolName', { defaultValue: schoolName ?? '' });
+    resetField('steamxId', { defaultValue: steamxId });
+  }, [schoolName, steamxId, resetField]);
 
   const busy = isSubmitting || create.isPending || update.isPending || updateStatus.isPending;
   const values = useWatch({ control, defaultValue: toDefaults(teacher, schoolName) });
@@ -112,7 +126,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
     setFormErrors(getErrorMessages(error));
   };
 
-  const onSubmit = handleSubmit(async (values) => {
+  const save = async (values: TeacherFormValues) => {
     if (busy) return;
     setFormErrors([]);
     try {
@@ -129,7 +143,9 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
           try {
             await updateStatus.mutateAsync({ id: teacher.id, status: values.status });
           } catch (error) {
-            // Details are already saved; only the status change failed.
+            // Details are already saved; only the status change is still unsaved.
+            reset({ ...values, status: teacher.status });
+            setValue('status', values.status, { shouldDirty: true });
             setFormErrors([
               `Details saved, but the status was not changed. ${getErrorMessage(error)}`,
             ]);
@@ -150,19 +166,27 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
         setSlip({ name: created.name, steamxId: created.steamxId, password: values.password });
         return;
       }
+      reset(values);
       toast.success('Changes saved');
-      onDone();
     } catch (error) {
       if (!teacher && hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
         createAttempt.renew();
         toast.message(
           'Teacher was already created. The list has been refreshed. If you did not see the temporary password, reset the teacher’s password from the directory.',
         );
-        onDone();
+        onDone?.();
         return;
       }
       showError(error);
     }
+  };
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (teacher?.status === 'ACTIVE' && values.status === 'INACTIVE') {
+      setConfirmingDeactivation(true);
+      return;
+    }
+    await save(values);
   });
 
   return (
@@ -251,17 +275,35 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
             onClose={() => {
               setRenameDialogOpen(false);
             }}
-            onSuccess={onDone}
           />
         )}
         <CredentialSlipDialog
           data={slip}
           onDone={() => {
             setSlip(null);
-            onDone();
+            onDone?.();
           }}
         />
       </form>
+      {/* Once the slip shows, the account exists and there is nothing left to save. */}
+      <UnsavedChangesGuard when={isDirty && !isSubmitting && slip === null} />
+      <ConfirmDialog
+        open={confirmingDeactivation}
+        tone="danger"
+        title={`Deactivate ${teacher?.name ?? 'this teacher'}?`}
+        description="They will not be able to sign in until you activate the account again. Nothing is deleted."
+        confirmLabel="Save and deactivate"
+        pending={busy}
+        pendingLabel="Saving…"
+        onConfirm={() => {
+          void handleSubmit(save)().finally(() => {
+            setConfirmingDeactivation(false);
+          });
+        }}
+        onCancel={() => {
+          setConfirmingDeactivation(false);
+        }}
+      />
       <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <TeacherLivePreview
           name={values.name ?? ''}
@@ -273,7 +315,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
           filledRequired={filledRequired}
           requiredFieldCount={requiredValues.length}
         />
-        <TeacherDirectory currentId={teacher?.id} />
+        {teacher && <TeacherDirectory currentId={teacher.id} />}
       </div>
     </div>
   );

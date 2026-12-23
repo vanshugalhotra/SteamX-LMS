@@ -1,15 +1,26 @@
 import { z } from 'zod';
 import { newPasswordSchema } from '@/lib/password-policy';
 
-// Limits mirror the backend DTOs (CreateTeacherDto).
+/** Longest value per field; mirrors the backend CreateTeacherDto. */
+export const TEACHER_LIMITS = { name: 120, email: 254, primaryAssignment: 120 } as const;
+
+const atMost = (max: number) => `Use at most ${String(max)} characters`;
+
 const base = {
-  name: z.string().trim().min(1, 'Enter the teacher’s name').max(120, 'Use at most 120 characters'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Enter the teacher’s name')
+    .max(TEACHER_LIMITS.name, atMost(TEACHER_LIMITS.name)),
   email: z
     .string()
     .trim()
-    .max(254, 'Use at most 254 characters')
+    .max(TEACHER_LIMITS.email, atMost(TEACHER_LIMITS.email))
     .refine((v) => v === '' || z.email().safeParse(v).success, { message: 'Enter a valid email' }),
-  primaryAssignment: z.string().trim().max(120, 'Use at most 120 characters'),
+  primaryAssignment: z
+    .string()
+    .trim()
+    .max(TEACHER_LIMITS.primaryAssignment, atMost(TEACHER_LIMITS.primaryAssignment)),
   status: z.enum(['ACTIVE', 'INACTIVE']),
   // Read-only on edit, never sent.
   steamxId: z.string(),

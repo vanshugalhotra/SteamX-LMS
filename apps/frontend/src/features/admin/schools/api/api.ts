@@ -13,10 +13,11 @@ import type {
 const SCHOOL_PURGE_REQUEST_TIMEOUT_MS = 11 * 60_000;
 
 /** GET /schools */
-export function fetchSchools({ page, limit, q, status }: SchoolListParams) {
+export function fetchSchools({ page, limit, q, status, sort }: SchoolListParams) {
   const search = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (q) search.set('q', q);
   if (status !== 'ALL') search.set('status', status);
+  if (sort) search.set('sort', sort);
   return apiFetch<Paginated<School>>(`${SCHOOL_ENDPOINTS.list}?${search.toString()}`);
 }
 

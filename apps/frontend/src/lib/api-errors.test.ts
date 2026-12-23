@@ -54,7 +54,7 @@ describe('getErrorMessage', () => {
       'The order is not valid. Please refresh and try again.',
     );
     expect(getErrorMessage(apiError(409, API_ERROR_CODE.PARENT_NOT_ACTIVE))).toBe(
-      'The parent item must be active.',
+      'The course or module it belongs to must be published first.',
     );
     expect(getErrorMessage(apiError(409, API_ERROR_CODE.INVALID_STATUS_TRANSITION))).toBe(
       'This status change is not allowed.',

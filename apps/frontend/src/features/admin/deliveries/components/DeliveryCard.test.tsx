@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Delivery } from '../model/types';
 
@@ -48,9 +48,9 @@ const delivery: Delivery = {
 
 function renderCard() {
   return render(
-    <MemoryRouter>
+    <TestRouter>
       <DeliveryCard delivery={delivery} schoolName="North School" />
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 
@@ -66,9 +66,7 @@ describe('DeliveryCard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Deactivate' }));
     expect(updateStatusMock).not.toHaveBeenCalled();
-    expect(
-      screen.getByText('Students will no longer have access to Robotics - Grade 5 Blue - 2026-27.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Deactivate Robotics - Grade 5 Blue - 2026-27?')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Confirm Deactivate delivery' }));
 
@@ -81,15 +79,15 @@ describe('DeliveryCard', () => {
     const inactiveDelivery = { ...delivery, status: 'INACTIVE' as const };
     updateStatusMock.mockResolvedValue({ ...inactiveDelivery, status: 'ACTIVE' });
     render(
-      <MemoryRouter>
+      <TestRouter>
         <DeliveryCard delivery={inactiveDelivery} schoolName="North School" />
-      </MemoryRouter>,
+      </TestRouter>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Activate' }));
     expect(
       screen.getByText(
-        'Activating requires an active course, a current subscription, and available delivery capacity.',
+        'Activating requires a published course, a current subscription, and available delivery capacity.',
       ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Activate delivery' }));

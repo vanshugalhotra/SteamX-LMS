@@ -2,12 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LessonContentView } from '@/components/lesson-content/LessonContentView';
 import { LessonIcon } from '@/components/lesson-content/lesson-icons';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
 import { scrollToElement } from '@/lib/scroll';
 import { useLessonEditor } from '../hooks/useLessonEditor';
-import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { blockAnchorId, getBlockLabel, listBlockIssues } from '../model/blocks';
 import type { Lesson, LessonContent } from '../model/types';
 import { BlockList } from './BlockList';
@@ -51,7 +51,6 @@ export function LessonEditor({
   const [notice, setNotice] = useState<Notice | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  const blocker = useUnsavedChangesGuard(editor.hasChanges);
 
   const issues = useMemo(
     () => listBlockIssues(editor.blocks, editor.incompleteIds, editor.invalidAccordionIds),
@@ -234,6 +233,7 @@ export function LessonEditor({
 
       <ConfirmDialog
         open={discardOpen}
+        tone="danger"
         title="Discard unsaved changes?"
         description="Your unsaved title and lesson content changes will be lost."
         confirmLabel="Discard edits"
@@ -264,20 +264,7 @@ export function LessonEditor({
           </div>
         )
       )}
-      <ConfirmDialog
-        open={blocker.state === 'blocked'}
-        title="Leave without saving?"
-        description="You have unsaved changes. If you leave this page, they will be lost."
-        confirmLabel="Leave page"
-        pending={false}
-        pendingLabel="Leaving…"
-        onConfirm={() => {
-          if (blocker.state === 'blocked') blocker.proceed();
-        }}
-        onCancel={() => {
-          if (blocker.state === 'blocked') blocker.reset();
-        }}
-      />
+      <UnsavedChangesGuard when={editor.hasChanges} />
     </div>
   );
 }

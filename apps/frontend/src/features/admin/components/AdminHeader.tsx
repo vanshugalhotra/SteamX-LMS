@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { Bell, Menu } from 'lucide-react';
 import { useSession } from '@/features/auth/queries';
 import { PortalSearch } from '@/components/PortalSearch';
@@ -7,38 +7,14 @@ import { CalendarDate } from '@/components/CalendarDate';
 import { ADMIN_NAV } from '../nav';
 
 interface AdminHeaderProps {
-  slotRef: (el: HTMLDivElement | null) => void;
-  hasHeaderSlot: boolean;
   menuOpen: boolean;
   menuButtonRef: RefObject<HTMLButtonElement | null>;
   onMenuOpen: () => void;
 }
 
-export function AdminHeader({
-  slotRef,
-  hasHeaderSlot,
-  menuOpen,
-  menuButtonRef,
-  onMenuOpen,
-}: AdminHeaderProps) {
+export function AdminHeader({ menuOpen, menuButtonRef, onMenuOpen }: AdminHeaderProps) {
   const profile = useSession();
   const avatarInitial = profile?.name.trim().charAt(0).toUpperCase();
-
-  useEffect(() => {
-    const handleShortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        const localSearch = document.querySelector<HTMLInputElement>(
-          '[data-admin-header-slot] input[type="search"]',
-        );
-        if (localSearch) localSearch.focus();
-      }
-    };
-    window.addEventListener('keydown', handleShortcut);
-    return () => {
-      window.removeEventListener('keydown', handleShortcut);
-    };
-  }, []);
 
   const searchItems = ADMIN_NAV.flatMap((group) =>
     group.items.flatMap((item) => {
@@ -106,21 +82,14 @@ export function AdminHeader({
           </button>
           <CalendarDate />
         </div>
-        <div
-          ref={slotRef}
-          data-admin-header-slot
-          className="flex w-full min-w-0 max-w-130 justify-self-center *:w-full [&>label]:max-w-none"
-        >
-          {!hasHeaderSlot && (
-            <PortalSearch
-              items={searchItems}
-              quickActions={quickActions}
-              placeholder="Search or jump to a page"
-              ariaLabel="Search or jump to a page"
-              className="max-w-130"
-            />
-          )}
-        </div>
+        <PortalSearch
+          items={searchItems}
+          quickActions={quickActions}
+          placeholder="Search or jump to a page"
+          ariaLabel="Search or jump to a page"
+          currentPageLabel="Current page"
+          className="min-w-0 max-w-130 justify-self-center"
+        />
         <div className="flex shrink-0 items-center justify-self-end gap-2.5 2xl:gap-3">
           <button
             type="button"

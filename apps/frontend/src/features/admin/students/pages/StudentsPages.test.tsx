@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
@@ -41,19 +41,19 @@ vi.mock('../../users/queries', () => ({
 vi.mock('../../schools/queries', () => ({
   useSchoolNames: () =>
     new Map([
-      ['school-1', 'Greenfield'],
+      ['11111111-1111-4111-8111-111111111111', 'Greenfield'],
       ['school-2', 'Oak School'],
     ]),
   useSchoolSearch: () => ({
     options: [
-      { value: 'school-1', label: 'Greenfield' },
+      { value: '11111111-1111-4111-8111-111111111111', label: 'Greenfield' },
       { value: 'school-2', label: 'Oak School' },
     ],
     isPending: false,
     isError: false,
   }),
   useAnySchoolSearch: () => ({
-    options: [{ value: 'school-1', label: 'Greenfield' }],
+    options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'Greenfield' }],
     isPending: false,
     isError: false,
   }),
@@ -65,9 +65,6 @@ vi.mock('../../class-sections/queries', () => ({
     isPending: false,
     isError: false,
   }),
-}));
-vi.mock('@/features/admin/components/HeaderSlot', () => ({
-  HeaderSlot: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
 import { StudentCreatePage } from './StudentCreatePage';
@@ -82,21 +79,24 @@ const student: User = {
   status: 'ACTIVE',
   role: { key: 'student', name: 'Student' },
   userType: 'STUDENT',
-  schoolId: 'school-1',
+  schoolId: '11111111-1111-4111-8111-111111111111',
   createdAt: '2026-10-01T00:00:00.000Z',
   mustChangePassword: false,
-  profile: { guardianName: 'Sam Student', classSectionId: 'class-school-1' },
+  profile: {
+    guardianName: 'Sam Student',
+    classSectionId: 'class-11111111-1111-4111-8111-111111111111',
+  },
 };
 
 function renderPage(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <TestRouter initialEntries={[path]}>
       <Routes>
         <Route path={PATHS.admin.students} element={<StudentsPage />} />
         <Route path={PATHS.admin.studentNew} element={<StudentCreatePage />} />
         <Route path={PATHS.admin.studentEdit(':id')} element={<StudentEditPage />} />
       </Routes>
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 
@@ -155,7 +155,7 @@ describe('Students pages', () => {
           q: 'Alex',
           role: 'student',
           status: 'INACTIVE',
-          schoolId: 'school-1',
+          schoolId: '11111111-1111-4111-8111-111111111111',
         }),
       );
     });
@@ -168,9 +168,9 @@ describe('Students pages', () => {
     expect(screen.getByLabelText('Loading students')).toBeInTheDocument();
     useUsersMock.mockReturnValue({ isPending: false, isError: true, refetch: refetchMock });
     rerender(
-      <MemoryRouter>
+      <TestRouter>
         <StudentsPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
     expect(
       screen.getByText("We couldn't load the students. Please try again."),
@@ -184,11 +184,11 @@ describe('Students pages', () => {
       refetch: refetchMock,
     });
     rerender(
-      <MemoryRouter>
+      <TestRouter>
         <StudentsPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
-    expect(screen.getByText('No students match your filters.')).toBeInTheDocument();
+    expect(screen.getByText('No students yet')).toBeInTheDocument();
   });
 
   it('updates preview and required progress without revealing the password or stale class', async () => {
@@ -295,12 +295,14 @@ describe('Students pages', () => {
     expect(await screen.findByRole('heading', { name: 'Students' })).toBeInTheDocument();
   });
 
-  it.each([
-    ['create', PATHS.admin.studentNew],
-    ['edit', PATHS.admin.studentEdit(student.id)],
-  ])('renders one responsive directory on the %s page', async (mode, path) => {
+  it('does not show the directory on the create page', () => {
+    renderPage(PATHS.admin.studentNew);
+    expect(screen.queryByRole('region', { name: 'Student Directory' })).not.toBeInTheDocument();
+  });
+
+  it('renders one responsive directory on the edit page', async () => {
     const user = userEvent.setup();
-    renderPage(path);
+    renderPage(PATHS.admin.studentEdit(student.id));
     const directory = screen.getByRole('region', { name: 'Student Directory' });
     const form = screen.getByRole('textbox', { name: /Full name/ }).closest('form');
     expect(form?.firstElementChild).toHaveAttribute('aria-hidden', 'true');
@@ -318,22 +320,20 @@ describe('Students pages', () => {
     ).toBeVisible();
     const link = within(directory).getByRole('link', { name: /Alex Student/ });
     expect(link).toHaveAttribute('href', PATHS.admin.studentEdit(student.id));
-    if (mode === 'edit') {
-      expect(link).toHaveAttribute('aria-current', 'true');
-      const preview = screen.getByRole('complementary', { name: 'Live preview' });
-      expect(within(preview).getByText(/Grade 5 - A · Guardian: Sam Student/)).toBeInTheDocument();
-      expect(within(preview).getByText('Active')).toBeInTheDocument();
-      expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
-      await user.click(
-        within(screen.getByRole('radiogroup', { name: 'Account status' })).getByRole('radio', {
-          name: 'Inactive',
-        }),
-      );
-      expect(within(preview).getByText('Inactive')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Rename SteamX ID' }));
-      expect(screen.getByRole('dialog', { name: 'Rename SteamX ID' })).toBeVisible();
-      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-    }
+    expect(link).toHaveAttribute('aria-current', 'true');
+    const preview = screen.getByRole('complementary', { name: 'Live preview' });
+    expect(within(preview).getByText(/Grade 5 - A · Guardian: Sam Student/)).toBeInTheDocument();
+    expect(within(preview).getByText('Active')).toBeInTheDocument();
+    expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
+    await user.click(
+      within(screen.getByRole('radiogroup', { name: 'Account status' })).getByRole('radio', {
+        name: 'Inactive',
+      }),
+    );
+    expect(within(preview).getByText('Inactive')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Rename SteamX ID' }));
+    expect(screen.getByRole('dialog', { name: 'Rename SteamX ID' })).toBeVisible();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await user.click(within(directory).getByRole('button', { name: 'Inactive' }));
     expect(useUsersMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 1, role: 'student', status: 'INACTIVE' }),
@@ -357,7 +357,7 @@ describe('Students pages', () => {
       expect(directory.parentElement).toHaveClass('xl:sticky', 'xl:overflow-y-auto');
       if (state === 'loading')
         expect(screen.getByLabelText('Loading student')).toHaveClass('motion-safe:animate-pulse');
-      if (state === 'not found') expect(screen.getByText('Student not found.')).toBeInTheDocument();
+      if (state === 'not found') expect(screen.getByText('Student not found')).toBeInTheDocument();
       if (state === 'error') {
         await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
         expect(refetchMock).toHaveBeenCalledOnce();

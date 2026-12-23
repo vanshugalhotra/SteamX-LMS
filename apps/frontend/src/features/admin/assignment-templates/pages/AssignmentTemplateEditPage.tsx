@@ -1,9 +1,6 @@
 import { useNavigate, useParams } from 'react-router';
 import { useState } from 'react';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
+import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import { AssignmentTemplateForm } from '../components/AssignmentTemplateForm';
 import { AssignmentTemplateEditorShell } from '../components/AssignmentTemplateEditorShell';
@@ -25,25 +22,21 @@ export function AssignmentTemplateEditPage() {
       />
     );
   } else if (template.error) {
-    const notFound = template.error instanceof ApiError && template.error.status === 404;
     content = (
-      <div className="space-y-3">
-        <Alert>
-          {notFound ? 'Assignment template not found.' : getErrorMessage(template.error)}
-        </Alert>
-        {!notFound && (
-          <Button variant="secondary" onClick={() => void template.refetch()}>
-            Retry
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Assignment template"
+        error={template.error}
+        backTo={PATHS.admin.assignmentTemplates}
+        backLabel="Back to templates"
+        onRetry={() => void template.refetch()}
+      />
     );
   } else {
     content = (
       <AssignmentTemplateForm
+        key={template.data.id}
         template={template.data}
         activeView={activeView}
-        onDone={back}
         onCancel={back}
       />
     );

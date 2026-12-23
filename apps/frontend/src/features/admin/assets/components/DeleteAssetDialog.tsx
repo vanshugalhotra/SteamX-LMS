@@ -18,8 +18,9 @@ export function DeleteAssetDialog({
   return (
     <ConfirmDialog
       open={open}
-      title="Delete this asset?"
-      description={`"${title}" will be permanently removed from the library. This can't be undone.`}
+      tone="danger"
+      title={`Delete “${title}”?`}
+      description="The asset and its file will be permanently removed from the library. This cannot be undone."
       confirmLabel="Delete asset"
       pending={pending}
       pendingLabel="Deleting…"

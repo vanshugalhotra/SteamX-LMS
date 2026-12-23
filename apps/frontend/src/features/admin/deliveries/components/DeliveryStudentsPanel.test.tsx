@@ -292,6 +292,28 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
     expect(screen.getByRole('button', { name: 'Reactivate' })).toBeDisabled();
   });
 
+  it('removes a student only after confirmation', async () => {
+    const user = userEvent.setup();
+    rows = [enrollment('ACTIVE')];
+    total = 1;
+    mocks.remove.mockResolvedValue(undefined);
+    render(<DeliveryStudentsPanel delivery={delivery} />);
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    const dialog = screen.getByRole('dialog', {
+      name: 'Remove ACTIVE student from Robotics - Grade 5 Blue - 2026-27?',
+    });
+    expect(mocks.remove).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Remove student' }));
+
+    await waitFor(() => {
+      expect(mocks.remove).toHaveBeenCalledWith({
+        deliveryId: 'delivery-id',
+        studentId: 'student-id',
+      });
+    });
+  });
+
   it('shows reactivation errors to the user', async () => {
     const user = userEvent.setup();
     rows = [enrollment('COMPLETED')];

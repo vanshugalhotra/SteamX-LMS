@@ -1,5 +1,5 @@
 import { FileText, Image as ImageIcon, Play } from 'lucide-react';
-import type { AssetFileStatus, AssetStatus, AssetType } from '../model/types';
+import type { AssetFileStatus, AssetSort, AssetStatus, AssetType } from '../model/types';
 import type { ErrorOverrides } from '@/lib/api-errors';
 import { formatDate } from '@/lib/date-helper';
 
@@ -48,14 +48,20 @@ export const ASSET_TYPE_FILTERS = [
   indicatorClassName?: string;
 }[];
 
-export function isAssetTypeFilter(value: string): value is AssetTypeFilter {
-  return value === 'ALL' || value === 'IMAGE' || value === 'VIDEO' || value === 'PDF';
-}
-
 export const ASSET_STATUS_FILTERS: { value: AssetStatus; label: string }[] = [
   { value: 'ACTIVE', label: 'Active' },
   { value: 'ARCHIVED', label: 'Archived' },
 ];
+
+/** The backend sorts each key in its natural direction. */
+export const ASSET_SORT_OPTIONS: { value: AssetSort; label: string }[] = [
+  { value: 'created', label: 'Newest first' },
+  { value: 'title', label: 'Title (A to Z)' },
+  { value: 'updated', label: 'Recently updated' },
+];
+
+/** Mirrors the backend title limit (AssetDto). */
+export const ASSET_TITLE_MAX_LENGTH = 200;
 
 export function formatAssetSize(sizeBytes: number | null): string {
   if (sizeBytes === null) return 'Size unavailable';

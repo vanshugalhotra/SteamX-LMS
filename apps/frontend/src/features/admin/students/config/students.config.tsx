@@ -8,7 +8,7 @@ import { useClassSectionSearch } from '../../class-sections/queries';
 import { useSchoolSearch } from '../../schools/queries';
 import { UserStatusBadge } from '../../users/components/UserStatusBadge';
 import type { UserListItem, UserStatusFilter } from '../../users/model/types';
-import type { StudentFormValues } from '../model/schemas';
+import { STUDENT_LIMITS, type StudentFormValues } from '../model/schemas';
 
 export const STUDENTS_PAGE_SIZE = 10;
 
@@ -61,6 +61,7 @@ export function getStudentColumns(
     },
     {
       key: 'actions',
+      interactive: true,
       header: '',
       width: 'auto',
       className: 'md:justify-self-end',
@@ -96,8 +97,20 @@ export function getStudentFieldGroups(
       id: 'basic',
       title: 'Basic information',
       fields: [
-        { name: 'name', label: 'Full name', required: true, width: 'half' },
-        { name: 'guardianName', label: 'Guardian name', width: 'half', placeholder: 'Optional' },
+        {
+          name: 'name',
+          label: 'Full name',
+          maxLength: STUDENT_LIMITS.name,
+          required: true,
+          width: 'half',
+        },
+        {
+          name: 'guardianName',
+          label: 'Guardian name',
+          maxLength: STUDENT_LIMITS.guardianName,
+          width: 'half',
+          placeholder: 'Optional',
+        },
       ],
     },
     {

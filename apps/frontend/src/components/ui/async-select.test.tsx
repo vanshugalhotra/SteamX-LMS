@@ -53,4 +53,26 @@ describe('AsyncSelect', () => {
     expect(onChange).toHaveBeenCalledWith('student-1');
     expect(onSelectOption).toHaveBeenCalledWith(option);
   });
+
+  it('shows the label of a value set from outside and lets the user clear it', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+
+    render(
+      <AsyncSelect
+        aria-label="Filter by school"
+        value="school-1"
+        initialLabel="Greenfield"
+        onChange={onChange}
+        useSearch={() => ({ options: [], isPending: false, isError: false })}
+      />,
+    );
+    const combobox = screen.getByRole('combobox', { name: 'Filter by school' });
+    expect(combobox).toHaveValue('Greenfield');
+
+    await user.click(screen.getByRole('button', { name: 'Clear Filter by school' }));
+
+    expect(onChange).toHaveBeenCalledWith('');
+    expect(combobox).toHaveFocus();
+  });
 });

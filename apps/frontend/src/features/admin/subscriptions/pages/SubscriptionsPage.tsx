@@ -1,58 +1,46 @@
-import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { AsyncSelect } from '@/components/ui/async-select';
-import { Pagination } from '@/components/ui/pagination';
+import { ListResults } from '@/components/list/ListResults';
+import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar } from '@/components/list/ListToolbar';
+import { SortSelect } from '@/components/list/SortSelect';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { CourseSchoolSearch } from '@/features/admin/components/CourseSchoolSearch';
-import { HeaderSlot } from '@/features/admin/components/HeaderSlot';
 import { useCourses } from '@/features/admin/courses/queries';
-import { useAnySchoolSearch } from '@/features/admin/schools/queries';
-import { useListParams } from '@/lib/use-list-params';
+import { useAnySchoolSearch, useSchoolNames } from '@/features/admin/schools/queries';
+import { useUrlListParams } from '@/lib/use-url-list-params';
 import { PATHS } from '@/lib/paths';
 import {
   SUBSCRIPTIONS_PAGE_SIZE,
+  SUBSCRIPTION_SORT_OPTIONS,
   SUBSCRIPTION_STATUS_FILTERS,
 } from '../config/subscriptions.config';
-import type { SubscriptionStatusFilter } from '../model/types';
 import { getCourseAccent } from '@/lib/course-accent';
 import { SubscriptionCard } from '../components/SubscriptionCard';
 import { useSubscriptions } from '../queries';
 
 export function SubscriptionsPage() {
-  const {
-    filter,
-    setFilter,
-    secondary: schoolId,
-    setSecondary: setSchoolId,
-    page,
-    setPage,
-  } = useListParams<SubscriptionStatusFilter>('ALL');
-  const [courseId, setCourseId] = useState('');
+  const list = useUrlListParams();
+  const [status, setStatus] = list.option('status', SUBSCRIPTION_STATUS_FILTERS);
+  const [schoolId, setSchoolId] = list.id('schoolId');
+  const [courseId, setCourseId] = list.id('courseId');
+  const [sort, setSort] = list.option('sort', SUBSCRIPTION_SORT_OPTIONS);
+  const schoolNames = useSchoolNames();
   const courses = useCourses({ page: 1, limit: 100, q: '' });
-  const { data, isPending, isError, refetch } = useSubscriptions({
-    page,
+  const { data, isPending, isError, isPlaceholderData, refetch } = useSubscriptions({
+    page: list.page,
     limit: SUBSCRIPTIONS_PAGE_SIZE,
     schoolId: schoolId || undefined,
     courseId: courseId || undefined,
-    status: filter === 'ALL' ? undefined : filter,
+    status: status === 'ALL' ? undefined : status,
+    sort,
   });
-  const hasFilters = filter !== 'ALL' || Boolean(schoolId) || Boolean(courseId);
 
   return (
     <div className="space-y-6">
-      <HeaderSlot>
-        <CourseSchoolSearch
-          onSelect={({ type, id }) => {
-            if (type === 'course') setCourseId(id);
-            else setSchoolId(id);
-            setPage(1);
-          }}
-        />
-      </HeaderSlot>
       <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-xl">
@@ -84,7 +72,6 @@ export function SubscriptionsPage() {
           aria-pressed={!courseId}
           onClick={() => {
             setCourseId('');
-            setPage(1);
           }}
           className={`shrink-0 rounded-full px-4 py-2 ${!courseId ? 'bg-brand-navy text-white' : 'bg-brand-chip text-brand-navy'}`}
         >
@@ -99,7 +86,6 @@ export function SubscriptionsPage() {
               aria-pressed={courseId === course.id}
               onClick={() => {
                 setCourseId(course.id);
-                setPage(1);
               }}
               className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 ${
                 courseId === course.id
@@ -118,12 +104,18 @@ export function SubscriptionsPage() {
           </span>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <CourseSchoolSearch
+          onSelect={({ type, id }) => {
+            if (type === 'course') setCourseId(id);
+            else setSchoolId(id);
+          }}
+        />
         <ListToolbar
           variant="segmented"
           filters={SUBSCRIPTION_STATUS_FILTERS}
-          filter={filter}
-          onFilterChange={setFilter}
+          filter={status}
+          onFilterChange={setStatus}
           filterLabel="Filter by subscription status"
         />
         <div className="w-full sm:max-w-64">
@@ -132,12 +124,19 @@ export function SubscriptionsPage() {
             value={schoolId}
             onChange={setSchoolId}
             useSearch={useAnySchoolSearch}
+            initialLabel={schoolNames.get(schoolId)}
             placeholder="All schools"
           />
         </div>
+        <SortSelect options={SUBSCRIPTION_SORT_OPTIONS} value={sort} onChange={setSort} />
       </div>
 
-      <section className="rounded-2xl bg-gray-50 p-2" aria-label="Subscriptions">
+      <ListResults
+        label="Subscriptions"
+        data={data}
+        isRefreshing={isPlaceholderData}
+        onPageChange={list.setPage}
+      >
         {isPending ? (
           <div
             role="status"
@@ -149,12 +148,10 @@ export function SubscriptionsPage() {
             ))}
           </div>
         ) : isError ? (
-          <div className="space-y-3 p-4" role="alert">
-            <Alert>We couldn&apos;t load subscriptions. Please try again.</Alert>
-            <Button variant="secondary" onClick={() => void refetch()}>
-              Try again
-            </Button>
-          </div>
+          <ListError
+            message="We couldn't load the subscriptions. Please try again."
+            onRetry={() => void refetch()}
+          />
         ) : data.items.length ? (
           <div className="grid gap-4 p-2 sm:grid-cols-2 xl:grid-cols-3">
             {data.items.map((subscription) => (
@@ -162,35 +159,15 @@ export function SubscriptionsPage() {
             ))}
           </div>
         ) : (
-          <div className="rounded-3xl bg-white px-6 py-12 text-center">
-            <p className="text-sm font-semibold">
-              {hasFilters ? 'No subscriptions match your filters.' : 'No subscriptions yet.'}
-            </p>
-            {hasFilters && <p className="mt-1 text-xs text-gray-600">Try a different filter.</p>}
-            {!hasFilters && (
-              <ButtonLink
-                to={PATHS.admin.subscriptionNew}
-                variant="dark"
-                size="sm"
-                className="mt-4 rounded-full"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                New subscription
-              </ButtonLink>
-            )}
-          </div>
+          <ListEmptyState
+            plural="subscriptions"
+            description="A subscription lets one school use one course between two dates."
+            add={{ label: 'Add first subscription', to: PATHS.admin.subscriptionNew }}
+            hasFilters={status !== 'ALL' || schoolId !== '' || courseId !== ''}
+            onClearFilters={list.clear}
+          />
         )}
-        {data && data.total > 0 && (
-          <div className="px-2 pb-2">
-            <Pagination
-              page={data.page}
-              limit={data.limit}
-              total={data.total}
-              onPageChange={setPage}
-            />
-          </div>
-        )}
-      </section>
+      </ListResults>
       {courses.isError && (
         <div role="alert" className="space-y-2">
           <Alert>We couldn&apos;t load the course filters.</Alert>

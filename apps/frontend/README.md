@@ -24,6 +24,9 @@ Shared setup is in `src/test/setup.ts`. Before a PR, run `lint`, `typecheck`, `b
   React Hook Form with a Zod schema.
 - Lists are paginated, searched and filtered by the API (`{ items, page, limit, total }`, see
   `lib/pagination.ts`). Never filter a page on the client.
+- Admin list pages keep search, filters, sort and page in the URL with `useUrlListParams`. Directories,
+  panels and dialogs use `useListParams` instead.
+- Tests of anything with `UnsavedChangesGuard` need a data router: wrap them in `test/TestRouter`.
 - Branch on the error `code`, never on the message. Codes: [API error codes](../../docs/api/error-codes.md).
 - If a list returns 403 after you pull new migrations, restart the API. Permission grants load once
   at startup.

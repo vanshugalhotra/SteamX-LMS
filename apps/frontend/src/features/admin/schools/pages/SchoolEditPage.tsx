@@ -1,7 +1,5 @@
 import { useNavigate, useParams } from 'react-router';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { ApiError } from '@/lib/api-client';
+import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import { useSession } from '@/features/auth/queries';
 import { SchoolPurgeAction } from '../components/SchoolPurgeAction';
@@ -28,25 +26,26 @@ export function SchoolEditPage() {
       />
     );
   } else if (error) {
-    const notFound = error instanceof ApiError && error.status === 404;
     content = (
-      <div className="space-y-3">
-        <Alert>
-          {notFound ? 'School not found.' : "We couldn't load this school. Please try again."}
-        </Alert>
-        {!notFound && (
-          <Button variant="secondary" onClick={() => void refetch()}>
-            Retry
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="School"
+        error={error}
+        backTo={PATHS.admin.schools}
+        backLabel="Back to schools"
+        onRetry={() => void refetch()}
+      />
     );
   } else {
     content = (
       <>
-        <SchoolForm key={school.id} school={school} onDone={backToList} onCancel={backToList} />
+        <SchoolForm key={school.id} school={school} onCancel={backToList} />
         {session?.roleKey === 'admin' && (
-          <SchoolPurgeAction school={school} onPurged={backToList} />
+          <SchoolPurgeAction
+            school={school}
+            onPurged={() => {
+              void navigate(PATHS.admin.schools, { state: { discardChanges: true } });
+            }}
+          />
         )}
       </>
     );

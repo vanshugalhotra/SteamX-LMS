@@ -1,42 +1,46 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
-import { HeaderSlot } from '@/features/admin/components/HeaderSlot';
 import { SearchBox } from '@/components/list/ListToolbar';
+import { SortSelect } from '@/components/list/SortSelect';
 import { PATHS } from '@/lib/paths';
 import { useCourses, useCourseOutline } from '@/features/admin/courses/queries';
-import { useListParams } from '@/lib/use-list-params';
-import { ASSIGNMENT_TEMPLATES_PAGE_SIZE } from '../config/assignment-templates.config';
-import type { AssignmentTemplateStatusFilter } from '../model/types';
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
+import {
+  ASSIGNMENT_TEMPLATE_SORT_OPTIONS,
+  ASSIGNMENT_TEMPLATE_STATUS_FILTERS,
+  ASSIGNMENT_TEMPLATES_PAGE_SIZE,
+} from '../config/assignment-templates.config';
 import { useAssignmentTemplates } from '../queries';
 import { AssignmentTemplateFilters } from '../components/AssignmentTemplateFilters';
 import { AssignmentTemplateResults } from '../components/AssignmentTemplateResults';
 
 export function AssignmentTemplatesPage() {
-  const {
-    filter: status,
-    setFilter: setStatus,
-    page,
-    setPage,
-  } = useListParams<AssignmentTemplateStatusFilter>('ALL');
-  const [courseId, setCourseId] = useState('');
-  const [moduleId, setModuleId] = useState('');
-  const [lessonId, setLessonId] = useState('');
-  const [headerSearch, setHeaderSearch] = useState('');
+  const list = useUrlListParams();
+  const [status, setStatus] = list.option('status', ASSIGNMENT_TEMPLATE_STATUS_FILTERS);
+  const [sort, setSort] = list.option('sort', ASSIGNMENT_TEMPLATE_SORT_OPTIONS);
+  const [courseId] = list.id('courseId');
+  const [moduleParam] = list.id('moduleId');
+  const [lessonParam, setLessonId] = list.id('lessonId');
+  // A module only counts inside a course, and a lesson only inside a module.
+  const moduleId = courseId ? moduleParam : '';
+  const lessonId = moduleId ? lessonParam : '';
   const courses = useCourses({ page: 1, limit: 100, q: '' });
   const outline = useCourseOutline(courseId);
   const templates = useAssignmentTemplates({
-    page,
+    page: list.page,
     limit: ASSIGNMENT_TEMPLATES_PAGE_SIZE,
     courseId: courseId || undefined,
     moduleId: moduleId || undefined,
     lessonId: lessonId || undefined,
     status: status === 'ALL' ? undefined : status,
+    q: list.q || undefined,
+    sort,
   });
-  const hasFilters = Boolean(courseId || moduleId || lessonId || status !== 'ALL');
+  const hasFilters = list.q !== '' || courseId !== '' || status !== 'ALL';
   const modules = useMemo(() => outline.data?.modules ?? [], [outline.data?.modules]);
   const lessons = useMemo(
     () => modules.find((module) => module.id === moduleId)?.lessons ?? [],
@@ -74,37 +78,8 @@ export function AssignmentTemplatesPage() {
     [modules],
   );
 
-  const clearFilters = () => {
-    setCourseId('');
-    setModuleId('');
-    setLessonId('');
-    setStatus('ALL');
-    setPage(1);
-  };
-  const setCourse = (value: string) => {
-    setCourseId(value);
-    setModuleId('');
-    setLessonId('');
-    setPage(1);
-  };
-  const setModule = (value: string) => {
-    setModuleId(value);
-    setLessonId('');
-    setPage(1);
-  };
-
   return (
     <div className="space-y-6">
-      <HeaderSlot>
-        <SearchBox
-          value={headerSearch}
-          onChange={setHeaderSearch}
-          placeholder="Search or jump to a page"
-          label="Search or jump to a page"
-          iconPosition="start"
-        />
-      </HeaderSlot>
-
       <BrandBackdrop className="flex min-h-48 items-center rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative flex w-full flex-col items-start">
           <div className="max-w-2xl">
@@ -125,6 +100,19 @@ export function AssignmentTemplatesPage() {
         </div>
       </BrandBackdrop>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchBox
+          value={list.search}
+          onChange={list.setSearch}
+          placeholder="Search by template title"
+          label="Search templates"
+          maxLength={LIST_SEARCH_MAX_LENGTH}
+          className="min-w-60"
+          iconPosition="start"
+        />
+        <SortSelect options={ASSIGNMENT_TEMPLATE_SORT_OPTIONS} value={sort} onChange={setSort} />
+      </div>
+
       <AssignmentTemplateFilters
         courseId={courseId}
         moduleId={moduleId}
@@ -139,19 +127,15 @@ export function AssignmentTemplatesPage() {
         outlinePending={outline.isPending}
         outlineError={outline.isError}
         hasFilters={hasFilters}
-        onCourseChange={setCourse}
+        onCourseChange={(value) => {
+          list.update({ courseId: value, moduleId: '', lessonId: '' });
+        }}
         onModuleChange={(value) => {
-          setModule(value);
+          list.update({ moduleId: value, lessonId: '' });
         }}
-        onLessonChange={(value) => {
-          setLessonId(value);
-          setPage(1);
-        }}
-        onStatusChange={(value) => {
-          setStatus(value);
-          setPage(1);
-        }}
-        onClear={clearFilters}
+        onLessonChange={setLessonId}
+        onStatusChange={setStatus}
+        onClear={list.clear}
         onRetryCourses={() => {
           void courses.refetch();
         }}
@@ -164,14 +148,16 @@ export function AssignmentTemplatesPage() {
         data={templates.data}
         isPending={templates.isPending}
         isError={templates.isError}
+        isRefreshing={templates.isPlaceholderData}
         hasFilters={hasFilters}
+        onClearFilters={list.clear}
         courseNames={courseNames}
         moduleNames={moduleNames}
         lessonNames={lessonNames}
         onRetry={() => {
           void templates.refetch();
         }}
-        onPageChange={setPage}
+        onPageChange={list.setPage}
       />
     </div>
   );

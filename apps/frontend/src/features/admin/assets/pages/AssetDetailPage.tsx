@@ -1,8 +1,6 @@
 import { useParams } from 'react-router';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
+import { RecordError } from '@/components/ui/record-error';
+import { PATHS } from '@/lib/paths';
 import { AssetDetailView } from '../components/AssetDetailView';
 import { useAsset } from '../queries';
 
@@ -20,16 +18,14 @@ export function AssetDetailPage() {
     );
   }
   if (error) {
-    const notFound = error instanceof ApiError && error.status === 404;
     return (
-      <div className="space-y-3">
-        <Alert>{notFound ? 'Asset not found.' : getErrorMessage(error)}</Alert>
-        {!notFound && (
-          <Button variant="secondary" onClick={() => void refetch()}>
-            Retry
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Asset"
+        error={error}
+        backTo={PATHS.admin.assets}
+        backLabel="Back to assets"
+        onRetry={() => void refetch()}
+      />
     );
   }
   return <AssetDetailView key={asset.id} asset={asset} />;

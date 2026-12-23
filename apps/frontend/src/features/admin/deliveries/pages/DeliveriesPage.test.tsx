@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchDeliveries } from '../api/api';
 import type { Delivery } from '../model/types';
@@ -16,19 +16,15 @@ vi.mock('../api/api', () => ({
   updateDeliveryStatus: vi.fn(),
 }));
 
-vi.mock('@/features/admin/components/HeaderSlot', () => ({
-  HeaderSlot: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
 vi.mock('@/features/admin/courses/queries', () => ({
   useCourses: () => ({
-    data: { items: [{ id: 'course-1', title: 'Robotics' }] },
+    data: { items: [{ id: '22222222-2222-4222-8222-222222222222', title: 'Robotics' }] },
     isPending: false,
     isError: false,
     refetch: vi.fn(),
   }),
   useCourseSearch: () => ({
-    options: [{ value: 'course-1', label: 'Robotics' }],
+    options: [{ value: '22222222-2222-4222-8222-222222222222', label: 'Robotics' }],
     isPending: false,
     isError: false,
   }),
@@ -36,23 +32,23 @@ vi.mock('@/features/admin/courses/queries', () => ({
 
 vi.mock('@/features/admin/schools/queries', () => ({
   useAnySchoolSearch: () => ({
-    options: [{ value: 'school-1', label: 'North School' }],
+    options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'North School' }],
     isPending: false,
     isError: false,
   }),
   useAnySchoolSearchWhenEnabled: () => ({
-    options: [{ value: 'school-1', label: 'North School' }],
+    options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'North School' }],
     isPending: false,
     isError: false,
   }),
-  useSchoolNames: () => new Map([['school-1', 'North School']]),
+  useSchoolNames: () => new Map([['11111111-1111-4111-8111-111111111111', 'North School']]),
 }));
 
 const mockedFetchDeliveries = vi.mocked(fetchDeliveries);
 const delivery: Delivery = {
   id: 'delivery-1',
-  schoolId: 'school-1',
-  course: { id: 'course-1', title: 'Robotics' },
+  schoolId: '11111111-1111-4111-8111-111111111111',
+  course: { id: '22222222-2222-4222-8222-222222222222', title: 'Robotics' },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
   status: 'ACTIVE',
@@ -67,11 +63,11 @@ function renderPage() {
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    <MemoryRouter>
+    <TestRouter>
       <QueryClientProvider client={queryClient}>
         <DeliveriesPage />
       </QueryClientProvider>
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 
@@ -106,6 +102,7 @@ describe('DeliveriesPage', () => {
       courseId: undefined,
       academicYear: undefined,
       status: undefined,
+      sort: 'created',
     });
     await user.click(screen.getByRole('button', { name: 'Inactive' }));
     await user.click(screen.getByRole('button', { name: 'Robotics' }));
@@ -118,10 +115,11 @@ describe('DeliveriesPage', () => {
       expect(mockedFetchDeliveries).toHaveBeenLastCalledWith({
         page: 1,
         limit: 20,
-        schoolId: 'school-1',
-        courseId: 'course-1',
+        schoolId: '11111111-1111-4111-8111-111111111111',
+        courseId: '22222222-2222-4222-8222-222222222222',
         academicYear: undefined,
         status: 'INACTIVE',
+        sort: 'created',
       });
     });
   });

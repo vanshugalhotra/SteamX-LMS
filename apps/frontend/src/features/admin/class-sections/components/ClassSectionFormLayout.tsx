@@ -26,10 +26,13 @@ export function ClassSectionFormGrid({
   children,
   preview,
   currentId,
+  showDirectory = true,
 }: {
   children: ReactNode;
   preview?: ReactNode;
   currentId?: string;
+  /** Off while creating: the preview takes the side column instead. */
+  showDirectory?: boolean;
 }) {
   return (
     <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
@@ -38,10 +41,10 @@ export function ClassSectionFormGrid({
           <FormAccentBar segmented />
           {children}
         </div>
-        {preview}
+        {showDirectory && preview}
       </div>
       <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
-        <ClassSectionDirectory currentId={currentId} />
+        {showDirectory ? <ClassSectionDirectory currentId={currentId} /> : preview}
       </div>
     </div>
   );

@@ -12,11 +12,12 @@ import type {
 import { USER_ENDPOINTS } from './endpoints';
 
 /** GET /users */
-export function fetchUsers({ page, limit, q, role, status, schoolId }: UserListParams) {
+export function fetchUsers({ page, limit, q, role, status, schoolId, sort }: UserListParams) {
   const search = new URLSearchParams({ page: String(page), limit: String(limit), role });
   if (q) search.set('q', q);
   if (status !== 'ALL') search.set('status', status);
   if (schoolId) search.set('schoolId', schoolId);
+  if (sort) search.set('sort', sort);
   return apiFetch<Paginated<UserListItem>>(`${USER_ENDPOINTS.list}?${search.toString()}`);
 }
 

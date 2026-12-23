@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Subscription } from '../model/types';
 
@@ -62,9 +62,9 @@ const subscription: Subscription = {
 
 function renderCard(item = subscription) {
   return render(
-    <MemoryRouter>
+    <TestRouter>
       <SubscriptionCard subscription={item} />
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 
@@ -88,7 +88,9 @@ describe('SubscriptionCard actions', () => {
       PATHS.admin.subscriptionEdit(subscription.id),
     );
     await user.click(screen.getByRole('button', { name: 'Revoke' }));
-    expect(screen.getByRole('dialog', { name: 'Revoke this subscription?' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('dialog', { name: 'Revoke Robotics for Greenfield School?' }),
+    ).toBeInTheDocument();
     expect(revokeMutateAsync).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Revoke subscription' }));

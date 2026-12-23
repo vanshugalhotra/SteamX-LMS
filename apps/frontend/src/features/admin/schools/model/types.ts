@@ -44,7 +44,10 @@ export interface SchoolListParams {
   limit: number;
   q: string;
   status: SchoolStatus | 'ALL';
+  sort?: SchoolSort;
 }
+
+export type SchoolSort = 'name' | 'code' | 'created';
 
 export interface SchoolInput {
   name: string;

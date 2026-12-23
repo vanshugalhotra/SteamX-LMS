@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertTriangle, Archive, Check, Info, RotateCcw } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
@@ -13,7 +14,6 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useCourse, useCourseOutline, useCourses } from '@/features/admin/courses/queries';
 import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
-import { useUnsavedChangesGuard } from '@/features/admin/modules/lessons/hooks/useUnsavedChangesGuard';
 import type { AssignmentTemplate } from '../model/types';
 import { assignmentTemplateFormSchema, type AssignmentTemplateFormValues } from '../model/schemas';
 import {
@@ -36,7 +36,8 @@ import {
 
 interface AssignmentTemplateFormProps {
   template?: AssignmentTemplate;
-  onDone: (id?: string) => void;
+  /** Called after a create. Saving an edit stays on the page. */
+  onDone?: (createdId: string) => void;
   onCancel: () => void;
   activeView?: 'build' | 'preview';
 }
@@ -105,7 +106,6 @@ export function AssignmentTemplateForm({
   const blueprintRubric = useWatch({ control, name: 'blueprint.rubric' });
   const description = useWatch({ control, name: 'description' });
   const outline = useCourseOutline(courseId);
-  const blocker = useUnsavedChangesGuard(isDirty && !isSubmitting);
   const busy = isSubmitting || create.isPending || update.isPending;
   const modules = useMemo(() => outline.data?.modules ?? [], [outline.data?.modules]);
   const lessons = useMemo(() => modules.flatMap((module) => module.lessons), [modules]);
@@ -324,7 +324,6 @@ export function AssignmentTemplateForm({
         await update.mutateAsync({ id: template.id, body });
         reset(values);
         toast.success('Template changes saved');
-        onDone();
       } else {
         const rubric =
           values.blueprint.rubric?.map((category) => ({
@@ -346,7 +345,7 @@ export function AssignmentTemplateForm({
         };
         const created = await create.mutateAsync(body);
         toast.success('Template created as a draft');
-        onDone(created.id);
+        onDone?.(created.id);
       }
     } catch (error) {
       showError(error);
@@ -376,7 +375,6 @@ export function AssignmentTemplateForm({
             : 'Template activated'
           : 'Template archived',
       );
-      onDone(template.id);
     } catch (error) {
       setNextStatus(null);
       setStatusError(getErrorMessage(error));
@@ -398,7 +396,6 @@ export function AssignmentTemplateForm({
           await updateStatus.mutateAsync({ id: template.id, status: 'ACTIVE' });
           setNextStatus(null);
           toast.success('Template reactivated');
-          onDone(template.id);
         } catch (error) {
           setNextStatus(null);
           setStatusError(getErrorMessage(error));
@@ -409,7 +406,6 @@ export function AssignmentTemplateForm({
         await updateStatus.mutateAsync({ id: template.id, status: 'ARCHIVED' });
         setNextStatus(null);
         toast.success('Template archived');
-        onDone(template.id);
       } catch (error) {
         setNextStatus(null);
         setStatusError(getErrorMessage(error));
@@ -474,7 +470,7 @@ export function AssignmentTemplateForm({
             description:
               category.description?.trim() === '' ? null : (category.description?.trim() ?? null),
           })) ?? null);
-      let savedId = template?.id;
+      let createdId: string | undefined;
       if (template) {
         await update.mutateAsync({
           id: template.id,
@@ -499,12 +495,12 @@ export function AssignmentTemplateForm({
           blueprint: { items, rubric, allowResubmission: false },
         });
         await updateStatus.mutateAsync({ id: created.id, status: nextStatus });
-        savedId = created.id;
+        createdId = created.id;
       }
       reset(values);
       setNextStatus(null);
       toast.success('Template activated');
-      onDone(savedId);
+      if (createdId) onDone?.(createdId);
     } catch (error) {
       setNextStatus(null);
       setStatusError(getErrorMessage(error));
@@ -862,19 +858,20 @@ export function AssignmentTemplateForm({
       </form>
       <ConfirmDialog
         open={nextStatus !== null}
+        tone={nextStatus === 'ARCHIVED' ? 'danger' : 'default'}
         title={
           nextStatus === 'ACTIVE'
             ? template?.status === 'ARCHIVED'
               ? 'Reactivate this template?'
               : 'Activate this template?'
-            : 'Archive this template?'
+            : `Archive “${template?.title ?? ''}”?`
         }
         description={
           nextStatus === 'ACTIVE'
             ? template?.status === 'ARCHIVED'
               ? 'This template will become active again and available for Teachers to copy.'
               : 'Teachers will be able to copy this template. Activating does not publish an assignment to Students.'
-            : 'This template will become read-only and unavailable for new Teacher copies.'
+            : `Teachers can no longer copy it and it becomes read-only. Copies already made are not affected. You can reactivate it later.${isDirty ? ' Your unsaved changes will be lost.' : ''}`
         }
         confirmLabel={
           nextStatus === 'ACTIVE'
@@ -896,18 +893,7 @@ export function AssignmentTemplateForm({
           if (!updateStatus.isPending) setNextStatus(null);
         }}
       />
-      <ConfirmDialog
-        open={blocker.state === 'blocked'}
-        title="Leave without saving?"
-        description="You have unsaved template changes. If you leave this page, they will be lost."
-        confirmLabel="Leave page"
-        onConfirm={() => {
-          if (blocker.state === 'blocked') blocker.proceed();
-        }}
-        onCancel={() => {
-          if (blocker.state === 'blocked') blocker.reset();
-        }}
-      />
+      <UnsavedChangesGuard when={isDirty && !isSubmitting} />
     </>
   );
 }

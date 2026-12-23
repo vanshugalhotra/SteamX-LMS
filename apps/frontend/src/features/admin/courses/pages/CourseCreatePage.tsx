@@ -5,12 +5,8 @@ import { CourseFormLayout } from '../components/CourseFormLayout';
 
 export function CourseCreatePage() {
   const navigate = useNavigate();
-  const backToList = (createdCourseId?: string) => {
-    if (createdCourseId) {
-      void navigate(PATHS.admin.courseEdit(createdCourseId));
-      return;
-    }
-    void navigate(PATHS.admin.courses);
+  const openCourse = (createdCourseId: string) => {
+    void navigate(PATHS.admin.courseEdit(createdCourseId));
   };
   const cancel = () => {
     void navigate(PATHS.admin.courses);
@@ -21,7 +17,7 @@ export function CourseCreatePage() {
       title="Add course"
       subtitle="Create a course, then add modules and lessons to build its curriculum."
     >
-      <CourseForm onDone={backToList} onCancel={cancel} />
+      <CourseForm onDone={openCourse} onCancel={cancel} />
     </CourseFormLayout>
   );
 }

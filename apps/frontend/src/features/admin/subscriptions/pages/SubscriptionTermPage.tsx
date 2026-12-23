@@ -1,8 +1,5 @@
 import { useNavigate, useParams } from 'react-router';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
+import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import { SubscriptionForm } from '../components/SubscriptionForm';
 import { SubscriptionFormLayout } from '../components/SubscriptionFormLayout';
@@ -38,16 +35,14 @@ export function SubscriptionTermPage({ mode }: { mode: 'edit' | 'renew' }) {
       />
     );
   } else if (error) {
-    const notFound = error instanceof ApiError && error.status === 404;
     content = (
-      <div className="space-y-3">
-        <Alert>{notFound ? 'Subscription not found.' : getErrorMessage(error)}</Alert>
-        {!notFound && (
-          <Button variant="secondary" onClick={() => void refetch()}>
-            Retry
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Subscription"
+        error={error}
+        backTo={PATHS.admin.subscriptions}
+        backLabel="Back to subscriptions"
+        onRetry={() => void refetch()}
+      />
     );
   } else {
     content = (

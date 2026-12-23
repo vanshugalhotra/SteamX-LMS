@@ -23,7 +23,10 @@ export interface SubscriptionListParams {
   schoolId?: string;
   courseId?: string;
   status?: SubscriptionStatus;
+  sort?: SubscriptionSort;
 }
+
+export type SubscriptionSort = 'start' | 'end' | 'school' | 'course';
 
 export interface CreateSubscriptionPayload {
   schoolId: string;

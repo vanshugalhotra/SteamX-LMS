@@ -1,11 +1,12 @@
 import { useRef, useState, type DragEvent, type SyntheticEvent } from 'react';
 import { FileText, Image as ImageIcon, Upload, Video, X } from 'lucide-react';
 import { useNavigate } from 'react-router';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PATHS } from '@/lib/paths';
-import { formatAssetSize } from '../config/assets.config';
+import { ASSET_TITLE_MAX_LENGTH, formatAssetSize } from '../config/assets.config';
 import { ASSET_UPLOAD_LIMITS, formatUploadLimit } from '../config/upload-validation';
 import { useAssetUpload } from '../hooks/use-asset-upload';
 import { UploadStepper } from './UploadStepper';
@@ -64,6 +65,8 @@ export function AssetUploadForm() {
         noValidate
         onSubmit={submit}
       >
+        {/* An upload in progress always has a file, so leaving during it asks too. */}
+        <UnsavedChangesGuard when={phase !== 'ready' && (title.trim() !== '' || file !== null)} />
         {error && <Alert>{error}</Alert>}
 
         <div>
@@ -73,7 +76,7 @@ export function AssetUploadForm() {
           <Input
             id="asset-title"
             value={title}
-            maxLength={200}
+            maxLength={ASSET_TITLE_MAX_LENGTH}
             required
             disabled={titleDisabled}
             aria-invalid={Boolean(error && !title.trim())}

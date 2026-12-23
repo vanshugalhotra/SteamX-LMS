@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import { Alert } from '@/components/ui/alert';
 import { BackLink } from '@/components/ui/back-link';
-import { Button } from '@/components/ui/button';
-import { ApiError } from '@/lib/api-client';
+import { ListError } from '@/components/list/ListStates';
+import { RecordError } from '@/components/ui/record-error';
 import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import type { CourseOutline, CourseOutlineModule } from '../model/types';
@@ -31,21 +30,6 @@ function CourseCurriculumContent({ outline }: { outline: CourseOutline }) {
   );
 }
 
-function CurriculumLoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  const notFound = error instanceof ApiError && error.status === 404;
-
-  return (
-    <div className="space-y-3">
-      <Alert>{notFound ? 'Course not found.' : getErrorMessage(error)}</Alert>
-      {!notFound && (
-        <Button variant="secondary" onClick={onRetry}>
-          Try again
-        </Button>
-      )}
-    </div>
-  );
-}
-
 export function CourseCurriculumPage() {
   const { id = '' } = useParams();
   const { data, isPending, error, isError, refetch } = useCourseOutline(id);
@@ -65,12 +49,20 @@ export function CourseCurriculumPage() {
     }
 
     if (!data) {
-      return <CurriculumLoadError error={error} onRetry={retry} />;
+      return (
+        <RecordError
+          resource="Course"
+          error={error}
+          backTo={PATHS.admin.courses}
+          backLabel="Back to courses"
+          onRetry={retry}
+        />
+      );
     }
 
     return (
       <>
-        {isError && <CurriculumLoadError error={error} onRetry={retry} />}
+        {isError && <ListError message={getErrorMessage(error)} onRetry={retry} />}
         <CourseCurriculumContent key={id} outline={data} />
       </>
     );

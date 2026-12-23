@@ -9,6 +9,7 @@ import {
 } from '../hooks/use-asset-actions';
 import { deleteBlockedReason, replaceBlockedReason } from '../model/asset-rules';
 import type { AssetDetail } from '../model/types';
+import { ArchiveAssetDialog } from './ArchiveAssetDialog';
 import { AssetActions } from './AssetActions';
 import { AssetDetailHeader } from './AssetDetailHeader';
 import { AssetInfoCards } from './AssetInfoCards';
@@ -25,10 +26,11 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
   const { removeAsset, deleting } = useDeleteAssetAction();
   const [renameOpen, setRenameOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
 
   const onDelete = async () => {
     if (await removeAsset(asset.id)) {
-      void navigate(PATHS.admin.assets);
+      void navigate(PATHS.admin.assets, { state: { discardChanges: true } });
     } else {
       setConfirmDelete(false);
     }
@@ -90,7 +92,8 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
               setRenameOpen(true);
             }}
             onToggleStatus={() => {
-              toggleStatus(asset);
+              if (asset.status === 'ACTIVE') setConfirmArchive(true);
+              else toggleStatus(asset);
             }}
             onDelete={() => {
               setConfirmDelete(true);
@@ -99,6 +102,16 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
         </section>
       </div>
 
+      <ArchiveAssetDialog
+        title={confirmArchive ? asset.title : null}
+        onConfirm={() => {
+          setConfirmArchive(false);
+          toggleStatus(asset);
+        }}
+        onCancel={() => {
+          setConfirmArchive(false);
+        }}
+      />
       <DeleteAssetDialog
         open={confirmDelete}
         title={asset.title}

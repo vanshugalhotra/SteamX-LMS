@@ -17,6 +17,7 @@ export function buildCourseListSearchParams(params: CourseListParams) {
   });
   if (params.q) search.set('q', params.q);
   if (params.status) search.set('status', params.status);
+  if (params.sort) search.set('sort', params.sort);
   return search;
 }
 

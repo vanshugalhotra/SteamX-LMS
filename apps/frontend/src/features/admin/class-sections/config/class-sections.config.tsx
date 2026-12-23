@@ -5,7 +5,7 @@ import type { DataTableColumn } from '@/components/ui/data-table';
 import { PATHS } from '@/lib/paths';
 import { useSchoolSearch } from '../../schools/queries';
 import { classSectionLabel, type ClassSection } from '../model/types';
-import type { ClassSectionFormValues } from '../model/schemas';
+import { CLASS_SECTION_NAME_MAX_LENGTH, type ClassSectionFormValues } from '../model/schemas';
 
 export const CLASS_SECTIONS_PAGE_SIZE = 10;
 export const CLASS_SECTIONS_SEARCH_MAX_LENGTH = 100;
@@ -25,6 +25,7 @@ export function getClassSectionFields(isEdit: boolean): FieldConfig<ClassSection
     {
       name: 'className',
       label: 'Class',
+      maxLength: CLASS_SECTION_NAME_MAX_LENGTH,
       required: true,
       width: 'half',
       placeholder: 'e.g. Grade 8',
@@ -32,6 +33,7 @@ export function getClassSectionFields(isEdit: boolean): FieldConfig<ClassSection
     {
       name: 'sectionName',
       label: 'Section',
+      maxLength: CLASS_SECTION_NAME_MAX_LENGTH,
       required: isEdit,
       width: 'half',
       placeholder: isEdit ? 'e.g. A' : 'Optional, e.g. A (default: All)',
@@ -60,6 +62,7 @@ export function getClassSectionColumns(
     },
     {
       key: 'actions',
+      interactive: true,
       header: '',
       width: 'auto',
       className: 'md:justify-self-end',

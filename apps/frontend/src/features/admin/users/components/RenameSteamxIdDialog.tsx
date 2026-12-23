@@ -37,15 +37,9 @@ interface RenameSteamxIdDialogProps {
   user: User;
   open: boolean;
   onClose: () => void;
-  onSuccess: () => void;
 }
 
-export function RenameSteamxIdDialog({
-  user,
-  open,
-  onClose,
-  onSuccess,
-}: RenameSteamxIdDialogProps) {
+export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDialogProps) {
   const { dialogRef } = useNativeDialog(open);
   const renameMutation = useRenameSteamxId();
   const [formErrors, setFormErrors] = useState<string[]>([]);
@@ -77,7 +71,6 @@ export function RenameSteamxIdDialog({
       });
       toast.success('SteamX ID renamed successfully');
       handleClose();
-      onSuccess();
     } catch (error) {
       console.error('Rename failed:', error);
       if (hasErrorCode(error, API_ERROR_CODE.STEAMX_ID_NOT_RENAMABLE)) {

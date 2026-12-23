@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormSection } from '@/components/form/FormSection';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { FormActions } from '@/components/form/FormActions';
 import { FormField } from '@/components/ui/form-field';
@@ -46,6 +47,7 @@ type SubscriptionFormProps =
   | {
       mode: 'edit' | 'renew';
       subscription: Subscription;
+      /** Called after a create or renew. Saving an edit stays on the page. */
       onDone: () => void;
       onCancel: () => void;
     };
@@ -87,9 +89,10 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
     register,
     control,
     handleSubmit,
+    reset,
     setError,
     setFocus,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<SubscriptionFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(subscriptionFormSchema),
@@ -139,8 +142,11 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
           maxDeliveries: values.maxDeliveries,
         };
         await update.mutateAsync({ id: subscription.id, body });
+        reset(values);
         toast.success('Subscription updated');
-      } else if (mode === 'renew' && subscription) {
+        return;
+      }
+      if (mode === 'renew' && subscription) {
         const body: RenewSubscriptionPayload = {
           startDate: values.startDate,
           endDate: values.endDate,
@@ -173,6 +179,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
       }}
       className="space-y-5"
     >
+      <UnsavedChangesGuard when={isDirty && !isSubmitting} />
       {formError && <Alert>{formError}</Alert>}
       {subscription && (
         <p className="rounded-xl bg-gray-50 p-4 text-xs leading-relaxed text-gray-600">

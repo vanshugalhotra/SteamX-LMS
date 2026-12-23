@@ -15,11 +15,7 @@ export function AssignmentTemplateCreatePage() {
     >
       <AssignmentTemplateForm
         activeView={activeView}
-        onDone={(id) =>
-          void navigate(
-            id ? PATHS.admin.assignmentTemplateEdit(id) : PATHS.admin.assignmentTemplates,
-          )
-        }
+        onDone={(id) => void navigate(PATHS.admin.assignmentTemplateEdit(id))}
         onCancel={() => void navigate(PATHS.admin.assignmentTemplates)}
       />
     </AssignmentTemplateEditorShell>

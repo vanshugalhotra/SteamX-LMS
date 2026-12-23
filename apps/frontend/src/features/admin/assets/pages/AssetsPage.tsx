@@ -1,54 +1,36 @@
 import { Plus } from 'lucide-react';
-import { HeaderSlot } from '@/features/admin/components/HeaderSlot';
 import { ButtonLink } from '@/components/ui/button-link';
+import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
+import { SortSelect } from '@/components/list/SortSelect';
 import { PATHS } from '@/lib/paths';
-import { useListParams } from '@/lib/use-list-params';
+import { useUrlListParams } from '@/lib/use-url-list-params';
 import { AssetGrid } from '../components/AssetGrid';
 import {
+  ASSET_SORT_OPTIONS,
   ASSET_STATUS_FILTERS,
   ASSET_TYPE_FILTERS,
   ASSETS_PAGE_SIZE,
   ASSETS_SEARCH_MAX_LENGTH,
-  isAssetTypeFilter,
 } from '../config/assets.config';
-import type { AssetStatus } from '../model/types';
 import { useAssets } from '../queries';
 
 export function AssetsPage() {
-  const {
-    search,
-    setSearch,
-    filter: status,
-    setFilter: setStatus,
-    secondary: typeFilter,
-    setSecondary: setTypeFilter,
-    q,
-    page,
-    setPage,
-  } = useListParams<AssetStatus>('ACTIVE');
-  const selectedType = isAssetTypeFilter(typeFilter) ? typeFilter : 'ALL';
-  const type = selectedType === 'ALL' ? undefined : selectedType;
-  const { data, isPending, isError, refetch } = useAssets({
-    page,
+  const list = useUrlListParams();
+  const [status, setStatus] = list.option('status', ASSET_STATUS_FILTERS);
+  const [type, setType] = list.option('type', ASSET_TYPE_FILTERS);
+  const [sort, setSort] = list.option('sort', ASSET_SORT_OPTIONS);
+  const { data, isPending, isError, isPlaceholderData, refetch } = useAssets({
+    page: list.page,
     limit: ASSETS_PAGE_SIZE,
-    search: q,
+    search: list.q,
     status,
-    type,
+    type: type === 'ALL' ? undefined : type,
+    sort,
   });
 
   return (
     <div className="space-y-6">
-      <HeaderSlot>
-        <SearchBox
-          value={search}
-          onChange={setSearch}
-          placeholder="Search assets"
-          label="Search assets by title"
-          maxLength={ASSETS_SEARCH_MAX_LENGTH}
-        />
-      </HeaderSlot>
-
       <section className="relative flex min-h-48 flex-col justify-between overflow-hidden rounded-3xl bg-teal-500 p-6 text-gray-900 lg:p-8">
         <span
           aria-hidden="true"
@@ -82,12 +64,21 @@ export function AssetsPage() {
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchBox
+          value={list.search}
+          onChange={list.setSearch}
+          placeholder="Search by asset title"
+          label="Search assets by title"
+          maxLength={ASSETS_SEARCH_MAX_LENGTH}
+          className="min-w-60"
+          iconPosition="start"
+        />
         {/* TODO: Add fileStatus filters: Ready, Uploaded, Uploading, Processing, and Failed. */}
         <ListToolbar
           filters={ASSET_TYPE_FILTERS}
-          filter={selectedType}
-          onFilterChange={setTypeFilter}
+          filter={type}
+          onFilterChange={setType}
           filterLabel="Filter by asset type"
           variant="chips"
         />
@@ -98,14 +89,25 @@ export function AssetsPage() {
           onFilterChange={setStatus}
           filterLabel="Filter by asset status (All statuses is not available)"
         />
+        <SortSelect options={ASSET_SORT_OPTIONS} value={sort} onChange={setSort} />
       </div>
 
       <AssetGrid
         data={data}
         isPending={isPending}
         isError={isError}
+        isRefreshing={isPlaceholderData}
+        emptyState={
+          <ListEmptyState
+            plural="assets"
+            description="Upload images, PDFs and videos here, then add them to lessons."
+            add={{ label: 'Upload first asset', to: PATHS.admin.assetUpload }}
+            hasFilters={list.q !== '' || type !== 'ALL' || status !== 'ACTIVE'}
+            onClearFilters={list.clear}
+          />
+        }
         onRetry={() => void refetch()}
-        onPageChange={setPage}
+        onPageChange={list.setPage}
       />
     </div>
   );

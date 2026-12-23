@@ -1,59 +1,46 @@
-import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
-import { Pagination } from '@/components/ui/pagination';
+import { ListResults } from '@/components/list/ListResults';
+import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar } from '@/components/list/ListToolbar';
+import { SortSelect } from '@/components/list/SortSelect';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { CourseSchoolSearch } from '@/features/admin/components/CourseSchoolSearch';
-import { HeaderSlot } from '@/features/admin/components/HeaderSlot';
 import { getCourseAccent } from '@/lib/course-accent';
 import { useCourses } from '@/features/admin/courses/queries';
 import { useAnySchoolSearch, useSchoolNames } from '@/features/admin/schools/queries';
 import { PATHS } from '@/lib/paths';
-import { useListParams } from '@/lib/use-list-params';
+import { useUrlListParams } from '@/lib/use-url-list-params';
 import {
   DELIVERIES_PAGE_SIZE,
+  DELIVERY_SORT_OPTIONS,
   DELIVERY_STATUS_FILTERS,
-  type DeliveryStatusFilter,
 } from '../config/deliveries.config';
 import { useDeliveries } from '../queries';
 import { DeliveryCard } from '../components/DeliveryCard';
 
 export function DeliveriesPage() {
-  const {
-    filter: status,
-    setFilter: setStatus,
-    secondary: schoolId,
-    setSecondary: setSchoolId,
-    page,
-    setPage,
-  } = useListParams<DeliveryStatusFilter>('ALL');
-  const [courseId, setCourseId] = useState('');
+  const list = useUrlListParams();
+  const [status, setStatus] = list.option('status', DELIVERY_STATUS_FILTERS);
+  const [schoolId, setSchoolId] = list.id('schoolId');
+  const [courseId, setCourseId] = list.id('courseId');
+  const [sort, setSort] = list.option('sort', DELIVERY_SORT_OPTIONS);
   const courses = useCourses({ page: 1, limit: 100, q: '' });
-  const { data, isPending, isError, refetch } = useDeliveries({
-    page,
+  const { data, isPending, isError, isPlaceholderData, refetch } = useDeliveries({
+    page: list.page,
     limit: DELIVERIES_PAGE_SIZE,
     schoolId: schoolId || undefined,
     courseId: courseId || undefined,
     status: status === 'ALL' ? undefined : status,
+    sort,
   });
   const schoolNames = useSchoolNames();
-  const hasFilters = status !== 'ALL' || Boolean(schoolId) || Boolean(courseId);
 
   return (
     <div className="space-y-6">
-      <HeaderSlot>
-        <CourseSchoolSearch
-          onSelect={({ type, id }) => {
-            if (type === 'course') setCourseId(id);
-            else setSchoolId(id);
-            setPage(1);
-          }}
-        />
-      </HeaderSlot>
       <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-xl">
@@ -79,7 +66,6 @@ export function DeliveriesPage() {
           aria-pressed={!courseId}
           onClick={() => {
             setCourseId('');
-            setPage(1);
           }}
           className={`shrink-0 rounded-full px-4 py-2 ${!courseId ? 'bg-brand-navy text-white' : 'bg-brand-chip text-brand-navy'}`}
         >
@@ -94,7 +80,6 @@ export function DeliveriesPage() {
               aria-pressed={courseId === course.id}
               onClick={() => {
                 setCourseId(course.id);
-                setPage(1);
               }}
               className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 ${
                 courseId === course.id
@@ -121,13 +106,20 @@ export function DeliveriesPage() {
           </Button>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <CourseSchoolSearch
+          onSelect={({ type, id }) => {
+            if (type === 'course') setCourseId(id);
+            else setSchoolId(id);
+          }}
+        />
         <div className="w-full sm:max-w-64">
           <AsyncSelect
             aria-label="Filter by school"
             value={schoolId}
             onChange={setSchoolId}
             useSearch={useAnySchoolSearch}
+            initialLabel={schoolNames.get(schoolId)}
             placeholder="All schools"
           />
         </div>
@@ -138,20 +130,24 @@ export function DeliveriesPage() {
           onFilterChange={setStatus}
           filterLabel="Filter by delivery status"
         />
+        <SortSelect options={DELIVERY_SORT_OPTIONS} value={sort} onChange={setSort} />
       </div>
 
-      <section className="rounded-2xl bg-gray-50 p-3" aria-label="Delivery results">
+      <ListResults
+        label="Delivery results"
+        data={data}
+        isRefreshing={isPlaceholderData}
+        onPageChange={list.setPage}
+      >
         {isPending ? (
           <p role="status" aria-label="Loading deliveries" className="p-8 text-center text-sm">
             Loading deliveries…
           </p>
         ) : isError ? (
-          <div role="alert" className="space-y-3 p-3">
-            <Alert>We couldn&apos;t load deliveries. Please try again.</Alert>
-            <Button variant="secondary" onClick={() => void refetch()}>
-              Try again
-            </Button>
-          </div>
+          <ListError
+            message="We couldn't load the deliveries. Please try again."
+            onRetry={() => void refetch()}
+          />
         ) : data.items.length ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {data.items.map((delivery) => (
@@ -165,24 +161,15 @@ export function DeliveriesPage() {
             ))}
           </div>
         ) : (
-          <div className="rounded-2xl bg-white px-6 py-12 text-center">
-            <p className="text-sm font-semibold">
-              {hasFilters ? 'No deliveries match your filters.' : 'No deliveries yet.'}
-            </p>
-            {hasFilters && <p className="mt-1 text-xs text-gray-600">Try different filters.</p>}
-          </div>
+          <ListEmptyState
+            plural="deliveries"
+            description="A delivery runs one course for a class, with its teachers and students."
+            add={{ label: 'Create first delivery', to: PATHS.admin.deliveryNew }}
+            hasFilters={status !== 'ALL' || schoolId !== '' || courseId !== ''}
+            onClearFilters={list.clear}
+          />
         )}
-        {data && data.total > 0 && (
-          <div className="px-1 pb-1">
-            <Pagination
-              page={data.page}
-              limit={data.limit}
-              total={data.total}
-              onPageChange={setPage}
-            />
-          </div>
-        )}
-      </section>
+      </ListResults>
     </div>
   );
 }

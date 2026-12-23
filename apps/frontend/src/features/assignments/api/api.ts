@@ -16,6 +16,8 @@ export function buildAssignmentTemplateListSearchParams(params: AssignmentTempla
   if (params.moduleId) search.set('moduleId', params.moduleId);
   if (params.lessonId) search.set('lessonId', params.lessonId);
   if (params.status) search.set('status', params.status);
+  if (params.q) search.set('q', params.q);
+  if (params.sort) search.set('sort', params.sort);
   return search;
 }
 

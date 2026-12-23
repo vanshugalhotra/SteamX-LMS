@@ -18,14 +18,12 @@ import type { User } from '../model/types';
  *
  * @property user - The user object whose SteamX ID will be renamed
  * @property open - Whether the dialog is currently visible
- * @property onClose - Callback fired when the dialog closes (cancel or error)
- * @property onSuccess - Callback fired when rename succeeds
+ * @property onClose - Callback fired when the dialog closes (cancel or rename done)
  */
 export interface RenameSteamxIdDialogProps {
   user: User;
   open: boolean;
   onClose: () => void;
-  onSuccess: () => void;
 }
 
 /**

@@ -59,7 +59,7 @@ export function SchoolDirectory({ currentId }: { currentId?: string }) {
           filters={SCHOOL_STATUS_FILTERS}
           filter={filter}
           onFilterChange={setFilter}
-          filterLabel="Filter by account status"
+          filterLabel="Filter by school status"
           variant="segmented"
         />
       </div>

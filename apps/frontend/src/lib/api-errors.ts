@@ -122,7 +122,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   USER_NOT_MANAGEABLE: "This account can't be managed here.",
   RESOURCE_IN_USE: 'This item is in use and cannot be deleted.',
   INVALID_ORDER: 'The order is not valid. Please refresh and try again.',
-  PARENT_NOT_ACTIVE: 'The parent item must be active.',
+  PARENT_NOT_ACTIVE: 'The course or module it belongs to must be published first.',
   INVALID_STATUS_TRANSITION: 'This status change is not allowed.',
   LESSON_NOT_FOUND: "We couldn't find this lesson.",
   MODULE_NOT_FOUND: "We couldn't find this module.",
@@ -133,7 +133,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   VERSION_CONFLICT: 'This lesson changed while you were editing. Refresh and try again.',
   SUBSCRIPTION_NOT_FOUND: "We couldn't find this subscription.",
   SUBSCRIPTION_EXPIRED: "This school's subscription for this course is no longer active.",
-  COURSE_NOT_ACTIVE: 'Only active courses can be assigned to a school.',
+  COURSE_NOT_ACTIVE: 'Only published courses can be assigned to a school.',
   DELIVERY_CAP_BELOW_ACTIVE: 'The delivery limit cannot be lower than the number already in use.',
   SUBSCRIPTION_ALREADY_ENDED: 'This subscription has already ended.',
   SUBSCRIPTION_OVERLAP: 'These dates overlap another subscription for this school and course.',
@@ -209,6 +209,11 @@ function isKnownCode(code: string | undefined): code is ApiErrorCode {
 
 export function hasErrorCode(error: unknown, code: ApiErrorCode): boolean {
   return error instanceof ApiError && error.code === code;
+}
+
+/** True when a record page's id matches no record. A malformed id is rejected with 400. */
+export function isNotFoundError(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 400);
 }
 
 export function getRateLimitMessage(error: ApiError): string {

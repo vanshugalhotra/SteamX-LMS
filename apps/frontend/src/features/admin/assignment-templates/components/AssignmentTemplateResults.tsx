@@ -1,18 +1,25 @@
-import { Archive, Check, FileText, Info, Pencil, RotateCcw } from 'lucide-react';
+import { Archive, Check, FileText, Pencil, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Link } from 'react-router';
+import { ListResults } from '@/components/list/ListResults';
+import { ListEmptyState } from '@/components/list/ListStates';
 import { Badge } from '@/components/ui/badge';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { Pagination } from '@/components/ui/pagination';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Alert } from '@/components/ui/alert';
 import { getErrorMessage } from '@/lib/api-errors';
-import type { Paginated } from '@/lib/pagination';
+import type { PageChangeOptions, Paginated } from '@/lib/pagination';
 import { PATHS } from '@/lib/paths';
 import type { AssignmentTemplateStatus, AssignmentTemplateSummary } from '../model/types';
 import { useUpdateAssignmentTemplateStatus } from '../queries';
+
+const statusLabels: Record<AssignmentTemplateStatus, string> = {
+  DRAFT: 'Draft',
+  ACTIVE: 'Active',
+  ARCHIVED: 'Archived',
+};
 
 const statusVariants: Record<AssignmentTemplateStatus, 'warning' | 'success' | 'danger'> = {
   DRAFT: 'warning',
@@ -28,19 +35,23 @@ interface AssignmentTemplateResultsProps {
   data: Paginated<AssignmentTemplateSummary> | undefined;
   isPending: boolean;
   isError: boolean;
+  isRefreshing: boolean;
   hasFilters: boolean;
+  onClearFilters: () => void;
   courseNames: Map<string, string>;
   moduleNames: Map<string, string>;
   lessonNames: Map<string, string>;
   onRetry: () => void;
-  onPageChange: (page: number) => void;
+  onPageChange: (page: number, options?: PageChangeOptions) => void;
 }
 
 export function AssignmentTemplateResults({
   data,
   isPending,
   isError,
+  isRefreshing,
   hasFilters,
+  onClearFilters,
   courseNames,
   moduleNames,
   lessonNames,
@@ -78,13 +89,7 @@ export function AssignmentTemplateResults({
       mobileLabel: true,
       cell: (template) => (
         <div>
-          <Link
-            to={PATHS.admin.assignmentTemplateEdit(template.id)}
-            className="font-semibold text-brand-navy underline-offset-4 hover:text-coral-700 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
-            aria-label={`Edit ${template.title}`}
-          >
-            {template.title}
-          </Link>
+          <p className="font-semibold text-brand-navy">{template.title}</p>
           {(template.moduleId !== null || template.lessonId !== null) && (
             <p className="mt-0.5 text-[11.5px] text-gray-500">
               {template.moduleId !== null
@@ -109,7 +114,7 @@ export function AssignmentTemplateResults({
       width: '7rem',
       mobileLabel: true,
       cell: (template) => (
-        <Badge variant={statusVariants[template.status]}>{template.status}</Badge>
+        <Badge variant={statusVariants[template.status]}>{statusLabels[template.status]}</Badge>
       ),
     },
     {
@@ -121,6 +126,7 @@ export function AssignmentTemplateResults({
     },
     {
       key: 'action',
+      interactive: true,
       header: '',
       width: '15rem',
       mobileLabel: false,
@@ -207,33 +213,28 @@ export function AssignmentTemplateResults({
         <FileText className="size-4" aria-hidden="true" />
         Templates
       </div>
-      <DataTable
-        columns={columns}
-        rows={data?.items}
-        getRowId={(template) => template.id}
-        isPending={isPending}
-        isError={isError}
-        onRetry={onRetry}
-        emptyMessage={
-          hasFilters ? 'No templates match your filters.' : 'No assignment templates yet.'
-        }
-        errorMessage="We couldn’t load assignment templates. Please try again."
-        loadingLabel="Loading assignment templates"
-      />
-      {data && data.total > 0 && (
-        <Pagination
-          page={data.page}
-          limit={data.limit}
-          total={data.total}
-          onPageChange={onPageChange}
+      <ListResults data={data} isRefreshing={isRefreshing} onPageChange={onPageChange}>
+        <DataTable
+          columns={columns}
+          rows={data?.items}
+          getRowId={(template) => template.id}
+          getRowLink={(template) => PATHS.admin.assignmentTemplateEdit(template.id)}
+          isPending={isPending}
+          isError={isError}
+          onRetry={onRetry}
+          emptyMessage={
+            <ListEmptyState
+              plural="templates"
+              description="Teachers copy templates into their own deliveries."
+              add={{ label: 'Create first template', to: PATHS.admin.assignmentTemplateNew }}
+              hasFilters={hasFilters}
+              onClearFilters={onClearFilters}
+            />
+          }
+          errorMessage="We couldn’t load assignment templates. Please try again."
+          loadingLabel="Loading assignment templates"
         />
-      )}
-      {!isPending && !isError && data?.items.length === 0 && hasFilters && (
-        <p role="status" className="flex items-center justify-center gap-2 text-xs text-gray-600">
-          <Info className="size-4" aria-hidden="true" />
-          Try changing or clearing a filter.
-        </p>
-      )}
+      </ListResults>
       {!isPending && data && data.items.length > 0 ? (
         <p role="status" className="sr-only">
           Showing {data.items.length} assignment templates.
@@ -241,13 +242,12 @@ export function AssignmentTemplateResults({
       ) : null}
       <ConfirmDialog
         open={selected !== null}
-        title={selected?.status === 'ACTIVE' ? 'Activate this template?' : 'Archive this template?'}
+        tone={selected?.status === 'ARCHIVED' ? 'danger' : 'default'}
+        title={`${selected?.status === 'ACTIVE' ? 'Activate' : 'Archive'} “${selected?.template.title ?? ''}”?`}
         description={
           selected?.status === 'ACTIVE'
-            ? `“${selected.template.title}” will become available for Teachers to copy. Activating does not publish an assignment to Students.`
-            : selected
-              ? `“${selected.template.title}” will be archived and become read-only.`
-              : ''
+            ? 'Teachers will be able to copy this template. Activating does not publish an assignment to Students.'
+            : 'Teachers can no longer copy it and it becomes read-only. Copies already made are not affected. You can reactivate it later.'
         }
         confirmLabel={
           selected?.status === 'ACTIVE'

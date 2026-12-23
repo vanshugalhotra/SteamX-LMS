@@ -10,6 +10,7 @@ interface ConfirmDialogProps {
   description: string;
   confirmLabel: string;
   confirmDisabled?: boolean;
+  cancelLabel?: string;
   /** danger: delete, deactivate, revoke, remove. */
   tone?: 'default' | 'danger';
   children?: ReactNode;
@@ -25,6 +26,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   confirmDisabled,
+  cancelLabel = 'Cancel',
   tone = 'default',
   children,
   pending = false,
@@ -43,7 +45,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button
             type="button"

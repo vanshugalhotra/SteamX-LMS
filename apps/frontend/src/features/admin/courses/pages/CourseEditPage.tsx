@@ -1,8 +1,5 @@
 import { useNavigate, useParams } from 'react-router';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
+import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import { CourseForm } from '../components/CourseForm';
 import { CourseFormLayout } from '../components/CourseFormLayout';
@@ -26,23 +23,17 @@ export function CourseEditPage() {
       />
     );
   } else if (error) {
-    const notFound = error instanceof ApiError && error.status === 404;
     content = (
-      <div className="space-y-3">
-        <Alert>{notFound ? 'Course not found.' : getErrorMessage(error)}</Alert>
-        {!notFound && (
-          <Button variant="secondary" onClick={() => void refetch()}>
-            Retry
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Course"
+        error={error}
+        backTo={PATHS.admin.courses}
+        backLabel="Back to courses"
+        onRetry={() => void refetch()}
+      />
     );
   } else {
-    content = (
-      <>
-        <CourseForm key={course.id} course={course} onDone={backToList} onCancel={backToList} />
-      </>
-    );
+    content = <CourseForm key={course.id} course={course} onCancel={backToList} />;
   }
 
   return (
