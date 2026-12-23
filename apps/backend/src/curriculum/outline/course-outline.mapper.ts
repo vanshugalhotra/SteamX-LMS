@@ -3,9 +3,12 @@ import type {
   CourseOutlineModuleDto,
   CourseOutlineResponseDto,
 } from './dto/course-outline-response.dto.js';
-import type { CourseOutlineRecord } from './course-outline.repository.js';
+import type { CourseOutlineRecord, LessonCounts } from './course-outline.repository.js';
 
-export function toCourseOutlineResponse(course: CourseOutlineRecord): CourseOutlineResponseDto {
+export function toCourseOutlineResponse(
+  course: CourseOutlineRecord,
+  counts: LessonCounts,
+): CourseOutlineResponseDto {
   return {
     course: {
       id: course.id,
@@ -24,6 +27,8 @@ export function toCourseOutlineResponse(course: CourseOutlineRecord): CourseOutl
         position: lesson.position,
         status: lesson.status,
         audience: lesson.audience,
+        releaseCount: counts.releases.get(lesson.id) ?? 0,
+        blockCount: counts.blocks.get(lesson.id) ?? 0,
       })),
     })),
   };

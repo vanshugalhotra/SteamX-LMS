@@ -82,6 +82,23 @@ describe('User read endpoints (e2e)', () => {
     expect(beyond.body).toMatchObject({ page: 3, total: 2, items: [] });
   });
 
+  it('lists mustChangePassword so admins can see who still has a temporary password', async () => {
+    const prefix = `Temp${randomUUID().slice(0, 8)}`;
+    const temporary = await ctx.newStudent({ name: `${prefix} A` });
+    const changed = await ctx.newStudent({ name: `${prefix} B` });
+    await ctx.prisma.user.update({
+      where: { id: changed.id },
+      data: { mustChangePassword: false },
+    });
+
+    const response = await ctx.listUsers(await ctx.adminCookie(), { q: prefix }).expect(200);
+
+    expect(response.body.items).toMatchObject([
+      { id: temporary.id, mustChangePassword: true },
+      { id: changed.id, mustChangePassword: false },
+    ]);
+  });
+
   it('shows school staff only themselves, even when a search or school filter targets others', async () => {
     const cookie = await loginAs(ctx.app, ctx.fixture.schoolA.teacher);
     const unmanaged = ctx.fixture.schoolA.student;

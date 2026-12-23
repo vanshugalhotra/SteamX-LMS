@@ -17,6 +17,7 @@ export function toUserListItem(user: UserListRecord): UserListItemResponseDto {
     userType: user.userType,
     schoolId: user.schoolId,
     createdAt: user.createdAt,
+    mustChangePassword: user.mustChangePassword,
   };
 }
 

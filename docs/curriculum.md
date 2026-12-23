@@ -58,6 +58,15 @@ paginate-every-list rule.
 - The message does not say which dependency blocked the delete.
 - Deleting leaves a position gap and touches no S3 objects (assets are separate).
 
+## Course outline
+
+`GET /courses/:id/outline` returns every module and lesson in position order, with no status or
+audience filter. Admin only: `releaseCount` covers all schools. Each lesson has two counts:
+
+- `releaseCount`: `ACTIVE` deliveries where the lesson is released. It ignores subscription dates, so
+  a delivery whose subscription expired still counts.
+- `blockCount`: top-level blocks. A two-column block counts as one. `0` means the lesson is empty.
+
 ## Course list
 
 `GET /courses`: `q` matches the title; filter `status`; sort `title` (default), `created` or `updated`.

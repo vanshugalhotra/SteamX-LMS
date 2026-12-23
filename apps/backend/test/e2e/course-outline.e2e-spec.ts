@@ -7,8 +7,14 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
-import { ContentStatus, LessonAudience } from '../../src/generated/prisma/client.js';
+import {
+  BlockType,
+  ContentStatus,
+  DeliveryStatus,
+  LessonAudience,
+} from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { addSubscription, createDeliveryRow } from '../support/factories/deliveries.js';
 import { createTwoSchoolFixture, type TwoSchoolFixture } from '../support/factories/fixtures.js';
 import { cleanupFixtures } from '../support/setup/cleanup.js';
 import { createTestApp } from '../support/create-test-app.js';
@@ -44,8 +50,16 @@ describe('Course outline endpoint (e2e)', () => {
   afterAll(async () => {
     if (createdCourseIds.length > 0) {
       await prisma.$transaction(async (tx) => {
-        await tx.lesson.deleteMany({ where: { courseId: { in: createdCourseIds } } });
-        await tx.module.deleteMany({ where: { courseId: { in: createdCourseIds } } });
+        const inCourses = { courseId: { in: createdCourseIds } };
+        await tx.deliveryLessonRelease.deleteMany({ where: inCourses });
+        await tx.delivery.deleteMany({ where: inCourses });
+        await tx.subscription.deleteMany({ where: inCourses });
+        await tx.lessonBlock.deleteMany({
+          where: { lesson: inCourses, parentBlockId: { not: null } },
+        });
+        await tx.lessonBlock.deleteMany({ where: { lesson: inCourses } });
+        await tx.lesson.deleteMany({ where: inCourses });
+        await tx.module.deleteMany({ where: inCourses });
         await tx.course.deleteMany({ where: { id: { in: createdCourseIds } } });
       });
     }
@@ -156,7 +170,7 @@ describe('Course outline endpoint (e2e)', () => {
       response.body.modules[1].lessons.map((lesson: { position: number }) => lesson.position),
     ).toEqual([2, 9]);
     expect(Object.keys(response.body.modules[1].lessons[0]).sort()).toEqual(
-      ['audience', 'id', 'position', 'status', 'title'].sort(),
+      ['audience', 'blockCount', 'id', 'position', 'releaseCount', 'status', 'title'].sort(),
     );
   });
 
@@ -213,6 +227,68 @@ describe('Course outline endpoint (e2e)', () => {
       [ContentStatus.ARCHIVED],
     ]);
     expect(response.body.modules[1].lessons[0].audience).toBe(LessonAudience.STUDENT);
+  });
+
+  it('counts active-delivery releases across schools and top-level blocks per lesson', async () => {
+    const { course, modules } = await createCourse(
+      `Counts ${randomUUID()}`,
+      [
+        {
+          title: 'Module',
+          position: 1,
+          status: ContentStatus.ACTIVE,
+          lessons: [1, 2].map((position) => ({
+            title: `Lesson ${position}`,
+            position,
+            status: ContentStatus.ACTIVE,
+            audience: LessonAudience.STUDENT,
+          })),
+        },
+      ],
+      ContentStatus.ACTIVE,
+    );
+    const lessonId = modules[0]!.lessons.find((lesson) => lesson.position === 1)!.id;
+
+    const deliveryIds: string[] = [];
+    for (const schoolId of [fixture.schoolA.school.id, fixture.schoolB.school.id]) {
+      await addSubscription(prisma, schoolId, course.id);
+      deliveryIds.push(await createDeliveryRow(prisma, { schoolId, courseId: course.id }));
+    }
+    const inactiveId = await createDeliveryRow(prisma, {
+      schoolId: fixture.schoolA.school.id,
+      courseId: course.id,
+    });
+    for (const deliveryId of [...deliveryIds, inactiveId]) {
+      const { schoolId } = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
+      await prisma.deliveryLessonRelease.create({
+        data: { deliveryId, lessonId, schoolId, courseId: course.id },
+      });
+    }
+    await prisma.delivery.update({
+      where: { id: inactiveId },
+      data: { status: DeliveryStatus.INACTIVE },
+    });
+
+    await prisma.lessonBlock.create({
+      data: { lessonId, type: BlockType.RICH_TEXT, position: 1 },
+    });
+    const columns = await prisma.lessonBlock.create({
+      data: { lessonId, type: BlockType.TWO_COLUMN, position: 2 },
+    });
+    await prisma.lessonBlock.createMany({
+      data: [0, 1].map((columnIndex) => ({
+        lessonId,
+        type: BlockType.RICH_TEXT,
+        parentBlockId: columns.id,
+        columnIndex,
+      })),
+    });
+
+    const response = await getOutline(adminCookie, course.id).expect(200);
+    expect(response.body.modules[0].lessons).toMatchObject([
+      { id: lessonId, releaseCount: 2, blockCount: 2 },
+      { releaseCount: 0, blockCount: 0 },
+    ]);
   });
 
   it('returns an empty module list and empty lessons for modules without lessons', async () => {

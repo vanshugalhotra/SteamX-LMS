@@ -15,10 +15,13 @@ export class CourseOutlineService {
   /** Returns every module and lesson without status or audience filtering, or throws 404. */
   async findByCourseId(actor: AuthContext, id: string): Promise<CourseOutlineResponseDto> {
     assertPlatformStaff(actor);
-    const course = await this.outlines.findByCourseId(id);
+    const [course, counts] = await Promise.all([
+      this.outlines.findByCourseId(id),
+      this.outlines.findLessonCounts(id),
+    ]);
     if (!course) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
-    return toCourseOutlineResponse(course);
+    return toCourseOutlineResponse(course, counts);
   }
 }
