@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Subscription } from '../model/types';
 
@@ -19,18 +19,16 @@ vi.mock('../queries', () => ({
 vi.mock('@/components/ui/confirm-dialog', () => ({
   ConfirmDialog: () => null,
 }));
-vi.mock('@/features/admin/components/HeaderSlot', () => ({
-  HeaderSlot: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
 vi.mock('@/features/admin/courses/queries', () => ({
   useCourses: useCoursesMock,
   useCourseSearch: () => ({
-    options: [{ value: 'course-1', label: 'Robotics' }],
+    options: [{ value: '22222222-2222-4222-8222-222222222222', label: 'Robotics' }],
     isPending: false,
     isError: false,
   }),
 }));
 vi.mock('@/features/admin/schools/queries', () => ({
+  useSchoolNames: () => new Map(),
   useAnySchoolSearch: schoolSearchMock,
   useAnySchoolSearchWhenEnabled: schoolSearchMock,
 }));
@@ -40,8 +38,8 @@ import { PATHS } from '@/lib/paths';
 
 const subscription: Subscription = {
   id: 'subscription-1',
-  schoolId: 'school-1',
-  courseId: 'course-1',
+  schoolId: '11111111-1111-4111-8111-111111111111',
+  courseId: '22222222-2222-4222-8222-222222222222',
   schoolName: 'Greenfield School',
   courseTitle: 'Robotics',
   startDate: '2026-11-01',
@@ -62,7 +60,7 @@ describe('SubscriptionsPage', () => {
       refetch: vi.fn(),
     });
     useCoursesMock.mockReset().mockReturnValue({
-      data: { items: [{ id: 'course-1', title: 'Robotics' }] },
+      data: { items: [{ id: '22222222-2222-4222-8222-222222222222', title: 'Robotics' }] },
       isPending: false,
       isError: false,
       refetch: vi.fn(),
@@ -72,7 +70,7 @@ describe('SubscriptionsPage', () => {
       isPending: false,
     });
     schoolSearchMock.mockReturnValue({
-      options: [{ value: 'school-1', label: 'Greenfield School' }],
+      options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'Greenfield School' }],
       isPending: false,
       isError: false,
     });
@@ -80,9 +78,9 @@ describe('SubscriptionsPage', () => {
 
   it('shows subscription terms, delivery usage, and lifecycle status', () => {
     render(
-      <MemoryRouter>
+      <TestRouter>
         <SubscriptionsPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
 
     expect(screen.getByRole('heading', { name: 'Subscriptions' })).toBeInTheDocument();
@@ -122,15 +120,15 @@ describe('SubscriptionsPage', () => {
     });
 
     render(
-      <MemoryRouter>
+      <TestRouter>
         <SubscriptionsPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
 
-    expect(screen.getByText('No subscriptions yet.')).toBeInTheDocument();
+    expect(screen.getByText('No subscriptions yet')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Active' }));
     await waitFor(() => {
-      expect(screen.getByText('No subscriptions match your filters.')).toBeInTheDocument();
+      expect(screen.getByText('No subscriptions match your filters')).toBeInTheDocument();
     });
   });
 
@@ -138,9 +136,9 @@ describe('SubscriptionsPage', () => {
     const user = userEvent.setup();
 
     render(
-      <MemoryRouter>
+      <TestRouter>
         <SubscriptionsPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Upcoming' }));
@@ -150,10 +148,11 @@ describe('SubscriptionsPage', () => {
 
     await waitFor(() => {
       expect(useSubscriptionsMock).toHaveBeenLastCalledWith({
+        sort: 'start',
         page: 1,
         limit: 6,
-        schoolId: 'school-1',
-        courseId: 'course-1',
+        schoolId: '11111111-1111-4111-8111-111111111111',
+        courseId: '22222222-2222-4222-8222-222222222222',
         status: 'UPCOMING',
       });
     });
@@ -163,9 +162,9 @@ describe('SubscriptionsPage', () => {
     const user = userEvent.setup();
 
     render(
-      <MemoryRouter>
+      <TestRouter>
         <SubscriptionsPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
 
     await user.type(
@@ -181,10 +180,11 @@ describe('SubscriptionsPage', () => {
 
     await waitFor(() => {
       expect(useSubscriptionsMock).toHaveBeenLastCalledWith({
+        sort: 'start',
         page: 1,
         limit: 6,
         schoolId: undefined,
-        courseId: 'course-1',
+        courseId: '22222222-2222-4222-8222-222222222222',
         status: undefined,
       });
     });

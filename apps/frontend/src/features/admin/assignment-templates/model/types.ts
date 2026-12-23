@@ -9,6 +9,7 @@ export type {
   AssignmentTemplate,
   AssignmentTemplateListParams,
   AssignmentTemplateListResponse,
+  AssignmentTemplateSort,
   AssignmentTemplateStatus,
   AssignmentTemplateStatusFilter,
   AssignmentTemplateSummary,

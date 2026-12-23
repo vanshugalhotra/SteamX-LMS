@@ -1,7 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { School, SchoolListParams } from '../model/types';
 import { PATHS } from '@/lib/paths';
@@ -9,9 +8,6 @@ import { PATHS } from '@/lib/paths';
 const { useSchoolsMock } = vi.hoisted(() => ({ useSchoolsMock: vi.fn() }));
 
 vi.mock('../queries', () => ({ useSchools: useSchoolsMock }));
-vi.mock('@/features/admin/components/HeaderSlot', () => ({
-  HeaderSlot: ({ children }: { children: ReactNode }) => <>{children}</>,
-}));
 
 import { SchoolsPage } from './SchoolsPage';
 
@@ -74,9 +70,9 @@ describe('SchoolsPage', () => {
 
   it('shows server-counted status filters and cards with school details and edit actions', () => {
     render(
-      <MemoryRouter>
+      <TestRouter>
         <SchoolsPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
 
     expect(screen.getByRole('heading', { name: 'Schools' })).toBeInTheDocument();
@@ -119,9 +115,9 @@ describe('SchoolsPage', () => {
     const user = userEvent.setup();
 
     render(
-      <MemoryRouter>
+      <TestRouter>
         <SchoolsPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Inactive 1' }));

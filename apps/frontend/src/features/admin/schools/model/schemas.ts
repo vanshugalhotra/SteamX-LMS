@@ -1,6 +1,19 @@
 import { z } from 'zod';
 
-// Limits mirror the backend CreateSchoolDto.
+/** Longest value per field; mirrors the backend CreateSchoolDto. */
+export const SCHOOL_LIMITS = {
+  name: 120,
+  code: 12,
+  city: 100,
+  state: 100,
+  postalCode: 20,
+  country: 100,
+  streetAddress: 255,
+  contactName: 120,
+  contactPhone: 32,
+  contactEmail: 254,
+} as const;
+
 const required = (label: string, max: number) =>
   z
     .string()
@@ -15,17 +28,20 @@ const optional = (max: number) =>
     .max(max, `Use at most ${String(max)} characters`);
 
 const shared = {
-  name: required('school name', 120),
-  city: required('city', 100),
-  state: required('state', 100),
-  postalCode: required('postal code', 20),
-  country: required('country', 100),
-  streetAddress: optional(255),
-  contactName: optional(120),
-  contactPhone: optional(32),
-  contactEmail: optional(254).refine((v) => v === '' || z.email().safeParse(v).success, {
-    message: 'Enter a valid email',
-  }),
+  name: required('school name', SCHOOL_LIMITS.name),
+  city: required('city', SCHOOL_LIMITS.city),
+  state: required('state', SCHOOL_LIMITS.state),
+  postalCode: required('postal code', SCHOOL_LIMITS.postalCode),
+  country: required('country', SCHOOL_LIMITS.country),
+  streetAddress: optional(SCHOOL_LIMITS.streetAddress),
+  contactName: optional(SCHOOL_LIMITS.contactName),
+  contactPhone: optional(SCHOOL_LIMITS.contactPhone),
+  contactEmail: optional(SCHOOL_LIMITS.contactEmail).refine(
+    (v) => v === '' || z.email().safeParse(v).success,
+    {
+      message: 'Enter a valid email',
+    },
+  ),
 };
 
 const statusSchema = z.enum(['ACTIVE', 'INACTIVE']);

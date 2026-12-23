@@ -139,16 +139,13 @@ export function CourseStatusSection({
       ) : null}
       <ConfirmDialog
         open={nextStatus !== null}
+        tone={nextStatus === 'ARCHIVED' ? 'danger' : 'default'}
         title={
-          nextStatus
-            ? getCourseStatusConfirmationTitle(nextStatus, currentStatus)
+          nextStatus && course
+            ? getCourseStatusConfirmationTitle(course.title, nextStatus, currentStatus)
             : 'Change course status?'
         }
-        description={
-          nextStatus && course
-            ? getCourseStatusConfirmationDescription(course.title, nextStatus)
-            : ''
-        }
+        description={nextStatus ? getCourseStatusConfirmationDescription(nextStatus) : ''}
         confirmLabel={
           nextStatus ? getCourseStatusActionLabel(nextStatus, currentStatus) : 'Confirm'
         }

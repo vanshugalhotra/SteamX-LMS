@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
@@ -68,7 +69,7 @@ function mockDelivery(over: Record<string, unknown> = {}) {
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={[PATHS.teacher.deliveryStudentNew('d1')]}>
+    <TestRouter initialEntries={[PATHS.teacher.deliveryStudentNew('d1')]}>
       <Routes>
         <Route
           path={PATHS.teacher.deliveryStudentNew(':id')}
@@ -76,7 +77,7 @@ function renderPage() {
         />
         <Route path={PATHS.teacher.deliveryStudents(':id')} element={<p>Roster page</p>} />
       </Routes>
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 

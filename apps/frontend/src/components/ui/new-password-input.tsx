@@ -1,5 +1,5 @@
 /** Password input for setting a password: live policy checklist and an optional Generate button. */
-import { Check, X } from 'lucide-react';
+import { Check, Circle, X } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { generatePassword, PASSWORD_RULES } from '@/lib/password-policy';
 import { cn } from '@/lib/utils';
@@ -51,11 +51,16 @@ export function NewPasswordInput({
       <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2" aria-label="Requirements">
         {PASSWORD_RULES.map((rule) => {
           const met = rule.test(value);
-          const Icon = met ? Check : X;
+          // Nothing is wrong yet while the field is empty.
+          const untouched = value === '';
+          const Icon = untouched ? Circle : met ? Check : X;
           return (
             <li
               key={rule.id}
-              className={cn('flex items-center gap-1.5', met ? 'text-success' : 'text-danger')}
+              className={cn(
+                'flex items-center gap-1.5',
+                untouched ? 'text-neutral-600' : met ? 'text-success' : 'text-danger',
+              )}
             >
               <Icon className="size-3.5 shrink-0" aria-hidden="true" />
               <span>

@@ -112,6 +112,11 @@ export interface AssignmentTemplateListParams {
   moduleId?: string;
   lessonId?: string;
   status?: AssignmentTemplateStatus;
+  /** Matches the template title. */
+  q?: string;
+  sort?: AssignmentTemplateSort;
 }
+
+export type AssignmentTemplateSort = 'updated' | 'title' | 'created';
 
 export type AssignmentTemplateListResponse = Paginated<AssignmentTemplateSummary>;

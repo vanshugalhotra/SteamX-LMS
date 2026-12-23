@@ -61,7 +61,7 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
         </h2>
         {!isEditing && (
           <p className="mt-1 text-xs text-gray-600">
-            New modules start as drafts and can be activated when they are ready.
+            New modules start as drafts and can be published when they are ready.
           </p>
         )}
         {submitError && <Alert className="mt-4">{submitError}</Alert>}

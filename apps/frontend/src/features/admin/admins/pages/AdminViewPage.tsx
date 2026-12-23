@@ -1,8 +1,6 @@
 import { useParams } from 'react-router';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { getErrorMessage } from '@/lib/api-errors';
+import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import { UserStatusBadge } from '../../users/components/UserStatusBadge';
 import { useUser } from '../../users/queries';
@@ -29,14 +27,13 @@ export function AdminViewPage() {
     );
   } else if (error || user.userType !== 'PLATFORM_STAFF') {
     content = (
-      <div className="space-y-3">
-        <Alert>{error ? getErrorMessage(error) : 'Admin not found.'}</Alert>
-        {error && (
-          <Button variant="secondary" onClick={() => void refetch()}>
-            Retry
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Admin"
+        error={error}
+        backTo={PATHS.admin.admins}
+        backLabel="Back to admins"
+        onRetry={() => void refetch()}
+      />
     );
   } else {
     content = (

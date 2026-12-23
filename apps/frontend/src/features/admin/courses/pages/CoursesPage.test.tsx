@@ -1,7 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Course } from '../model/types';
 
@@ -15,9 +14,6 @@ vi.mock('../queries', () => ({
   useCourses: useCoursesMock,
   useCourseOutline: useCourseOutlineMock,
   useUpdateCourseStatus: () => ({ mutateAsync: updateCourseStatusMock, isPending: false }),
-}));
-vi.mock('@/features/admin/components/HeaderSlot', () => ({
-  HeaderSlot: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 
 import { CoursesPage } from './CoursesPage';
@@ -52,9 +48,9 @@ describe('CoursesPage', () => {
     const user = userEvent.setup();
 
     render(
-      <MemoryRouter>
+      <TestRouter>
         <CoursesPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Draft' }));
@@ -77,14 +73,13 @@ describe('CoursesPage', () => {
 
   it('links each course card to its curriculum page', () => {
     render(
-      <MemoryRouter>
+      <TestRouter>
         <CoursesPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
 
-    const curriculumLink = screen.getByRole('link', { name: 'View curriculum' });
+    const curriculumLink = screen.getByRole('link', { name: 'Robotics' });
     expect(curriculumLink).toHaveAttribute('href', '/steamx/admin/courses/course-1/curriculum');
-    expect(curriculumLink).toHaveClass('bg-transparent', 'text-indigo-950');
     expect(screen.getByText('2 modules · 5 lessons')).toBeInTheDocument();
   });
 });

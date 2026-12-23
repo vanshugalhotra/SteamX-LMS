@@ -1,9 +1,9 @@
 import type { FieldConfig } from '@/components/form/FormRenderer';
-import type { SchoolFormValues } from '../model/schemas';
-import type { SchoolStatusFilter } from '../model/types';
+import { SCHOOL_LIMITS, type SchoolFormValues } from '../model/schemas';
+import type { SchoolSort, SchoolStatusFilter } from '../model/types';
 
 export const SCHOOLS_PAGE_SIZE = 10;
-export const SCHOOLS_SEARCH_MAX_LENGTH = 120;
+export const SCHOOLS_SEARCH_MAX_LENGTH = 100;
 
 export interface SchoolFieldGroup {
   id: string;
@@ -17,6 +17,13 @@ export const SCHOOL_STATUS_FILTERS: { value: SchoolStatusFilter; label: string }
   { value: 'INACTIVE', label: 'Inactive' },
 ];
 
+/** The backend sorts each key in its natural direction. */
+export const SCHOOL_SORT_OPTIONS: { value: SchoolSort; label: string }[] = [
+  { value: 'name', label: 'Name (A to Z)' },
+  { value: 'code', label: 'Code (A to Z)' },
+  { value: 'created', label: 'Newest first' },
+];
+
 export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
   return [
     {
@@ -28,6 +35,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           label: 'School name',
           required: true,
           width: 'half',
+          maxLength: SCHOOL_LIMITS.name,
           placeholder: 'e.g. Greenfield Public School',
         },
         {
@@ -36,6 +44,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           required: !isEdit,
           readOnly: isEdit,
           width: 'half',
+          maxLength: SCHOOL_LIMITS.code,
           autoCapitalize: 'characters',
           placeholder: 'e.g. GPS-JPR',
         },
@@ -45,22 +54,57 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
       id: 'address',
       title: 'School address',
       fields: [
-        { name: 'streetAddress', label: 'Street address', placeholder: 'Building, street, area' },
-        { name: 'city', label: 'City', required: true, width: 'half' },
-        { name: 'state', label: 'State', required: true, width: 'half' },
-        { name: 'postalCode', label: 'Postal code', required: true, width: 'half' },
-        { name: 'country', label: 'Country', required: true, width: 'half' },
+        {
+          name: 'streetAddress',
+          label: 'Street address',
+          placeholder: 'Building, street, area',
+          maxLength: SCHOOL_LIMITS.streetAddress,
+        },
+        {
+          name: 'city',
+          label: 'City',
+          maxLength: SCHOOL_LIMITS.city,
+          required: true,
+          width: 'half',
+        },
+        {
+          name: 'state',
+          label: 'State',
+          maxLength: SCHOOL_LIMITS.state,
+          required: true,
+          width: 'half',
+        },
+        {
+          name: 'postalCode',
+          label: 'Postal code',
+          maxLength: SCHOOL_LIMITS.postalCode,
+          required: true,
+          width: 'half',
+        },
+        {
+          name: 'country',
+          label: 'Country',
+          maxLength: SCHOOL_LIMITS.country,
+          required: true,
+          width: 'half',
+        },
       ],
     },
     {
       id: 'contact',
       title: 'Contact information',
       fields: [
-        { name: 'contactName', label: 'Contact person name', width: 'third' },
+        {
+          name: 'contactName',
+          label: 'Contact person name',
+          maxLength: SCHOOL_LIMITS.contactName,
+          width: 'third',
+        },
         {
           name: 'contactEmail',
           label: 'Contact email',
           type: 'email',
+          maxLength: SCHOOL_LIMITS.contactEmail,
           width: 'third',
           placeholder: 'name@school.edu',
         },
@@ -68,6 +112,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           name: 'contactPhone',
           label: 'Contact phone',
           type: 'tel',
+          maxLength: SCHOOL_LIMITS.contactPhone,
           width: 'third',
           placeholder: '+91 98765 43210',
         },

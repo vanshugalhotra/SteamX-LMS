@@ -23,21 +23,19 @@ export function getCourseStatusActionLabel(
 }
 
 export function getCourseStatusConfirmationTitle(
+  courseTitle: string,
   status: CourseStatusTransition,
   currentStatus: ContentStatus,
 ): string {
   return status === 'ACTIVE' && currentStatus === 'ARCHIVED'
-    ? 'Publish course again?'
-    : `${COURSE_STATUS_ACTION_LABELS[status]} course?`;
+    ? `Publish “${courseTitle}” again?`
+    : `${COURSE_STATUS_ACTION_LABELS[status]} “${courseTitle}”?`;
 }
 
-export function getCourseStatusConfirmationDescription(
-  courseTitle: string,
-  status: CourseStatusTransition,
-): string {
+export function getCourseStatusConfirmationDescription(status: CourseStatusTransition): string {
   return status === 'ACTIVE'
-    ? `“${courseTitle}” will be published and made available for use.`
-    : `“${courseTitle}” will be archived and unavailable for new use.`;
+    ? 'The course becomes available for new subscriptions and deliveries.'
+    : 'Its published modules and lessons are archived too, and it can no longer be used for new subscriptions or deliveries. Lessons already released stay available. You can publish the course again later, but then its modules and lessons need publishing again as well.';
 }
 
 export function getAllowedCourseStatusTransitions(status: ContentStatus): CourseStatusTransition[] {

@@ -3,14 +3,7 @@ import { Outlet, useLocation } from 'react-router';
 import { AdminHeader } from './AdminHeader';
 import { AdminSidebar } from './AdminSidebar';
 
-export interface AdminOutletContext {
-  headerSlot: HTMLElement | null;
-  setHeaderSlotActive: (active: boolean) => void;
-}
-
 export function AdminLayout() {
-  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
-  const [headerSlotActive, setHeaderSlotActive] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -81,8 +74,6 @@ export function AdminLayout() {
       />
       <div id="admin-content" className="min-w-0 flex-1" inert={menuOpen}>
         <AdminHeader
-          slotRef={setHeaderSlot}
-          hasHeaderSlot={headerSlotActive}
           menuOpen={menuOpen}
           menuButtonRef={menuButtonRef}
           onMenuOpen={() => {
@@ -96,7 +87,7 @@ export function AdminLayout() {
           aria-label="Admin portal"
           className="space-y-6 p-5 lg:p-8"
         >
-          <Outlet context={{ headerSlot, setHeaderSlotActive } satisfies AdminOutletContext} />
+          <Outlet />
         </main>
       </div>
     </div>

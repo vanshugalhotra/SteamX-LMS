@@ -5,6 +5,7 @@ import { AsyncMultiSelect } from '@/components/ui/async-multi-select';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
 import { Pagination } from '@/components/ui/pagination';
 import { useActiveStudentSearch } from '@/features/admin/users/queries';
@@ -28,6 +29,7 @@ import {
 export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
   const [selectedStudents, setSelectedStudents] = useState<AsyncOption[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const {
     filter: statusFilter,
     setFilter: setStatusFilter,
@@ -81,6 +83,8 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
       toast.success('Student removed');
     } catch (error) {
       setActionError(getErrorMessage(error));
+    } finally {
+      setRemoving(null);
     }
   };
 
@@ -99,7 +103,10 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
   };
 
   const columns = getDeliveryEnrollmentColumns(
-    (id) => void remove(id),
+    (id) => {
+      const row = enrollments.data?.items.find((item) => item.studentId === id);
+      if (row) setRemoving({ id, name: row.name });
+    },
     (id) => void reactivate(id),
     pending,
     removeStudent.isPending ? removeStudent.variables.studentId : null,
@@ -197,6 +204,21 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
           />
         )}
       </section>
+      <ConfirmDialog
+        open={removing !== null}
+        tone="danger"
+        title={`Remove ${removing?.name ?? 'this student'} from ${delivery.displayName}?`}
+        description="They lose access to this delivery. Their submitted work is kept, and you can reactivate them later."
+        confirmLabel="Remove student"
+        pending={removeStudent.isPending}
+        pendingLabel="Removing…"
+        onConfirm={() => {
+          if (removing) void remove(removing.id);
+        }}
+        onCancel={() => {
+          setRemoving(null);
+        }}
+      />
     </div>
   );
 }

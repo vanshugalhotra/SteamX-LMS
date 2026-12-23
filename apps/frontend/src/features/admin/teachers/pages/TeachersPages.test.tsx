@@ -1,13 +1,23 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import type { CreateTeacherPayload, User, UserListParams } from '../../users/model/types';
 
-const { useUsersMock, useUserMock, refetchMock, createMock, toastMessageMock } = vi.hoisted(() => ({
+const {
+  useUsersMock,
+  useUserMock,
+  refetchMock,
+  createMock,
+  updateMock,
+  statusMock,
+  toastMessageMock,
+} = vi.hoisted(() => ({
+  updateMock: vi.fn(),
+  statusMock: vi.fn(),
   useUsersMock: vi.fn(),
   useUserMock: vi.fn(),
   refetchMock: vi.fn(),
@@ -22,25 +32,22 @@ vi.mock('../../users/queries', () => ({
   useUsers: useUsersMock,
   useUser: useUserMock,
   useCreateTeacher: () => ({ mutateAsync: createMock, isPending: false }),
-  useUpdateUser: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useUpdateUserStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateUser: () => ({ mutateAsync: updateMock, isPending: false }),
+  useUpdateUserStatus: () => ({ mutateAsync: statusMock, isPending: false }),
   useRenameSteamxId: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('../../schools/queries', () => ({
-  useSchoolNames: () => new Map([['school-1', 'Greenfield']]),
+  useSchoolNames: () => new Map([['11111111-1111-4111-8111-111111111111', 'Greenfield']]),
   useSchoolSearch: () => ({
-    options: [{ value: 'school-1', label: 'Greenfield' }],
+    options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'Greenfield' }],
     isPending: false,
     isError: false,
   }),
   useAnySchoolSearch: () => ({
-    options: [{ value: 'school-1', label: 'Greenfield' }],
+    options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'Greenfield' }],
     isPending: false,
     isError: false,
   }),
-}));
-vi.mock('@/features/admin/components/HeaderSlot', () => ({
-  HeaderSlot: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
 import { TeacherCreatePage } from './TeacherCreatePage';
@@ -55,7 +62,7 @@ const teacher: User = {
   status: 'ACTIVE',
   role: { key: 'teacher', name: 'Teacher' },
   userType: 'SCHOOL_STAFF',
-  schoolId: 'school-1',
+  schoolId: '11111111-1111-4111-8111-111111111111',
   createdAt: '2026-10-01T00:00:00.000Z',
   mustChangePassword: false,
   profile: { primaryAssignment: 'Science' },
@@ -63,13 +70,13 @@ const teacher: User = {
 
 function renderPage(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <TestRouter initialEntries={[path]}>
       <Routes>
         <Route path={PATHS.admin.teachers} element={<TeachersPage />} />
         <Route path={PATHS.admin.teacherNew} element={<TeacherCreatePage />} />
         <Route path={PATHS.admin.teacherEdit(':id')} element={<TeacherEditPage />} />
       </Routes>
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 
@@ -131,7 +138,7 @@ describe('Teachers pages', () => {
           q: 'Alex',
           role: 'teacher',
           status: 'INACTIVE',
-          schoolId: 'school-1',
+          schoolId: '11111111-1111-4111-8111-111111111111',
         }),
       );
     });
@@ -196,12 +203,50 @@ describe('Teachers pages', () => {
     expect(await screen.findByRole('heading', { name: 'Teachers' })).toBeInTheDocument();
   });
 
-  it.each([
-    ['create', PATHS.admin.teacherNew],
-    ['edit', PATHS.admin.teacherEdit(teacher.id)],
-  ])('renders one responsive teacher directory on the %s page', async (mode, path) => {
+  it('saves an edit and stays on the page', async () => {
     const user = userEvent.setup();
-    renderPage(path);
+    renderPage(PATHS.admin.teacherEdit(teacher.id));
+
+    const name = screen.getByRole('textbox', { name: /Full name/ });
+    await user.clear(name);
+    await user.type(name, 'Alex Rao');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updateMock).toHaveBeenCalledOnce();
+    });
+    expect(statusMock).not.toHaveBeenCalled();
+    expect(name).toBeInTheDocument();
+    expect(name).toHaveValue('Alex Rao');
+  });
+
+  it('asks before saving a deactivation', async () => {
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.teacherEdit(teacher.id));
+
+    await user.click(
+      within(screen.getByRole('radiogroup', { name: 'Account status' })).getByRole('radio', {
+        name: 'Inactive',
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Deactivate Alex Teacher?' });
+    expect(statusMock).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Save and deactivate' }));
+
+    await waitFor(() => {
+      expect(statusMock).toHaveBeenCalledWith({ id: teacher.id, status: 'INACTIVE' });
+    });
+  });
+
+  it('does not show the directory on the create page', () => {
+    renderPage(PATHS.admin.teacherNew);
+    expect(screen.queryByRole('region', { name: 'Teacher Directory' })).not.toBeInTheDocument();
+  });
+
+  it('renders one responsive teacher directory on the edit page', async () => {
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.teacherEdit(teacher.id));
 
     const directory = screen.getByRole('region', { name: 'Teacher Directory' });
     const form = screen.getByRole('textbox', { name: /Full name/ }).closest('form');
@@ -215,7 +260,7 @@ describe('Teachers pages', () => {
     expect(screen.getByRole('heading', { name: 'Live preview' })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Required fields completed' })).toHaveAttribute(
       'aria-valuemax',
-      mode === 'edit' ? '1' : '3',
+      '1',
     );
     const search = within(directory).getByRole('searchbox', { name: 'Search teachers' });
     expect(search.parentElement).toHaveClass('w-full', 'max-w-none');
@@ -228,15 +273,11 @@ describe('Teachers pages', () => {
     );
     const link = within(directory).getByRole('link', { name: /Alex Teacher/ });
     expect(link).toHaveAttribute('href', PATHS.admin.teacherEdit(teacher.id));
-    if (mode === 'edit') {
-      expect(link).toHaveAttribute('aria-current', 'true');
-      expect(screen.getByDisplayValue('Science')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Rename SteamX ID' }));
-      expect(screen.getByRole('dialog', { name: 'Rename SteamX ID' })).toBeVisible();
-      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-    } else {
-      expect(screen.getByLabelText(/Password/)).toBeInTheDocument();
-    }
+    expect(link).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByDisplayValue('Science')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Rename SteamX ID' }));
+    expect(screen.getByRole('dialog', { name: 'Rename SteamX ID' })).toBeVisible();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
 
     await user.click(within(directory).getByRole('button', { name: 'Inactive' }));
     expect(useUsersMock).toHaveBeenLastCalledWith(

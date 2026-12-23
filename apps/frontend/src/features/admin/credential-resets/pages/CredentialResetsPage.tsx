@@ -1,10 +1,11 @@
-import { HeaderSlot } from '@/features/admin/components/HeaderSlot';
+import { ListResults } from '@/components/list/ListResults';
+import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
+import { SortSelect } from '@/components/list/SortSelect';
 import { DataTable } from '@/components/ui/data-table';
-import { Pagination } from '@/components/ui/pagination';
-import { useListParams } from '@/lib/use-list-params';
+import { useUrlListParams } from '@/lib/use-url-list-params';
 import { USER_STATUS_FILTERS } from '../../users/components/UserDirectory';
-import type { UserStatusFilter } from '../../users/model/types';
+import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers, useUser } from '../../users/queries';
 import {
   getCredentialResetColumns,
@@ -15,27 +16,32 @@ import { ResetCredentialDialog } from '../../users/components/ResetCredentialDia
 import { useState } from 'react';
 import type { UserListItem } from '../../users/model/types';
 
+const STATUS_FILTERS = USER_STATUS_FILTERS('users');
+
 export function CredentialResetsPage() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
-  const { search, setSearch, filter, setFilter, q, page, setPage } =
-    useListParams<UserStatusFilter>('ALL');
+  const list = useUrlListParams();
+  const [status, setStatus] = list.option('status', STATUS_FILTERS);
+  const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
 
   // Query teachers and students separately since credential resets apply to both
   const teachersQuery = useUsers({
-    page,
+    page: list.page,
     limit: CREDENTIAL_RESETS_PAGE_SIZE,
-    q,
+    q: list.q,
     role: 'teacher',
-    status: filter,
+    status,
+    sort,
   });
 
   const studentsQuery = useUsers({
-    page,
+    page: list.page,
     limit: CREDENTIAL_RESETS_PAGE_SIZE,
-    q,
+    q: list.q,
     role: 'student',
-    status: filter,
+    status,
+    sort,
   });
 
   // Combine results from both queries
@@ -44,6 +50,7 @@ export function CredentialResetsPage() {
   const users = [...teachers, ...students];
   const isLoading = teachersQuery.isPending || studentsQuery.isPending;
   const isError = teachersQuery.isError || studentsQuery.isError;
+  const isRefreshing = teachersQuery.isPlaceholderData || studentsQuery.isPlaceholderData;
   const total = (teachersQuery.data?.total ?? 0) + (studentsQuery.data?.total ?? 0);
 
   const refetch = () => {
@@ -64,29 +71,38 @@ export function CredentialResetsPage() {
   return (
     <>
       <div className="space-y-6">
-        <HeaderSlot>
-          <SearchBox
-            value={search}
-            onChange={setSearch}
-            placeholder="Search by name, SteamX ID or email"
-            label="Search users"
-            maxLength={CREDENTIAL_RESETS_SEARCH_MAX_LENGTH}
-          />
-        </HeaderSlot>
         <div>
           <h1 className="text-2xl font-semibold">Credential resets</h1>
           <p className="mt-1 text-xs text-gray-600">
             Reset login credentials for teachers and students to enforce password changes
           </p>
         </div>
-        <ListToolbar
-          variant="segmented"
-          filters={USER_STATUS_FILTERS('users')}
-          filter={filter}
-          onFilterChange={setFilter}
-          filterLabel="Filter by status"
-        />
-        <section className="rounded-2xl bg-gray-50 p-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchBox
+            value={list.search}
+            onChange={list.setSearch}
+            placeholder="Search by name, SteamX ID or email"
+            label="Search users"
+            maxLength={CREDENTIAL_RESETS_SEARCH_MAX_LENGTH}
+            className="min-w-60"
+            iconPosition="start"
+          />
+          <ListToolbar
+            variant="segmented"
+            filters={STATUS_FILTERS}
+            filter={status}
+            onFilterChange={setStatus}
+            filterLabel="Filter by status"
+          />
+          <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />
+        </div>
+        <ListResults
+          data={
+            isLoading ? undefined : { page: list.page, limit: CREDENTIAL_RESETS_PAGE_SIZE, total }
+          }
+          isRefreshing={isRefreshing}
+          onPageChange={list.setPage}
+        >
           <DataTable
             columns={columns}
             rows={users}
@@ -94,19 +110,18 @@ export function CredentialResetsPage() {
             isPending={isLoading}
             isError={isError}
             onRetry={refetch}
-            emptyMessage="No users match your filters."
+            emptyMessage={
+              <ListEmptyState
+                plural="users"
+                description="Teachers and students appear here once they are added."
+                hasFilters={list.q !== '' || status !== 'ALL'}
+                onClearFilters={list.clear}
+              />
+            }
             errorMessage="We couldn't load the users. Please try again."
             loadingLabel="Loading users"
           />
-          {total > 0 && (
-            <Pagination
-              page={page}
-              limit={CREDENTIAL_RESETS_PAGE_SIZE}
-              total={total}
-              onPageChange={setPage}
-            />
-          )}
-        </section>
+        </ListResults>
       </div>
 
       {selectedUser && (

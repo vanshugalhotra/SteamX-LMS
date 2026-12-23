@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
@@ -26,20 +26,17 @@ vi.mock('../queries', () => ({
   useDeleteClassSection: () => ({ mutate: deleteMock, isPending: false }),
 }));
 vi.mock('../../schools/queries', () => ({
-  useSchoolNames: () => new Map([['school-1', 'Greenfield']]),
+  useSchoolNames: () => new Map([['11111111-1111-4111-8111-111111111111', 'Greenfield']]),
   useSchoolSearch: () => ({
-    options: [{ value: 'school-1', label: 'Greenfield' }],
+    options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'Greenfield' }],
     isPending: false,
     isError: false,
   }),
   useAnySchoolSearch: () => ({
-    options: [{ value: 'school-1', label: 'Greenfield' }],
+    options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'Greenfield' }],
     isPending: false,
     isError: false,
   }),
-}));
-vi.mock('@/features/admin/components/HeaderSlot', () => ({
-  HeaderSlot: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
 import { ClassSectionCreatePage } from './ClassSectionCreatePage';
@@ -48,7 +45,7 @@ import { ClassSectionsPage } from './ClassSectionsPage';
 
 const section = {
   id: 'section-1',
-  schoolId: 'school-1',
+  schoolId: '11111111-1111-4111-8111-111111111111',
   className: 'Grade 8',
   sectionName: 'A',
   createdAt: '2026-01-01',
@@ -57,13 +54,13 @@ const section = {
 
 function renderPage(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <TestRouter initialEntries={[path]}>
       <Routes>
         <Route path={PATHS.admin.classSections} element={<ClassSectionsPage />} />
         <Route path={PATHS.admin.classSectionNew} element={<ClassSectionCreatePage />} />
         <Route path={PATHS.admin.classSectionEdit(':id')} element={<ClassSectionEditPage />} />
       </Routes>
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 
@@ -108,7 +105,7 @@ describe('Class section pages', () => {
         page: 1,
         limit: 10,
         q: 'Grade',
-        schoolId: 'school-1',
+        schoolId: '11111111-1111-4111-8111-111111111111',
       });
     });
   });
@@ -130,7 +127,10 @@ describe('Class section pages', () => {
     expect(progress).toHaveAttribute('aria-valuenow', '2');
     await user.click(screen.getByRole('button', { name: 'Add class section' }));
     await waitFor(() => {
-      expect(createMock).toHaveBeenCalledWith({ schoolId: 'school-1', className: 'Grade 8' });
+      expect(createMock).toHaveBeenCalledWith({
+        schoolId: '11111111-1111-4111-8111-111111111111',
+        className: 'Grade 8',
+      });
     });
   });
 
@@ -144,12 +144,16 @@ describe('Class section pages', () => {
     expect(refetchMock).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    ['create', PATHS.admin.classSectionNew],
-    ['edit', PATHS.admin.classSectionEdit(section.id)],
-  ])('renders one responsive directory on %s and filters it by school', async (mode, path) => {
+  it('does not show the directory on the create page', () => {
+    renderPage(PATHS.admin.classSectionNew);
+    expect(
+      screen.queryByRole('region', { name: 'Class Section Directory' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders one responsive directory on edit and filters it by school', async () => {
     const user = userEvent.setup();
-    renderPage(path);
+    renderPage(PATHS.admin.classSectionEdit(section.id));
     const directory = screen.getByRole('region', { name: 'Class Section Directory' });
     expect(screen.getAllByRole('region', { name: 'Class Section Directory' })).toHaveLength(1);
     expect(directory.parentElement).toHaveClass('xl:sticky', 'xl:overflow-y-auto');
@@ -167,24 +171,22 @@ describe('Class section pages', () => {
     expect(directory.firstElementChild?.children).toHaveLength(4);
     const link = within(directory).getByRole('link', { name: /Grade 8 - A/ });
     expect(link).toHaveAttribute('href', PATHS.admin.classSectionEdit(section.id));
-    if (mode === 'edit') {
-      expect(link).toHaveAttribute('aria-current', 'true');
-      expect(within(preview).getByText('Grade 8 - A')).toBeInTheDocument();
-      expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
-      await user.clear(screen.getByRole('textbox', { name: /Section \(required\)/ }));
-      expect(within(preview).getByText('Grade 8 - Section')).toBeInTheDocument();
-      expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
-      await user.click(screen.getByRole('button', { name: 'Delete' }));
-      expect(screen.getByRole('dialog', { name: 'Delete class section?' })).toBeVisible();
-      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-      expect(deleteMock).not.toHaveBeenCalled();
-    }
+    expect(link).toHaveAttribute('aria-current', 'true');
+    expect(within(preview).getByText('Grade 8 - A')).toBeInTheDocument();
+    expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
+    await user.clear(screen.getByRole('textbox', { name: /Section \(required\)/ }));
+    expect(within(preview).getByText('Grade 8 - Section')).toBeInTheDocument();
+    expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('dialog', { name: 'Delete Grade 8 - A?' })).toBeVisible();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(deleteMock).not.toHaveBeenCalled();
     await user.click(
       within(directory).getByRole('combobox', { name: 'Filter directory by school' }),
     );
     await user.click(within(directory).getByRole('option', { name: 'Greenfield' }));
     expect(listMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ schoolId: 'school-1', page: 1 }),
+      expect.objectContaining({ schoolId: '11111111-1111-4111-8111-111111111111', page: 1 }),
     );
   });
 
@@ -206,8 +208,10 @@ describe('Class section pages', () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.classSectionEdit(section.id));
     await user.click(screen.getByRole('button', { name: 'Delete' }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete class section?' });
-    expect(dialog).toHaveAccessibleDescription('"Grade 8 - A" will be removed permanently.');
+    const dialog = screen.getByRole('dialog', { name: 'Delete Grade 8 - A?' });
+    expect(dialog).toHaveAccessibleDescription(
+      'The class section will be deleted permanently. This cannot be undone.',
+    );
     expect(deleteMock).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(deleteMock).toHaveBeenCalledOnce();
@@ -232,7 +236,7 @@ describe('Class section pages', () => {
           'motion-safe:animate-pulse',
         );
       if (state === 'not found')
-        expect(screen.getByText('Class section not found.')).toBeInTheDocument();
+        expect(screen.getByText('Class section not found')).toBeInTheDocument();
       if (state === 'error') {
         await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
         expect(refetchMock).toHaveBeenCalledOnce();

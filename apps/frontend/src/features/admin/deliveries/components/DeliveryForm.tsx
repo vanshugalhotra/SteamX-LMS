@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormSection } from '@/components/form/FormSection';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
@@ -47,7 +48,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
     control,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<DeliveryFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(deliveryFormSchema),
@@ -103,9 +104,10 @@ export function DeliveryForm(props: DeliveryFormProps) {
         <p className="mt-1 text-sm text-gray-600">
           {delivery
             ? 'Change the name shown for this delivery.'
-            : 'Assign an active course to a school for an academic year.'}
+            : 'Assign a published course to a school for an academic year.'}
         </p>
       </div>
+      {isCreate && <UnsavedChangesGuard when={isDirty && !isSubmitting} />}
       {formError && <Alert>{formError}</Alert>}
       {delivery ? (
         <FormSection title="Delivery name">
@@ -152,7 +154,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
                   className="w-full"
                 >
                   <option value="">
-                    {courses.isPending ? 'Loading active courses…' : 'Select course'}
+                    {courses.isPending ? 'Loading published courses…' : 'Select course'}
                   </option>
                   {courses.data?.items.map((course) => (
                     <option key={course.id} value={course.id}>
@@ -164,14 +166,14 @@ export function DeliveryForm(props: DeliveryFormProps) {
             </FormField>
             {courses.isError && (
               <div className="space-y-2" role="alert">
-                <Alert>We couldn&apos;t load active courses.</Alert>
+                <Alert>We couldn&apos;t load the published courses.</Alert>
                 <Button type="button" variant="secondary" onClick={() => void courses.refetch()}>
                   Retry courses
                 </Button>
               </div>
             )}
             {!courses.isPending && !courses.isError && courses.data.items.length === 0 && (
-              <p className="text-xs text-gray-600">No active courses are available.</p>
+              <p className="text-xs text-gray-600">No published courses are available.</p>
             )}
             <FormField label="Academic year *" error={errors.academicYear?.message}>
               {(aria) => (

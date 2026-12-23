@@ -546,12 +546,15 @@ it('asks before leaving with unsaved changes', async () => {
   const { router } = renderEditor();
   await addBlock(user, 'Rich text');
   await act(() => router.navigate('/curriculum'));
-  expect(await screen.findByText('Leave without saving?')).toBeInTheDocument();
+  expect(
+    await screen.findByRole('dialog', { name: 'Discard unsaved changes?' }),
+  ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe('/');
-  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  await user.click(screen.getByRole('button', { name: 'Keep editing' }));
   expect(router.state.location.pathname).toBe('/');
   await act(() => router.navigate('/curriculum'));
-  await user.click(await screen.findByRole('button', { name: 'Leave page' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+  await user.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
   expect(router.state.location.pathname).toBe('/curriculum');
 });
 

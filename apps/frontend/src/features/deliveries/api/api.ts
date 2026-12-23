@@ -18,6 +18,7 @@ export function buildDeliveryListSearchParams(params: DeliveryListParams) {
   if (params.courseId) search.set('courseId', params.courseId);
   if (params.academicYear) search.set('academicYear', params.academicYear);
   if (params.status) search.set('status', params.status);
+  if (params.sort) search.set('sort', params.sort);
   return search;
 }
 

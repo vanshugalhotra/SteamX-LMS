@@ -2,7 +2,7 @@ import { Badge } from '@/components/ui/badge';
 import type { AssetDetail } from '../model/types';
 
 const LESSON_STATUS = {
-  ACTIVE: { label: 'Active', variant: 'success' },
+  ACTIVE: { label: 'Published', variant: 'success' },
   DRAFT: { label: 'Draft', variant: 'warning' },
   ARCHIVED: { label: 'Archived', variant: 'neutral' },
 } as const;

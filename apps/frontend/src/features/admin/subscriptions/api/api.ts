@@ -17,6 +17,7 @@ export function buildSubscriptionListSearchParams(params: SubscriptionListParams
   if (params.schoolId) search.set('schoolId', params.schoolId);
   if (params.courseId) search.set('courseId', params.courseId);
   if (params.status) search.set('status', params.status);
+  if (params.sort) search.set('sort', params.sort);
   return search;
 }
 

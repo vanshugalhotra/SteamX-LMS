@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Alert } from '@/components/ui/alert';
+import { Inbox } from 'lucide-react';
 import { AvatarInitial } from '@/components/ui/avatar-initial';
-import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
+import { ListError } from './ListStates';
 
 export interface DirectoryCardData {
   id: string;
@@ -21,7 +22,8 @@ interface DirectoryListProps<T> {
   isPending: boolean;
   isError: boolean;
   onRetry: () => void;
-  emptyMessage: string;
+  /** A short title, or a full empty state with its own action. */
+  emptyMessage: ReactNode;
   errorMessage: string;
   loadingLabel: string;
   /** Uses taller skeletons for cards with custom visual content. */
@@ -68,17 +70,14 @@ export function DirectoryList<T>({
     );
   }
   if (isError) {
-    return (
-      <div className="space-y-3">
-        <Alert>{errorMessage}</Alert>
-        <Button variant="secondary" onClick={onRetry}>
-          Retry
-        </Button>
-      </div>
-    );
+    return <ListError message={errorMessage} onRetry={onRetry} />;
   }
   if (!rows?.length) {
-    return <p className="p-8 text-center text-sm text-gray-600">{emptyMessage}</p>;
+    return typeof emptyMessage === 'string' ? (
+      <EmptyState icon={Inbox} title={emptyMessage} />
+    ) : (
+      emptyMessage
+    );
   }
 
   return (

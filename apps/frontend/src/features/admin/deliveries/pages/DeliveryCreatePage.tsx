@@ -12,7 +12,7 @@ export function DeliveryCreatePage() {
   return (
     <FormPageLayout
       title="Create delivery"
-      subtitle="Assign an active course to a school for an academic year."
+      subtitle="Assign a published course to a school for an academic year."
       backTo={PATHS.admin.deliveries}
       backLabel="Deliveries"
     >

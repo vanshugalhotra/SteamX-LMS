@@ -108,7 +108,8 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
 
       <ConfirmDialog
         open={dialogOpen}
-        title="Permanently delete school data?"
+        tone="danger"
+        title={`Permanently delete all data of ${school.name}?`}
         description="Review what will be removed before continuing."
         confirmLabel="Permanently delete data"
         confirmDisabled={confirmSchoolCode !== school.code}

@@ -17,7 +17,10 @@ export interface CourseListParams {
   limit: number;
   q?: string;
   status?: ContentStatus;
+  sort?: CourseSort;
 }
+
+export type CourseSort = 'title' | 'created' | 'updated';
 
 export type CourseStatusFilter = ContentStatus | 'ALL';
 

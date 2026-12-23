@@ -18,6 +18,8 @@ interface PortalSearchProps {
   className?: string;
   onSearch?: (query: string) => void;
   quickActions?: PortalSearchItem[];
+  /** Hint beside the page the user is already on. */
+  currentPageLabel?: string;
 }
 
 export function PortalSearch({
@@ -27,6 +29,7 @@ export function PortalSearch({
   className,
   onSearch,
   quickActions,
+  currentPageLabel = 'Search this page',
 }: PortalSearchProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -185,7 +188,7 @@ export function PortalSearch({
                   <span>{item.label}</span>
                 </span>
                 <span className="text-[11px] font-normal text-gray-600">
-                  {item.to === pathname ? 'Search this page' : (item.group ?? 'Navigate')}
+                  {item.to === pathname ? currentPageLabel : (item.group ?? 'Navigate')}
                 </span>
               </button>
             ))

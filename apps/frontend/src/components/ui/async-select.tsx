@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { ChevronDown, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from './input';
 
@@ -24,7 +24,7 @@ export interface AsyncSelectProps {
   useSearch: (search: string, context: string) => AsyncSearchResult;
   /** Extra value the search depends on (e.g. a school id). */
   searchContext?: string;
-  /** Label to show for `value` before the user picks anything (edit forms). */
+  /** Label for a `value` the user did not pick here: edit forms and filters read from the URL. */
   initialLabel?: string;
   excludeValues?: readonly string[];
   placeholder?: string;
@@ -52,20 +52,22 @@ export function AsyncSelect({
   ...aria
 }: AsyncSelectProps) {
   const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [label, setLabel] = useState(initialLabel);
+  const [picked, setPicked] = useState<AsyncOption | null>(null);
   const { options: searchOptions, isPending, isError } = useSearch(query, searchContext);
   const options = searchOptions.filter((option) => !excludeValues.includes(option.value));
   const [active, setActive] = useState(0);
 
-  // Clearing the field also clears the chosen value.
+  // `value` can change from outside (Back, Clear filters), so a picked label only counts for it.
+  const label = picked?.value === value ? picked.label : initialLabel;
   const shown = open ? query : value ? label : '';
 
   const choose = (option: AsyncOption) => {
     onChange(option.value);
     onSelectOption?.(option);
-    setLabel(option.label);
+    setPicked(option);
     setQuery('');
     setOpen(false);
   };
@@ -96,6 +98,7 @@ export function AsyncSelect({
     >
       <Input
         {...aria}
+        ref={inputRef}
         id={id}
         role="combobox"
         aria-expanded={open}
@@ -120,14 +123,31 @@ export function AsyncSelect({
           setQuery(e.target.value);
           setActive(0);
           setOpen(true);
+          // Clearing the field also clears the chosen value.
           if (e.target.value === '') onChange('');
         }}
         onKeyDown={onKeyDown}
       />
-      <ChevronDown
-        className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-gray-600"
-        aria-hidden="true"
-      />
+      {value && !disabled ? (
+        <button
+          type="button"
+          aria-label={`Clear ${aria['aria-label'] ?? 'selection'}`}
+          onClick={() => {
+            onChange('');
+            setQuery('');
+            // This button disappears, so keep the focus in the control.
+            inputRef.current?.focus();
+          }}
+          className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-gray-600 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <X className="size-4" aria-hidden="true" />
+        </button>
+      ) : (
+        <ChevronDown
+          className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-gray-600"
+          aria-hidden="true"
+        />
+      )}
 
       {open && (
         <ul

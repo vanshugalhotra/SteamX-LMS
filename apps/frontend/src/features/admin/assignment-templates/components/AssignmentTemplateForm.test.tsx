@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssignmentTemplate } from '../model/types';
 
@@ -59,9 +59,6 @@ vi.mock('../queries', () => ({
     refetch: vi.fn(),
   }),
 }));
-vi.mock('@/features/admin/modules/lessons/hooks/useUnsavedChangesGuard', () => ({
-  useUnsavedChangesGuard: () => ({ state: 'unblocked' }),
-}));
 
 import { AssignmentTemplateForm } from './AssignmentTemplateForm';
 
@@ -82,14 +79,14 @@ const outline = {
 
 function renderForm(template?: AssignmentTemplate, activeView: 'build' | 'preview' = 'build') {
   return render(
-    <MemoryRouter>
+    <TestRouter>
       <AssignmentTemplateForm
         template={template}
         activeView={activeView}
         onDone={vi.fn()}
         onCancel={vi.fn()}
       />
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 

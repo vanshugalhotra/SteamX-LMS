@@ -1,10 +1,10 @@
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import { CONTENT_STATUS_PRESENTATION, type ContentStatus } from '@/lib/content-status';
-import type { CourseFormValues } from '../model/schemas';
-import type { CourseStatusFilter } from '../model/types';
+import { COURSE_LIMITS, type CourseFormValues } from '../model/schemas';
+import type { CourseSort, CourseStatusFilter } from '../model/types';
 
 export const COURSES_PAGE_SIZE = 6;
-export const COURSES_SEARCH_MAX_LENGTH = 120;
+export const COURSES_SEARCH_MAX_LENGTH = 100;
 export const COURSE_STATUSES = [
   'DRAFT',
   'ACTIVE',
@@ -20,7 +20,7 @@ export const courseStatuses = {
   ACTIVE: {
     ...CONTENT_STATUS_PRESENTATION.ACTIVE,
     bannerClass: 'bg-brand-teal',
-    description: 'Usable. Students see its active modules and lessons.',
+    description: 'Usable. Students see its published modules and lessons.',
   },
   ARCHIVED: {
     ...CONTENT_STATUS_PRESENTATION.ARCHIVED,
@@ -37,12 +37,19 @@ export const COURSE_STATUS_FILTERS = [
   })),
 ] satisfies { value: CourseStatusFilter; label: string }[];
 
+/** The backend sorts each key in its natural direction. */
+export const COURSE_SORT_OPTIONS: { value: CourseSort; label: string }[] = [
+  { value: 'title', label: 'Title (A to Z)' },
+  { value: 'created', label: 'Newest first' },
+  { value: 'updated', label: 'Recently updated' },
+];
+
 export const courseFields: FieldConfig<CourseFormValues>[] = [
   {
     name: 'title',
     label: 'Course title',
     required: true,
-    maxLength: 200,
+    maxLength: COURSE_LIMITS.title,
     placeholder: 'e.g. Foundations of Robotics',
   },
   {
@@ -50,7 +57,7 @@ export const courseFields: FieldConfig<CourseFormValues>[] = [
     label: 'Description',
     type: 'textarea',
     rows: 4,
-    maxLength: 2000,
+    maxLength: COURSE_LIMITS.description,
     placeholder: 'A short summary of what the course covers (optional)',
   },
 ];

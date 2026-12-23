@@ -6,7 +6,7 @@ import { PATHS } from '@/lib/paths';
 import { UserStatusBadge } from '../../users/components/UserStatusBadge';
 import type { UserListItem, UserStatusFilter } from '../../users/model/types';
 import type { FieldConfig } from '@/components/form/FormRenderer';
-import type { TeacherFormValues } from '../model/schemas';
+import { TEACHER_LIMITS, type TeacherFormValues } from '../model/schemas';
 import { useSchoolSearch } from '../../schools/queries';
 
 export const TEACHERS_PAGE_SIZE = 10;
@@ -73,6 +73,7 @@ export function getTeacherColumns(
     },
     {
       key: 'actions',
+      interactive: true,
       header: '',
       width: 'auto',
       className: 'md:justify-self-end',
@@ -97,17 +98,25 @@ export function getTeacherFieldGroups(isEdit: boolean): TeacherFieldGroup[] {
       id: 'basic',
       title: 'Basic information',
       fields: [
-        { name: 'name', label: 'Full name', required: true, width: 'half' },
+        {
+          name: 'name',
+          label: 'Full name',
+          maxLength: TEACHER_LIMITS.name,
+          required: true,
+          width: 'half',
+        },
         {
           name: 'email',
           label: 'Email',
           type: 'email',
+          maxLength: TEACHER_LIMITS.email,
           width: 'half',
           placeholder: 'name@school.edu',
         },
         {
           name: 'primaryAssignment',
           label: 'Primary assignment',
+          maxLength: TEACHER_LIMITS.primaryAssignment,
           placeholder: 'Optional, e.g. Grade 8 Science',
         },
       ],

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 
@@ -20,11 +21,11 @@ function renderPage() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/assets/asset-1']}>
+      <TestRouter initialEntries={['/assets/asset-1']}>
         <Routes>
           <Route path="/assets/:id" element={<AssetDetailPage />} />
         </Routes>
-      </MemoryRouter>
+      </TestRouter>
     </QueryClientProvider>,
   );
 }
@@ -47,7 +48,7 @@ describe('AssetDetailPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('Asset not found.')).toBeInTheDocument();
+    expect(await screen.findByText('Asset not found')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 

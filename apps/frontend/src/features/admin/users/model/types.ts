@@ -1,3 +1,5 @@
+import type { UserSort } from './sort';
+
 // TODO: these mirror the backend DTOs by hand
 export type UserRoleKey = 'admin' | 'teacher' | 'student';
 export type UserType = 'PLATFORM_STAFF' | 'SCHOOL_STAFF' | 'STUDENT';
@@ -35,6 +37,7 @@ export interface UserListParams {
   status: UserStatusFilter;
   /** Platform staff can filter by school; school users are scoped by the backend. */
   schoolId?: string;
+  sort?: UserSort;
 }
 
 export interface CreateTeacherPayload {

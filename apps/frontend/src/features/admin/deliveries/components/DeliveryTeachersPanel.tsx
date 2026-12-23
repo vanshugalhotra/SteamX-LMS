@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
 import { Pagination } from '@/components/ui/pagination';
 import { useActiveTeacherSearch } from '@/features/admin/users/queries';
@@ -21,6 +22,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
   const [teacherId, setTeacherId] = useState('');
   const [page, setPage] = useState(1);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const teachers = useDeliveryTeachers({
     deliveryId: delivery.id,
     page,
@@ -55,11 +57,16 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
       toast.success('Teacher removed');
     } catch (error) {
       setActionError(getErrorMessage(error));
+    } finally {
+      setRemoving(null);
     }
   };
 
   const columns = getDeliveryTeacherColumns(
-    (id) => void remove(id),
+    (id) => {
+      const row = teachers.data?.items.find((item) => item.teacherId === id);
+      if (row) setRemoving({ id, name: row.name });
+    },
     pending,
     removeTeacher.isPending ? removeTeacher.variables.teacherId : null,
   );
@@ -118,6 +125,21 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
           />
         )}
       </section>
+      <ConfirmDialog
+        open={removing !== null}
+        tone="danger"
+        title={`Remove ${removing?.name ?? 'this teacher'} from ${delivery.displayName}?`}
+        description="They lose access to this delivery. You can assign them again later."
+        confirmLabel="Remove teacher"
+        pending={removeTeacher.isPending}
+        pendingLabel="Removing…"
+        onConfirm={() => {
+          if (removing) void remove(removing.id);
+        }}
+        onCancel={() => {
+          setRemoving(null);
+        }}
+      />
     </div>
   );
 }

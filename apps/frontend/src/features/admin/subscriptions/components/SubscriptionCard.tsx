@@ -2,11 +2,13 @@ import { CreditCard, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { stretchedLinkClass } from '@/components/ui/stretched-link';
 import { formatDate } from '@/lib/date-helper';
 import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { SubscriptionStatusBadge } from './SubscriptionStatusBadge';
 import type { Subscription } from '../model/types';
@@ -46,7 +48,7 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
   };
 
   return (
-    <article className="overflow-hidden rounded-3xl bg-white shadow-md transition-shadow hover:shadow-lg">
+    <article className="relative isolate overflow-hidden rounded-3xl bg-white shadow-md transition-shadow hover:shadow-lg">
       <div
         className={cn(
           'relative grid min-h-36 place-items-center overflow-hidden p-4 text-center',
@@ -68,7 +70,14 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
       </div>
       <div className="space-y-3 p-4">
         <div className="min-w-0">
-          <h2 className="truncate text-[13px] font-semibold">{subscription.courseTitle}</h2>
+          <h2 className="text-[13px] font-semibold">
+            <Link
+              to={PATHS.admin.subscriptionEdit(subscription.id)}
+              className={cn(stretchedLinkClass, 'truncate')}
+            >
+              {subscription.courseTitle}
+            </Link>
+          </h2>
           <p className="mt-0.5 truncate text-[11px] text-gray-600">{subscription.schoolName}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -94,7 +103,7 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
             />
           </div>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="relative z-10 flex flex-wrap gap-2">
           <ButtonLink
             to={PATHS.admin.subscriptionEdit(subscription.id)}
             variant="outline"
@@ -130,8 +139,9 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
       </div>
       <ConfirmDialog
         open={revokeOpen}
-        title="Revoke this subscription?"
-        description="Upcoming access will be removed. Current access will end immediately. This action cannot be undone."
+        tone="danger"
+        title={`Revoke ${subscription.courseTitle} for ${subscription.schoolName}?`}
+        description="Teachers and students lose access to the course immediately. This cannot be undone."
         confirmLabel="Revoke subscription"
         pending={revoke.isPending}
         pendingLabel="Revoking…"

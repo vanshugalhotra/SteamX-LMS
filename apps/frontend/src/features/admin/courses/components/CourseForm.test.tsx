@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import type { Course } from '../model/types';
@@ -35,7 +36,7 @@ const createdCourse: Course = {
 };
 
 function renderCourseForm(onDone = vi.fn()) {
-  render(<CourseForm onDone={onDone} onCancel={vi.fn()} />);
+  render(<CourseForm onDone={onDone} onCancel={vi.fn()} />, { wrapper: TestRouter });
   return onDone;
 }
 

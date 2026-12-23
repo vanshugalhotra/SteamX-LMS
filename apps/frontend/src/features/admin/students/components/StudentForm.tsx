@@ -3,10 +3,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormActions } from '@/components/form/FormActions';
 import type { AsyncOption } from '@/components/ui/async-select';
 import {
@@ -62,7 +64,8 @@ interface StudentFormProps {
   student?: User;
   schoolName?: string;
   classLabel?: string;
-  onDone: () => void;
+  /** Called after a create. Saving an edit stays on the page. */
+  onDone?: () => void;
   onCancel: () => void;
 }
 
@@ -84,6 +87,7 @@ export function StudentForm({
   // Set after create; the page closes only once the slip is dismissed.
   const [slip, setSlip] = useState<CredentialSlipData | null>(null);
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
+  const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
   const [selectedSchool, setSelectedSchool] = useState<AsyncOption | null>(null);
   const [selectedClass, setSelectedClass] = useState<AsyncOption | null>(null);
 
@@ -91,15 +95,24 @@ export function StudentForm({
     register,
     control,
     handleSubmit,
+    reset,
+    resetField,
     setError,
     setFocus,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<StudentFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(student ? editStudentSchema : createStudentSchema),
     defaultValues: toDefaults(student, schoolName, delivery?.schoolId),
   });
+
+  // Read-only fields: the school name loads later, and a rename changes the SteamX ID.
+  const steamxId = student?.steamxId ?? '';
+  useEffect(() => {
+    resetField('schoolName', { defaultValue: schoolName ?? '' });
+    resetField('steamxId', { defaultValue: steamxId });
+  }, [schoolName, steamxId, resetField]);
 
   // A class section belongs to one school, so choosing another school clears the class.
   const schoolId = useWatch({ control, name: 'schoolId' });
@@ -155,7 +168,7 @@ export function StudentForm({
     setFormErrors(getErrorMessages(error));
   };
 
-  const onSubmit = handleSubmit(async (values) => {
+  const save = async (values: StudentFormValues) => {
     if (busy) return;
     setFormErrors([]);
     try {
@@ -173,7 +186,9 @@ export function StudentForm({
           try {
             await updateStatus.mutateAsync({ id: student.id, status: values.status });
           } catch (error) {
-            // Details are already saved; only the status change failed.
+            // Details are already saved; only the status change is still unsaved.
+            reset({ ...values, status: student.status });
+            setValue('status', values.status, { shouldDirty: true });
             setFormErrors([
               `Details saved, but the status was not changed. ${getErrorMessage(error)}`,
             ]);
@@ -214,8 +229,8 @@ export function StudentForm({
         setSlip({ name: created.name, steamxId: created.steamxId, password: values.password });
         return;
       }
+      reset(values);
       toast.success('Changes saved');
-      onDone();
     } catch (error) {
       if (!student && hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
         createAttempt.renew();
@@ -223,11 +238,19 @@ export function StudentForm({
         toast.message(
           'Student was already created. The list has been refreshed. If you did not see the temporary password, reset the student’s password from the directory.',
         );
-        onDone();
+        onDone?.();
         return;
       }
       showError(error);
     }
+  };
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (student?.status === 'ACTIVE' && values.status === 'INACTIVE') {
+      setConfirmingDeactivation(true);
+      return;
+    }
+    await save(values);
   });
 
   return (
@@ -348,17 +371,35 @@ export function StudentForm({
             onClose={() => {
               setRenameDialogOpen(false);
             }}
-            onSuccess={onDone}
           />
         )}
         <CredentialSlipDialog
           data={slip}
           onDone={() => {
             setSlip(null);
-            onDone();
+            onDone?.();
           }}
         />
       </form>
+      {/* Once the slip shows, the account exists and there is nothing left to save. */}
+      <UnsavedChangesGuard when={isDirty && !isSubmitting && slip === null} />
+      <ConfirmDialog
+        open={confirmingDeactivation}
+        tone="danger"
+        title={`Deactivate ${student?.name ?? 'this student'}?`}
+        description="They will not be able to sign in until you activate the account again. Nothing is deleted."
+        confirmLabel="Save and deactivate"
+        pending={busy}
+        pendingLabel="Saving…"
+        onConfirm={() => {
+          void handleSubmit(save)().finally(() => {
+            setConfirmingDeactivation(false);
+          });
+        }}
+        onCancel={() => {
+          setConfirmingDeactivation(false);
+        }}
+      />
       <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <StudentLivePreview
           name={values.name ?? ''}
@@ -370,7 +411,7 @@ export function StudentForm({
           filledRequired={filledRequired}
           requiredFieldCount={requiredValues.length}
         />
-        {!delivery && <StudentDirectory currentId={student?.id} />}
+        {student && <StudentDirectory currentId={student.id} />}
       </div>
     </div>
   );

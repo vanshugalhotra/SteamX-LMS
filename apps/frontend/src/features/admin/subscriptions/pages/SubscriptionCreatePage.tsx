@@ -12,7 +12,7 @@ export function SubscriptionCreatePage() {
   return (
     <SubscriptionFormLayout
       title="New subscription"
-      subtitle="Grant a school access to an active course for a defined term."
+      subtitle="Grant a school access to a published course for a defined term."
     >
       <SubscriptionForm mode="create" onDone={backToDirectory} onCancel={backToDirectory} />
     </SubscriptionFormLayout>

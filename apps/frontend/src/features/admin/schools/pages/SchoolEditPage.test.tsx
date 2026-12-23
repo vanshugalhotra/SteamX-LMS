@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PATHS } from '@/lib/paths';
 import type { School } from '../model/types';
@@ -40,11 +41,11 @@ const school: School = {
 function renderPage(roleKey: string) {
   mocks.useSession.mockReturnValue({ roleKey });
   return render(
-    <MemoryRouter initialEntries={[PATHS.admin.schoolEdit(school.id)]}>
+    <TestRouter initialEntries={[PATHS.admin.schoolEdit(school.id)]}>
       <Routes>
         <Route path={PATHS.admin.schoolEdit(':id')} element={<SchoolEditPage />} />
       </Routes>
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 

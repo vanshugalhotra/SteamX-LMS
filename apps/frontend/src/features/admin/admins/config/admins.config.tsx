@@ -33,6 +33,7 @@ export const adminColumns: DataTableColumn<UserListItem>[] = [
   },
   {
     key: 'actions',
+    interactive: true,
     header: '',
     width: 'auto',
     className: 'md:justify-self-end',

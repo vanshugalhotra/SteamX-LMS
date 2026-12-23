@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { FormActions } from '@/components/form/FormActions';
 import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
@@ -14,7 +15,8 @@ import { useCreateCourse, useUpdateCourse } from '../queries';
 
 interface CourseFormProps {
   course?: Course;
-  onDone: (createdCourseId?: string) => void;
+  /** Called after a create. Saving an edit stays on the page. */
+  onDone?: (createdCourseId: string) => void;
   onCancel: () => void;
 }
 
@@ -26,8 +28,9 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
     register,
     control,
     handleSubmit,
+    reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<CourseFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(courseSchema),
@@ -64,12 +67,12 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
     try {
       if (course) {
         await update.mutateAsync({ id: course.id, body });
+        reset(values);
         toast.success('Course changes saved');
-        onDone();
       } else {
         const createdCourse = await create.mutateAsync(body);
         toast.success('Course created as a draft');
-        onDone(createdCourse.id);
+        onDone?.(createdCourse.id);
       }
     } catch (error) {
       showError(error);
@@ -100,6 +103,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
           showRequiredNote
         />
       </form>
+      <UnsavedChangesGuard when={isDirty && !isSubmitting} />
       <CourseStatusSection course={course} />
     </div>
   );

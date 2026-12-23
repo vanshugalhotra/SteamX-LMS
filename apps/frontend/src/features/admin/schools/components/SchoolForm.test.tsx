@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import type { School } from '../model/types';
 
 const { createSchoolMock, updateSchoolMock, updateSchoolStatusMock } = vi.hoisted(() => ({
@@ -32,9 +32,9 @@ describe('SchoolForm', () => {
     const user = userEvent.setup();
 
     render(
-      <MemoryRouter>
+      <TestRouter>
         <SchoolForm onDone={vi.fn()} onCancel={vi.fn()} />
-      </MemoryRouter>,
+      </TestRouter>,
     );
 
     expect(screen.getByText('Your new school')).toBeInTheDocument();
@@ -46,7 +46,7 @@ describe('SchoolForm', () => {
       'aria-valuenow',
       '0',
     );
-    expect(screen.getByRole('region', { name: 'School Directory' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'School Directory' })).not.toBeInTheDocument();
     expect(screen.queryByText('Active', { selector: 'span' })).not.toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox', { name: /School name/ }), 'River Valley School');
@@ -80,9 +80,9 @@ describe('SchoolForm', () => {
     };
 
     render(
-      <MemoryRouter>
+      <TestRouter>
         <SchoolForm school={school} onDone={vi.fn()} onCancel={vi.fn()} />
-      </MemoryRouter>,
+      </TestRouter>,
     );
 
     const form = screen.getByRole('textbox', { name: /School name/ }).closest('form');

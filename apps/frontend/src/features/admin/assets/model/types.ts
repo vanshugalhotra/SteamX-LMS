@@ -35,7 +35,10 @@ export interface AssetListParams {
   status?: AssetStatus;
   fileStatus?: AssetFileStatus;
   search?: string;
+  sort?: AssetSort;
 }
+
+export type AssetSort = 'created' | 'title' | 'updated';
 
 export interface AssetFile {
   id: string;

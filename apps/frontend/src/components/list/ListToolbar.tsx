@@ -15,6 +15,7 @@ interface SearchBoxProps {
   maxLength?: number;
   className?: string;
   iconPosition?: 'start' | 'end';
+  /** Shows the Ctrl K hint. Only for a box that the shortcut focuses. */
   shortcut?: boolean;
 }
 
@@ -26,7 +27,7 @@ export function SearchBox({
   maxLength,
   className,
   iconPosition = 'end',
-  shortcut = true,
+  shortcut = false,
 }: SearchBoxProps) {
   return (
     <label

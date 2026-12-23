@@ -9,7 +9,7 @@ const notices: Partial<
   DRAFT: {
     icon: CircleAlert,
     className: 'bg-brand-draft text-brand-draft-ink',
-    text: 'This course is a draft. Students can’t see its content until it’s active.',
+    text: 'This course is a draft. Students can’t see its content until it’s published.',
   },
   ARCHIVED: {
     icon: Archive,

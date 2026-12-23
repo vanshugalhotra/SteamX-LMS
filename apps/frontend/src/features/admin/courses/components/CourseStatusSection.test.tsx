@@ -80,7 +80,7 @@ describe('CourseStatusSection', () => {
     render(<CourseStatusSection course={archivedCourse} compact />);
 
     await user.click(screen.getByRole('button', { name: 'Publish again' }));
-    expect(screen.getByText('Publish course again?')).toBeInTheDocument();
+    expect(screen.getByText(`Publish “${course.title}” again?`)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Confirm Publish again' }));
 

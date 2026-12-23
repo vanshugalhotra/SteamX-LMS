@@ -29,6 +29,9 @@ interface AssignmentTemplateFiltersProps {
   onRetryOutline: () => void;
 }
 
+const labelOf = (options: AsyncOption[], value: string) =>
+  options.find((option) => option.value === value)?.label;
+
 export function AssignmentTemplateFilters({
   courseId,
   moduleId,
@@ -60,11 +63,11 @@ export function AssignmentTemplateFilters({
         <label className="min-w-0 text-xs font-semibold text-gray-600">
           Course
           <AsyncSelect
-            key={courseId || 'all-courses'}
             aria-label="Filter by course"
             value={courseId}
             onChange={onCourseChange}
             useSearch={(search) => staticOptionSearch(courseOptions, search)}
+            initialLabel={labelOf(courseOptions, courseId)}
             placeholder="All courses"
             disabled={coursesPending}
           />
@@ -72,24 +75,24 @@ export function AssignmentTemplateFilters({
         <label className="min-w-0 text-xs font-semibold text-gray-600">
           Module
           <AsyncSelect
-            key={`${courseId}-${moduleId}`}
             aria-label="Filter by module"
             value={moduleId}
             disabled={!courseId || outlinePending}
             onChange={onModuleChange}
             useSearch={(search) => staticOptionSearch(moduleOptions, search)}
+            initialLabel={labelOf(moduleOptions, moduleId)}
             placeholder={courseId ? 'All modules' : 'Choose a course first'}
           />
         </label>
         <label className="min-w-0 text-xs font-semibold text-gray-600">
           Lesson
           <AsyncSelect
-            key={`${moduleId}-${lessonId}`}
             aria-label="Filter by lesson"
             value={lessonId}
             disabled={!moduleId || outlinePending}
             onChange={onLessonChange}
             useSearch={(search) => staticOptionSearch(lessonOptions, search)}
+            initialLabel={labelOf(lessonOptions, lessonId)}
             placeholder={moduleId ? 'All lessons' : 'Choose a module first'}
           />
         </label>

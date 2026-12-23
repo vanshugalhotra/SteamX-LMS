@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { PATHS } from '@/lib/paths';
 import { AdminLayout } from './AdminLayout';
-import { HeaderSlot } from './HeaderSlot';
 
 vi.mock('@/features/auth/queries', () => ({
   useSession: () => ({ name: 'Alex Admin', roleKey: 'admin' }),
@@ -35,9 +34,7 @@ function renderLayout(initialPath = PATHS.admin.schools) {
             path="schools"
             element={
               <>
-                <HeaderSlot>
-                  <input type="search" aria-label="Search by name or code" />
-                </HeaderSlot>
+                <input type="search" aria-label="Search schools" />
                 <h1>Schools page</h1>
               </>
             }
@@ -166,13 +163,13 @@ describe('AdminLayout navigation', () => {
     );
   });
 
-  it('places the Schools search between the accessible date and profile in the top bar', () => {
+  it('places the page search between the accessible date and profile in the top bar', () => {
     renderLayout();
 
     const now = new Date();
     const weekday = now.toLocaleDateString('en-GB', { weekday: 'long' });
     const date = screen.getByText(weekday).closest('time');
-    const search = screen.getByRole('searchbox', { name: 'Search by name or code' });
+    const search = screen.getByRole('combobox', { name: 'Search or jump to a page' });
     const profile = screen.getByRole('group', { name: 'Alex Admin, admin' });
     const topRow = screen.getByRole('banner').firstElementChild;
 
@@ -188,6 +185,15 @@ describe('AdminLayout navigation', () => {
     expect(topRow).toContainElement(date);
     expect(topRow).toContainElement(search);
     expect(topRow).toContainElement(profile);
+  });
+
+  it('focuses the page search with Ctrl+K even when the page has its own search', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+
+    await user.keyboard('{Control>}k{/Control}');
+
+    expect(screen.getByRole('combobox', { name: 'Search or jump to a page' })).toHaveFocus();
   });
 
   it('closes the drawer after selecting a route and focuses the new page landmark', async () => {

@@ -23,7 +23,10 @@ export interface DeliveryListParams {
   courseId?: string;
   academicYear?: string;
   status?: DeliveryStatus;
+  sort?: DeliverySort;
 }
+
+export type DeliverySort = 'created' | 'course' | 'label' | 'year';
 
 export type ReleaseLessonAudience = 'TEACHER_ONLY' | 'STUDENT';
 export type ModuleReleaseState = 'NONE' | 'PARTIAL' | 'ALL';

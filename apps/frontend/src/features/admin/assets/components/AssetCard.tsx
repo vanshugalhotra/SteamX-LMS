@@ -25,7 +25,7 @@ export function AssetCard({ asset, onToggleStatus, statusPending }: AssetCardPro
   const toggleLabel = statusActionLabel(asset.status);
 
   return (
-    <article className="relative flex min-w-0 flex-col overflow-hidden rounded-3xl bg-white shadow-md focus-within:ring-2 focus-within:ring-ring/40">
+    <article className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl bg-white shadow-md focus-within:ring-2 focus-within:ring-ring/40">
       <div
         className={cn(
           'relative grid h-36 place-items-center overflow-hidden',

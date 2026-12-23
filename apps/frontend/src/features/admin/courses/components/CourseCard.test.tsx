@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Course } from '../model/types';
 
@@ -60,9 +60,9 @@ const course: Course = {
 
 function renderCard(item = course) {
   return render(
-    <MemoryRouter>
+    <TestRouter>
       <CourseCard course={item} />
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 
@@ -104,9 +104,9 @@ describe('CourseCard actions menu', () => {
     await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
     await user.click(screen.getByRole('button', { name: 'Publish' }));
 
-    expect(screen.getByText('Publish course?')).toBeVisible();
+    expect(screen.getByText('Publish “Robotics”?')).toBeVisible();
     expect(
-      screen.getByText('“Robotics” will be published and made available for use.'),
+      screen.getByText('The course becomes available for new subscriptions and deliveries.'),
     ).toBeVisible();
     expect(updateStatusMutateAsync).not.toHaveBeenCalled();
 

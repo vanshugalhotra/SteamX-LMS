@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { PATHS } from '@/lib/paths';
 import type { CourseOutline } from '../model/types';
 
@@ -116,12 +117,12 @@ function mockOutline(overrides: Partial<OutlineQueryResult> = {}) {
 
 function pageElement() {
   return (
-    <MemoryRouter initialEntries={[PATHS.admin.courseCurriculum('course-1')]}>
+    <TestRouter initialEntries={[PATHS.admin.courseCurriculum('course-1')]}>
       <Routes>
         <Route path={PATHS.admin.courseCurriculum(':id')} element={<CourseCurriculumPage />} />
         <Route path={PATHS.admin.lessonEdit(':id')} element={<div>Lesson editor route</div>} />
       </Routes>
-    </MemoryRouter>
+    </TestRouter>
   );
 }
 
@@ -172,7 +173,7 @@ describe('CourseCurriculumPage', () => {
     renderPage();
 
     expect(screen.getByRole('note')).toHaveTextContent(
-      'Students can’t see its content until it’s active.',
+      'Students can’t see its content until it’s published.',
     );
   });
 
@@ -383,8 +384,8 @@ describe('CourseCurriculumPage', () => {
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Publish lesson' }));
 
-    expect(screen.getByText('Publish lesson?')).toBeInTheDocument();
-    expect(screen.getByText(/module must also be active/)).toBeInTheDocument();
+    expect(screen.getByText('Publish “Teaching notes: lab setup”?')).toBeInTheDocument();
+    expect(screen.getByText(/module must be published first/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Publish lesson' }));
 
     expect(updateLessonStatusMutateAsync).toHaveBeenCalledWith({
@@ -493,7 +494,7 @@ describe('CourseCurriculumPage', () => {
       screen.getByRole('button', { name: 'Actions for lesson How plants make food' }),
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Archive lesson' }));
-    expect(screen.getByText('Archive lesson?')).toBeInTheDocument();
+    expect(screen.getByText('Archive “How plants make food”?')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Archive lesson' }));
 
     expect(updateLessonStatusMutateAsync).toHaveBeenCalledWith({
@@ -511,7 +512,7 @@ describe('CourseCurriculumPage', () => {
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Actions for module Plants & Energy' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Archive module' }));
-    expect(screen.getByText(/and its active lessons will be archived/)).toBeInTheDocument();
+    expect(screen.getByText(/Its published lessons are archived too/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Archive module' }));
 
     expect(updateModuleStatusMutateAsync).toHaveBeenCalledWith({
@@ -534,7 +535,7 @@ describe('CourseCurriculumPage', () => {
     await user.click(screen.getByRole('button', { name: 'Actions for module Plants & Energy' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Publish module' }));
 
-    expect(screen.getByText('Publish module?')).toBeInTheDocument();
+    expect(screen.getByText('Publish “Plants & Energy”?')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Publish module' }));
 
     expect(updateModuleStatusMutateAsync).toHaveBeenCalledWith({
@@ -560,7 +561,7 @@ describe('CourseCurriculumPage', () => {
     renderPage();
     expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
 
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
   });
 
@@ -575,7 +576,7 @@ describe('CourseCurriculumPage', () => {
 
     expect(screen.getByRole('heading', { name: 'Plants & Energy' })).toBeVisible();
     expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
   });
 });

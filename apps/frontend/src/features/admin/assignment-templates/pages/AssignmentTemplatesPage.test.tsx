@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssignmentTemplateSummary } from '../model/types';
 
@@ -23,17 +23,14 @@ vi.mock('@/features/admin/courses/queries', () => ({
   useCourses: useCoursesMock,
   useCourseOutline: useCourseOutlineMock,
 }));
-vi.mock('@/features/admin/components/HeaderSlot', () => ({
-  HeaderSlot: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 import { AssignmentTemplatesPage } from './AssignmentTemplatesPage';
 
 const template: AssignmentTemplateSummary = {
   id: 'template-1',
-  courseId: 'course-1',
-  moduleId: 'module-1',
-  lessonId: 'lesson-1',
+  courseId: '22222222-2222-4222-8222-222222222222',
+  moduleId: '33333333-3333-4333-8333-333333333333',
+  lessonId: '44444444-4444-4444-8444-444444444444',
   title: 'Light sensor reflection',
   status: 'ACTIVE',
   itemCount: 2,
@@ -47,7 +44,10 @@ const template: AssignmentTemplateSummary = {
 describe('AssignmentTemplatesPage', () => {
   beforeEach(() => {
     useCoursesMock.mockReturnValue({
-      data: { items: [{ id: 'course-1', title: 'Robotics' }], total: 1 },
+      data: {
+        items: [{ id: '22222222-2222-4222-8222-222222222222', title: 'Robotics' }],
+        total: 1,
+      },
       isPending: false,
       isError: false,
       refetch: vi.fn(),
@@ -55,7 +55,11 @@ describe('AssignmentTemplatesPage', () => {
     useCourseOutlineMock.mockReturnValue({
       data: {
         modules: [
-          { id: 'module-1', title: 'Sensors', lessons: [{ id: 'lesson-1', title: 'Light' }] },
+          {
+            id: '33333333-3333-4333-8333-333333333333',
+            title: 'Sensors',
+            lessons: [{ id: '44444444-4444-4444-8444-444444444444', title: 'Light' }],
+          },
         ],
       },
       isPending: false,
@@ -72,9 +76,9 @@ describe('AssignmentTemplatesPage', () => {
 
   function renderPage() {
     return render(
-      <MemoryRouter>
+      <TestRouter>
         <AssignmentTemplatesPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
   }
 
@@ -92,15 +96,17 @@ describe('AssignmentTemplatesPage', () => {
       expect(useAssignmentTemplatesMock).toHaveBeenLastCalledWith(
         expect.objectContaining({
           page: 1,
-          courseId: 'course-1',
-          moduleId: 'module-1',
-          lessonId: 'lesson-1',
+          courseId: '22222222-2222-4222-8222-222222222222',
+          moduleId: '33333333-3333-4333-8333-333333333333',
+          lessonId: '44444444-4444-4444-8444-444444444444',
           status: 'ACTIVE',
         }),
       );
     });
-    await user.click(screen.getByRole('combobox', { name: 'Filter by course' }));
-    await user.clear(screen.getByRole('combobox', { name: 'Filter by course' }));
+    await user.click(screen.getByRole('button', { name: 'Clear Filter by course' }));
+    expect(useAssignmentTemplatesMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ courseId: undefined, moduleId: undefined, lessonId: undefined }),
+    );
     expect(screen.getByRole('combobox', { name: 'Filter by module' })).toHaveValue('');
     expect(screen.getByRole('combobox', { name: 'Filter by lesson' })).toHaveValue('');
   });
@@ -157,7 +163,7 @@ describe('AssignmentTemplatesPage', () => {
 
   it('provides edit navigation for existing template rows', () => {
     renderPage();
-    expect(screen.getByRole('link', { name: 'Edit Light sensor reflection' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Light sensor reflection/ })).toHaveAttribute(
       'href',
       '/steamx/admin/assignment-templates/template-1/edit',
     );
@@ -185,11 +191,11 @@ describe('AssignmentTemplatesPage', () => {
       refetch: vi.fn(),
     });
     rerender(
-      <MemoryRouter>
+      <TestRouter>
         <AssignmentTemplatesPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
-    expect(screen.getByText('No assignment templates yet.')).toBeInTheDocument();
+    expect(screen.getByText('No templates yet')).toBeInTheDocument();
     useAssignmentTemplatesMock.mockReturnValue({
       data: undefined,
       isPending: false,
@@ -197,9 +203,9 @@ describe('AssignmentTemplatesPage', () => {
       refetch: vi.fn(),
     });
     rerender(
-      <MemoryRouter>
+      <TestRouter>
         <AssignmentTemplatesPage />
-      </MemoryRouter>,
+      </TestRouter>,
     );
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });

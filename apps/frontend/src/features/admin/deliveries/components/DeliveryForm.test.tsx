@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Delivery } from '../model/types';
 
@@ -70,7 +71,9 @@ describe('DeliveryForm', () => {
   it('creates a delivery with the selected school, course, year, and name', async () => {
     const user = userEvent.setup();
     const onDone = vi.fn();
-    render(<DeliveryForm mode="create" onDone={onDone} onCancel={vi.fn()} />);
+    render(<DeliveryForm mode="create" onDone={onDone} onCancel={vi.fn()} />, {
+      wrapper: TestRouter,
+    });
 
     await user.click(screen.getByRole('combobox', { name: 'School *' }));
     await user.click(screen.getByRole('option', { name: 'North School' }));
@@ -93,7 +96,9 @@ describe('DeliveryForm', () => {
 
   it('rejects an invalid academic-year format without creating a delivery', async () => {
     const user = userEvent.setup();
-    render(<DeliveryForm mode="create" onDone={vi.fn()} onCancel={vi.fn()} />);
+    render(<DeliveryForm mode="create" onDone={vi.fn()} onCancel={vi.fn()} />, {
+      wrapper: TestRouter,
+    });
 
     await user.click(screen.getByRole('combobox', { name: 'School *' }));
     await user.click(screen.getByRole('option', { name: 'North School' }));
@@ -111,7 +116,9 @@ describe('DeliveryForm', () => {
   it('updates only the delivery name when renaming', async () => {
     const user = userEvent.setup();
     const onDone = vi.fn();
-    render(<DeliveryForm mode="rename" delivery={delivery} onDone={onDone} onCancel={vi.fn()} />);
+    render(<DeliveryForm mode="rename" delivery={delivery} onDone={onDone} onCancel={vi.fn()} />, {
+      wrapper: TestRouter,
+    });
 
     const name = screen.getByLabelText('Name *');
     await user.clear(name);

@@ -61,11 +61,12 @@ export function CurriculumModuleSection({
   const canPublish = module.status !== 'ACTIVE';
   const publishLabel = module.status === 'ARCHIVED' ? 'Publish module again' : 'Publish module';
   const lessonStatusTitle = lessonStatusAction ? lessonStatusAction.lesson.title : '';
-  const confirmationTitle = confirmStatus === 'ACTIVE' ? 'Publish module?' : 'Archive module?';
+  const confirmationTitle =
+    confirmStatus === 'ACTIVE' ? `Publish “${module.title}”?` : `Archive “${module.title}”?`;
   const confirmationDescription =
     confirmStatus === 'ACTIVE'
-      ? `“${module.title}” will be activated. The course must also be active before this module can be published.`
-      : `“${module.title}” and its active lessons will be archived. They will no longer be available for new use.`;
+      ? 'Students will see its published lessons once a teacher releases them. The course must be published first.'
+      : 'Its published lessons are archived too. Lessons already released stay available. You can publish the module again later, but then its lessons need publishing again as well.';
   const confirmLabel = confirmStatus === 'ACTIVE' ? publishLabel : 'Archive module';
   const isLessonPublishing = lessonStatusAction?.status === 'ACTIVE';
 
@@ -223,6 +224,7 @@ export function CurriculumModuleSection({
       </ol>
       <ConfirmDialog
         open={confirmStatus !== null}
+        tone={confirmStatus === 'ARCHIVED' ? 'danger' : 'default'}
         title={confirmationTitle}
         description={confirmationDescription}
         confirmLabel={confirmLabel}
@@ -237,11 +239,12 @@ export function CurriculumModuleSection({
       />
       <ConfirmDialog
         open={lessonStatusAction !== null}
-        title={isLessonPublishing ? 'Publish lesson?' : 'Archive lesson?'}
+        tone={isLessonPublishing ? 'default' : 'danger'}
+        title={`${isLessonPublishing ? 'Publish' : 'Archive'} “${lessonStatusTitle}”?`}
         description={
           isLessonPublishing
-            ? `“${lessonStatusTitle}” will be activated. Its module must also be active before this lesson can be published.`
-            : `“${lessonStatusTitle}” will be archived and no longer available for new use.`
+            ? 'Students will see the lesson once a teacher releases it. Its module must be published first.'
+            : 'It can no longer be released. Where it is already released, it stays available. You can publish it again later.'
         }
         confirmLabel={isLessonPublishing ? 'Publish lesson' : 'Archive lesson'}
         pending={lessonStatusUpdating}

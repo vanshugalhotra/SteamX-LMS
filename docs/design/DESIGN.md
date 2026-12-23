@@ -79,11 +79,12 @@ Use the shared components; don't restyle them per page. If a page needs somethin
 
 - **`components/ui/`:**
   - Actions: `Button` (`default` primary, `secondary`, `ghost`, `danger`, `dangerOutline`, `brand` navy for header panels; `loading` prop), `ButtonLink`, `CopyButton`, `ActionMenu` (dropdown), `Tooltip`.
-  - Form controls: `Input`, `Textarea`, `Select`, `PasswordInput`, `NewPasswordInput`, `Checkbox`/`Radio` (`choice.tsx`), `Switch`, `SegmentedControl`, `AsyncSelect`, `FormField`.
-  - Data and status: `Table` (sortable, selectable, dense), `DataTable` (responsive card list), `Pagination`, `Badge`, `StatusBadge`, `AvatarInitial`, `Progress`, `StatsCard`, `Card`.
-  - Feedback: `Alert`, `Toaster` (call `toast.*` from `sonner`), `Modal`, `ConfirmDialog` (`tone="danger"` for destructive actions), `EmptyState`, `Skeleton`, `Spinner`.
+  - Form controls: `Input`, `Textarea`, `Select`, `PasswordInput`, `NewPasswordInput`, `Checkbox`/`Radio` (`choice.tsx`), `Switch`, `SegmentedControl`, `AsyncSelect`, `FormField`. `AsyncSelect` has a clear button; pass `initialLabel` when its value can come from the URL or a saved record.
+  - Data and status: `Table` (sortable, selectable, dense), `DataTable` (responsive card list; `getRowLink` makes the whole row open the record), `Pagination`, `Badge`, `StatusBadge`, `AvatarInitial`, `Progress`, `StatsCard`, `Card`.
+  - Feedback: `Alert`, `Toaster` (call `toast.*` from `sonner`), `Modal`, `ConfirmDialog` (`tone="danger"` for destructive actions), `EmptyState`, `RecordError` (edit and detail pages: not found, or failed to load), `Skeleton`, `Spinner`.
   - Navigation: `Tabs`, `Breadcrumb`, `BackLink`.
-- **`components/form/`:** `FormPageLayout`, `FormSection`, `FormRenderer` (config-driven fields), `FormActions` (sticky save bar).
+- **`components/form/`:** `FormPageLayout`, `FormSection`, `FormRenderer` (config-driven fields), `FormActions` (sticky save bar), `UnsavedChangesGuard`.
+- **`components/list/`:** `ListPageHeader`, `SearchBox` and `ListToolbar` (status chips), `SortSelect`, `ListResults` (dims stale results, pagination), `ListError`, `ListEmptyState`, `DirectoryList`.
 - **Icons:** Lucide only, stroke width 1.75, 16 or 20px.
 - **Focus:** 2px `primary` ring on every interactive element. Tab order follows reading order.
 
@@ -94,15 +95,18 @@ Use the shared components; don't restyle them per page. If a page needs somethin
 - **Inputs:** 44px tall (48px on the login screens); read-only fields have a grey fill; disabled fields are dimmed.
 - **Validation:** on blur (`mode: 'onTouched'`). Keep the user's input after a server error.
 - **Save bar:** `FormActions` sticks to the bottom. Cancel sits left of the main action; the main action names what it does and shows "Saving…" while busy.
-- **Leaving:** warn before leaving with unsaved changes (`useUnsavedChangesGuard`).
+- **After saving:** an edit stays on the page, shows a toast and resets the form to the saved values. A create goes on to its next step.
+- **Leaving:** render `<UnsavedChangesGuard when={isDirty && !isSubmitting} />` in every form page. It covers links, Back, Cancel, refresh and closing the tab.
 
 ## 8. Behaviour
 
 - **List pages:**
-  - Search, relevant filters and a sensible default sort.
+  - Search beside the filters, relevant filters and a sensible default sort. The header always keeps the portal-wide search.
+  - Search, filters, sort and page live in the URL (`useUrlListParams`), so refresh, Back and shared links restore them. Done for admin; teacher lists still use `useListParams`.
   - Result count and pagination.
   - Loading skeleton.
-  - Empty state with a next step.
+  - Two empty states: "No X yet" with the add button, and "No X match your filters" with Clear filters.
+  - The whole row or card opens the record.
   - Error state with a Retry button.
 - **Dangerous actions:** delete, deactivate, revoke and remove use a confirm dialog that names the thing and says what will happen.
 - **Sensitive results:** a new account or a password reset is shown once, with a copy button and a "this will not be shown again" note.

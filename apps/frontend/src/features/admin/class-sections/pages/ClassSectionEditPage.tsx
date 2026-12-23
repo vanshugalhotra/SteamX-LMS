@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { ApiError } from '@/lib/api-client';
+import { RecordError } from '@/components/ui/record-error';
 import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useSchoolNames } from '../../schools/queries';
@@ -29,7 +28,7 @@ export function ClassSectionEditPage() {
     remove.mutate(id, {
       onSuccess: () => {
         toast.success('Class section deleted');
-        backToList();
+        void navigate(PATHS.admin.classSections, { state: { discardChanges: true } });
       },
       onError: (e) => {
         setConfirming(false);
@@ -53,29 +52,21 @@ export function ClassSectionEditPage() {
       />
     );
   } else if (error) {
-    const notFound = error instanceof ApiError && error.status === 404;
     content = (
-      <div className="space-y-3">
-        <Alert>{notFound ? 'Class section not found.' : getErrorMessage(error)}</Alert>
-        {!notFound && (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void refetch();
-            }}
-          >
-            Retry
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Class section"
+        error={error}
+        backTo={PATHS.admin.classSections}
+        backLabel="Back to class sections"
+        onRetry={() => void refetch()}
+      />
     );
   } else {
     content = (
       <ClassSectionForm
-        key={`${section.id}-${schoolName}`}
+        key={section.id}
         section={section}
         schoolName={schoolName}
-        onDone={backToList}
         onCancel={backToList}
         actions={
           <>
@@ -95,8 +86,9 @@ export function ClassSectionEditPage() {
             </div>
             <ConfirmDialog
               open={confirming}
-              title="Delete class section?"
-              description={`"${classSectionLabel(section)}" will be removed permanently.`}
+              tone="danger"
+              title={`Delete ${classSectionLabel(section)}?`}
+              description="The class section will be deleted permanently. This cannot be undone."
               confirmLabel="Delete"
               pending={remove.isPending}
               pendingLabel="Deleting…"

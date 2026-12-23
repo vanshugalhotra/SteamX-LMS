@@ -95,7 +95,9 @@ describe('SchoolPurgeAction', () => {
     const { invalidate, remove, onPurged } = renderAction();
 
     await user.click(screen.getByRole('button', { name: 'Permanently delete school data' }));
-    const dialog = screen.getByRole('dialog', { name: 'Permanently delete school data?' });
+    const dialog = screen.getByRole('dialog', {
+      name: 'Permanently delete all data of Greenfield Public School?',
+    });
     expect(dialog).toHaveTextContent(
       'All users, deliveries, enrollments, assignments, submissions',
     );
@@ -151,7 +153,9 @@ describe('SchoolPurgeAction', () => {
     renderAction();
 
     await user.click(screen.getByRole('button', { name: 'Permanently delete school data' }));
-    const dialog = screen.getByRole('dialog', { name: 'Permanently delete school data?' });
+    const dialog = screen.getByRole('dialog', {
+      name: 'Permanently delete all data of Greenfield Public School?',
+    });
     await user.type(within(dialog).getByRole('textbox'), school.code);
     await user.click(within(dialog).getByRole('button', { name: 'Permanently delete data' }));
 
@@ -165,7 +169,9 @@ describe('SchoolPurgeAction', () => {
     const { invalidate, onPurged } = renderAction();
 
     await user.click(screen.getByRole('button', { name: 'Permanently delete school data' }));
-    const dialog = screen.getByRole('dialog', { name: 'Permanently delete school data?' });
+    const dialog = screen.getByRole('dialog', {
+      name: 'Permanently delete all data of Greenfield Public School?',
+    });
     await user.type(within(dialog).getByRole('textbox'), school.code);
     await user.click(within(dialog).getByRole('button', { name: 'Permanently delete data' }));
 

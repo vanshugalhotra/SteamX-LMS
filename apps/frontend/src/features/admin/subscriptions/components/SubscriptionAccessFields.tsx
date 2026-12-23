@@ -54,7 +54,7 @@ export function SubscriptionAccessFields({
               className="w-full"
             >
               <option value="">
-                {courses.isPending ? 'Loading active courses…' : 'Select course'}
+                {courses.isPending ? 'Loading published courses…' : 'Select course'}
               </option>
               {courses.data?.items.map((course) => (
                 <option key={course.id} value={course.id}>
@@ -66,18 +66,18 @@ export function SubscriptionAccessFields({
         </FormField>
         {courses.isError && (
           <div className="space-y-2 sm:col-span-2" role="alert">
-            <Alert>We couldn&apos;t load active courses.</Alert>
+            <Alert>We couldn&apos;t load the published courses.</Alert>
             <Button type="button" variant="secondary" onClick={() => void courses.refetch()}>
               Retry courses
             </Button>
           </div>
         )}
         {!courses.isPending && !courses.isError && courses.data.items.length === 0 && (
-          <p className="text-xs text-gray-600 sm:col-span-2">No active courses are available.</p>
+          <p className="text-xs text-gray-600 sm:col-span-2">No published courses are available.</p>
         )}
         {!courses.isError && (
           <p className="text-xs text-gray-600 sm:col-span-2">
-            Only active courses can be subscribed to.
+            Only published courses can be subscribed to.
           </p>
         )}
       </div>
