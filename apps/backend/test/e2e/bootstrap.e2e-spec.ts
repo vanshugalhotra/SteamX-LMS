@@ -155,6 +155,27 @@ describe('API bootstrap (e2e)', () => {
     });
   });
 
+  it.each([
+    ['top-level', (wide: object) => ({ steamxId: 'NOBODY-1', password: 'x', ...wide })],
+    ['nested', (wide: object) => ({ steamxId: 'NOBODY-1', password: { inner: [wide] } })],
+  ])('rejects a login body with a huge %s object before validating it', async (_label, build) => {
+    // Just under 1 MB. Without the key limit this blocks the event loop for seconds.
+    const wide = Object.fromEntries(Array.from({ length: 90_000 }, (_, i) => [`k${i}`, 0]));
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('Origin', origin)
+      .send(build(wide))
+      .expect(400);
+
+    // One error for the whole body, not one per field.
+    expect(response.body).toMatchObject({
+      statusCode: 400,
+      code: 'VALIDATION_ERROR',
+      details: [{ field: 'body', errors: ['An object in the request has too many fields.'] }],
+      requestId: expect.any(String),
+    });
+  });
+
   it('preserves an uncoded 422 status with its fallback code', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/test-validation/unprocessable')

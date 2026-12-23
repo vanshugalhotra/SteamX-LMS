@@ -31,7 +31,7 @@ folder with a raw-SQL repository. List shapes and caps are in Swagger.
 - **Student progress never shows 100% for unfinished work.** Completions are limited to the current
   released set, so un-releasing cannot push progress over 100%, and rounding never makes an
   incomplete course read 100%. Expired access shows zero progress and no next lesson.
-- **Hidden auto-graded scores** (resubmission open, before the due date) are left out of recent
+- **Hidden auto-graded scores** (before the due date) are left out of recent
   grades, the same as in learning ([Assignments](./assignments.md#answer-privacy)).
 - **Teacher lists need no current subscription.** Student lists drop deliveries without access today.
 - **All cutoffs use one request timestamp** computed in the service. An assignment due exactly at

@@ -4,11 +4,11 @@ Sized for 2-30 schools. A whole school often shares one public NAT IP, so per-IP
 
 ## Layers
 
-| Layer         | Where                                                                                                   | What it does                                                                                                                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| WAF (edge)    | `infra/lib/constructs/edge-web-acl.ts`, `edge.rateLimitsPer5Min` in `infra/lib/environments/staging.ts` | AWS IP reputation list, then per-IP limits per 5 min: login 600, `/api/*` 10,000, everything 30,000. A block is a WAF `403`, not a `429`.                                                                                                                      |
-| App throttler | `src/throttling/`                                                                                       | 60 s windows. One of `user` (valid session) or `ip` (no session) applies, plus `login` for login and change-password. Exceeding a limit gives `429 TOO_MANY_REQUESTS` with `Retry-After`. Limits: `THROTTLE_*` in [Environment](../operations/environment.md). |
-| DB pool       | `src/prisma/prisma.service.ts`, `config/app-constants.ts`                                               | `DB_POOL_MAX` connections per task. A 5 s acquire timeout gives `503 DATABASE_UNAVAILABLE`; the 15 s statement timeout gives `503 DATABASE_QUERY_TIMEOUT`. Both are safe to retry.                                                                             |
+| Layer         | Where                                                                                                   | What it does                                                                                                                                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| WAF (edge)    | `infra/lib/constructs/edge-web-acl.ts`, `edge.rateLimitsPer5Min` in `infra/lib/environments/staging.ts` | AWS IP reputation list, then per-IP limits per 5 min: login 600, `/api/*` 10,000, everything 30,000. A block is a WAF `403`, not a `429`.                                                                                                                          |
+| App throttler | `src/throttling/`                                                                                       | 60 s windows. One of `user` (valid session) or `ip` (no session) applies, plus `login` for login and change-password. Exceeding a limit gives `429 TOO_MANY_REQUESTS` with `Retry-After`. Limits: `THROTTLE_*` in [Environment](../operations/environment.md).     |
+| DB pool       | `src/prisma/prisma.service.ts`, `config/app-constants.ts`                                               | `DB_POOL_MAX` connections per task. A 5 s acquire timeout (2 s for a transaction), or a transaction past its time limit (5 s by default), gives `503 DATABASE_UNAVAILABLE`; the 15 s statement timeout gives `503 DATABASE_QUERY_TIMEOUT`. Both are safe to retry. |
 
 Health routes skip throttling. `trust proxy = 2` (CloudFront → ALB → app) takes the client IP from
 `X-Forwarded-For`. IPv6 is masked to `/64` in the app.
@@ -34,6 +34,10 @@ requires an explicit user action.
   past 10/min still uses up the school's `ip` budget for that minute.
 - **No per-account cap across IPs.** `login` keys on SteamX ID + IP. This is a deliberate choice: a
   per-account cap would let anyone lock out an account whose ID they know.
+- **A classmate can block one person's login.** Behind a shared school IP, everyone shares the same
+  SteamX ID + IP key, so about 11 wrong logins a minute with someone's ID gives that person a 429 even
+  with the right password. It lasts only while the attempts continue, and existing sessions keep
+  working. Accepted (2026-12-23). The victim's `userId` is on the `Login failed` log lines.
 - **WAF counts IPv6 per `/128`**, while the app counts per `/64`.
 - **429 log lines have no `userId`**, because the throttler runs before `AuthGuard`. If you add a
   throttler, also add its `Retry-After-<name>` header name to `HttpExceptionFilter`; the names are

@@ -75,9 +75,9 @@ Agree who handles what (for example, one teacher grades each class).
 
 ## Teachers
 
-- **Multiple-choice answers become visible after the due date.** If resubmission is on, students then
-  see which answers were right, can still resubmit to fix them, and can share them. For a quiz whose
-  score must be final, turn resubmission off (you can do this before the due date).
+- **Multiple-choice results open after the due date.** Students then see their score and which of their
+  answers were right. **Use resubmission with care:** if it is on, they can still resubmit to fix wrong
+  answers (marked late). For a quiz whose score must be final, turn it off before the due date.
 - **A resubmission replaces the whole submission** (all answers and files) and clears your grade, so the
   work needs grading again. Multiple-choice work is graded automatically and can't be graded by hand.
 - **Late work is accepted** and marked late.
@@ -96,6 +96,6 @@ Agree who handles what (for example, one teacher grades each class).
   but don't submit are removed after a day.
 - **Resubmitting replaces everything,** so include all your answers and files again. If you change a
   file, give it a new name.
-- **Multiple-choice scores stay hidden until the due date** while resubmission is allowed.
+- **Multiple-choice scores stay hidden until the due date.**
 - **A completed lesson stays completed.**
 - **If your school's subscription ends,** the course disappears until it is renewed. Your work is kept.

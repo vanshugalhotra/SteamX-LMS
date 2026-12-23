@@ -1,6 +1,11 @@
 /** Persists delivery assignment lifecycle operations and page-level aggregate counts. */
 import { Injectable } from '@nestjs/common';
-import { AssignmentStatus, Prisma, SubmissionStatus } from '../../generated/prisma/client.js';
+import {
+  AssignmentStatus,
+  EnrollmentStatus,
+  Prisma,
+  SubmissionStatus,
+} from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { paginatedSearch } from '../../common/repositories/paginated-search.js';
 import { searchAny } from '../../common/query/text-search.js';
@@ -106,8 +111,16 @@ export class DeliveryAssignmentsRepository {
       ...(query.status === undefined ? {} : { status: query.status }),
       ...(query.moduleId === undefined ? {} : { moduleId: query.moduleId }),
       ...(query.lessonId === undefined ? {} : { lessonId: query.lessonId }),
+      // Active students only, like the grading list; removed students cannot be graded there.
       ...(query.needsGrading
-        ? { submissions: { some: { status: SubmissionStatus.SUBMITTED } } }
+        ? {
+            submissions: {
+              some: {
+                status: SubmissionStatus.SUBMITTED,
+                enrollment: { status: EnrollmentStatus.ACTIVE },
+              },
+            },
+          }
         : {}),
       ...searchAny(['title'], query.q),
     };

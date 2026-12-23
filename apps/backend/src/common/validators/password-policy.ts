@@ -7,7 +7,7 @@ import { API_ERROR } from '../errors/api-errors.js';
 
 export const MIN_PASSWORD_CHARACTERS = 8;
 export const MAX_PASSWORD_CHARACTERS = 100;
-// Compared lowercased. Add entries in lowercase.
+// Compared as lowercase letters and digits only. Add entries in that form.
 const WEAK_PASSWORDS = new Set([
   'password',
   'password1',
@@ -54,6 +54,7 @@ const LOWERCASE_PATTERN = /[a-z]/;
 const UPPERCASE_PATTERN = /[A-Z]/;
 const NUMBER_PATTERN = /[0-9]/;
 const SPECIAL_PATTERN = /[^A-Za-z0-9\s]/;
+const NON_ALPHANUMERIC_PATTERN = /[^a-z0-9]/g;
 
 /** Thrown with machine-readable violations; maps to 400 PASSWORD_POLICY through the global filter. */
 export class PasswordPolicyError extends BadRequestException {
@@ -94,7 +95,8 @@ export function getPasswordPolicyViolations(
   if (!SPECIAL_PATTERN.test(password)) {
     violations.push(PASSWORD_POLICY_VIOLATION.SPECIAL);
   }
-  if (WEAK_PASSWORDS.has(password.toLowerCase())) {
+  // A special character is required, so "Password@123" must still match "password123".
+  if (WEAK_PASSWORDS.has(password.toLowerCase().replace(NON_ALPHANUMERIC_PATTERN, ''))) {
     violations.push(PASSWORD_POLICY_VIOLATION.COMMON);
   }
 

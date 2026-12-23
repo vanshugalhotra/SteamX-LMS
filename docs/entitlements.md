@@ -99,9 +99,8 @@ takes it away; only un-releasing does.
   anchor is a servable released lesson, a module anchor holds at least one.
   `studentVisibleAssignmentSql(alias)` for any query; `studentAssignmentVisibilityWhere` wraps it for one
   delivery. Used by learning, progress and the student and teacher dashboards.
-- **Grade visible to its student**: a teacher grade always shows; an auto-graded score shows once
-  resubmission is off or the due date has passed (`revealCorrectness`, so the score cannot reveal answers
-  early). `showStudentGrade` (mappers) and `studentGradeVisibleSql` (queries) sit side by side in
+- **Grade visible to its student**: a teacher grade always shows; an auto-graded score shows once the
+  due date has passed (`mcqResultsOpen`, which also opens the right/wrong marks). `showStudentGrade` (mappers) and `studentGradeVisibleSql` (queries) sit side by side in
   `entitlement/learning-visibility.ts`; `test/db/grade-visibility.db-spec.ts` proves they agree. No DB pair.
 
 Differences:

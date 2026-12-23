@@ -49,6 +49,13 @@ describe('getPasswordPolicyViolations', () => {
     );
   });
 
+  it.each(['Password@123', 'Welcome-123', '!Admin123', 'Qwerty123.'])(
+    'rejects a blocklisted password that only adds special characters: %s',
+    (password) => {
+      expect(getPasswordPolicyViolations(password, '')).toEqual([PASSWORD_POLICY_VIOLATION.COMMON]);
+    },
+  );
+
   it('rejects passwords containing the SteamX ID (case-insensitive)', () => {
     expect(getPasswordPolicyViolations('ABcd-9876', 'abcd')).toContain(
       PASSWORD_POLICY_VIOLATION.CONTAINS_STEAMX_ID,

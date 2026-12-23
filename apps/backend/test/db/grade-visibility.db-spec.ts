@@ -22,14 +22,11 @@ const DUE_DATES = {
 };
 
 const CASES = [null, randomUUID()].flatMap((gradedById) =>
-  [true, false].flatMap((allowResubmission) =>
-    Object.entries(DUE_DATES).map(([dueLabel, dueAt]) => ({
-      name: `graded=${gradedById !== null} resubmit=${allowResubmission} due=${dueLabel}`,
-      gradedById,
-      allowResubmission,
-      dueAt,
-    })),
-  ),
+  Object.entries(DUE_DATES).map(([dueLabel, dueAt]) => ({
+    name: `teacherGraded=${gradedById !== null} due=${dueLabel}`,
+    gradedById,
+    dueAt,
+  })),
 );
 
 describe('student grade visibility (TS vs SQL)', () => {
@@ -47,13 +44,13 @@ describe('student grade visibility (TS vs SQL)', () => {
     await app.close();
   });
 
-  it.each(CASES)('agrees when $name', async ({ gradedById, allowResubmission, dueAt }) => {
+  it.each(CASES)('agrees when $name', async ({ gradedById, dueAt }) => {
     const [row] = await prisma.$queryRaw<{ visible: boolean }[]>(Prisma.sql`
       SELECT ${studentGradeVisibleSql('a', 's', NOW)} AS visible
-      FROM (SELECT ${allowResubmission}::boolean AS allow_resubmission, ${dueAt}::timestamptz AS due_at) a,
+      FROM (SELECT ${dueAt}::timestamptz AS due_at) a,
         (SELECT ${gradedById}::uuid AS graded_by_id) s
     `);
 
-    expect(row?.visible).toBe(showStudentGrade({ allowResubmission, dueAt }, { gradedById }, NOW));
+    expect(row?.visible).toBe(showStudentGrade({ dueAt }, { gradedById }, NOW));
   });
 });

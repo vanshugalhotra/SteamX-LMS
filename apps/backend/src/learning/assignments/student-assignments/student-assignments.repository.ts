@@ -2,7 +2,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, SubmissionStatus } from '../../../generated/prisma/client.js';
 import {
-  revealCorrectness,
+  mcqResultsOpen,
   studentAssignmentVisibilityWhere,
   studentGradeVisibleSql,
 } from '../../../entitlement/learning-visibility.js';
@@ -271,7 +271,6 @@ export class StudentAssignmentsRepository {
         const [visible] = await tx.$queryRaw<
           {
             id: string;
-            allowResubmission: boolean;
             dueAt: Date | null;
             submissionId: string | null;
             submissionStatus: SubmissionStatus | null;
@@ -280,7 +279,6 @@ export class StudentAssignmentsRepository {
         >(Prisma.sql`
           SELECT
             a.id::text AS id,
-            a.allow_resubmission AS "allowResubmission",
             a.due_at AS "dueAt",
             s.id::text AS "submissionId",
             s.status AS "submissionStatus",
@@ -313,7 +311,7 @@ export class StudentAssignmentsRepository {
           visible.submissionStatus !== SubmissionStatus.GRADED ||
           !visible.hasGrade ||
           now === undefined ||
-          !revealCorrectness(visible.allowResubmission, visible.dueAt, now)
+          !mcqResultsOpen(visible.dueAt, now)
         ) {
           return assignment;
         }

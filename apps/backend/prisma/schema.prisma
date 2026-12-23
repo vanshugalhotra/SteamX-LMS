@@ -843,6 +843,7 @@ model SubmissionAnswer {
 
   @@unique([submissionId, itemId])
   @@index([schoolId])
+  @@index([itemId]) // FK check when an item or option is deleted
   @@map("submission_answers")
 }
 
@@ -867,6 +868,7 @@ model SubmissionFile {
 
   @@index([submissionId])
   @@index([schoolId])
+  @@index([itemId]) // FK check when an item is deleted
   @@map("submission_files")
 }
 

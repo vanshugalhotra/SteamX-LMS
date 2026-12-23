@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { CourseEntitlementService } from '../../entitlement/course-entitlement.service.js';
 import { DUE_SOON_DAYS, INACTIVITY_DAYS, OVERDUE_LOOKBACK_DAYS } from '../dashboard.constants.js';
-import { TeacherAssignmentsResponseDto } from '../dto/teacher-assignments-response.dto.js';
-import { TeacherDeliveryResponseDto } from '../dto/teacher-delivery-response.dto.js';
-import { TeacherStudentsAttentionResponseDto } from '../dto/teacher-students-attention-response.dto.js';
-import { TeacherToGradeResponseDto } from '../dto/teacher-to-grade-response.dto.js';
+import type { TeacherAssignmentsResponseDto } from '../dto/teacher-assignments-response.dto.js';
+import type { TeacherDeliveryResponseDto } from '../dto/teacher-delivery-response.dto.js';
+import type { TeacherStudentsAttentionResponseDto } from '../dto/teacher-students-attention-response.dto.js';
+import type { TeacherToGradeResponseDto } from '../dto/teacher-to-grade-response.dto.js';
 import { TeacherDashboardRepository } from './teacher-dashboard.repository.js';
 import {
   toTeacherAssignmentList,
@@ -49,11 +49,11 @@ export class TeacherDashboardService {
       ),
       this.dashboard.getTeacherDrafts(teacherId, schoolId),
     ]);
-    return Object.assign(new TeacherAssignmentsResponseDto(), {
+    return {
       dueSoon: toTeacherAssignmentList(dueSoonRows),
       overdue: toTeacherAssignmentList(overdueRows),
       drafts: toTeacherDraftList(draftRows),
-    });
+    };
   }
 
   async getStudentsAttention(

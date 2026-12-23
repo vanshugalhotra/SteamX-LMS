@@ -355,7 +355,10 @@ describe('Student dashboard (e2e)', () => {
       const now = Date.now();
       const graded: string[] = [];
       for (let index = 0; index < 6; index += 1) {
-        const assignmentId = await createAssignmentRow(prisma, delivery, { dueAt });
+        const assignmentId = await createAssignmentRow(prisma, delivery, {
+          // An auto-graded score is listed only after the due date.
+          dueAt: index === 1 ? new Date(now - DAY_MS) : dueAt,
+        });
         graded.push(
           await createSubmissionRow(prisma, delivery, assignmentId, studentId, {
             percent: 87.5,

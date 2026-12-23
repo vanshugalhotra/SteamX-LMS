@@ -406,6 +406,11 @@ describe('Student assignment reads (e2e)', () => {
       answers: [{ itemIndex: 0, selectedOptionIndex: 0 }],
       autoGraded: true,
     });
+    // Multiple-choice results open at the due date; the reads below cover the open state.
+    await prisma.assignment.update({
+      where: { id: mcqAssignmentId },
+      data: { dueAt: new Date('2000-01-01T00:00:00.000Z') },
+    });
     await createSubmission(lateAssignmentId, fixture.schoolA.student.id);
     await createSubmission(unpublishedAssignmentId, fixture.schoolA.student.id);
     await createSubmission(moduleAssignmentId, otherStudent.id);

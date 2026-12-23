@@ -26,7 +26,9 @@ Roles: Admin = `PLATFORM_STAFF` (no school), Teacher = `SCHOOL_STAFF`, Student =
 
 ## Request pipeline
 
-1. Logging assigns a `requestId`.
+1. The JSON parser accepts bodies up to 1 MB (413). A body in which one object has more than 200 keys
+   is rejected (400), because validating it would block the event loop for seconds
+   (`common/validation/object-key-limit.ts`). Logging assigns a `requestId`.
 2. `OriginGuard`: for `POST`/`PUT`/`PATCH`/`DELETE`, the `Origin` must be in `CORS_ORIGINS`, else
    `403 ORIGIN_NOT_ALLOWED`.
 3. `ThrottlerGuard`: see [Rate limiting](./rate-limiting-strategy.md).

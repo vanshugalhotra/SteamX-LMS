@@ -15,6 +15,7 @@ import type { Server } from 'node:http';
 import { AUTH_COOKIE_NAME } from './auth/auth.constants.js';
 import type { Env } from './config/env.schema.js';
 import { API_ERROR } from './common/errors/api-errors.js';
+import { rejectWideObjects } from './common/validation/object-key-limit.js';
 import { getValidationDetails } from './common/validation/validation-details.js';
 
 export const JSON_BODY_LIMIT = '1mb';
@@ -41,6 +42,7 @@ export function configureApp(app: INestApplication): void {
     throw new Error('The configured HTTP adapter must support body parsing.');
   }
   httpAdapter.useBodyParser('json', false, { limit: JSON_BODY_LIMIT });
+  app.use(rejectWideObjects);
   app.use(cookieParser());
   app.use(helmet());
   if (config.get('SWAGGER_ENABLED', { infer: true })) {

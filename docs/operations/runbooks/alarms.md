@@ -98,7 +98,7 @@ remove data.
 **Means:** RDS CPU has been above `dbCpuPercent` for 15 minutes. The t4g class does not throttle,
 but it costs more and queries slow down.
 **First check:** slow routes with the p95 query in [Logging](../logging.md#tracing-a-user-report),
-and `warn` slow-query lines. Performance Insights is not enabled.
+and the [slow queries](../logging.md#slow-queries) in the RDS log. Performance Insights is not enabled.
 
 ### db-connections
 

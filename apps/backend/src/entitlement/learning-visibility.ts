@@ -67,34 +67,29 @@ export function studentAssignmentVisibilityWhere(deliveryId: string, assignmentI
   `;
 }
 
-/** Reveals selected-answer correctness only when resubmission is disabled or the deadline passed. */
-export function revealCorrectness(
-  allowResubmission: boolean,
-  dueAt: Date | null,
-  now: Date,
-): boolean {
-  return !allowResubmission || (dueAt !== null && now > dueAt);
+/**
+ * Multiple-choice results (score and right/wrong marks) open after the due date. Earlier, a student
+ * could share confirmed answers with the class, or find them by resubmitting.
+ */
+export function mcqResultsOpen(dueAt: Date | null, now: Date): boolean {
+  return dueAt !== null && now > dueAt;
 }
 
 /**
- * Shows a grade to its student. An auto-graded (MCQ) score follows `revealCorrectness`: while
- * resubmission is open, the score would reveal which answers are right one change at a time.
- * Teacher grades always show. SQL twin: `studentGradeVisibleSql` below; change both together.
+ * Shows a grade to its student. An auto-graded (MCQ) score follows `mcqResultsOpen`; teacher grades
+ * always show. SQL twin: `studentGradeVisibleSql` below; change both together.
  */
 export function showStudentGrade(
-  assignment: { allowResubmission: boolean; dueAt: Date | null },
+  assignment: { dueAt: Date | null },
   submission: { gradedById: string | null },
   now: Date,
 ): boolean {
-  return (
-    submission.gradedById !== null ||
-    revealCorrectness(assignment.allowResubmission, assignment.dueAt, now)
-  );
+  return submission.gradedById !== null || mcqResultsOpen(assignment.dueAt, now);
 }
 
 /**
  * SQL twin of `showStudentGrade` above: a teacher grade always shows; an
- * auto-graded score shows once resubmission is off or the due date has passed. `now` comes from the
+ * auto-graded score shows once the due date has passed. `now` comes from the
  * app so SQL and mapper reads agree.
  */
 export function studentGradeVisibleSql(
@@ -106,7 +101,6 @@ export function studentGradeVisibleSql(
   const s = sqlAlias(submissionAlias);
   return Prisma.sql`(
     ${s}.graded_by_id IS NOT NULL
-    OR ${a}.allow_resubmission IS NOT TRUE
     OR (${a}.due_at IS NOT NULL AND ${now}::timestamptz > ${a}.due_at)
   )`;
 }

@@ -42,10 +42,6 @@ export type SubscriptionEligibilityError =
   | { courseNotFound: true }
   | { courseNotActive: true };
 
-/**
- * Reads and writes subscription rows, including transaction-scoped eligibility checks and
- * school-course summary queries used to build API responses.
- */
 const SUBSCRIPTION_SORTS: Record<
   SubscriptionSortKey,
   SortOption<Prisma.SubscriptionOrderByWithRelationInput>
@@ -56,6 +52,10 @@ const SUBSCRIPTION_SORTS: Record<
   course: { defaultOrder: 'asc', orderBy: (order) => ({ course: { title: order } }) },
 };
 
+/**
+ * Reads and writes subscription rows, including transaction-scoped eligibility checks and
+ * school-course summary queries used to build API responses.
+ */
 @Injectable()
 export class SubscriptionsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -330,7 +330,6 @@ export class SubscriptionsRepository {
   }
 }
 
-/** A YYYY-MM-DD request date as the value Prisma writes to a date column. */
 function endDateRange(from?: string, to?: string): Prisma.SubscriptionWhereInput {
   if (from === undefined && to === undefined) {
     return {};
@@ -343,6 +342,7 @@ function endDateRange(from?: string, to?: string): Prisma.SubscriptionWhereInput
   };
 }
 
+/** A YYYY-MM-DD request date as the value Prisma writes to a date column. */
 function dateValue(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
 }

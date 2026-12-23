@@ -193,6 +193,16 @@ describe('assignment blueprint shape validation', () => {
         },
       ]),
     ],
+    [
+      'duplicate allowed file types',
+      blueprint([
+        {
+          type: 'FILE_UPLOAD',
+          prompt: 'Upload a file.',
+          config: { maxFiles: 1, maxSizeMb: 1, allowedTypes: ['PDF', 'PDF'] },
+        },
+      ]),
+    ],
     ['HTML in prompt', blueprint([textItem({ prompt: '<p>not plain text</p>' })])],
     [
       'HTML in option text',
@@ -237,6 +247,33 @@ describe('assignment blueprint shape validation', () => {
     ],
   ])('rejects %s', (_case, input) => {
     expect(shapeErrors(input).length).toBeGreaterThan(0);
+  });
+
+  it('reports one error for an oversized allowedTypes list instead of one per value', () => {
+    const errors = shapeErrors(
+      blueprint([
+        {
+          type: 'FILE_UPLOAD',
+          prompt: 'Upload a file.',
+          config: { maxFiles: 1, maxSizeMb: 1, allowedTypes: Array(200_000).fill('ZIP') },
+        },
+      ]),
+    );
+    expect(errors).toEqual(['items.0.config.allowedTypes:too_big']);
+  });
+
+  it('accepts every file type together', () => {
+    expect(
+      shapeErrors(
+        blueprint([
+          {
+            type: 'FILE_UPLOAD',
+            prompt: 'Upload a file.',
+            config: { maxFiles: 1, maxSizeMb: 1, allowedTypes: ['PDF', 'IMAGE', 'PRESENTATION'] },
+          },
+        ]),
+      ),
+    ).toEqual([]);
   });
 
   it('accepts comparison signs that are not tags', () => {

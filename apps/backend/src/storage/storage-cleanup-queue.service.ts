@@ -62,7 +62,8 @@ export class StorageCleanupQueueService {
   }
 
   /**
-   * Deletes eligible queued prefixes and marks successful entries complete.
+   * Deletes eligible queued objects and marks successful entries complete. A file that a saved
+   * submission still uses is kept, and its entry is completed.
    * Failures stay pending for a later retry.
    */
   async drain(options: StorageCleanupDrainOptions = {}): Promise<StorageCleanupDrainResult> {
@@ -105,6 +106,8 @@ export class StorageCleanupQueueService {
       try {
         if (entry.isPrefix) {
           await this.storage.deleteByPrefix(entry.objectKey);
+        } else if (await this.isSubmissionFileInUse(entry.objectKey)) {
+          this.logger.warn({ entryId: entry.id }, 'Storage cleanup kept a file still in use');
         } else {
           await this.storage.deleteObject(entry.objectKey);
         }
@@ -135,6 +138,18 @@ export class StorageCleanupQueueService {
     }
 
     return { done, failed };
+  }
+
+  /**
+   * A submit can be saved even though its caller saw an error (connection lost at commit), which
+   * queues files that are in use. Checked here because this is the last step before the delete.
+   */
+  private async isSubmissionFileInUse(storageKey: string): Promise<boolean> {
+    const file = await this.prisma.submissionFile.findUnique({
+      where: { storageKey },
+      select: { id: true },
+    });
+    return file !== null;
   }
 }
 

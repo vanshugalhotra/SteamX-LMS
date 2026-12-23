@@ -50,6 +50,8 @@ export class AssignmentItemConfigDto {
     enum: FILE_UPLOAD_TYPE,
     isArray: true,
     minItems: 1,
+    maxItems: ASSIGNMENT_LIMITS.fileUpload.allowedTypes.length,
+    uniqueItems: true,
     example: ['PDF', 'IMAGE'],
   })
   allowedTypes?: AssignmentFileUploadConfig['allowedTypes'];

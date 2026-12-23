@@ -60,8 +60,8 @@ never reachable through CloudFront. Images, PDFs and submission files use short-
 URLs. A cookie cannot be revoked early, so its TTL stays short (2 h).
 
 **Teachers see template answer keys.** This is a client decision. Students never receive
-`isCorrect`. An auto-graded score stays hidden while resubmission is still possible, so students
-cannot find the answers by resubmitting.
+the correct option. Multiple-choice results open after the due date, so students cannot share confirmed
+answers early. Resubmitting after that is allowed when the teacher leaves resubmission on.
 
 ## Operations
 
