@@ -10,11 +10,11 @@ export const USER_LIST_SELECT = {
   userType: true,
   schoolId: true,
   createdAt: true,
+  mustChangePassword: true,
 } satisfies Prisma.UserSelect;
 
 export const USER_DETAIL_SELECT = {
   ...USER_LIST_SELECT,
-  mustChangePassword: true,
   studentProfile: { select: { guardianName: true, classSectionId: true } },
   teacherProfile: { select: { primaryAssignment: true } },
 } satisfies Prisma.UserSelect;

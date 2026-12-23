@@ -52,4 +52,5 @@ trigger). Students have no email. Email is stored lower-case, and email and Stea
 
 `GET /users`: `q` matches name, SteamX ID or email; filters `schoolId` (admins), `role`, `status` and
 `classSectionId` (student's current class); sort `name` (default), `steamxId` or `created`. Filters
-narrow the caller's visibility and never widen it. Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).
+narrow the caller's visibility and never widen it. Each item has `mustChangePassword`, which is true for
+new accounts and after a reset, so it does not mean "never signed in". Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

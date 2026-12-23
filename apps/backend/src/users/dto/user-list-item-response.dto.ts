@@ -29,4 +29,10 @@ export class UserListItemResponseDto {
 
   @ApiProperty()
   createdAt!: Date;
+
+  @ApiProperty({
+    description:
+      'The user must set their own password at next login. True for new accounts and after a password reset.',
+  })
+  mustChangePassword!: boolean;
 }

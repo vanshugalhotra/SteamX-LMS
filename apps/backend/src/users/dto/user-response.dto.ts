@@ -56,7 +56,10 @@ export class UserResponseDto {
   @ApiProperty()
   createdAt!: Date;
 
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'The user must set their own password at next login. True for new accounts and after a password reset.',
+  })
   mustChangePassword!: boolean;
 
   @ApiProperty({ type: UserProfileResponseDto, nullable: true })

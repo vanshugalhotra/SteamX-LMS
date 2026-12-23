@@ -16,6 +16,18 @@ export class CourseOutlineLessonDto {
 
   @ApiProperty({ enum: LessonAudience })
   audience!: LessonAudience;
+
+  @ApiProperty({
+    minimum: 0,
+    description: 'ACTIVE deliveries, across all schools, where the lesson is released.',
+  })
+  releaseCount!: number;
+
+  @ApiProperty({
+    minimum: 0,
+    description: 'Top-level content blocks; a two-column block counts as one. 0 means empty.',
+  })
+  blockCount!: number;
 }
 
 export class CourseOutlineModuleDto {
