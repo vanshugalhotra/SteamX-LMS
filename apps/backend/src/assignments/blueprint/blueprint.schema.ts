@@ -44,7 +44,12 @@ const FileUploadConfigSchema = z
       .int()
       .min(ASSIGNMENT_LIMITS.fileUpload.minSizeMb)
       .max(ASSIGNMENT_LIMITS.fileUpload.maxSizeMb),
-    allowedTypes: z.array(FileUploadTypeSchema).min(1),
+    // max() also makes an oversized list fail once instead of producing one error per value.
+    allowedTypes: z
+      .array(FileUploadTypeSchema)
+      .min(1)
+      .max(ASSIGNMENT_LIMITS.fileUpload.allowedTypes.length)
+      .refine((types) => new Set(types).size === types.length, 'Allowed types must be unique'),
   })
   .strict();
 

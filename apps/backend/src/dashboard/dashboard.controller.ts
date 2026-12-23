@@ -114,7 +114,7 @@ export class DashboardController {
   @ApiOperation({ summary: "Get the authenticated student's recent grades" })
   @ApiOkResponse({
     description:
-      'Recent graded submissions from deliveries with current course access, for assignments the student can still open (published, lesson anchor released). Auto-graded scores are omitted while resubmission is enabled and the due date has not passed.',
+      'Recent graded submissions from deliveries with current course access, for assignments the student can still open (published, lesson anchor released). Auto-graded scores are omitted until the due date has passed.',
     type: StudentRecentGradesResponseDto,
   })
   getStudentRecentGrades(

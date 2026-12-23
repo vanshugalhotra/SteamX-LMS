@@ -93,3 +93,34 @@ describe('assignment title and description rules', () => {
     expect((await check(dto, base)).failed).toEqual({});
   });
 });
+
+describe('assignment due date rule', () => {
+  it.each([
+    [
+      'CreateDeliveryAssignmentDto',
+      CreateDeliveryAssignmentDto,
+      { title: 'T', moduleId: MODULE_ID },
+    ],
+    [
+      'CreateDeliveryAssignmentFromTemplateDto',
+      CreateDeliveryAssignmentFromTemplateDto,
+      { templateId: TEMPLATE_ID },
+    ],
+    ['UpdateDeliveryAssignmentDto', UpdateDeliveryAssignmentDto, {}],
+  ] as [string, DtoClass, Record<string, unknown>][])('%s', async (_name, dto, base) => {
+    const dueAt = (value: unknown) => check(dto, { ...base, dueAt: value });
+
+    for (const valid of [
+      '2026-12-31T23:59:59.000Z',
+      '2026-12-31T23:59:59+05:30',
+      '2026-12-31',
+      null,
+    ]) {
+      expect((await dueAt(valid)).failed).toEqual({});
+    }
+    // Valid ISO 8601 week and ordinal dates, but JavaScript cannot parse them.
+    for (const invalid of ['2026-W10-1', '2026-060', '2026-02-30', 'tomorrow', 5]) {
+      expect((await dueAt(invalid)).failed).toEqual({ dueAt: ['isDateString'] });
+    }
+  });
+});

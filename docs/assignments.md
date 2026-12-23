@@ -14,7 +14,8 @@ blueprint edit.
 
 Blueprints support `SINGLE_CHOICE`, `TEXT`, and `FILE_UPLOAD` items. Multiple-choice assignments
 contain only multiple-choice items and cannot have a rubric. A rubric has four categories. Drafts
-may be incomplete; activation and assignment publishing require a complete blueprint.
+may be incomplete; activation and assignment publishing require a complete blueprint. A file-upload
+item lists each allowed file type at most once.
 
 ## Delivery assignment lifecycle
 
@@ -90,13 +91,14 @@ the pending/final tag lifecycle and cleanup timing are in [Storage](./storage.md
 
 Template blueprints and option answer keys are never returned to students. Teachers see them only on
 `GET /assignment-templates/:id` for templates they can see (deliberate, client decision). Student-facing
-option objects never include `isCorrect`. Assignment detail may reveal correctness on the student's
-own multiple-choice answers after grading when resubmission is disabled or the due date has passed.
-The auto-graded score follows the same rule: while resubmission is enabled and the due date has not
-passed, the submission shows `GRADED` with `grade: null`, and grade lists and averages leave it out.
-Otherwise a student could change one answer per resubmit and read the score to find each correct
-option. Teacher grades are always shown.
-It never reveals another student's answers, files, or grades.
+option objects never include `isCorrect`, and no response reveals another student's answers, files, or grades.
+
+Teacher grades show as soon as they are saved. Multiple-choice results (score and right/wrong marks) open
+after the due date, whatever the resubmission setting (`mcqResultsOpen` in `entitlement/learning-visibility.ts`).
+Until then the submission shows `GRADED` with `grade: null`, and grade lists and averages leave it out. A
+first submission after the due date shows its result at once. A wrong answer is only marked wrong; the
+correct option is not shown. With resubmission on, students can still change answers after seeing the
+results; that is the teacher's choice, and the new submission is marked late.
 
 ## Lists
 

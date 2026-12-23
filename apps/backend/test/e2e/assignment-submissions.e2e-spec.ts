@@ -322,10 +322,8 @@ describe('Assignment submissions and grading (e2e)', () => {
       assignment.items.map((item) => ({ itemId: item.id, selectedOptionId: item.options[0]!.id })),
     ).expect(200);
 
-    expect(response.body).toMatchObject({
-      state: 'GRADED',
-      grade: { percent: 100, level: '4+', letter: 'A+', rubricLevels: null, feedback: null },
-    });
+    // The due date is ahead, so the student does not see the score yet.
+    expect(response.body).toMatchObject({ state: 'GRADED', grade: null });
     expect(await storedSubmission(assignment.id)).toMatchObject({
       status: SubmissionStatus.GRADED,
       gradePercent: new Prisma.Decimal(100),
@@ -349,7 +347,7 @@ describe('Assignment submissions and grading (e2e)', () => {
     expect(await storedSubmission(assignment.id)).toEqual(before);
   });
 
-  it('re-grades an MCQ resubmission and keeps the new score hidden while resubmission is open', async () => {
+  it('re-grades an MCQ resubmission and keeps the new score hidden before the due date', async () => {
     const assignment = await publishAssignment(choiceBlueprint(1, true));
     const [item] = assignment.items;
     await submit(assignment.id, [
@@ -368,50 +366,71 @@ describe('Assignment submissions and grading (e2e)', () => {
     });
   });
 
-  it('hides MCQ score and correctness until a resubmission-enabled assignment passes its deadline', async () => {
+  it.each([
+    ['on', true],
+    ['off', false],
+  ])(
+    'hides MCQ score and correctness until the due date with resubmission %s',
+    async (_label, allowResubmission) => {
+      const assignment = await publishAssignment(choiceBlueprint(1, allowResubmission));
+      const [item] = assignment.items;
+      const detailPath = `/learning/deliveries/${deliveryId}/assignments/${assignment.id}`;
+      const listed = async () =>
+        (
+          await send('get', `/learning/deliveries/${deliveryId}/assignments`, studentCookie)
+            .query({ limit: 100 })
+            .expect(200)
+        ).body.items.find((row: { id: string }) => row.id === assignment.id);
+      const graded = async () =>
+        (
+          await send('get', `/learning/deliveries/${deliveryId}/grades`, studentCookie).expect(200)
+        ).body.items.find((row: { assignmentId: string }) => row.assignmentId === assignment.id);
+      const recent = async () =>
+        (
+          await send('get', '/dashboard/student/recent-grades', studentCookie).expect(200)
+        ).body.items.find((row: { assignmentId: string }) => row.assignmentId === assignment.id);
+      await submit(assignment.id, [
+        { itemId: item!.id, selectedOptionId: item!.options[1]!.id },
+      ]).expect(200);
+
+      const before = await send('get', detailPath, studentCookie).expect(200);
+      expect(before.body.submission).toMatchObject({
+        state: 'GRADED',
+        grade: null,
+        answers: [expect.objectContaining({ itemId: item!.id, isCorrect: null })],
+      });
+      expect(await listed()).toMatchObject({ submissionState: 'GRADED', grade: null });
+      expect(await graded()).toBeUndefined();
+      expect(await recent()).toBeUndefined();
+
+      await prisma.assignment.update({
+        where: { id: assignment.id },
+        data: { dueAt: new Date('2000-01-01T00:00:00.000Z') },
+      });
+      const after = await send('get', detailPath, studentCookie).expect(200);
+      expect(after.body.submission).toMatchObject({
+        grade: { percent: 0 },
+        answers: [expect.objectContaining({ itemId: item!.id, isCorrect: false })],
+      });
+      expect(await listed()).toMatchObject({ grade: { percent: 0 } });
+      expect(await graded()).toMatchObject({ grade: { percent: 0 } });
+      expect(await recent()).toMatchObject({ gradePercent: 0 });
+    },
+  );
+
+  it('accepts a first MCQ submission after the due date, marks it late and shows the result', async () => {
     const assignment = await publishAssignment(choiceBlueprint(1, true));
     const [item] = assignment.items;
-    const detailPath = `/learning/deliveries/${deliveryId}/assignments/${assignment.id}`;
-    const listed = async () =>
-      (
-        await send('get', `/learning/deliveries/${deliveryId}/assignments`, studentCookie)
-          .query({ limit: 100 })
-          .expect(200)
-      ).body.items.find((row: { id: string }) => row.id === assignment.id);
-    const graded = async () =>
-      (
-        await send('get', `/learning/deliveries/${deliveryId}/grades`, studentCookie).expect(200)
-      ).body.items.find((row: { assignmentId: string }) => row.assignmentId === assignment.id);
-    const recent = async () =>
-      (
-        await send('get', '/dashboard/student/recent-grades', studentCookie).expect(200)
-      ).body.items.find((row: { assignmentId: string }) => row.assignmentId === assignment.id);
-    await submit(assignment.id, [
-      { itemId: item!.id, selectedOptionId: item!.options[1]!.id },
-    ]).expect(200);
-
-    const before = await send('get', detailPath, studentCookie).expect(200);
-    expect(before.body.submission).toMatchObject({
-      state: 'GRADED',
-      grade: null,
-      answers: [expect.objectContaining({ itemId: item!.id, isCorrect: null })],
-    });
-    expect(await listed()).toMatchObject({ submissionState: 'GRADED', grade: null });
-    expect(await graded()).toBeUndefined();
-    expect(await recent()).toBeUndefined();
-
     await prisma.assignment.update({
       where: { id: assignment.id },
       data: { dueAt: new Date('2000-01-01T00:00:00.000Z') },
     });
-    const after = await send('get', detailPath, studentCookie).expect(200);
-    expect(after.body.submission).toMatchObject({
-      grade: { percent: 0 },
-      answers: [expect.objectContaining({ itemId: item!.id, isCorrect: false })],
-    });
-    expect(await listed()).toMatchObject({ grade: { percent: 0 } });
-    expect(await graded()).toMatchObject({ grade: { percent: 0 } });
-    expect(await recent()).toMatchObject({ gradePercent: 0 });
+
+    const response = await submit(assignment.id, [
+      { itemId: item!.id, selectedOptionId: item!.options[0]!.id },
+    ]).expect(200);
+
+    expect(response.body).toMatchObject({ state: 'GRADED', isLate: true, grade: { percent: 100 } });
   });
 
   it('rejects answers for items of other assignments, options of other items, and missing files', async () => {

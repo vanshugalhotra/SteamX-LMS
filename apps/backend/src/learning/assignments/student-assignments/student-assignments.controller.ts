@@ -63,7 +63,7 @@ export class StudentAssignmentsController {
   @ApiOperation({
     summary: "Read a student's assignment",
     description:
-      'Only PUBLISHED assignments are visible. Course-level and module-anchored assignments are visible; a lesson anchor must be an ACTIVE or ARCHIVED STUDENT lesson released to this delivery. For a not-submitted assignment, isLate means a submission made now would be late. canSubmit is true when no submission exists or resubmission is enabled. Correctness, answer keys, file storage details, and teacher information are omitted.',
+      'Only PUBLISHED assignments are visible. Course-level and module-anchored assignments are visible; a lesson anchor must be an ACTIVE or ARCHIVED STUDENT lesson released to this delivery. For a not-submitted assignment, isLate means a submission made now would be late. canSubmit is true when no submission exists or resubmission is enabled. isCorrect on own multiple-choice answers is null until the due date has passed. Answer keys, file storage details, and teacher information are omitted.',
   })
   @ApiOkResponse({ type: StudentAssignmentDetailResponseDto })
   @ApiBadRequestResponse({ description: 'The delivery or assignment ID is not a UUID.' })

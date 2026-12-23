@@ -13,7 +13,7 @@ import {
   submissionState,
   toStudentSafeAssignmentItem,
 } from '../../../assignments/assignment-student-rules.js';
-import { revealCorrectness, showStudentGrade } from '../../../entitlement/learning-visibility.js';
+import { mcqResultsOpen, showStudentGrade } from '../../../entitlement/learning-visibility.js';
 import type {
   StudentAssignmentDetailSubmissionDto,
   StudentAssignmentDetailResponseDto,
@@ -78,7 +78,7 @@ export function toStudentAssignmentDetail(
       submission === null
         ? null
         : toStudentSubmission(submission, assignment, now, {
-            reveal: revealCorrectness(assignment.allowResubmission, assignment.dueAt, now),
+            reveal: mcqResultsOpen(assignment.dueAt, now),
             singleChoiceItemIds: new Set(
               assignment.items.filter((item) => item.type === 'SINGLE_CHOICE').map(({ id }) => id),
             ),
@@ -86,7 +86,7 @@ export function toStudentAssignmentDetail(
   };
 }
 
-type SubmissionAssignment = { dueAt: Date | null; allowResubmission: boolean };
+type SubmissionAssignment = { dueAt: Date | null };
 
 type StudentAnswerCorrectness = {
   reveal: boolean;

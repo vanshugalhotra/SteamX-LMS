@@ -66,7 +66,7 @@ export class StudentAssignmentSummaryDto {
     type: StudentAssignmentGradeDto,
     nullable: true,
     description:
-      'null while ungraded, or while an auto-graded (multiple-choice) score is hidden: resubmission is enabled and the due date has not passed.',
+      'null while ungraded, or while an auto-graded (multiple-choice) score is hidden until the due date has passed.',
   })
   grade!: StudentAssignmentGradeDto | null;
 }
@@ -130,7 +130,8 @@ export class StudentAssignmentDetailAnswerDto extends StudentAssignmentAnswerDto
   @ApiProperty({
     type: Boolean,
     nullable: true,
-    description: 'Correctness of this own SINGLE_CHOICE answer when the assignment allows reveal.',
+    description:
+      'Correctness of this own SINGLE_CHOICE answer; null until the due date has passed.',
   })
   isCorrect!: boolean | null;
 }
@@ -204,7 +205,7 @@ export class StudentAssignmentSubmissionDto {
     type: StudentAssignmentDetailedGradeDto,
     nullable: true,
     description:
-      'null while ungraded, or while an auto-graded (multiple-choice) score is hidden: resubmission is enabled and the due date has not passed.',
+      'null while ungraded, or while an auto-graded (multiple-choice) score is hidden until the due date has passed.',
   })
   grade!: StudentAssignmentDetailedGradeDto | null;
 }

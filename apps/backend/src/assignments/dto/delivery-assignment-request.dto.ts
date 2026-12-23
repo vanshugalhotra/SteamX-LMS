@@ -7,7 +7,6 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsNotEmpty,
   IsOptional,
@@ -15,7 +14,6 @@ import {
   IsUUID,
   MaxLength,
   Validate,
-  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { IsDefinedIfPresent } from '../../common/decorators/is-defined-if-present.decorator.js';
@@ -34,7 +32,11 @@ import type {
   AssignmentBlueprintInput,
   AssignmentRubricItem,
 } from '../blueprint/blueprint.schema.js';
-import { AssignmentDescription, AssignmentTitle } from './assignment-text-fields.js';
+import {
+  AssignmentDescription,
+  AssignmentDueAt,
+  AssignmentTitle,
+} from './assignment-text-fields.js';
 import { OneAssignmentAnchorConstraint } from './one-assignment-anchor.constraint.js';
 
 /** Validates the optional rubric text supplied when copying a template. */
@@ -63,9 +65,7 @@ export class CreateDeliveryAssignmentDto {
   @AssignmentDescription()
   description?: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
-  @ValidateIf((_object, value) => value !== undefined && value !== null)
-  @IsDateString({ strict: true })
+  @AssignmentDueAt()
   dueAt?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
@@ -98,9 +98,7 @@ export class CreateDeliveryAssignmentFromTemplateDto {
   @AssignmentDescription()
   description?: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
-  @ValidateIf((_object, value) => value !== undefined && value !== null)
-  @IsDateString({ strict: true })
+  @AssignmentDueAt()
   dueAt?: string | null;
 
   @ApiPropertyOptional()
@@ -130,9 +128,7 @@ export class UpdateDeliveryAssignmentDto {
   @AssignmentDescription()
   description?: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
-  @ValidateIf((_object, value) => value !== undefined && value !== null)
-  @IsDateString({ strict: true })
+  @AssignmentDueAt()
   dueAt?: string | null;
 
   @ApiPropertyOptional()

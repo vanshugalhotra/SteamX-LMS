@@ -34,6 +34,10 @@ requires an explicit user action.
   past 10/min still uses up the school's `ip` budget for that minute.
 - **No per-account cap across IPs.** `login` keys on SteamX ID + IP. This is a deliberate choice: a
   per-account cap would let anyone lock out an account whose ID they know.
+- **A classmate can block one person's login.** Behind a shared school IP, everyone shares the same
+  SteamX ID + IP key, so about 11 wrong logins a minute with someone's ID gives that person a 429 even
+  with the right password. It lasts only while the attempts continue, and existing sessions keep
+  working. Accepted (2026-12-23). The victim's `userId` is on the `Login failed` log lines.
 - **WAF counts IPv6 per `/128`**, while the app counts per `/64`.
 - **429 log lines have no `userId`**, because the throttler runs before `AuthGuard`. If you add a
   throttler, also add its `Retry-After-<name>` header name to `HttpExceptionFilter`; the names are
