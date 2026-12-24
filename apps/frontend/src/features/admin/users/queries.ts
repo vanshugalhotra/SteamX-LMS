@@ -7,8 +7,10 @@ import {
 } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import {
+  createAdmin,
   createStudent,
   createTeacher,
+  deleteUser,
   fetchUser,
   fetchUsers,
   renameSteamxId,
@@ -20,10 +22,12 @@ import type { UpdateUserPayload, User, UserListParams, UserStatus } from './mode
 import type { AsyncSearchResult } from '@/components/ui/async-select';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
+import { sessionQueryOptions } from '@/features/auth/queries';
 
 export const userKeys = {
   all: ['users'] as const,
-  list: (params: UserListParams) => [...userKeys.all, 'list', params] as const,
+  lists: () => [...userKeys.all, 'list'] as const,
+  list: (params: UserListParams) => [...userKeys.lists(), params] as const,
   detail: (id: string) => [...userKeys.all, 'detail', id] as const,
 };
 
@@ -82,10 +86,22 @@ export function useUser(id: string) {
   return useQuery({ queryKey: userKeys.detail(id), queryFn: () => fetchUser(id) });
 }
 
-// Every mutation invalidates `userKeys.all`, so lists and details refresh together.
+// Mutations invalidate `userKeys.all`, so lists and details refresh together (delete is the exception).
 function useInvalidateUsers() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: userKeys.all });
+}
+
+/** Admins can edit their own account, so the name and ID shown in the sidebar must follow. */
+function useInvalidateChangedUser() {
+  const queryClient = useQueryClient();
+  const invalidateUsers = useInvalidateUsers();
+  return async (user: User) => {
+    if (queryClient.getQueryData(sessionQueryOptions.queryKey)?.id === user.id) {
+      await queryClient.invalidateQueries({ queryKey: sessionQueryOptions.queryKey });
+    }
+    await invalidateUsers();
+  };
 }
 
 function useCreateUserMutation<TPayload>(mutationFn: (payload: TPayload) => Promise<User>) {
@@ -98,6 +114,10 @@ function useCreateUserMutation<TPayload>(mutationFn: (payload: TPayload) => Prom
   });
 }
 
+export function useCreateAdmin() {
+  return useCreateUserMutation(createAdmin);
+}
+
 export function useCreateTeacher() {
   return useCreateUserMutation(createTeacher);
 }
@@ -107,7 +127,7 @@ export function useCreateStudent() {
 }
 
 export function useUpdateUser() {
-  const invalidate = useInvalidateUsers();
+  const invalidate = useInvalidateChangedUser();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateUserPayload }) => updateUser(id, body),
     onSuccess: invalidate,
@@ -123,6 +143,15 @@ export function useUpdateUserStatus() {
   });
 }
 
+export function useDeleteUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deleteUser,
+    // Lists only: the edit page is still open, and refetching the deleted user would return 404.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: userKeys.lists() }),
+  });
+}
+
 export function useResetUserPassword() {
   const invalidate = useInvalidateUsers();
   return useMutation({
@@ -133,7 +162,7 @@ export function useResetUserPassword() {
 }
 
 export function useRenameSteamxId() {
-  const invalidate = useInvalidateUsers();
+  const invalidate = useInvalidateChangedUser();
   return useMutation({
     mutationFn: ({ id, steamxId }: { id: string; steamxId: string }) =>
       renameSteamxId(id, steamxId),

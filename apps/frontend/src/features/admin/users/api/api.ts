@@ -1,6 +1,7 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
 import type {
+  CreateAdminPayload,
   CreateStudentPayload,
   CreateTeacherPayload,
   UpdateUserPayload,
@@ -26,6 +27,14 @@ export function fetchUser(id: string) {
   return apiFetch<User>(USER_ENDPOINTS.byId(id));
 }
 
+/** POST /users/admins */
+export function createAdmin(payload: CreateAdminPayload) {
+  return apiFetch<User>(USER_ENDPOINTS.admins, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 /** POST /users/teachers */
 export function createTeacher(payload: CreateTeacherPayload) {
   return apiFetch<User>(USER_ENDPOINTS.teachers, {
@@ -48,6 +57,11 @@ export function updateUser(id: string, payload: UpdateUserPayload) {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+}
+
+/** DELETE /users/:id. Only works for users with no history. */
+export function deleteUser(id: string) {
+  return apiFetch<null>(USER_ENDPOINTS.byId(id), { method: 'DELETE' });
 }
 
 /** PATCH /users/:id/status (not part of the normal update). */

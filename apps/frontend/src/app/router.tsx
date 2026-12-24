@@ -287,10 +287,18 @@ export const router = createBrowserRouter([
             },
           },
           {
-            path: PATHS.admin.adminView(':id'),
+            path: PATHS.admin.adminNew,
             lazy: async () => {
-              const { AdminViewPage } = await import('@/features/admin/admins/pages/AdminViewPage');
-              return { Component: AdminViewPage };
+              const { AdminCreatePage } =
+                await import('@/features/admin/admins/pages/AdminCreatePage');
+              return { Component: AdminCreatePage };
+            },
+          },
+          {
+            path: PATHS.admin.adminEdit(':id'),
+            lazy: async () => {
+              const { AdminEditPage } = await import('@/features/admin/admins/pages/AdminEditPage');
+              return { Component: AdminEditPage };
             },
           },
           {

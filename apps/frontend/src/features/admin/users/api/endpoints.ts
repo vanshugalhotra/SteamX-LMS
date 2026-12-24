@@ -1,5 +1,6 @@
 export const USER_ENDPOINTS = {
   list: '/users',
+  admins: '/users/admins',
   teachers: '/users/teachers',
   students: '/users/students',
   byId: (id: string) => `/users/${id}`,

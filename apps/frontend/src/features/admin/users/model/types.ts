@@ -40,6 +40,15 @@ export interface UserListParams {
   sort?: UserSort;
 }
 
+export interface CreateAdminPayload {
+  id: string;
+  /** Admins choose their own ID; school users get a generated one. */
+  steamxId: string;
+  name: string;
+  password: string;
+  email?: string | null;
+}
+
 export interface CreateTeacherPayload {
   id: string;
   name: string;

@@ -9,6 +9,7 @@ import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { Spinner } from '@/components/ui/spinner';
 import { useRenameSteamxId } from '../queries';
+import { ADMIN_STEAMX_ID_HELP, adminSteamxIdSchema } from '../model/admin-steamx-id';
 import type { User } from '../model/types';
 
 // Mirrors backend isValidSteamxId: ^SCHOOLCODE-[A-Z]{4,8}[0-9]{3}$. The school code is the
@@ -28,6 +29,8 @@ function createRenameSteamxIdSchema(currentSteamxId: string) {
   });
 }
 
+const renameAdminSteamxIdSchema = z.object({ steamxId: adminSteamxIdSchema });
+
 interface RenameSteamxIdValues {
   steamxId: string;
 }
@@ -39,6 +42,7 @@ interface RenameSteamxIdDialogProps {
 }
 
 export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDialogProps) {
+  const isAdmin = user.userType === 'PLATFORM_STAFF';
   const { dialogRef } = useNativeDialog(open);
   const renameMutation = useRenameSteamxId();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
@@ -49,7 +53,9 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
     reset,
     formState: { errors, isSubmitting },
   } = useForm<RenameSteamxIdValues>({
-    resolver: zodResolver(createRenameSteamxIdSchema(user.steamxId)),
+    resolver: zodResolver(
+      isAdmin ? renameAdminSteamxIdSchema : createRenameSteamxIdSchema(user.steamxId),
+    ),
     defaultValues: { steamxId: '' },
   });
 
@@ -104,14 +110,20 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
                 {...control}
                 {...register('steamxId')}
                 type="text"
-                placeholder="e.g., GPS-JPR-CHANCHAL078"
+                placeholder={isAdmin ? 'e.g., ADM-PRIYA' : 'e.g., GPS-JPR-CHANCHAL078'}
                 disabled={busy}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
               />
               <p className="mt-1.5 text-xs text-gray-500">
-                Format: <span className="font-mono">SCHOOLCODE-NAMEPART###</span>
-                <br />
-                (4-8 letters, then exactly 3 digits)
+                {isAdmin ? (
+                  ADMIN_STEAMX_ID_HELP
+                ) : (
+                  <>
+                    Format: <span className="font-mono">SCHOOLCODE-NAMEPART###</span>
+                    <br />
+                    (4-8 letters, then exactly 3 digits)
+                  </>
+                )}
               </p>
             </div>
           )}

@@ -15,7 +15,7 @@ interface ListEmptyStateProps {
   plural: string;
   /** What the list is for, shown while it has no records at all. */
   description: string;
-  /** Left out where records cannot be added, e.g. admins. */
+  /** Left out where records cannot be added from the list. */
   add?: { label: string; to: string };
   hasFilters: boolean;
   onClearFilters: () => void;

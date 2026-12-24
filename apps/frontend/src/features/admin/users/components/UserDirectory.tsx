@@ -56,8 +56,8 @@ export function UserDirectory({
     subtitle: (
       <>
         <span className="font-semibold text-foreground">{u.steamxId}</span>
-        {' · '}
-        {u.schoolId ? (schoolNames.get(u.schoolId) ?? '-') : '-'}
+        {/* Admins have no school. */}
+        {u.schoolId && ` · ${schoolNames.get(u.schoolId) ?? '-'}`}
       </>
     ),
     badge: <UserStatusBadge status={u.status} />,
