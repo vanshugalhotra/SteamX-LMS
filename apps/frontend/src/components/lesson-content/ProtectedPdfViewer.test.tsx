@@ -134,3 +134,13 @@ it('shows access-ended and unavailable states for revoked or missing PDFs', asyn
     expect(screen.getByText('This PDF is no longer available.')).toBeInTheDocument();
   });
 });
+
+it('does not announce every scrolled page and names the page area as a region', async () => {
+  render(
+    <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-1' }} title="Course handout" />,
+  );
+
+  const indicator = await screen.findByText('Page 1 of 50');
+  expect(indicator).not.toHaveAttribute('aria-live');
+  expect(screen.getByRole('region', { name: 'PDF pages' })).toBeInTheDocument();
+});

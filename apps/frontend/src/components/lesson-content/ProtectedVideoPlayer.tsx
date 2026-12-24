@@ -1,20 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type Hls from 'hls.js';
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { fetchAssetAccess } from '@/features/admin/assets/api/api';
 import type { AssetAccess } from '@/features/admin/assets/model/types';
-import { fetchStudentLessonAssetAccess } from '@/features/student/api/api';
 import type { StudentLearningLessonAssetAccess } from '@/features/student/model/types';
 import { ApiError } from '@/lib/api-client';
 import { getErrorMessage } from '@/lib/api-errors';
+import {
+  requestAssetAccess,
+  useStableReference,
+  type ProtectedMediaReference,
+} from './protected-access';
 import { Watermark, type WatermarkIdentity } from './Watermark';
 
-export type ProtectedVideoReference =
-  | { kind: 'lesson'; deliveryId: string; lessonId: string; assetId: string }
-  | { kind: 'asset'; assetId: string };
+export type ProtectedVideoReference = ProtectedMediaReference;
 
 export interface VideoRendition {
   height: number;
@@ -59,21 +60,6 @@ const DEFAULT_RENDITIONS: readonly VideoRendition[] = [
   { height: 720, label: '720p' },
   { height: 480, label: '480p' },
 ];
-
-function requestVideoAccess(
-  reference: ProtectedVideoReference,
-  signal: AbortSignal,
-): Promise<StudentLearningLessonAssetAccess | AssetAccess> {
-  if (reference.kind === 'lesson') {
-    return fetchStudentLessonAssetAccess(
-      reference.deliveryId,
-      reference.lessonId,
-      reference.assetId,
-      signal,
-    );
-  }
-  return fetchAssetAccess(reference.assetId, signal);
-}
 
 function toPlaybackAccess(access: StudentLearningLessonAssetAccess | AssetAccess): PlaybackAccess {
   return {
@@ -160,23 +146,9 @@ export function ProtectedVideoPlayer({
   const [levels, setLevels] = useState<RenditionLevel[]>([]);
   const [selectedLevel, setSelectedLevel] = useState(-1);
   const [accessRequestId, setAccessRequestId] = useState(0);
-  const referenceKind = reference.kind;
-  const referenceAssetId = reference.assetId;
-  const deliveryId = reference.kind === 'lesson' ? reference.deliveryId : undefined;
-  const lessonId = reference.kind === 'lesson' ? reference.lessonId : undefined;
-  const stableReference = useMemo<ProtectedVideoReference>(() => {
-    if (referenceKind === 'lesson' && deliveryId !== undefined && lessonId !== undefined) {
-      return {
-        kind: 'lesson',
-        deliveryId,
-        lessonId,
-        assetId: referenceAssetId,
-      };
-    }
-    return { kind: 'asset', assetId: referenceAssetId };
-  }, [deliveryId, lessonId, referenceAssetId, referenceKind]);
+  const stableReference = useStableReference(reference);
   const requestAccess = useCallback(
-    (signal: AbortSignal) => requestVideoAccess(stableReference, signal),
+    (signal: AbortSignal) => requestAssetAccess(stableReference, signal),
     [stableReference],
   );
 
@@ -408,6 +380,13 @@ export function ProtectedVideoPlayer({
             type="button"
             variant="secondary"
             onClick={() => {
+              // The next <video> starts from scratch, so forget what the old one reported.
+              setPlaying(false);
+              setCurrentTime(0);
+              setDuration(0);
+              setRatio(null);
+              setLevels([]);
+              setSelectedLevel(-1);
               setPlayback({ status: 'loading' });
               setAccessRequestId((current) => current + 1);
             }}
@@ -475,6 +454,7 @@ export function ProtectedVideoPlayer({
           <input
             type="range"
             aria-label="Seek video"
+            aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
             min={0}
             max={duration || 1}
             step={0.1}
