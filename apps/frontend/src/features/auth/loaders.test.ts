@@ -6,13 +6,7 @@ import { getHomePath } from './model/redirects';
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('@/lib/query-client', () => ({ queryClient: { query } }));
 
-import {
-  changePasswordLoader,
-  guestOnlyLoader,
-  homeLoader,
-  protectedLoader,
-  roleProtectedLoader,
-} from './loaders';
+import { changePasswordLoader, guestOnlyLoader, homeLoader, roleProtectedLoader } from './loaders';
 
 const profile = (mustChangePassword: boolean, roleKey = 'admin') =>
   ({ mustChangePassword, roleKey }) as AuthProfile;
@@ -30,24 +24,6 @@ describe('auth route guards', () => {
 
     query.mockResolvedValueOnce(profile(false, 'teacher'));
     expect(redirectTarget(await guestOnlyLoader())).toBe(PATHS.teacher.dashboard);
-  });
-
-  describe('protectedLoader', () => {
-    it('redirects guests to login', async () => {
-      query.mockResolvedValue(null);
-      expect(redirectTarget(await protectedLoader())).toBe(PATHS.login);
-    });
-
-    it('sends users who must change their password to the change-password page', async () => {
-      query.mockResolvedValue(profile(true));
-      expect(redirectTarget(await protectedLoader())).toBe(PATHS.changePassword);
-    });
-
-    it('lets a normal session through and returns it', async () => {
-      const session = profile(false);
-      query.mockResolvedValue(session);
-      expect(await protectedLoader()).toBe(session);
-    });
   });
 
   describe('changePasswordLoader', () => {

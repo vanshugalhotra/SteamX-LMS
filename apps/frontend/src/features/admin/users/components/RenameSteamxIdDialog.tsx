@@ -77,7 +77,6 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
       toast.success('SteamX ID renamed successfully');
       handleClose();
     } catch (error) {
-      console.error('Rename failed:', error);
       setFormError({ error });
     }
   });
