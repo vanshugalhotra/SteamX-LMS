@@ -51,6 +51,7 @@ export function AdminHeader({ menuOpen, menuButtonRef, onMenuOpen }: AdminHeader
     Schools: 'schools',
     Teachers: 'teachers',
     Students: 'students',
+    Admins: 'admins',
   };
   const quickActions = ADMIN_NAV.flatMap((group) =>
     group.items.flatMap((item) =>

@@ -1,3 +1,4 @@
+import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
@@ -27,15 +28,13 @@ export function AdminsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Admins</h1>
-        {/* TODO: add "Add admin" and edit once the backend has an admin create endpoint
-        (POST /users only supports teachers and students; PLATFORM_STAFF accounts return
-        USER_NOT_MANAGEABLE on PATCH). */}
-        <p className="mt-1 text-xs text-gray-600">
-          Platform administrators. Adding admins is not available yet.
-        </p>
-      </div>
+      <ListPageHeader
+        title="Admins"
+        description="Manage platform administrators and their access."
+        addLabel="Add admin"
+        addTo={PATHS.admin.adminNew}
+      />
+
       <div className="flex flex-wrap items-center gap-3">
         <SearchBox
           value={list.search}
@@ -60,14 +59,15 @@ export function AdminsPage() {
           columns={adminColumns}
           rows={data?.items}
           getRowId={(a) => a.id}
-          getRowLink={(a) => PATHS.admin.adminView(a.id)}
+          getRowLink={(a) => PATHS.admin.adminEdit(a.id)}
           isPending={isPending}
           isError={isError}
           onRetry={() => void refetch()}
           emptyMessage={
             <ListEmptyState
               plural="admins"
-              description="Platform administrators are listed here."
+              description="Admins manage schools, users and content for the whole platform."
+              add={{ label: 'Add admin', to: PATHS.admin.adminNew }}
               hasFilters={list.q !== '' || status !== 'ALL'}
               onClearFilters={list.clear}
             />

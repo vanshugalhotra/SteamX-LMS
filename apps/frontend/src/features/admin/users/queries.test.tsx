@@ -3,19 +3,30 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
-import { createTeacher, fetchUsers, renameSteamxId, resetUserPassword } from './api/api';
+import {
+  createTeacher,
+  deleteUser,
+  fetchUsers,
+  renameSteamxId,
+  resetUserPassword,
+} from './api/api';
+import type { AuthProfile } from '@/features/auth/api/api';
+import { sessionQueryOptions } from '@/features/auth/queries';
 import type { UserListItem } from './model/types';
 import {
   useActiveStudentSearch,
   useCreateTeacher,
+  useDeleteUser,
   useRenameSteamxId,
   useResetUserPassword,
   userKeys,
 } from './queries';
 
 vi.mock('./api/api', () => ({
+  createAdmin: vi.fn(),
   createStudent: vi.fn(),
   createTeacher: vi.fn(),
+  deleteUser: vi.fn(),
   fetchUser: vi.fn(),
   fetchUsers: vi.fn(),
   renameSteamxId: vi.fn(),
@@ -140,6 +151,33 @@ describe('rename SteamX ID mutation', () => {
     });
   });
 
+  it('refreshes the session only when the signed-in user changed', async () => {
+    const queryClient = new QueryClient();
+    const session: AuthProfile = {
+      id: 'me',
+      steamxId: 'ADM-ME',
+      name: 'Me',
+      roleKey: 'admin',
+      userType: 'PLATFORM_STAFF',
+      schoolId: null,
+      mustChangePassword: false,
+    };
+    queryClient.setQueryData(sessionQueryOptions.queryKey, session);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useRenameSteamxId(), {
+      wrapper: createWrapper(queryClient),
+    });
+    const renamed = { ...student, mustChangePassword: false, profile: null };
+
+    mockedRenameSteamxId.mockResolvedValue({ ...renamed, id: 'other' });
+    await result.current.mutateAsync({ id: 'other', steamxId: 'ADM-X' });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: sessionQueryOptions.queryKey });
+
+    mockedRenameSteamxId.mockResolvedValue({ ...renamed, id: 'me' });
+    await result.current.mutateAsync({ id: 'me', steamxId: 'ADM-Y' });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: sessionQueryOptions.queryKey });
+  });
+
   it('handles rename errors gracefully', async () => {
     const error = new Error('Rename failed');
     mockedRenameSteamxId.mockRejectedValue(error);
@@ -152,6 +190,19 @@ describe('rename SteamX ID mutation', () => {
     await waitFor(() => {
       expect(result.current.isError).toBe(true);
     });
+  });
+});
+
+describe('useDeleteUser', () => {
+  it('refreshes lists but not the deleted user', async () => {
+    vi.mocked(deleteUser).mockResolvedValue(null);
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useDeleteUser(), { wrapper: createWrapper(queryClient) });
+
+    await result.current.mutateAsync('user-id');
+
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: userKeys.lists() });
   });
 });
 

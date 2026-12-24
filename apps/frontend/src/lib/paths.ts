@@ -41,7 +41,8 @@ export const PATHS = {
     assetUpload: `${ADMIN_BASE}/assets/upload`,
     assetView: (id: string) => `${ADMIN_BASE}/assets/${id}`,
     admins: `${ADMIN_BASE}/admins`,
-    adminView: (id: string) => `${ADMIN_BASE}/admins/${id}`,
+    adminNew: `${ADMIN_BASE}/admins/new`,
+    adminEdit: (id: string) => `${ADMIN_BASE}/admins/${id}/edit`,
     credentialResets: `${ADMIN_BASE}/credential-resets`,
   },
   teacher: {
