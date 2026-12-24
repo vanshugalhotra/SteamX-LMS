@@ -6,12 +6,7 @@ import { getHomePath } from './model/redirects';
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('@/lib/query-client', () => ({ queryClient: { query } }));
 
-import {
-  changePasswordLoader,
-  guestOnlyLoader,
-  homeLoader,
-  roleProtectedLoader,
-} from './loaders';
+import { changePasswordLoader, guestOnlyLoader, homeLoader, roleProtectedLoader } from './loaders';
 
 const profile = (mustChangePassword: boolean, roleKey = 'admin') =>
   ({ mustChangePassword, roleKey }) as AuthProfile;
