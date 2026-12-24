@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
+import { buildListSearchParams } from '@/lib/search-params';
 import { DELIVERY_ENDPOINTS } from './endpoints';
 import type {
   Delivery,
@@ -10,16 +11,13 @@ import type {
 } from '../model/types';
 
 export function buildDeliveryListSearchParams(params: DeliveryListParams) {
-  const search = new URLSearchParams({
-    page: String(params.page),
-    limit: String(params.limit),
+  return buildListSearchParams(params.page, params.limit, {
+    schoolId: params.schoolId,
+    courseId: params.courseId,
+    academicYear: params.academicYear,
+    status: params.status,
+    sort: params.sort,
   });
-  if (params.schoolId) search.set('schoolId', params.schoolId);
-  if (params.courseId) search.set('courseId', params.courseId);
-  if (params.academicYear) search.set('academicYear', params.academicYear);
-  if (params.status) search.set('status', params.status);
-  if (params.sort) search.set('sort', params.sort);
-  return search;
 }
 
 /** GET /deliveries */

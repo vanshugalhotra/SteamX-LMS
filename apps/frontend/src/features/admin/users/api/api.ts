@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
+import { buildListSearchParams } from '@/lib/search-params';
 import type {
   CreateAdminPayload,
   CreateStudentPayload,
@@ -14,11 +15,13 @@ import { USER_ENDPOINTS } from './endpoints';
 
 /** GET /users */
 export function fetchUsers({ page, limit, q, role, status, schoolId, sort }: UserListParams) {
-  const search = new URLSearchParams({ page: String(page), limit: String(limit), role });
-  if (q) search.set('q', q);
-  if (status !== 'ALL') search.set('status', status);
-  if (schoolId) search.set('schoolId', schoolId);
-  if (sort) search.set('sort', sort);
+  const search = buildListSearchParams(page, limit, {
+    role,
+    q,
+    status: status === 'ALL' ? undefined : status,
+    schoolId,
+    sort,
+  });
   return apiFetch<Paginated<UserListItem>>(`${USER_ENDPOINTS.list}?${search.toString()}`);
 }
 

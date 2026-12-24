@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
+import { buildListSearchParams } from '@/lib/search-params';
 import { SCHOOL_ENDPOINTS } from './endpoints';
 import type {
   CreateSchoolPayload,
@@ -14,10 +15,11 @@ const SCHOOL_PURGE_REQUEST_TIMEOUT_MS = 11 * 60_000;
 
 /** GET /schools */
 export function fetchSchools({ page, limit, q, status, sort }: SchoolListParams) {
-  const search = new URLSearchParams({ page: String(page), limit: String(limit) });
-  if (q) search.set('q', q);
-  if (status !== 'ALL') search.set('status', status);
-  if (sort) search.set('sort', sort);
+  const search = buildListSearchParams(page, limit, {
+    q,
+    status: status === 'ALL' ? undefined : status,
+    sort,
+  });
   return apiFetch<Paginated<School>>(`${SCHOOL_ENDPOINTS.list}?${search.toString()}`);
 }
 
