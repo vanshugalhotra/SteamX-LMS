@@ -152,6 +152,7 @@ describe('DeliveryReleaseOutline release controls', () => {
     await vi.waitFor(() => {
       expect(mocks.toastError).toHaveBeenCalledWith(
         expect.stringContaining('1 of 2 lessons unreleased; 1 failed.'),
+        expect.anything(),
       );
     });
     expect(mocks.unreleaseModule).toHaveBeenCalledWith({

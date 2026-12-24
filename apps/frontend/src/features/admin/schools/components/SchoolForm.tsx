@@ -6,16 +6,10 @@ import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
-import { Alert } from '@/components/ui/alert';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
-import {
-  API_ERROR_CODE,
-  getErrorMessage,
-  getErrorMessageWithRef,
-  getFieldErrors,
-  hasErrorCode,
-} from '@/lib/api-errors';
+import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { getSchoolFieldGroups } from '../config/schools.config';
 import { createSchoolSchema, editSchoolSchema, type SchoolFormValues } from '../model/schemas';
 import type { School, SchoolInput } from '../model/types';
@@ -69,7 +63,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
   const create = useCreateSchool();
   const update = useUpdateSchool();
   const updateStatus = useUpdateSchoolStatus();
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
   const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
 
   const {
@@ -122,7 +116,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
       }
       return;
     }
-    setFormError(getErrorMessageWithRef(error));
+    setFormError({ error });
   };
 
   const save = async (values: SchoolFormValues) => {
@@ -138,9 +132,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
             // Details are already saved; only the status change is still unsaved.
             reset({ ...values, status: school.status });
             setValue('status', values.status, { shouldDirty: true });
-            setFormError(
-              `Details saved, but the status was not changed. ${getErrorMessage(error)}`,
-            );
+            setFormError({ error, context: 'Details saved, but the status was not changed.' });
             return;
           }
         }
@@ -174,7 +166,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
         className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
       >
         <FormAccentBar />
-        {formError && <Alert className="mb-5">{formError}</Alert>}
+        {formError && <ActionError failure={formError} className="mb-5" />}
 
         <div className="min-w-0">
           {getSchoolFieldGroups(Boolean(school)).map((group, index) => (

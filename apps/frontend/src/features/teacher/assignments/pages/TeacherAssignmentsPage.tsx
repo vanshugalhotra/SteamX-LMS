@@ -6,11 +6,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { Pagination } from '@/components/ui/pagination';
+import { RecordError } from '@/components/ui/record-error';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { ListToolbar } from '@/components/list/ListToolbar';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
-import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import { useListParams } from '@/lib/use-list-params';
 import { TEACHER_ASSIGNMENT_PAGE_SIZE, TEACHER_ASSIGNMENT_STATUS_FILTERS } from '../config';
@@ -77,24 +77,14 @@ export function TeacherAssignmentsPage() {
       </p>
     );
   } else if (delivery.isError || assignments.isError) {
-    const error = assignments.error ?? delivery.error;
-    const forbidden = error instanceof ApiError && error.status === 403;
-    const notFound = error instanceof ApiError && error.status === 404;
     content = (
-      <div role="alert" className="space-y-3">
-        <Alert>
-          {notFound
-            ? 'Delivery not found.'
-            : forbidden
-              ? "You don't have access to these assignments."
-              : "We couldn't load assignments. Please try again."}
-        </Alert>
-        {!forbidden && !notFound && (
-          <Button variant="secondary" onClick={onRetry}>
-            Try again
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Delivery"
+        error={assignments.error ?? delivery.error}
+        backTo={PATHS.teacher.deliveries}
+        backLabel="Back to deliveries"
+        onRetry={onRetry}
+      />
     );
   } else {
     const data = assignments.data;

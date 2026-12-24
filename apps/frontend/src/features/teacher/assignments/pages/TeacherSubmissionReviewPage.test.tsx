@@ -677,7 +677,7 @@ describe('Teacher submission review', () => {
         url: 'https://download.example/expired',
         expiresAt: new Date(Date.now() - 60_000).toISOString(),
       })
-      .mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
+      .mockRejectedValueOnce(new ApiError(403, 'Forbidden', { code: 'FORBIDDEN' }));
     renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
 
     await user.click(await screen.findByRole('button', { name: 'Download' }));
@@ -709,14 +709,12 @@ describe('Teacher submission review', () => {
     const notFound = renderAt(
       PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'),
     );
-    expect(await screen.findByText('Submission not found.')).toBeInTheDocument();
+    expect(await screen.findByText('Submission not found')).toBeInTheDocument();
     notFound.unmount();
 
     mockedFetchDetail.mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
     renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
-    expect(
-      await screen.findByText("You don't have access to this submission."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("You don't have access to this.")).toBeInTheDocument();
   });
 
   it('renders empty and retryable roster states without stale rows', async () => {
@@ -743,7 +741,7 @@ describe('Teacher submission review', () => {
     });
     renderAt(PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'assignment-1'));
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    await user.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(
       await screen.findByText('No students have submissions or assignment enrollments.'),
     ).toBeInTheDocument();

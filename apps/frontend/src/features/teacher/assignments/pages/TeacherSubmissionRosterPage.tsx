@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { Pagination } from '@/components/ui/pagination';
-import { ApiError } from '@/lib/api-client';
+import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import { useAllTeacherSubmissions, useDeliveryAssignment, useTeacherSubmissions } from '../queries';
 import type { TeacherSubmissionStateFilter } from '../model/types';
@@ -82,7 +82,6 @@ export function TeacherSubmissionRosterPage() {
     }
   }, [submissionId, roster.data, navigate, id, assignmentId]);
 
-  const forbidden = roster.error instanceof ApiError && roster.error.status === 403;
   const submittedCount = (submittedRoster.data?.total ?? 0) + (gradedRoster.data?.total ?? 0);
   const toGradeCount = submittedRoster.data?.total ?? 0;
   const gradedCount = gradedRoster.data?.total ?? 0;
@@ -138,22 +137,14 @@ export function TeacherSubmissionRosterPage() {
       </p>
     );
   } else if (roster.isError) {
-    const status = roster.error instanceof ApiError ? roster.error.status : 0;
     rosterContent = (
-      <div role="alert" className="space-y-3">
-        <Alert>
-          {forbidden
-            ? "You don't have access to these submissions."
-            : status === 404
-              ? 'Submission roster not found.'
-              : "We couldn't load submissions. Please try again."}
-        </Alert>
-        {status !== 403 && status !== 404 && (
-          <Button variant="secondary" onClick={() => void roster.refetch()}>
-            Try again
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Submission roster"
+        error={roster.error}
+        backTo={PATHS.teacher.deliveryAssignments(id)}
+        backLabel="Back to assignments"
+        onRetry={() => void roster.refetch()}
+      />
     );
   } else if (roster.data.items.length === 0) {
     rosterContent = (

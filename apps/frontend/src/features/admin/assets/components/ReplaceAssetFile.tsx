@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ActionError } from '@/components/ui/error-state';
 import { ASSET_ACCEPT, formatAssetSize } from '../config/assets.config';
 import { useAssetUpload } from '../hooks/use-asset-upload';
 import type { AssetType } from '../model/types';
@@ -73,7 +74,7 @@ export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps
     body = (
       <div className="space-y-2">
         {upload.fileError && <Alert>{upload.fileError}</Alert>}
-        {phase === 'failed' && upload.error && <Alert>{upload.error}</Alert>}
+        {phase === 'failed' && upload.error && <ActionError failure={upload.error} />}
         {file && validatedFile && (
           <p className="truncate text-xs">
             {file.name} <span className="text-gray-600">({formatAssetSize(file.size)})</span>

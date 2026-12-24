@@ -4,17 +4,11 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormSection } from '@/components/form/FormSection';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { Alert } from '@/components/ui/alert';
 import { FormActions } from '@/components/form/FormActions';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import {
-  API_ERROR_CODE,
-  getErrorMessage,
-  getErrorMessageWithRef,
-  getFieldErrors,
-  hasErrorCode,
-} from '@/lib/api-errors';
+import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { formatDate } from '@/lib/date-helper';
 import { useCourses } from '@/features/admin/courses/queries';
 import type {
@@ -89,7 +83,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
     { page: 1, limit: 100, q: '', status: 'ACTIVE' },
     { enabled: !subscription },
   );
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
   const startDate = getDefaultStartDate(subscription, mode);
   const {
     register,
@@ -130,12 +124,17 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
       setFocus(field);
       return;
     }
+    if (hasErrorCode(error, API_ERROR_CODE.SUBSCRIPTION_INVALID_DATE_RANGE)) {
+      setError('endDate', { message: getErrorMessage(error) });
+      setFocus('endDate');
+      return;
+    }
     if (hasErrorCode(error, API_ERROR_CODE.DELIVERY_CAP_BELOW_ACTIVE)) {
       setError('maxDeliveries', { message: getErrorMessage(error) });
       setFocus('maxDeliveries');
       return;
     }
-    setFormError(getErrorMessageWithRef(error));
+    setFormError({ error });
   };
 
   const onSubmit = handleSubmit(async (values) => {
@@ -186,7 +185,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
       className="space-y-5"
     >
       <UnsavedChangesGuard when={isDirty && !isSubmitting} />
-      {formError && <Alert>{formError}</Alert>}
+      {formError && <ActionError failure={formError} />}
       {subscription && (
         <p className="rounded-xl bg-gray-50 p-4 text-xs leading-relaxed text-gray-600">
           {mode === 'edit'

@@ -3,8 +3,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { NewPasswordInput } from '@/components/ui/new-password-input';
 import { PasswordInput } from '@/components/ui/password-input';
@@ -12,7 +12,6 @@ import { ApiError } from '@/lib/api-client';
 import { queryClient } from '@/lib/query-client';
 import { changePassword } from '../api/api';
 import { AuthLayout } from '../components/AuthLayout';
-import { getErrorMessages } from '@/lib/api-errors';
 import { newPasswordSchema } from '@/lib/password-policy';
 import { getHomePath } from '../model/redirects';
 import { sessionQueryOptions, useLogout } from '../queries';
@@ -34,7 +33,7 @@ type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 export function ChangePasswordPage() {
   const navigate = useNavigate();
   const logout = useLogout();
-  const [errorMessages, setErrorMessages] = useState<string[]>([]);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
 
   const {
     register,
@@ -47,14 +46,14 @@ export function ChangePasswordPage() {
   });
 
   const onSubmit = handleSubmit(async ({ currentPassword, newPassword }) => {
-    setErrorMessages([]);
+    setFormError(null);
     try {
       const profile = await changePassword({ currentPassword, newPassword });
       queryClient.setQueryData(sessionQueryOptions.queryKey, profile);
       await navigate(getHomePath(profile), { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return;
-      setErrorMessages(getErrorMessages(error));
+      setFormError({ error });
     }
   });
 
@@ -66,19 +65,7 @@ export function ChangePasswordPage() {
         You need to change your password before continuing.
       </p>
 
-      {errorMessages.length > 0 && (
-        <Alert className="mt-6">
-          {errorMessages.length === 1 ? (
-            errorMessages[0]
-          ) : (
-            <ul className="list-disc pl-4">
-              {errorMessages.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          )}
-        </Alert>
-      )}
+      {formError && <ActionError failure={formError} className="mt-6" />}
 
       <form
         noValidate

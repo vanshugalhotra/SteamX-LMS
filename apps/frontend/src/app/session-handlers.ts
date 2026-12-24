@@ -1,5 +1,4 @@
 import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
-import { toastError } from '@/lib/toast-error';
 import type { AuthProfile } from '@/features/auth/api/api';
 import { SESSION_EXPIRED } from '@/features/auth/model/redirects';
 import { PATHS } from '@/lib/paths';
@@ -31,13 +30,8 @@ export function registerSessionHandlers() {
           old ? { ...old, mustChangePassword: true } : old,
         );
         void router.navigate(PATHS.changePassword, { replace: true });
-        return;
       }
-      // TODO: Revisit when role-based routing is in place.
-      toastError(error, undefined, { id: 'forbidden' });
-    },
-    onRateLimited: (error) => {
-      toastError(error, undefined, { id: 'rate-limited' });
+      // Any other 403 is explained by the screen that made the request.
     },
   });
 }

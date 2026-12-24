@@ -5,11 +5,11 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
 import { Button } from '@/components/ui/button';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { NewPasswordInput } from '@/components/ui/new-password-input';
-import { Alert } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
-import { API_ERROR_CODE, getErrorMessages, hasErrorCode } from '@/lib/api-errors';
+import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import { newPasswordSchema } from '@/lib/password-policy';
 import { useResetUserPassword } from '../queries';
 import type { User } from '../model/types';
@@ -36,7 +36,7 @@ export function ResetCredentialDialog({
 }: ResetCredentialDialogProps) {
   const { dialogRef } = useNativeDialog(open);
   const resetPassword = useResetUserPassword();
-  const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
   const [slip, setSlip] = useState<CredentialSlipData | null>(null);
 
   const {
@@ -54,13 +54,13 @@ export function ResetCredentialDialog({
   // The dialog stays mounted between opens, so drop the password and errors on every close.
   const handleClose = () => {
     setSlip(null);
-    setFormErrors([]);
+    setFormError(null);
     reset();
     onClose();
   };
 
   const onSubmit = handleSubmit(async ({ newPassword }) => {
-    setFormErrors([]);
+    setFormError(null);
     try {
       await resetPassword.mutateAsync({
         id: user.id,
@@ -71,10 +71,10 @@ export function ResetCredentialDialog({
       setSlip({ name: user.name, steamxId: user.steamxId, password: newPassword });
     } catch (error) {
       if (hasErrorCode(error, API_ERROR_CODE.CANNOT_RESET_OWN_PASSWORD)) {
-        setFormErrors(['You cannot reset your own password.']);
+        setFormError('You cannot reset your own password.');
         return;
       }
-      setFormErrors(getErrorMessages(error));
+      setFormError({ error });
     }
   });
 
@@ -102,19 +102,7 @@ export function ResetCredentialDialog({
             {user.name}). They will need to change it after their next login.
           </p>
 
-          {formErrors.length > 0 && (
-            <Alert className="mt-4 mb-4">
-              {formErrors.length === 1 ? (
-                formErrors[0]
-              ) : (
-                <ul className="list-disc pl-4">
-                  {formErrors.map((message) => (
-                    <li key={message}>{message}</li>
-                  ))}
-                </ul>
-              )}
-            </Alert>
-          )}
+          {formError && <ActionError failure={formError} className="mt-4 mb-4" />}
 
           <form
             noValidate

@@ -2,11 +2,10 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
 import { useQueryClient } from '@tanstack/react-query';
 import type { School } from '../model/types';
 import { schoolKeys, usePurgeSchool } from '../queries';
@@ -22,20 +21,20 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
   const submitting = useRef(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [confirmSchoolCode, setConfirmSchoolCode] = useState('');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const isInactive = school.status === 'INACTIVE';
 
   const closeDialog = () => {
     if (purge.isPending) return;
     setDialogOpen(false);
     setConfirmSchoolCode('');
-    setErrorMessage(null);
+    setFailure(null);
   };
 
   const handleConfirm = async () => {
     if (submitting.current || purge.isPending || confirmSchoolCode !== school.code) return;
     submitting.current = true;
-    setErrorMessage(null);
+    setFailure(null);
 
     try {
       const deleted = await purge.mutateAsync({ id: school.id, confirmSchoolCode });
@@ -51,7 +50,7 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
         onPurged();
         return;
       }
-      setErrorMessage(getErrorMessage(error));
+      setFailure({ error });
     } finally {
       submitting.current = false;
     }
@@ -79,7 +78,7 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
             disabled={!isInactive}
             onClick={() => {
               setConfirmSchoolCode('');
-              setErrorMessage(null);
+              setFailure(null);
               setDialogOpen(true);
             }}
           >
@@ -127,7 +126,7 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
             )}
           </FormField>
         </div>
-        {errorMessage && <Alert className="mt-4">{errorMessage}</Alert>}
+        {failure && <ActionError failure={failure} className="mt-4" />}
       </ConfirmDialog>
     </>
   );

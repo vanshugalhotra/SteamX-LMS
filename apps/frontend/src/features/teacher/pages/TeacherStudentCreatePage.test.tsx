@@ -177,7 +177,8 @@ describe('TeacherStudentCreatePage', () => {
     await fillAndSubmit(user);
     await screen.findByRole('dialog', { name: 'Login details' });
     expect(mocks.toastError).toHaveBeenCalledWith(
-      expect.stringContaining('Student created, but enrolling them'),
+      expect.stringContaining('Student created, but not enrolled in this delivery.'),
+      expect.anything(),
     );
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
   });

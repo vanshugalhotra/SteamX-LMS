@@ -2,12 +2,11 @@ import { Pencil } from 'lucide-react';
 import { useLocation, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
+import { RecordError } from '@/components/ui/record-error';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { useDelivery } from '@/features/deliveries/queries';
-import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import type { DeliveryAssignmentItem } from '../model/types';
 import { useDeliveryAssignment } from '../queries';
@@ -68,23 +67,14 @@ export function TeacherAssignmentDetailPage() {
       </p>
     );
   } else if (assignment.isError) {
-    const error = assignment.error;
-    const status = error instanceof ApiError ? error.status : 0;
     content = (
-      <div role="alert" className="space-y-3">
-        <Alert>
-          {status === 404
-            ? 'Assignment not found.'
-            : status === 403
-              ? "You don't have access to this assignment."
-              : "We couldn't load this assignment. Please try again."}
-        </Alert>
-        {status !== 404 && status !== 403 && (
-          <Button variant="secondary" onClick={() => void assignment.refetch()}>
-            Try again
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Assignment"
+        error={assignment.error}
+        backTo={backTo}
+        backLabel="Back to assignments"
+        onRetry={() => void assignment.refetch()}
+      />
     );
   } else {
     const detail = assignment.data;

@@ -312,7 +312,7 @@ describe('DashboardPage', () => {
       .mockResolvedValueOnce(summary);
     renderDashboard();
 
-    const retry = (await screen.findAllByRole('button', { name: 'Try again' }))[0];
+    const retry = (await screen.findAllByRole('button', { name: 'Retry' }))[0];
     expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
       "We couldn't load this dashboard data.",
     );
@@ -330,21 +330,18 @@ describe('DashboardPage', () => {
     vi.mocked(fetchAdminDashboardSummary).mockRejectedValue(new ApiError(401, 'Unauthorized'));
     renderDashboard();
 
-    expect(
-      await screen.findByText('Your session has ended. Sign in again to view the admin dashboard.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', PATHS.login);
+    expect((await screen.findAllByRole('link', { name: 'Sign in' }))[0]).toHaveAttribute(
+      'href',
+      PATHS.login,
+    );
   });
 
   it('reports forbidden dashboard access without suggesting that reauthentication will grant access', async () => {
     vi.mocked(fetchAdminDashboardSummary).mockRejectedValue(new ApiError(403, 'Forbidden'));
     renderDashboard();
 
-    expect(
-      await screen.findByText(
-        'Admin dashboard access is unavailable for this account. Contact an administrator if you believe this is a mistake.',
-      ),
-    ).toBeInTheDocument();
+    expect((await screen.findAllByText(/You don't have access to this\./))[0]).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 });

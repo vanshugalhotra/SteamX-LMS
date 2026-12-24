@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { ErrorState } from '@/components/ui/error-state';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
@@ -28,13 +27,13 @@ import {
   useRemoveDeliveryStudent,
 } from '@/features/admin/deliveries/queries';
 import { useDelivery } from '@/features/deliveries/queries';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessageWithRef } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { TeacherDeliveryTabs } from '../components/TeacherDeliveryTabs';
 import { useListParams } from '@/lib/use-list-params';
 import { ResetCredentialDialog } from '@/features/admin/users/components/ResetCredentialDialog';
 import { ButtonLink } from '@/components/ui/button-link';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
+import { RecordError } from '@/components/ui/record-error';
 import {
   useEnrollableStudentSearch,
   useInvalidateEnrollableStudents,
@@ -53,7 +52,7 @@ function StudentsRoster({
     steamxId: string;
   } | null>(null);
   const [selected, setSelected] = useState<AsyncOption[]>([]);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ActionFailure | null>(null);
   const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
   const {
     filter: statusFilter,
@@ -81,7 +80,7 @@ function StudentsRoster({
       void refreshPicker();
       return counts;
     } catch (error) {
-      setActionError(getErrorMessageWithRef(error));
+      setActionError({ error });
       return null;
     }
   };
@@ -116,7 +115,7 @@ function StudentsRoster({
       }
       toast.success('Student removed');
     } catch (error) {
-      setActionError(getErrorMessageWithRef(error));
+      setActionError({ error });
     } finally {
       setRemoveTarget(null);
     }
@@ -183,7 +182,7 @@ function StudentsRoster({
         </p>
       </section>
 
-      {actionError && <Alert>{actionError}</Alert>}
+      {actionError && <ActionError failure={actionError} />}
 
       <section aria-label="Enrolled students" className="space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -264,16 +263,14 @@ export function TeacherDeliveryStudentsPage() {
       </p>
     );
   } else if (deliveryQuery.error) {
-    const notFound = deliveryQuery.error instanceof ApiError && deliveryQuery.error.status === 404;
     content = (
-      <div className="space-y-3">
-        <ErrorState error={deliveryQuery.error} />
-        {!notFound && (
-          <Button variant="secondary" onClick={() => void deliveryQuery.refetch()}>
-            Retry
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Delivery"
+        error={deliveryQuery.error}
+        backTo={PATHS.teacher.deliveries}
+        backLabel="Back to deliveries"
+        onRetry={() => void deliveryQuery.refetch()}
+      />
     );
   } else if (!delivery) {
     content = <Alert>Delivery details could not be loaded.</Alert>;

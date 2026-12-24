@@ -5,10 +5,11 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AsyncSelect, type AsyncSearchResult } from '@/components/ui/async-select';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
+import { RecordError } from '@/components/ui/record-error';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
-import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
-import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import { API_ERROR_CODE, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { useAssignmentDefaults } from '@/features/assignments/queries';
 import { fetchTeacherSubmissionFileDownload } from '../api/api';
 import { useGradeTeacherSubmission, useTeacherSubmission } from '../queries';
@@ -77,15 +78,15 @@ export function TeacherSubmissionReviewContent({
   const defaults = useAssignmentDefaults();
   const gradeSubmission = useGradeTeacherSubmission();
   const submittingGrade = useRef(false);
-  const [downloadMessage, setDownloadMessage] = useState('');
-  const [gradeError, setGradeError] = useState('');
+  const [downloadMessage, setDownloadMessage] = useState<ActionFailure | null>(null);
+  const [gradeError, setGradeError] = useState<ActionFailure | null>(null);
   const [overallLevel, setOverallLevel] = useState('');
   const [rubricLevels, setRubricLevels] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [editingGrade, setEditingGrade] = useState(false);
 
   async function downloadFile(fileId: string) {
-    setDownloadMessage('');
+    setDownloadMessage(null);
     try {
       const access = await fetchTeacherSubmissionFileDownload(
         id,
@@ -103,18 +104,13 @@ export function TeacherSubmissionReviewContent({
       }
       window.open(access.url, '_blank', 'noopener,noreferrer');
     } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
-        setDownloadMessage('You are not authorized to download this file.');
-      } else if (error instanceof ApiError && error.status === 404) {
-        setDownloadMessage('This submitted file could not be found.');
-      } else {
-        setDownloadMessage(
-          getErrorMessage(error, {
-            FORBIDDEN: 'You are not authorized to download this file.',
-            NOT_FOUND: 'This submitted file could not be found.',
-          }),
-        );
-      }
+      setDownloadMessage({
+        error,
+        overrides: {
+          FORBIDDEN: 'You are not authorized to download this file.',
+          NOT_FOUND: 'This submitted file could not be found.',
+        },
+      });
     }
   }
 
@@ -128,22 +124,16 @@ export function TeacherSubmissionReviewContent({
       </p>
     );
   } else if (submission.isError) {
-    const status = submission.error instanceof ApiError ? submission.error.status : 0;
     content = (
-      <div role="alert" className="space-y-3">
-        {gradeError && <Alert>{gradeError}</Alert>}
-        <Alert>
-          {status === 404
-            ? 'Submission not found.'
-            : status === 403
-              ? "You don't have access to this submission."
-              : "We couldn't load this submission. Please try again."}
-        </Alert>
-        {status !== 404 && status !== 403 && (
-          <Button variant="secondary" onClick={() => void submission.refetch()}>
-            Try again
-          </Button>
-        )}
+      <div className="space-y-3">
+        {gradeError && <ActionError failure={gradeError} />}
+        <RecordError
+          resource="Submission"
+          error={submission.error}
+          backTo={PATHS.teacher.deliveryAssignmentSubmissions(id, assignmentId)}
+          backLabel="Back to submissions"
+          onRetry={() => void submission.refetch()}
+        />
       </div>
     );
   } else {
@@ -172,7 +162,7 @@ export function TeacherSubmissionReviewContent({
 
     async function returnGrade() {
       if (submittingGrade.current || gradeSubmission.isPending) return;
-      setGradeError('');
+      setGradeError(null);
       const feedbackLimit = defaults.data?.limits.feedback.maxLength;
       if (feedbackLimit === undefined) {
         setGradeError('Grade defaults are unavailable. Reload them before grading.');
@@ -230,15 +220,7 @@ export function TeacherSubmissionReviewContent({
             'This submission changed while you were grading. It has been refreshed; review it before grading again.',
           );
         } else {
-          const fieldErrors = getFieldErrors(error);
-          setGradeError(
-            Object.values(fieldErrors)[0] ??
-              getErrorMessage(error, {
-                ASSIGNMENT_AUTO_GRADED:
-                  'Multiple-choice assignments are auto-graded and cannot be graded manually.',
-                SUBMISSION_GRADE_INVALID: 'The grade is invalid. Review the grade and try again.',
-              }),
-          );
+          setGradeError(Object.values(getFieldErrors(error))[0] ?? { error });
         }
       } finally {
         submittingGrade.current = false;
@@ -430,7 +412,7 @@ export function TeacherSubmissionReviewContent({
             )}
           </section>
 
-          {downloadMessage && <Alert>{downloadMessage}</Alert>}
+          {downloadMessage && <ActionError failure={downloadMessage} />}
           {!isAutoGraded && (
             <section aria-label="Return grade" className="rounded-xl border border-gray-200 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -538,7 +520,7 @@ export function TeacherSubmissionReviewContent({
                   </Button>
                 </div>
               )}
-              {gradeError && <Alert className="mt-3">{gradeError}</Alert>}
+              {gradeError && <ActionError failure={gradeError} className="mt-3" />}
             </section>
           )}
         </div>

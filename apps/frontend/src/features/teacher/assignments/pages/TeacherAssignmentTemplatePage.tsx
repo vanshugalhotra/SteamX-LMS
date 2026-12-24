@@ -6,6 +6,8 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/choice';
+import { ActionError, ErrorState, type ActionFailure } from '@/components/ui/error-state';
+import { RecordError } from '@/components/ui/record-error';
 import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
 import type { AssignmentRubricCategory } from '@/features/assignments/model/types';
 import {
@@ -14,18 +16,10 @@ import {
   useVisibleAssignmentTemplate,
 } from '@/features/assignments/queries';
 import { useDelivery } from '@/features/deliveries/queries';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage, getErrorMessageWithRef, getFieldErrors } from '@/lib/api-errors';
+import { getFieldErrors } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { useCreateDeliveryAssignmentFromTemplate } from '../queries';
-
-function getResourceMessage(error: unknown, resource: string) {
-  const status = error instanceof ApiError ? error.status : 0;
-  if (status === 403) return `You don't have access to ${resource}.`;
-  if (status === 404) return `${resource.charAt(0).toUpperCase()}${resource.slice(1)} not found.`;
-  return getErrorMessage(error);
-}
 
 function mapTemplateOverrideErrors(fields: Record<string, string>) {
   const mapped: Record<string, string> = {};
@@ -60,7 +54,7 @@ export function TeacherAssignmentTemplatePage() {
   const [resubmissionOverride, setResubmissionOverride] = useState<boolean | null>(null);
   const [rubricOverride, setRubricOverride] = useState<AssignmentRubricCategory[] | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
   const backTo = id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries;
 
   const chooseTemplate = (value: string) => {
@@ -151,7 +145,7 @@ export function TeacherAssignmentTemplatePage() {
         DUPLICATE_REQUEST: 'This request was already processed. Check the assignment list.',
         CONFLICT: 'The delivery changed while you were copying. Refresh and try again.',
       } as const;
-      setFormError(getErrorMessageWithRef(error, codeOverrides));
+      setFormError({ error, overrides: codeOverrides });
     }
   };
 
@@ -165,16 +159,14 @@ export function TeacherAssignmentTemplatePage() {
       </p>
     );
   } else if (delivery.isError) {
-    const status = delivery.error instanceof ApiError ? delivery.error.status : 0;
     content = (
-      <div className="space-y-3">
-        <Alert>{getResourceMessage(delivery.error, 'delivery')}</Alert>
-        {status !== 403 && status !== 404 && (
-          <Button variant="secondary" onClick={() => void delivery.refetch()}>
-            Try again
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Delivery"
+        error={delivery.error}
+        backTo={PATHS.teacher.deliveries}
+        backLabel="Back to deliveries"
+        onRetry={() => void delivery.refetch()}
+      />
     );
   } else if (delivery.data.status !== 'ACTIVE' || !delivery.data.subscriptionActive) {
     content = (
@@ -191,17 +183,7 @@ export function TeacherAssignmentTemplatePage() {
       </p>
     );
   } else if (templates.isError) {
-    const status = templates.error instanceof ApiError ? templates.error.status : 0;
-    content = (
-      <div className="space-y-3">
-        <Alert>{getResourceMessage(templates.error, 'active templates')}</Alert>
-        {status !== 403 && status !== 404 && (
-          <Button variant="secondary" onClick={() => void templates.refetch()}>
-            Try again
-          </Button>
-        )}
-      </div>
-    );
+    content = <ErrorState error={templates.error} onRetry={() => void templates.refetch()} />;
   } else if (!templates.data.length) {
     content = <Alert>No active templates are available for this course.</Alert>;
   } else {
@@ -210,12 +192,10 @@ export function TeacherAssignmentTemplatePage() {
         ? template.data
         : undefined;
     const selectedTemplateError = template.isError ? template.error : undefined;
-    const selectedTemplateStatus =
-      selectedTemplateError instanceof ApiError ? selectedTemplateError.status : 0;
 
     content = (
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
-        {formError && <Alert>{formError}</Alert>}
+        {formError && <ActionError failure={formError} />}
         <fieldset disabled={copy.isPending} className="space-y-3">
           <legend className="mb-2 text-sm font-semibold text-brand-navy">
             Choose an active template
@@ -257,14 +237,7 @@ export function TeacherAssignmentTemplatePage() {
           </p>
         )}
         {selectedTemplateError && (
-          <div className="space-y-3">
-            <Alert>{getResourceMessage(selectedTemplateError, 'template')}</Alert>
-            {selectedTemplateStatus !== 403 && selectedTemplateStatus !== 404 && (
-              <Button variant="secondary" type="button" onClick={() => void template.refetch()}>
-                Try again
-              </Button>
-            )}
-          </div>
+          <ErrorState error={selectedTemplateError} onRetry={() => void template.refetch()} />
         )}
         {templateId && !template.isPending && !selectedTemplate && !selectedTemplateError && (
           <Alert>This template is not available for the current delivery.</Alert>
@@ -275,12 +248,7 @@ export function TeacherAssignmentTemplatePage() {
           </p>
         )}
         {selectedTemplate && defaults.isError && (
-          <div className="space-y-3">
-            <Alert>We couldn&apos;t load assignment defaults.</Alert>
-            <Button variant="secondary" type="button" onClick={() => void defaults.refetch()}>
-              Try again
-            </Button>
-          </div>
+          <ErrorState error={defaults.error} onRetry={() => void defaults.refetch()} />
         )}
         {selectedTemplate && defaults.data && (
           <>

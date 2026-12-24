@@ -57,6 +57,22 @@ describe('getErrorMessage', () => {
     );
   });
 
+  it('treats a 401 outside the login form as an expired session', () => {
+    expect(getErrorMessage(apiError(401, API_ERROR_CODE.AUTHENTICATION_FAILED))).toBe(
+      'Your session has expired. Please sign in again.',
+    );
+  });
+
+  it.each([
+    API_ERROR_CODE.UPLOAD_NOT_COMPLETE,
+    API_ERROR_CODE.MIME_NOT_ALLOWED,
+    API_ERROR_CODE.FILE_SIZE_INVALID,
+    API_ERROR_CODE.FILE_TOO_SMALL,
+    API_ERROR_CODE.FILE_TOO_LARGE,
+  ])('explains the upload error %s instead of using the generic text', (code) => {
+    expect(getErrorMessage(apiError(400, code))).not.toBe(getErrorMessage(apiError(400)));
+  });
+
   it('maps curriculum error codes to their default messages', () => {
     expect(getErrorMessage(apiError(400, API_ERROR_CODE.INVALID_ORDER))).toBe(
       'The order is not valid. Please refresh and try again.',

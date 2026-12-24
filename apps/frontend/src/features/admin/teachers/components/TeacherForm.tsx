@@ -7,17 +7,11 @@ import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
-import {
-  API_ERROR_CODE,
-  getErrorMessage,
-  getErrorMessages,
-  getFieldErrors,
-  hasErrorCode,
-} from '@/lib/api-errors';
+import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { meetsPasswordRules } from '@/lib/password-policy';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import type { User } from '../../users/model/types';
@@ -60,7 +54,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
   const update = useUpdateUser();
   const updateStatus = useUpdateUserStatus();
   const createAttempt = useCreateAttemptId();
-  const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
   // Set after create; the page closes only once the slip is dismissed.
   const [slip, setSlip] = useState<CredentialSlipData | null>(null);
   const [selectedSchool, setSelectedSchool] = useState<{ id: string; name: string } | null>(null);
@@ -114,6 +108,11 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
       setFocus('schoolId');
       return;
     }
+    if (hasErrorCode(error, API_ERROR_CODE.EMAIL_TAKEN)) {
+      setError('email', { message: getErrorMessage(error) });
+      setFocus('email');
+      return;
+    }
     const fieldErrors = getFieldErrors(error);
     const known = Object.keys(fieldErrors).filter((field) => field in toDefaults());
     if (known.length > 0) {
@@ -123,12 +122,12 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
       return;
     }
     // Includes password policy violations, one line per broken rule.
-    setFormErrors(getErrorMessages(error));
+    setFormError({ error });
   };
 
   const save = async (values: TeacherFormValues) => {
     if (busy) return;
-    setFormErrors([]);
+    setFormError(null);
     try {
       if (teacher) {
         await update.mutateAsync({
@@ -146,9 +145,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
             // Details are already saved; only the status change is still unsaved.
             reset({ ...values, status: teacher.status });
             setValue('status', values.status, { shouldDirty: true });
-            setFormErrors([
-              `Details saved, but the status was not changed. ${getErrorMessage(error)}`,
-            ]);
+            setFormError({ error, context: 'Details saved, but the status was not changed.' });
             return;
           }
         }
@@ -199,19 +196,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
         className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
       >
         <FormAccentBar />
-        {formErrors.length > 0 && (
-          <Alert className="mb-5">
-            {formErrors.length === 1 ? (
-              formErrors[0]
-            ) : (
-              <ul className="list-disc pl-4">
-                {formErrors.map((message) => (
-                  <li key={message}>{message}</li>
-                ))}
-              </ul>
-            )}
-          </Alert>
-        )}
+        {formError && <ActionError failure={formError} className="mb-5" />}
 
         {getTeacherFieldGroups(Boolean(teacher))
           .filter((group) => group.fields.length > 0 || (teacher && group.id === 'account'))

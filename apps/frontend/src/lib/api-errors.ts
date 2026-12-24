@@ -97,6 +97,12 @@ export const API_ERROR_CODE = {
   UNPROCESSABLE_ENTITY: 'UNPROCESSABLE_ENTITY',
   USER_HAS_HISTORY: 'USER_HAS_HISTORY',
   VIDEO_PLAYBACK_UNAVAILABLE: 'VIDEO_PLAYBACK_UNAVAILABLE',
+  // Asset upload codes, defined in the backend's assets module.
+  UPLOAD_NOT_COMPLETE: 'UPLOAD_NOT_COMPLETE',
+  MIME_NOT_ALLOWED: 'MIME_NOT_ALLOWED',
+  FILE_SIZE_INVALID: 'FILE_SIZE_INVALID',
+  FILE_TOO_SMALL: 'FILE_TOO_SMALL',
+  FILE_TOO_LARGE: 'FILE_TOO_LARGE',
 } as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODE)[keyof typeof API_ERROR_CODE];
@@ -151,7 +157,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   VERSION_CONFLICT: 'This lesson changed while you were editing. Refresh and try again.',
   SUBSCRIPTION_NOT_FOUND: "We couldn't find this subscription.",
   SUBSCRIPTION_EXPIRED: "This school's subscription for this course is no longer active.",
-  COURSE_NOT_ACTIVE: 'Only published courses can be assigned to a school.',
+  COURSE_NOT_ACTIVE: 'This course is not published. Publish it first, then try again.',
   DELIVERY_CAP_BELOW_ACTIVE: 'The delivery limit cannot be lower than the number already in use.',
   SUBSCRIPTION_ALREADY_ENDED: 'This subscription has already ended.',
   SUBSCRIPTION_OVERLAP: 'These dates overlap another subscription for this school and course.',
@@ -189,8 +195,8 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   SUBMISSION_GRADE_INVALID: 'The grade is invalid. Review the grade and try again.',
   SUBMISSION_CHANGED:
     'This submission changed while it was being submitted. Refresh the assignment and try again.',
-  AUTHENTICATION_FAILED:
-    'Incorrect SteamX ID or password. Please check your details and try again.',
+  // The backend sends this for every rejected session too; the login form overrides it.
+  AUTHENTICATION_FAILED: 'Your session has expired. Please sign in again.',
   CANNOT_DELETE_SELF: "You can't delete your own account.",
   DATABASE_QUERY_TIMEOUT: 'The server is taking too long to respond. Please try again in a moment.',
   DATABASE_UNAVAILABLE: 'The service is temporarily unavailable. Please try again in a moment.',
@@ -212,6 +218,11 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   USER_HAS_HISTORY:
     'This user has activity history and cannot be deleted. Deactivate them instead.',
   VIDEO_PLAYBACK_UNAVAILABLE: 'This video is not ready to play yet. Please try again later.',
+  UPLOAD_NOT_COMPLETE: 'The uploaded file is not available yet. Wait a moment and try again.',
+  MIME_NOT_ALLOWED: 'This file type is not allowed for this asset.',
+  FILE_SIZE_INVALID: 'The file size is not valid. Choose the file again.',
+  FILE_TOO_SMALL: 'This file is empty or too small. Choose another file.',
+  FILE_TOO_LARGE: 'This file is larger than the allowed size. Choose a smaller file.',
 };
 
 // Mirrors PASSWORD_POLICY_VIOLATION in apps/backend/src/common/validators/password-policy.ts.
@@ -243,7 +254,8 @@ const STATUS_MESSAGES: Partial<Record<number, string>> = {
   504: 'The server is taking too long to respond. Please try again in a moment.',
 };
 
-const NETWORK_MESSAGE = "We can't reach the server. Check your internet connection and try again.";
+export const NETWORK_MESSAGE =
+  "We can't reach the server. Check your internet connection and try again.";
 const GENERIC_MESSAGE =
   'Something went wrong. Please try again, and contact support if it keeps happening.';
 

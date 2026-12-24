@@ -4,7 +4,12 @@ import { RequestId } from '@/components/ui/error-state';
 import { PATHS } from '@/lib/paths';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { ApiError } from '@/lib/api-client';
-import { getErrorKind, getErrorMessage, getSupportRequestId } from '@/lib/api-errors';
+import {
+  getErrorKind,
+  getErrorMessage,
+  getSupportRequestId,
+  NETWORK_MESSAGE,
+} from '@/lib/api-errors';
 
 export function RootFallback() {
   return (
@@ -70,6 +75,16 @@ export function NotFoundScreen() {
   );
 }
 
+/** Pages are loaded on demand; this fails offline, or after a deploy removed the old files. */
+function isPageLoadFailure(error: unknown) {
+  return (
+    error instanceof Error &&
+    /dynamically imported module|importing a module script failed|unable to preload css/i.test(
+      error.message,
+    )
+  );
+}
+
 /** Route-level error element: loader failures and render crashes inside a route. */
 export function RootError() {
   const error = useRouteError();
@@ -92,6 +107,20 @@ export function RootError() {
         title="We couldn't load this page"
         message={getErrorMessage(error)}
         requestId={getSupportRequestId(error)}
+        retry
+      />
+    );
+  }
+
+  if (isPageLoadFailure(error)) {
+    return (
+      <FallbackScreen
+        title="We couldn't load this page"
+        message={
+          navigator.onLine
+            ? 'The app may have been updated. Check your connection and try again.'
+            : NETWORK_MESSAGE
+        }
         retry
       />
     );

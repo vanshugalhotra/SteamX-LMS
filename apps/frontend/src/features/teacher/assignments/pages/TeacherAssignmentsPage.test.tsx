@@ -208,8 +208,7 @@ describe('TeacherAssignmentsPage', () => {
       .mockRejectedValueOnce(new Error('Network error'))
       .mockResolvedValueOnce({ items: [summary], page: 1, limit: 20, total: 1 });
     renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
-    await screen.findByText("We couldn't load assignments. Please try again.");
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Design challenge')).toBeInTheDocument();
   });
 
@@ -218,8 +217,8 @@ describe('TeacherAssignmentsPage', () => {
     mockedFetchAssignments.mockRejectedValueOnce(new ApiError(404, 'Not found'));
     renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
 
-    expect(await screen.findByText('Delivery not found.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Delivery not found')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
   it('distinguishes filtered-empty results', async () => {
@@ -257,7 +256,7 @@ describe('TeacherAssignmentDetailPage', () => {
   it('shows back navigation and handles 404 and forbidden detail states', async () => {
     mockedFetchAssignment.mockRejectedValueOnce(new ApiError(404, 'Not found'));
     const notFound = renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
-    expect(await screen.findByText('Assignment not found.')).toBeInTheDocument();
+    expect(await screen.findByText('Assignment not found')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Assignments' })).toHaveAttribute(
       'href',
       PATHS.teacher.deliveryAssignments(delivery.id),
@@ -266,9 +265,7 @@ describe('TeacherAssignmentDetailPage', () => {
 
     mockedFetchAssignment.mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
     renderAt(PATHS.teacher.deliveryAssignment(delivery.id, summary.id), true);
-    expect(
-      await screen.findByText("You don't have access to this assignment."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("You don't have access to this.")).toBeInTheDocument();
   });
 
   it('back navigation returns to the global assignments workspace', async () => {

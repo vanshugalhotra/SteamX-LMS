@@ -1,10 +1,5 @@
 import type { ReactNode } from 'react';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { ButtonLink } from '@/components/ui/button-link';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
-import { PATHS } from '@/lib/paths';
+import { ErrorState } from '@/components/ui/error-state';
 
 export function DashboardPanel({
   title,
@@ -52,27 +47,9 @@ export function DashboardPanelError({
   label: string;
   onRetry: () => void;
 }) {
-  if (error instanceof ApiError && error.status === 401) {
-    return (
-      <div className="space-y-3 p-5 sm:p-6">
-        <Alert>Your session has ended. Sign in again to view this dashboard data.</Alert>
-        <ButtonLink to={PATHS.login}>Sign in</ButtonLink>
-      </div>
-    );
-  }
-  if (error instanceof ApiError && error.status === 403) {
-    return (
-      <div className="p-5 sm:p-6">
-        <Alert>You don&apos;t have access to this dashboard data.</Alert>
-      </div>
-    );
-  }
   return (
-    <div className="space-y-3 p-5 sm:p-6">
-      <Alert>{`We couldn't load ${label}. ${getErrorMessage(error)}`}</Alert>
-      <Button variant="secondary" onClick={onRetry}>
-        Try again
-      </Button>
+    <div className="p-5 sm:p-6">
+      <ErrorState error={error} context={`We couldn't load ${label}.`} onRetry={onRetry} />
     </div>
   );
 }

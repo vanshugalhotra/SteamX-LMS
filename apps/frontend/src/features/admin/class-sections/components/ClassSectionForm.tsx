@@ -4,14 +4,9 @@ import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { Alert } from '@/components/ui/alert';
 import { FormActions } from '@/components/form/FormActions';
-import {
-  API_ERROR_CODE,
-  getErrorMessage,
-  getErrorMessageWithRef,
-  hasErrorCode,
-} from '@/lib/api-errors';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
+import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
 import { getClassSectionFields } from '../config/class-sections.config';
 import {
   createClassSectionSchema,
@@ -41,7 +36,7 @@ export function ClassSectionForm({
 }: ClassSectionFormProps) {
   const create = useCreateClassSection();
   const update = useUpdateClassSection();
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
   const [selectedSchool, setSelectedSchool] = useState<{ value: string; label: string } | null>(
     null,
   );
@@ -108,7 +103,7 @@ export function ClassSectionForm({
         setError('className', { message: getErrorMessage(error) });
         return;
       }
-      setFormError(getErrorMessageWithRef(error));
+      setFormError({ error });
     }
   });
 
@@ -133,7 +128,7 @@ export function ClassSectionForm({
           void onSubmit(e);
         }}
       >
-        {formError && <Alert className="mb-5">{formError}</Alert>}
+        {formError && <ActionError failure={formError} className="mb-5" />}
         <FormRenderer
           fields={getClassSectionFields(Boolean(section))}
           register={register}

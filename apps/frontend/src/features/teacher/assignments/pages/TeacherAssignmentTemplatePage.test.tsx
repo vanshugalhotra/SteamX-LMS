@@ -195,13 +195,16 @@ describe('TeacherAssignmentTemplatePage', () => {
         'Something went wrong. Please try again, and contact support if it keeps happening.',
       ),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.listRefetch).toHaveBeenCalledOnce();
   });
 
   it.each([
-    [403, "You don't have access to active templates."],
-    [404, 'Active templates not found.'],
+    [403, "You don't have access to this."],
+    [
+      404,
+      "We couldn't find what you were looking for. It may have been removed, or you may not have access.",
+    ],
   ])(
     'renders template list status %s without offering an invalid retry',
     async (status, message) => {
@@ -212,13 +215,16 @@ describe('TeacherAssignmentTemplatePage', () => {
       });
       renderPage();
       expect(await screen.findByText(message)).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     },
   );
 
   it.each([
-    [403, "You don't have access to template."],
-    [404, 'Template not found.'],
+    [403, "You don't have access to this."],
+    [
+      404,
+      "We couldn't find what you were looking for. It may have been removed, or you may not have access.",
+    ],
   ])('shows a selected-template status %s without an invalid retry', async (status, message) => {
     mocks.useVisibleAssignmentTemplate.mockImplementation(() => ({
       data: undefined,
@@ -231,7 +237,7 @@ describe('TeacherAssignmentTemplatePage', () => {
     renderPage();
     await user.click(await screen.findByRole('radio', { name: 'Use Design reflection' }));
     expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
   it('does not request templates for an inactive delivery', () => {

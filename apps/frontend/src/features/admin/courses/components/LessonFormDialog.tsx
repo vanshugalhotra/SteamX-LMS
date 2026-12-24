@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import type { SyntheticEvent } from 'react';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
-import { getErrorMessageWithRef } from '@/lib/api-errors';
 import type { CourseOutlineLesson } from '../model/types';
 import type { LessonAudience } from '@/features/admin/modules/lessons/model/types';
 import { LESSON_TITLE_MAX_LENGTH } from '@/features/admin/modules/lessons/config/lessons.config';
@@ -25,7 +24,7 @@ export function LessonFormDialog({
   const [title, setTitle] = useState(lesson?.title ?? '');
   const [audience, setAudience] = useState<LessonAudience>(lesson?.audience ?? 'STUDENT');
   const [titleError, setTitleError] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<ActionFailure | null>(null);
 
   const close = () => {
     if (dialogRef.current?.open) closeDialog();
@@ -46,7 +45,7 @@ export function LessonFormDialog({
       await onSave(normalizedTitle, audience);
       close();
     } catch (error) {
-      setSubmitError(getErrorMessageWithRef(error));
+      setSubmitError({ error });
     }
   };
 
@@ -69,7 +68,7 @@ export function LessonFormDialog({
             New lessons start as drafts and can be published when they’re ready.
           </p>
         )}
-        {submitError && <Alert className="mt-4">{submitError}</Alert>}
+        {submitError && <ActionError failure={submitError} className="mt-4" />}
         <label htmlFor="lesson-title" className="mb-1 mt-5 block text-sm font-medium">
           Title <span aria-hidden="true">*</span>
         </label>

@@ -312,7 +312,7 @@ describe('TeacherDashboardPage', () => {
 
     expect(await screen.findByText(/We couldn't load assignments/)).toBeInTheDocument();
     expect(screen.getByText('Aarav Mehta')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(
       await screen.findByRole('tab', { name: 'Due soon: 12 assignments' }),
     ).toBeInTheDocument();
@@ -334,9 +334,7 @@ describe('TeacherDashboardPage', () => {
     expect(signIn).toHaveAttribute('href', PATHS.login);
     const attentionPanel = screen.getByRole('region', { name: 'Students needing attention' });
     expect(within(attentionPanel).getByText(/don't have access/)).toBeInTheDocument();
-    expect(
-      within(attentionPanel).queryByRole('button', { name: 'Try again' }),
-    ).not.toBeInTheDocument();
+    expect(within(attentionPanel).queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
   it('does not claim an empty list when the API reports a total but returns no items', async () => {
