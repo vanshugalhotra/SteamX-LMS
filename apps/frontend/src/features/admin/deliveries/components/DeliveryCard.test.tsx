@@ -105,7 +105,7 @@ describe('DeliveryCard', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm Deactivate delivery' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Something went wrong. Please try again.',
+      'Something went wrong. Please try again, and contact support if it keeps happening.',
     );
   });
 

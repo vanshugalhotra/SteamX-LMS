@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { AsyncSelect } from '@/components/ui/async-select';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { Pagination } from '@/components/ui/pagination';
 import { useActiveTeacherSearch } from '@/features/admin/users/queries';
-import { getErrorMessage } from '@/lib/api-errors';
 import type { Delivery } from '../model/types';
 import { getPageAfterRemoval } from '../model/rules';
 import { DELIVERY_ASSIGNMENTS_PAGE_SIZE } from '../config/deliveries.config';
@@ -21,7 +20,7 @@ import {
 export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
   const [teacherId, setTeacherId] = useState('');
   const [page, setPage] = useState(1);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ActionFailure | null>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const teachers = useDeliveryTeachers({
     deliveryId: delivery.id,
@@ -40,7 +39,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
       setTeacherId('');
       toast.success('Teacher assigned');
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError({ error });
     }
   };
 
@@ -56,7 +55,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
       }
       toast.success('Teacher removed');
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError({ error });
     } finally {
       setRemoving(null);
     }
@@ -99,7 +98,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
         )}
       </section>
 
-      {actionError && <Alert>{actionError}</Alert>}
+      {actionError && <ActionError failure={actionError} />}
 
       <section aria-label="Assigned teachers" className="space-y-3">
         <h2 className="text-sm font-semibold">
@@ -113,7 +112,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
           isError={teachers.isError}
           onRetry={() => void teachers.refetch()}
           emptyMessage="No teachers assigned yet."
-          errorMessage="We couldn't load assigned teachers."
+          error={teachers.error}
           loadingLabel="Loading teachers"
         />
         {teachers.data && teachers.data.total > 0 && (

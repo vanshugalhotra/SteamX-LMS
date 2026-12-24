@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router';
-import { getErrorMessage } from '@/lib/api-errors';
+import type { ActionFailure } from '@/components/ui/error-state';
 import { PATHS } from '@/lib/paths';
 import { fetchAssetFile } from '../api/api';
 import { AssetPutError, putAssetFile } from '../api/put-asset-file';
@@ -40,6 +40,9 @@ const UPLOAD_FAILURE_MESSAGES: Record<string, string> = {
   PROCESSING_FAILED: 'The file uploaded, but could not be processed.',
 };
 
+const FINALIZATION_FAILED =
+  'The file was uploaded, but final verification did not finish. Retry finalization.';
+
 function getFileFailureMessage(file: AssetFile): string {
   return (
     UPLOAD_FAILURE_MESSAGES[file.lastError ?? ''] ??
@@ -59,9 +62,9 @@ function getPutFailureMessage(error: unknown): string {
       return 'This upload link has already been used. Retry to request a fresh link.';
     }
     if (error.status !== undefined) {
-      return `The storage service rejected the upload (HTTP ${String(error.status)}). Retry for a fresh upload link.`;
+      return 'The storage service rejected the upload. Retry to request a fresh upload link.';
     }
-    return `${error.message} Check your connection and retry for a fresh upload link.`;
+    return "We couldn't reach file storage. Check your connection and retry to request a fresh upload link.";
   }
   return 'The upload could not be completed. Retry to request a fresh upload link.';
 }
@@ -83,7 +86,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
   const [isValidating, setIsValidating] = useState(false);
   const [phase, setPhase] = useState<AssetUploadPhase>('idle');
   const [progress, setProgress] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ActionFailure | null>(null);
   const [retryStep, setRetryStep] = useState<AssetUploadRetryStep>('create');
   const [uploadRequest, setUploadRequest] = useState<AssetUploadRequest | null>(null);
 
@@ -156,7 +159,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
         if (cancelled) return;
         setRetryStep('status');
         setPhase('failed');
-        setError(`Could not check file processing status. ${getErrorMessage(statusError)}`);
+        setError({ error: statusError, context: 'Could not check file processing status.' });
       }
     };
 
@@ -263,9 +266,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     } catch (completionError) {
       setRetryStep('complete');
       setPhase('failed');
-      setError(
-        `The file was uploaded, but final verification did not finish. ${getErrorMessage(completionError)} Retry finalization.`,
-      );
+      setError({ error: completionError, context: FINALIZATION_FAILED });
     }
   };
 
@@ -288,7 +289,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     } catch (requestError) {
       setRetryStep('replace');
       setPhase('failed');
-      setError(`Could not prepare a new upload. ${getErrorMessage(requestError)}`);
+      setError({ error: requestError, context: 'Could not prepare a new upload.' });
     }
   };
 
@@ -319,7 +320,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     } catch (createError) {
       setRetryStep('create');
       setPhase('failed');
-      setError(`Could not prepare the asset upload. ${getErrorMessage(createError)}`);
+      setError({ error: createError, context: 'Could not prepare the asset upload.' });
     }
   };
 
@@ -352,9 +353,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
         }
       } catch (completionError) {
         setPhase('failed');
-        setError(
-          `The file was uploaded, but final verification did not finish. ${getErrorMessage(completionError)} Retry finalization.`,
-        );
+        setError({ error: completionError, context: FINALIZATION_FAILED });
       }
       return;
     }

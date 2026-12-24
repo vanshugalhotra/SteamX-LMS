@@ -5,10 +5,9 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
 import { Button } from '@/components/ui/button';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
-import { Alert } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
-import { API_ERROR_CODE, getErrorMessages, hasErrorCode } from '@/lib/api-errors';
 import { useRenameSteamxId } from '../queries';
 import type { User } from '../model/types';
 
@@ -42,7 +41,7 @@ interface RenameSteamxIdDialogProps {
 export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDialogProps) {
   const { dialogRef } = useNativeDialog(open);
   const renameMutation = useRenameSteamxId();
-  const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
 
   const {
     register,
@@ -58,12 +57,12 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
 
   const handleClose = () => {
     reset();
-    setFormErrors([]);
+    setFormError(null);
     onClose();
   };
 
   const onSubmit = handleSubmit(async ({ steamxId }) => {
-    setFormErrors([]);
+    setFormError(null);
     try {
       await renameMutation.mutateAsync({
         id: user.id,
@@ -73,26 +72,7 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
       handleClose();
     } catch (error) {
       console.error('Rename failed:', error);
-      if (hasErrorCode(error, API_ERROR_CODE.STEAMX_ID_NOT_RENAMABLE)) {
-        setFormErrors(['Platform staff SteamX IDs cannot be renamed.']);
-        return;
-      }
-      if (hasErrorCode(error, API_ERROR_CODE.STEAMX_ID_TAKEN)) {
-        setFormErrors(['This SteamX ID is already in use.']);
-        return;
-      }
-      if (hasErrorCode(error, API_ERROR_CODE.INVALID_STEAMX_ID)) {
-        setFormErrors(['This SteamX ID does not match the school format.']);
-        return;
-      }
-      if (hasErrorCode(error, API_ERROR_CODE.USER_NOT_MANAGEABLE)) {
-        setFormErrors(["You don't have permission to rename this SteamX ID."]);
-        return;
-      }
-      const messages = getErrorMessages(error);
-      setFormErrors(
-        messages.length > 0 ? messages : ['Failed to rename SteamX ID. Please try again.'],
-      );
+      setFormError({ error });
     }
   });
 
@@ -114,19 +94,7 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
         <span className="font-mono">{user.steamxId}</span>).
       </p>
 
-      {formErrors.length > 0 && (
-        <Alert className="mt-4 mb-4">
-          {formErrors.length === 1 ? (
-            formErrors[0]
-          ) : (
-            <ul className="list-disc pl-4">
-              {formErrors.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          )}
-        </Alert>
-      )}
+      {formError && <ActionError failure={formError} className="mt-4 mb-4" />}
 
       <div className="mt-4 space-y-4">
         <FormField label="New SteamX ID" error={errors.steamxId?.message}>

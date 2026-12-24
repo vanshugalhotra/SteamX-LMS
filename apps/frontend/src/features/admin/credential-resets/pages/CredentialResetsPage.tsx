@@ -50,6 +50,7 @@ export function CredentialResetsPage() {
   const users = [...teachers, ...students];
   const isLoading = teachersQuery.isPending || studentsQuery.isPending;
   const isError = teachersQuery.isError || studentsQuery.isError;
+  const error = teachersQuery.error ?? studentsQuery.error;
   const isRefreshing = teachersQuery.isPlaceholderData || studentsQuery.isPlaceholderData;
   const total = (teachersQuery.data?.total ?? 0) + (studentsQuery.data?.total ?? 0);
 
@@ -118,7 +119,7 @@ export function CredentialResetsPage() {
                 onClearFilters={list.clear}
               />
             }
-            errorMessage="We couldn't load the users. Please try again."
+            error={error}
             loadingLabel="Loading users"
           />
         </ListResults>

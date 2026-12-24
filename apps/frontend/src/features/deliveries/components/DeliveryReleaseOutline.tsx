@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { formatDate } from '@/lib/date-helper';
-import { getErrorMessage } from '@/lib/api-errors';
+import { toastError } from '@/lib/toast-error';
 import {
   useReleaseDeliveryLesson,
   useReleaseDeliveryModule,
@@ -70,7 +70,7 @@ export function DeliveryReleaseOutline({
       await releaseLesson.mutateAsync({ deliveryId, lessonId });
       toast.success('Lesson released');
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      toastError(error);
     }
   };
 
@@ -79,7 +79,7 @@ export function DeliveryReleaseOutline({
       await unreleaseLesson.mutateAsync({ deliveryId, lessonId });
       toast.success('Lesson unreleased');
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      toastError(error);
     }
   };
 
@@ -94,7 +94,7 @@ export function DeliveryReleaseOutline({
         }`,
       );
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      toastError(error);
     }
   };
 
@@ -107,14 +107,14 @@ export function DeliveryReleaseOutline({
         lessonIds: lessons.map((lesson) => lesson.id),
       });
       if (failures.length > 0) {
-        toast.error(
-          `${String(succeeded)} of ${String(lessons.length)} lessons unreleased; ${String(failures.length)} failed. ${getErrorMessage(failures[0])}`,
-        );
+        toastError(failures[0], undefined, {
+          context: `${String(succeeded)} of ${String(lessons.length)} lessons unreleased; ${String(failures.length)} failed.`,
+        });
       } else {
         toast.success(`${String(succeeded)} ${succeeded === 1 ? 'lesson' : 'lessons'} unreleased`);
       }
     } catch (error) {
-      toast.error(`Module unrelease failed. ${getErrorMessage(error)}`);
+      toastError(error, undefined, { context: 'Module unrelease failed.' });
     } finally {
       setModuleToUnrelease(null);
     }

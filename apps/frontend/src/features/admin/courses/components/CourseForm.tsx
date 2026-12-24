@@ -4,9 +4,9 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { Alert } from '@/components/ui/alert';
 import { FormActions } from '@/components/form/FormActions';
-import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
+import { getFieldErrors } from '@/lib/api-errors';
 import type { Course } from '../model/types';
 import { courseFields } from '../config/courses.config';
 import { CourseStatusSection } from './CourseStatusSection';
@@ -23,7 +23,7 @@ interface CourseFormProps {
 export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
   const create = useCreateCourse();
   const update = useUpdateCourse();
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
   const {
     register,
     control,
@@ -54,7 +54,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
       return;
     }
 
-    setFormError(getErrorMessage(error));
+    setFormError({ error });
   };
 
   const onSubmit = handleSubmit(async (values) => {
@@ -88,7 +88,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
         }}
         className="min-w-0 rounded-lg border border-border bg-white p-4 sm:p-6"
       >
-        {formError && <Alert className="mb-2">{formError}</Alert>}
+        {formError && <ActionError failure={formError} className="mb-2" />}
         <FormRenderer
           fields={courseFields}
           register={register}

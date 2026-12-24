@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { toastError } from '@/lib/toast-error';
 import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
 import { ASSET_ERRORS } from '../config/assets.config';
 import { nextStatus } from '../model/asset-rules';
@@ -17,7 +18,7 @@ export function useToggleAssetStatus() {
           toast.success(status === 'ARCHIVED' ? 'Asset archived' : 'Asset unarchived');
         },
         onError: (error) => {
-          toast.error(getErrorMessage(error, ASSET_ERRORS), { id: 'asset-status-failed' });
+          toastError(error, ASSET_ERRORS, { id: 'asset-status-failed' });
         },
       },
     );
@@ -55,7 +56,7 @@ export function useDeleteAssetAction() {
       toast.success('Asset deleted');
       return true;
     } catch (error) {
-      toast.error(getErrorMessage(error, ASSET_ERRORS), { id: 'asset-delete-failed' });
+      toastError(error, ASSET_ERRORS, { id: 'asset-delete-failed' });
       return false;
     }
   };

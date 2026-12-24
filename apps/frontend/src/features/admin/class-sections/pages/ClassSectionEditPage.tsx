@@ -4,8 +4,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { RecordError } from '@/components/ui/record-error';
-import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
+import { toastError } from '@/lib/toast-error';
 import { useSchoolNames } from '../../schools/queries';
 import { ClassSectionForm } from '../components/ClassSectionForm';
 import { ClassSectionFormGrid, ClassSectionFormLayout } from '../components/ClassSectionFormLayout';
@@ -32,10 +32,12 @@ export function ClassSectionEditPage() {
       },
       onError: (e) => {
         setConfirming(false);
-        toast.error(
-          hasErrorCode(e, API_ERROR_CODE.RESOURCE_IN_USE)
-            ? 'Students are assigned to this class section, so it cannot be deleted.'
-            : getErrorMessage(e),
+        toastError(
+          e,
+          {
+            RESOURCE_IN_USE:
+              'Students are assigned to this class section, so it cannot be deleted.',
+          },
           { id: 'class-section-delete-failed' },
         );
       },

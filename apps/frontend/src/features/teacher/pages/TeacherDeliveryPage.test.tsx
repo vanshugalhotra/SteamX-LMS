@@ -228,7 +228,7 @@ describe('TeacherDeliveryPage', () => {
 
     renderPage();
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Delivery not found.');
+    expect(screen.getByText('Delivery not found')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 });

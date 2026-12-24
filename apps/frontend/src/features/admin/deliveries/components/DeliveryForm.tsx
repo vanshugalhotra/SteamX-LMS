@@ -7,13 +7,14 @@ import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useCourses } from '@/features/admin/courses/queries';
 import { useSchoolSearch } from '@/features/admin/schools/queries';
-import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
+import { getFieldErrors } from '@/lib/api-errors';
 import type { Delivery } from '../model/types';
 import { deliveryFormSchema, type DeliveryFormValues } from '../model/schemas';
 import { useCreateDelivery, useUpdateDeliveryLabel } from '../queries';
@@ -42,7 +43,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
     { page: 1, limit: 100, q: '', status: 'ACTIVE' },
     { enabled: isCreate },
   );
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
   const {
     register,
     control,
@@ -83,7 +84,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
           hasFieldError = true;
         }
       }
-      if (!hasFieldError) setFormError(getErrorMessage(error));
+      if (!hasFieldError) setFormError({ error });
     } finally {
       props.onBusyChange?.(false);
     }
@@ -108,7 +109,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
         </p>
       </div>
       {isCreate && <UnsavedChangesGuard when={isDirty && !isSubmitting} />}
-      {formError && <Alert>{formError}</Alert>}
+      {formError && <ActionError failure={formError} />}
       {delivery ? (
         <FormSection title="Delivery name">
           <FormField label="Name *" error={errors.label?.message}>

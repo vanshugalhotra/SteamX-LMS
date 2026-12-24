@@ -9,11 +9,12 @@ import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useCourse, useCourseOutline, useCourses } from '@/features/admin/courses/queries';
-import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
+import { getFieldErrors } from '@/lib/api-errors';
 import type { AssignmentTemplate } from '../model/types';
 import { assignmentTemplateFormSchema, type AssignmentTemplateFormValues } from '../model/schemas';
 import {
@@ -71,10 +72,10 @@ export function AssignmentTemplateForm({
   const update = useUpdateAssignmentTemplate();
   const updateStatus = useUpdateAssignmentTemplateStatus();
   const defaults = useAssignmentDefaults();
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
   const [blueprintErrors, setBlueprintErrors] = useState<Record<string, string>>({});
   const [nextStatus, setNextStatus] = useState<'ACTIVE' | 'ARCHIVED' | null>(null);
-  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<ActionFailure | null>(null);
   const submissionLock = useRef(false);
   const {
     control,
@@ -153,7 +154,7 @@ export function AssignmentTemplateForm({
         mapped = true;
       }
     }
-    if (!mapped) setFormError(getErrorMessage(error));
+    if (!mapped) setFormError({ error });
   };
 
   const validateBlueprint = (items: AssignmentTemplateFormValues['blueprint']['items']) => {
@@ -377,7 +378,7 @@ export function AssignmentTemplateForm({
       );
     } catch (error) {
       setNextStatus(null);
-      setStatusError(getErrorMessage(error));
+      setStatusError({ error });
     }
   };
 
@@ -398,7 +399,7 @@ export function AssignmentTemplateForm({
           toast.success('Template reactivated');
         } catch (error) {
           setNextStatus(null);
-          setStatusError(getErrorMessage(error));
+          setStatusError({ error });
         }
         return;
       }
@@ -408,7 +409,7 @@ export function AssignmentTemplateForm({
         toast.success('Template archived');
       } catch (error) {
         setNextStatus(null);
-        setStatusError(getErrorMessage(error));
+        setStatusError({ error });
       }
       return;
     }
@@ -503,7 +504,7 @@ export function AssignmentTemplateForm({
       if (createdId) onDone?.(createdId);
     } catch (error) {
       setNextStatus(null);
-      setStatusError(getErrorMessage(error));
+      setStatusError({ error });
     }
   });
 
@@ -511,8 +512,8 @@ export function AssignmentTemplateForm({
     <>
       <form noValidate onSubmit={submitForm} className="space-y-5">
         {archived && <Alert>This archived template is read-only.</Alert>}
-        {formError && <Alert>{formError}</Alert>}
-        {statusError && <Alert>{statusError}</Alert>}
+        {formError && <ActionError failure={formError} />}
+        {statusError && <ActionError failure={statusError} />}
         {activeView === 'preview' ? (
           <AssignmentTemplateStudentPreview
             title={title}

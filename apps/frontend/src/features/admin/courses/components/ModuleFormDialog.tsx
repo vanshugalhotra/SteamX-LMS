@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import type { SyntheticEvent } from 'react';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
-import { getErrorMessage } from '@/lib/api-errors';
 import { COURSE_MODULE_TITLE_MAX_LENGTH } from '@/features/admin/modules/config/modules.config';
 import type { CourseOutlineModule } from '../model/types';
 
@@ -19,7 +18,7 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
   const { dialogRef, close: closeDialog } = useNativeDialog();
   const [title, setTitle] = useState(module?.title ?? '');
   const [titleError, setTitleError] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<ActionFailure | null>(null);
   const isEditing = module !== null;
 
   const close = () => {
@@ -40,8 +39,8 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
     try {
       await onSave(normalizedTitle);
       close();
-    } catch (saveError) {
-      setSubmitError(getErrorMessage(saveError));
+    } catch (error) {
+      setSubmitError({ error });
     }
   };
 
@@ -64,7 +63,7 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
             New modules start as drafts and can be published when they are ready.
           </p>
         )}
-        {submitError && <Alert className="mt-4">{submitError}</Alert>}
+        {submitError && <ActionError failure={submitError} className="mt-4" />}
         <label htmlFor="module-title" className="mb-1 mt-5 block text-sm font-medium">
           Title <span aria-hidden="true">*</span>
         </label>

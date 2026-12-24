@@ -22,7 +22,7 @@ export function TeachersPage() {
   const [status, setStatus] = list.option('status', TEACHER_STATUS_FILTERS);
   const [schoolId, setSchoolId] = list.id('schoolId');
   const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
-  const { data, isPending, isError, isPlaceholderData, refetch } = useUsers({
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useUsers({
     page: list.page,
     limit: TEACHERS_PAGE_SIZE,
     q: list.q,
@@ -91,7 +91,7 @@ export function TeachersPage() {
               onClearFilters={list.clear}
             />
           }
-          errorMessage="We couldn't load the teachers. Please try again."
+          error={error}
           loadingLabel="Loading teachers"
         />
       </ListResults>

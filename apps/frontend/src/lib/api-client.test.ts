@@ -35,9 +35,7 @@ describe('apiFetch', () => {
     expect((error as ApiError).status).toBe(502);
   });
 
-  it('includes Retry-After on 429 errors and invokes the global rate-limit handler', async () => {
-    const onRateLimited = vi.fn();
-    setApiHandlers({ onRateLimited });
+  it('includes Retry-After on 429 errors', async () => {
     mockFetch(
       new Response(JSON.stringify({ code: 'TOO_MANY_REQUESTS' }), {
         status: 429,
@@ -55,8 +53,6 @@ describe('apiFetch', () => {
       code: 'TOO_MANY_REQUESTS',
       retryAfterSeconds: 8,
     });
-    expect(onRateLimited).toHaveBeenCalledTimes(1);
-    expect(onRateLimited).toHaveBeenCalledWith(error);
   });
 
   it('can handle a 403 locally without suppressing global unauthorized handling', async () => {

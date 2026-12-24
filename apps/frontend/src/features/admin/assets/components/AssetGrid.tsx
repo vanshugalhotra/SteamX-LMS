@@ -11,6 +11,7 @@ interface AssetGridProps {
   data: Paginated<Asset> | undefined;
   isPending: boolean;
   isError: boolean;
+  error?: unknown;
   isRefreshing: boolean;
   emptyState: ReactNode;
   onRetry: () => void;
@@ -35,6 +36,7 @@ export function AssetGrid({
   data,
   isPending,
   isError,
+  error,
   isRefreshing,
   emptyState,
   onRetry,
@@ -45,10 +47,7 @@ export function AssetGrid({
 
   let content: ReactNode;
   if (isPending) content = <AssetGridSkeleton />;
-  else if (isError)
-    content = (
-      <ListError message="We couldn't load the assets. Please try again." onRetry={onRetry} />
-    );
+  else if (isError) content = <ListError error={error} onRetry={onRetry} />;
   else if (!data?.items.length) content = emptyState;
   else
     content = (

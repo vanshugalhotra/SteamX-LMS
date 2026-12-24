@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { Archive, ArrowDown, ArrowUp, Check, ChevronDown, Pencil, Plus } from 'lucide-react';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { getErrorMessage } from '@/lib/api-errors';
 import { cn } from '@/lib/utils';
 import type { CourseOutlineModule, CourseOutlineLesson } from '../model/types';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { CurriculumLessonRow } from './CurriculumLessonRow';
 import { CourseStatusBadge } from '@/components/ui/CourseStatusBadge';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 
 interface CurriculumModuleSectionProps {
   module: CourseOutlineModule;
@@ -56,7 +55,7 @@ export function CurriculumModuleSection({
     lesson: CourseOutlineLesson;
     status: 'ACTIVE' | 'ARCHIVED';
   } | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ActionFailure | null>(null);
   const canArchive = module.status !== 'ARCHIVED';
   const canPublish = module.status !== 'ACTIVE';
   const publishLabel = module.status === 'ARCHIVED' ? 'Publish module again' : 'Publish module';
@@ -75,7 +74,7 @@ export function CurriculumModuleSection({
     try {
       await onMove(direction);
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError({ error });
     }
   };
 
@@ -88,7 +87,7 @@ export function CurriculumModuleSection({
       setConfirmStatus(null);
     } catch (error) {
       setConfirmStatus(null);
-      setActionError(getErrorMessage(error));
+      setActionError({ error });
     }
   };
 
@@ -101,7 +100,7 @@ export function CurriculumModuleSection({
       setLessonStatusAction(null);
     } catch (error) {
       setLessonStatusAction(null);
-      setActionError(getErrorMessage(error));
+      setActionError({ error });
     }
   };
 
@@ -109,7 +108,7 @@ export function CurriculumModuleSection({
     <section
       className={cn('rounded-3xl bg-brand-side p-2', module.status === 'ARCHIVED' && 'opacity-80')}
     >
-      {actionError && <Alert className="mb-3">{actionError}</Alert>}
+      {actionError && <ActionError failure={actionError} className="mb-3" />}
       <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
         <button
           type="button"

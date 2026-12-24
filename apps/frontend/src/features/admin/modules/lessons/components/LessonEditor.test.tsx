@@ -349,7 +349,11 @@ it('does not offer a reload for other 409 errors', async () => {
   renderEditor();
   await addBlock(user, 'Rich text');
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
-  expect(await screen.findByText('This already exists.')).toBeInTheDocument();
+  expect(
+    await screen.findByText(
+      'This conflicts with something that already exists. Refresh and try again.',
+    ),
+  ).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Reload latest version' })).not.toBeInTheDocument();
 });
 

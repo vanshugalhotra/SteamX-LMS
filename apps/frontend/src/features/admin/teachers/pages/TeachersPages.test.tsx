@@ -150,7 +150,9 @@ describe('Teachers pages', () => {
     renderPage(PATHS.admin.teachers);
 
     expect(
-      screen.getByText("We couldn't load the teachers. Please try again."),
+      screen.getByText(
+        'Something went wrong. Please try again, and contact support if it keeps happening.',
+      ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetchMock).toHaveBeenCalledOnce();
@@ -201,6 +203,23 @@ describe('Teachers pages', () => {
       );
     });
     expect(await screen.findByRole('heading', { name: 'Teachers' })).toBeInTheDocument();
+  });
+
+  it('shows a taken email on the email field', async () => {
+    const user = userEvent.setup();
+    createMock.mockRejectedValueOnce(new ApiError(409, 'x', { code: 'EMAIL_TAKEN' }));
+    renderPage(PATHS.admin.teacherNew);
+
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Alex Teacher');
+    await user.type(screen.getByRole('textbox', { name: /Email/ }), 'alex@school.edu');
+    await user.click(screen.getByRole('combobox', { name: /School/ }));
+    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
+    await user.type(screen.getByLabelText(/Password/), 'Password1!');
+    await user.click(screen.getByRole('button', { name: 'Create teacher' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: /Email/ })).toBeInvalid();
+    });
   });
 
   it('saves an edit and stays on the page', async () => {

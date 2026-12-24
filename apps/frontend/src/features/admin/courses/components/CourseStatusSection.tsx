@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Archive, Check } from 'lucide-react';
 import { toast } from 'sonner';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CourseStatusBadge } from '@/components/ui/CourseStatusBadge';
-import { getErrorMessage } from '@/lib/api-errors';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { cn } from '@/lib/utils';
 import type { Course } from '../model/types';
 import {
@@ -32,7 +31,7 @@ export function CourseStatusSection({
 }) {
   const updateStatus = useUpdateCourseStatus();
   const [nextStatus, setNextStatus] = useState<CourseStatusTransition | null>(null);
-  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<ActionFailure | null>(null);
   const currentStatus = course?.status ?? 'DRAFT';
   const allowedTransitions = course ? getAllowedCourseStatusTransitions(course.status) : [];
   const confirmStatusChange = async () => {
@@ -45,7 +44,7 @@ export function CourseStatusSection({
       toast.success(`Course ${target === 'ACTIVE' ? 'published' : 'archived'}`);
     } catch (error) {
       setNextStatus(null);
-      setStatusError(getErrorMessage(error));
+      setStatusError({ error });
     }
   };
 
@@ -88,7 +87,7 @@ export function CourseStatusSection({
       )}
     >
       {statusError && (
-        <Alert className={cn(compact ? 'mb-0 basis-full' : 'mb-4')}>{statusError}</Alert>
+        <ActionError failure={statusError} className={cn(compact ? 'mb-0 basis-full' : 'mb-4')} />
       )}
       {!compact && (
         <>

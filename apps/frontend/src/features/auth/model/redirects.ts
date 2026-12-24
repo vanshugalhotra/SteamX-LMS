@@ -15,3 +15,11 @@ export function getHomePath(profile: Pick<AuthProfile, 'roleKey'>) {
 export function getPostLoginPath(profile: AuthProfile) {
   return profile.mustChangePassword ? PATHS.changePassword : getHomePath(profile);
 }
+
+/** In-app path to return to after signing in again; ignores anything that is not an app path. */
+export function getReturnPath(state: unknown): string | undefined {
+  if (typeof state !== 'object' || state === null || !('from' in state)) return undefined;
+  const from: unknown = state.from;
+  if (typeof from !== 'string' || !from.startsWith('/steamx/')) return undefined;
+  return from;
+}

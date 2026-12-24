@@ -6,18 +6,12 @@ import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormActions } from '@/components/form/FormActions';
 import type { AsyncOption } from '@/components/ui/async-select';
-import {
-  API_ERROR_CODE,
-  getErrorMessage,
-  getErrorMessages,
-  getFieldErrors,
-  hasErrorCode,
-} from '@/lib/api-errors';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
+import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { meetsPasswordRules } from '@/lib/password-policy';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import type { User } from '../../users/model/types';
@@ -30,6 +24,7 @@ import { getStudentFieldGroups } from '../config/students.config';
 import { createStudentSchema, editStudentSchema, type StudentFormValues } from '../model/schemas';
 import { Link } from 'react-router';
 import { PATHS } from '@/lib/paths';
+import { toastError } from '@/lib/toast-error';
 import { StudentDirectory } from './StudentDirectory';
 import { StudentLivePreview } from './StudentLivePreview';
 
@@ -83,7 +78,7 @@ export function StudentForm({
   const update = useUpdateUser();
   const updateStatus = useUpdateUserStatus();
   const createAttempt = useCreateAttemptId();
-  const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
   // Set after create; the page closes only once the slip is dismissed.
   const [slip, setSlip] = useState<CredentialSlipData | null>(null);
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
@@ -165,12 +160,12 @@ export function StudentForm({
       return;
     }
     // Includes password policy violations, one line per broken rule.
-    setFormErrors(getErrorMessages(error));
+    setFormError({ error });
   };
 
   const save = async (values: StudentFormValues) => {
     if (busy) return;
-    setFormErrors([]);
+    setFormError(null);
     try {
       if (student) {
         await update.mutateAsync({
@@ -189,9 +184,7 @@ export function StudentForm({
             // Details are already saved; only the status change is still unsaved.
             reset({ ...values, status: student.status });
             setValue('status', values.status, { shouldDirty: true });
-            setFormErrors([
-              `Details saved, but the status was not changed. ${getErrorMessage(error)}`,
-            ]);
+            setFormError({ error, context: 'Details saved, but the status was not changed.' });
             return;
           }
         }
@@ -205,27 +198,26 @@ export function StudentForm({
           schoolId: delivery?.schoolId ?? values.schoolId,
         });
         createAttempt.renew();
-        let enrollFailure: string | null = null;
+        let enrolled = false;
+        let enrollFailed = false;
         if (delivery) {
           if (enroll && canEnroll) {
             try {
               await delivery.enrollStudent(created.id);
+              enrolled = true;
             } catch (error) {
-              enrollFailure = getErrorMessage(error);
+              enrollFailed = true;
+              // The student exists; say so rather than implying the whole action failed.
+              toastError(error, undefined, {
+                context:
+                  'Student created, but not enrolled in this delivery. You can enroll them from the roster search.',
+              });
             }
           }
           delivery.onChanged();
         }
-        if (enrollFailure) {
-          // The student exists; say so rather than implying the whole action failed.
-          toast.error(
-            `Student created, but enrolling them in this delivery failed: ${enrollFailure} You can enroll them from the roster search.`,
-          );
-        } else {
-          toast.success(
-            delivery && enroll && canEnroll ? 'Student created and enrolled' : 'Student created',
-          );
-        }
+        if (enrolled) toast.success('Student created and enrolled');
+        else if (!enrollFailed) toast.success('Student created');
         setSlip({ name: created.name, steamxId: created.steamxId, password: values.password });
         return;
       }
@@ -263,19 +255,7 @@ export function StudentForm({
         className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
       >
         <FormAccentBar />
-        {formErrors.length > 0 && (
-          <Alert className="mb-5">
-            {formErrors.length === 1 ? (
-              formErrors[0]
-            ) : (
-              <ul className="list-disc pl-4">
-                {formErrors.map((message) => (
-                  <li key={message}>{message}</li>
-                ))}
-              </ul>
-            )}
-          </Alert>
-        )}
+        {formError && <ActionError failure={formError} className="mb-5" />}
 
         {!delivery && (
           <p className="mb-4 text-xs text-gray-600">

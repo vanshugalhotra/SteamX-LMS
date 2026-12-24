@@ -8,8 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Alert } from '@/components/ui/alert';
-import { getErrorMessage } from '@/lib/api-errors';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import type { PageChangeOptions, Paginated } from '@/lib/pagination';
 import { PATHS } from '@/lib/paths';
 import type { AssignmentTemplateStatus, AssignmentTemplateSummary } from '../model/types';
@@ -35,6 +34,7 @@ interface AssignmentTemplateResultsProps {
   data: Paginated<AssignmentTemplateSummary> | undefined;
   isPending: boolean;
   isError: boolean;
+  error?: unknown;
   isRefreshing: boolean;
   hasFilters: boolean;
   onClearFilters: () => void;
@@ -49,6 +49,7 @@ export function AssignmentTemplateResults({
   data,
   isPending,
   isError,
+  error,
   isRefreshing,
   hasFilters,
   onClearFilters,
@@ -63,7 +64,7 @@ export function AssignmentTemplateResults({
     template: AssignmentTemplateSummary;
     status: AssignmentTemplateStatus;
   } | null>(null);
-  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<ActionFailure | null>(null);
 
   const confirmStatusChange = async () => {
     if (!selected) return;
@@ -76,7 +77,7 @@ export function AssignmentTemplateResults({
       toast.success(selected.status === 'ACTIVE' ? 'Template activated' : 'Template archived');
       setSelected(null);
     } catch (error) {
-      setStatusError(getErrorMessage(error));
+      setStatusError({ error });
       setSelected(null);
     }
   };
@@ -208,7 +209,7 @@ export function AssignmentTemplateResults({
 
   return (
     <section aria-label="Assignment template results" className="space-y-3">
-      {statusError && <Alert>{statusError}</Alert>}
+      {statusError && <ActionError failure={statusError} />}
       <div className="flex items-center gap-2 text-sm font-semibold text-brand-navy">
         <FileText className="size-4" aria-hidden="true" />
         Templates
@@ -231,7 +232,7 @@ export function AssignmentTemplateResults({
               onClearFilters={onClearFilters}
             />
           }
-          errorMessage="We couldn’t load assignment templates. Please try again."
+          error={error}
           loadingLabel="Loading assignment templates"
         />
       </ListResults>

@@ -4,14 +4,12 @@ import { createPortal } from 'react-dom';
 import { Link, useOutletContext } from 'react-router';
 import { ClipboardList } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/ui/error-state';
 import { ListToolbar } from '@/components/list/ListToolbar';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/list/ListToolbar';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { useTeacherDeliverySearch } from '@/features/teacher/deliveries/queries';
-import { ApiError } from '@/lib/api-client';
 import type { TeacherOutletContext } from '../../components/TeacherLayout';
 import { fetchAllDeliveryAssignments } from '../api/api';
 import { PATHS } from '@/lib/paths';
@@ -57,12 +55,7 @@ export function TeacherAssignmentWorkspacePage() {
   });
 
   const isPending = deliveries.isPending || assignmentQueries.some((query) => query.isPending);
-  const isError = deliveries.isError || assignmentQueries.some((query) => query.isError);
-  const forbidden =
-    (deliveries.error instanceof ApiError && deliveries.error.status === 403) ||
-    assignmentQueries.some(
-      (query) => query.error instanceof ApiError && query.error.status === 403,
-    );
+  const error = deliveries.error ?? assignmentQueries.find((query) => query.error)?.error;
   const rows: WorkspaceAssignment[] = deliveryItems.flatMap((delivery, index) =>
     (assignmentQueries[index]?.data ?? []).map((assignment) => ({
       deliveryId: delivery.id,
@@ -136,19 +129,8 @@ export function TeacherAssignmentWorkspacePage() {
         <p role="status" aria-label="Loading assignments" className="p-8 text-center text-sm">
           Loading assignments…
         </p>
-      ) : isError ? (
-        <div role="alert" className="space-y-3">
-          <Alert>
-            {forbidden
-              ? "You don't have access to these assignments."
-              : "We couldn't load assignments. Please try again."}
-          </Alert>
-          {!forbidden && (
-            <Button variant="secondary" onClick={retry}>
-              Try again
-            </Button>
-          )}
-        </div>
+      ) : error ? (
+        <ErrorState error={error} onRetry={retry} />
       ) : pageRows.length ? (
         <section aria-label="Assignment results" className="space-y-3">
           {pageRows.map(({ deliveryId, deliveryName, assignment }) => (

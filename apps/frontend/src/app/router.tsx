@@ -6,7 +6,7 @@ import {
   roleProtectedLoader,
 } from '@/features/auth/loaders';
 import { PATHS } from '@/lib/paths';
-import { RootFallback, RootError } from './route-fallbacks';
+import { RootFallback, RootError, NotFoundScreen } from './route-fallbacks';
 
 export const router = createBrowserRouter([
   {
@@ -492,7 +492,7 @@ export const router = createBrowserRouter([
           { path: PATHS.student.base, loader: () => redirect(PATHS.student.dashboard) },
         ],
       },
-      { path: '*', element: <div className="p-6">Page not found</div> },
+      { path: '*', element: <NotFoundScreen /> },
     ],
   },
 ]);

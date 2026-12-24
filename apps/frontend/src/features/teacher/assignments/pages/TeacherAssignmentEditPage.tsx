@@ -7,10 +7,11 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/choice';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
+import { RecordError } from '@/components/ui/record-error';
 import { FormSection } from '@/components/form/FormSection';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
+import { getFieldErrors } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useDeliveryAssignment, useUpdateDeliveryAssignment } from '../queries';
 
@@ -32,7 +33,7 @@ export function TeacherAssignmentEditPage() {
   const [dueAt, setDueAt] = useState('');
   const [allowResubmission, setAllowResubmission] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
   const initializedAssignmentId = useRef('');
 
   useEffect(() => {
@@ -74,7 +75,7 @@ export function TeacherAssignmentEditPage() {
     } catch (error) {
       const serverFields = getFieldErrors(error);
       setFieldErrors(serverFields);
-      if (!Object.keys(serverFields).length) setFormError(getErrorMessage(error));
+      if (!Object.keys(serverFields).length) setFormError({ error });
     }
   };
 
@@ -88,32 +89,24 @@ export function TeacherAssignmentEditPage() {
       </p>
     );
   } else if (assignment.isError) {
-    const status = assignment.error instanceof ApiError ? assignment.error.status : 0;
     content = (
-      <div role="alert" className="space-y-3">
-        <Alert>
-          {status === 404
-            ? 'Assignment not found.'
-            : status === 403
-              ? "You don't have access to this assignment."
-              : "We couldn't load this assignment."}
-        </Alert>
-        {status !== 404 && status !== 403 && (
-          <Button variant="secondary" onClick={() => void assignment.refetch()}>
-            Try again
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Assignment"
+        error={assignment.error}
+        backTo={PATHS.teacher.deliveryAssignments(id)}
+        backLabel="Back to assignments"
+        onRetry={() => void assignment.refetch()}
+      />
     );
   } else {
     const detail = assignment.data;
     content = (
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
-        {formError && <Alert>{formError}</Alert>}
+        {formError && <ActionError failure={formError} />}
         {!detail.contentEditable && (
           <Alert>
-            Assignment content is locked by its current backend editability state. The title,
-            description, due date, and resubmission setting remain editable where allowed.
+            The questions in this assignment can&apos;t be changed any more. You can still edit the
+            title, description, due date and resubmission setting.
           </Alert>
         )}
         <FormSection title="Assignment details">

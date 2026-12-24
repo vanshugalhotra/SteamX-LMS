@@ -1,29 +1,12 @@
 import { useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { RecordError } from '@/components/ui/record-error';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { TeacherDeliveryTabs } from '../components/TeacherDeliveryTabs';
 import { DeliveryReleaseOutline } from '@/features/deliveries/components/DeliveryReleaseOutline';
 import { DeliveryStudentLessonProgress } from '@/features/deliveries/components/DeliveryStudentLessonProgress';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
-
-function DeliveryPageError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  const notFound = error instanceof ApiError && error.status === 404;
-
-  return (
-    <div className="space-y-3">
-      <Alert>{notFound ? 'Delivery not found.' : getErrorMessage(error)}</Alert>
-      {!notFound && (
-        <Button variant="secondary" onClick={onRetry}>
-          Retry
-        </Button>
-      )}
-    </div>
-  );
-}
 
 export function TeacherDeliveryPage() {
   const { id = '' } = useParams();
@@ -46,7 +29,15 @@ export function TeacherDeliveryPage() {
       </p>
     );
   } else if (error) {
-    content = <DeliveryPageError error={error} onRetry={retry} />;
+    content = (
+      <RecordError
+        resource="Delivery"
+        error={error}
+        backTo={PATHS.teacher.deliveries}
+        backLabel="Back to deliveries"
+        onRetry={retry}
+      />
+    );
   } else if (!delivery || !outline) {
     content = <Alert>Delivery details could not be loaded.</Alert>;
   } else {

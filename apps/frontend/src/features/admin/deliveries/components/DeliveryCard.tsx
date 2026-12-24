@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { CirclePause, CirclePlay, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { ActionMenu } from '@/components/ui/action-menu';
-import { Alert } from '@/components/ui/alert';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ButtonLink } from '@/components/ui/button-link';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { DeliveryCardArtwork } from '@/features/deliveries/components/DeliveryCardArtwork';
 import { DeliveryStatusBadges } from '@/features/deliveries/components/DeliveryStatusBadges';
-import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { DeliveryFormDialog } from './DeliveryFormDialog';
 import { useUpdateDeliveryStatus } from '../queries';
@@ -22,7 +21,7 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
   const updateStatus = useUpdateDeliveryStatus();
   const [renaming, setRenaming] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState(false);
-  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<ActionFailure | null>(null);
   const nextStatus = delivery.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
   const changeStatus = async () => {
@@ -33,7 +32,7 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
       toast.success(`Delivery ${nextStatus === 'ACTIVE' ? 'activated' : 'deactivated'}`);
     } catch (error) {
       setConfirmStatus(false);
-      setStatusError(getErrorMessage(error));
+      setStatusError({ error });
     }
   };
 
@@ -91,7 +90,7 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
             Students
           </ButtonLink>
         </div>
-        {statusError && <Alert>{statusError}</Alert>}
+        {statusError && <ActionError failure={statusError} />}
       </div>
       {renaming && (
         <DeliveryFormDialog

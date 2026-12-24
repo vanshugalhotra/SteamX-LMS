@@ -1,12 +1,9 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, Award, BookOpen, ClipboardList, LockKeyhole } from 'lucide-react';
+import { ArrowRight, Award, BookOpen, ClipboardList } from 'lucide-react';
 import { Link } from 'react-router';
 import studentHero from '@/assets/student-hero.webp';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/ui/error-state';
 import { useSession } from '@/features/auth/queries';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import type { StudentLearningCourse } from '../model/types';
 import type {
@@ -15,11 +12,6 @@ import type {
   StudentDashboardCourse,
   StudentDashboardRecentGrades,
 } from '../model/dashboard-types';
-
-function isRetryable(error: unknown) {
-  if (!(error instanceof ApiError)) return true;
-  return error.status === 0 || error.status >= 500 || error.status === 408 || error.status === 429;
-}
 
 export function StudentDashboardQueryError({
   error,
@@ -30,47 +22,7 @@ export function StudentDashboardQueryError({
   label: string;
   onRetry: () => void;
 }) {
-  if (error instanceof ApiError && error.status === 401) {
-    return (
-      <Alert variant="info">
-        <span>
-          Your session has expired.{' '}
-          <Link
-            to={PATHS.login}
-            className="font-semibold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Sign in again
-          </Link>{' '}
-          to view {label}.
-        </span>
-      </Alert>
-    );
-  }
-
-  if (error instanceof ApiError && error.status === 403) {
-    return (
-      <Alert>
-        <span className="inline-flex items-center gap-2">
-          <LockKeyhole className="size-4 shrink-0" aria-hidden="true" />
-          {label} is unavailable for this account. Contact your school if you think this is a
-          mistake.
-        </span>
-      </Alert>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      <Alert>
-        We couldn&apos;t load {label}. {getErrorMessage(error)}
-      </Alert>
-      {isRetryable(error) && (
-        <Button type="button" variant="secondary" onClick={onRetry}>
-          Try again
-        </Button>
-      )}
-    </div>
-  );
+  return <ErrorState error={error} context={`We couldn't load ${label}.`} onRetry={onRetry} />;
 }
 
 function DashboardLoading({ label }: { label: string }) {

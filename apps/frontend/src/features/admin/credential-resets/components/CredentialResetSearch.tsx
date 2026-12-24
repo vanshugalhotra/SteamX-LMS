@@ -42,6 +42,7 @@ export function CredentialResetSearch() {
   const users = [...teachers, ...students];
   const isLoading = teachersQuery.isPending || studentsQuery.isPending;
   const isError = teachersQuery.isError || studentsQuery.isError;
+  const error = teachersQuery.error ?? studentsQuery.error;
   const total = (teachersQuery.data?.total ?? 0) + (studentsQuery.data?.total ?? 0);
 
   const refetch = () => {
@@ -88,7 +89,7 @@ export function CredentialResetSearch() {
             isError={isError}
             onRetry={refetch}
             emptyMessage="No users match your filters."
-            errorMessage="We couldn't load the users. Please try again."
+            error={error}
             loadingLabel="Loading users"
           />
           {total > 0 && (

@@ -235,7 +235,9 @@ describe('useAssetUpload replacement mode', () => {
         await vi.advanceTimersByTimeAsync(3000);
       });
       expect(result.current.phase).toBe('failed');
-      expect(result.current.error).toContain('Could not check file processing status.');
+      expect(result.current.error).toMatchObject({
+        context: 'Could not check file processing status.',
+      });
       expect(result.current.retryStep).toBe('status');
       await act(async () => {
         await result.current.retryUpload();

@@ -81,7 +81,7 @@ Use the shared components; don't restyle them per page. If a page needs somethin
   - Actions: `Button` (`default` primary, `secondary`, `ghost`, `danger`, `dangerOutline`, `brand` navy for header panels; `loading` prop), `ButtonLink`, `CopyButton`, `ActionMenu` (dropdown), `Tooltip`.
   - Form controls: `Input`, `Textarea`, `Select`, `PasswordInput`, `NewPasswordInput`, `Checkbox`/`Radio` (`choice.tsx`), `Switch`, `SegmentedControl`, `AsyncSelect`, `FormField`. `AsyncSelect` has a clear button; pass `initialLabel` when its value can come from the URL or a saved record.
   - Data and status: `Table` (sortable, selectable, dense), `DataTable` (responsive card list; `getRowLink` makes the whole row open the record), `Pagination`, `Badge`, `StatusBadge`, `AvatarInitial`, `Progress`, `StatsCard`, `Card`.
-  - Feedback: `Alert`, `Toaster` (call `toast.*` from `sonner`), `Modal`, `ConfirmDialog` (`tone="danger"` for destructive actions), `EmptyState`, `RecordError` (edit and detail pages: not found, or failed to load), `Skeleton`, `Spinner`.
+  - Feedback: `Alert`, `Toaster` (call `toast.*` from `sonner`, and `toastError` for a failed request), `Modal`, `ConfirmDialog` (`tone="danger"` for destructive actions), `EmptyState`, `RecordError` (edit and detail pages: not found, or failed to load), `ErrorState` (a failed load, with Retry when it can help), `ActionError` (a failed save, near the form or button), `Skeleton`, `Spinner`.
   - Navigation: `Tabs`, `Breadcrumb`, `BackLink`.
 - **`components/form/`:** `FormPageLayout`, `FormSection`, `FormRenderer` (config-driven fields), `FormActions` (sticky save bar), `UnsavedChangesGuard`.
 - **`components/list/`:** `ListPageHeader`, `SearchBox` and `ListToolbar` (status chips), `SortSelect`, `ListResults` (dims stale results, pagination), `ListError`, `ListEmptyState`, `DirectoryList`.
@@ -111,7 +111,7 @@ Use the shared components; don't restyle them per page. If a page needs somethin
 - **Dangerous actions:** delete, deactivate, revoke and remove use a confirm dialog that names the thing and says what will happen.
 - **Sensitive results:** a new account or a password reset is shown once, with a copy button and a "this will not be shown again" note.
 - **Feedback:** every action gets a toast or an inline message. No silent success or failure.
-- **Errors:** never show codes or stack traces; show the request ID in small text.
+- **Errors:** texts come from `lib/api-errors.ts`; never show codes, stack traces or backend messages. Show the request ID in small text, only for unexpected errors.
 - **Copy buttons:** on IDs, SteamX IDs and credentials.
 - **Dates:** friendly form, with the full date on hover.
 - **Status words:** always Active, Inactive, Draft, Archived, Published or Expired, each with one badge style (`StatusBadge`).

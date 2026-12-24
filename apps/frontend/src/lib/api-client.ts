@@ -31,7 +31,6 @@ export class ApiError extends Error {
 interface Handlers {
   onUnauthorized?: (error: ApiError) => void;
   onForbidden?: (error: ApiError) => void;
-  onRateLimited?: (error: ApiError) => void;
 }
 
 let handlers: Handlers = {};
@@ -103,7 +102,6 @@ export async function apiFetch<T>(
       res.status === 429 ? parseRetryAfterSeconds(res.headers.get('Retry-After')) : undefined,
     );
 
-    if (res.status === 429) handlers.onRateLimited?.(error);
     if (!skipAuthHandlers) {
       if (res.status === 401) handlers.onUnauthorized?.(error);
       if (res.status === 403 && !skipForbiddenHandler) handlers.onForbidden?.(error);

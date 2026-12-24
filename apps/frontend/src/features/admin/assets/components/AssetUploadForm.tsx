@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ActionError } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { PATHS } from '@/lib/paths';
 import { ASSET_TITLE_MAX_LENGTH, formatAssetSize } from '../config/assets.config';
@@ -67,7 +68,7 @@ export function AssetUploadForm() {
       >
         {/* An upload in progress always has a file, so leaving during it asks too. */}
         <UnsavedChangesGuard when={phase !== 'ready' && (title.trim() !== '' || file !== null)} />
-        {error && <Alert>{error}</Alert>}
+        {error && <ActionError failure={error} />}
 
         <div>
           <label htmlFor="asset-title" className="mb-1 block text-xs font-medium">

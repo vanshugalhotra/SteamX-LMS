@@ -359,7 +359,7 @@ describe('StudentDashboardPage', () => {
       .getByRole('heading', { name: 'Assignments to do' })
       .closest('section');
     if (!assignmentsSection) throw new Error('Assignments overview section was not rendered.');
-    await user.click(within(assignmentsSection).getByRole('button', { name: 'Try again' }));
+    await user.click(within(assignmentsSection).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText(/No unsubmitted assignments/)).toBeVisible();
     expect(mockedFetchDashboardAssignments).toHaveBeenCalledTimes(2);
     expect(mockedFetchDashboardCourses).toHaveBeenCalledOnce();
@@ -375,14 +375,14 @@ describe('StudentDashboardPage', () => {
     const { queryClient, unmount } = renderDashboard();
 
     const forbiddenAlert = await screen.findByText(
-      /your assignments is unavailable for this account/i,
+      /We couldn't load your assignments\. .*permission/,
     );
     expect(forbiddenAlert).toBeVisible();
     const assignmentsSection = screen
       .getByRole('heading', { name: 'Assignments to do' })
       .closest('section');
     if (!assignmentsSection) throw new Error('Assignments overview section was not rendered.');
-    expect(within(assignmentsSection).queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(within(assignmentsSection).queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(screen.getByText('Build and test simple circuits.')).toBeVisible();
     unmount();
     queryClient.clear();
@@ -392,9 +392,9 @@ describe('StudentDashboardPage', () => {
     mockedFetchDashboardGrades.mockRejectedValue(new ApiError(401, 'Unauthorized'));
     const { queryClient, unmount } = renderDashboard();
 
-    const signInLinks = await screen.findAllByRole('link', { name: 'Sign in again' });
+    const signInLinks = await screen.findAllByRole('link', { name: 'Sign in' });
     expect(signInLinks[0]).toHaveAttribute('href', PATHS.login);
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     unmount();
     queryClient.clear();
   });

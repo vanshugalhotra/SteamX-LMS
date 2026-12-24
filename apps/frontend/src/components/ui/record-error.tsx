@@ -1,7 +1,6 @@
 import { SearchX } from 'lucide-react';
-import { getErrorMessage, isNotFoundError } from '@/lib/api-errors';
-import { Alert } from './alert';
-import { Button } from './button';
+import { isNotFoundError } from '@/lib/api-errors';
+import { ErrorState } from './error-state';
 import { ButtonLink } from './button-link';
 import { EmptyState } from './empty-state';
 
@@ -36,15 +35,7 @@ export function RecordError({ resource, error, backTo, backLabel, onRetry }: Rec
   }
   return (
     <div className="space-y-4">
-      <Alert
-        action={
-          <Button variant="secondary" size="sm" onClick={onRetry}>
-            Retry
-          </Button>
-        }
-      >
-        {getErrorMessage(error)}
-      </Alert>
+      <ErrorState error={error} onRetry={onRetry} />
       {backLink}
     </div>
   );

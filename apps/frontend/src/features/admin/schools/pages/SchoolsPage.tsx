@@ -40,7 +40,7 @@ export function SchoolsPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', SCHOOL_STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', SCHOOL_SORT_OPTIONS);
-  const { data, isPending, isError, isPlaceholderData, refetch } = useSchools({
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useSchools({
     page: list.page,
     limit: SCHOOLS_PAGE_SIZE,
     q: list.q,
@@ -124,7 +124,7 @@ export function SchoolsPage() {
               onClearFilters={list.clear}
             />
           }
-          errorMessage="We couldn't load the schools. Please try again."
+          error={error}
           loadingLabel="Loading schools"
           cardLayout="featured"
           columns={3}

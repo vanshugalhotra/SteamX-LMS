@@ -1,10 +1,9 @@
-import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
+import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import type { AuthProfile } from '@/features/auth/api/api';
 import { SESSION_EXPIRED } from '@/features/auth/model/redirects';
 import { PATHS } from '@/lib/paths';
 import { clearSession, sessionQueryOptions } from '@/features/auth/queries';
 import { setApiHandlers } from '@/lib/api-client';
-import { toast } from 'sonner';
 import { queryClient } from '@/lib/query-client';
 import { router } from './router';
 
@@ -17,7 +16,10 @@ export function registerSessionHandlers() {
       if (router.state.location.pathname !== PATHS.login) {
         void router.navigate(PATHS.login, {
           replace: true,
-          state: { reason: SESSION_EXPIRED },
+          state: {
+            reason: SESSION_EXPIRED,
+            from: `${router.state.location.pathname}${router.state.location.search}`,
+          },
         });
       }
     },
@@ -28,13 +30,8 @@ export function registerSessionHandlers() {
           old ? { ...old, mustChangePassword: true } : old,
         );
         void router.navigate(PATHS.changePassword, { replace: true });
-        return;
       }
-      // TODO: Revisit when role-based routing is in place.
-      toast.error(getErrorMessage(error), { id: 'forbidden' });
-    },
-    onRateLimited: (error) => {
-      toast.error(getErrorMessage(error), { id: 'rate-limited' });
+      // Any other 403 is explained by the screen that made the request.
     },
   });
 }

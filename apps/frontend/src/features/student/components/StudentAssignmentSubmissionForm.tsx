@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { getErrorMessage, getFieldErrors } from '@/lib/api-errors';
+import { ActionError, ErrorState, type ActionFailure } from '@/components/ui/error-state';
+import { getErrorMessageWithRef, getFieldErrors } from '@/lib/api-errors';
 import type {
   StudentAssignmentDetail,
   StudentSubmissionAnswerPayload,
@@ -41,6 +42,8 @@ interface AssignmentFileState {
   error?: string;
 }
 
+const VERIFY_FAILED = 'We could not verify the latest submission before retrying.';
+
 export function StudentAssignmentSubmissionForm({
   deliveryId,
   detail,
@@ -63,8 +66,8 @@ export function StudentAssignmentSubmissionForm({
   const [successMessage, setSuccessMessage] = useState('');
   const [fileStates, setFileStates] = useState<Record<string, AssignmentFileState[]>>({});
   const [fileValidationErrors, setFileValidationErrors] = useState<Record<string, string>>({});
-  const [uploadMessage, setUploadMessage] = useState('');
-  const [downloadMessage, setDownloadMessage] = useState('');
+  const [uploadMessage, setUploadMessage] = useState<ActionFailure | null>(null);
+  const [downloadMessage, setDownloadMessage] = useState<ActionFailure | null>(null);
   const submitStartedRef = useRef(false);
   const fileIdCounter = useRef(0);
 
@@ -154,8 +157,8 @@ export function StudentAssignmentSubmissionForm({
     if (submitStartedRef.current || submission.isPending) return;
     submitStartedRef.current = true;
     setSuccessMessage('');
-    setUploadMessage('');
-    setDownloadMessage('');
+    setUploadMessage(null);
+    setDownloadMessage(null);
 
     try {
       const latest = await fetchStudentAssignment(deliveryId, detail.id);
@@ -167,11 +170,7 @@ export function StudentAssignmentSubmissionForm({
         return;
       }
     } catch (error) {
-      setUploadMessage(
-        error instanceof Error
-          ? `We could not verify the latest submission before retrying. ${getErrorMessage(error)}`
-          : 'We could not verify the latest submission before retrying.',
-      );
+      setUploadMessage({ error, context: VERIFY_FAILED });
       submitStartedRef.current = false;
       return;
     }
@@ -184,7 +183,7 @@ export function StudentAssignmentSubmissionForm({
           setSuccessMessage(
             detail.submission ? 'Your submission was resubmitted.' : 'Assignment submitted.',
           );
-          setUploadMessage('');
+          setUploadMessage(null);
         },
         onSettled: () => {
           submitStartedRef.current = false;
@@ -300,9 +299,9 @@ export function StudentAssignmentSubmissionForm({
           const message =
             error instanceof SubmissionFilePutError
               ? error.status
-                ? `The upload failed (HTTP ${String(error.status)}). Retry this file.`
-                : error.message
-              : getErrorMessage(error, {
+                ? 'The upload failed. Retry this file.'
+                : 'The upload could not be completed. Check your connection and retry this file.'
+              : getErrorMessageWithRef(error, {
                   SUBMISSION_UPLOAD_NOT_COMPLETE: 'The upload is not complete. Retry this file.',
                 });
           setFileStates((current) => ({
@@ -330,7 +329,7 @@ export function StudentAssignmentSubmissionForm({
       return;
     }
     submitStartedRef.current = true;
-    setUploadMessage('');
+    setUploadMessage(null);
     setSuccessMessage('');
     try {
       const latest = await fetchStudentAssignment(deliveryId, detail.id);
@@ -341,9 +340,7 @@ export function StudentAssignmentSubmissionForm({
         return;
       }
     } catch (error) {
-      setUploadMessage(
-        `We could not verify the latest submission before retrying. ${getErrorMessage(error)}`,
-      );
+      setUploadMessage({ error, context: VERIFY_FAILED });
       return;
     } finally {
       submitStartedRef.current = false;
@@ -364,7 +361,7 @@ export function StudentAssignmentSubmissionForm({
   }
 
   async function downloadSubmittedFile(fileId: string) {
-    setDownloadMessage('');
+    setDownloadMessage(null);
     try {
       const access = await fetchStudentSubmissionFileDownload(deliveryId, detail.id, fileId);
       if (!access.url) {
@@ -373,12 +370,13 @@ export function StudentAssignmentSubmissionForm({
       }
       window.open(access.url, '_blank', 'noopener,noreferrer');
     } catch (error) {
-      setDownloadMessage(
-        getErrorMessage(error, {
+      setDownloadMessage({
+        error,
+        overrides: {
           FORBIDDEN: 'You are not authorized to download this file.',
           NOT_FOUND: 'This submitted file could not be found.',
-        }),
-      );
+        },
+      });
     }
   }
 
@@ -392,16 +390,6 @@ export function StudentAssignmentSubmissionForm({
   }
 
   const fieldErrors = submission.error ? getFieldErrors(submission.error) : {};
-  const mutationMessage = submission.error
-    ? getErrorMessage(submission.error, {
-        SUBMISSION_ALREADY_EXISTS:
-          'A submission already exists and resubmission is not allowed. Refresh and check the latest submission.',
-        SUBMISSION_INVALID:
-          'The submission was rejected. Check every answer and ensure each option belongs to its item.',
-        SUBMISSION_UPLOAD_NOT_COMPLETE:
-          'This assignment contains incomplete file-upload work and cannot be submitted here.',
-      })
-    : '';
   const isUploading = Object.values(fileStates).some((states) =>
     states.some((state) => state.status === 'uploading'),
   );
@@ -422,9 +410,9 @@ export function StudentAssignmentSubmissionForm({
           {successMessage}
         </Alert>
       ) : null}
-      {mutationMessage ? <Alert className="mt-4">{mutationMessage}</Alert> : null}
-      {uploadMessage ? <Alert className="mt-4">{uploadMessage}</Alert> : null}
-      {downloadMessage ? <Alert className="mt-4">{downloadMessage}</Alert> : null}
+      {submission.error ? <ErrorState error={submission.error} className="mt-4" /> : null}
+      {uploadMessage ? <ActionError failure={uploadMessage} className="mt-4" /> : null}
+      {downloadMessage ? <ActionError failure={downloadMessage} className="mt-4" /> : null}
       <ol className="mt-4 grid gap-4">
         {detail.items.map((item) => {
           const error = validationErrors[item.id] ?? fieldErrors[item.id];

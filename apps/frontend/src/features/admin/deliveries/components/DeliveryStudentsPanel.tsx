@@ -7,9 +7,9 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { Pagination } from '@/components/ui/pagination';
 import { useActiveStudentSearch } from '@/features/admin/users/queries';
-import { getErrorMessage } from '@/lib/api-errors';
 import { useListParams } from '@/lib/use-list-params';
 import type { Delivery } from '../model/types';
 import { getDeliveryEnrollmentBlockReason, getPageAfterRemoval } from '../model/rules';
@@ -28,7 +28,7 @@ import {
 
 export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
   const [selectedStudents, setSelectedStudents] = useState<AsyncOption[]>([]);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ActionFailure | null>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const {
     filter: statusFilter,
@@ -68,7 +68,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
         `Enrollment results: ${String(counts.enrolled)} enrolled, ${String(counts.reactivated)} reactivated, ${String(counts.alreadyEnrolled)} already enrolled`,
       );
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError({ error });
     }
   };
 
@@ -82,7 +82,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
       }
       toast.success('Student removed');
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError({ error });
     } finally {
       setRemoving(null);
     }
@@ -98,7 +98,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
       });
       toast.success(counts.reactivated ? 'Student reactivated' : 'Student is already active');
     } catch (error) {
-      setActionError(getErrorMessage(error));
+      setActionError({ error });
     }
   };
 
@@ -166,7 +166,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
         </p>
       </section>
 
-      {actionError && <Alert>{actionError}</Alert>}
+      {actionError && <ActionError failure={actionError} />}
 
       <section aria-label="Enrolled students" className="space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -192,7 +192,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
           isError={enrollments.isError}
           onRetry={() => void enrollments.refetch()}
           emptyMessage="No students enrolled yet."
-          errorMessage="We couldn't load enrolled students."
+          error={enrollments.error}
           loadingLabel="Loading students"
         />
         {enrollments.data && enrollments.data.total > 0 && (

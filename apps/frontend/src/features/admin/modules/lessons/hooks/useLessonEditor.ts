@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
-import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import {
+  API_ERROR_CODE,
+  getErrorMessage,
+  getFieldErrors,
+  getSupportRequestId,
+  hasErrorCode,
+} from '@/lib/api-errors';
 import type { Lesson, LessonContent, LessonContentBlock } from '../model/types';
 import {
   countBlocks,
@@ -30,7 +36,11 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
   const [savedBlocks, setSavedBlocks] = useState(content.blocks);
   const [version, setVersion] = useState(content.version);
   const [titleIssue, setTitleIssue] = useState('');
-  const [error, setError] = useState<{ message: string; conflict: boolean } | null>(null);
+  const [error, setError] = useState<{
+    message: string;
+    conflict: boolean;
+    requestId?: string;
+  } | null>(null);
 
   const saveContent = useSaveLessonContent();
   const updateLesson = useUpdateLesson();
@@ -112,6 +122,7 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
       }
       setError({
         conflict: hasErrorCode(e, API_ERROR_CODE.VERSION_CONFLICT),
+        requestId: getSupportRequestId(e),
         message: getErrorMessage(e, {
           VERSION_CONFLICT: 'This lesson changed while you were editing.',
         }),

@@ -121,7 +121,7 @@ describe('TeacherDeliveryStudentsPage', () => {
       error: new ApiError(404, 'x', { code: 'NOT_FOUND' }),
     });
     renderPage();
-    expect(screen.getByText('Delivery not found.')).toBeInTheDocument();
+    expect(screen.getByText('Delivery not found')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 

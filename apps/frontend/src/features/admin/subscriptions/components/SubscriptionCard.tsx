@@ -1,10 +1,10 @@
 import { CreditCard, Pencil } from 'lucide-react';
+import { toastError } from '@/lib/toast-error';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
 import { formatDate } from '@/lib/date-helper';
-import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
@@ -43,7 +43,7 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
       setRevokeOpen(false);
       toast.success('Subscription revoked');
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      toastError(error);
     }
   };
 

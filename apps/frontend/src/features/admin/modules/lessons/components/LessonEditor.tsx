@@ -4,6 +4,7 @@ import { LessonContentView } from '@/components/lesson-content/LessonContentView
 import { LessonIcon } from '@/components/lesson-content/lesson-icons';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { RequestId } from '@/components/ui/error-state';
 import { useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
 import { scrollToElement } from '@/lib/scroll';
@@ -171,6 +172,7 @@ export function LessonEditor({
                 <LessonIcon name="warning" />
                 <div>
                   <b>{editor.error.message}</b>
+                  {editor.error.requestId && <RequestId requestId={editor.error.requestId} />}
                 </div>
                 {editor.error.conflict && (
                   <button type="button" className="lx-btn lx-btn-pr" onClick={onReload}>

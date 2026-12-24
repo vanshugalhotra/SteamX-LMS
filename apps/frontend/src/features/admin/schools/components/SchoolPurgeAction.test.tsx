@@ -136,7 +136,7 @@ describe('SchoolPurgeAction', () => {
 
   it.each([
     [400, 'SCHOOL_CONFIRMATION_MISMATCH', 'The school code did not match.'],
-    [409, 'SCHOOL_NOT_INACTIVE', 'Deactivate the school first.'],
+    [409, 'SCHOOL_NOT_INACTIVE', 'Deactivate the school first, then try again.'],
     [
       409,
       'SCHOOL_HAS_ACTIVE_SUBSCRIPTION',
@@ -145,7 +145,7 @@ describe('SchoolPurgeAction', () => {
     [
       403,
       'SCHOOL_PURGE_PERMISSION_REQUIRED',
-      "You don't have permission to permanently delete school data.",
+      "The server isn't permitted to permanently delete school data.",
     ],
   ])('keeps the confirmation open for %s %s', async (status, code, message) => {
     const user = userEvent.setup();

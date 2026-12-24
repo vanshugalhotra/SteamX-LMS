@@ -17,11 +17,12 @@ import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { toast } from 'sonner';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/choice';
+import { ActionError, ErrorState, type ActionFailure } from '@/components/ui/error-state';
+import { RecordError } from '@/components/ui/record-error';
 import { FormSection } from '@/components/form/FormSection';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
-import { ApiError } from '@/lib/api-client';
-import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import { API_ERROR_CODE, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import { useCreateDeliveryAssignment } from '../queries';
@@ -193,7 +194,7 @@ export function TeacherAssignmentCreatePage() {
   const [lessonId, setLessonId] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [blueprintErrors, setBlueprintErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
 
   const validate = (assignmentDefaults: AssignmentDefaults) => {
     const next: Record<string, string> = {};
@@ -281,7 +282,7 @@ export function TeacherAssignmentCreatePage() {
       const mapped = mapServerBlueprintErrors(getFieldErrors(error));
       setFieldErrors(mapped.metadata);
       setBlueprintErrors(mapped.blueprint);
-      setFormError(getErrorMessage(error));
+      setFormError({ error });
     }
   };
 
@@ -317,22 +318,14 @@ export function TeacherAssignmentCreatePage() {
       </p>
     );
   } else if (delivery.isError) {
-    const status = delivery.error instanceof ApiError ? delivery.error.status : 0;
     content = (
-      <div className="space-y-3">
-        <Alert>
-          {status === 404
-            ? 'Delivery not found.'
-            : status === 403
-              ? "You don't have access to this delivery."
-              : "We couldn't load this delivery."}
-        </Alert>
-        {status !== 404 && status !== 403 && (
-          <Button variant="secondary" onClick={() => void delivery.refetch()}>
-            Try again
-          </Button>
-        )}
-      </div>
+      <RecordError
+        resource="Delivery"
+        error={delivery.error}
+        backTo={PATHS.teacher.deliveries}
+        backLabel="Back to deliveries"
+        onRetry={() => void delivery.refetch()}
+      />
     );
   } else if (unavailable) {
     content = (
@@ -349,18 +342,11 @@ export function TeacherAssignmentCreatePage() {
       </p>
     );
   } else if (defaults.isError) {
-    content = (
-      <div className="space-y-3">
-        <Alert>We couldn&apos;t load assignment defaults.</Alert>
-        <Button variant="secondary" onClick={() => void defaults.refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
+    content = <ErrorState error={defaults.error} onRetry={() => void defaults.refetch()} />;
   } else {
     content = (
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
-        {formError && <Alert>{formError}</Alert>}
+        {formError && <ActionError failure={formError} />}
         <FormSection title="Assignment details">
           <FormField label="Title *" error={fieldErrors.title}>
             {(aria) => (

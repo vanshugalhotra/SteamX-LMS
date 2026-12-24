@@ -1,40 +1,8 @@
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { ButtonLink } from '@/components/ui/button-link';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
-import { PATHS } from '@/lib/paths';
+import { ErrorState } from '@/components/ui/error-state';
 import { DashboardAttentionPanel } from '../dashboard/components/DashboardAttentionPanel';
 import { DashboardSummaryCards } from '../dashboard/components/DashboardSummaryCards';
 import { SubscriptionHealthPanel } from '../dashboard/components/SubscriptionHealthPanel';
 import { useAdminDashboardAttention, useAdminDashboardSummary } from '../dashboard/queries';
-
-function DashboardQueryError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  if (error instanceof ApiError && error.status === 401) {
-    return (
-      <div className="space-y-3">
-        <Alert>Your session has ended. Sign in again to view the admin dashboard.</Alert>
-        <ButtonLink to={PATHS.login}>Sign in</ButtonLink>
-      </div>
-    );
-  }
-  if (error instanceof ApiError && error.status === 403) {
-    return (
-      <Alert>
-        Admin dashboard access is unavailable for this account. Contact an administrator if you
-        believe this is a mistake.
-      </Alert>
-    );
-  }
-  return (
-    <div className="space-y-3">
-      <Alert>{`We couldn't load this dashboard data. ${getErrorMessage(error)}`}</Alert>
-      <Button variant="secondary" onClick={onRetry}>
-        Try again
-      </Button>
-    </div>
-  );
-}
 
 function LoadingPanel({ label }: { label: string }) {
   return (
@@ -72,7 +40,8 @@ export function DashboardPage() {
       ) : summaryQuery.isPending ? (
         <LoadingPanel label="dashboard summary" />
       ) : (
-        <DashboardQueryError
+        <ErrorState
+          context="We couldn't load this dashboard data."
           error={summaryQuery.error}
           onRetry={() => {
             void summaryQuery.refetch();
@@ -85,7 +54,8 @@ export function DashboardPage() {
       ) : attentionQuery.isPending ? (
         <LoadingPanel label="attention items" />
       ) : (
-        <DashboardQueryError
+        <ErrorState
+          context="We couldn't load this dashboard data."
           error={attentionQuery.error}
           onRetry={() => {
             void attentionQuery.refetch();
