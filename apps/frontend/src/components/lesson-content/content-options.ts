@@ -5,8 +5,6 @@ export const ACCORDION_VARIANTS = ['default', 'hint'] as const;
 /** Missing means 'viewer', the look PDFs had before the option existed. */
 export const PDF_DISPLAYS = ['card', 'viewer'] as const;
 
-export const TEXT_COLORS = ['gray', 'red', 'orange', 'green', 'blue'] as const;
-export const HIGHLIGHT_COLORS = ['yellow', 'green', 'pink'] as const;
 export const CALLOUT_VARIANTS = ['note', 'tip', 'warning', 'objective'] as const;
 
 /** The rich-text document inside an accordion block's `body`. */

@@ -28,10 +28,6 @@ async function loadProtectedSession(): Promise<AuthProfile | Response> {
   return session;
 }
 
-export function protectedLoader() {
-  return loadProtectedSession();
-}
-
 export function roleProtectedLoader(roleKey: 'admin' | 'teacher' | 'student') {
   return async () => {
     const session = await loadProtectedSession();

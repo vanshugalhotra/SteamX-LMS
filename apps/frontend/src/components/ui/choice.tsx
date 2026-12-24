@@ -52,7 +52,3 @@ export function Checkbox({
     />
   );
 }
-
-export function Radio(props: ChoiceProps) {
-  return <ChoiceInput type="radio" {...props} />;
-}
