@@ -801,3 +801,24 @@ it('sizes videos to the chosen share of the column, full width by default', () =
   expect(wrappers[0].style.getPropertyValue('--sz')).toBe('100%');
   expect(wrappers[1].style.getPropertyValue('--sz')).toBe('35%');
 });
+
+it('asks for a fresh image link once when an image fails, then shows the alert', async () => {
+  const refetch = vi.fn().mockResolvedValue({ data: { url: 'https://example.test/asset-new' } });
+  const view = (url: string) => (
+    <LessonContentView
+      blocks={[{ id: 'image', type: 'IMAGE', assetId: readyAsset.id, content: { alt: 'Sensor' } }]}
+      assets={{ [readyAsset.id]: readyAsset }}
+      useAssetUrl={() => ({ ...readyAccess, data: { url }, refetch })}
+    />
+  );
+  const { rerender } = render(view('https://example.test/asset-old'));
+
+  fireEvent.error(screen.getByAltText('Sensor'));
+  expect(refetch).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+  rerender(view('https://example.test/asset-new'));
+  fireEvent.error(screen.getByAltText('Sensor'));
+  expect(refetch).toHaveBeenCalledOnce();
+  expect(await screen.findByRole('alert')).toHaveTextContent("The preview couldn't be loaded.");
+});
