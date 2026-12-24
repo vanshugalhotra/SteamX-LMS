@@ -1,4 +1,4 @@
-import { PATHS } from '@/lib/paths';
+import { APP_BASE, PATHS } from '@/lib/paths';
 import type { AuthProfile } from '../api/api';
 
 export const SESSION_EXPIRED = 'session-expired';
@@ -20,6 +20,6 @@ export function getPostLoginPath(profile: AuthProfile) {
 export function getReturnPath(state: unknown): string | undefined {
   if (typeof state !== 'object' || state === null || !('from' in state)) return undefined;
   const from: unknown = state.from;
-  if (typeof from !== 'string' || !from.startsWith('/steamx/')) return undefined;
+  if (typeof from !== 'string' || !from.startsWith(`${APP_BASE}/`)) return undefined;
   return from;
 }

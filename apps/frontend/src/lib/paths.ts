@@ -1,6 +1,8 @@
-const ADMIN_BASE = '/steamx/admin';
-const TEACHER_BASE = '/steamx/teacher';
-const STUDENT_BASE = '/steamx/student';
+/** Every signed-in page lives under this prefix. */
+export const APP_BASE = '/steamx';
+const ADMIN_BASE = `${APP_BASE}/admin`;
+const TEACHER_BASE = `${APP_BASE}/teacher`;
+const STUDENT_BASE = `${APP_BASE}/student`;
 
 export const PATHS = {
   home: '/',
