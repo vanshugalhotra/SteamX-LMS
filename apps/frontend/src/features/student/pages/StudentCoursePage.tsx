@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessage, isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useStudentDeliveryOutline, useStudentDeliveryProgress } from '../queries';
 import { StudentLearningOutline } from '../components/StudentLearningOutline';
@@ -63,8 +63,8 @@ export function StudentCoursePage() {
   const retry = () => {
     void Promise.all([outlineQuery.refetch(), progressQuery.refetch()]);
   };
-  const outlineNotFound = isApiStatus(outlineQuery.error, 404);
-  const progressNotFound = isApiStatus(progressQuery.error, 404);
+  const outlineNotFound = isStatus404(outlineQuery.error);
+  const progressNotFound = isStatus404(progressQuery.error);
   const accessExpired =
     isApiStatus(outlineQuery.error, 403) || isApiStatus(progressQuery.error, 403);
   const emptyOutline =
@@ -82,7 +82,7 @@ export function StudentCoursePage() {
     outlineQuery.data.modules.length === 0 &&
     progressQuery.data.totalLessons > 0;
   const queryError =
-    [outlineQuery.error, progressQuery.error].find((error) => !isApiStatus(error, 404)) ??
+    [outlineQuery.error, progressQuery.error].find((error) => !isStatus404(error)) ??
     outlineQuery.error ??
     progressQuery.error;
   const loading = outlineQuery.isPending || progressQuery.isPending;

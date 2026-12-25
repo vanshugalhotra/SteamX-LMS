@@ -3,7 +3,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessage, isStatus404 } from '@/lib/api-errors';
 
 export function StudentLessonCompletionAction({
   completed,
@@ -17,7 +17,7 @@ export function StudentLessonCompletionAction({
   onComplete: () => void;
 }) {
   const forbidden = error instanceof ApiError && error.status === 403;
-  const unavailable = error instanceof ApiError && error.status === 404;
+  const unavailable = isStatus404(error);
   const errorMessage =
     error === null || error === undefined
       ? null

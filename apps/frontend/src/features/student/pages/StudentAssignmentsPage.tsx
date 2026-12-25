@@ -4,7 +4,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessage, isStatus404 } from '@/lib/api-errors';
 import type { StudentAssignmentStatusFilter } from '../model/types';
 import { useStudentAssignmentList } from '../queries';
 import { StudentAssignmentList } from '../components/StudentAssignmentList';
@@ -60,7 +60,7 @@ export function StudentAssignmentsPage() {
     );
   }
 
-  if (isApiStatus(assignmentsQuery.error, 404)) {
+  if (isStatus404(assignmentsQuery.error)) {
     return (
       <section className="space-y-4" aria-labelledby="student-assignments-title">
         <header>
