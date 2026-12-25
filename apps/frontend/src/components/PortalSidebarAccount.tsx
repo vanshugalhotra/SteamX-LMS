@@ -23,7 +23,7 @@ export function PortalSidebarAccount({
         </p>
         <p className="truncate text-xs text-neutral-600 capitalize">{profile?.roleKey}</p>
       </div>
-      <LogoutButton size="sm" />
+      <LogoutButton />
     </div>
   );
 }

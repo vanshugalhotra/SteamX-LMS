@@ -7,15 +7,13 @@ import { Spinner } from '@/components/ui/spinner';
 interface LogoutButtonProps {
   className?: string;
   iconOnly?: boolean;
-  size?: 'sm' | 'default';
 }
 
-export function LogoutButton({ className, iconOnly = false, size }: LogoutButtonProps) {
+export function LogoutButton({ className, iconOnly = false }: LogoutButtonProps) {
   const logout = useLogout();
   return (
     <Button
       variant="secondary"
-      size={size}
       aria-label={iconOnly ? 'Sign out' : undefined}
       className={cn(iconOnly && 'size-11 p-0', className)}
       disabled={logout.isPending}
