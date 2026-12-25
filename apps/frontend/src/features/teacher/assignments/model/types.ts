@@ -96,6 +96,7 @@ export interface TeacherSubmissionListParams {
   page: number;
   limit: number;
   state?: Exclude<TeacherSubmissionStateFilter, 'ALL'>;
+  q?: string;
 }
 
 export interface TeacherSubmissionGrade {

@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
@@ -181,7 +182,7 @@ const assignmentDefaults: AssignmentDefaults = {
 function renderAt(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <TestRouter initialEntries={[path]}>
       <QueryClientProvider client={queryClient}>
         <Routes>
           <Route
@@ -194,7 +195,7 @@ function renderAt(path: string) {
           />
         </Routes>
       </QueryClientProvider>
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 
@@ -625,7 +626,13 @@ describe('Teacher submission review', () => {
 
     const search = await screen.findByRole('searchbox', { name: 'Search students' });
     await user.type(search, 'Aarav');
-    expect(screen.queryByText('Diya Kapoor')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(mockedFetchRoster).toHaveBeenCalledWith(
+        'delivery-1',
+        'assignment-1',
+        expect.objectContaining({ q: 'Aarav', page: 1 }),
+      );
+    });
   });
 
   it('navigates between submitted students from the selected-student header', async () => {

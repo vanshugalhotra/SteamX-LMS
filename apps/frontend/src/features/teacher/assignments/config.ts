@@ -1,4 +1,5 @@
 import type { FilterOption } from '@/components/list/ListToolbar';
+import type { Delivery } from '@/features/deliveries/model/types';
 import type { ErrorOverrides } from '@/lib/api-errors';
 import type { DeliveryAssignmentStatusFilter } from './model/types';
 
@@ -21,3 +22,13 @@ export const ASSIGNMENT_ERRORS: ErrorOverrides = {
   ASSIGNMENT_UNPUBLISHED_FROM_DRAFT: 'A draft assignment cannot be unpublished.',
   CONFLICT: 'The assignment changed concurrently. Refresh and try again.',
 };
+
+/** Why the backend would refuse writes for this delivery. Null while it is still loading. */
+export function getDeliveryWriteBlocker(delivery: Delivery | undefined) {
+  if (!delivery) return null;
+  if (delivery.status !== 'ACTIVE') return 'This delivery is inactive, so changes are disabled.';
+  if (!delivery.subscriptionActive) {
+    return 'The course subscription is inactive, so changes are disabled.';
+  }
+  return null;
+}

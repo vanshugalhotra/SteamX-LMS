@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
@@ -8,10 +8,14 @@ import { AsyncSelect, type AsyncSearchResult } from '@/components/ui/async-selec
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
+import { useDelivery } from '@/features/deliveries/queries';
+import { toastError } from '@/lib/toast-error';
 import { PATHS } from '@/lib/paths';
 import { API_ERROR_CODE, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { useAssignmentDefaults } from '@/features/assignments/queries';
 import { fetchTeacherSubmissionFileDownload } from '../api/api';
+import { getDeliveryWriteBlocker } from '../config';
 import { useGradeTeacherSubmission, useTeacherSubmission } from '../queries';
 import { formatSubmissionFileSize } from '../submission-file-size';
 import { formatDayMonthTime } from '@/lib/date-helper';
@@ -74,6 +78,14 @@ export function TeacherSubmissionReviewContent({
   const defaults = useAssignmentDefaults();
   const gradeSubmission = useGradeTeacherSubmission();
   const submittingGrade = useRef(false);
+  const blockedReason = getDeliveryWriteBlocker(useDelivery(id).data);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [downloadMessage, setDownloadMessage] = useState<ActionFailure | null>(null);
   const [gradeError, setGradeError] = useState<ActionFailure | null>(null);
   const [overallLevel, setOverallLevel] = useState('');
@@ -142,7 +154,7 @@ export function TeacherSubmissionReviewContent({
       detail.assignment.items.every((item) => item.type === 'SINGLE_CHOICE');
     const effectiveOverallLevel = overallLevel || (detail.submission.grade?.level ?? '');
     const effectiveFeedback = feedback ?? detail.submission.grade?.feedback ?? '';
-    const canEditGrade = detail.submission.grade === null || editingGrade;
+    const canEditGrade = !blockedReason && (detail.submission.grade === null || editingGrade);
     const gradeLevels = defaults.data?.gradeLevels ?? [];
     const gradeEditorKey = [
       detail.submission.id,
@@ -155,6 +167,13 @@ export function TeacherSubmissionReviewContent({
         ? rubricLevels
         : (detail.submission.grade?.rubricLevels ??
           Array.from({ length: detail.assignment.rubric?.length ?? 0 }, () => ''));
+
+    const savedGrade = detail.submission.grade;
+    const hasUnsavedGrade =
+      !isAutoGraded &&
+      ((overallLevel !== '' && overallLevel !== (savedGrade?.level ?? '')) ||
+        rubricLevels.some((level, index) => level !== (savedGrade?.rubricLevels?.[index] ?? '')) ||
+        (feedback !== null && feedback !== (savedGrade?.feedback ?? '')));
 
     async function returnGrade() {
       if (submittingGrade.current || gradeSubmission.isPending) return;
@@ -206,7 +225,14 @@ export function TeacherSubmissionReviewContent({
         setRubricLevels([]);
         setFeedback(null);
       } catch (error) {
-        if (hasErrorCode(error, API_ERROR_CODE.SUBMISSION_CHANGED)) {
+        if (!mounted.current) {
+          // The teacher moved on while saving, so the inline message has nowhere to show.
+          toastError(
+            error,
+            { SUBMISSION_CHANGED: 'The submission changed while you were grading it.' },
+            { context: `The grade for ${detail.student.name} was not saved.` },
+          );
+        } else if (hasErrorCode(error, API_ERROR_CODE.SUBMISSION_CHANGED)) {
           await submission.refetch();
           setOverallLevel('');
           setRubricLevels([]);
@@ -225,6 +251,7 @@ export function TeacherSubmissionReviewContent({
 
     content = (
       <div className="flex h-full min-h-0 flex-col">
+        <UnsavedChangesGuard when={hasUnsavedGrade} />
         <section
           aria-label="Submission summary"
           className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 px-4 py-4 lg:px-6"
@@ -516,6 +543,7 @@ export function TeacherSubmissionReviewContent({
                   </Button>
                 </div>
               )}
+              {blockedReason && <Alert className="mt-3">{blockedReason}</Alert>}
               {gradeError && <ActionError failure={gradeError} className="mt-3" />}
             </section>
           )}
@@ -541,6 +569,7 @@ export function TeacherSubmissionReviewContent({
                 <Button
                   variant="brand"
                   size="sm"
+                  disabled={Boolean(blockedReason)}
                   onClick={() => {
                     setEditingGrade(true);
                   }}
@@ -552,6 +581,7 @@ export function TeacherSubmissionReviewContent({
                   variant="brand"
                   size="sm"
                   disabled={
+                    Boolean(blockedReason) ||
                     gradeSubmission.isPending ||
                     defaults.isPending ||
                     defaults.isError ||

@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useCourse, useCourseOutline, useCourses } from '@/features/admin/courses/queries';
 import { getFieldErrors } from '@/lib/api-errors';
+import { toastError } from '@/lib/toast-error';
 import type { AssignmentTemplate } from '../model/types';
 import { assignmentTemplateFormSchema, type AssignmentTemplateFormValues } from '../model/schemas';
 import {
@@ -119,7 +120,11 @@ export function AssignmentTemplateForm({
     [modules],
   );
   const lessonOptions = useMemo<AsyncOption[]>(
-    () => lessons.map((lesson) => ({ value: lesson.id, label: lesson.title })),
+    // Copies of a template anchored to a teacher-only lesson could never be published.
+    () =>
+      lessons
+        .filter((lesson) => lesson.audience === 'STUDENT')
+        .map((lesson) => ({ value: lesson.id, label: lesson.title })),
     [lessons],
   );
   const courseName = course.data?.title ?? template?.courseId ?? '';
@@ -157,7 +162,10 @@ export function AssignmentTemplateForm({
     if (!mapped) setFormError({ error });
   };
 
-  const validateBlueprint = (items: AssignmentTemplateFormValues['blueprint']['items']) => {
+  const validateBlueprint = (
+    items: AssignmentTemplateFormValues['blueprint']['items'],
+    activating = false,
+  ) => {
     const limits = defaults.data?.limits;
     const nextErrors: Record<string, string> = {};
     if (!limits) return false;
@@ -168,7 +176,7 @@ export function AssignmentTemplateForm({
     if (types.has('SINGLE_CHOICE') && (types.has('TEXT') || types.has('FILE_UPLOAD'))) {
       nextErrors.blueprint = 'Single-choice items cannot be mixed with text or file-upload items';
     }
-    if (template?.status === 'ACTIVE' && items.length === 0) {
+    if ((activating || template?.status === 'ACTIVE') && items.length === 0) {
       nextErrors.blueprint = 'Active templates require at least one blueprint item';
     }
     items.forEach((item, index) => {
@@ -246,7 +254,7 @@ export function AssignmentTemplateForm({
       return false;
     }
     if (!limits) return false;
-    const nextErrors: Record<string, string> = { ...blueprintErrors };
+    const nextErrors: Record<string, string> = {};
     rubric.forEach((category, index) => {
       if (!category.name.trim()) {
         nextErrors[`rubric-${String(index)}-name`] = 'Enter a category name';
@@ -259,8 +267,9 @@ export function AssignmentTemplateForm({
           `Use at most ${String(limits.descriptionMaxLength)} characters`;
       }
     });
-    setBlueprintErrors(nextErrors);
-    return !Object.keys(nextErrors).some((key) => key.startsWith('rubric-') || key === 'rubric');
+    // validateBlueprint has just replaced the errors, so add to that rather than to this render's.
+    setBlueprintErrors((current) => ({ ...current, ...nextErrors }));
+    return Object.keys(nextErrors).length === 0;
   };
 
   const onSubmit = handleSubmit(async (values) => {
@@ -382,131 +391,151 @@ export function AssignmentTemplateForm({
     }
   };
 
-  const confirmStatusChange = handleSubmit(async (values) => {
-    if (!nextStatus) return;
-    setStatusError(null);
-    setFormError(null);
-    if (nextStatus === 'ARCHIVED') {
-      if (!template) {
-        setNextStatus(null);
-        setStatusError('Save the template draft before archiving it.');
-        return;
-      }
-      if (template.status === 'ARCHIVED') {
-        try {
-          await updateStatus.mutateAsync({ id: template.id, status: 'ACTIVE' });
+  const confirmStatusChange = handleSubmit(
+    async (values) => {
+      if (!nextStatus) return;
+      setStatusError(null);
+      setFormError(null);
+      if (nextStatus === 'ARCHIVED') {
+        if (!template) {
           setNextStatus(null);
-          toast.success('Template reactivated');
+          setStatusError('Save the template draft before archiving it.');
+          return;
+        }
+        if (template.status === 'ARCHIVED') {
+          try {
+            await updateStatus.mutateAsync({ id: template.id, status: 'ACTIVE' });
+            setNextStatus(null);
+            toast.success('Template reactivated');
+          } catch (error) {
+            setNextStatus(null);
+            setStatusError({ error });
+          }
+          return;
+        }
+        try {
+          await updateStatus.mutateAsync({ id: template.id, status: 'ARCHIVED' });
+          setNextStatus(null);
+          toast.success('Template archived');
         } catch (error) {
           setNextStatus(null);
           setStatusError({ error });
         }
         return;
       }
-      try {
-        await updateStatus.mutateAsync({ id: template.id, status: 'ARCHIVED' });
+      if (!validateBlueprint(values.blueprint.items, true)) {
+        setFormError('Fix the blueprint errors before activating.');
         setNextStatus(null);
-        toast.success('Template archived');
+        return;
+      }
+      if (!validateRubric(values.blueprint.items, values.blueprint.rubric)) {
+        setFormError('Fix the rubric errors before activating.');
+        setNextStatus(null);
+        return;
+      }
+      if (!values.title.trim()) {
+        setFormError('Enter a title before activating.');
+        setNextStatus(null);
+        return;
+      }
+      if (!isEdit && !values.courseId) {
+        setFormError('Select a course before activating.');
+        setNextStatus(null);
+        return;
+      }
+      try {
+        const textMaxLength = defaults.data?.limits.text.maxLength ?? 20000;
+        const items = values.blueprint.items.map((item) => {
+          if (item.type === 'SINGLE_CHOICE') {
+            return {
+              type: 'SINGLE_CHOICE' as const,
+              prompt: item.prompt.trim(),
+              options: (item.options ?? []).map((option) => ({
+                text: option.text.trim(),
+                isCorrect: option.isCorrect,
+              })),
+            };
+          }
+          if (item.type === 'TEXT') {
+            return {
+              type: 'TEXT' as const,
+              prompt: item.prompt.trim(),
+              config: { maxLength: item.config?.maxLength ?? textMaxLength },
+            };
+          }
+          return {
+            type: 'FILE_UPLOAD' as const,
+            prompt: item.prompt.trim(),
+            config: {
+              maxFiles: item.config?.maxFiles ?? 1,
+              maxSizeMb: item.config?.maxSizeMb ?? 1,
+              allowedTypes: item.config?.allowedTypes ?? [],
+            },
+          };
+        });
+        const hasSingleChoice = items.some((item) => item.type === 'SINGLE_CHOICE');
+        const rubric = hasSingleChoice
+          ? null
+          : (values.blueprint.rubric?.map((category) => ({
+              name: category.name.trim(),
+              description:
+                category.description?.trim() === '' ? null : (category.description?.trim() ?? null),
+            })) ?? null);
+        let createdId: string | undefined;
+        if (template) {
+          await update.mutateAsync({
+            id: template.id,
+            body: {
+              title: values.title.trim(),
+              description: values.description.trim() === '' ? null : values.description.trim(),
+              blueprint: {
+                items,
+                rubric,
+                allowResubmission: template.blueprint.allowResubmission,
+              },
+            },
+          });
+          await updateStatus.mutateAsync({ id: template.id, status: nextStatus });
+        } else {
+          const created = await create.mutateAsync({
+            courseId: values.courseId,
+            ...(values.moduleId ? { moduleId: values.moduleId } : {}),
+            ...(values.lessonId ? { lessonId: values.lessonId } : {}),
+            title: values.title.trim(),
+            description: values.description.trim() === '' ? null : values.description.trim(),
+            blueprint: { items, rubric, allowResubmission: false },
+          });
+          try {
+            await updateStatus.mutateAsync({ id: created.id, status: nextStatus });
+          } catch (error) {
+            // The draft exists now: open it, so that retrying cannot create a second one.
+            toastError(error, undefined, {
+              context: 'The template was saved as a draft but not activated.',
+            });
+            reset(values);
+            setNextStatus(null);
+            onDone?.(created.id);
+            return;
+          }
+          createdId = created.id;
+        }
+        reset(values);
+        setNextStatus(null);
+        toast.success('Template activated');
+        if (createdId) onDone?.(createdId);
       } catch (error) {
         setNextStatus(null);
         setStatusError({ error });
       }
-      return;
-    }
-    if (!validateBlueprint(values.blueprint.items)) {
-      setFormError('Fix the blueprint errors before activating.');
+    },
+    () => {
+      // Schema errors show on the fields, which the dialog would otherwise hide.
       setNextStatus(null);
-      return;
-    }
-    if (!validateRubric(values.blueprint.items, values.blueprint.rubric)) {
-      setFormError('Fix the rubric errors before activating.');
-      setNextStatus(null);
-      return;
-    }
-    if (!values.title.trim()) {
-      setFormError('Enter a title before activating.');
-      setNextStatus(null);
-      return;
-    }
-    if (!isEdit && !values.courseId) {
-      setFormError('Select a course before activating.');
-      setNextStatus(null);
-      return;
-    }
-    try {
-      const textMaxLength = defaults.data?.limits.text.maxLength ?? 20000;
-      const items = values.blueprint.items.map((item) => {
-        if (item.type === 'SINGLE_CHOICE') {
-          return {
-            type: 'SINGLE_CHOICE' as const,
-            prompt: item.prompt.trim(),
-            options: (item.options ?? []).map((option) => ({
-              text: option.text.trim(),
-              isCorrect: option.isCorrect,
-            })),
-          };
-        }
-        if (item.type === 'TEXT') {
-          return {
-            type: 'TEXT' as const,
-            prompt: item.prompt.trim(),
-            config: { maxLength: item.config?.maxLength ?? textMaxLength },
-          };
-        }
-        return {
-          type: 'FILE_UPLOAD' as const,
-          prompt: item.prompt.trim(),
-          config: {
-            maxFiles: item.config?.maxFiles ?? 1,
-            maxSizeMb: item.config?.maxSizeMb ?? 1,
-            allowedTypes: item.config?.allowedTypes ?? [],
-          },
-        };
-      });
-      const hasSingleChoice = items.some((item) => item.type === 'SINGLE_CHOICE');
-      const rubric = hasSingleChoice
-        ? null
-        : (values.blueprint.rubric?.map((category) => ({
-            name: category.name.trim(),
-            description:
-              category.description?.trim() === '' ? null : (category.description?.trim() ?? null),
-          })) ?? null);
-      let createdId: string | undefined;
-      if (template) {
-        await update.mutateAsync({
-          id: template.id,
-          body: {
-            title: values.title.trim(),
-            description: values.description.trim() === '' ? null : values.description.trim(),
-            blueprint: {
-              items,
-              rubric,
-              allowResubmission: template.blueprint.allowResubmission,
-            },
-          },
-        });
-        await updateStatus.mutateAsync({ id: template.id, status: nextStatus });
-      } else {
-        const created = await create.mutateAsync({
-          courseId: values.courseId,
-          ...(values.moduleId ? { moduleId: values.moduleId } : {}),
-          ...(values.lessonId ? { lessonId: values.lessonId } : {}),
-          title: values.title.trim(),
-          description: values.description.trim() === '' ? null : values.description.trim(),
-          blueprint: { items, rubric, allowResubmission: false },
-        });
-        await updateStatus.mutateAsync({ id: created.id, status: nextStatus });
-        createdId = created.id;
-      }
-      reset(values);
-      setNextStatus(null);
-      toast.success('Template activated');
-      if (createdId) onDone?.(createdId);
-    } catch (error) {
-      setNextStatus(null);
-      setStatusError({ error });
-    }
-  });
+      setFormError('Fix the highlighted fields before activating.');
+    },
+  );
+
+  const activating = create.isPending || update.isPending || updateStatus.isPending;
 
   return (
     <>
@@ -881,17 +910,20 @@ export function AssignmentTemplateForm({
               : 'Confirm Activate'
             : 'Confirm Archive'
         }
-        pending={updateStatus.isPending}
+        pending={activating}
         pendingLabel="Updating…"
         onConfirm={() => {
           if (nextStatus === 'ARCHIVED' || template?.status === 'ARCHIVED') {
             void confirmStatusWithoutSave();
-          } else {
-            void confirmStatusChange();
+          } else if (!submissionLock.current) {
+            submissionLock.current = true;
+            void confirmStatusChange().finally(() => {
+              submissionLock.current = false;
+            });
           }
         }}
         onCancel={() => {
-          if (!updateStatus.isPending) setNextStatus(null);
+          if (!activating) setNextStatus(null);
         }}
       />
       <UnsavedChangesGuard when={isDirty && !isSubmitting} />

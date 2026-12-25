@@ -13,7 +13,11 @@ import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/qu
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { PATHS } from '@/lib/paths';
 import { useListParams } from '@/lib/use-list-params';
-import { TEACHER_ASSIGNMENT_PAGE_SIZE, TEACHER_ASSIGNMENT_STATUS_FILTERS } from '../config';
+import {
+  getDeliveryWriteBlocker,
+  TEACHER_ASSIGNMENT_PAGE_SIZE,
+  TEACHER_ASSIGNMENT_STATUS_FILTERS,
+} from '../config';
 import type {
   DeliveryAssignmentStatus,
   DeliveryAssignmentStatusFilter,
@@ -37,12 +41,16 @@ function relativeDueDate(value: string | null) {
   if (!value) return null;
   const due = new Date(value);
   const now = new Date();
-  const days = Math.ceil((due.getTime() - now.getTime()) / 86_400_000);
-  if (days > 1) return `In ${String(days)} days`;
-  if (days === 1) return 'In 1 day';
+  // Whole calendar days between the two local dates; round absorbs DST shifts.
+  const days = Math.round(
+    (new Date(due).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000,
+  );
+  if (due < now) {
+    if (days === 0) return 'Overdue';
+    return days === -1 ? '1 day overdue' : `${String(-days)} days overdue`;
+  }
   if (days === 0) return 'Due today';
-  if (days === -1) return '1 day overdue';
-  return `${String(Math.abs(days))} days overdue`;
+  return days === 1 ? 'In 1 day' : `In ${String(days)} days`;
 }
 
 export function TeacherAssignmentsPage() {
@@ -189,6 +197,7 @@ export function TeacherAssignmentsPage() {
                           status={assignment.status}
                           submissionCount={assignment.submissionCount}
                           className="contents"
+                          blockedReason={getDeliveryWriteBlocker(delivery.data)}
                         />
                       </div>
                     </div>

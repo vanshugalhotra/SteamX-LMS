@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
@@ -99,7 +100,7 @@ const defaults = {
 
 function renderPage(path = PATHS.teacher.deliveryAssignmentTemplate('delivery-1')) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <TestRouter initialEntries={[path]}>
       <Routes>
         <Route
           path="/steamx/teacher/deliveries/:id/assignments/use-template"
@@ -116,7 +117,7 @@ function renderPage(path = PATHS.teacher.deliveryAssignmentTemplate('delivery-1'
         <Route path={PATHS.teacher.deliveries} element={<p>Deliveries index</p>} />
         <Route path="*" element={<TeacherAssignmentTemplatePage />} />
       </Routes>
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 
