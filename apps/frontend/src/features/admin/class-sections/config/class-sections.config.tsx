@@ -10,7 +10,10 @@ import { CLASS_SECTION_NAME_MAX_LENGTH, type ClassSectionFormValues } from '../m
 export const CLASS_SECTIONS_PAGE_SIZE = 10;
 export const CLASS_SECTIONS_SEARCH_MAX_LENGTH = 100;
 
-export function getClassSectionFields(isEdit: boolean): FieldConfig<ClassSectionFormValues>[] {
+export function getClassSectionFields(
+  isEdit: boolean,
+  presetSchoolName?: string,
+): FieldConfig<ClassSectionFormValues>[] {
   return [
     isEdit
       ? { name: 'schoolName', label: 'School (cannot be changed)', readOnly: true }
@@ -22,6 +25,7 @@ export function getClassSectionFields(isEdit: boolean): FieldConfig<ClassSection
           required: true,
           placeholder: 'Search schools by name or code',
           useSearch: useSchoolSearch,
+          initialLabel: presetSchoolName,
         },
     {
       name: 'className',

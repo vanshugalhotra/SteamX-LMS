@@ -56,7 +56,7 @@ interface SchoolFormProps {
   /** Present when editing. */
   school?: School;
   /** Called after a create. Saving an edit stays on the page. */
-  onDone?: () => void;
+  onDone?: (school: School) => void;
   onCancel: () => void;
 }
 
@@ -141,9 +141,9 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
         toast.success('Changes saved');
         return;
       }
-      await create.mutateAsync({ code: values.code, ...toInput(values) });
+      const created = await create.mutateAsync({ code: values.code, ...toInput(values) });
       toast.success('School created');
-      onDone?.();
+      onDone?.(created);
     } catch (error) {
       showError(error);
     }

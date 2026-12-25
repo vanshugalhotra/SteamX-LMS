@@ -32,7 +32,7 @@ function schoolCard(school: School, index: number) {
     title: school.name,
     subtitle: <span className="font-semibold text-foreground">{school.code}</span>,
     badge: <SchoolStatusBadge status={school.status} />,
-    to: PATHS.admin.schoolEdit(school.id),
+    to: PATHS.admin.schoolView(school.id),
     content: <SchoolDirectoryCard school={school} accent={accent} />,
     menu: <SchoolCardMenu school={school} />,
   };
@@ -67,7 +67,7 @@ export function SchoolsPage() {
     <div className="space-y-6">
       <ListPageHeader
         title="Schools"
-        description="Create and manage school records. Select a school to edit its details."
+        description="Create and manage school records. Select a school to see its details."
         addLabel="Add school"
         addTo={PATHS.admin.schoolNew}
       />

@@ -43,7 +43,13 @@ function formatSubscriptionDate(value: string) {
 }
 
 type SubscriptionFormProps =
-  | { mode: 'create'; onDone: () => void; onCancel: () => void }
+  | {
+      mode: 'create';
+      /** School already chosen when the form opens. */
+      presetSchool?: { id: string; name: string };
+      onDone: () => void;
+      onCancel: () => void;
+    }
   | {
       mode: 'edit' | 'renew';
       subscription: Subscription;
@@ -76,6 +82,7 @@ function getDefaultEndDate(
 export function SubscriptionForm(props: SubscriptionFormProps) {
   const { mode, onDone, onCancel } = props;
   const subscription = mode === 'create' ? undefined : props.subscription;
+  const presetSchool = mode === 'create' ? props.presetSchool : undefined;
   const create = useCreateSubscription();
   const renew = useRenewSubscription();
   const update = useUpdateSubscription();
@@ -97,7 +104,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
     mode: 'onTouched',
     resolver: zodResolver(subscriptionFormSchema),
     defaultValues: {
-      schoolId: subscription?.schoolId ?? '',
+      schoolId: subscription?.schoolId ?? presetSchool?.id ?? '',
       courseId: subscription?.courseId ?? '',
       startDate,
       endDate: getDefaultEndDate(startDate, subscription, mode),
@@ -212,6 +219,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
           errors={errors}
           disabled={busy}
           courses={courses}
+          presetSchoolName={presetSchool?.name}
         />
       )}
       <SubscriptionTermsFields

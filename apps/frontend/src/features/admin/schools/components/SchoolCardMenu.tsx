@@ -8,14 +8,14 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { ActionMenu } from '@/components/ui/action-menu';
-import { PATHS } from '@/lib/paths';
+import { PATHS, withSchool } from '@/lib/paths';
 import type { School } from '../model/types';
 
 /** Shortcuts to the school's records. Each list opens filtered by this school. */
 export function SchoolCardMenu({ school }: { school: School }) {
   const navigate = useNavigate();
   const openList = (path: string) => () => {
-    void navigate(`${path}?schoolId=${school.id}`);
+    void navigate(withSchool(path, school.id));
   };
 
   return (

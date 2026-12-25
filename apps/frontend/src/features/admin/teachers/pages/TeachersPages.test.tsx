@@ -40,6 +40,10 @@ vi.mock('../../users/queries', () => ({
   useRenameSteamxId: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('../../schools/queries', () => ({
+  useSchool: (id: string) => ({
+    data: id ? { id, name: 'Greenfield', status: 'ACTIVE' } : undefined,
+    isLoading: false,
+  }),
   useSchoolNames: () => new Map([['11111111-1111-4111-8111-111111111111', 'Greenfield']]),
   useSchoolSearch: () => ({
     options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'Greenfield' }],
@@ -333,4 +337,13 @@ describe('Teachers pages', () => {
       expect.objectContaining({ page: 1, role: 'teacher', status: 'INACTIVE' }),
     );
   });
+});
+
+it('starts a new teacher with the school from the link', () => {
+  renderPage(`${PATHS.admin.teacherNew}?schoolId=11111111-1111-4111-8111-111111111111`);
+
+  expect(screen.getByRole('combobox', { name: /^School/ })).toHaveValue('Greenfield');
+  expect(
+    within(screen.getByRole('complementary', { name: 'Live preview' })).getByText(/Greenfield/),
+  ).toBeInTheDocument();
 });

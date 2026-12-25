@@ -29,7 +29,7 @@ import { createTeacherSchema, editTeacherSchema, type TeacherFormValues } from '
 
 const toNull = (value: string) => (value === '' ? null : value);
 
-function toDefaults(teacher?: User, schoolName = ''): TeacherFormValues {
+function toDefaults(teacher?: User, schoolName = '', presetSchoolId = ''): TeacherFormValues {
   return {
     name: teacher?.name ?? '',
     email: teacher?.email ?? '',
@@ -37,7 +37,7 @@ function toDefaults(teacher?: User, schoolName = ''): TeacherFormValues {
     status: teacher?.status ?? 'ACTIVE',
     steamxId: teacher?.steamxId ?? '',
     schoolName,
-    schoolId: teacher?.schoolId ?? '',
+    schoolId: teacher?.schoolId ?? presetSchoolId,
     password: '',
   };
 }
@@ -46,12 +46,20 @@ interface TeacherFormProps {
   /** Present when editing. */
   teacher?: User;
   schoolName?: string;
+  /** School already chosen when adding a teacher. */
+  presetSchool?: { id: string; name: string };
   /** Called after a create. Saving an edit stays on the page. */
   onDone?: () => void;
   onCancel: () => void;
 }
 
-export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFormProps) {
+export function TeacherForm({
+  teacher,
+  schoolName,
+  presetSchool,
+  onDone,
+  onCancel,
+}: TeacherFormProps) {
   const create = useCreateTeacher();
   const update = useUpdateUser();
   const updateStatus = useUpdateUserStatus();
@@ -59,7 +67,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   // Set after create; the page closes only once the slip is dismissed.
   const [slip, setSlip] = useState<CredentialSlipData | null>(null);
-  const [selectedSchool, setSelectedSchool] = useState<{ id: string; name: string } | null>(null);
+  const [selectedSchool, setSelectedSchool] = useState(presetSchool);
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
 
@@ -76,7 +84,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
   } = useForm<TeacherFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(teacher ? editTeacherSchema : createTeacherSchema),
-    defaultValues: toDefaults(teacher, schoolName),
+    defaultValues: toDefaults(teacher, schoolName, presetSchool?.id),
   });
 
   // Read-only fields: the school name loads later, and a rename changes the SteamX ID.
@@ -87,7 +95,10 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
   }, [schoolName, steamxId, resetField]);
 
   const busy = isSubmitting || create.isPending || update.isPending || updateStatus.isPending;
-  const values = useWatch({ control, defaultValue: toDefaults(teacher, schoolName) });
+  const values = useWatch({
+    control,
+    defaultValue: toDefaults(teacher, schoolName, presetSchool?.id),
+  });
   const requiredValues = teacher
     ? [values.name ?? '']
     : [
@@ -97,7 +108,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
       ];
   const filledRequired = requiredValues.filter((value) => value.trim().length > 0).length;
   const previewSchoolName =
-    selectedSchool?.id === values.schoolId && selectedSchool
+    selectedSchool && selectedSchool.id === values.schoolId
       ? selectedSchool.name
       : (schoolName ?? '');
 
@@ -201,7 +212,7 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
           <FormAccentBar />
           {formError && <ActionError failure={formError} className="mb-5" />}
 
-          {getTeacherFieldGroups(Boolean(teacher))
+          {getTeacherFieldGroups(Boolean(teacher), presetSchool?.name)
             .filter((group) => group.fields.length > 0 || (teacher && group.id === 'account'))
             .map((group) => (
               <FormSection key={group.id} title={group.title}>

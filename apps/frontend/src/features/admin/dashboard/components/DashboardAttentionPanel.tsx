@@ -89,7 +89,7 @@ function categoryItems(data: AdminDashboardAttention): {
     setupIncomplete: data.setupIncomplete.items.map((item: SetupIncompleteItem) => ({
       label: item.schoolName,
       description: `${item.courseTitle} · ${setupReason(item.reason)}`,
-      to: PATHS.admin.schoolEdit(item.schoolId),
+      to: PATHS.admin.schoolView(item.schoolId),
     })),
     problemAssets: data.problemAssets.items.map((item: ProblemAssetItem) => ({
       label: item.title,

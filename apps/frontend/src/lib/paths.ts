@@ -13,6 +13,7 @@ export const PATHS = {
     dashboard: `${ADMIN_BASE}/dashboard`,
     schools: `${ADMIN_BASE}/schools`,
     schoolNew: `${ADMIN_BASE}/schools/new`,
+    schoolView: (id: string) => `${ADMIN_BASE}/schools/${id}`,
     schoolEdit: (id: string) => `${ADMIN_BASE}/schools/${id}/edit`,
     teachers: `${ADMIN_BASE}/teachers`,
     teacherNew: `${ADMIN_BASE}/teachers/new`,
@@ -84,3 +85,6 @@ export const PATHS = {
       `${STUDENT_BASE}/courses/${deliveryId}/lessons/${lessonId}`,
   },
 } as const;
+
+/** Opens an admin list filtered by a school, or a create form with that school chosen. */
+export const withSchool = (path: string, schoolId: string) => `${path}?schoolId=${schoolId}`;

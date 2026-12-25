@@ -26,6 +26,14 @@ their own school (see [Access & scope](./access.md)). See Swagger at `/api/docs`
   `submissions/<schoolId>/` ([Storage](./storage.md#cleanup-queue)).
   Operations steps: [School purge runbook](./operations/runbooks/school-purge.md).
 
+## Admin screens
+
+- **School page** (`/schools/:id`): details plus counts, read as `total` from the existing lists. Each
+  count links to the list with the same filter. Counts are for active records; classes have no status.
+- **After creating a school**, the admin is offered the next steps. Class, teacher and subscription forms
+  accept `?schoolId=` and ignore a school that is unknown or inactive.
+- **Contact phone** format is checked in the frontend only, and only when the value was changed.
+
 ## List
 
 `GET /schools`: `q` matches name, code, street address, city or state; filter `status`; sort `name`

@@ -68,7 +68,7 @@ export function SchoolDirectoryCard({
             Added {formatDate(school.createdAt, 'en-GB')}
           </span>
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-navy">
-            Edit details
+            View school
             <ArrowRight
               className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
               aria-hidden="true"
