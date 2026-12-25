@@ -51,8 +51,6 @@ const MIN_ZOOM = 0.75;
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 0.25;
 
-class MissingWatermarkIdentityError extends Error {}
-
 async function resolveWatermarkIdentity(
   access: StudentLearningLessonAssetAccess | AssetAccess,
   signal: AbortSignal,
@@ -63,17 +61,13 @@ async function resolveWatermarkIdentity(
   if (!session) {
     throw new ApiError(401, 'Your session has expired.', { code: 'UNAUTHORIZED' });
   }
-  if (!session.schoolId) {
-    throw new MissingWatermarkIdentityError(
-      'A school is not associated with your account, so this PDF cannot be watermarked.',
-    );
-  }
 
-  const school = await fetchSchool(session.schoolId, signal);
+  // Admins without a school are watermarked with their name and SteamX ID only.
+  const school = session.schoolId ? await fetchSchool(session.schoolId, signal) : null;
   return {
     name: session.name,
     steamxId: session.steamxId,
-    schoolName: school.name,
+    ...(school ? { schoolName: school.name } : {}),
   };
 }
 
@@ -86,9 +80,6 @@ function getErrorStatus(error: unknown) {
 function getViewerFailure(
   error: unknown,
 ): Exclude<ViewerState, PdfDocumentState | { status: 'loading' }> {
-  if (error instanceof MissingWatermarkIdentityError) {
-    return { status: 'error', message: error.message };
-  }
   if (error instanceof ApiError && error.code === 'SUBSCRIPTION_EXPIRED') {
     return {
       status: 'access-ended',

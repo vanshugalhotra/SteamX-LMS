@@ -5,7 +5,7 @@ import { formatWatermarkTimestamp } from './watermark-utils';
 export interface WatermarkIdentity {
   name: string;
   steamxId: string;
-  schoolName: string;
+  schoolName?: string;
 }
 
 interface WatermarkProps {
@@ -98,7 +98,9 @@ export function Watermark({
 
   const isExpanded = expanded || nativeFullscreen;
   const watermarkText = identity
-    ? `${identity.name} · ${identity.steamxId} · ${identity.schoolName} · ${formatWatermarkTimestamp(now)}`
+    ? [identity.name, identity.steamxId, identity.schoolName, formatWatermarkTimestamp(now)]
+        .filter(Boolean)
+        .join(' · ')
     : null;
 
   return (

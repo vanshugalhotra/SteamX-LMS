@@ -144,3 +144,14 @@ it('does not announce every scrolled page and names the page area as a region', 
   expect(indicator).not.toHaveAttribute('aria-live');
   expect(screen.getByRole('region', { name: 'PDF pages' })).toBeInTheDocument();
 });
+
+it('watermarks a PDF for an admin without a school, leaving the school name out', async () => {
+  vi.mocked(fetchSession).mockResolvedValue({ ...profile, schoolId: null });
+  render(
+    <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-1' }} title="Course handout" />,
+  );
+
+  const marks = await screen.findAllByText(/^Taylor Student · STU-001 · /);
+  expect(marks[0]).not.toHaveTextContent(/undefined|· ·|North High/);
+  expect(fetchSchool).not.toHaveBeenCalled();
+});
