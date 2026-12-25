@@ -81,7 +81,7 @@ it('links each count to the list with the same filter', () => {
   expect(mocks.useUsers).toHaveBeenCalledWith(
     expect.objectContaining({ role: 'teacher', status: 'ACTIVE', schoolId: 'school-1', limit: 1 }),
   );
-  expect(screen.getByText('12 Oct 2026')).toBeInTheDocument();
+  expect(screen.getByText(/Added 12 Oct 2026/)).toBeInTheDocument();
 });
 
 it('keeps the page usable when a count fails', () => {
@@ -100,6 +100,7 @@ it('does not offer to add records to an inactive school', () => {
   });
   renderPage();
 
+  expect(screen.getByRole('status')).toHaveTextContent('This school is inactive');
   expect(screen.queryByRole('link', { name: 'Add teacher' })).toBeNull();
 });
 
