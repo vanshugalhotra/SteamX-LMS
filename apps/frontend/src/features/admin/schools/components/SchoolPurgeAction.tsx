@@ -107,6 +107,10 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
             files for this school will be deleted.
           </li>
           <li>Course content and the asset library are not affected.</li>
+          <li>
+            This can take up to 10 minutes. If you see an error, check whether the school is still
+            listed before you try again.
+          </li>
           <li className="font-semibold text-danger">This cannot be undone.</li>
         </ul>
         <div className="mt-4">

@@ -33,7 +33,8 @@ export interface UserListParams {
   page: number;
   limit: number;
   q: string;
-  role: UserRoleKey;
+  /** Leave out to list every role. */
+  role?: UserRoleKey;
   status: UserStatusFilter;
   /** Platform staff can filter by school; school users are scoped by the backend. */
   schoolId?: string;

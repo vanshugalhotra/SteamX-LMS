@@ -15,6 +15,8 @@ export interface DirectoryCardData {
   badge: ReactNode;
   to: string;
   content?: ReactNode;
+  /** Actions shown over the top-right corner, outside the card's link. */
+  menu?: ReactNode;
 }
 
 interface DirectoryListProps<T> {
@@ -82,7 +84,7 @@ export function DirectoryList<T>({
         const card = toCard(row, index);
         const current = card.id === currentId;
         return (
-          <li key={card.id} className="min-w-0">
+          <li key={card.id} className="relative min-w-0">
             <Link
               to={card.to}
               aria-current={current ? 'true' : undefined}
@@ -105,6 +107,7 @@ export function DirectoryList<T>({
                 </div>
               )}
             </Link>
+            {card.menu && <div className="absolute top-3 right-3">{card.menu}</div>}
           </li>
         );
       })}

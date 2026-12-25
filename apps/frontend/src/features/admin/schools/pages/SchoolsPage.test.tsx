@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes, useLocation } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { School, SchoolListParams } from '../model/types';
@@ -86,17 +87,18 @@ describe('SchoolsPage', () => {
     expect(screen.getByRole('button', { name: 'Active 2' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Inactive 1' })).toBeInTheDocument();
 
-    const editLink = screen.getByRole('link', { name: /Greenfield Public School/ });
-    expect(editLink).toHaveAttribute('href', PATHS.admin.schoolEdit(school.id));
+    const schoolLink = screen.getByRole('link', { name: /Greenfield Public School/ });
+    expect(schoolLink).toHaveAttribute('href', PATHS.admin.schoolView(school.id));
     expect(screen.getByRole('list')).toHaveClass('sm:grid-cols-2', 'xl:grid-cols-3');
-    expect(editLink).toHaveClass('border-border', 'hover:border-neutral-400');
-    expect(editLink).not.toHaveClass('motion-safe:hover:rotate-[0.4deg]');
-    expect(editLink.querySelector('div[aria-hidden="true"]')).toHaveClass('bg-coral-500');
-    expect(editLink).toHaveTextContent('GPS-JPR');
-    expect(editLink).toHaveTextContent('12 Park Road');
-    expect(editLink).toHaveTextContent('Jaipur, Rajasthan');
-    expect(editLink).toHaveTextContent('Asha Sharma');
-    expect(editLink).toHaveTextContent('asha@greenfield.edu');
+    expect(schoolLink).toHaveClass('border-border', 'hover:border-neutral-400');
+    expect(schoolLink).not.toHaveClass('motion-safe:hover:rotate-[0.4deg]');
+    expect(schoolLink.querySelector('div[aria-hidden="true"]')).toHaveClass('bg-coral-500');
+    expect(schoolLink).toHaveTextContent('GPS-JPR');
+    expect(schoolLink).toHaveTextContent('Added 1 Oct 2026');
+    expect(schoolLink).toHaveTextContent('12 Park Road');
+    expect(schoolLink).toHaveTextContent('Jaipur, Rajasthan');
+    expect(schoolLink).toHaveTextContent('Asha Sharma');
+    expect(schoolLink).toHaveTextContent('asha@greenfield.edu');
     expect(
       screen
         .getByRole('link', { name: /Subodh Public School/ })
@@ -111,6 +113,27 @@ describe('SchoolsPage', () => {
     expect(screen.queryByText('Students')).not.toBeInTheDocument();
   });
 
+  it('opens a list filtered by the school from the card menu', async () => {
+    const user = userEvent.setup();
+    const ListLocation = () => <p>{useLocation().search}</p>;
+
+    render(
+      <TestRouter initialEntries={[PATHS.admin.schools]}>
+        <Routes>
+          <Route path={PATHS.admin.schools} element={<SchoolsPage />} />
+          <Route path={PATHS.admin.teachers} element={<ListLocation />} />
+        </Routes>
+      </TestRouter>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Actions for Greenfield Public School' });
+    expect(trigger.closest('a')).toBeNull();
+    await user.click(trigger);
+    await user.click(await screen.findByRole('menuitem', { name: 'Teachers' }));
+
+    expect(await screen.findByText('?schoolId=school-1')).toBeInTheDocument();
+  });
+
   it('passes the chosen status to the server-backed school list', async () => {
     const user = userEvent.setup();
 
@@ -123,7 +146,7 @@ describe('SchoolsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Inactive 1' }));
     await waitFor(() => {
       expect(useSchoolsMock).toHaveBeenCalledWith(
-        expect.objectContaining({ page: 1, limit: 10, q: '', status: 'INACTIVE' }),
+        expect.objectContaining({ page: 1, limit: 9, q: '', status: 'INACTIVE' }),
       );
     });
   });

@@ -13,8 +13,8 @@ export function SchoolEditPage() {
   const navigate = useNavigate();
   const session = useSession();
   const { data: school, isPending, error, refetch } = useSchool(id);
-  const backToList = () => {
-    void navigate(PATHS.admin.schools);
+  const backToSchool = () => {
+    void navigate(PATHS.admin.schoolView(id));
   };
   const leaveDeletedSchool = () => {
     void navigate(PATHS.admin.schools, { state: { discardChanges: true } });
@@ -42,7 +42,7 @@ export function SchoolEditPage() {
   } else {
     content = (
       <>
-        <SchoolForm key={school.id} school={school} onCancel={backToList} />
+        <SchoolForm key={school.id} school={school} onCancel={backToSchool} />
         {session?.roleKey === 'admin' && (
           <>
             <SchoolDeleteAction school={school} onDeleted={leaveDeletedSchool} />

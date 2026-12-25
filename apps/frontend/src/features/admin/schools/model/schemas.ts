@@ -27,6 +27,14 @@ const optional = (max: number) =>
     .trim()
     .max(max, `Use at most ${String(max)} characters`);
 
+const PHONE = /^[\d\s+()-]*$/;
+
+/** The API accepts any text, so an unchanged older value must not block saving other fields. */
+const phone = (savedPhone = '') =>
+  optional(SCHOOL_LIMITS.contactPhone).refine((v) => v === savedPhone || PHONE.test(v), {
+    message: 'Use only digits, spaces and + - ( )',
+  });
+
 const shared = {
   name: required('school name', SCHOOL_LIMITS.name),
   city: required('city', SCHOOL_LIMITS.city),
@@ -35,7 +43,7 @@ const shared = {
   country: required('country', SCHOOL_LIMITS.country),
   streetAddress: optional(SCHOOL_LIMITS.streetAddress),
   contactName: optional(SCHOOL_LIMITS.contactName),
-  contactPhone: optional(SCHOOL_LIMITS.contactPhone),
+  contactPhone: phone(),
   contactEmail: optional(SCHOOL_LIMITS.contactEmail).refine(
     (v) => v === '' || z.email().safeParse(v).success,
     {
@@ -60,10 +68,12 @@ export const createSchoolSchema = z.object({
 });
 
 // The code is read-only on edit, so it is not validated.
-export const editSchoolSchema = z.object({
-  code: z.string(),
-  ...shared,
-  status: statusSchema,
-});
+export const editSchoolSchema = (savedPhone: string | null) =>
+  z.object({
+    code: z.string(),
+    ...shared,
+    contactPhone: phone(savedPhone ?? ''),
+    status: statusSchema,
+  });
 
 export type SchoolFormValues = z.infer<typeof createSchoolSchema>;

@@ -1,13 +1,14 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PATHS } from '@/lib/paths';
+import { SchoolCreatedPanel } from '../components/SchoolCreatedPanel';
 import { SchoolForm } from '../components/SchoolForm';
 import { SchoolFormLayout } from '../components/SchoolFormLayout';
+import type { School } from '../model/types';
 
 export function SchoolCreatePage() {
   const navigate = useNavigate();
-  const backToList = () => {
-    void navigate(PATHS.admin.schools);
-  };
+  const [created, setCreated] = useState<School | null>(null);
 
   return (
     <SchoolFormLayout
@@ -15,7 +16,16 @@ export function SchoolCreatePage() {
       subtitle="Register a new school on the platform."
       tag="New"
     >
-      <SchoolForm onDone={backToList} onCancel={backToList} />
+      {created ? (
+        <SchoolCreatedPanel school={created} />
+      ) : (
+        <SchoolForm
+          onDone={setCreated}
+          onCancel={() => {
+            void navigate(PATHS.admin.schools);
+          }}
+        />
+      )}
     </SchoolFormLayout>
   );
 }

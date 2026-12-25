@@ -15,6 +15,7 @@ interface SubscriptionAccessFieldsProps {
   errors: FieldErrors<SubscriptionFormValues>;
   disabled: boolean;
   courses: ReturnType<typeof useCourses>;
+  presetSchoolName?: string;
 }
 
 export function SubscriptionAccessFields({
@@ -23,6 +24,7 @@ export function SubscriptionAccessFields({
   errors,
   disabled,
   courses,
+  presetSchoolName,
 }: SubscriptionAccessFieldsProps) {
   return (
     <FormSection title="Access">
@@ -38,6 +40,7 @@ export function SubscriptionAccessFields({
                   value={field.value}
                   onChange={field.onChange}
                   useSearch={useSchoolSearch}
+                  initialLabel={presetSchoolName}
                   placeholder="Select school"
                   disabled={disabled}
                 />

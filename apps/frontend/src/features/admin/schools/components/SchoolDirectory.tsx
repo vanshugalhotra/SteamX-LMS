@@ -50,7 +50,7 @@ export function SchoolDirectory({ currentId }: { currentId?: string }) {
         <SearchBox
           value={search}
           onChange={setSearch}
-          placeholder="Search schools by name or code..."
+          placeholder="Search by name, code, city or state"
           label="Search schools"
           maxLength={SCHOOLS_SEARCH_MAX_LENGTH}
           className="w-full max-w-none"

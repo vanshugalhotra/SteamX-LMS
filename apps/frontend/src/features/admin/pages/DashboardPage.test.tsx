@@ -196,7 +196,7 @@ describe('DashboardPage', () => {
     ).toHaveAttribute('href', PATHS.admin.subscriptionEdit('subscription-cap'));
     expect(screen.getByRole('link', { name: /Setup School.*No active teacher/ })).toHaveAttribute(
       'href',
-      PATHS.admin.schoolEdit('school-setup'),
+      PATHS.admin.schoolView('school-setup'),
     );
     expect(screen.getByRole('link', { name: /Lesson video/ })).toHaveAttribute(
       'href',

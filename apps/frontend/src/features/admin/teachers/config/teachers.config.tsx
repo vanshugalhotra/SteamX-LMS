@@ -92,7 +92,10 @@ export function getTeacherColumns(
   ];
 }
 
-export function getTeacherFieldGroups(isEdit: boolean): TeacherFieldGroup[] {
+export function getTeacherFieldGroups(
+  isEdit: boolean,
+  presetSchoolName?: string,
+): TeacherFieldGroup[] {
   return [
     {
       id: 'basic',
@@ -147,6 +150,7 @@ export function getTeacherFieldGroups(isEdit: boolean): TeacherFieldGroup[] {
               required: true,
               placeholder: 'Search schools by name or code',
               useSearch: useSchoolSearch,
+              initialLabel: presetSchoolName,
             },
           ],
     },

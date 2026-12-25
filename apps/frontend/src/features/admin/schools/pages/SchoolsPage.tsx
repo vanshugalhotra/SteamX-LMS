@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { PATHS } from '@/lib/paths';
+import { SchoolCardMenu } from '../components/SchoolCardMenu';
 import { SchoolDirectoryCard } from '../components/SchoolDirectoryCard';
 import { SchoolStatusBadge } from '../components/SchoolStatusBadge';
 import {
@@ -31,8 +32,9 @@ function schoolCard(school: School, index: number) {
     title: school.name,
     subtitle: <span className="font-semibold text-foreground">{school.code}</span>,
     badge: <SchoolStatusBadge status={school.status} />,
-    to: PATHS.admin.schoolEdit(school.id),
+    to: PATHS.admin.schoolView(school.id),
     content: <SchoolDirectoryCard school={school} accent={accent} />,
+    menu: <SchoolCardMenu school={school} />,
   };
 }
 
@@ -65,7 +67,7 @@ export function SchoolsPage() {
     <div className="space-y-6">
       <ListPageHeader
         title="Schools"
-        description="Create and manage school records. Select a school to edit its details."
+        description="Create and manage school records. Select a school to see its details."
         addLabel="Add school"
         addTo={PATHS.admin.schoolNew}
       />
@@ -74,7 +76,7 @@ export function SchoolsPage() {
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
-          placeholder="Search by name, code or city"
+          placeholder="Search by name, code, city or state"
           label="Search schools"
           maxLength={SCHOOLS_SEARCH_MAX_LENGTH}
           className="min-w-60"

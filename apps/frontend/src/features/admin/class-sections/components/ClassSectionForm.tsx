@@ -21,6 +21,8 @@ import { ClassSectionLivePreview } from './ClassSectionLivePreview';
 interface ClassSectionFormProps {
   section?: ClassSection;
   schoolName?: string;
+  /** School already chosen when adding a class section. */
+  presetSchool?: { id: string; name: string };
   /** Called after a create. Saving an edit stays on the page. */
   onDone?: () => void;
   onCancel: () => void;
@@ -30,6 +32,7 @@ interface ClassSectionFormProps {
 export function ClassSectionForm({
   section,
   schoolName = '',
+  presetSchool,
   onDone,
   onCancel,
   actions,
@@ -38,7 +41,7 @@ export function ClassSectionForm({
   const update = useUpdateClassSection();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   const [selectedSchool, setSelectedSchool] = useState<{ value: string; label: string } | null>(
-    null,
+    presetSchool ? { value: presetSchool.id, label: presetSchool.name } : null,
   );
 
   const {
@@ -53,7 +56,7 @@ export function ClassSectionForm({
     mode: 'onTouched',
     resolver: zodResolver(section ? editClassSectionSchema : createClassSectionSchema),
     defaultValues: {
-      schoolId: section?.schoolId ?? '',
+      schoolId: section?.schoolId ?? presetSchool?.id ?? '',
       className: section?.className ?? '',
       sectionName: section?.sectionName ?? '',
       schoolName,
@@ -130,7 +133,7 @@ export function ClassSectionForm({
       >
         {formError && <ActionError failure={formError} className="mb-5" />}
         <FormRenderer
-          fields={getClassSectionFields(Boolean(section))}
+          fields={getClassSectionFields(Boolean(section), presetSchool?.name)}
           register={register}
           control={control}
           errors={errors}

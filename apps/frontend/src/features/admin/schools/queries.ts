@@ -29,7 +29,11 @@ export const schoolKeys = {
 };
 
 export function useSchool(id: string) {
-  return useQuery({ queryKey: schoolKeys.detail(id), queryFn: () => fetchSchool(id) });
+  return useQuery({
+    queryKey: schoolKeys.detail(id),
+    queryFn: () => fetchSchool(id),
+    enabled: id !== '',
+  });
 }
 
 export function schoolsQueryOptions(params: SchoolListParams) {
