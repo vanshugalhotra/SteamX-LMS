@@ -17,6 +17,7 @@ export function getClassSectionFields(isEdit: boolean): FieldConfig<ClassSection
       : {
           name: 'schoolId',
           label: 'School',
+          help: "Can't be changed later.",
           type: 'async-select',
           required: true,
           placeholder: 'Search schools by name or code',
@@ -25,9 +26,9 @@ export function getClassSectionFields(isEdit: boolean): FieldConfig<ClassSection
     {
       name: 'className',
       label: 'Class',
+      help: "Use the same style everywhere. 'Grade 8' and '8' become two different classes.",
       maxLength: CLASS_SECTION_NAME_MAX_LENGTH,
       required: true,
-      width: 'half',
       placeholder: 'e.g. Grade 8',
     },
     {

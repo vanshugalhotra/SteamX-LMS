@@ -36,7 +36,7 @@ export function ClassSectionEditPage() {
           e,
           {
             RESOURCE_IN_USE:
-              'Students are assigned to this class section, so it cannot be deleted.',
+              'This class still has students, including inactive ones. Move them to another class first.',
           },
           { id: 'class-section-delete-failed' },
         );

@@ -14,7 +14,7 @@ interface DeleteDialogProps {
   /** Say when deleting is possible. "This cannot be undone." is added. */
   description: string;
   /** Shown when other records still use this one. Say what to do instead. */
-  inUseMessage?: string;
+  inUseMessage?: string | ((error: unknown) => string);
   onDelete: () => Promise<unknown>;
   /** Called once the record is gone, e.g. to leave its edit page. */
   onDeleted?: () => void;
@@ -48,9 +48,10 @@ export function DeleteDialog({
     } catch (error) {
       // Any other failure stays in the dialog, so the reason is read where the choice was made.
       if (getErrorKind(error) !== 'not-found') {
+        const message = typeof inUseMessage === 'function' ? inUseMessage(error) : inUseMessage;
         setFailure({
           error,
-          overrides: inUseMessage ? { RESOURCE_IN_USE: inUseMessage } : undefined,
+          overrides: message ? { RESOURCE_IN_USE: message } : undefined,
         });
         return;
       }

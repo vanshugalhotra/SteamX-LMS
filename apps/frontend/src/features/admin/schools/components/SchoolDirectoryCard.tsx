@@ -1,4 +1,5 @@
 import { ArrowRight, Mail, MapPin, School } from 'lucide-react';
+import { formatDate } from '@/lib/date-helper';
 import { SchoolStatusBadge } from './SchoolStatusBadge';
 import type { School as SchoolRecord } from '../model/types';
 
@@ -62,7 +63,10 @@ export function SchoolDirectoryCard({
           </div>
         </dl>
 
-        <div className="mt-auto flex items-center justify-end border-t border-gray-100 pt-3">
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
+          <span className="text-xs text-gray-600">
+            Added {formatDate(school.createdAt, 'en-GB')}
+          </span>
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-navy">
             Edit details
             <ArrowRight

@@ -39,6 +39,10 @@ export interface FieldConfig<T extends FieldValues> {
   readOnly?: boolean;
   autoComplete?: string;
   autoCapitalize?: string;
+  /** Turns typed letters into capitals. Plain text fields only. */
+  uppercase?: boolean;
+  /** Shows "12 / 120" under the field. Needs `maxLength`. Plain text fields only. */
+  showCount?: boolean;
   /** Static options for `select`. */
   options?: FieldOption[];
   /** Search hook for `async-select`. `context` is the value of `dependsOn`. */
@@ -104,6 +108,31 @@ function AsyncField<T extends FieldValues>({
       )}
     />
   );
+}
+
+function CharacterCount<T extends FieldValues>({
+  control,
+  name,
+  max,
+}: {
+  control: Control<T>;
+  name: Path<T>;
+  max: number;
+}) {
+  const value: unknown = useWatch({ control, name });
+  const length = typeof value === 'string' ? value.length : 0;
+  return (
+    <p className="mt-1 text-right text-xs text-muted-foreground">
+      {length} / {max}
+    </p>
+  );
+}
+
+/** Setting `value` moves the cursor to the end, so put it back where the user was typing. */
+function uppercaseInput(input: HTMLInputElement) {
+  const { selectionStart, selectionEnd } = input;
+  input.value = input.value.toUpperCase();
+  input.setSelectionRange(selectionStart, selectionEnd);
 }
 
 interface FormRendererProps<T extends FieldValues> {
@@ -215,18 +244,28 @@ export function FormRenderer<T extends FieldValues>({
                     />
                   );
                 }
+                const registration = register(field.name);
                 return (
-                  <Input
-                    {...aria}
-                    {...register(field.name)}
-                    type={field.type ?? 'text'}
-                    placeholder={field.placeholder}
-                    maxLength={field.maxLength}
-                    readOnly={field.readOnly}
-                    autoComplete={field.autoComplete ?? 'off'}
-                    autoCapitalize={field.autoCapitalize}
-                    disabled={disabled}
-                  />
+                  <>
+                    <Input
+                      {...aria}
+                      {...registration}
+                      onChange={(event) => {
+                        if (field.uppercase) uppercaseInput(event.currentTarget);
+                        void registration.onChange(event);
+                      }}
+                      type={field.type ?? 'text'}
+                      placeholder={field.placeholder}
+                      maxLength={field.maxLength}
+                      readOnly={field.readOnly}
+                      autoComplete={field.autoComplete ?? 'off'}
+                      autoCapitalize={field.uppercase ? 'characters' : field.autoCapitalize}
+                      disabled={disabled}
+                    />
+                    {field.showCount && field.maxLength && (
+                      <CharacterCount control={control} name={field.name} max={field.maxLength} />
+                    )}
+                  </>
                 );
               }}
             </FormField>
