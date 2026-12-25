@@ -221,7 +221,11 @@ export function ProtectedVideoPlayer({
           setPlayback({ status: 'ready', access: toPlaybackAccess(response) });
         })
         .catch((error: unknown) => {
-          if (!controller.signal.aborted) setPlayback(getAccessFailure(error));
+          if (controller.signal.aborted) return;
+          const failure = getAccessFailure(error);
+          // A network blip or server error does not end access (the cookies last hours).
+          // Keep playing and ask again at the next check; only a real refusal stops the video.
+          if (failure.status !== 'error') setPlayback(failure);
         })
         .finally(() => {
           refreshing = false;
