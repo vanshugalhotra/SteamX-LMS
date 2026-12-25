@@ -9,6 +9,7 @@ import {
   getErrorMessages,
   getFieldErrors,
   hasErrorCode,
+  isStatus404,
 } from './api-errors';
 import { ApiError } from './api-client';
 
@@ -20,6 +21,20 @@ describe('hasErrorCode', () => {
     expect(hasErrorCode(apiError(403, 'FORBIDDEN'), API_ERROR_CODE.FORBIDDEN)).toBe(true);
     expect(hasErrorCode(apiError(403, 'FORBIDDEN'), API_ERROR_CODE.NOT_FOUND)).toBe(false);
     expect(hasErrorCode(new Error('x'), API_ERROR_CODE.FORBIDDEN)).toBe(false);
+  });
+});
+
+describe('isStatus404', () => {
+  it('is true for a 404', () => {
+    expect(isStatus404(apiError(404))).toBe(true);
+  });
+
+  it('is false for a 400', () => {
+    expect(isStatus404(apiError(400))).toBe(false);
+  });
+
+  it('is false for a non-ApiError', () => {
+    expect(isStatus404({ status: 404 })).toBe(false);
   });
 });
 

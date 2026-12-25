@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessage, isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { StudentLessonBreadcrumb, StudentLessonState } from '../components/StudentLessonChrome';
 import { StudentLessonCompletionAction } from '../components/StudentLessonCompletionAction';
@@ -92,7 +92,7 @@ export function StudentLessonPage() {
   }
 
   const emptyOutline =
-    isApiStatus(outlineQuery.error, 404) &&
+    isStatus404(outlineQuery.error) &&
     progressQuery.isSuccess &&
     progressQuery.data.totalLessons === 0;
   if (emptyOutline) {
@@ -106,11 +106,11 @@ export function StudentLessonPage() {
   }
 
   const unavailableDelivery =
-    (isApiStatus(outlineQuery.error, 404) && isApiStatus(progressQuery.error, 404)) ||
-    (isApiStatus(outlineQuery.error, 404) &&
+    (isStatus404(outlineQuery.error) && isStatus404(progressQuery.error)) ||
+    (isStatus404(outlineQuery.error) &&
       progressQuery.isSuccess &&
       progressQuery.data.totalLessons > 0) ||
-    (outlineQuery.isSuccess && isApiStatus(progressQuery.error, 404));
+    (outlineQuery.isSuccess && isStatus404(progressQuery.error));
   if (unavailableDelivery) {
     return (
       <StudentLessonState
@@ -122,7 +122,7 @@ export function StudentLessonPage() {
   }
 
   const outlineError =
-    [outlineQuery.error, progressQuery.error].find((error) => !isApiStatus(error, 404)) ??
+    [outlineQuery.error, progressQuery.error].find((error) => !isStatus404(error)) ??
     outlineQuery.error ??
     progressQuery.error;
   if (outlineError || !outlineQuery.data || !progressQuery.data) {
@@ -158,7 +158,7 @@ export function StudentLessonPage() {
   const lessonContent = contentQuery.data?.lessonId === lessonId ? contentQuery.data : undefined;
   const title = lessonContent?.title ?? lesson.title;
   const contentForbidden = isApiStatus(contentQuery.error, 403);
-  const contentNotFound = isApiStatus(contentQuery.error, 404);
+  const contentNotFound = isStatus404(contentQuery.error);
   const contentState: StudentLessonContentState = contentQuery.isPending
     ? { status: 'loading' }
     : contentForbidden

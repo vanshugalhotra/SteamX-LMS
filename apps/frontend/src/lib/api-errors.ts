@@ -270,6 +270,11 @@ export function hasErrorCode(error: unknown, code: ApiErrorCode): boolean {
   return error instanceof ApiError && error.code === code;
 }
 
+/** True only for a 404 response. Unlike isNotFoundError, a 400 does not count. */
+export function isStatus404(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
 /** True when a record page's id matches no record. A malformed id is rejected with 400. */
 export function isNotFoundError(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 400);

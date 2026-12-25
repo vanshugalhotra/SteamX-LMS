@@ -5,7 +5,7 @@ import { FormField } from '@/components/ui/form-field';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
-import { ApiError } from '@/lib/api-client';
+import { isStatus404 } from '@/lib/api-errors';
 import { useQueryClient } from '@tanstack/react-query';
 import type { School } from '../model/types';
 import { schoolKeys, usePurgeSchool } from '../queries';
@@ -43,7 +43,7 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
       toast.success(`School data permanently deleted. ${totalRows.toLocaleString()} rows deleted.`);
       onPurged();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 404) {
+      if (isStatus404(error)) {
         setDialogOpen(false);
         await queryClient.invalidateQueries({ queryKey: schoolKeys.lists() });
         toast.error('School no longer exists');
