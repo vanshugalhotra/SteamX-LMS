@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/api-client';
+import { buildListSearchParams } from '@/lib/search-params';
 import type {
   AssignmentDefaults,
   AssignmentTemplate,
@@ -8,17 +9,14 @@ import type {
 import { ASSIGNMENT_DEFAULTS_ENDPOINT, ASSIGNMENT_TEMPLATE_ENDPOINTS } from './endpoints';
 
 export function buildAssignmentTemplateListSearchParams(params: AssignmentTemplateListParams) {
-  const search = new URLSearchParams({
-    page: String(params.page),
-    limit: String(params.limit),
+  return buildListSearchParams(params.page, params.limit, {
+    courseId: params.courseId,
+    moduleId: params.moduleId,
+    lessonId: params.lessonId,
+    status: params.status,
+    q: params.q,
+    sort: params.sort,
   });
-  if (params.courseId) search.set('courseId', params.courseId);
-  if (params.moduleId) search.set('moduleId', params.moduleId);
-  if (params.lessonId) search.set('lessonId', params.lessonId);
-  if (params.status) search.set('status', params.status);
-  if (params.q) search.set('q', params.q);
-  if (params.sort) search.set('sort', params.sort);
-  return search;
 }
 
 export function fetchAssignmentTemplates(params: AssignmentTemplateListParams) {
