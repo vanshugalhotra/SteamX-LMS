@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -72,5 +72,49 @@ describe('PortalSearch', () => {
     await user.keyboard('{Enter}');
 
     expect(await screen.findByRole('heading', { name: 'Dashboard page' })).toBeInTheDocument();
+  });
+
+  it('closes as soon as focus leaves and stays open when focus comes straight back', async () => {
+    const user = userEvent.setup();
+    renderSearch();
+    const search = screen.getByRole('combobox', { name: 'Search pages' });
+
+    await user.click(search);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    // No delayed close: a timer left behind here fires after the page (or test) is gone.
+    act(() => {
+      search.blur();
+    });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    await user.click(search);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
+
+  it('keeps the results open while a result is pressed, then selects it', async () => {
+    const user = userEvent.setup();
+    const onSearch = vi.fn();
+    renderSearch(onSearch);
+    const search = screen.getByRole('combobox', { name: 'Search pages' });
+    await user.type(search, 'Courses');
+    const option = screen.getByRole('option', { name: /Courses/ });
+
+    await user.pointer({ keys: '[MouseLeft>]', target: option });
+    expect(search).toHaveFocus();
+    expect(option).toBeInTheDocument();
+
+    await user.pointer({ keys: '[/MouseLeft]', target: option });
+    expect(onSearch).toHaveBeenLastCalledWith('');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('lets keyboard users tab into the results', async () => {
+    const user = userEvent.setup();
+    renderSearch();
+
+    await user.click(screen.getByRole('combobox', { name: 'Search pages' }));
+    await user.tab();
+
+    expect(screen.getByRole('option', { name: /Dashboard/ })).toHaveFocus();
   });
 });

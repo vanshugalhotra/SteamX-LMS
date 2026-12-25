@@ -109,7 +109,13 @@ export function PortalSearch({
   }
 
   return (
-    <div className={cn('relative w-full max-w-130', className)}>
+    <div
+      className={cn('relative w-full max-w-130', className)}
+      onBlur={(event) => {
+        // Moving between the input and its results is not leaving the search.
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <label
         className={cn(
           'flex h-11 items-center gap-2 rounded-lg border border-input bg-white px-3 text-neutral-500 transition-colors hover:border-neutral-500 motion-reduce:transition-none',
@@ -135,11 +141,6 @@ export function PortalSearch({
           onFocus={() => {
             setOpen(true);
           }}
-          onBlur={() => {
-            window.setTimeout(() => {
-              setOpen(false);
-            }, 120);
-          }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-sm"
@@ -152,6 +153,11 @@ export function PortalSearch({
         <div
           id="portal-search-results"
           role="listbox"
+          // Keep focus in the input while pressing a result, or the list would close before the
+          // click lands (Safari does not focus buttons on click).
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
           className="absolute top-[calc(100%+8px)] left-0 z-50 w-full rounded-lg border border-border bg-white p-1 shadow-overlay"
         >
           <p className="px-3 py-1.5 text-xs font-medium text-neutral-600">
