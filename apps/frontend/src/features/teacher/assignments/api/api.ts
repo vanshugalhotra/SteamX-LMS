@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
+import { buildListSearchParams } from '@/lib/search-params';
 import { DELIVERY_ASSIGNMENT_ENDPOINTS, TEACHER_SUBMISSION_ENDPOINTS } from './endpoints';
 import type {
   CreateDeliveryAssignmentPayload,
@@ -16,12 +17,7 @@ import type {
 } from '../model/types';
 
 export function buildDeliveryAssignmentListSearchParams(params: DeliveryAssignmentListParams) {
-  const search = new URLSearchParams({
-    page: String(params.page),
-    limit: String(params.limit),
-  });
-  if (params.status) search.set('status', params.status);
-  return search;
+  return buildListSearchParams(params.page, params.limit, { status: params.status });
 }
 
 export function fetchDeliveryAssignments(deliveryId: string, params: DeliveryAssignmentListParams) {
@@ -119,12 +115,7 @@ export function deleteDeliveryAssignment(deliveryId: string, assignmentId: strin
 }
 
 export function buildTeacherSubmissionListSearchParams(params: TeacherSubmissionListParams) {
-  const search = new URLSearchParams({
-    page: String(params.page),
-    limit: String(params.limit),
-  });
-  if (params.state) search.set('state', params.state);
-  return search;
+  return buildListSearchParams(params.page, params.limit, { state: params.state });
 }
 
 export function fetchTeacherSubmissions(

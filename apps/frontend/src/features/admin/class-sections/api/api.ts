@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
+import { buildListSearchParams } from '@/lib/search-params';
 import type { ClassSection } from '../model/types';
 import type { CreateClassSectionPayload, UpdateClassSectionPayload } from '../model/types';
 
@@ -10,12 +11,10 @@ export function fetchClassSections(params: {
   q: string;
   schoolId?: string;
 }) {
-  const search = new URLSearchParams({
-    page: String(params.page),
-    limit: String(params.limit),
+  const search = buildListSearchParams(params.page, params.limit, {
+    q: params.q,
+    schoolId: params.schoolId,
   });
-  if (params.q) search.set('q', params.q);
-  if (params.schoolId) search.set('schoolId', params.schoolId);
   return apiFetch<Paginated<ClassSection>>(`/class-sections?${search.toString()}`);
 }
 

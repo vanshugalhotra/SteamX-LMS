@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fetchStudentLessonAssetAccess } from '@/features/student/api/api';
@@ -72,4 +72,22 @@ it('gives the seek slider a readable time instead of raw seconds', async () => {
     'aria-valuetext',
     '0:37 of 2:05',
   );
+});
+
+it('keeps playing when a background access refresh fails because of the network', async () => {
+  vi.mocked(fetchStudentLessonAssetAccess)
+    .mockResolvedValueOnce(access())
+    .mockRejectedValueOnce(new ApiError(0, 'Network error. Please check your connection.'));
+  render(<ProtectedVideoPlayer reference={reference} title="Wiring demo" />);
+  const video = await screen.findByLabelText('Wiring demo');
+
+  // Coming back to the tab asks for fresh access.
+  document.dispatchEvent(new Event('visibilitychange'));
+  await waitFor(() => {
+    expect(fetchStudentLessonAssetAccess).toHaveBeenCalledTimes(2);
+  });
+
+  await Promise.resolve();
+  expect(screen.getByLabelText('Wiring demo')).toBe(video);
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 });

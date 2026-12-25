@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
+import { buildListSearchParams } from '@/lib/search-params';
 import { DELIVERY_ENDPOINTS } from './endpoints';
 export { buildDeliveryListSearchParams, fetchDeliveries } from '@/features/deliveries/api/api';
 import type {
@@ -53,7 +54,7 @@ export function updateDeliveryStatus(id: string, status: DeliveryStatus) {
 
 /** GET /deliveries/:id/teachers */
 export function fetchDeliveryTeachers({ deliveryId, page, limit }: DeliveryTeacherListParams) {
-  const search = new URLSearchParams({ page: String(page), limit: String(limit) });
+  const search = buildListSearchParams(page, limit);
   return apiFetch<Paginated<DeliveryTeacher>>(
     `${DELIVERY_ENDPOINTS.teachers(deliveryId)}?${search.toString()}`,
   );
@@ -81,8 +82,7 @@ export function fetchDeliveryEnrollments({
   limit,
   status,
 }: DeliveryEnrollmentListParams) {
-  const search = new URLSearchParams({ page: String(page), limit: String(limit) });
-  if (status) search.set('status', status);
+  const search = buildListSearchParams(page, limit, { status });
   return apiFetch<Paginated<DeliveryEnrollment>>(
     `${DELIVERY_ENDPOINTS.enrollments(deliveryId)}?${search.toString()}`,
   );

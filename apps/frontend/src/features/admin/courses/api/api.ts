@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
+import { buildListSearchParams } from '@/lib/search-params';
 import { COURSE_ENDPOINTS } from './endpoints';
 import type {
   Course,
@@ -11,14 +12,11 @@ import type {
 import type { ContentStatus } from '@/lib/content-status';
 
 export function buildCourseListSearchParams(params: CourseListParams) {
-  const search = new URLSearchParams({
-    page: String(params.page),
-    limit: String(params.limit),
+  return buildListSearchParams(params.page, params.limit, {
+    q: params.q,
+    status: params.status,
+    sort: params.sort,
   });
-  if (params.q) search.set('q', params.q);
-  if (params.status) search.set('status', params.status);
-  if (params.sort) search.set('sort', params.sort);
-  return search;
 }
 
 /** GET /courses */

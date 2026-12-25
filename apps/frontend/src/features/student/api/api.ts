@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
+import { buildListSearchParams } from '@/lib/search-params';
 import { LEARNING_ENDPOINTS } from './endpoints';
 import type {
   StudentLearningCourse,
@@ -42,10 +43,7 @@ export function fetchStudentDashboardRecentGrades() {
 
 /** GET /learning/courses; the API scopes results to the authenticated student. */
 export function fetchStudentCourses(page = 1) {
-  const search = new URLSearchParams({
-    page: String(page),
-    limit: String(STUDENT_COURSES_PAGE_SIZE),
-  });
+  const search = buildListSearchParams(page, STUDENT_COURSES_PAGE_SIZE);
   return apiFetch<Paginated<StudentLearningCourse>>(
     `${LEARNING_ENDPOINTS.courses}?${search.toString()}`,
   );
@@ -95,14 +93,11 @@ export function fetchStudentLessonAssetAccess(
 }
 
 export function buildStudentAssignmentListSearchParams(params: StudentAssignmentListParams) {
-  const search = new URLSearchParams({
-    page: String(params.page),
-    limit: String(params.limit),
+  return buildListSearchParams(params.page, params.limit, {
+    state: params.state,
+    lessonId: params.lessonId,
+    moduleId: params.moduleId,
   });
-  if (params.state) search.set('state', params.state);
-  if (params.lessonId) search.set('lessonId', params.lessonId);
-  if (params.moduleId) search.set('moduleId', params.moduleId);
-  return search;
 }
 
 export function fetchStudentAssignments(deliveryId: string, params: StudentAssignmentListParams) {

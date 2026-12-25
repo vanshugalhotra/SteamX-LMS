@@ -50,8 +50,8 @@ interface ProtectedPdfViewerProps {
 const MIN_ZOOM = 0.75;
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 0.25;
-
-class MissingWatermarkIdentityError extends Error {}
+/** Ask for a fresh link this long before the current one expires (or halfway, if it is shorter). */
+const REFRESH_LEAD_MS = 60_000;
 
 async function resolveWatermarkIdentity(
   access: StudentLearningLessonAssetAccess | AssetAccess,
@@ -63,17 +63,13 @@ async function resolveWatermarkIdentity(
   if (!session) {
     throw new ApiError(401, 'Your session has expired.', { code: 'UNAUTHORIZED' });
   }
-  if (!session.schoolId) {
-    throw new MissingWatermarkIdentityError(
-      'A school is not associated with your account, so this PDF cannot be watermarked.',
-    );
-  }
 
-  const school = await fetchSchool(session.schoolId, signal);
+  // Admins without a school are watermarked with their name and SteamX ID only.
+  const school = session.schoolId ? await fetchSchool(session.schoolId, signal) : null;
   return {
     name: session.name,
     steamxId: session.steamxId,
-    schoolName: school.name,
+    ...(school ? { schoolName: school.name } : {}),
   };
 }
 
@@ -86,9 +82,6 @@ function getErrorStatus(error: unknown) {
 function getViewerFailure(
   error: unknown,
 ): Exclude<ViewerState, PdfDocumentState | { status: 'loading' }> {
-  if (error instanceof MissingWatermarkIdentityError) {
-    return { status: 'error', message: error.message };
-  }
   if (error instanceof ApiError && error.code === 'SUBSCRIPTION_EXPIRED') {
     return {
       status: 'access-ended',
@@ -117,6 +110,8 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
   const [availableWidth, setAvailableWidth] = useState(320);
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const loadingTaskRef = useRef<PDFDocumentLoadingTask | null>(null);
+  // The document replaced by a renewed one; released once the pages have switched over.
+  const retiredTaskRef = useRef<PDFDocumentLoadingTask | null>(null);
   const requestVersionRef = useRef(0);
   const pageRefs = useRef(new Map<number, HTMLDivElement>());
   const scrollFrameRef = useRef<number | null>(null);
@@ -182,14 +177,89 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
     return () => {
       requestVersionRef.current += 1;
       controller.abort();
-      if (loadingTask && loadingTaskRef.current === loadingTask) {
-        loadingTaskRef.current = null;
-        void loadingTask.destroy();
-      }
+      destroyLoadingTask();
     };
-  }, [attempt, requestAccess]);
+  }, [attempt, destroyLoadingTask, requestAccess]);
 
   const accessExpiresAt = viewer.status === 'ready' ? viewer.access.expiresAt : undefined;
+  const readyDocument = viewer.status === 'ready' ? viewer.document : null;
+
+  // Swap in a renewed link shortly before the old one expires, so reading is not interrupted.
+  useEffect(() => {
+    if (!accessExpiresAt) return;
+    const expiresAt = Date.parse(accessExpiresAt);
+    if (!Number.isFinite(expiresAt)) return;
+    const controller = new AbortController();
+    let nextTask = null as PDFDocumentLoadingTask | null;
+    // A function, so the checks after each await are re-read instead of assumed from before it.
+    const isCancelled = () => controller.signal.aborted;
+
+    const refresh = async () => {
+      try {
+        const response = await requestAccess(controller.signal);
+        if (isCancelled()) return;
+        if (response.type !== 'PDF') {
+          setViewer({ status: 'unavailable', message: 'This PDF is no longer available.' });
+          destroyLoadingTask();
+          return;
+        }
+        const pdfjs = await import('pdfjs-dist');
+        nextTask = pdfjs.getDocument({
+          url: response.url,
+          withCredentials: true,
+          disableAutoFetch: true,
+        });
+        const nextDocument = await nextTask.promise;
+        if (isCancelled()) return;
+        retiredTaskRef.current = loadingTaskRef.current;
+        loadingTaskRef.current = nextTask;
+        nextTask = null;
+        setViewer((current) =>
+          current.status === 'ready'
+            ? {
+                ...current,
+                access: { expiresAt: response.expiresAt },
+                document: nextDocument,
+                pageCount: nextDocument.numPages,
+              }
+            : current,
+        );
+      } catch (error: unknown) {
+        if (nextTask) {
+          void nextTask.destroy();
+          nextTask = null;
+        }
+        if (isCancelled()) return;
+        // A network blip is not the end of access: the current link works until it expires.
+        const failure = getViewerFailure(error);
+        if (failure.status !== 'error') {
+          setViewer(failure);
+          destroyLoadingTask();
+        }
+      }
+    };
+
+    const remaining = expiresAt - Date.now();
+    const timeout = window.setTimeout(
+      () => {
+        void refresh();
+      },
+      Math.max(0, remaining - Math.min(REFRESH_LEAD_MS, remaining / 2)),
+    );
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+      if (nextTask) void nextTask.destroy();
+    };
+  }, [accessExpiresAt, destroyLoadingTask, requestAccess]);
+
+  useEffect(() => {
+    const retired = retiredTaskRef.current;
+    if (!retired) return;
+    retiredTaskRef.current = null;
+    void retired.destroy();
+  }, [readyDocument]);
+
   useEffect(() => {
     if (!accessExpiresAt) return;
     const expiresAt = Date.parse(accessExpiresAt);
