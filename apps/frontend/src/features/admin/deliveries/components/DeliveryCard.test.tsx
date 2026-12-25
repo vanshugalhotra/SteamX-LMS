@@ -2,9 +2,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
 import type { Delivery } from '../model/types';
 
-const { updateStatusMock, toastSuccess } = vi.hoisted(() => ({
+const { updateStatusMock, deleteMock, toastSuccess } = vi.hoisted(() => ({
+  deleteMock: vi.fn(),
   updateStatusMock: vi.fn(),
   toastSuccess: vi.fn(),
 }));
@@ -12,6 +14,7 @@ const { updateStatusMock, toastSuccess } = vi.hoisted(() => ({
 vi.mock('sonner', () => ({ toast: { success: toastSuccess } }));
 vi.mock('../queries', () => ({
   useUpdateDeliveryStatus: () => ({ mutateAsync: updateStatusMock, isPending: false }),
+  useDeleteDelivery: () => ({ mutateAsync: deleteMock }),
   useCreateDelivery: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateDeliveryLabel: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
@@ -57,6 +60,7 @@ function renderCard() {
 describe('DeliveryCard', () => {
   beforeEach(() => {
     updateStatusMock.mockReset().mockResolvedValue({ ...delivery, status: 'INACTIVE' });
+    deleteMock.mockReset();
     toastSuccess.mockReset();
   });
 
@@ -107,6 +111,30 @@ describe('DeliveryCard', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Something went wrong. Please try again, and contact support if it keeps happening.',
     );
+  });
+
+  it('deletes a delivery after confirmation', async () => {
+    const user = userEvent.setup();
+    deleteMock.mockResolvedValue(null);
+    renderCard();
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(deleteMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+
+    expect(deleteMock).toHaveBeenCalledExactlyOnceWith('delivery-1');
+    expect(toastSuccess).toHaveBeenCalledWith('Delivery deleted');
+  });
+
+  it('explains why a delivery in use cannot be deleted', async () => {
+    const user = userEvent.setup();
+    deleteMock.mockRejectedValue(new ApiError(409, 'x', { code: 'RESOURCE_IN_USE' }));
+    renderCard();
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Deactivate it instead.');
   });
 
   it('links to separate teacher and student management pages', () => {

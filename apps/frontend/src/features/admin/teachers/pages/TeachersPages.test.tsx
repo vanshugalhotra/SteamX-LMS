@@ -14,10 +14,12 @@ const {
   createMock,
   updateMock,
   statusMock,
+  deleteMock,
   toastMessageMock,
 } = vi.hoisted(() => ({
   updateMock: vi.fn(),
   statusMock: vi.fn(),
+  deleteMock: vi.fn(),
   useUsersMock: vi.fn(),
   useUserMock: vi.fn(),
   refetchMock: vi.fn(),
@@ -34,6 +36,7 @@ vi.mock('../../users/queries', () => ({
   useCreateTeacher: () => ({ mutateAsync: createMock, isPending: false }),
   useUpdateUser: () => ({ mutateAsync: updateMock, isPending: false }),
   useUpdateUserStatus: () => ({ mutateAsync: statusMock, isPending: false }),
+  useDeleteUser: () => ({ mutateAsync: deleteMock }),
   useRenameSteamxId: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('../../schools/queries', () => ({
@@ -256,6 +259,33 @@ describe('Teachers pages', () => {
     await waitFor(() => {
       expect(statusMock).toHaveBeenCalledWith({ id: teacher.id, status: 'INACTIVE' });
     });
+  });
+
+  it('deletes after confirmation and returns to the list, even with unsaved changes', async () => {
+    const user = userEvent.setup();
+    deleteMock.mockResolvedValue(null);
+    renderPage(PATHS.admin.teacherEdit(teacher.id));
+
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), ' edited');
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete “Alex Teacher”?' });
+    expect(deleteMock).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByRole('heading', { name: 'Teachers' })).toBeInTheDocument();
+    expect(deleteMock).toHaveBeenCalledExactlyOnceWith(teacher.id);
+  });
+
+  it('explains why a teacher with history cannot be deleted', async () => {
+    const user = userEvent.setup();
+    deleteMock.mockRejectedValue(new ApiError(409, 'x', { code: 'USER_HAS_HISTORY' }));
+    renderPage(PATHS.admin.teacherEdit(teacher.id));
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete “Alex Teacher”?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Deactivate them instead');
   });
 
   it('does not show the directory on the create page', () => {

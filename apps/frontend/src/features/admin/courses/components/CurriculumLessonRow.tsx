@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import { Archive, ArrowDown, ArrowUp, Check, FileText, Pencil, Presentation } from 'lucide-react';
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  Check,
+  FileText,
+  Pencil,
+  Presentation,
+  Trash2,
+} from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
@@ -17,6 +26,7 @@ export function CurriculumLessonRow({
   onEdit,
   onMove,
   onRequestStatus,
+  onRequestDelete,
 }: {
   lesson: CourseOutlineLesson;
   index: number;
@@ -25,6 +35,7 @@ export function CurriculumLessonRow({
   onEdit: () => void;
   onMove: (direction: -1 | 1) => Promise<void>;
   onRequestStatus: (status: 'ACTIVE' | 'ARCHIVED') => void;
+  onRequestDelete: () => void;
 }) {
   const [actionError, setActionError] = useState<ActionFailure | null>(null);
   const navigate = useNavigate();
@@ -112,6 +123,7 @@ export function CurriculumLessonRow({
                 },
               ]
             : []),
+          { label: 'Delete lesson', icon: Trash2, danger: true, onSelect: onRequestDelete },
         ]}
       />
     </li>

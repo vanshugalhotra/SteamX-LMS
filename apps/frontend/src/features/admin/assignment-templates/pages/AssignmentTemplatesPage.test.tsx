@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
 import type { AssignmentTemplateSummary } from '../model/types';
 
 const { useAssignmentTemplatesMock, useCoursesMock, useCourseOutlineMock, updateStatusMock } =
@@ -11,9 +12,11 @@ const { useAssignmentTemplatesMock, useCoursesMock, useCourseOutlineMock, update
     useCourseOutlineMock: vi.fn(),
     updateStatusMock: vi.fn(),
   }));
+const { deleteMock } = vi.hoisted(() => ({ deleteMock: vi.fn() }));
 
 vi.mock('../queries', () => ({
   useAssignmentTemplates: useAssignmentTemplatesMock,
+  useDeleteAssignmentTemplate: () => ({ mutateAsync: deleteMock }),
   useUpdateAssignmentTemplateStatus: () => ({
     mutateAsync: updateStatusMock,
     isPending: false,
@@ -171,6 +174,28 @@ describe('AssignmentTemplatesPage', () => {
       'href',
       '/steamx/admin/assignment-templates/template-1/edit',
     );
+  });
+
+  it('deletes a template, explaining when it has been copied', async () => {
+    const user = userEvent.setup();
+    deleteMock
+      .mockRejectedValueOnce(new ApiError(409, 'x', { code: 'RESOURCE_IN_USE' }))
+      .mockResolvedValueOnce(null);
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Delete Light sensor reflection' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete “Light sensor reflection”?' });
+    expect(deleteMock).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Teachers have already copied this template',
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
+    expect(deleteMock).toHaveBeenLastCalledWith('template-1');
   });
 
   it('shows loading, filtered empty, and retry states', () => {

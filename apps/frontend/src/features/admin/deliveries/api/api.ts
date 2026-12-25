@@ -52,6 +52,11 @@ export function updateDeliveryStatus(id: string, status: DeliveryStatus) {
   });
 }
 
+/** DELETE /deliveries/:id */
+export function deleteDelivery(id: string) {
+  return apiFetch<null>(DELIVERY_ENDPOINTS.byId(id), { method: 'DELETE' });
+}
+
 /** GET /deliveries/:id/teachers */
 export function fetchDeliveryTeachers({ deliveryId, page, limit }: DeliveryTeacherListParams) {
   const search = buildListSearchParams(page, limit);

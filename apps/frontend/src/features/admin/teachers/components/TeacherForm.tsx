@@ -12,12 +12,14 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import { PATHS } from '@/lib/paths';
 import { meetsPasswordRules } from '@/lib/password-policy';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import type { User } from '../../users/model/types';
 import type { CredentialSlipData } from '../../users/model/credential-slip';
 import { CredentialSlipDialog } from '../../users/components/CredentialSlip';
 import { useCreateTeacher, useUpdateUser, useUpdateUserStatus } from '../../users/queries';
+import { UserDeleteAction } from '../../users/components/UserDeleteAction';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
 import { TeacherDirectory } from './TeacherDirectory';
 import { TeacherLivePreview } from './TeacherLivePreview';
@@ -188,88 +190,93 @@ export function TeacherForm({ teacher, schoolName, onDone, onCancel }: TeacherFo
 
   return (
     <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
-      <form
-        noValidate
-        onSubmit={(e) => {
-          void onSubmit(e);
-        }}
-        className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
-      >
-        <FormAccentBar />
-        {formError && <ActionError failure={formError} className="mb-5" />}
+      <div className="min-w-0 space-y-4">
+        <form
+          noValidate
+          onSubmit={(e) => {
+            void onSubmit(e);
+          }}
+          className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
+        >
+          <FormAccentBar />
+          {formError && <ActionError failure={formError} className="mb-5" />}
 
-        {getTeacherFieldGroups(Boolean(teacher))
-          .filter((group) => group.fields.length > 0 || (teacher && group.id === 'account'))
-          .map((group) => (
-            <FormSection key={group.id} title={group.title}>
-              {group.fields.length > 0 && (
-                <FormRenderer
-                  fields={group.fields}
-                  register={register}
-                  errors={errors}
-                  disabled={busy}
-                  control={control}
-                  onAsyncSelectOption={(fieldName, option: AsyncOption) => {
-                    if (fieldName === 'schoolId') {
-                      setSelectedSchool({ id: option.value, name: option.label });
-                    }
-                  }}
-                />
-              )}
-              {teacher && group.id === 'school' && (
-                <div className="mt-4">
-                  <Button
-                    type="button"
-                    variant="secondary"
+          {getTeacherFieldGroups(Boolean(teacher))
+            .filter((group) => group.fields.length > 0 || (teacher && group.id === 'account'))
+            .map((group) => (
+              <FormSection key={group.id} title={group.title}>
+                {group.fields.length > 0 && (
+                  <FormRenderer
+                    fields={group.fields}
+                    register={register}
+                    errors={errors}
                     disabled={busy}
-                    onClick={() => {
-                      setRenameDialogOpen(true);
+                    control={control}
+                    onAsyncSelectOption={(fieldName, option: AsyncOption) => {
+                      if (fieldName === 'schoolId') {
+                        setSelectedSchool({ id: option.value, name: option.label });
+                      }
                     }}
-                  >
-                    Rename SteamX ID
-                  </Button>
-                </div>
-              )}
-              {teacher && group.id === 'account' && (
-                <Controller
-                  control={control}
-                  name="status"
-                  render={({ field }) => (
-                    <UserStatusSection
-                      plural="teachers"
-                      value={field.value}
-                      onChange={field.onChange}
+                  />
+                )}
+                {teacher && group.id === 'school' && (
+                  <div className="mt-4">
+                    <Button
+                      type="button"
+                      variant="secondary"
                       disabled={busy}
-                    />
-                  )}
-                />
-              )}
-            </FormSection>
-          ))}
+                      onClick={() => {
+                        setRenameDialogOpen(true);
+                      }}
+                    >
+                      Rename SteamX ID
+                    </Button>
+                  </div>
+                )}
+                {teacher && group.id === 'account' && (
+                  <Controller
+                    control={control}
+                    name="status"
+                    render={({ field }) => (
+                      <UserStatusSection
+                        plural="teachers"
+                        value={field.value}
+                        onChange={field.onChange}
+                        disabled={busy}
+                      />
+                    )}
+                  />
+                )}
+              </FormSection>
+            ))}
 
-        <FormActions
-          busy={busy}
-          submitLabel={teacher ? 'Save changes' : 'Create teacher'}
-          onCancel={onCancel}
-          showRequiredNote
-        />
-        {teacher && (
-          <RenameSteamxIdDialog
-            user={teacher}
-            open={renameDialogOpen}
-            onClose={() => {
-              setRenameDialogOpen(false);
+          <FormActions
+            busy={busy}
+            submitLabel={teacher ? 'Save changes' : 'Create teacher'}
+            onCancel={onCancel}
+            showRequiredNote
+          />
+          {teacher && (
+            <RenameSteamxIdDialog
+              user={teacher}
+              open={renameDialogOpen}
+              onClose={() => {
+                setRenameDialogOpen(false);
+              }}
+            />
+          )}
+          <CredentialSlipDialog
+            data={slip}
+            onDone={() => {
+              setSlip(null);
+              onDone?.();
             }}
           />
+        </form>
+        {teacher && (
+          <UserDeleteAction user={teacher} resource="Teacher" listPath={PATHS.admin.teachers} />
         )}
-        <CredentialSlipDialog
-          data={slip}
-          onDone={() => {
-            setSlip(null);
-            onDone?.();
-          }}
-        />
-      </form>
+      </div>
       {/* Once the slip shows, the account exists and there is nothing left to save. */}
       <UnsavedChangesGuard when={isDirty && !isSubmitting && slip === null} />
       <ConfirmDialog

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 
 interface ConfirmDialogMockProps {
@@ -6,6 +7,7 @@ interface ConfirmDialogMockProps {
   description?: string;
   confirmLabel: string;
   onConfirm: () => void;
+  children?: ReactNode;
 }
 
 export function ConfirmDialogMock({
@@ -14,6 +16,7 @@ export function ConfirmDialogMock({
   description,
   confirmLabel,
   onConfirm,
+  children,
 }: ConfirmDialogMockProps) {
   if (!open) return null;
 
@@ -24,6 +27,7 @@ export function ConfirmDialogMock({
       <Button type="button" onClick={onConfirm}>
         Confirm {confirmLabel}
       </Button>
+      {children}
     </>
   );
 }

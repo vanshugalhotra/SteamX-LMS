@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import {
   createCourse,
   deleteCourse,
@@ -94,5 +95,5 @@ export function useUpdateCourseStatus() {
 
 export function useDeleteCourse() {
   const invalidate = useInvalidateCourses();
-  return useMutation({ mutationFn: deleteCourse, onSuccess: invalidate });
+  return useMutation({ mutationFn: deleteCourse, ...refreshAfterDelete(invalidate) });
 }

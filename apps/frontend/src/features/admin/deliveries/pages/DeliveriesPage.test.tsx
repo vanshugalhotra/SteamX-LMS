@@ -10,6 +10,7 @@ import { DeliveriesPage } from './DeliveriesPage';
 
 vi.mock('../api/api', () => ({
   createDelivery: vi.fn(),
+  deleteDelivery: vi.fn(),
   fetchDeliveries: vi.fn(),
   fetchDelivery: vi.fn(),
   updateDeliveryLabel: vi.fn(),

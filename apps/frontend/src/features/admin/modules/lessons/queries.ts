@@ -1,4 +1,5 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import {
   createLesson,
   deleteLesson,
@@ -102,7 +103,7 @@ export function useUpdateLessonStatus() {
 
 export function useDeleteLesson() {
   const invalidate = useInvalidateLessons();
-  return useMutation({ mutationFn: deleteLesson, onSuccess: invalidate });
+  return useMutation({ mutationFn: deleteLesson, ...refreshAfterDelete(invalidate) });
 }
 
 export function useSaveLessonContent() {

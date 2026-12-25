@@ -5,9 +5,11 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import {
   assignDeliveryTeacher,
   createDelivery,
+  deleteDelivery,
   fetchDeliveries,
   fetchDelivery,
   fetchDeliveryTeachers,
@@ -164,6 +166,11 @@ export function useUpdateDeliveryLabel() {
       updateDeliveryLabel(id, body),
     onSuccess: invalidate,
   });
+}
+
+export function useDeleteDelivery() {
+  const invalidate = useInvalidateDeliveries();
+  return useMutation({ mutationFn: deleteDelivery, ...refreshAfterDelete(invalidate) });
 }
 
 export function useUpdateDeliveryStatus() {
