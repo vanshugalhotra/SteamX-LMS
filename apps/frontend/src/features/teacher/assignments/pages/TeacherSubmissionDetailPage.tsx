@@ -14,6 +14,7 @@ import { useAssignmentDefaults } from '@/features/assignments/queries';
 import { fetchTeacherSubmissionFileDownload } from '../api/api';
 import { useGradeTeacherSubmission, useTeacherSubmission } from '../queries';
 import { formatSubmissionFileSize } from '../submission-file-size';
+import { formatDayMonthTime } from '@/lib/date-helper';
 
 function searchGradeLevels(
   search: string,
@@ -32,16 +33,11 @@ function searchGradeLevels(
   };
 }
 
-function formatDate(value: string | null) {
+function formatTimestamp(value: string | null) {
   if (!value) return 'Unknown';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Unknown';
-  return new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(date);
+  return formatDayMonthTime(value);
 }
 
 function itemTypeLabel(type: string) {
@@ -250,9 +246,9 @@ export function TeacherSubmissionReviewContent({
                 <h2 className="text-base font-semibold text-brand-navy">{detail.student.name}</h2>
                 {detail.submission.submittedAt && (
                   <p className="mt-1 text-xs text-gray-600">
-                    Submitted {formatDate(detail.submission.submittedAt)}
+                    Submitted {formatTimestamp(detail.submission.submittedAt)}
                     {detail.submission.grade &&
-                      ` · Graded ${formatDate(detail.submission.grade.gradedAt)}`}
+                      ` · Graded ${formatTimestamp(detail.submission.grade.gradedAt)}`}
                     {detail.submission.grade &&
                       ` · ${String(detail.submission.grade.percent)}% · ${detail.submission.grade.level}`}
                   </p>
@@ -528,7 +524,7 @@ export function TeacherSubmissionReviewContent({
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 lg:px-5">
             <p className="text-xs text-gray-600" aria-live="polite">
               {detail.submission.grade
-                ? `Grade returned ${formatDate(detail.submission.grade.gradedAt)}`
+                ? `Grade returned ${formatTimestamp(detail.submission.grade.gradedAt)}`
                 : 'Unsaved changes'}
               {' · Draft saving is not available.'}
             </p>

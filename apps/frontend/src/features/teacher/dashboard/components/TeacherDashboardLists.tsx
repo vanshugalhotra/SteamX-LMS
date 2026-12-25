@@ -8,13 +8,7 @@ import type {
   TeacherToGradeResponse,
 } from '../model/types';
 import { DashboardEmptyState, DashboardPanel } from './DashboardPanel';
-
-function formatTimestamp(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
-}
+import { formatDateTime } from '@/lib/date-helper';
 
 function initials(name: string) {
   return (
@@ -98,7 +92,7 @@ export function TeacherDashboardToGrade({ data }: { data: TeacherToGradeResponse
                       </span>
                     )}
                     <span className="text-xs text-gray-600">
-                      Submitted {formatTimestamp(item.submittedAt)}
+                      Submitted {formatDateTime(item.submittedAt)}
                     </span>
                   </span>
                 </Link>
@@ -159,7 +153,7 @@ export function TeacherDashboardAssignments({ data }: { data: TeacherAssignments
                 </span>
                 <span className="block wrap-break-word text-xs text-gray-600">
                   {item.courseTitle} · {item.deliveryLabel} · Created{' '}
-                  {formatTimestamp(item.createdAt)}
+                  {formatDateTime(item.createdAt)}
                 </span>
               </span>
               <span className="shrink-0 rounded-full bg-yellow-100 px-2.5 py-1 text-[11px] font-semibold text-brand-navy">
@@ -180,7 +174,7 @@ export function TeacherDashboardAssignments({ data }: { data: TeacherAssignments
                   {item.title}
                 </span>
                 <span className="block wrap-break-word text-xs text-gray-600">
-                  {item.courseTitle} · {item.deliveryLabel} · Due {formatTimestamp(item.dueAt)}
+                  {item.courseTitle} · {item.deliveryLabel} · Due {formatDateTime(item.dueAt)}
                 </span>
               </span>
               <span className="shrink-0 rounded-full bg-teal-100 px-2.5 py-1 text-[11px] font-semibold text-brand-navy">
@@ -332,7 +326,7 @@ export function TeacherDashboardAttention({ data }: { data: TeacherStudentsAtten
                       item.overdueCount === 1 ? 'assignment' : 'assignments'
                     } not submitted`
                 : item.lastActivityAt
-                  ? `Last activity ${formatTimestamp(item.lastActivityAt)}`
+                  ? `Last activity ${formatDateTime(item.lastActivityAt)}`
                   : 'Inactive';
               return (
                 <li key={`${item.studentId}-${item.deliveryId}`}>
