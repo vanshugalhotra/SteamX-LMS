@@ -19,6 +19,7 @@ import { useDelivery } from '@/features/deliveries/queries';
 import { getFieldErrors } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { useCreateDeliveryAssignmentFromTemplate } from '../queries';
 
 function mapTemplateOverrideErrors(fields: Record<string, string>) {
@@ -130,7 +131,7 @@ export function TeacherAssignmentTemplatePage() {
         },
       });
       void navigate(PATHS.teacher.deliveryAssignment(id, created.id), {
-        state: { from: PATHS.teacher.deliveryAssignments(id) },
+        state: { from: PATHS.teacher.deliveryAssignments(id), discardChanges: true },
       });
     } catch (error) {
       const serverFields = mapTemplateOverrideErrors(getFieldErrors(error));
@@ -196,6 +197,16 @@ export function TeacherAssignmentTemplatePage() {
     content = (
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
         {formError && <ActionError failure={formError} />}
+        <UnsavedChangesGuard
+          when={Boolean(
+            title ||
+            description ||
+            clearDescription ||
+            dueAt ||
+            resubmissionOverride !== null ||
+            rubricOverride,
+          )}
+        />
         <fieldset disabled={copy.isPending} className="space-y-3">
           <legend className="mb-2 text-sm font-semibold text-brand-navy">
             Choose an active template

@@ -12,6 +12,7 @@ import type { DeliveryAssignmentItem } from '../model/types';
 import { useDeliveryAssignment } from '../queries';
 import { AssignmentLifecycleActions } from '../components/AssignmentLifecycleActions';
 import { formatDate } from '@/lib/date-helper';
+import { getDeliveryWriteBlocker } from '../config';
 
 function formatDueDate(value: string | null) {
   return value
@@ -130,6 +131,7 @@ export function TeacherAssignmentDetailPage() {
               status={detail.status}
               submissionCount={detail.submissionCount}
               className="contents"
+              blockedReason={getDeliveryWriteBlocker(delivery.data)}
             />
           </div>
           <p className="text-sm text-gray-700">

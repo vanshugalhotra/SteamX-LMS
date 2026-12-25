@@ -11,8 +11,11 @@ import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
 import { FormSection } from '@/components/form/FormSection';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
+import { useDelivery } from '@/features/deliveries/queries';
 import { getFieldErrors } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
+import { getDeliveryWriteBlocker } from '../config';
 import { useDeliveryAssignment, useUpdateDeliveryAssignment } from '../queries';
 
 function toDateTimeLocal(value: string | null) {
@@ -27,6 +30,7 @@ export function TeacherAssignmentEditPage() {
   const { id = '', assignmentId = '' } = useParams();
   const navigate = useNavigate();
   const assignment = useDeliveryAssignment(id, assignmentId);
+  const blockedReason = getDeliveryWriteBlocker(useDelivery(id).data);
   const update = useUpdateDeliveryAssignment();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -70,7 +74,7 @@ export function TeacherAssignmentEditPage() {
         },
       });
       void navigate(PATHS.teacher.deliveryAssignment(id, updated.id), {
-        state: { from: PATHS.teacher.deliveryAssignments(id) },
+        state: { from: PATHS.teacher.deliveryAssignments(id), discardChanges: true },
       });
     } catch (error) {
       const serverFields = getFieldErrors(error);
@@ -103,6 +107,15 @@ export function TeacherAssignmentEditPage() {
     content = (
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
         {formError && <ActionError failure={formError} />}
+        {blockedReason && <Alert>{blockedReason}</Alert>}
+        <UnsavedChangesGuard
+          when={
+            title !== detail.title ||
+            description !== (detail.description ?? '') ||
+            dueAt !== toDateTimeLocal(detail.dueAt) ||
+            allowResubmission !== detail.allowResubmission
+          }
+        />
         {!detail.contentEditable && (
           <Alert>
             The questions in this assignment can&apos;t be changed any more. You can still edit the
@@ -183,7 +196,11 @@ export function TeacherAssignmentEditPage() {
           >
             Cancel
           </Button>
-          <Button type="submit" variant="brand" disabled={update.isPending}>
+          <Button
+            type="submit"
+            variant="brand"
+            disabled={update.isPending || Boolean(blockedReason)}
+          >
             {update.isPending ? 'Saving…' : 'Save changes'}
           </Button>
         </div>

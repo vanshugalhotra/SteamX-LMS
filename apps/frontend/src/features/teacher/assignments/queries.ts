@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { studentCourseKeys, studentDeliveryKeys } from '@/features/student/queries';
+import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import {
   createDeliveryAssignment,
@@ -130,6 +131,14 @@ export function useGradeTeacherSubmission() {
             variables.assignmentId,
           ],
         }),
+        // Graded counts live on the assignment, its lists and the dashboard.
+        queryClient.invalidateQueries({
+          queryKey: teacherAssignmentKeys.detail(variables.deliveryId, variables.assignmentId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: [...teacherAssignmentKeys.all, 'list', variables.deliveryId],
+        }),
+        queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
       ]),
   });
 }

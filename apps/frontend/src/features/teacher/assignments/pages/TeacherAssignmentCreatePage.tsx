@@ -21,6 +21,7 @@ import { ActionError, ErrorState, type ActionFailure } from '@/components/ui/err
 import { RecordError } from '@/components/ui/record-error';
 import { FormSection } from '@/components/form/FormSection';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 import { API_ERROR_CODE, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
@@ -270,13 +271,13 @@ export function TeacherAssignmentCreatePage() {
       });
       createAttempt.renew();
       void navigate(PATHS.teacher.deliveryAssignment(id, created.id), {
-        state: { from: PATHS.teacher.deliveryAssignments(id) },
+        state: { from: PATHS.teacher.deliveryAssignments(id), discardChanges: true },
       });
     } catch (error) {
       if (hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
         createAttempt.renew();
         toast.message('Assignment was already created. The assignments list has been refreshed.');
-        void navigate(backTo);
+        void navigate(backTo, { state: { discardChanges: true } });
         return;
       }
       const mapped = mapServerBlueprintErrors(getFieldErrors(error));
@@ -289,7 +290,12 @@ export function TeacherAssignmentCreatePage() {
   const unavailable =
     delivery.data && (delivery.data.status !== 'ACTIVE' || !delivery.data.subscriptionActive);
   const modules = useMemo(() => outline.data?.modules ?? [], [outline.data?.modules]);
-  const lessons = useMemo(() => modules.flatMap((module) => module.lessons), [modules]);
+  // A teacher-only anchor can never be published, and the anchor cannot be changed later.
+  const lessons = useMemo(
+    () =>
+      modules.flatMap((module) => module.lessons).filter((lesson) => lesson.audience === 'STUDENT'),
+    [modules],
+  );
   const moduleOptions = useMemo<AsyncOption[]>(
     () => modules.map((module) => ({ value: module.id, label: module.title })),
     [modules],
@@ -347,6 +353,18 @@ export function TeacherAssignmentCreatePage() {
     content = (
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
         {formError && <ActionError failure={formError} />}
+        <UnsavedChangesGuard
+          when={[
+            title,
+            description,
+            dueAt,
+            allowResubmission,
+            blueprintItems.length,
+            rubric,
+            moduleId,
+            lessonId,
+          ].some(Boolean)}
+        />
         <FormSection title="Assignment details">
           <FormField label="Title *" error={fieldErrors.title}>
             {(aria) => (
