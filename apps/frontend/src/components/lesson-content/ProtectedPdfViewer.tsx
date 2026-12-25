@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
 import pdfRendererUrl from 'pdfjs-dist/build/pdf.renderer.min.mjs?url';
@@ -7,19 +7,20 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { fetchSchool } from '@/features/admin/schools/api/api';
-import { fetchAssetAccess } from '@/features/admin/assets/api/api';
 import type { AssetAccess } from '@/features/admin/assets/model/types';
 import { fetchSession } from '@/features/auth/api/api';
-import { fetchStudentLessonAssetAccess } from '@/features/student/api/api';
 import type { StudentLearningLessonAssetAccess } from '@/features/student/model/types';
 import { ApiError } from '@/lib/api-client';
 import { getErrorMessage } from '@/lib/api-errors';
 import { ProtectedPdfPage } from './ProtectedPdfPage';
+import {
+  requestAssetAccess,
+  useStableReference,
+  type ProtectedMediaReference,
+} from './protected-access';
 import { Watermark, type WatermarkIdentity } from './Watermark';
 
-export type ProtectedPdfReference =
-  | { kind: 'lesson'; deliveryId: string; lessonId: string; assetId: string }
-  | { kind: 'asset'; assetId: string };
+export type ProtectedPdfReference = ProtectedMediaReference;
 
 interface PdfAccess {
   expiresAt: string;
@@ -51,21 +52,6 @@ const MAX_ZOOM = 2;
 const ZOOM_STEP = 0.25;
 
 class MissingWatermarkIdentityError extends Error {}
-
-function requestPdfAccess(
-  reference: ProtectedPdfReference,
-  signal: AbortSignal,
-): Promise<StudentLearningLessonAssetAccess | AssetAccess> {
-  if (reference.kind === 'lesson') {
-    return fetchStudentLessonAssetAccess(
-      reference.deliveryId,
-      reference.lessonId,
-      reference.assetId,
-      signal,
-    );
-  }
-  return fetchAssetAccess(reference.assetId, signal);
-}
 
 async function resolveWatermarkIdentity(
   access: StudentLearningLessonAssetAccess | AssetAccess,
@@ -134,18 +120,9 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
   const requestVersionRef = useRef(0);
   const pageRefs = useRef(new Map<number, HTMLDivElement>());
   const scrollFrameRef = useRef<number | null>(null);
-  const referenceKind = reference.kind;
-  const assetId = reference.assetId;
-  const deliveryId = reference.kind === 'lesson' ? reference.deliveryId : undefined;
-  const lessonId = reference.kind === 'lesson' ? reference.lessonId : undefined;
-  const stableReference = useMemo<ProtectedPdfReference>(() => {
-    if (referenceKind === 'lesson' && deliveryId !== undefined && lessonId !== undefined) {
-      return { kind: 'lesson', deliveryId, lessonId, assetId };
-    }
-    return { kind: 'asset', assetId };
-  }, [assetId, deliveryId, lessonId, referenceKind]);
+  const stableReference = useStableReference(reference);
   const requestAccess = useCallback(
-    (signal: AbortSignal) => requestPdfAccess(stableReference, signal),
+    (signal: AbortSignal) => requestAssetAccess(stableReference, signal),
     [stableReference],
   );
   const destroyLoadingTask = useCallback(() => {
@@ -347,7 +324,7 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
             >
               <ChevronLeft aria-hidden="true" />
             </Button>
-            <span className="whitespace-nowrap text-sm tabular-nums" aria-live="polite">
+            <span className="whitespace-nowrap text-sm tabular-nums">
               Page {String(currentPage)} of {String(viewer.pageCount)}
             </span>
             <Button
@@ -396,6 +373,7 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
         <div
           ref={setScrollRoot}
           className="protected-pdf-scroll"
+          role="region"
           aria-label="PDF pages"
           onScroll={onScroll}
         >

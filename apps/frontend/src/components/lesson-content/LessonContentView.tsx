@@ -20,8 +20,7 @@ import { getErrorMessage } from '@/lib/api-errors';
 import { scrollToElement } from '@/lib/scroll';
 import { cn } from '@/lib/utils';
 import type { WatermarkIdentity } from './Watermark';
-import type { ProtectedPdfReference } from './ProtectedPdfViewer';
-import type { ProtectedVideoReference } from './ProtectedVideoPlayer';
+import { getReferenceKey, type ProtectedMediaReference } from './protected-access';
 import { RICH_TEXT_CONTENT_CLASS, RICH_TEXT_EXTENSIONS } from './rich-text-extensions';
 import {
   COLUMN_GAPS,
@@ -394,19 +393,17 @@ function AssetBlockView({
   if (archived) return <p className="text-sm text-gray-600">This file has been archived.</p>;
   if (notReady) return <p className="text-sm text-gray-600">This file is not ready to preview.</p>;
 
+  const reference: ProtectedMediaReference = lessonReference
+    ? {
+        kind: 'lesson',
+        deliveryId: lessonReference.deliveryId,
+        lessonId: lessonReference.lessonId,
+        assetId,
+      }
+    : { kind: 'asset', assetId };
+  const referenceKey = getReferenceKey(reference);
+
   if (block.type === 'VIDEO') {
-    const reference: ProtectedVideoReference = lessonReference
-      ? {
-          kind: 'lesson',
-          deliveryId: lessonReference.deliveryId,
-          lessonId: lessonReference.lessonId,
-          assetId,
-        }
-      : { kind: 'asset', assetId };
-    const playerKey =
-      reference.kind === 'lesson'
-        ? `lesson:${reference.deliveryId}:${reference.lessonId}:${reference.assetId}`
-        : `asset:${reference.assetId}`;
     return (
       <figure className="lx-figure">
         <div
@@ -426,7 +423,7 @@ function AssetBlockView({
             }
           >
             <LazyProtectedVideoPlayer
-              key={playerKey}
+              key={referenceKey}
               reference={reference}
               title={asset?.title ?? 'Lesson video'}
             />
@@ -438,18 +435,6 @@ function AssetBlockView({
   }
 
   if (block.type === 'PDF') {
-    const reference: ProtectedPdfReference = lessonReference
-      ? {
-          kind: 'lesson',
-          deliveryId: lessonReference.deliveryId,
-          lessonId: lessonReference.lessonId,
-          assetId,
-        }
-      : { kind: 'asset', assetId };
-    const viewerKey =
-      reference.kind === 'lesson'
-        ? `lesson:${reference.deliveryId}:${reference.lessonId}:${reference.assetId}`
-        : `asset:${reference.assetId}`;
     const title = asset?.title ?? 'Lesson PDF';
     const viewer = (
       <Suspense
@@ -464,7 +449,7 @@ function AssetBlockView({
         }
       >
         <div className="overflow-hidden rounded-xl">
-          <LazyProtectedPdfViewer key={viewerKey} reference={reference} title={title} />
+          <LazyProtectedPdfViewer key={referenceKey} reference={reference} title={title} />
         </div>
       </Suspense>
     );
