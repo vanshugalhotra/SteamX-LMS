@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fetchStudentLessonAssetAccess } from '@/features/student/api/api';
@@ -81,13 +81,17 @@ it('keeps playing when a background access refresh fails because of the network'
   render(<ProtectedVideoPlayer reference={reference} title="Wiring demo" />);
   const video = await screen.findByLabelText('Wiring demo');
 
-  // Coming back to the tab asks for fresh access.
-  document.dispatchEvent(new Event('visibilitychange'));
+  // Coming back to the tab asks for fresh access. The player starts listening in an effect that
+  // can run after the video is already in the DOM, so repeat the event until it is heard.
   await waitFor(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
     expect(fetchStudentLessonAssetAccess).toHaveBeenCalledTimes(2);
   });
 
-  await Promise.resolve();
+  // Let the player handle the failed refresh before checking that nothing changed.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   expect(screen.getByLabelText('Wiring demo')).toBe(video);
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 });
