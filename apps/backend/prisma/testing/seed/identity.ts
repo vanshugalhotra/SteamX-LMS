@@ -1,90 +1,59 @@
-/** Creates the fixed schools, class sections, and login accounts used by manual API tests. */
-import type { PrismaClient } from '../../../src/generated/prisma/client.js';
+/** Creates schools, class sections and login accounts. Accounts that end up inactive are listed in INACTIVE_USERS. */
 import { PasswordService } from '../../../src/auth/services/password.service.js';
 import { buildSteamxId } from '../../../src/users/steamx-id/steamx-id.js';
+import { seedId, type Tx } from './support.js';
 
-const DEV_PASSWORD = 'Testing-password-1';
+export const DEV_PASSWORD = 'Testing-password-1';
 
-export type LoginRecord = {
-  steamxId: string;
-  role: 'admin' | 'teacher' | 'student';
-  school: string;
-  status: 'ACTIVE' | 'INACTIVE';
-};
+export const SCHOOL = { north: seedId(1), south: seedId(2), west: seedId(3) } as const;
 
-export type IdentitySeed = {
-  admin: { id: string; steamxId: string };
-  north: {
-    id: string;
-    sections: { grade5Blue: string; grade5Green: string; grade6All: string };
-    teachers: { ava: string; theo: string; noor: string };
-    students: {
-      alex: string;
-      riley: string;
-      jordan: string;
-      casey: string;
-      drew: string;
-      parker: string;
-    };
-  };
-  south: {
-    id: string;
-    sections: { grade5Blue: string; grade6Red: string; grade7All: string };
-    teachers: { liam: string; maya: string; owen: string };
-    students: {
-      taylor: string;
-      morgan: string;
-      cameron: string;
-      skyler: string;
-      hayden: string;
-      emery: string;
-    };
-  };
-  loginRows: LoginRecord[];
-};
-
-const IDS = {
-  northSchool: '019a0000-0000-7000-8000-000000000001',
-  southSchool: '019a0000-0000-7000-8000-000000000002',
-  northGrade5Blue: '019a0000-0000-7000-8000-000000000011',
-  northGrade5Green: '019a0000-0000-7000-8000-000000000012',
-  northGrade6All: '019a0000-0000-7000-8000-000000000013',
-  southGrade5Blue: '019a0000-0000-7000-8000-000000000014',
-  southGrade6Red: '019a0000-0000-7000-8000-000000000015',
-  southGrade7All: '019a0000-0000-7000-8000-000000000016',
-  admin: '019a0000-0000-7000-8000-000000000021',
-  ava: '019a0000-0000-7000-8000-000000000031',
-  theo: '019a0000-0000-7000-8000-000000000032',
-  noor: '019a0000-0000-7000-8000-000000000033',
-  liam: '019a0000-0000-7000-8000-000000000034',
-  maya: '019a0000-0000-7000-8000-000000000035',
-  owen: '019a0000-0000-7000-8000-000000000036',
-  alex: '019a0000-0000-7000-8000-000000000041',
-  riley: '019a0000-0000-7000-8000-000000000042',
-  jordan: '019a0000-0000-7000-8000-000000000043',
-  casey: '019a0000-0000-7000-8000-000000000044',
-  taylor: '019a0000-0000-7000-8000-000000000045',
-  morgan: '019a0000-0000-7000-8000-000000000046',
-  cameron: '019a0000-0000-7000-8000-000000000047',
-  skyler: '019a0000-0000-7000-8000-000000000048',
-  drew: '019a0000-0000-7000-8000-000000000049',
-  parker: '019a0000-0000-7000-8000-000000000050',
-  hayden: '019a0000-0000-7000-8000-000000000051',
-  emery: '019a0000-0000-7000-8000-000000000052',
+const SECTION = {
+  northGrade5Blue: seedId(11),
+  northGrade5Green: seedId(12),
+  northGrade6: seedId(13),
+  southGrade5Blue: seedId(14),
+  westGrade5: seedId(15),
 } as const;
 
-const SCHOOLS = {
-  north: {
-    id: IDS.northSchool,
+export const ADMIN = { main: seedId(21), second: seedId(22) } as const;
+
+export const TEACHER = {
+  ava: seedId(31),
+  theo: seedId(32),
+  noor: seedId(33),
+  liam: seedId(34),
+  wendy: seedId(35),
+} as const;
+
+export const STUDENT = {
+  alex: seedId(41),
+  riley: seedId(42),
+  casey: seedId(43),
+  jordan: seedId(44),
+  drew: seedId(45),
+  parker: seedId(46),
+  sam: seedId(47),
+  taylor: seedId(48),
+  cameron: seedId(49),
+  winter: seedId(50),
+} as const;
+
+const SCHOOLS = [
+  {
+    id: SCHOOL.north,
     code: 'NORTH',
     name: 'Northstar Learning School',
+    streetAddress: '12 Lake View Road',
     city: 'Portland',
     state: 'Oregon',
     postalCode: '97201',
     country: 'United States',
+    contactName: 'Nadia Flores',
+    contactEmail: 'office@north.test',
+    contactPhone: '+1 503 555 0100',
   },
-  south: {
-    id: IDS.southSchool,
+  {
+    id: SCHOOL.south,
     code: 'SOUTH',
     name: 'Southridge Academy',
     city: 'Austin',
@@ -92,323 +61,193 @@ const SCHOOLS = {
     postalCode: '73301',
     country: 'United States',
   },
-} as const;
+  {
+    id: SCHOOL.west,
+    code: 'WEST',
+    name: 'Westbrook School (closed)',
+    city: 'Denver',
+    state: 'Colorado',
+    postalCode: '80014',
+    country: 'United States',
+  },
+];
+
+const SCHOOL_CODE = new Map(SCHOOLS.map(({ id, code }) => [id as string, code]));
 
 const SECTIONS = [
-  { id: IDS.northGrade5Blue, schoolId: IDS.northSchool, className: 'Grade 5', sectionName: 'Blue' },
   {
-    id: IDS.northGrade5Green,
-    schoolId: IDS.northSchool,
+    id: SECTION.northGrade5Blue,
+    schoolId: SCHOOL.north,
+    className: 'Grade 5',
+    sectionName: 'Blue',
+  },
+  {
+    id: SECTION.northGrade5Green,
+    schoolId: SCHOOL.north,
     className: 'Grade 5',
     sectionName: 'Green',
   },
-  { id: IDS.northGrade6All, schoolId: IDS.northSchool, className: 'Grade 6', sectionName: 'All' },
-  { id: IDS.southGrade5Blue, schoolId: IDS.southSchool, className: 'Grade 5', sectionName: 'Blue' },
-  { id: IDS.southGrade6Red, schoolId: IDS.southSchool, className: 'Grade 6', sectionName: 'Red' },
-  { id: IDS.southGrade7All, schoolId: IDS.southSchool, className: 'Grade 7', sectionName: 'All' },
+  { id: SECTION.northGrade6, schoolId: SCHOOL.north, className: 'Grade 6' },
+  {
+    id: SECTION.southGrade5Blue,
+    schoolId: SCHOOL.south,
+    className: 'Grade 5',
+    sectionName: 'Blue',
+  },
+  { id: SECTION.westGrade5, schoolId: SCHOOL.west, className: 'Grade 5' },
+];
+
+const ADMINS = [
+  { id: ADMIN.main, steamxId: 'STEAMX-ADMIN', name: 'Platform Admin', email: 'admin@steamx.test' },
+  { id: ADMIN.second, steamxId: 'STEAMX-ADMIN-2', name: 'Second Admin', email: null },
 ];
 
 const TEACHERS = [
-  {
-    id: IDS.ava,
-    name: 'Ava Rivers',
-    schoolId: IDS.northSchool,
-    schoolCode: SCHOOLS.north.code,
-    email: 'ava.rivers@north.test',
-    primaryAssignment: 'Robotics',
-    status: 'ACTIVE' as const,
-  },
-  {
-    id: IDS.theo,
-    name: 'Theo Martin',
-    schoolId: IDS.northSchool,
-    schoolCode: SCHOOLS.north.code,
-    email: 'theo.martin@north.test',
-    primaryAssignment: 'Robotics Engineering',
-    status: 'ACTIVE' as const,
-  },
-  {
-    id: IDS.noor,
-    name: 'Noor Patel',
-    schoolId: IDS.northSchool,
-    schoolCode: SCHOOLS.north.code,
-    email: 'noor.patel@north.test',
-    primaryAssignment: 'Robotics Lab',
-    status: 'INACTIVE' as const,
-  },
-  {
-    id: IDS.liam,
-    name: 'Liam Chen',
-    schoolId: IDS.southSchool,
-    schoolCode: SCHOOLS.south.code,
-    email: 'liam.chen@south.test',
-    primaryAssignment: 'Robotics',
-    status: 'ACTIVE' as const,
-  },
-  {
-    id: IDS.maya,
-    name: 'Maya Ortiz',
-    schoolId: IDS.southSchool,
-    schoolCode: SCHOOLS.south.code,
-    email: 'maya.ortiz@south.test',
-    primaryAssignment: 'Robotics Engineering',
-    status: 'ACTIVE' as const,
-  },
-  {
-    id: IDS.owen,
-    name: 'Owen Brooks',
-    schoolId: IDS.southSchool,
-    schoolCode: SCHOOLS.south.code,
-    email: 'owen.brooks@south.test',
-    primaryAssignment: 'Robotics Lab',
-    status: 'INACTIVE' as const,
-  },
+  { id: TEACHER.ava, name: 'Ava Rivers', schoolId: SCHOOL.north, primaryAssignment: 'Robotics' },
+  { id: TEACHER.theo, name: 'Theo Martin', schoolId: SCHOOL.north, primaryAssignment: 'Science' },
+  { id: TEACHER.noor, name: 'Noor Patel', schoolId: SCHOOL.north, primaryAssignment: null },
+  { id: TEACHER.liam, name: 'Liam Chen', schoolId: SCHOOL.south, primaryAssignment: 'Robotics' },
+  { id: TEACHER.wendy, name: 'Wendy Shaw', schoolId: SCHOOL.west, primaryAssignment: 'Robotics' },
 ];
 
 const STUDENTS = [
   {
-    id: IDS.alex,
+    id: STUDENT.alex,
     name: 'Alex Morgan',
-    schoolId: IDS.northSchool,
-    schoolCode: SCHOOLS.north.code,
-    classSectionId: IDS.northGrade5Blue,
-    guardianName: 'Jamie Morgan',
-    status: 'ACTIVE' as const,
+    section: SECTION.northGrade5Blue,
+    guardian: 'Jamie Morgan',
   },
+  { id: STUDENT.riley, name: 'Riley Bennett', section: SECTION.northGrade5Blue, guardian: null },
   {
-    id: IDS.riley,
-    name: 'Riley Bennett',
-    schoolId: IDS.northSchool,
-    schoolCode: SCHOOLS.north.code,
-    classSectionId: IDS.northGrade5Blue,
-    guardianName: 'Robin Bennett',
-    status: 'ACTIVE' as const,
-  },
-  {
-    id: IDS.jordan,
-    name: 'Jordan Ellis',
-    schoolId: IDS.northSchool,
-    schoolCode: SCHOOLS.north.code,
-    classSectionId: IDS.northGrade5Green,
-    guardianName: 'Morgan Ellis',
-    status: 'INACTIVE' as const,
-  },
-  {
-    id: IDS.casey,
+    id: STUDENT.casey,
     name: 'Casey Turner',
-    schoolId: IDS.northSchool,
-    schoolCode: SCHOOLS.north.code,
-    classSectionId: IDS.northGrade6All,
-    guardianName: 'Taylor Turner',
-    status: 'ACTIVE' as const,
+    section: SECTION.northGrade5Blue,
+    guardian: 'Lee Turner',
   },
+  { id: STUDENT.jordan, name: 'Jordan Ellis', section: SECTION.northGrade5Green, guardian: null },
+  { id: STUDENT.drew, name: 'Drew Foster', section: SECTION.northGrade6, guardian: 'Kit Foster' },
+  { id: STUDENT.parker, name: 'Parker Lane', section: SECTION.northGrade6, guardian: null },
+  { id: STUDENT.sam, name: 'Sam Quinn', section: SECTION.northGrade5Blue, guardian: null },
   {
-    id: IDS.drew,
-    name: 'Drew Foster',
-    schoolId: IDS.northSchool,
-    schoolCode: SCHOOLS.north.code,
-    classSectionId: IDS.northGrade5Green,
-    guardianName: 'Cameron Foster',
-    status: 'ACTIVE' as const,
-  },
-  {
-    id: IDS.parker,
-    name: 'Parker Lane',
-    schoolId: IDS.northSchool,
-    schoolCode: SCHOOLS.north.code,
-    classSectionId: IDS.northGrade6All,
-    guardianName: 'Morgan Lane',
-    status: 'ACTIVE' as const,
-  },
-  {
-    id: IDS.taylor,
+    id: STUDENT.taylor,
     name: 'Taylor Reed',
-    schoolId: IDS.southSchool,
-    schoolCode: SCHOOLS.south.code,
-    classSectionId: IDS.southGrade5Blue,
-    guardianName: 'Avery Reed',
-    status: 'ACTIVE' as const,
+    section: SECTION.southGrade5Blue,
+    guardian: 'Avery Reed',
   },
-  {
-    id: IDS.morgan,
-    name: 'Morgan Lee',
-    schoolId: IDS.southSchool,
-    schoolCode: SCHOOLS.south.code,
-    classSectionId: IDS.southGrade5Blue,
-    guardianName: 'Quinn Lee',
-    status: 'INACTIVE' as const,
-  },
-  {
-    id: IDS.cameron,
-    name: 'Cameron Price',
-    schoolId: IDS.southSchool,
-    schoolCode: SCHOOLS.south.code,
-    classSectionId: IDS.southGrade6Red,
-    guardianName: 'Drew Price',
-    status: 'ACTIVE' as const,
-  },
-  {
-    id: IDS.skyler,
-    name: 'Skyler Davis',
-    schoolId: IDS.southSchool,
-    schoolCode: SCHOOLS.south.code,
-    classSectionId: IDS.southGrade7All,
-    guardianName: 'Reese Davis',
-    status: 'ACTIVE' as const,
-  },
-  {
-    id: IDS.hayden,
-    name: 'Hayden Scott',
-    schoolId: IDS.southSchool,
-    schoolCode: SCHOOLS.south.code,
-    classSectionId: IDS.southGrade6Red,
-    guardianName: 'Parker Scott',
-    status: 'ACTIVE' as const,
-  },
-  {
-    id: IDS.emery,
-    name: 'Emery Stone',
-    schoolId: IDS.southSchool,
-    schoolCode: SCHOOLS.south.code,
-    classSectionId: IDS.southGrade7All,
-    guardianName: 'Drew Stone',
-    status: 'ACTIVE' as const,
-  },
+  { id: STUDENT.cameron, name: 'Cameron Price', section: SECTION.southGrade5Blue, guardian: null },
+  { id: STUDENT.winter, name: 'Winter Hale', section: SECTION.westGrade5, guardian: null },
 ];
 
-/** Inserts users and their required profiles together so deferred profile triggers pass at commit. */
-export async function seedIdentity(prisma: PrismaClient): Promise<IdentitySeed> {
-  const [adminRole, teacherRole, studentRole] = await Promise.all([
-    prisma.role.findUniqueOrThrow({ where: { key: 'admin' } }),
-    prisma.role.findUniqueOrThrow({ where: { key: 'teacher' } }),
-    prisma.role.findUniqueOrThrow({ where: { key: 'student' } }),
-  ]);
+const INACTIVE_USERS: string[] = [TEACHER.noor, STUDENT.sam];
+const FIRST_LOGIN_USERS: string[] = [STUDENT.jordan];
+
+export type LoginRow = {
+  steamxId: string;
+  name: string;
+  role: string;
+  school: string;
+  note: string;
+};
+
+/** Creates every account ACTIVE: enrollments and submissions of a later-deactivated student need it. */
+export async function seedIdentity(tx: Tx): Promise<LoginRow[]> {
+  const roles = await tx.role.findMany({ select: { id: true, key: true } });
+  const roleId = (key: string): number => {
+    const role = roles.find((candidate) => candidate.key === key);
+    if (!role) {
+      throw new Error(`Role "${key}" is missing; run the migrations first.`);
+    }
+    return role.id;
+  };
   const passwordHash = await new PasswordService().hash(DEV_PASSWORD);
-  const loginRows: LoginRecord[] = [];
 
-  await prisma.$transaction(async (tx) => {
-    await tx.school.createMany({ data: Object.values(SCHOOLS) });
-    await tx.classSection.createMany({ data: SECTIONS });
-    await tx.user.create({
-      data: {
-        id: IDS.admin,
-        steamxId: 'STEAMX-ADMIN',
-        name: 'Platform Admin',
-        passwordHash,
-        roleId: adminRole.id,
-        userType: 'PLATFORM_STAFF',
-        schoolId: null,
-        mustChangePassword: false,
-      },
-    });
-    loginRows.push({
-      steamxId: 'STEAMX-ADMIN',
-      role: 'admin',
-      school: 'Platform',
-      status: 'ACTIVE',
-    });
+  await tx.school.createMany({ data: SCHOOLS });
+  await tx.classSection.createMany({ data: SECTIONS });
 
-    for (const teacher of TEACHERS) {
-      const steamxId = buildSteamxId(teacher.schoolCode, teacher.name, () => 0);
-      await tx.user.create({
-        data: {
-          id: teacher.id,
-          steamxId,
-          name: teacher.name,
-          email: teacher.email,
-          status: teacher.status,
-          passwordHash,
-          roleId: teacherRole.id,
-          userType: 'SCHOOL_STAFF',
-          schoolId: teacher.schoolId,
-          mustChangePassword: false,
-        },
-      });
-      await tx.teacherProfile.create({
-        data: {
-          userId: teacher.id,
-          schoolId: teacher.schoolId,
-          primaryAssignment: teacher.primaryAssignment,
-        },
-      });
-      loginRows.push({
-        steamxId,
-        role: 'teacher',
-        school: teacher.schoolCode,
-        status: teacher.status,
-      });
-    }
+  const schoolBySection = new Map<string, string>(
+    SECTIONS.map(({ id, schoolId }) => [id, schoolId]),
+  );
+  const students = STUDENTS.map((student) => ({
+    ...student,
+    schoolId: schoolBySection.get(student.section)!,
+  }));
+  // Digits fixed at 000 keep the documented login IDs stable.
+  const schoolAccount = (user: { id: string; name: string; schoolId: string }) => ({
+    id: user.id,
+    name: user.name,
+    schoolId: user.schoolId,
+    steamxId: buildSteamxId(SCHOOL_CODE.get(user.schoolId)!, user.name, () => 0),
+    passwordHash,
+    mustChangePassword: FIRST_LOGIN_USERS.includes(user.id),
+  });
+  const teacherAccounts = TEACHERS.map((teacher) => {
+    const account = schoolAccount(teacher);
+    const [first] = teacher.name.toLowerCase().split(' ');
+    return {
+      ...account,
+      email: `${first}@${SCHOOL_CODE.get(teacher.schoolId)!.toLowerCase()}.test`,
+      roleId: roleId('teacher'),
+      userType: 'SCHOOL_STAFF' as const,
+    };
+  });
+  const studentAccounts = students.map((student) => ({
+    ...schoolAccount(student),
+    roleId: roleId('student'),
+    userType: 'STUDENT' as const,
+  }));
 
-    for (const student of STUDENTS) {
-      const steamxId = buildSteamxId(student.schoolCode, student.name, () => 0);
-      await tx.user.create({
-        data: {
-          id: student.id,
-          steamxId,
-          name: student.name,
-          status: student.status,
-          passwordHash,
-          roleId: studentRole.id,
-          userType: 'STUDENT',
-          schoolId: student.schoolId,
-          mustChangePassword: false,
-        },
-      });
-      await tx.studentProfile.create({
-        data: {
-          userId: student.id,
-          schoolId: student.schoolId,
-          classSectionId: student.classSectionId,
-          guardianName: student.guardianName,
-        },
-      });
-      loginRows.push({
-        steamxId,
-        role: 'student',
-        school: student.schoolCode,
-        status: student.status,
-      });
-    }
+  await tx.user.createMany({
+    data: ADMINS.map((admin) => ({
+      ...admin,
+      passwordHash,
+      mustChangePassword: false,
+      roleId: roleId('admin'),
+      userType: 'PLATFORM_STAFF' as const,
+    })),
+  });
+  await tx.user.createMany({ data: teacherAccounts });
+  await tx.user.createMany({ data: studentAccounts });
+  await tx.teacherProfile.createMany({
+    data: TEACHERS.map(({ id, schoolId, primaryAssignment }) => ({
+      userId: id,
+      schoolId,
+      primaryAssignment,
+    })),
+  });
+  await tx.studentProfile.createMany({
+    data: students.map(({ id, schoolId, section, guardian }) => ({
+      userId: id,
+      schoolId,
+      classSectionId: section,
+      guardianName: guardian,
+    })),
   });
 
-  return {
-    admin: { id: IDS.admin, steamxId: 'STEAMX-ADMIN' },
-    north: {
-      id: IDS.northSchool,
-      sections: {
-        grade5Blue: IDS.northGrade5Blue,
-        grade5Green: IDS.northGrade5Green,
-        grade6All: IDS.northGrade6All,
-      },
-      teachers: { ava: IDS.ava, theo: IDS.theo, noor: IDS.noor },
-      students: {
-        alex: IDS.alex,
-        riley: IDS.riley,
-        jordan: IDS.jordan,
-        casey: IDS.casey,
-        drew: IDS.drew,
-        parker: IDS.parker,
-      },
-    },
-    south: {
-      id: IDS.southSchool,
-      sections: {
-        grade5Blue: IDS.southGrade5Blue,
-        grade6Red: IDS.southGrade6Red,
-        grade7All: IDS.southGrade7All,
-      },
-      teachers: { liam: IDS.liam, maya: IDS.maya, owen: IDS.owen },
-      students: {
-        taylor: IDS.taylor,
-        morgan: IDS.morgan,
-        cameron: IDS.cameron,
-        skyler: IDS.skyler,
-        hayden: IDS.hayden,
-        emery: IDS.emery,
-      },
-    },
-    loginRows,
+  const note = (user: { id: string; schoolId: string }): string => {
+    if (INACTIVE_USERS.includes(user.id)) return 'INACTIVE, login blocked';
+    if (user.schoolId === SCHOOL.west) return 'school INACTIVE, login blocked';
+    return FIRST_LOGIN_USERS.includes(user.id) ? 'must change password' : '';
   };
+  return [
+    ...ADMINS.map(({ steamxId, name }) => ({
+      steamxId,
+      name,
+      role: 'admin',
+      school: '-',
+      note: '',
+    })),
+    ...[...teacherAccounts, ...studentAccounts].map((user) => ({
+      steamxId: user.steamxId,
+      name: user.name,
+      role: user.userType === 'STUDENT' ? 'student' : 'teacher',
+      school: SCHOOL_CODE.get(user.schoolId)!,
+      note: note(user),
+    })),
+  ];
 }
 
-export { DEV_PASSWORD };
+/** Runs last: closes the WEST school and deactivates accounts that already have learning history. */
+export async function deactivateAccounts(tx: Tx): Promise<void> {
+  await tx.user.updateMany({ where: { id: { in: INACTIVE_USERS } }, data: { status: 'INACTIVE' } });
+  await tx.school.update({ where: { id: SCHOOL.west }, data: { status: 'INACTIVE' } });
+}

@@ -1,290 +1,220 @@
-/** Creates a mixed-status course outline and representative validated lesson content. */
-import type { PrismaClient } from '../../../src/generated/prisma/client.js';
-import type { AssetSeed } from './assets.js';
+/** Creates courses, modules and lessons in every status, with lesson content checked by the API's own validator. */
+import type { ContentStatus, LessonAudience } from '../../../src/generated/prisma/client.js';
+import { flattenBlocks } from '../../../src/curriculum/lesson-content/tree/walk-blocks.js';
+import { validateLessonContent } from '../../../src/curriculum/lesson-content/validation/validate-lesson-content.js';
+import {
+  calibrateContent,
+  firstProgramContent,
+  lineFollowerContent,
+  shortContent,
+} from './lesson-content.js';
+import { seedId, type Tx } from './support.js';
 
-export type CurriculumSeed = {
-  lesson: string;
-  learningLessons: {
-    activeStudent: string;
-    archivedAfterRelease: string;
-  };
-  courses: {
-    active: string;
-    expired: string;
-    future: string;
-    renewal: string;
-    cap: string;
-  };
-};
-
-const IDS = {
-  activeCourse: '019a0000-0000-7000-8000-000000000401',
-  expiredCourse: '019a0000-0000-7000-8000-000000000402',
-  futureCourse: '019a0000-0000-7000-8000-000000000403',
-  renewalCourse: '019a0000-0000-7000-8000-000000000404',
-  capCourse: '019a0000-0000-7000-8000-000000000405',
-  draftCourse: '019a0000-0000-7000-8000-000000000406',
-  archivedCourse: '019a0000-0000-7000-8000-000000000407',
-  activeModule: '019a0000-0000-7000-8000-000000000411',
-  draftModule: '019a0000-0000-7000-8000-000000000412',
-  archivedModule: '019a0000-0000-7000-8000-000000000413',
-  unreleasedModule: '019a0000-0000-7000-8000-000000000414',
-  studentLesson: '019a0000-0000-7000-8000-000000000421',
-  teacherLesson: '019a0000-0000-7000-8000-000000000422',
-  draftLesson: '019a0000-0000-7000-8000-000000000423',
-  nestedDraftLesson: '019a0000-0000-7000-8000-000000000424',
-  archivedLesson: '019a0000-0000-7000-8000-000000000425',
-  activeStudentLesson: '019a0000-0000-7000-8000-000000000440',
-  archivedAfterReleaseLesson: '019a0000-0000-7000-8000-000000000441',
-  unreleasedStudentLesson: '019a0000-0000-7000-8000-000000000442',
-  richTextBlock: '019a0000-0000-7000-8000-000000000431',
-  imageBlock: '019a0000-0000-7000-8000-000000000432',
-  videoBlock: '019a0000-0000-7000-8000-000000000433',
-  pdfBlock: '019a0000-0000-7000-8000-000000000434',
-  accordionBlock: '019a0000-0000-7000-8000-000000000435',
-  twoColumnBlock: '019a0000-0000-7000-8000-000000000436',
-  columnTextBlock: '019a0000-0000-7000-8000-000000000437',
-  columnImageBlock: '019a0000-0000-7000-8000-000000000438',
-  teacherTextBlock: '019a0000-0000-7000-8000-000000000439',
+export const COURSE = {
+  robotics: seedId(401),
+  design: seedId(402),
+  math: seedId(403),
+  advanced: seedId(404),
+  drones: seedId(405),
+  draft: seedId(406),
+  archived: seedId(407),
 } as const;
 
-const richText = (text: string) => ({
-  type: 'doc',
-  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-});
+export const MODULE = {
+  sensors: seedId(411),
+  programming: seedId(412),
+  competition: seedId(413),
+  draft: seedId(414),
+  archived: seedId(415),
+  design: seedId(416),
+  math: seedId(417),
+  advanced: seedId(418),
+  drones: seedId(419),
+} as const;
 
-/** Inserts parent content before child rows to satisfy self-relations and database checks. */
-export async function seedCurriculum(
-  prisma: PrismaClient,
-  assets: AssetSeed,
-): Promise<CurriculumSeed> {
-  await prisma.$transaction(async (tx) => {
-    await tx.course.createMany({
-      data: [
-        {
-          id: IDS.activeCourse,
-          title: 'Foundations of Robotics',
-          description: 'Build, program, and test classroom robots.',
-          status: 'ACTIVE',
-        },
-        { id: IDS.expiredCourse, title: 'Expired Subscription Lab', status: 'ACTIVE' },
-        { id: IDS.futureCourse, title: 'Advanced Robotics', status: 'ACTIVE' },
-        { id: IDS.renewalCourse, title: 'Robot Math and Measurement', status: 'ACTIVE' },
-        { id: IDS.capCourse, title: 'Robotics Design Studio', status: 'ACTIVE' },
-        { id: IDS.draftCourse, title: 'Draft Course Example', status: 'DRAFT' },
-        { id: IDS.archivedCourse, title: 'Archived Course Example', status: 'ARCHIVED' },
-      ],
-    });
+export const LESSON = {
+  lineFollower: seedId(421),
+  teacherNotes: seedId(422),
+  calibrate: seedId(423),
+  /** ACTIVE while the seed releases it, then archived by archiveReleasedLesson. */
+  reviewResults: seedId(424),
+  draft: seedId(425),
+  firstProgram: seedId(426),
+  loops: seedId(427),
+  challenge: seedId(428),
+  competitionRules: seedId(429),
+  draftModuleLesson: seedId(430),
+  archivedModuleLesson: seedId(431),
+  design: seedId(432),
+  mathMeasure: seedId(433),
+  mathRatios: seedId(434),
+  advanced: seedId(435),
+  drones: seedId(436),
+} as const;
 
-    await tx.module.createMany({
-      data: [
-        {
-          id: IDS.activeModule,
-          courseId: IDS.activeCourse,
-          title: 'Robot Design and Sensors',
-          position: 1,
-          status: 'ACTIVE',
-        },
-        {
-          id: IDS.draftModule,
-          courseId: IDS.activeCourse,
-          title: 'Draft Module Example',
-          position: 2,
-          status: 'DRAFT',
-        },
-        {
-          id: IDS.archivedModule,
-          courseId: IDS.activeCourse,
-          title: 'Archived Module Example',
-          position: 3,
-          status: 'ARCHIVED',
-        },
-        {
-          id: IDS.unreleasedModule,
-          courseId: IDS.activeCourse,
-          title: 'No Released Lessons',
-          position: 4,
-          status: 'ACTIVE',
-        },
-      ],
-    });
+const COURSES: { id: string; title: string; description?: string; status: ContentStatus }[] = [
+  {
+    id: COURSE.robotics,
+    title: 'Foundations of Robotics',
+    description: 'Build, program, and test classroom robots.',
+    status: 'ACTIVE',
+  },
+  {
+    id: COURSE.design,
+    title: 'Robotics Design Studio',
+    description: 'Sketch and prototype a robot from scratch.',
+    status: 'ACTIVE',
+  },
+  { id: COURSE.math, title: 'Robot Math and Measurement', status: 'ACTIVE' },
+  { id: COURSE.advanced, title: 'Advanced Robotics', status: 'ACTIVE' },
+  { id: COURSE.drones, title: 'Drone Flight Basics', status: 'ACTIVE' },
+  { id: COURSE.draft, title: 'Underwater Robots (draft)', status: 'DRAFT' },
+  { id: COURSE.archived, title: 'Simple Machines (archived)', status: 'ARCHIVED' },
+];
 
-    await tx.lesson.createMany({
-      data: [
-        {
-          id: IDS.studentLesson,
-          moduleId: IDS.activeModule,
-          courseId: IDS.activeCourse,
-          title: 'Build a Line-Following Robot',
-          position: 1,
-          status: 'ACTIVE',
-          audience: 'STUDENT',
-          contentVersion: 7,
-        },
-        {
-          id: IDS.teacherLesson,
-          moduleId: IDS.activeModule,
-          courseId: IDS.activeCourse,
-          title: 'Teacher Robotics Lab Notes',
-          position: 2,
-          status: 'ACTIVE',
-          audience: 'TEACHER_ONLY',
-        },
-        {
-          id: IDS.draftLesson,
-          moduleId: IDS.activeModule,
-          courseId: IDS.activeCourse,
-          title: 'Draft Lesson Example',
-          position: 3,
-          status: 'DRAFT',
-          audience: 'STUDENT',
-        },
-        {
-          id: IDS.nestedDraftLesson,
-          moduleId: IDS.draftModule,
-          courseId: IDS.activeCourse,
-          title: 'Lesson in Draft Module',
-          position: 1,
-          status: 'DRAFT',
-          audience: 'TEACHER_ONLY',
-        },
-        {
-          id: IDS.archivedLesson,
-          moduleId: IDS.archivedModule,
-          courseId: IDS.activeCourse,
-          title: 'Archived Lesson Example',
-          position: 1,
-          status: 'ARCHIVED',
-          audience: 'STUDENT',
-        },
-        {
-          id: IDS.activeStudentLesson,
-          moduleId: IDS.activeModule,
-          courseId: IDS.activeCourse,
-          title: 'Calibrate the Robot Sensors',
-          position: 4,
-          status: 'ACTIVE',
-          audience: 'STUDENT',
-        },
-        {
-          id: IDS.archivedAfterReleaseLesson,
-          moduleId: IDS.activeModule,
-          courseId: IDS.activeCourse,
-          title: 'Review the Sensor Results',
-          position: 5,
-          status: 'ACTIVE',
-          audience: 'STUDENT',
-        },
-        {
-          id: IDS.unreleasedStudentLesson,
-          moduleId: IDS.unreleasedModule,
-          courseId: IDS.activeCourse,
-          title: 'Unreleased Student Lesson',
-          position: 1,
-          status: 'ACTIVE',
-          audience: 'STUDENT',
-        },
-      ],
-    });
+type LessonSeed = {
+  id: string;
+  title: string;
+  status?: ContentStatus;
+  audience?: LessonAudience;
+};
+type ModuleSeed = {
+  id: string;
+  courseId: string;
+  title: string;
+  status?: ContentStatus;
+  lessons: LessonSeed[];
+};
 
-    await tx.lessonBlock.createMany({
-      data: [
-        {
-          id: IDS.richTextBlock,
-          lessonId: IDS.studentLesson,
-          type: 'RICH_TEXT',
-          position: 1,
-          content: richText('A robot follows instructions from its program and sensor inputs.'),
-        },
-        {
-          id: IDS.imageBlock,
-          lessonId: IDS.studentLesson,
-          type: 'IMAGE',
-          assetId: assets.readyImageId,
-          position: 2,
-          content: {
-            alt: 'A labeled robot arm diagram',
-            caption: 'Identify each joint and motor.',
-          },
-        },
-        {
-          id: IDS.videoBlock,
-          lessonId: IDS.studentLesson,
-          type: 'VIDEO',
-          assetId: assets.readyVideoId,
-          position: 3,
-          content: { caption: 'Watch the robot follow a track.' },
-        },
-        {
-          id: IDS.pdfBlock,
-          lessonId: IDS.studentLesson,
-          type: 'PDF',
-          assetId: assets.readyPdfId,
-          position: 4,
-          content: { caption: 'Use the build guide during the lab.' },
-        },
-        {
-          id: IDS.accordionBlock,
-          lessonId: IDS.studentLesson,
-          type: 'ACCORDION',
-          position: 5,
-          content: {
-            title: 'Think like an engineer',
-            body: richText('How could you make the robot turn more accurately?'),
-          },
-        },
-        {
-          id: IDS.twoColumnBlock,
-          lessonId: IDS.studentLesson,
-          type: 'TWO_COLUMN',
-          position: 6,
-          content: {},
-        },
-        {
-          id: IDS.teacherTextBlock,
-          lessonId: IDS.teacherLesson,
-          type: 'RICH_TEXT',
-          position: 1,
-          content: richText('Check the motors, sensors, and battery before the robotics lab.'),
-        },
-      ],
-    });
+// Positions follow array order. Status defaults to ACTIVE and audience to STUDENT.
+const MODULES: ModuleSeed[] = [
+  {
+    id: MODULE.sensors,
+    courseId: COURSE.robotics,
+    title: 'Robot Design and Sensors',
+    lessons: [
+      { id: LESSON.lineFollower, title: 'Build a Line-Following Robot' },
+      { id: LESSON.teacherNotes, title: 'Teacher Lab Notes', audience: 'TEACHER_ONLY' },
+      { id: LESSON.calibrate, title: 'Calibrate the Robot Sensors' },
+      { id: LESSON.reviewResults, title: 'Review the Sensor Results' },
+      { id: LESSON.draft, title: 'Infrared Sensors (draft)', status: 'DRAFT' },
+    ],
+  },
+  {
+    id: MODULE.programming,
+    courseId: COURSE.robotics,
+    title: 'Programming Robots',
+    lessons: [
+      { id: LESSON.firstProgram, title: 'Your First Robot Program' },
+      { id: LESSON.loops, title: 'Loops and Decisions' },
+      { id: LESSON.challenge, title: 'Autonomous Challenge' },
+    ],
+  },
+  {
+    id: MODULE.competition,
+    courseId: COURSE.robotics,
+    title: 'Competition Day',
+    lessons: [{ id: LESSON.competitionRules, title: 'Rules and Scoring' }],
+  },
+  {
+    id: MODULE.draft,
+    courseId: COURSE.robotics,
+    title: 'Robot Teams (draft)',
+    status: 'DRAFT',
+    lessons: [{ id: LESSON.draftModuleLesson, title: 'Working as a Team', status: 'DRAFT' }],
+  },
+  {
+    id: MODULE.archived,
+    courseId: COURSE.robotics,
+    title: 'Paper Robots (archived)',
+    status: 'ARCHIVED',
+    lessons: [{ id: LESSON.archivedModuleLesson, title: 'Fold a Robot', status: 'ARCHIVED' }],
+  },
+  {
+    id: MODULE.design,
+    courseId: COURSE.design,
+    title: 'From Sketch to Prototype',
+    lessons: [{ id: LESSON.design, title: 'Sketch Your Robot' }],
+  },
+  {
+    id: MODULE.math,
+    courseId: COURSE.math,
+    title: 'Measuring Movement',
+    lessons: [
+      { id: LESSON.mathMeasure, title: 'Measure Wheel Distance' },
+      { id: LESSON.mathRatios, title: 'Gear Ratios' },
+    ],
+  },
+  {
+    id: MODULE.advanced,
+    courseId: COURSE.advanced,
+    title: 'Computer Vision',
+    lessons: [{ id: LESSON.advanced, title: 'How Robots See' }],
+  },
+  {
+    id: MODULE.drones,
+    courseId: COURSE.drones,
+    title: 'First Flight',
+    lessons: [{ id: LESSON.drones, title: 'Hover and Land' }],
+  },
+];
 
-    await tx.lessonBlock.createMany({
-      data: [
-        {
-          id: IDS.columnTextBlock,
-          lessonId: IDS.studentLesson,
-          parentBlockId: IDS.twoColumnBlock,
-          columnIndex: 0,
-          type: 'RICH_TEXT',
-          content: richText('A sensor detects the line and sends input to the controller.'),
-        },
-        {
-          id: IDS.columnImageBlock,
-          lessonId: IDS.studentLesson,
-          parentBlockId: IDS.twoColumnBlock,
-          columnIndex: 1,
-          type: 'IMAGE',
-          assetId: assets.readyImageId,
-          content: { alt: 'The same robot arm diagram in a column' },
-        },
-      ],
-    });
+// "Gear Ratios" is left out on purpose: an ACTIVE lesson with no content.
+const LESSON_CONTENT: Record<string, Record<string, unknown>[]> = {
+  [LESSON.lineFollower]: lineFollowerContent,
+  [LESSON.teacherNotes]: shortContent('Check motors, sensors and batteries before the lab.'),
+  [LESSON.calibrate]: calibrateContent,
+  [LESSON.reviewResults]: shortContent('Compare your readings with another team.'),
+  [LESSON.draft]: shortContent('Infrared light is invisible to people. More to come.'),
+  [LESSON.firstProgram]: firstProgramContent,
+  [LESSON.loops]: shortContent('A loop repeats steps. A decision chooses between steps.'),
+  [LESSON.challenge]: shortContent('Finish the course without touching the robot.'),
+  [LESSON.competitionRules]: shortContent('Each team has three minutes and two attempts.'),
+  [LESSON.archivedModuleLesson]: shortContent('Fold the paper along the dotted lines.'),
+  [LESSON.design]: shortContent('Draw your robot from the front, the side and the top.'),
+  [LESSON.mathMeasure]: shortContent('Distance = wheel circumference x number of turns.'),
+  [LESSON.advanced]: shortContent('A camera turns light into a grid of numbers.'),
+  [LESSON.drones]: shortContent('Hover at one metre for ten seconds, then land slowly.'),
+};
+
+export async function seedCurriculum(tx: Tx): Promise<void> {
+  await tx.course.createMany({ data: COURSES });
+
+  const positions = new Map<string, number>();
+  await tx.module.createMany({
+    data: MODULES.map(({ id, courseId, title, status = 'ACTIVE' }) => {
+      const position = (positions.get(courseId) ?? 0) + 1;
+      positions.set(courseId, position);
+      return { id, courseId, title, status, position };
+    }),
+  });
+  await tx.lesson.createMany({
+    data: MODULES.flatMap((module) =>
+      module.lessons.map(({ id, title, status = 'ACTIVE', audience = 'STUDENT' }, index) => ({
+        id,
+        moduleId: module.id,
+        courseId: module.courseId,
+        title,
+        status,
+        audience,
+        position: index + 1,
+        contentVersion: LESSON_CONTENT[id] ? 1 : 0,
+      })),
+    ),
   });
 
-  return {
-    lesson: IDS.studentLesson,
-    learningLessons: {
-      activeStudent: IDS.activeStudentLesson,
-      archivedAfterRelease: IDS.archivedAfterReleaseLesson,
-    },
-    courses: {
-      active: IDS.activeCourse,
-      expired: IDS.expiredCourse,
-      future: IDS.futureCourse,
-      renewal: IDS.renewalCourse,
-      cap: IDS.capCourse,
-    },
-  };
+  for (const [lessonId, blocks] of Object.entries(LESSON_CONTENT)) {
+    const result = validateLessonContent({ blocks });
+    if (!result.ok) {
+      throw new Error(`Seed content of lesson ${lessonId}: ${JSON.stringify(result.issues)}`);
+    }
+    const { topLevel, children } = flattenBlocks(result.blocks, lessonId);
+    await tx.lessonBlock.createMany({ data: topLevel });
+    await tx.lessonBlock.createMany({ data: children });
+  }
+}
+
+/** A released lesson that is archived later must stay readable for students. */
+export async function archiveReleasedLesson(tx: Tx): Promise<void> {
+  await tx.lesson.update({ where: { id: LESSON.reviewResults }, data: { status: 'ARCHIVED' } });
 }
