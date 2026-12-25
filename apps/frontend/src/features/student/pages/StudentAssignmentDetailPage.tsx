@@ -4,7 +4,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessage, isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import {
   useStudentAssignmentDetail,
@@ -116,7 +116,7 @@ export function StudentAssignmentDetailPage() {
     );
   }
 
-  if (isApiStatus(detailQuery.error, 404) || isApiStatus(outlineQuery.error, 404)) {
+  if (isStatus404(detailQuery.error) || isStatus404(outlineQuery.error)) {
     return (
       <section className="space-y-4" aria-labelledby="assignment-detail-title">
         <h1 id="assignment-detail-title" tabIndex={-1} className="text-[22px] font-semibold">

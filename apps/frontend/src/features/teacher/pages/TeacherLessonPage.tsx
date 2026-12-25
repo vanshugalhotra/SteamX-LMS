@@ -8,8 +8,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useDelivery } from '@/features/deliveries/queries';
 import { StudentLessonContent } from '@/features/student/components/StudentLessonContent';
 import { useStudentLessonContent } from '@/features/student/queries';
-import { ApiError } from '@/lib/api-client';
-import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
+import { API_ERROR_CODE, getErrorMessage, hasErrorCode, isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import type { TeacherOutlineLesson } from '../lessons/lesson-outline';
 import { useTeacherLessonOutline } from '../lessons/queries';
@@ -81,7 +80,7 @@ export function TeacherLessonPage() {
   }
   const loadError = outlineQuery.error ?? deliveryQuery.error;
   if (loadError) {
-    const notFound = loadError instanceof ApiError && loadError.status === 404;
+    const notFound = isStatus404(loadError);
     return notFound ? (
       <LessonState
         deliveryId={id}
@@ -132,7 +131,7 @@ export function TeacherLessonPage() {
         content can&apos;t be opened.
       </Alert>
     );
-  } else if (contentQuery.error instanceof ApiError && contentQuery.error.status === 404) {
+  } else if (isStatus404(contentQuery.error)) {
     body = (
       <Alert>
         Lesson unavailable. It may no longer exist, the delivery may be inactive, or you may not be
