@@ -1,8 +1,8 @@
+import { useEffect } from 'react';
 import { DirectoryList } from '@/components/list/DirectoryList';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { Pagination } from '@/components/ui/pagination';
 import { useListParams } from '@/lib/use-list-params';
-import { cn } from '@/lib/utils';
 import { useSchoolNames } from '../../schools/queries';
 import type { UserListItem, UserRoleKey, UserStatusFilter } from '../model/types';
 import { useUsers } from '../queries';
@@ -25,7 +25,6 @@ interface UserDirectoryProps {
   searchMaxLength: number;
   editPath: (id: string) => string;
   currentId?: string;
-  rail?: boolean;
 }
 
 export function UserDirectory({
@@ -36,11 +35,10 @@ export function UserDirectory({
   searchMaxLength,
   editPath,
   currentId,
-  rail = false,
 }: UserDirectoryProps) {
   const { search, setSearch, filter, setFilter, q, page, setPage } =
     useListParams<UserStatusFilter>('ALL');
-  const { data, isPending, isError, error, refetch } = useUsers({
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useUsers({
     page,
     limit: pageSize,
     q,
@@ -48,6 +46,13 @@ export function UserDirectory({
     status: filter,
   });
   const schoolNames = useSchoolNames();
+
+  // A status change or delete can leave the current page past the end.
+  const lastPage = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
+  const pastEnd = data !== undefined && !isPlaceholderData && data.page > lastPage;
+  useEffect(() => {
+    if (pastEnd) setPage(lastPage);
+  }, [pastEnd, lastPage, setPage]);
   const titleId = `${singular}-directory-title`;
 
   const toCard = (u: UserListItem) => ({
@@ -70,16 +75,15 @@ export function UserDirectory({
       placeholder={`Search ${plural} by name or SteamX ID...`}
       label={`Search ${plural}`}
       maxLength={searchMaxLength}
-      className={rail ? 'w-full max-w-none' : undefined}
+      className="w-full max-w-none"
     />
   );
   const statusFilters = (
     <ListToolbar
-      variant={rail ? undefined : 'segmented'}
       filters={USER_STATUS_FILTERS(plural)}
       filter={filter}
       onFilterChange={setFilter}
-      filterLabel={rail ? 'Filter by account status' : 'Filter by status'}
+      filterLabel="Filter by account status"
     />
   );
 
@@ -88,24 +92,15 @@ export function UserDirectory({
       aria-labelledby={titleId}
       className="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
     >
-      <div className={cn(rail ? 'space-y-4' : 'flex flex-wrap items-center gap-x-6 gap-y-4')}>
+      <div className="space-y-4">
         <div className="min-w-0 shrink-0">
           <h2 id={titleId} className="text-lg font-semibold">
             {singular.charAt(0).toUpperCase() + singular.slice(1)} Directory
           </h2>
           <p className="mt-0.5 text-xs text-gray-600">Search and browse registered {plural}.</p>
         </div>
-        {rail ? (
-          <>
-            {searchBox}
-            {statusFilters}
-          </>
-        ) : (
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-            {searchBox}
-            {statusFilters}
-          </div>
-        )}
+        {searchBox}
+        {statusFilters}
       </div>
 
       <div className="mt-4 rounded-2xl bg-gray-50 p-3">
@@ -120,7 +115,7 @@ export function UserDirectory({
           loadingLabel={`Loading ${plural}`}
           currentId={currentId}
           cardLayout="compact"
-          columns={rail ? 1 : 2}
+          columns={1}
         />
         {data && data.total > 0 && (
           <Pagination

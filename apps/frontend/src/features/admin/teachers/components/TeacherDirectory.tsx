@@ -12,7 +12,6 @@ export function TeacherDirectory({ currentId }: { currentId?: string }) {
       searchMaxLength={TEACHERS_SEARCH_MAX_LENGTH}
       editPath={PATHS.admin.teacherEdit}
       currentId={currentId}
-      rail
     />
   );
 }

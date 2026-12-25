@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
+import { getErrorKind } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useUser } from '../../users/queries';
 import { AdminDirectory } from '../components/AdminDirectory';
@@ -17,6 +18,9 @@ export function AdminEditPage() {
   // A teacher's or student's id must not open the admin form.
   const wrongType = user !== undefined && user.userType !== 'PLATFORM_STAFF';
 
+  // A failed background refetch keeps the form, with whatever is typed or shown in it.
+  const failed = wrongType || !user || getErrorKind(error) === 'not-found';
+
   let content;
   if (isPending) {
     content = (
@@ -26,7 +30,7 @@ export function AdminEditPage() {
         aria-label="Loading admin"
       />
     );
-  } else if (wrongType || error) {
+  } else if (failed) {
     content = (
       <RecordError
         resource="Admin"
@@ -40,7 +44,7 @@ export function AdminEditPage() {
     content = <AdminForm key={user.id} admin={user} onCancel={backToList} />;
   }
 
-  if (isPending || wrongType || error) {
+  if (isPending || failed) {
     content = (
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
         <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6">

@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
+import { getErrorKind } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useClassSection } from '../../class-sections/queries';
 import { classSectionLabel } from '../../class-sections/model/types';
@@ -25,6 +26,9 @@ export function StudentEditPage() {
   const schoolName = user?.schoolId ? (schoolNames.get(user.schoolId) ?? '') : '';
   const classLabel = section.data ? classSectionLabel(section.data) : '';
 
+  // A failed background refetch keeps the form, with whatever is typed or shown in it.
+  const failed = wrongType || !user || getErrorKind(error) === 'not-found';
+
   let content;
   if (isPending) {
     content = (
@@ -34,7 +38,7 @@ export function StudentEditPage() {
         aria-label="Loading student"
       />
     );
-  } else if (wrongType || error) {
+  } else if (failed) {
     content = (
       <RecordError
         resource="Student"
@@ -56,7 +60,7 @@ export function StudentEditPage() {
     );
   }
 
-  if (isPending || wrongType || error) {
+  if (isPending || failed) {
     content = (
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
         <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6">

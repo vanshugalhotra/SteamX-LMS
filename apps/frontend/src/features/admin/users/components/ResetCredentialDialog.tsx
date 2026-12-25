@@ -58,6 +58,7 @@ export function ResetCredentialDialog({
     setSlip(null);
     setFormError(null);
     reset();
+    resetPassword.reset();
     onClose();
   };
 

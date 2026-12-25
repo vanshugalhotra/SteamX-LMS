@@ -49,7 +49,7 @@ vi.mock('../../users/queries', () => ({
   useUpdateUserStatus: () => ({ mutateAsync: statusMock, isPending: false }),
   useDeleteUser: () => ({ mutateAsync: deleteMock }),
   useRenameSteamxId: () => ({ mutateAsync: renameMock, isPending: false }),
-  useResetUserPassword: () => ({ mutateAsync: resetMock, isPending: false }),
+  useResetUserPassword: () => ({ mutateAsync: resetMock, reset: vi.fn(), isPending: false }),
   useSameNameUser: sameNameMock,
 }));
 vi.mock('../../schools/queries', () => ({
@@ -103,16 +103,20 @@ const student: User = {
   },
 };
 
-function renderPage(path: string) {
-  return render(
+function studentRoutes(path: string) {
+  return (
     <TestRouter initialEntries={[path]}>
       <Routes>
         <Route path={PATHS.admin.students} element={<StudentsPage />} />
         <Route path={PATHS.admin.studentNew} element={<StudentCreatePage />} />
         <Route path={PATHS.admin.studentEdit(':id')} element={<StudentEditPage />} />
       </Routes>
-    </TestRouter>,
+    </TestRouter>
   );
+}
+
+function renderPage(path: string) {
+  return render(studentRoutes(path));
 }
 
 beforeEach(() => {
@@ -455,6 +459,63 @@ describe('Students pages', () => {
     await user.click(screen.getByRole('combobox', { name: /Class section/ }));
     await user.click(screen.getByRole('option', { name: 'Grade 5 - A' }));
     expect(screen.getByText(/does not change the student’s deliveries/)).toBeInTheDocument();
+  });
+
+  it('keeps edited fields and leaves status alone when newer data arrives', async () => {
+    const user = userEvent.setup();
+    const view = renderPage(PATHS.admin.studentEdit(student.id));
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), ' edited');
+
+    // Another admin deactivated the student and changed the guardian.
+    useUserMock.mockReturnValue({
+      data: {
+        ...student,
+        status: 'INACTIVE',
+        profile: { ...student.profile, guardianName: 'New Guardian' },
+      },
+      isPending: false,
+      error: null,
+      refetch: refetchMock,
+    });
+    view.rerender(studentRoutes(PATHS.admin.studentEdit(student.id)));
+
+    expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveValue('Alex Student edited');
+    expect(screen.getByRole('textbox', { name: /Guardian name/ })).toHaveValue('New Guardian');
+    // The edit is still unsaved, so leaving asks first.
+    await user.click(screen.getAllByRole('link', { name: 'Students' })[0]);
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(updateMock).toHaveBeenCalledWith({
+        id: student.id,
+        body: {
+          name: 'Alex Student edited',
+          guardianName: 'New Guardian',
+          classSectionId: student.profile?.classSectionId,
+        },
+      });
+    });
+    expect(statusMock).not.toHaveBeenCalled();
+
+    // Saved, so leaving does not ask about unsaved changes.
+    await user.click(screen.getAllByRole('link', { name: 'Students' })[0]);
+    expect(await screen.findByRole('heading', { name: 'Students' })).toBeInTheDocument();
+  });
+
+  it('changes status when the admin changed it', async () => {
+    const user = userEvent.setup();
+    const view = renderPage(PATHS.admin.studentEdit(student.id));
+    await user.click(screen.getByRole('radio', { name: 'Inactive' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save and deactivate' }));
+    await waitFor(() => {
+      expect(statusMock).toHaveBeenCalledWith({ id: student.id, status: 'INACTIVE' });
+    });
+
+    // Once saved, the status is no longer an edit: a later change elsewhere shows up.
+    useUserMock.mockReturnValue({ data: { ...student }, isPending: false, error: null });
+    view.rerender(studentRoutes(PATHS.admin.studentEdit(student.id)));
+    expect(screen.getByRole('radio', { name: 'Active' })).toBeChecked();
   });
 
   it('does not show the directory on the create page', () => {

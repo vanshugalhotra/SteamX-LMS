@@ -105,7 +105,11 @@ export function useActiveStudentSearch(search: string, schoolId: string): AsyncS
 }
 
 export function useUser(id: string) {
-  return useQuery({ queryKey: userKeys.detail(id), queryFn: () => fetchUser(id) });
+  return useQuery({
+    queryKey: userKeys.detail(id),
+    queryFn: () => fetchUser(id),
+    enabled: id !== '',
+  });
 }
 
 // Mutations invalidate `userKeys.all`, so lists and details refresh together (delete is the exception).
@@ -130,6 +134,8 @@ function useCreateUserMutation<TPayload>(mutationFn: (payload: TPayload) => Prom
   const invalidate = useInvalidateUsers();
   return useMutation({
     mutationFn,
+    // The variables hold the new password; drop them as soon as nothing is watching.
+    gcTime: 0,
     onSuccess: invalidate,
     onError: (error) =>
       hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST) ? invalidate() : undefined,
@@ -179,6 +185,7 @@ export function useResetUserPassword() {
   return useMutation({
     mutationFn: ({ id, newPassword }: { id: string; newPassword: string }) =>
       resetUserPassword(id, newPassword),
+    gcTime: 0,
     onSuccess: invalidate,
   });
 }
