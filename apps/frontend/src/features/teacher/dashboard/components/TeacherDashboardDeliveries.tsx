@@ -2,17 +2,7 @@ import { Link } from 'react-router';
 import { PATHS } from '@/lib/paths';
 import type { TeacherDashboardDelivery } from '../model/types';
 import { DashboardEmptyState, DashboardPanel } from './DashboardPanel';
-
-function formatDate(value: string) {
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(undefined, {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }).format(date);
-}
+import { formatDayMonthYear } from '@/lib/date-helper';
 
 function DeliveryCard({ delivery }: { delivery: TeacherDashboardDelivery }) {
   const nudge =
@@ -37,7 +27,7 @@ function DeliveryCard({ delivery }: { delivery: TeacherDashboardDelivery }) {
           </p>
           {delivery.subscriptionEndsOn && (
             <p className="mt-2 inline-flex rounded-full bg-yellow-100 px-3 py-1 text-xs font-medium text-brand-navy">
-              Subscription ending soon · {formatDate(delivery.subscriptionEndsOn)}
+              Subscription ending soon · {formatDayMonthYear(delivery.subscriptionEndsOn)}
             </p>
           )}
         </div>

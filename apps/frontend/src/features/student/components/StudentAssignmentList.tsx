@@ -6,16 +6,11 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { PATHS } from '@/lib/paths';
 import type { StudentAssignmentListItem } from '../queries';
+import { formatWeekdayDateTime } from '@/lib/date-helper';
 
 function formatDueDate(value: string | null) {
   if (!value) return 'No due date';
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(new Date(value));
+  return formatWeekdayDateTime(value);
 }
 
 function dueCopy(item: StudentAssignmentListItem) {

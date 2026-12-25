@@ -6,6 +6,7 @@ import type {
   ExpiringSubscriptionItem,
   RecentlyExpiredSubscriptionItem,
 } from '../model/types';
+import { formatDayMonthYear } from '@/lib/date-helper';
 
 interface TimelineEntry {
   schoolName: string;
@@ -19,17 +20,6 @@ interface TimelineEntry {
 interface SubscriptionHealthPanelProps {
   summary: AdminDashboardSummary;
   attention: AdminDashboardAttention;
-}
-
-function formatDate(value: string) {
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(undefined, {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }).format(date);
 }
 
 function timelineEntries(data: AdminDashboardAttention): TimelineEntry[] {
@@ -184,7 +174,7 @@ export function SubscriptionHealthPanel({ summary, attention }: SubscriptionHeal
                     <span className="text-right text-xs">
                       <span className="block">{offsetLabel}</span>
                       <span className="block font-normal text-gray-600">
-                        {formatDate(entry.endDate)}
+                        {formatDayMonthYear(entry.endDate)}
                       </span>
                     </span>
                   </Link>
