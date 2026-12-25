@@ -1,63 +1,36 @@
 import { cn } from '@/lib/utils';
-import logoMark from '@/assets/steamx-mark.png';
-import logoWordmark from '@/assets/steamx-wordmark.png';
+import logoLockup from '@/assets/steamx-lockup-transparent.webp';
 
 interface LogoProps {
+  /** Set a width here; the height follows the logo's own proportions. */
   className?: string;
-  markClassName?: string;
-  accent?: 'white' | 'teal';
-  variant?: 'compact' | 'wordmark';
-  /** Mark + wordmark size for the default lockup. */
-  size?: 'md' | 'lg';
+  /** Shows only the symbol from the lg breakpoint, for the collapsed sidebar. */
+  collapsed?: boolean;
 }
 
-export function Logo({
-  className,
-  markClassName,
-  accent = 'teal',
-  variant = 'wordmark',
-  size = 'md',
-}: LogoProps) {
-  if (variant === 'compact') {
-    return (
-      <span className={cn('inline-flex items-center', className)}>
-        <img
-          className={cn('size-12 object-contain sm:size-14', markClassName)}
-          src={logoMark}
-          alt=""
-        />
-        <img
-          className="-ml-4 h-auto w-28 object-contain sm:w-36"
-          src={logoWordmark}
-          alt="SteamX, Curiosity to Creation"
-        />
-      </span>
-    );
-  }
-
-  if (accent === 'teal') {
-    return (
-      <span className={cn('inline-flex items-center', className)}>
-        <img
-          className="h-auto w-52 max-w-full object-contain"
-          src={logoWordmark}
-          alt="SteamX, Curiosity to Creation"
-        />
-      </span>
-    );
-  }
-
+/**
+ * The client's logo: steamx-lockup.png with only its white background removed. Do not redraw,
+ * recolour, stretch or animate it. The frame crops the file's empty margin (or, when collapsed,
+ * everything but the symbol). The wordmark is navy, so never place it on a dark surface.
+ */
+export function Logo({ className, collapsed = false }: LogoProps) {
   return (
-    <span className={cn('inline-flex items-center', className)}>
+    <span
+      className={cn(
+        'relative block aspect-4/1 w-46 shrink-0 overflow-hidden',
+        className,
+        collapsed && 'lg:aspect-square lg:w-12',
+      )}
+    >
       <img
-        className={cn('object-contain', size === 'lg' ? 'size-20' : 'size-12')}
-        src={logoMark}
-        alt=""
-      />
-      <img
-        className={cn('h-auto object-contain', size === 'lg' ? '-ml-6 w-60' : '-ml-4 w-36')}
-        src={logoWordmark}
+        src={logoLockup}
         alt="SteamX, Curiosity to Creation"
+        width={1086}
+        height={362}
+        className={cn(
+          'absolute top-[-22%] left-[-4%] h-auto w-[108.6%] max-w-none',
+          collapsed && 'lg:top-[-14.75%] lg:left-[-14.39%] lg:w-[390.6%]',
+        )}
       />
     </span>
   );

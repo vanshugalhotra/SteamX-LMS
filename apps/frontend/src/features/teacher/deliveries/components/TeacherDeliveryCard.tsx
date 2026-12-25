@@ -60,7 +60,7 @@ export function TeacherDeliveryCard({ delivery }: { delivery: TeacherDelivery })
           </ButtonLink>
           <ButtonLink
             to={PATHS.teacher.deliveryAssignments(delivery.id)}
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="rounded-full"
             aria-label={`View assignments for ${delivery.displayName}`}

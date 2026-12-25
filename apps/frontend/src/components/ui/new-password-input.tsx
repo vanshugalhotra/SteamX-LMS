@@ -37,7 +37,7 @@ export function NewPasswordInput({
         {allowGenerate && (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             className="h-auto"
             disabled={disabled}
             onClick={() => {

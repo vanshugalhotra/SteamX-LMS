@@ -42,7 +42,7 @@ export function StudentLessonViewer({
           </p>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             aria-label={outlineOpen ? 'Hide course content' : 'Show course content'}
             aria-controls="student-course-outline"

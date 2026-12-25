@@ -83,7 +83,7 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
           </ButtonLink>
           <ButtonLink
             to={PATHS.admin.deliveryStudents(delivery.id)}
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="flex-1"
           >

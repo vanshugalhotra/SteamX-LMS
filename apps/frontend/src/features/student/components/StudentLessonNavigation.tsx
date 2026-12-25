@@ -43,12 +43,16 @@ export function StudentLessonNavigation({
       <div className="flex flex-wrap items-center justify-end gap-3">
         {completionAction}
         {next ? (
-          <ButtonLink to={PATHS.student.lesson(deliveryId, next.id)} variant="dark" size="default">
+          <ButtonLink
+            to={PATHS.student.lesson(deliveryId, next.id)}
+            variant="secondary"
+            size="default"
+          >
             Next lesson
             <ChevronRight className="size-4" aria-hidden="true" />
           </ButtonLink>
         ) : (
-          <Button type="button" variant="dark" size="default" disabled>
+          <Button type="button" variant="secondary" size="default" disabled>
             Next lesson
             <ChevronRight className="size-4" aria-hidden="true" />
           </Button>

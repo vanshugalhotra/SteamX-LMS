@@ -110,7 +110,7 @@ export function AssignmentLifecycleActions({
         {status === 'PUBLISHED' && (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size={size}
             className="rounded-lg"
             onClick={() => {

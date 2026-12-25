@@ -94,7 +94,7 @@ export function CredentialSlip({ data, onDone }: CredentialSlipProps) {
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => {
             void copySlip(data);
@@ -104,7 +104,7 @@ export function CredentialSlip({ data, onDone }: CredentialSlipProps) {
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => {
             printSlip(data);
@@ -114,7 +114,7 @@ export function CredentialSlip({ data, onDone }: CredentialSlipProps) {
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => {
             downloadSlip(data);

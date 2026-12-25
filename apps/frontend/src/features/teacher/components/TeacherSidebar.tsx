@@ -33,21 +33,9 @@ export function TeacherSidebar() {
           <Link
             to={PATHS.teacher.dashboard}
             aria-label="Teacher home"
-            className={cn('group', compact && 'lg:mx-auto')}
+            className={cn(compact && 'lg:mx-auto')}
           >
-            <Logo
-              key={`teacher-logo-${compact ? 'compact' : 'expanded'}`}
-              accent="teal"
-              variant="compact"
-              markClassName={cn(
-                'transition-transform duration-300 ease-out',
-                compact && 'portal-logo-collapse',
-                'motion-safe:group-hover:rotate-12 motion-safe:group-hover:scale-110 motion-reduce:transition-none',
-              )}
-              className={
-                compact ? 'lg:[&>img:first-child]:size-16 lg:[&>img+img]:hidden' : undefined
-              }
-            />
+            <Logo collapsed={compact} />
           </Link>
           <LogoutButton className="lg:hidden" />
         </div>
@@ -98,7 +86,10 @@ export function TeacherSidebar() {
             <span className={cn(compact && 'lg:sr-only')}>My Assignments</span>
           </Link>
         </nav>
-        <PortalSidebarAccount compact={compact} className="hidden lg:block" />
+        <PortalSidebarAccount
+          compact={compact}
+          className="mt-auto hidden border-t border-border pt-3 lg:flex"
+        />
         <button
           type="button"
           data-desktop-only="true"

@@ -140,7 +140,7 @@ export function ChangePasswordPage() {
 
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="lg"
           className="mt-3 w-full"
           disabled={isSubmitting || logout.isPending}

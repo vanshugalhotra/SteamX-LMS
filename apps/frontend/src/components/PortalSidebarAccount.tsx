@@ -12,25 +12,18 @@ export function PortalSidebarAccount({
   const profile = useSession();
 
   if (compact) {
-    return (
-      <LogoutButton
-        iconOnly
-        className="mt-auto hidden size-9 place-items-center rounded-lg border-0 bg-primary-tint p-0 text-primary-dark hover:bg-primary-tint lg:grid"
-      />
-    );
+    return <LogoutButton iconOnly className="mx-auto mt-auto hidden lg:grid" />;
   }
 
   return (
-    <div
-      className={cn(
-        'rounded-lg border border-border bg-white p-4 text-neutral-900 lg:mt-auto',
-        className,
-      )}
-    >
-      <p className="text-xs text-neutral-600">Signed in as</p>
-      <p className="text-sm font-semibold">{profile?.name}</p>
-      <p className="text-xs text-neutral-600 capitalize">{profile?.roleKey}</p>
-      <LogoutButton className="mt-3 w-full" />
+    <div className={cn('flex items-center justify-between gap-3 text-neutral-900', className)}>
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold" title={profile?.name}>
+          {profile?.name}
+        </p>
+        <p className="truncate text-xs text-neutral-600 capitalize">{profile?.roleKey}</p>
+      </div>
+      <LogoutButton size="sm" />
     </div>
   );
 }

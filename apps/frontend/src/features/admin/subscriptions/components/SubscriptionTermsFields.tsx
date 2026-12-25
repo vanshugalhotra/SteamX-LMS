@@ -27,20 +27,11 @@ export function SubscriptionTermsFields({
               {...register('startDate')}
               type="date"
               disabled={disabled || startDateDisabled}
-              className="h-10.5"
             />
           )}
         </FormField>
         <FormField label="End date *" error={errors.endDate?.message}>
-          {(aria) => (
-            <Input
-              {...aria}
-              {...register('endDate')}
-              type="date"
-              disabled={disabled}
-              className="h-10.5"
-            />
-          )}
+          {(aria) => <Input {...aria} {...register('endDate')} type="date" disabled={disabled} />}
         </FormField>
         <FormField label="Max deliveries *" error={errors.maxDeliveries?.message}>
           {(aria) => (
@@ -52,7 +43,6 @@ export function SubscriptionTermsFields({
               step={1}
               placeholder="e.g. 4"
               disabled={disabled}
-              className="h-10.5"
             />
           )}
         </FormField>

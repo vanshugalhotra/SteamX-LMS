@@ -7,19 +7,17 @@ import { Spinner } from '@/components/ui/spinner';
 interface LogoutButtonProps {
   className?: string;
   iconOnly?: boolean;
+  size?: 'sm' | 'default';
 }
 
-export function LogoutButton({ className, iconOnly = false }: LogoutButtonProps) {
+export function LogoutButton({ className, iconOnly = false, size }: LogoutButtonProps) {
   const logout = useLogout();
   return (
     <Button
-      variant="neo"
+      variant="secondary"
+      size={size}
       aria-label={iconOnly ? 'Sign out' : undefined}
-      className={cn(
-        'border-0 bg-white text-gray-900 shadow-md hover:bg-gray-100 hover:translate-0',
-        iconOnly && 'size-9 p-0',
-        className,
-      )}
+      className={cn(iconOnly && 'size-11 p-0', className)}
       disabled={logout.isPending}
       onClick={() => {
         logout.mutate();
@@ -32,7 +30,7 @@ export function LogoutButton({ className, iconOnly = false }: LogoutButtonProps)
         </>
       ) : (
         <>
-          {iconOnly && <LogOut className="size-4" aria-hidden="true" />}
+          {iconOnly && <LogOut className="size-4" strokeWidth={1.75} aria-hidden="true" />}
           <span className={cn(iconOnly && 'sr-only')}>Sign out</span>
         </>
       )}
