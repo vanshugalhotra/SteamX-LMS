@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -61,6 +62,7 @@ export function StudentAssignmentSubmissionForm({
     }
     return initialAnswers;
   });
+  const [initialAnswers] = useState(answers);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
@@ -69,11 +71,38 @@ export function StudentAssignmentSubmissionForm({
   const [uploadMessage, setUploadMessage] = useState<ActionFailure | null>(null);
   const [downloadMessage, setDownloadMessage] = useState<ActionFailure | null>(null);
   const submitStartedRef = useRef(false);
+  // True from the Submit click until the flow ends, so answers and files cannot change meanwhile.
+  const [flowRunning, setFlowRunning] = useState(false);
   const fileIdCounter = useRef(0);
+  const currentUpload = useRef<{ abort: () => void } | null>(null);
+  const unmounted = useRef(false);
+  // A function, so TypeScript does not assume the value is unchanged across an await.
+  const isUnmounted = () => unmounted.current;
+
+  // Leaving the page stops the running upload and the files still queued behind it.
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+      currentUpload.current?.abort();
+    };
+  }, []);
 
   const canSubmit = detail.items.length > 0 && detail.canSubmit;
 
-  function validatePayload(requireUploadedFiles = false): StudentSubmissionPayload | null {
+  // An empty string hides the message, including a server one, until the next failed submit.
+  function clearError(itemId: string) {
+    setValidationErrors((current) =>
+      current[itemId] === '' ? current : { ...current, [itemId]: '' },
+    );
+  }
+
+  // `uploadedKeys` carries keys of uploads that just finished: the `fileStates` captured by this
+  // render cannot see them yet.
+  function validatePayload(
+    requireUploadedFiles = false,
+    uploadedKeys?: Map<string, string>,
+  ): StudentSubmissionPayload | null {
     const errors: Record<string, string> = {};
     const payloadAnswers: StudentSubmissionAnswerPayload[] = [];
     const payloadFiles: { itemId: string; files: { pendingKey: string; filename: string }[] }[] =
@@ -118,7 +147,12 @@ export function StudentAssignmentSubmissionForm({
         continue;
       }
       const states = fileStates[item.id] ?? [];
-      const succeeded = states.filter((state) => state.status === 'succeeded' && state.pendingKey);
+      const succeeded = states.flatMap((state) => {
+        const pendingKey =
+          uploadedKeys?.get(state.id) ??
+          (state.status === 'succeeded' ? state.pendingKey : undefined);
+        return pendingKey ? [{ file: state.file, pendingKey }] : [];
+      });
       if (states.length === 0) {
         fileErrors[item.id] = 'Select at least one file for this item.';
       } else if (states.length > config.maxFiles) {
@@ -129,22 +163,27 @@ export function StudentAssignmentSubmissionForm({
       } else {
         payloadFiles.push({
           itemId: item.id,
-          files: succeeded.flatMap((state) =>
-            state.pendingKey ? [{ pendingKey: state.pendingKey, filename: state.file.name }] : [],
-          ),
+          files: succeeded.map((state) => ({
+            pendingKey: state.pendingKey,
+            filename: state.file.name,
+          })),
         });
       }
     }
 
-    if (payloadAnswers.length !== answerItemCount) {
+    if (payloadAnswers.length !== answerItemCount || Object.keys(fileErrors).length > 0) {
       setValidationErrors(errors);
       setFileValidationErrors(fileErrors);
-      return null;
-    }
-
-    if (Object.keys(fileErrors).length > 0) {
-      setValidationErrors(errors);
-      setFileValidationErrors(fileErrors);
+      const firstInvalid = detail.items.find((item) => errors[item.id] || fileErrors[item.id]);
+      if (firstInvalid) {
+        const control =
+          firstInvalid.type === 'SINGLE_CHOICE'
+            ? document.querySelector<HTMLElement>(`input[name="answer-${firstInvalid.id}"]`)
+            : document.getElementById(
+                `${firstInvalid.type === 'TEXT' ? 'answer' : 'files'}-${firstInvalid.id}`,
+              );
+        control?.focus();
+      }
       return null;
     }
 
@@ -175,6 +214,10 @@ export function StudentAssignmentSubmissionForm({
       return;
     }
 
+    if (isUnmounted()) {
+      submitStartedRef.current = false;
+      return;
+    }
     submission.mutate(
       { deliveryId, assignmentId: detail.id, payload },
       {
@@ -192,8 +235,17 @@ export function StudentAssignmentSubmissionForm({
     );
   }
 
+  async function runFlow(flow: () => Promise<void>) {
+    setFlowRunning(true);
+    try {
+      await flow();
+    } finally {
+      setFlowRunning(false);
+    }
+  }
+
   function submit(payload: StudentSubmissionPayload) {
-    void executeSubmission(payload);
+    return executeSubmission(payload);
   }
 
   function handleFilesSelected(itemId: string, selectedFiles: FileList | null) {
@@ -242,12 +294,15 @@ export function StudentAssignmentSubmissionForm({
     }));
   }
 
-  async function uploadFiles() {
+  /** Resolves with the pending key of each file uploaded in this run, or null after a failure. */
+  async function uploadFiles(): Promise<Map<string, string> | null> {
+    const uploadedKeys = new Map<string, string>();
     for (const item of detail.items) {
       if (item.type !== 'FILE_UPLOAD') continue;
       const states = fileStates[item.id] ?? [];
       for (const state of states) {
         if (state.status === 'succeeded') continue;
+        if (isUnmounted()) return null;
         try {
           setFileStates((current) => ({
             ...current,
@@ -267,6 +322,7 @@ export function StudentAssignmentSubmissionForm({
               sizeBytes: state.file.size,
             },
           );
+          if (isUnmounted()) return null;
           const expiresAt = Date.parse(instructions.expiresAt);
           if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
             throw new SubmissionFilePutError(
@@ -281,7 +337,10 @@ export function StudentAssignmentSubmissionForm({
               ),
             }));
           });
+          currentUpload.current = task;
           await task.promise;
+          currentUpload.current = null;
+          uploadedKeys.set(state.id, instructions.pendingKey);
           setFileStates((current) => ({
             ...current,
             [item.id]: (current[item.id] ?? []).map((candidate) =>
@@ -313,11 +372,11 @@ export function StudentAssignmentSubmissionForm({
             ),
           }));
           setUploadMessage(`${state.file.name}: ${message}`);
-          return false;
+          return null;
         }
       }
     }
-    return true;
+    return uploadedKeys;
   }
 
   async function requestSubmitWithUploads() {
@@ -352,24 +411,31 @@ export function StudentAssignmentSubmissionForm({
       const uploaded = await uploadFiles();
       submitStartedRef.current = false;
       if (!uploaded) return;
-      const retryPayload = validatePayload(true);
+      const retryPayload = validatePayload(true, uploaded);
       if (!retryPayload) return;
-      submit(retryPayload);
+      await submit(retryPayload);
       return;
     }
-    submit(payload);
+    await submit(payload);
   }
 
   async function downloadSubmittedFile(fileId: string) {
     setDownloadMessage(null);
+    // Open the tab now, inside the click: mobile browsers block window.open after an await.
+    // Without the noopener feature the handle is returned, so cut the opener link by hand.
+    const tab = window.open('about:blank', '_blank');
+    if (tab) tab.opener = null;
     try {
       const access = await fetchStudentSubmissionFileDownload(deliveryId, detail.id, fileId);
       if (!access.url) {
+        tab?.close();
         setDownloadMessage('The download link was not available. Retry to request a fresh link.');
         return;
       }
-      window.open(access.url, '_blank', 'noopener,noreferrer');
+      if (tab) tab.location.href = access.url;
+      else window.open(access.url, '_blank', 'noopener,noreferrer');
     } catch (error) {
+      tab?.close();
       setDownloadMessage({
         error,
         overrides: {
@@ -393,17 +459,22 @@ export function StudentAssignmentSubmissionForm({
   const isUploading = Object.values(fileStates).some((states) =>
     states.some((state) => state.status === 'uploading'),
   );
-  const overallPending = submission.isPending || isUploading;
+  const locked = submission.isPending || flowRunning;
+  const overallPending = locked || isUploading;
+  const hasUnsavedInput =
+    Object.entries(answers).some(([itemId, value]) => value !== initialAnswers[itemId]) ||
+    Object.values(fileStates).some((states) => states.length > 0);
 
   return (
     <form
       className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
-        void requestSubmitWithUploads();
+        void runFlow(requestSubmitWithUploads);
       }}
       noValidate
     >
+      <UnsavedChangesGuard when={hasUnsavedInput && !submission.isSuccess} />
       <h2 className="text-lg font-semibold">Assignment questions</h2>
       {successMessage ? (
         <Alert variant="success" className="mt-4">
@@ -429,9 +500,10 @@ export function StudentAssignmentSubmissionForm({
                   id={`answer-${item.id}`}
                   value={value}
                   maxLength={maxLength}
-                  disabled={!canSubmit || submission.isPending}
+                  disabled={!canSubmit || locked}
                   onChange={(event) => {
                     setAnswers((current) => ({ ...current, [item.id]: event.target.value }));
+                    clearError(item.id);
                   }}
                   aria-invalid={Boolean(error)}
                   aria-describedby={`answer-count-${item.id}${error ? ` answer-error-${item.id}` : ''}`}
@@ -454,7 +526,7 @@ export function StudentAssignmentSubmissionForm({
           if (item.type === 'FILE_UPLOAD') {
             const config = fileUploadConfig(item.config);
             const states = fileStates[item.id] ?? [];
-            const error = fileValidationErrors[item.id];
+            const error = fileValidationErrors[item.id] ?? fieldErrors[item.id];
             const submittedFiles =
               detail.submission?.files.filter((file) => file.itemId === item.id) ?? [];
             return (
@@ -478,7 +550,7 @@ export function StudentAssignmentSubmissionForm({
                   id={`files-${item.id}`}
                   type="file"
                   multiple={Boolean(config && config.maxFiles > 1)}
-                  disabled={!canSubmit || submission.isPending || !config}
+                  disabled={!canSubmit || locked || !config}
                   accept={
                     config
                       ? [
@@ -516,7 +588,7 @@ export function StudentAssignmentSubmissionForm({
                                     ? 'Uploaded'
                                     : 'Upload failed'}
                             </span>
-                            {state.status !== 'uploading' ? (
+                            {state.status !== 'uploading' && !flowRunning ? (
                               <button
                                 type="button"
                                 className="text-xs font-semibold text-danger hover:underline"
@@ -579,7 +651,7 @@ export function StudentAssignmentSubmissionForm({
           const choiceError = validationErrors[item.id] ?? fieldErrors[item.id];
           return (
             <li key={item.id} className="rounded-2xl border border-gray-200 p-4 sm:p-5">
-              <fieldset disabled={!canSubmit || submission.isPending}>
+              <fieldset disabled={!canSubmit || locked}>
                 <legend className="text-sm font-semibold">
                   {item.position}. {item.prompt}
                 </legend>
@@ -597,6 +669,7 @@ export function StudentAssignmentSubmissionForm({
                         checked={answers[item.id] === option.id}
                         onChange={() => {
                           setAnswers((current) => ({ ...current, [item.id]: option.id }));
+                          clearError(item.id);
                         }}
                         className="size-4 accent-brand-teal"
                       />
@@ -647,14 +720,18 @@ export function StudentAssignmentSubmissionForm({
         onConfirm={() => {
           const payload = validatePayload();
           if (!payload) return;
-          void (async () => {
+          void runFlow(async () => {
             submitStartedRef.current = true;
             const uploaded = await uploadFiles();
             submitStartedRef.current = false;
-            if (!uploaded) return;
-            const retryPayload = validatePayload(true);
-            if (retryPayload) submit(retryPayload);
-          })();
+            if (!uploaded) {
+              // Close the dialog so the upload error behind it is visible.
+              setConfirmOpen(false);
+              return;
+            }
+            const retryPayload = validatePayload(true, uploaded);
+            if (retryPayload) await submit(retryPayload);
+          });
         }}
       />
     </form>
