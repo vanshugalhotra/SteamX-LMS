@@ -3,8 +3,8 @@
 Setup, run and test commands: [repository README](../README.md). Working rules for changes:
 [AGENTS.md](../AGENTS.md). Routes and DTO fields: Swagger at `/api/docs`.
 
-Client-facing summary of surprising behaviours (for admins, teachers, students):
-[Things to know](./things-to-know.md).
+Client-facing guide to limits, permanent choices and common mistakes (for admins, teachers, students):
+[Bewares](./bewares.md).
 
 ## Understand
 
