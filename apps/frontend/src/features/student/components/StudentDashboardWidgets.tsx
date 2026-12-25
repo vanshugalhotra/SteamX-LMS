@@ -12,6 +12,7 @@ import type {
   StudentDashboardCourse,
   StudentDashboardRecentGrades,
 } from '../model/dashboard-types';
+import { formatDate } from '@/lib/date-helper';
 
 export function StudentDashboardQueryError({
   error,
@@ -439,10 +440,6 @@ function assignmentStatusColor(status: StudentDashboardAssignment['status']) {
   if (status === 'OVERDUE') return 'bg-brand-coral';
   if (status === 'DUE_SOON') return 'bg-brand-accent';
   return 'bg-brand-teal';
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
 }
 
 function AssignmentOverview({ data }: { data: StudentDashboardAssignments }) {

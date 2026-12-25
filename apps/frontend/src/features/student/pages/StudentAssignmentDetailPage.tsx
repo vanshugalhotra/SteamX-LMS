@@ -12,6 +12,7 @@ import {
   useStudentDeliveryOutline,
 } from '../queries';
 import { StudentAssignmentSubmissionForm } from '../components/StudentAssignmentSubmissionForm';
+import { formatWeekdayDateTime } from '@/lib/date-helper';
 
 function isApiStatus(error: unknown, status: number) {
   return error instanceof ApiError && error.status === status;
@@ -19,13 +20,7 @@ function isApiStatus(error: unknown, status: number) {
 
 function formatDueDate(value: string | null) {
   if (!value) return 'No due date';
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(new Date(value));
+  return formatWeekdayDateTime(value);
 }
 
 function submissionLabel(detail: {
