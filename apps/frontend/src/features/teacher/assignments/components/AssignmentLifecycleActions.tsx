@@ -23,6 +23,7 @@ interface AssignmentLifecycleActionsProps {
   submissionCount: number;
   size?: 'sm' | 'default';
   className?: string;
+  blockedReason?: string | null;
 }
 
 export function AssignmentLifecycleActions({
@@ -33,6 +34,7 @@ export function AssignmentLifecycleActions({
   submissionCount,
   size = 'sm',
   className,
+  blockedReason,
 }: AssignmentLifecycleActionsProps) {
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<LifecycleDialog>(null);
@@ -100,6 +102,7 @@ export function AssignmentLifecycleActions({
             variant="brand"
             size={size}
             className="rounded-lg"
+            disabled={Boolean(blockedReason)}
             onClick={() => {
               setDialog('publish');
             }}
@@ -113,6 +116,7 @@ export function AssignmentLifecycleActions({
             variant="secondary"
             size={size}
             className="rounded-lg"
+            disabled={Boolean(blockedReason)}
             onClick={() => {
               setDialog('unpublish');
             }}
@@ -126,6 +130,7 @@ export function AssignmentLifecycleActions({
             variant="dangerOutline"
             size={size}
             className="rounded-lg"
+            disabled={Boolean(blockedReason)}
             onClick={() => {
               setDialog('delete');
             }}
@@ -133,6 +138,7 @@ export function AssignmentLifecycleActions({
             Delete
           </Button>
         )}
+        {blockedReason && <p className="w-full text-xs text-neutral-600">{blockedReason}</p>}
       </div>
 
       <ConfirmDialog

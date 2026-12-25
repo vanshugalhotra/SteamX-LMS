@@ -14,7 +14,11 @@ import type { TeacherOutletContext } from '../../components/TeacherLayout';
 import { fetchAllDeliveryAssignments } from '../api/api';
 import { PATHS } from '@/lib/paths';
 import { useListParams } from '@/lib/use-list-params';
-import { TEACHER_ASSIGNMENT_PAGE_SIZE, TEACHER_ASSIGNMENT_STATUS_FILTERS } from '../config';
+import {
+  getDeliveryWriteBlocker,
+  TEACHER_ASSIGNMENT_PAGE_SIZE,
+  TEACHER_ASSIGNMENT_STATUS_FILTERS,
+} from '../config';
 import type { DeliveryAssignmentStatusFilter, DeliveryAssignmentSummary } from '../model/types';
 import { AssignmentLifecycleActions } from '../components/AssignmentLifecycleActions';
 import { formatDate } from '@/lib/date-helper';
@@ -22,6 +26,7 @@ import { formatDate } from '@/lib/date-helper';
 interface WorkspaceAssignment {
   deliveryId: string;
   deliveryName: string;
+  blockedReason: string | null;
   assignment: DeliveryAssignmentSummary;
 }
 
@@ -61,6 +66,7 @@ export function TeacherAssignmentWorkspacePage() {
     (assignmentQueries[index]?.data ?? []).map((assignment) => ({
       deliveryId: delivery.id,
       deliveryName: delivery.displayName,
+      blockedReason: getDeliveryWriteBlocker(delivery),
       assignment,
     })),
   );
@@ -134,7 +140,7 @@ export function TeacherAssignmentWorkspacePage() {
         <ErrorState error={error} onRetry={retry} />
       ) : pageRows.length ? (
         <section aria-label="Assignment results" className="space-y-3">
-          {pageRows.map(({ deliveryId, deliveryName, assignment }) => (
+          {pageRows.map(({ deliveryId, deliveryName, blockedReason, assignment }) => (
             <article
               key={assignment.id}
               className="rounded-2xl border border-gray-200 bg-white p-5"
@@ -196,6 +202,7 @@ export function TeacherAssignmentWorkspacePage() {
                       status={assignment.status}
                       submissionCount={assignment.submissionCount}
                       className="contents"
+                      blockedReason={blockedReason}
                     />
                   </div>
                 </div>

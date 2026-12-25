@@ -115,7 +115,7 @@ export function deleteDeliveryAssignment(deliveryId: string, assignmentId: strin
 }
 
 export function buildTeacherSubmissionListSearchParams(params: TeacherSubmissionListParams) {
-  return buildListSearchParams(params.page, params.limit, { state: params.state });
+  return buildListSearchParams(params.page, params.limit, { state: params.state, q: params.q });
 }
 
 export function fetchTeacherSubmissions(

@@ -68,7 +68,7 @@ const outline = {
       {
         id: 'module-1',
         title: 'Sensors',
-        lessons: [{ id: 'lesson-1', title: 'Light' }],
+        lessons: [{ id: 'lesson-1', title: 'Light', audience: 'STUDENT' }],
       },
     ],
   },
@@ -77,13 +77,17 @@ const outline = {
   refetch: vi.fn(),
 };
 
-function renderForm(template?: AssignmentTemplate, activeView: 'build' | 'preview' = 'build') {
+function renderForm(
+  template?: AssignmentTemplate,
+  activeView: 'build' | 'preview' = 'build',
+  onDone = vi.fn(),
+) {
   return render(
     <TestRouter>
       <AssignmentTemplateForm
         template={template}
         activeView={activeView}
-        onDone={vi.fn()}
+        onDone={onDone}
         onCancel={vi.fn()}
       />
     </TestRouter>,
@@ -294,6 +298,56 @@ describe('AssignmentTemplateForm', () => {
     await user.click(await screen.findByRole('option', { name: 'Robotics' }));
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText('Enter a category name')).toBeInTheDocument();
+  });
+
+  it('saves once a rubric name error is fixed', async () => {
+    mocks.create.mockClear();
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
+    await user.click(await screen.findByRole('option', { name: 'Robotics' }));
+    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Rubric draft');
+    await user.click(screen.getByRole('switch', { name: 'Include rubric' }));
+    await user.clear(screen.getByRole('textbox', { name: 'Category 1' }));
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Enter a category name')).toBeInTheDocument();
+    expect(mocks.create).not.toHaveBeenCalled();
+
+    await user.type(screen.getByRole('textbox', { name: 'Category 1' }), 'Knowledge');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the saved draft when activating a new template fails', async () => {
+    mocks.create.mockClear();
+    mocks.updateStatus.mockRejectedValueOnce(new Error('nope'));
+    const onDone = vi.fn();
+    const user = userEvent.setup();
+    renderForm(undefined, 'build', onDone);
+    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
+    await user.click(await screen.findByRole('option', { name: 'Robotics' }));
+    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Draft only');
+    await user.click(screen.getByRole('button', { name: 'Text' }));
+    await user.type(screen.getByRole('textbox', { name: /Prompt/ }), 'Describe the robot');
+    await user.click(screen.getByRole('button', { name: 'Activate template' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Activate' }));
+    expect(onDone).toHaveBeenCalledWith('template-1');
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not create a template that cannot be activated for lack of items', async () => {
+    mocks.create.mockClear();
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
+    await user.click(await screen.findByRole('option', { name: 'Robotics' }));
+    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Empty');
+    await user.click(screen.getByRole('button', { name: 'Activate template' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Activate' }));
+    expect(
+      await screen.findByText('Active templates require at least one blueprint item'),
+    ).toBeInTheDocument();
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 
   it('preserves update fields when saving a rubric', async () => {

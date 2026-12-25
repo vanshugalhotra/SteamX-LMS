@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
@@ -83,7 +84,7 @@ import { TeacherAssignmentCreatePage } from './TeacherAssignmentCreatePage';
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={[PATHS.teacher.deliveryAssignmentNew('delivery-1')]}>
+    <TestRouter initialEntries={[PATHS.teacher.deliveryAssignmentNew('delivery-1')]}>
       <Routes>
         <Route
           path="/steamx/teacher/deliveries/:id/assignments/new"
@@ -95,7 +96,7 @@ function renderPage() {
         />
         <Route path="/steamx/teacher/deliveries/:id/assignments" element={<p>Assignment list</p>} />
       </Routes>
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 

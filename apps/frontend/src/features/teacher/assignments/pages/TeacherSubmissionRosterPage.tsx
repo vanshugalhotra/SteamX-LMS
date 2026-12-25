@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { Pagination } from '@/components/ui/pagination';
 import { RecordError } from '@/components/ui/record-error';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { PATHS } from '@/lib/paths';
 import { useAllTeacherSubmissions, useDeliveryAssignment, useTeacherSubmissions } from '../queries';
 import type { TeacherSubmissionStateFilter } from '../model/types';
@@ -44,11 +45,13 @@ export function TeacherSubmissionRosterPage() {
   const [filter, setFilter] = useState<TeacherSubmissionStateFilter>('ALL');
   const [studentSearch, setStudentSearch] = useState('');
   const [page, setPage] = useState(1);
+  const q = useDebouncedValue(studentSearch.trim());
   const assignment = useDeliveryAssignment(id, assignmentId);
   const roster = useTeacherSubmissions(id, assignmentId, {
     page,
     limit: PAGE_SIZE,
     ...(filter === 'ALL' ? {} : { state: filter }),
+    ...(q ? { q } : {}),
   });
   const allRoster = useTeacherSubmissions(id, assignmentId, { page: 1, limit: 1 });
   const submittedRoster = useTeacherSubmissions(id, assignmentId, {
@@ -64,7 +67,8 @@ export function TeacherSubmissionRosterPage() {
   const allGradedSubmissions = useAllTeacherSubmissions(id, assignmentId, 'GRADED');
 
   useEffect(() => {
-    if (submissionId || !roster.data) return;
+    // Selecting remounts the page, which would clear a search in progress.
+    if (submissionId || !roster.data || q) return;
     const firstSubmission = roster.data.items.find((row) => row.submissionId);
     if (firstSubmission?.submissionId) {
       void navigate(
@@ -72,7 +76,7 @@ export function TeacherSubmissionRosterPage() {
         { replace: true },
       );
     }
-  }, [submissionId, roster.data, navigate, id, assignmentId]);
+  }, [submissionId, roster.data, q, navigate, id, assignmentId]);
 
   const submittedCount = (submittedRoster.data?.total ?? 0) + (gradedRoster.data?.total ?? 0);
   const toGradeCount = submittedRoster.data?.total ?? 0;
@@ -85,22 +89,32 @@ export function TeacherSubmissionRosterPage() {
       ? `${String(Math.round(averagePercent.reduce((sum, value) => sum + value, 0) / averagePercent.length))}%`
       : null;
 
-  const normalizedSearch = studentSearch.trim().toLowerCase();
-  const visibleRows = normalizedSearch
-    ? (roster.data?.items ?? []).filter((row) =>
-        `${row.name} ${row.steamxId}`.toLowerCase().includes(normalizedSearch),
-      )
-    : (roster.data?.items ?? []);
+  const visibleRows = roster.data?.items ?? [];
   const visibleSubmissions = visibleRows.filter(
     (row): row is typeof row & { submissionId: string } => row.submissionId !== null,
   );
   const selectedIndex = visibleSubmissions.findIndex((row) => row.submissionId === submissionId);
-  const previousSubmissionId =
-    selectedIndex > 0 ? (visibleSubmissions[selectedIndex - 1]?.submissionId ?? null) : null;
-  const nextSubmissionId =
-    selectedIndex >= 0 && selectedIndex < visibleSubmissions.length - 1
-      ? (visibleSubmissions[selectedIndex + 1]?.submissionId ?? null)
-      : null;
+  const listKey = `${filter}|${String(page)}|${q}`;
+  const [lastSelected, setLastSelected] = useState({ listKey: '', submissionId: '', index: -1 });
+  if (
+    selectedIndex >= 0 &&
+    (lastSelected.listKey !== listKey ||
+      lastSelected.submissionId !== submissionId ||
+      lastSelected.index !== selectedIndex)
+  ) {
+    setLastSelected({ listKey, submissionId, index: selectedIndex });
+  }
+  // A graded row drops out of "To grade". Keep the arrows working from the slot it left.
+  const droppedIndex =
+    selectedIndex < 0 &&
+    lastSelected.listKey === listKey &&
+    lastSelected.submissionId === submissionId
+      ? lastSelected.index
+      : -1;
+  const previousIndex = (selectedIndex >= 0 ? selectedIndex : droppedIndex) - 1;
+  const nextIndex = selectedIndex >= 0 ? selectedIndex + 1 : droppedIndex;
+  const previousSubmissionId = visibleSubmissions[previousIndex]?.submissionId ?? null;
+  const nextSubmissionId = visibleSubmissions[nextIndex]?.submissionId ?? null;
 
   const totalStudents = allRoster.data?.total ?? 0;
   const countsAvailable =
@@ -142,89 +156,85 @@ export function TeacherSubmissionRosterPage() {
     rosterContent = (
       <div className="px-6 py-12 text-center">
         <p className="text-sm font-semibold">
-          {filter === 'ALL'
-            ? 'No students have submissions or assignment enrollments.'
-            : 'No students match this submission status.'}
+          {q
+            ? 'No students match your search.'
+            : filter === 'ALL'
+              ? 'No students have submissions or assignment enrollments.'
+              : 'No students match this submission status.'}
         </p>
       </div>
     );
   } else {
     rosterContent = (
       <>
-        {visibleRows.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-gray-600">
-            No students match your search.
-          </p>
-        ) : (
-          <div className="divide-y divide-gray-200">
-            {visibleRows.map((row) => {
-              const submittedDate = formatSubmittedDate(row.submittedAt);
-              const selected = row.submissionId === submissionId;
-              const stateLabel =
-                row.state === 'GRADED'
-                  ? 'Graded'
-                  : row.state === 'SUBMITTED'
-                    ? 'To grade'
-                    : 'Not submitted';
-              const content = (
-                <>
-                  <span
-                    className={`grid size-10 shrink-0 place-items-center rounded-full text-xs font-semibold ${
-                      selected ? 'bg-coral-100 text-coral-700' : 'bg-indigo-100 text-brand-navy'
-                    }`}
-                  >
-                    {initials(row.name)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-brand-navy">{row.name}</p>
-                    {submittedDate ? (
-                      <p className="mt-1 text-xs text-gray-600">Submitted {submittedDate}</p>
-                    ) : (
-                      <p className="mt-1 text-xs text-gray-600">No submission</p>
-                    )}
-                  </div>
-                  <div className="shrink-0">
-                    {row.isLate && (
-                      <Badge variant="danger" className="mb-1">
-                        Late
-                      </Badge>
-                    )}
-                    {row.state === 'GRADED' && <Badge variant="success">{stateLabel}</Badge>}
-                    {row.state === 'SUBMITTED' && <Badge variant="warning">{stateLabel}</Badge>}
-                    {row.state === 'NOT_SUBMITTED' && <Badge variant="neutral">{stateLabel}</Badge>}
-                    {row.state === 'GRADED' && row.grade && (
-                      <p className="mt-1 text-right text-xs font-semibold text-brand-navy">
-                        {row.grade.percent}% · {row.grade.letter}
-                      </p>
-                    )}
-                  </div>
-                </>
-              );
-
-              return row.submissionId ? (
-                <Link
-                  key={row.studentId}
-                  to={PATHS.teacher.teacherSubmissionDetail(id, assignmentId, row.submissionId)}
-                  className={`flex items-start gap-3 px-4 py-3 outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 ${
-                    selected
-                      ? 'border-l-4 border-l-coral-500 bg-coral-50'
-                      : 'border-l-4 border-l-transparent'
+        <div className="divide-y divide-gray-200">
+          {visibleRows.map((row) => {
+            const submittedDate = formatSubmittedDate(row.submittedAt);
+            const selected = row.submissionId === submissionId;
+            const stateLabel =
+              row.state === 'GRADED'
+                ? 'Graded'
+                : row.state === 'SUBMITTED'
+                  ? 'To grade'
+                  : 'Not submitted';
+            const content = (
+              <>
+                <span
+                  className={`grid size-10 shrink-0 place-items-center rounded-full text-xs font-semibold ${
+                    selected ? 'bg-coral-100 text-coral-700' : 'bg-indigo-100 text-brand-navy'
                   }`}
-                  aria-current={selected ? 'page' : undefined}
                 >
-                  {content}
-                </Link>
-              ) : (
-                <article
-                  key={row.studentId}
-                  className="flex items-start gap-3 border-l-4 border-l-transparent px-4 py-3"
-                >
-                  {content}
-                </article>
-              );
-            })}
-          </div>
-        )}
+                  {initials(row.name)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-brand-navy">{row.name}</p>
+                  {submittedDate ? (
+                    <p className="mt-1 text-xs text-gray-600">Submitted {submittedDate}</p>
+                  ) : (
+                    <p className="mt-1 text-xs text-gray-600">No submission</p>
+                  )}
+                </div>
+                <div className="shrink-0">
+                  {row.isLate && (
+                    <Badge variant="danger" className="mb-1">
+                      Late
+                    </Badge>
+                  )}
+                  {row.state === 'GRADED' && <Badge variant="success">{stateLabel}</Badge>}
+                  {row.state === 'SUBMITTED' && <Badge variant="warning">{stateLabel}</Badge>}
+                  {row.state === 'NOT_SUBMITTED' && <Badge variant="neutral">{stateLabel}</Badge>}
+                  {row.state === 'GRADED' && row.grade && (
+                    <p className="mt-1 text-right text-xs font-semibold text-brand-navy">
+                      {row.grade.percent}% · {row.grade.letter}
+                    </p>
+                  )}
+                </div>
+              </>
+            );
+
+            return row.submissionId ? (
+              <Link
+                key={row.studentId}
+                to={PATHS.teacher.teacherSubmissionDetail(id, assignmentId, row.submissionId)}
+                className={`flex items-start gap-3 px-4 py-3 outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 ${
+                  selected
+                    ? 'border-l-4 border-l-coral-500 bg-coral-50'
+                    : 'border-l-4 border-l-transparent'
+                }`}
+                aria-current={selected ? 'page' : undefined}
+              >
+                {content}
+              </Link>
+            ) : (
+              <article
+                key={row.studentId}
+                className="flex items-start gap-3 border-l-4 border-l-transparent px-4 py-3"
+              >
+                {content}
+              </article>
+            );
+          })}
+        </div>
         {roster.data.total > PAGE_SIZE && (
           <Pagination
             page={page}
@@ -334,7 +344,11 @@ export function TeacherSubmissionRosterPage() {
           <div className="border-b border-gray-200 p-4">
             <SearchBox
               value={studentSearch}
-              onChange={setStudentSearch}
+              onChange={(value) => {
+                setStudentSearch(value);
+                setPage(1);
+              }}
+              maxLength={100}
               placeholder="Search students"
               label="Search students"
               shortcut={false}
