@@ -10,6 +10,8 @@ import { useUrlListParams } from '@/lib/use-url-list-params';
 import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
+import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
+import { useUserRowActions } from '../../users/use-user-row-actions';
 import {
   getTeacherColumns,
   TEACHER_STATUS_FILTERS,
@@ -22,6 +24,10 @@ export function TeachersPage() {
   const [status, setStatus] = list.option('status', TEACHER_STATUS_FILTERS);
   const [schoolId, setSchoolId] = list.id('schoolId');
   const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
+  const filters = useStatusFilterCounts(TEACHER_STATUS_FILTERS, {
+    role: 'teacher',
+    schoolId: schoolId || undefined,
+  });
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useUsers({
     page: list.page,
     limit: TEACHERS_PAGE_SIZE,
@@ -32,7 +38,11 @@ export function TeachersPage() {
     sort,
   });
   const schoolNames = useSchoolNames();
-  const columns = getTeacherColumns((id) => (id ? (schoolNames.get(id) ?? '-') : '-'));
+  const rowActions = useUserRowActions('teacher', PATHS.admin.teacherEdit);
+  const columns = getTeacherColumns(
+    (id) => (id ? (schoolNames.get(id) ?? '-') : '-'),
+    rowActions.menu,
+  );
 
   return (
     <div className="space-y-6">
@@ -55,7 +65,7 @@ export function TeachersPage() {
         />
         <ListToolbar
           variant="segmented"
-          filters={TEACHER_STATUS_FILTERS}
+          filters={filters}
           filter={status}
           onFilterChange={setStatus}
           filterLabel="Filter by status"
@@ -95,6 +105,7 @@ export function TeachersPage() {
           loadingLabel="Loading teachers"
         />
       </ListResults>
+      {rowActions.dialogs}
     </div>
   );
 }

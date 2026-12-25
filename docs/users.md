@@ -48,6 +48,15 @@ Students and teachers have a profile row. See Swagger at `/api/docs` for fields 
 trigger). Students have no email. Email is stored lower-case, and email and SteamX ID are unique
 (409 `EMAIL_TAKEN` / `STEAMX_ID_TAKEN`).
 
+## Admin screens
+
+- **Password slip** (create and reset): the password is shown once. Closing it before copy, print or
+  download asks first.
+- **Same-name warning** when adding a teacher or student is a hint from `GET /users` and never blocks.
+  Teachers adding a student don't get it, because they can't list users.
+- **Status counts** on the teacher and student lists follow the school and class filters, not the search.
+- **Class filter** on Students works only together with a school.
+
 ## List
 
 `GET /users`: `q` matches name, SteamX ID or email; filters `schoolId` (admins), `role`, `status` and

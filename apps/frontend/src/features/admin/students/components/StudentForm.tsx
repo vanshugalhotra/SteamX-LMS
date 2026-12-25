@@ -6,7 +6,9 @@ import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { CopyButton } from '@/components/ui/copy-button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormActions } from '@/components/form/FormActions';
 import type { AsyncOption } from '@/components/ui/async-select';
@@ -18,14 +20,17 @@ import type { User } from '../../users/model/types';
 import type { CredentialSlipData } from '../../users/model/credential-slip';
 import { CredentialSlipDialog } from '../../users/components/CredentialSlip';
 import { useCreateStudent, useUpdateUser, useUpdateUserStatus } from '../../users/queries';
-import { UserDeleteAction } from '../../users/components/UserDeleteAction';
+import { UserAccountActions } from '../../users/components/UserAccountActions';
+import { SameNameWarning } from '../../users/components/SameNameWarning';
+import { DEACTIVATE_DESCRIPTION } from '../../users/model/deactivation';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
 import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
 import { getStudentFieldGroups } from '../config/students.config';
 import { createStudentSchema, editStudentSchema, type StudentFormValues } from '../model/schemas';
-import { Link } from 'react-router';
 import { PATHS } from '@/lib/paths';
 import { toastError } from '@/lib/toast-error';
+import { CreateClassDialog } from '../../class-sections/components/CreateClassDialog';
+import { classSectionLabel } from '../../class-sections/model/types';
 import { StudentDirectory } from './StudentDirectory';
 import { StudentLivePreview } from './StudentLivePreview';
 
@@ -82,9 +87,12 @@ export function StudentForm({
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   // Set after create; the page closes only once the slip is dismissed.
   const [slip, setSlip] = useState<CredentialSlipData | null>(null);
+  // The name as it was when the admin left the field; a duplicate check runs on it.
+  const [checkedName, setCheckedName] = useState('');
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
   const [selectedSchool, setSelectedSchool] = useState<AsyncOption | null>(null);
+  const [creatingClass, setCreatingClass] = useState(false);
   const [selectedClass, setSelectedClass] = useState<AsyncOption | null>(null);
 
   const {
@@ -96,6 +104,7 @@ export function StudentForm({
     setError,
     setFocus,
     setValue,
+    getValues,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<StudentFormValues>({
     mode: 'onTouched',
@@ -142,6 +151,11 @@ export function StudentForm({
       : values.classSectionId === student?.profile?.classSectionId
         ? (classLabel ?? '')
         : '';
+
+  const classChanged =
+    student !== undefined &&
+    Boolean(values.classSectionId) &&
+    values.classSectionId !== student.profile?.classSectionId;
 
   const showError = (error: unknown) => {
     if (
@@ -219,6 +233,8 @@ export function StudentForm({
         }
         if (enrolled) toast.success('Student created and enrolled');
         else if (!enrollFailed) toast.success('Student created');
+        // The new account would match its own name.
+        setCheckedName('');
         setSlip({ name: created.name, steamxId: created.steamxId, password: values.password });
         return;
       }
@@ -254,25 +270,21 @@ export function StudentForm({
           onSubmit={(e) => {
             void onSubmit(e);
           }}
+          onBlur={(e) => {
+            if (e.target instanceof HTMLInputElement && e.target.name === 'name') {
+              setCheckedName(e.target.value.trim());
+            }
+          }}
           className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
         >
           <FormAccentBar />
           {formError && <ActionError failure={formError} className="mb-5" />}
 
-          {!delivery && (
-            <p className="mb-4 text-xs text-gray-600">
-              No class sections yet?{' '}
-              <Link
-                to={PATHS.admin.classSectionNew}
-                className="font-medium text-coral-700 underline"
-              >
-                Create one
-              </Link>
-              .
-            </p>
-          )}
-
-          {getStudentFieldGroups(Boolean(student), classLabel, Boolean(delivery))
+          {getStudentFieldGroups(
+            Boolean(student),
+            selectedClass?.label ?? classLabel,
+            Boolean(delivery),
+          )
             .filter((group) => group.fields.length > 0 || (student && group.id === 'account'))
             .map((group) => (
               <FormSection key={group.id} title={group.title}>
@@ -292,8 +304,26 @@ export function StudentForm({
                     }}
                   />
                 )}
+                {!student && !delivery && schoolId && group.id === 'school' && (
+                  <p className="mb-4 text-xs text-gray-600">
+                    Class not in the list?{' '}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="font-medium text-coral-700 underline"
+                      onClick={() => {
+                        setCreatingClass(true);
+                      }}
+                    >
+                      Create a class
+                    </button>
+                  </p>
+                )}
+                {classChanged && group.id === 'school' && (
+                  <Alert variant="warning">This does not change the student’s deliveries.</Alert>
+                )}
                 {student && group.id === 'school' && (
-                  <div className="mt-4">
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="secondary"
@@ -304,7 +334,15 @@ export function StudentForm({
                     >
                       Rename SteamX ID
                     </Button>
+                    <CopyButton value={student.steamxId} label="SteamX ID" showText />
                   </div>
+                )}
+                {!student && !delivery && !busy && group.id === 'basic' && (
+                  <SameNameWarning
+                    role="student"
+                    schoolId={values.schoolId ?? ''}
+                    name={checkedName}
+                  />
                 )}
                 {student && group.id === 'account' && (
                   <Controller
@@ -348,35 +386,57 @@ export function StudentForm({
             onCancel={onCancel}
             showRequiredNote
           />
-
-          {student && (
-            <RenameSteamxIdDialog
-              user={student}
-              open={renameDialogOpen}
-              onClose={() => {
-                setRenameDialogOpen(false);
-              }}
-            />
-          )}
-          <CredentialSlipDialog
-            data={slip}
-            onDone={() => {
-              setSlip(null);
-              onDone?.();
-            }}
-          />
         </form>
         {student && (
-          <UserDeleteAction user={student} resource="Student" listPath={PATHS.admin.students} />
+          <UserAccountActions user={student} resource="Student" listPath={PATHS.admin.students} />
         )}
       </div>
+      {student && (
+        <RenameSteamxIdDialog
+          user={student}
+          open={renameDialogOpen}
+          onClose={() => {
+            setRenameDialogOpen(false);
+          }}
+        />
+      )}
+      <CredentialSlipDialog
+        data={slip}
+        note={delivery ? undefined : 'Not in any course yet. Add this student to a delivery.'}
+        onAddAnother={() => {
+          setSlip(null);
+          reset({
+            ...toDefaults(),
+            schoolId: getValues('schoolId'),
+            classSectionId: getValues('classSectionId'),
+          });
+        }}
+        onDone={() => {
+          setSlip(null);
+          onDone?.();
+        }}
+      />
+      {creatingClass && (
+        <CreateClassDialog
+          schoolId={schoolId}
+          schoolName={previewSchoolName}
+          onClose={() => {
+            setCreatingClass(false);
+          }}
+          onCreated={(section) => {
+            setSelectedClass({ value: section.id, label: classSectionLabel(section) });
+            setValue('classSectionId', section.id, { shouldDirty: true, shouldValidate: true });
+            setCreatingClass(false);
+          }}
+        />
+      )}
       {/* Once the slip shows, the account exists and there is nothing left to save. */}
       <UnsavedChangesGuard when={isDirty && !isSubmitting && slip === null} />
       <ConfirmDialog
         open={confirmingDeactivation}
         tone="danger"
         title={`Deactivate ${student?.name ?? 'this student'}?`}
-        description="They will not be able to sign in until you activate the account again. Nothing is deleted."
+        description={DEACTIVATE_DESCRIPTION.student}
         confirmLabel="Save and deactivate"
         pending={busy}
         pendingLabel="Saving…"

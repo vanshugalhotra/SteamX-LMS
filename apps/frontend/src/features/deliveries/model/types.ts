@@ -21,6 +21,8 @@ export interface DeliveryListParams {
   limit: number;
   schoolId?: string;
   courseId?: string;
+  /** Deliveries this teacher is assigned to. */
+  teacherId?: string;
   academicYear?: string;
   status?: DeliveryStatus;
   sort?: DeliverySort;

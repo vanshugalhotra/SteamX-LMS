@@ -7,9 +7,13 @@ import { AsyncSelect } from '@/components/ui/async-select';
 import { DataTable } from '@/components/ui/data-table';
 import { PATHS } from '@/lib/paths';
 import { useUrlListParams } from '@/lib/use-url-list-params';
+import { classSectionLabel } from '../../class-sections/model/types';
+import { useClassSection, useClassSectionSearch } from '../../class-sections/queries';
 import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
+import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
+import { useUserRowActions } from '../../users/use-user-row-actions';
 import {
   getStudentColumns,
   STUDENT_STATUS_FILTERS,
@@ -20,8 +24,17 @@ import {
 export function StudentsPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STUDENT_STATUS_FILTERS);
-  const [schoolId, setSchoolId] = list.id('schoolId');
+  const [schoolId] = list.id('schoolId');
+  const [classParam, setClassId] = list.id('classSectionId');
+  // A class belongs to one school, so it only filters together with that school.
+  const classId = schoolId ? classParam : '';
+  const classSection = useClassSection(classId);
   const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
+  const filters = useStatusFilterCounts(STUDENT_STATUS_FILTERS, {
+    role: 'student',
+    schoolId: schoolId || undefined,
+    classSectionId: classId || undefined,
+  });
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useUsers({
     page: list.page,
     limit: STUDENTS_PAGE_SIZE,
@@ -29,10 +42,15 @@ export function StudentsPage() {
     role: 'student',
     status,
     schoolId: schoolId || undefined,
+    classSectionId: classId || undefined,
     sort,
   });
   const schoolNames = useSchoolNames();
-  const columns = getStudentColumns((id) => (id ? (schoolNames.get(id) ?? '-') : '-'));
+  const rowActions = useUserRowActions('student', PATHS.admin.studentEdit);
+  const columns = getStudentColumns(
+    (id) => (id ? (schoolNames.get(id) ?? '-') : '-'),
+    rowActions.menu,
+  );
 
   return (
     <div className="space-y-6">
@@ -55,7 +73,7 @@ export function StudentsPage() {
         />
         <ListToolbar
           variant="segmented"
-          filters={STUDENT_STATUS_FILTERS}
+          filters={filters}
           filter={status}
           onFilterChange={setStatus}
           filterLabel="Filter by status"
@@ -64,10 +82,24 @@ export function StudentsPage() {
           <AsyncSelect
             aria-label="Filter by school"
             value={schoolId}
-            onChange={setSchoolId}
+            onChange={(id) => {
+              list.update({ schoolId: id, classSectionId: '' });
+            }}
             useSearch={useAnySchoolSearch}
             initialLabel={schoolNames.get(schoolId)}
             placeholder="All schools"
+          />
+        </div>
+        <div className="w-full sm:max-w-56">
+          <AsyncSelect
+            aria-label="Filter by class"
+            value={classId}
+            onChange={setClassId}
+            useSearch={useClassSectionSearch}
+            searchContext={schoolId}
+            initialLabel={classSection.data && classSectionLabel(classSection.data)}
+            placeholder={schoolId ? 'All classes' : 'Choose a school first'}
+            disabled={!schoolId}
           />
         </div>
         <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />
@@ -95,6 +127,7 @@ export function StudentsPage() {
           loadingLabel="Loading students"
         />
       </ListResults>
+      {rowActions.dialogs}
     </div>
   );
 }

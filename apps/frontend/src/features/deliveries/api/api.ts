@@ -14,6 +14,7 @@ export function buildDeliveryListSearchParams(params: DeliveryListParams) {
   return buildListSearchParams(params.page, params.limit, {
     schoolId: params.schoolId,
     courseId: params.courseId,
+    teacherId: params.teacherId,
     academicYear: params.academicYear,
     status: params.status,
     sort: params.sort,
