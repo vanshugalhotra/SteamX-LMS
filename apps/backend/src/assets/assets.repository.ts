@@ -409,6 +409,12 @@ export class AssetsRepository {
         throw new Error('Asset file is no longer PROCESSING.');
       }
 
+      // Only the file row changed, so @updatedAt does not fire; "Recently updated" sorts by this.
+      await tx.asset.update({
+        where: { id: pendingFile.assetId },
+        data: { updatedAt: new Date() },
+      });
+
       return tx.assetFile.findUniqueOrThrow({ where: { id: fileId } });
     });
   }

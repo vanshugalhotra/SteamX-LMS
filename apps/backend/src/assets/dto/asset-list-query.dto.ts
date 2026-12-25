@@ -27,7 +27,7 @@ export class AssetListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({
     enum: AssetFileStatus,
     description:
-      'Matches assets that have at least one file in this status. An asset with a READY file and a failed replacement appears under FAILED, and the file summary shows the READY file.',
+      'Matches assets that have at least one file in this status. An asset with a READY file and a failed replacement appears under FAILED: `file` shows the READY file and `replacement` the failed one.',
   })
   @IsOptional()
   @IsEnum(AssetFileStatus)

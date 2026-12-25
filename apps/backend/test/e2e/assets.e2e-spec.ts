@@ -594,9 +594,8 @@ describe('Assets endpoints (e2e)', () => {
         `assets/${replacement.asset.id}/${replacement.file.id}/original`,
         { bytes, contentType: mime },
       );
-      expect((await getAsset(adminCookie, original.asset.id).expect(200)).body.file.id).toBe(
-        original.file.id,
-      );
+      const beforeReplacement = (await getAsset(adminCookie, original.asset.id).expect(200)).body;
+      expect(beforeReplacement.file.id).toBe(original.file.id);
       const storage = getTestStorageService(app);
       const downloadsBeforeAccess = storage.downloadRequests.length;
       const originalAccess = await getAssetAccess(adminCookie, original.asset.id).expect(200);
@@ -628,6 +627,10 @@ describe('Assets endpoints (e2e)', () => {
         id: replacement.file.id,
         status: AssetFileStatus.READY,
       });
+      expect(detail.body.replacement).toBeNull();
+      expect(Date.parse(detail.body.updatedAt)).toBeGreaterThan(
+        Date.parse(beforeReplacement.updatedAt),
+      );
       const queueRows = await prisma.$queryRaw<Array<{ object_key: string; is_prefix: boolean }>>`
       SELECT "object_key", "is_prefix" FROM "storage_cleanup_queue"
       WHERE "object_key" = ${`assets/${original.asset.id}/${original.file.id}/`}
@@ -661,6 +664,7 @@ describe('Assets endpoints (e2e)', () => {
       `assets/${replacement.asset.id}/${replacement.file.id}/original`,
       { bytes: Buffer.from('not a valid PNG!', 'ascii'), contentType: 'image/png' },
     );
+    const before = (await getAsset(adminCookie, original.asset.id).expect(200)).body;
 
     const completed = await completeAssetFile(
       adminCookie,
@@ -674,9 +678,13 @@ describe('Assets endpoints (e2e)', () => {
     await expect(
       prisma.assetFile.findUnique({ where: { id: original.file.id } }),
     ).resolves.toMatchObject({ status: AssetFileStatus.READY });
-    expect((await getAsset(adminCookie, original.asset.id).expect(200)).body.file.id).toBe(
-      original.file.id,
-    );
+    const after = (await getAsset(adminCookie, original.asset.id).expect(200)).body;
+    expect(after.file.id).toBe(original.file.id);
+    expect(after.replacement).toEqual({
+      status: AssetFileStatus.FAILED,
+      lastError: 'CONTENT_NOT_RECOGNIZED',
+    });
+    expect(after.updatedAt).toBe(before.updatedAt);
     const storage = getTestStorageService(app);
     await getAssetAccess(adminCookie, original.asset.id).expect(200);
     expect(storage.downloadRequests.at(-1)?.key).toBe(
@@ -903,7 +911,7 @@ describe('Assets endpoints (e2e)', () => {
     }
     for (const item of defaultList.body.items) {
       expect(Object.keys(item).sort()).toEqual(
-        ['id', 'type', 'title', 'status', 'createdAt', 'updatedAt', 'file'].sort(),
+        ['id', 'type', 'title', 'status', 'createdAt', 'updatedAt', 'file', 'replacement'].sort(),
       );
       if (item.file) {
         expect(Object.keys(item.file).sort()).toEqual(
@@ -922,6 +930,10 @@ describe('Assets endpoints (e2e)', () => {
     });
     expect(readyItem.file.id).toBe(readyImageFile.id);
     expect(readyItem.file.lastError).toBeNull();
+    expect(readyItem.replacement).toEqual({
+      status: AssetFileStatus.FAILED,
+      lastError: 'PROCESSING_FAILED',
+    });
     expect(
       defaultList.body.items.find((item: { id: string }) => item.id === noFileAssetId).file,
     ).toBeNull();
@@ -941,6 +953,7 @@ describe('Assets endpoints (e2e)', () => {
       status: AssetFileStatus.FAILED,
       lastError: 'PROCESSING_FAILED',
     });
+    expect(failedOnlyItem.replacement).toBeNull();
     expect(
       failedFilter.body.items.find((item: { id: string }) => item.id === readyImageId).file.status,
     ).toBe(AssetFileStatus.READY);
@@ -1109,6 +1122,12 @@ describe('Assets endpoints (e2e)', () => {
       id: replacementReady.id,
       status: AssetFileStatus.READY,
     });
+    expect(replacementResponse.body.replacement).toEqual({
+      status: AssetFileStatus.UPLOADING,
+      lastError: null,
+    });
+    expect(readyResponse.body.replacement).toBeNull();
+    expect(failedResponse.body.replacement).toBeNull();
     expect(
       await getAsset(adminCookie, emptyAssetId)
         .expect(200)
@@ -1120,7 +1139,17 @@ describe('Assets endpoints (e2e)', () => {
 
     const detail = readyResponse.body;
     expect(Object.keys(detail).sort()).toEqual(
-      ['id', 'type', 'title', 'status', 'createdAt', 'updatedAt', 'file', 'usedIn'].sort(),
+      [
+        'id',
+        'type',
+        'title',
+        'status',
+        'createdAt',
+        'updatedAt',
+        'file',
+        'replacement',
+        'usedIn',
+      ].sort(),
     );
     expect(Object.keys(detail.file).sort()).toEqual(
       [
