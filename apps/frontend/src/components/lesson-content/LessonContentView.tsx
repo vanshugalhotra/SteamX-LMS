@@ -20,8 +20,7 @@ import { getErrorMessage } from '@/lib/api-errors';
 import { scrollToElement } from '@/lib/scroll';
 import { cn } from '@/lib/utils';
 import type { WatermarkIdentity } from './Watermark';
-import type { ProtectedPdfReference } from './ProtectedPdfViewer';
-import type { ProtectedVideoReference } from './ProtectedVideoPlayer';
+import { getReferenceKey, type ProtectedMediaReference } from './protected-access';
 import { RICH_TEXT_CONTENT_CLASS, RICH_TEXT_EXTENSIONS } from './rich-text-extensions';
 import {
   COLUMN_GAPS,
@@ -68,7 +67,7 @@ interface AssetUrlQuery {
   isError: boolean;
   isFetching: boolean;
   error: unknown;
-  refetch: () => Promise<unknown>;
+  refetch: () => Promise<{ data?: { url: string } }>;
 }
 
 type UseAssetUrl = (assetId: string) => AssetUrlQuery;
@@ -378,12 +377,13 @@ function AssetBlockView({
   lessonReference?: { deliveryId: string; lessonId: string };
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  // Signed image links expire; one fresh link is requested before the student sees an error.
+  const requestedFreshLink = useRef(false);
   const assetId = block.assetId ?? '';
   const archived = asset?.status === 'ARCHIVED';
   const notReady = asset?.file !== undefined && asset.file?.status !== 'READY';
   const ready = Boolean(assetId) && !archived && !notReady;
   const access = useAssetUrl(block.type === 'IMAGE' && ready ? assetId : '');
-  // TODO: Refresh signed URLs on expiry.
   const url = access.data?.url;
   const caption = getString(block.content, 'caption');
   const mediaSize = getOption(MEDIA_SIZES, block.content.size, 'full');
@@ -394,19 +394,17 @@ function AssetBlockView({
   if (archived) return <p className="text-sm text-gray-600">This file has been archived.</p>;
   if (notReady) return <p className="text-sm text-gray-600">This file is not ready to preview.</p>;
 
+  const reference: ProtectedMediaReference = lessonReference
+    ? {
+        kind: 'lesson',
+        deliveryId: lessonReference.deliveryId,
+        lessonId: lessonReference.lessonId,
+        assetId,
+      }
+    : { kind: 'asset', assetId };
+  const referenceKey = getReferenceKey(reference);
+
   if (block.type === 'VIDEO') {
-    const reference: ProtectedVideoReference = lessonReference
-      ? {
-          kind: 'lesson',
-          deliveryId: lessonReference.deliveryId,
-          lessonId: lessonReference.lessonId,
-          assetId,
-        }
-      : { kind: 'asset', assetId };
-    const playerKey =
-      reference.kind === 'lesson'
-        ? `lesson:${reference.deliveryId}:${reference.lessonId}:${reference.assetId}`
-        : `asset:${reference.assetId}`;
     return (
       <figure className="lx-figure">
         <div
@@ -426,7 +424,7 @@ function AssetBlockView({
             }
           >
             <LazyProtectedVideoPlayer
-              key={playerKey}
+              key={referenceKey}
               reference={reference}
               title={asset?.title ?? 'Lesson video'}
             />
@@ -438,18 +436,6 @@ function AssetBlockView({
   }
 
   if (block.type === 'PDF') {
-    const reference: ProtectedPdfReference = lessonReference
-      ? {
-          kind: 'lesson',
-          deliveryId: lessonReference.deliveryId,
-          lessonId: lessonReference.lessonId,
-          assetId,
-        }
-      : { kind: 'asset', assetId };
-    const viewerKey =
-      reference.kind === 'lesson'
-        ? `lesson:${reference.deliveryId}:${reference.lessonId}:${reference.assetId}`
-        : `asset:${reference.assetId}`;
     const title = asset?.title ?? 'Lesson PDF';
     const viewer = (
       <Suspense
@@ -464,7 +450,7 @@ function AssetBlockView({
         }
       >
         <div className="overflow-hidden rounded-xl">
-          <LazyProtectedPdfViewer key={viewerKey} reference={reference} title={title} />
+          <LazyProtectedPdfViewer key={referenceKey} reference={reference} title={title} />
         </div>
       </Suspense>
     );
@@ -532,7 +518,15 @@ function AssetBlockView({
         caption={caption}
         size={mediaSize}
         onError={() => {
-          setFailedUrl(url);
+          if (requestedFreshLink.current) {
+            setFailedUrl(url);
+            return;
+          }
+          requestedFreshLink.current = true;
+          void access.refetch().then((fresh) => {
+            // The same link again cannot load either, so stop here instead of waiting forever.
+            if (fresh.data?.url === url) setFailedUrl(url);
+          });
         }}
       />
     );

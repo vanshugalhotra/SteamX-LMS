@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
 import pdfRendererUrl from 'pdfjs-dist/build/pdf.renderer.min.mjs?url';
@@ -7,19 +7,20 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { fetchSchool } from '@/features/admin/schools/api/api';
-import { fetchAssetAccess } from '@/features/admin/assets/api/api';
 import type { AssetAccess } from '@/features/admin/assets/model/types';
 import { fetchSession } from '@/features/auth/api/api';
-import { fetchStudentLessonAssetAccess } from '@/features/student/api/api';
 import type { StudentLearningLessonAssetAccess } from '@/features/student/model/types';
 import { ApiError } from '@/lib/api-client';
 import { getErrorMessage } from '@/lib/api-errors';
 import { ProtectedPdfPage } from './ProtectedPdfPage';
+import {
+  requestAssetAccess,
+  useStableReference,
+  type ProtectedMediaReference,
+} from './protected-access';
 import { Watermark, type WatermarkIdentity } from './Watermark';
 
-export type ProtectedPdfReference =
-  | { kind: 'lesson'; deliveryId: string; lessonId: string; assetId: string }
-  | { kind: 'asset'; assetId: string };
+export type ProtectedPdfReference = ProtectedMediaReference;
 
 interface PdfAccess {
   expiresAt: string;
@@ -49,23 +50,10 @@ interface ProtectedPdfViewerProps {
 const MIN_ZOOM = 0.75;
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 0.25;
+/** Ask for a fresh link this long before the current one expires (or halfway, if it is shorter). */
+const REFRESH_LEAD_MS = 60_000;
 
 class MissingWatermarkIdentityError extends Error {}
-
-function requestPdfAccess(
-  reference: ProtectedPdfReference,
-  signal: AbortSignal,
-): Promise<StudentLearningLessonAssetAccess | AssetAccess> {
-  if (reference.kind === 'lesson') {
-    return fetchStudentLessonAssetAccess(
-      reference.deliveryId,
-      reference.lessonId,
-      reference.assetId,
-      signal,
-    );
-  }
-  return fetchAssetAccess(reference.assetId, signal);
-}
 
 async function resolveWatermarkIdentity(
   access: StudentLearningLessonAssetAccess | AssetAccess,
@@ -131,21 +119,14 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
   const [availableWidth, setAvailableWidth] = useState(320);
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const loadingTaskRef = useRef<PDFDocumentLoadingTask | null>(null);
+  // The document replaced by a renewed one; released once the pages have switched over.
+  const retiredTaskRef = useRef<PDFDocumentLoadingTask | null>(null);
   const requestVersionRef = useRef(0);
   const pageRefs = useRef(new Map<number, HTMLDivElement>());
   const scrollFrameRef = useRef<number | null>(null);
-  const referenceKind = reference.kind;
-  const assetId = reference.assetId;
-  const deliveryId = reference.kind === 'lesson' ? reference.deliveryId : undefined;
-  const lessonId = reference.kind === 'lesson' ? reference.lessonId : undefined;
-  const stableReference = useMemo<ProtectedPdfReference>(() => {
-    if (referenceKind === 'lesson' && deliveryId !== undefined && lessonId !== undefined) {
-      return { kind: 'lesson', deliveryId, lessonId, assetId };
-    }
-    return { kind: 'asset', assetId };
-  }, [assetId, deliveryId, lessonId, referenceKind]);
+  const stableReference = useStableReference(reference);
   const requestAccess = useCallback(
-    (signal: AbortSignal) => requestPdfAccess(stableReference, signal),
+    (signal: AbortSignal) => requestAssetAccess(stableReference, signal),
     [stableReference],
   );
   const destroyLoadingTask = useCallback(() => {
@@ -205,14 +186,89 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
     return () => {
       requestVersionRef.current += 1;
       controller.abort();
-      if (loadingTask && loadingTaskRef.current === loadingTask) {
-        loadingTaskRef.current = null;
-        void loadingTask.destroy();
-      }
+      destroyLoadingTask();
     };
-  }, [attempt, requestAccess]);
+  }, [attempt, destroyLoadingTask, requestAccess]);
 
   const accessExpiresAt = viewer.status === 'ready' ? viewer.access.expiresAt : undefined;
+  const readyDocument = viewer.status === 'ready' ? viewer.document : null;
+
+  // Swap in a renewed link shortly before the old one expires, so reading is not interrupted.
+  useEffect(() => {
+    if (!accessExpiresAt) return;
+    const expiresAt = Date.parse(accessExpiresAt);
+    if (!Number.isFinite(expiresAt)) return;
+    const controller = new AbortController();
+    let nextTask = null as PDFDocumentLoadingTask | null;
+    // A function, so the checks after each await are re-read instead of assumed from before it.
+    const isCancelled = () => controller.signal.aborted;
+
+    const refresh = async () => {
+      try {
+        const response = await requestAccess(controller.signal);
+        if (isCancelled()) return;
+        if (response.type !== 'PDF') {
+          setViewer({ status: 'unavailable', message: 'This PDF is no longer available.' });
+          destroyLoadingTask();
+          return;
+        }
+        const pdfjs = await import('pdfjs-dist');
+        nextTask = pdfjs.getDocument({
+          url: response.url,
+          withCredentials: true,
+          disableAutoFetch: true,
+        });
+        const nextDocument = await nextTask.promise;
+        if (isCancelled()) return;
+        retiredTaskRef.current = loadingTaskRef.current;
+        loadingTaskRef.current = nextTask;
+        nextTask = null;
+        setViewer((current) =>
+          current.status === 'ready'
+            ? {
+                ...current,
+                access: { expiresAt: response.expiresAt },
+                document: nextDocument,
+                pageCount: nextDocument.numPages,
+              }
+            : current,
+        );
+      } catch (error: unknown) {
+        if (nextTask) {
+          void nextTask.destroy();
+          nextTask = null;
+        }
+        if (isCancelled()) return;
+        // A network blip is not the end of access: the current link works until it expires.
+        const failure = getViewerFailure(error);
+        if (failure.status !== 'error') {
+          setViewer(failure);
+          destroyLoadingTask();
+        }
+      }
+    };
+
+    const remaining = expiresAt - Date.now();
+    const timeout = window.setTimeout(
+      () => {
+        void refresh();
+      },
+      Math.max(0, remaining - Math.min(REFRESH_LEAD_MS, remaining / 2)),
+    );
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+      if (nextTask) void nextTask.destroy();
+    };
+  }, [accessExpiresAt, destroyLoadingTask, requestAccess]);
+
+  useEffect(() => {
+    const retired = retiredTaskRef.current;
+    if (!retired) return;
+    retiredTaskRef.current = null;
+    void retired.destroy();
+  }, [readyDocument]);
+
   useEffect(() => {
     if (!accessExpiresAt) return;
     const expiresAt = Date.parse(accessExpiresAt);
@@ -347,7 +403,7 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
             >
               <ChevronLeft aria-hidden="true" />
             </Button>
-            <span className="whitespace-nowrap text-sm tabular-nums" aria-live="polite">
+            <span className="whitespace-nowrap text-sm tabular-nums">
               Page {String(currentPage)} of {String(viewer.pageCount)}
             </span>
             <Button
@@ -396,6 +452,7 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
         <div
           ref={setScrollRoot}
           className="protected-pdf-scroll"
+          role="region"
           aria-label="PDF pages"
           onScroll={onScroll}
         >
