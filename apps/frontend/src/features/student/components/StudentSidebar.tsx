@@ -75,21 +75,9 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
             to={PATHS.student.dashboard}
             aria-label="Student dashboard"
             onClick={onClose}
-            className={cn('group', compact && 'lg:mx-auto')}
+            className={cn(compact && 'lg:mx-auto')}
           >
-            <Logo
-              key={`student-logo-${compact ? 'compact' : 'expanded'}`}
-              accent="teal"
-              variant="compact"
-              markClassName={cn(
-                'transition-transform duration-300 ease-out',
-                compact && 'portal-logo-collapse',
-                'motion-safe:group-hover:rotate-12 motion-safe:group-hover:scale-110 motion-reduce:transition-none',
-              )}
-              className={
-                compact ? 'lg:[&>img:first-child]:size-16 lg:[&>img+img]:hidden' : undefined
-              }
-            />
+            <Logo collapsed={compact} />
           </Link>
           <button
             ref={closeButtonRef}

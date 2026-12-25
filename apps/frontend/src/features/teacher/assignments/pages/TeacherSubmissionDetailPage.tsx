@@ -266,7 +266,7 @@ export function TeacherSubmissionReviewContent({
           <div className="flex items-center gap-2">
             {previousSubmissionId && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 aria-label="Previous student"
                 className="size-9 rounded-full p-0"
@@ -286,7 +286,7 @@ export function TeacherSubmissionReviewContent({
             ) : null}
             {nextSubmissionId && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 aria-label="Next student"
                 className="size-9 rounded-full p-0"
@@ -391,7 +391,7 @@ export function TeacherSubmissionReviewContent({
                     </p>
                   </div>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => {
                       void downloadFile(file.id);
@@ -530,7 +530,7 @@ export function TeacherSubmissionReviewContent({
             </p>
             <div className="flex gap-2">
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled
                 title="Draft saving is not supported by the current API."

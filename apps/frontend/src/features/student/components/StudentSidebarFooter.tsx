@@ -9,10 +9,7 @@ export function StudentSidebarFooter({ compact = false }: { compact?: boolean })
           <img src={studentSidebar} alt="" width={420} height={347} className="h-auto w-full" />
         </div>
       )}
-      <LogoutButton
-        iconOnly={compact}
-        className={compact ? 'mx-auto hidden size-9 lg:grid' : 'w-full'}
-      />
+      <LogoutButton iconOnly={compact} className={compact ? 'mx-auto hidden lg:grid' : 'w-full'} />
     </div>
   );
 }

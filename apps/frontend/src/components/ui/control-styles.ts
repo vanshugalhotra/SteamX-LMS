@@ -6,7 +6,12 @@ export const controlClass = [
   'focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary',
   'aria-invalid:border-danger aria-invalid:focus-visible:border-danger aria-invalid:focus-visible:ring-danger',
   'disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-50 disabled:text-neutral-500',
-  // Read-only: visibly locked (grey fill, no hover) but still readable and selectable.
-  'read-only:border-neutral-300 read-only:bg-neutral-50 read-only:text-neutral-700 read-only:hover:border-neutral-300',
   'motion-reduce:transition-none',
 ].join(' ');
+
+/**
+ * Read-only: visibly locked (grey fill, no hover) but still readable and selectable. Only for input
+ * and textarea: CSS counts every <select> as read-only, so there it would grey out working menus.
+ */
+export const readOnlyClass =
+  'read-only:border-neutral-300 read-only:bg-neutral-50 read-only:text-neutral-700 read-only:hover:border-neutral-300';

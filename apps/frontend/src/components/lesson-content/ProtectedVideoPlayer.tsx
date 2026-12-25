@@ -469,7 +469,7 @@ export function ProtectedVideoPlayer({
               if (videoRef.current) videoRef.current.currentTime = nextTime;
               setCurrentTime(nextTime);
             }}
-            className="min-w-0 flex-1 accent-brand-coral disabled:opacity-50"
+            className="min-w-0 flex-1 accent-primary disabled:opacity-50"
           />
           <span className="shrink-0 text-xs tabular-nums text-white" aria-live="off">
             {formatTime(currentTime)} / {formatTime(duration)}

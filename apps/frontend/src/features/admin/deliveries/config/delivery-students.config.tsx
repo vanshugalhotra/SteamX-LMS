@@ -79,7 +79,7 @@ export function getDeliveryEnrollmentColumns(
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 disabled={pending}
                 aria-label={`Reset password for ${enrollment.name}`}
                 onClick={() => {
@@ -106,7 +106,7 @@ export function getDeliveryEnrollmentColumns(
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={pending || enrollmentWritesBlocked}
               onClick={() => {
                 onReactivate(enrollment.studentId);

@@ -10,6 +10,10 @@ Read this before changing any screen. It is the reference for how the LMS looks 
 
 **Never use:** gradients on surfaces or buttons, glass or blur, glow, neon, emoji as icons, pill buttons everywhere, heavy or stacked shadows, marketing-style hero blocks inside the app, placeholder copy ("Lorem ipsum", "Item 1", "Test").
 
+**Approved exceptions:** the page banner (section 5) and `FormAccentBar`, the thin logo-colour gradient line on top of form cards. Don't add others.
+
+**Logo:** always use the `Logo` component. It shows the client's own artwork with only the white background removed. Don't redraw, recolour, stretch or animate it. The wordmark is navy, so never put it on a dark background.
+
 ## 2. Colour
 
 Use tokens only. No hex values outside `index.css`.
@@ -33,7 +37,7 @@ Use tokens only. No hex values outside `index.css`.
 | Danger  | `#c92a3a`                                      | `#9e1c2b` | `#fdecee` |
 | Info    | `#2b7a94`                                      | `#075c7a` | `#e5f5fa` |
 
-**Category colours** tell courses, avatars and asset types apart. They never signal status. Scales are `coral-*`, `teal-*`, `yellow-*`, `magenta-*` (50 to 900); the bases (500) are `#f07a4a`, `#12a594`, `#f2b705`, `#e05aad`. Put `neutral-900` text on a 500, never white. Prefer the 50 to 200 tints for large areas. The `logo-*` tokens are the raw logo colours, for small icons only.
+**Category colours** tell courses, avatars and asset types apart. They never signal status. Scales are `coral-*`, `teal-*`, `yellow-*`, `magenta-*` (50 to 900); the bases (500) are `#f07a4a`, `#12a594`, `#f2b705`, `#e05aad`. Put `neutral-900` text on a 500, never white. Prefer the 50 to 200 tints for large areas. The `logo-*` tokens are the raw logo colours, for small icons and `FormAccentBar` only.
 
 **Rules**
 
@@ -54,7 +58,7 @@ Use tokens only. No hex values outside `index.css`.
 ## 4. Spacing, shape, elevation
 
 - **Spacing (px):** 4, 8, 12, 16, 24, 32, 48, 64.
-- **Radius:** `rounded-lg` (8px) for cards, inputs and buttons; `rounded-sm` (4px) for badges; `rounded-full` only for avatars and switches.
+- **Radius:** `rounded-lg` (8px) for cards, inputs and buttons; `rounded-sm` (4px) for badges; `rounded-full` only for avatars, switches and buttons inside the page banner.
 - **Borders:** 1px `border-border` (`neutral-200`). Prefer borders to shadows.
 - **Shadows:** `shadow-sm` is a faint card lift. `shadow-overlay` is only for modals, menus and toasts.
 - **Max widths:** 1200px for lists and detail pages, 720px for forms and reading content.
@@ -65,7 +69,9 @@ Use tokens only. No hex values outside `index.css`.
   - Admin: Dashboard, Schools, Users, Courses, Assets, Subscriptions, Deliveries.
   - Teacher: Dashboard, My classes, Assignments, Grading.
   - Student: Dashboard, My courses, Assignments, Grades.
-- **Page header:** breadcrumb (on detail and form pages), title, an optional one-line description, and one primary action on the right.
+- **Page header:** breadcrumb (on detail and form pages), title, an optional one-line description, and one primary action.
+- **Page banner:** the page header on main admin and teacher pages. A `teal-500` panel with a coral and a yellow circle on the right, `neutral-900` text, and a navy rounded button. Use `ListPageHeader` on list pages with an add button and `BrandBackdrop` elsewhere; don't build new banner styles.
+- **Sidebar account (admin and teacher):** one compact row with name, role and Sign out; only the Sign out icon when the sidebar is collapsed.
 - **Templates:**
   - List: header, search, filters, table, pagination.
   - Detail: header, summary, tabs or sections.
@@ -83,7 +89,7 @@ Use the shared components; don't restyle them per page. If a page needs somethin
   - Data and status: `Table` (sortable, selectable, dense), `DataTable` (responsive card list; `getRowLink` makes the whole row open the record), `Pagination`, `Badge`, `StatusBadge`, `AvatarInitial`, `Progress`, `StatsCard`, `Card`.
   - Feedback: `Alert`, `Toaster` (call `toast.*` from `sonner`, and `toastError` for a failed request), `Modal`, `ConfirmDialog` (`tone="danger"` for destructive actions), `EmptyState`, `RecordError` (edit and detail pages: not found, or failed to load), `ErrorState` (a failed load, with Retry when it can help), `ActionError` (a failed save, near the form or button), `Skeleton`, `Spinner`.
   - Navigation: `Tabs`, `Breadcrumb`, `BackLink`.
-- **`components/form/`:** `FormPageLayout`, `FormSection`, `FormRenderer` (config-driven fields), `FormActions` (sticky save bar), `UnsavedChangesGuard`.
+- **`components/form/`:** `FormPageLayout`, `FormSection`, `FormRenderer` (config-driven fields), `FormActions` (sticky save bar), `FormAccentBar` (logo-colour line on top of a form card), `UnsavedChangesGuard`.
 - **`components/list/`:** `ListPageHeader`, `SearchBox` and `ListToolbar` (status chips), `SortSelect`, `ListResults` (dims stale results, pagination), `ListError`, `ListEmptyState`, `DirectoryList`.
 - **Icons:** Lucide only, stroke width 1.75, 16 or 20px.
 - **Focus:** 2px `primary` ring on every interactive element. Tab order follows reading order.
@@ -126,3 +132,4 @@ Use the shared components; don't restyle them per page. If a page needs somethin
 2. No hard-coded colour, radius, spacing or font size in pages.
 3. Check changed screens at 360, 768 and 1280px.
 4. Don't change backend behaviour while polishing the UI; list API needs separately.
+5. If a change affects the look, update this guide in the same PR.

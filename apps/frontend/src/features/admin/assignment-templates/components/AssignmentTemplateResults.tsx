@@ -151,7 +151,7 @@ export function AssignmentTemplateResults({
               <Button
                 key={primary.status}
                 type="button"
-                variant="outline"
+                variant="secondary"
                 className="min-h-8 rounded-full px-3 text-xs"
                 disabled={updateStatus.isPending || template.itemCount === 0}
                 title={
@@ -171,7 +171,7 @@ export function AssignmentTemplateResults({
             {template.status === 'ACTIVE' && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 className="min-h-8 rounded-full px-3 text-xs"
                 disabled={updateStatus.isPending}
                 onClick={() => {
@@ -186,7 +186,7 @@ export function AssignmentTemplateResults({
             {template.status === 'DRAFT' && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 className="min-h-8 rounded-full px-3 text-xs md:col-start-2"
                 disabled={updateStatus.isPending}
                 onClick={() => {

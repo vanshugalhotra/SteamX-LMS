@@ -32,11 +32,7 @@ export function ListResults({
   }, [pastEnd, lastPage, onPageChange]);
 
   return (
-    <section
-      ref={sectionRef}
-      aria-label={label}
-      className="scroll-mt-24 rounded-2xl bg-gray-50 p-2"
-    >
+    <section ref={sectionRef} aria-label={label} className="scroll-mt-24">
       <div
         aria-busy={isRefreshing}
         className={cn(

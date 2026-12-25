@@ -781,7 +781,7 @@ export function AssignmentTemplateForm({
             Save your progress as a draft. You can finish the blueprint later.
           </p>
           <div className="flex flex-wrap justify-end gap-3">
-            <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
+            <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
               Cancel
             </Button>
             {archived ? (
@@ -842,7 +842,7 @@ export function AssignmentTemplateForm({
             {!archived && template && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 disabled={busy || updateStatus.isPending}
                 className="rounded-full"
                 onClick={() => {

@@ -187,13 +187,13 @@ export function PortalSearch({
                   )}
                   <span>{item.label}</span>
                 </span>
-                <span className="text-[11px] font-normal text-gray-600">
+                <span className="text-xs font-normal text-neutral-600">
                   {item.to === pathname ? currentPageLabel : (item.group ?? 'Navigate')}
                 </span>
               </button>
             ))
           ) : (
-            <p className="px-3 py-4 text-center text-sm text-gray-600">No pages found</p>
+            <p className="px-3 py-4 text-center text-sm text-neutral-600">No pages found</p>
           )}
         </div>
       )}

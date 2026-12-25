@@ -679,7 +679,7 @@ it('shows loading and retries asset access errors', async () => {
   );
   const loadingPreview = screen.getByRole('status', { name: 'Loading lesson file' });
   expect(loadingPreview).toBeInTheDocument();
-  expect(loadingPreview).toHaveClass('bg-brand-side');
+  expect(loadingPreview).toHaveClass('bg-neutral-50');
   expect(loadingPreview).not.toHaveClass('bg-linear-to-br');
   expect(loadingPreview.querySelector('svg')).toBeInTheDocument();
   access.isPending = false;

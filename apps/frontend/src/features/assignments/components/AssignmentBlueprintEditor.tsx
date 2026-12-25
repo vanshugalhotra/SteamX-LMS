@@ -134,7 +134,7 @@ export function AssignmentBlueprintEditor({
                 <div className="ml-auto flex gap-1.5">
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     className="size-9.5 p-0"
                     aria-label={`Move item ${String(index + 1)} up`}
                     disabled={index === 0}
@@ -150,7 +150,7 @@ export function AssignmentBlueprintEditor({
                   </Button>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     className="size-9.5 p-0"
                     aria-label={`Move item ${String(index + 1)} down`}
                     disabled={index === items.length - 1}
@@ -166,7 +166,7 @@ export function AssignmentBlueprintEditor({
                   </Button>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     className="size-9.5 p-0"
                     aria-label={`Remove item ${String(index + 1)}`}
                     onClick={() => {
@@ -196,7 +196,7 @@ export function AssignmentBlueprintEditor({
             <Button
               key={type}
               type="button"
-              variant="outline"
+              variant="secondary"
               className="rounded-full border-gray-200 bg-white px-4.5"
               disabled={
                 busy ||

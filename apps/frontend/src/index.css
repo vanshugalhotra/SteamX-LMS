@@ -204,6 +204,28 @@
   --shadow-2xl: var(--shadow-overlay);
 }
 
+/* The logo mark's petals, read clockwise from the top left. Decorative strips only. */
+@utility bg-logo-spectrum {
+  background-image: linear-gradient(
+    to right,
+    var(--color-logo-orange),
+    var(--color-logo-red),
+    var(--color-logo-magenta),
+    var(--color-logo-purple),
+    var(--color-logo-blue),
+    var(--color-logo-cyan),
+    var(--color-logo-teal),
+    var(--color-logo-yellow)
+  );
+}
+
+/* Lucide chevron-down in neutral-600, for native selects (they cannot hold an icon element). */
+@utility select-chevron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b5565' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+}
+
 @layer base {
   body {
     @apply bg-background font-sans text-base text-foreground antialiased;
@@ -307,11 +329,6 @@
     var(--color-logo-blue),
     var(--color-logo-cyan)
   );
-}
-
-.portal-logo-collapse {
-  animation: portal-logo-collapse 560ms cubic-bezier(0.3, 1.25, 0.5, 1) both;
-  transform-origin: center;
 }
 
 .watermark-content {
@@ -566,34 +583,5 @@
   .protected-pdf-shell {
     height: 75vh;
     min-height: 0;
-  }
-}
-
-@keyframes portal-logo-collapse {
-  0% {
-    opacity: 1;
-    transform: rotate(0deg) scale(1);
-  }
-  18% {
-    opacity: 0;
-    transform: rotate(90deg) scale(0.55);
-  }
-  42% {
-    opacity: 0;
-    transform: rotate(180deg) scale(0.55);
-  }
-  72% {
-    opacity: 1;
-    transform: rotate(330deg) scale(1.08);
-  }
-  100% {
-    opacity: 1;
-    transform: rotate(360deg) scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .portal-logo-collapse {
-    animation: none;
   }
 }

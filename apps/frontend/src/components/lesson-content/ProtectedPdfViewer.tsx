@@ -352,7 +352,7 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
       <div className="space-y-3">
         {viewer.status === 'loading' ? (
           <div
-            className="grid min-h-64 place-items-center rounded-2xl bg-brand-side"
+            className="grid min-h-64 place-items-center rounded-lg bg-neutral-50"
             role="status"
             aria-label={message}
           >

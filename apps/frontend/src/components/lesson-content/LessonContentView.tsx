@@ -354,7 +354,7 @@ function AccordionView({ title, hint, body }: { title: string; hint: boolean; bo
     <details className="lx-acd" data-variant="default">
       <summary>
         <span className="min-w-0">
-          {title.trim() || <span className="text-[11px] text-[#7d7c98]">Untitled section</span>}
+          {title.trim() || <span className="text-xs text-neutral-500">Untitled section</span>}
         </span>
         <LessonIcon name="down" />
       </summary>
@@ -390,9 +390,10 @@ function AssetBlockView({
   const PreviewIcon = block.type === 'IMAGE' ? ImageIcon : FileText;
   const figcaption = caption ? <figcaption>{caption}</figcaption> : null;
 
-  if (!assetId) return <p className="text-sm text-gray-600">No file chosen.</p>;
-  if (archived) return <p className="text-sm text-gray-600">This file has been archived.</p>;
-  if (notReady) return <p className="text-sm text-gray-600">This file is not ready to preview.</p>;
+  if (!assetId) return <p className="text-sm text-neutral-600">No file chosen.</p>;
+  if (archived) return <p className="text-sm text-neutral-600">This file has been archived.</p>;
+  if (notReady)
+    return <p className="text-sm text-neutral-600">This file is not ready to preview.</p>;
 
   const reference: ProtectedMediaReference = lessonReference
     ? {
@@ -441,7 +442,7 @@ function AssetBlockView({
       <Suspense
         fallback={
           <div
-            className="grid min-h-64 place-items-center rounded-xl bg-brand-side"
+            className="grid min-h-64 place-items-center rounded-lg bg-neutral-50"
             role="status"
             aria-label="Loading protected PDF viewer"
           >
@@ -490,18 +491,18 @@ function AssetBlockView({
   if (url === undefined) {
     return (
       <div
-        className="grid min-h-48 place-items-center rounded-xl bg-brand-side"
+        className="grid min-h-48 place-items-center rounded-lg bg-neutral-50"
         role="status"
         aria-live="polite"
         aria-label="Loading lesson file"
       >
         <div className="flex flex-col items-center gap-3">
-          <span className="grid size-14 place-items-center rounded-2xl bg-brand-coral/15 text-brand-coral">
+          <span className="grid size-14 place-items-center rounded-lg bg-primary-tint text-primary-dark">
             <PreviewIcon className="size-7" aria-hidden="true" />
           </span>
           {(access.isPending || access.isFetching) && <Spinner />}
           {!access.isPending && !access.isFetching && (
-            <p className="text-sm text-gray-600">Preview unavailable.</p>
+            <p className="text-sm text-neutral-600">Preview unavailable.</p>
           )}
         </div>
       </div>
@@ -612,7 +613,7 @@ function LessonBlockView({
       );
     default:
       return (
-        <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-600">
+        <p className="rounded-lg bg-neutral-50 p-4 text-sm text-neutral-600">
           This content block can’t be previewed.
         </p>
       );
@@ -764,7 +765,7 @@ export function LessonContentView({
       {contents}
       <div className="min-w-0 max-w-full">
         {blocks.length === 0 ? (
-          <p className="rounded-2xl bg-gray-50 p-6 text-center text-sm text-gray-600">
+          <p className="rounded-lg bg-neutral-50 p-6 text-center text-sm text-neutral-600">
             This lesson is empty.
           </p>
         ) : (

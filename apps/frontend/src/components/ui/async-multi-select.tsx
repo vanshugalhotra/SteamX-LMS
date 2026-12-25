@@ -51,7 +51,7 @@ export function AsyncMultiSelect({
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 disabled={disableRemove ?? disabled}
                 aria-label={`Remove ${option.label}${option.description ? ` (${option.description})` : ''}`}
                 onClick={() => {
@@ -60,9 +60,9 @@ export function AsyncMultiSelect({
               >
                 {option.label}
                 {option.description && (
-                  <span className="text-xs font-normal text-gray-600">{option.description}</span>
+                  <span className="text-xs font-normal text-neutral-600">{option.description}</span>
                 )}
-                <X className="size-3.5" aria-hidden="true" />
+                <X className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
               </Button>
             </li>
           ))}

@@ -117,7 +117,7 @@ export function TeacherAssignmentDetailPage() {
             )}
             <ButtonLink
               to={PATHS.teacher.deliveryAssignmentEdit(id, detail.id)}
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="rounded-lg"
             >

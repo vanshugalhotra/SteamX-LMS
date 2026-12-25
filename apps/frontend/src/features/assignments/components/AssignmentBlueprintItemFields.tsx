@@ -118,7 +118,7 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
                 />
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   className="size-9.5 p-0"
                   aria-label={`Remove option ${String(optionIndex + 1)}`}
                   disabled={item.options.length <= limits.options.min}
@@ -148,7 +148,7 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
           {item.options.length < limits.options.max && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               className="w-fit rounded-full"
               onClick={() => {
                 onChange({

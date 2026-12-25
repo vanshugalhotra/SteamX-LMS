@@ -343,7 +343,7 @@ export function TeacherAssignmentTemplatePage() {
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={() => void navigate(backTo)}
                 disabled={copy.isPending}
               >
@@ -357,7 +357,7 @@ export function TeacherAssignmentTemplatePage() {
         )}
         {!selectedTemplate && (
           <div className="flex justify-end">
-            <Button type="button" variant="outline" onClick={() => void navigate(backTo)}>
+            <Button type="button" variant="secondary" onClick={() => void navigate(backTo)}>
               Back to assignments
             </Button>
           </div>

@@ -31,7 +31,7 @@ export type Status = 'Active' | 'Inactive' | 'Draft' | 'Archived' | 'Published' 
 
 const STATUS_VARIANT: Record<Status, BadgeVariant> = {
   Active: 'success',
-  Published: 'info',
+  Published: 'success',
   Draft: 'warning',
   Expired: 'danger',
   Inactive: 'neutral',

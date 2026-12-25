@@ -175,7 +175,7 @@ export function TeacherAssignmentsPage() {
                         )}
                         <ButtonLink
                           to={PATHS.teacher.deliveryAssignmentEdit(id, assignment.id)}
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
                           className="rounded-lg"
                           aria-label={`Edit ${assignment.title}`}
@@ -227,7 +227,7 @@ export function TeacherAssignmentsPage() {
                   </ButtonLink>
                   <ButtonLink
                     to={PATHS.teacher.deliveryAssignmentTemplate(id)}
-                    variant="coralOutline"
+                    variant="secondary"
                     size="sm"
                     className="rounded-xl"
                   >
@@ -333,7 +333,7 @@ export function TeacherAssignmentsPage() {
         <div className="ml-auto flex flex-wrap gap-2">
           <ButtonLink
             to={PATHS.teacher.deliveryAssignmentTemplate(id)}
-            variant="coralOutline"
+            variant="secondary"
             size="sm"
             className="rounded-full"
           >
