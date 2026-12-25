@@ -5,14 +5,17 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
+import { TestRouter } from '@/test/TestRouter';
 import {
   fetchAllStudentAssignments,
   fetchAllStudentCourses,
   fetchStudentAssignment,
   fetchStudentCourses,
   fetchStudentDeliveryOutline,
+  initializeStudentSubmissionUpload,
   submitStudentAssignment,
 } from '../api/api';
+import { putSubmissionFile } from '../api/put-submission-file';
 import type {
   StudentAssignmentDetail,
   StudentAssignmentSubmission,
@@ -34,6 +37,11 @@ vi.mock('../api/api', () => ({
   fetchAllStudentCourses: vi.fn(),
   fetchStudentAssignment: vi.fn(),
   submitStudentAssignment: vi.fn(),
+  initializeStudentSubmissionUpload: vi.fn(),
+}));
+vi.mock('../api/put-submission-file', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/put-submission-file')>()),
+  putSubmissionFile: vi.fn(),
 }));
 
 const mockedFetchAllCourses = vi.mocked(fetchAllStudentCourses);
@@ -118,7 +126,7 @@ function renderList() {
 function renderDetail(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <TestRouter initialEntries={[path]}>
       <QueryClientProvider client={queryClient}>
         <Routes>
           <Route path={PATHS.student.assignments} element={<StudentAssignmentsPage />} />
@@ -128,7 +136,7 @@ function renderDetail(path: string) {
           />
         </Routes>
       </QueryClientProvider>
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 
@@ -394,9 +402,11 @@ describe('Student assignments', () => {
     await user.click(screen.getByRole('button', { name: 'Submit assignment' }));
     expect(await screen.findByText('A written answer is required.')).toBeInTheDocument();
     expect(screen.getByText('Select one option.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Ultrasonic' })).toHaveFocus();
     expect(mockedSubmit).not.toHaveBeenCalled();
 
     await user.type(text, 'It is close');
+    expect(screen.queryByText('A written answer is required.')).not.toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'Ultrasonic' }));
     await user.click(screen.getByRole('button', { name: 'Submit assignment' }));
 
@@ -485,6 +495,71 @@ describe('Student assignments', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(mockedSubmit).not.toHaveBeenCalled();
     expect(screen.getByRole('radio', { name: 'Ultrasonic' })).toBeChecked();
+  });
+
+  it('locks the answers from the Submit click until the flow ends', async () => {
+    mockedFetchDetail
+      .mockResolvedValueOnce(detail)
+      .mockReturnValueOnce(new Promise(() => undefined));
+    const user = userEvent.setup();
+    renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+
+    await user.click(await screen.findByRole('radio', { name: 'Ultrasonic' }));
+    expect(screen.getByRole('radio', { name: 'Ultrasonic' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Submit assignment' }));
+
+    // The verification request never resolves, so the flow is still running.
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: 'Ultrasonic' })).toBeDisabled();
+    });
+    expect(screen.getByRole('button', { name: 'Submit assignment' })).toBeDisabled();
+  });
+
+  it('submits in one click after uploading the selected files', async () => {
+    const user = userEvent.setup();
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      items: [
+        {
+          id: 'file-item',
+          position: 1,
+          type: 'FILE_UPLOAD',
+          prompt: 'Upload your project.',
+          config: { maxFiles: 1, maxSizeMb: 5, allowedTypes: ['PDF'] },
+          options: [],
+        },
+      ],
+    });
+    vi.mocked(initializeStudentSubmissionUpload).mockResolvedValue({
+      pendingKey: 'pending-1',
+      url: 'https://storage.test/upload',
+      method: 'PUT',
+      headers: {},
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    vi.mocked(putSubmissionFile).mockReturnValue({
+      promise: Promise.resolve(),
+      abort: vi.fn(),
+    });
+    renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
+
+    await user.upload(
+      await screen.findByLabelText(/Upload your project/i),
+      new File(['%PDF-1.4 content'], 'report.pdf', { type: 'application/pdf' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Submit assignment' }));
+
+    await waitFor(() => {
+      expect(mockedSubmit).toHaveBeenCalledWith(course.deliveryId, assignment.id, {
+        answers: [],
+        files: [
+          { itemId: 'file-item', files: [{ pendingKey: 'pending-1', filename: 'report.pdf' }] },
+        ],
+      });
+    });
+    expect(
+      screen.queryByText('Upload every selected file successfully before submitting.'),
+    ).not.toBeInTheDocument();
   });
 
   it('blocks file submission when the file-upload item is misconfigured', async () => {
