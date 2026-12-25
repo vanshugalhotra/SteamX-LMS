@@ -3,9 +3,13 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { PrismaClient } from '../../../src/generated/prisma/client.js';
 import { seedAssets } from './assets.js';
-import { seedCurriculum } from './curriculum.js';
-import { DEV_PASSWORD, seedIdentity } from './identity.js';
-import { seedSubscriptionsAndDeliveries } from './subscriptions-deliveries.js';
+import { seedAssignments } from './assignments.js';
+import { archiveReleasedLesson, seedCurriculum } from './curriculum.js';
+import { closeDeliveries, seedDeliveries } from './deliveries.js';
+import { deactivateAccounts, DEV_PASSWORD, seedIdentity, type LoginRow } from './identity.js';
+import { loadSeedDates, type Tx } from './support.js';
+
+const SEED_TIMEOUT_MS = 120_000;
 
 function assertSafeTarget(): string {
   if (process.env.NODE_ENV === 'production') {
@@ -50,6 +54,21 @@ async function assertEmptyDatabase(prisma: PrismaClient): Promise<void> {
   }
 }
 
+/** Final states come last: the DB rejects new learning data on closed deliveries, terms and accounts. */
+async function seedAll(tx: Tx): Promise<LoginRow[]> {
+  const dates = await loadSeedDates(tx);
+  const logins = await seedIdentity(tx);
+  await seedAssets(tx);
+  await seedCurriculum(tx);
+  await seedDeliveries(tx, dates);
+  await seedAssignments(tx, dates);
+
+  await closeDeliveries(tx, dates);
+  await archiveReleasedLesson(tx);
+  await deactivateAccounts(tx);
+  return logins;
+}
+
 async function main(): Promise<void> {
   const connectionString = assertSafeTarget();
   const pool = new Pool({ connectionString, application_name: 'steamx-dev-seed' });
@@ -58,29 +77,13 @@ async function main(): Promise<void> {
   try {
     await prisma.$connect();
     await assertEmptyDatabase(prisma);
+    // One transaction: a failed run leaves the database empty and ready for another try.
+    const logins = await prisma.$transaction(seedAll, { timeout: SEED_TIMEOUT_MS });
 
-    const identity = await seedIdentity(prisma);
-    const assets = await seedAssets(prisma);
-    const curriculum = await seedCurriculum(prisma, assets);
-    const deliverySummary = await seedSubscriptionsAndDeliveries(prisma, identity, curriculum);
-
-    console.log('\nDevelopment seed complete');
-    console.log('2 schools; 6 class sections; 19 users (1 admin, 6 teachers, 12 students).');
-    console.log('7 courses; 4 modules; 8 lessons; 9 lesson blocks.');
-    console.log(`8 assets; 8 asset files; ${deliverySummary.subscriptions} subscriptions.`);
-    console.log(`${deliverySummary.deliveries} deliveries.`);
-    console.log(
-      `${deliverySummary.deliveryTeacherStints} delivery-teacher history rows; ${deliverySummary.enrollments} enrollments; ${deliverySummary.lessonReleases} lesson release rows.`,
-    );
-    if (deliverySummary.skippedScenarios.length > 0) {
-      console.log('\nSkipped scenarios:');
-      for (const scenario of deliverySummary.skippedScenarios) console.log(`- ${scenario}`);
-    } else {
-      console.log('Skipped scenarios: none.');
-    }
-
-    console.log(`\nShared development password: ${DEV_PASSWORD}`);
-    console.table(identity.loginRows);
+    console.log('\nDevelopment seed complete.');
+    console.log(`Shared development password: ${DEV_PASSWORD}`);
+    console.table(logins);
+    console.log('What each record is for: docs/testing/testing-seed-data.md');
   } finally {
     try {
       await prisma.$disconnect();

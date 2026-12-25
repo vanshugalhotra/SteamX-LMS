@@ -1,180 +1,156 @@
-/** Creates asset-library rows and walks the database-enforced upload lifecycle without S3. */
-import type { PrismaClient } from '../../../src/generated/prisma/client.js';
+/** Creates asset-library rows, walking each file through the DB-enforced upload states. Nothing is uploaded to S3. */
+import type { AssetFileStatus, AssetType } from '../../../src/generated/prisma/client.js';
+import { buildOriginalKey } from '../../../src/assets/asset-rules.js';
+import { seedId, type Tx } from './support.js';
 
-export type AssetSeed = {
-  readyImageId: string;
-  readyPdfId: string;
-  readyVideoId: string;
-};
-
-const IDS = {
-  readyImage: '019a0000-0000-7000-8000-000000000301',
-  readyPdf: '019a0000-0000-7000-8000-000000000302',
-  readyVideo: '019a0000-0000-7000-8000-000000000303',
-  failedPdf: '019a0000-0000-7000-8000-000000000304',
-  uploadingVideo: '019a0000-0000-7000-8000-000000000305',
-  uploadedPdf: '019a0000-0000-7000-8000-000000000306',
-  replacementImage: '019a0000-0000-7000-8000-000000000307',
-  noFilePdf: '019a0000-0000-7000-8000-000000000308',
-  readyImageFile: '019a0000-0000-7000-8000-000000000311',
-  readyPdfFile: '019a0000-0000-7000-8000-000000000312',
-  readyVideoFile: '019a0000-0000-7000-8000-000000000313',
-  failedPdfFile: '019a0000-0000-7000-8000-000000000314',
-  uploadingVideoFile: '019a0000-0000-7000-8000-000000000315',
-  uploadedPdfFile: '019a0000-0000-7000-8000-000000000316',
-  replacementReadyFile: '019a0000-0000-7000-8000-000000000317',
-  replacementFailedFile: '019a0000-0000-7000-8000-000000000318',
+export const ASSET = {
+  robotArmImage: seedId(301),
+  sensorImage: seedId(302),
+  buildGuidePdf: seedId(303),
+  lineFollowerVideo: seedId(304),
 } as const;
 
-/** Creates all files as UPLOADING and advances each file only through allowed DB transitions. */
-export async function seedAssets(prisma: PrismaClient): Promise<AssetSeed> {
-  await prisma.$transaction(async (tx) => {
-    await tx.asset.createMany({
-      data: [
-        { id: IDS.readyImage, type: 'IMAGE', title: 'Robot Arm Diagram', status: 'ACTIVE' },
-        { id: IDS.readyPdf, type: 'PDF', title: 'Robotics Build Guide', status: 'ACTIVE' },
-        { id: IDS.readyVideo, type: 'VIDEO', title: 'Line-Following Robot Demo', status: 'ACTIVE' },
-        { id: IDS.failedPdf, type: 'PDF', title: 'Failed Upload Sample', status: 'ACTIVE' },
-        {
-          id: IDS.uploadingVideo,
-          type: 'VIDEO',
-          title: 'Processing Queue Sample',
-          status: 'ACTIVE',
-        },
-        { id: IDS.uploadedPdf, type: 'PDF', title: 'Uploaded, Not Ready Sample', status: 'ACTIVE' },
-        { id: IDS.replacementImage, type: 'IMAGE', title: 'Replacement Sample', status: 'ACTIVE' },
-        { id: IDS.noFilePdf, type: 'PDF', title: 'Asset Without a File', status: 'ACTIVE' },
-      ],
-    });
+type FileSeed = {
+  filename: string;
+  sizeBytes: bigint;
+  status: AssetFileStatus;
+  lastError?: string;
+};
+type AssetSeed = {
+  id: string;
+  type: AssetType;
+  title: string;
+  archived?: boolean;
+  files: FileSeed[];
+};
 
-    const createUploadingFile = (
-      id: string,
-      assetId: string,
-      filename: string,
-      mimeType: string,
-      sizeBytes: bigint,
-    ) =>
-      tx.assetFile.create({
-        data: {
-          id,
-          assetId,
-          status: 'UPLOADING',
-          storageKey: `assets/${assetId}/${id}/original`,
-          originalFilename: filename,
-          mimeType,
-          sizeBytes,
-        },
-      });
+const MIME_TYPE: Record<'IMAGE' | 'PDF' | 'VIDEO', string> = {
+  IMAGE: 'image/png',
+  PDF: 'application/pdf',
+  VIDEO: 'video/mp4',
+};
 
-    await createUploadingFile(
-      IDS.readyImageFile,
-      IDS.readyImage,
-      'robot-arm-diagram.png',
-      'image/png',
-      24_000n,
-    );
-    await tx.assetFile.update({
-      where: { id: IDS.readyImageFile },
-      data: { status: 'UPLOADED' },
-    });
-    await tx.assetFile.update({
-      where: { id: IDS.readyImageFile },
-      data: { status: 'READY' },
-    });
-
-    await createUploadingFile(
-      IDS.readyPdfFile,
-      IDS.readyPdf,
-      'robotics-build-guide.pdf',
-      'application/pdf',
-      52_000n,
-    );
-    await tx.assetFile.update({ where: { id: IDS.readyPdfFile }, data: { status: 'UPLOADED' } });
-    await tx.assetFile.update({ where: { id: IDS.readyPdfFile }, data: { status: 'READY' } });
-
-    await createUploadingFile(
-      IDS.readyVideoFile,
-      IDS.readyVideo,
-      'line-following-robot.mp4',
-      'video/mp4',
-      420_000n,
-    );
-    await tx.assetFile.update({ where: { id: IDS.readyVideoFile }, data: { status: 'UPLOADED' } });
-    await tx.assetFile.update({
-      where: { id: IDS.readyVideoFile },
-      data: { status: 'PROCESSING' },
-    });
-    await tx.assetFile.update({
-      where: { id: IDS.readyVideoFile },
-      data: {
-        status: 'READY',
-        playbackKey: `assets/${IDS.readyVideo}/${IDS.readyVideoFile}/playback`,
+const ASSETS: (AssetSeed & { type: keyof typeof MIME_TYPE })[] = [
+  {
+    id: ASSET.robotArmImage,
+    type: 'IMAGE',
+    title: 'Robot Arm Diagram',
+    files: [{ filename: 'robot-arm-diagram.png', sizeBytes: 24_000n, status: 'READY' }],
+  },
+  {
+    id: ASSET.sensorImage,
+    type: 'IMAGE',
+    title: 'Sensor Placement (replacement failed)',
+    files: [
+      { filename: 'sensor-placement.png', sizeBytes: 26_000n, status: 'READY' },
+      {
+        filename: 'sensor-placement-v2.png',
+        sizeBytes: 29_000n,
+        status: 'FAILED',
+        lastError: 'CONTENT_NOT_RECOGNIZED',
       },
-    });
+    ],
+  },
+  {
+    id: ASSET.buildGuidePdf,
+    type: 'PDF',
+    title: 'Robotics Build Guide',
+    files: [{ filename: 'robotics-build-guide.pdf', sizeBytes: 52_000n, status: 'READY' }],
+  },
+  {
+    id: ASSET.lineFollowerVideo,
+    type: 'VIDEO',
+    title: 'Line-Following Robot Demo',
+    files: [{ filename: 'line-following-robot.mp4', sizeBytes: 420_000n, status: 'READY' }],
+  },
+  {
+    id: seedId(305),
+    type: 'PDF',
+    title: 'Broken Handout (upload failed)',
+    files: [
+      {
+        filename: 'broken-handout.pdf',
+        sizeBytes: 19_000n,
+        status: 'FAILED',
+        lastError: 'CONTENT_NOT_RECOGNIZED',
+      },
+    ],
+  },
+  {
+    id: seedId(306),
+    type: 'VIDEO',
+    title: 'Motor Tuning (processing)',
+    files: [{ filename: 'motor-tuning.mp4', sizeBytes: 88_000n, status: 'PROCESSING' }],
+  },
+  {
+    id: seedId(307),
+    type: 'IMAGE',
+    title: 'Wiring Photo (upload not finished)',
+    files: [{ filename: 'wiring-photo.png', sizeBytes: 30_000n, status: 'UPLOADING' }],
+  },
+  {
+    id: seedId(308),
+    type: 'PDF',
+    title: 'Old Parts List (archived)',
+    archived: true,
+    files: [{ filename: 'old-parts-list.pdf', sizeBytes: 12_000n, status: 'READY' }],
+  },
+];
 
-    await createUploadingFile(
-      IDS.failedPdfFile,
-      IDS.failedPdf,
-      'broken-handout.pdf',
-      'application/pdf',
-      19_000n,
-    );
-    await tx.assetFile.update({
-      where: { id: IDS.failedPdfFile },
-      data: { status: 'FAILED', lastError: 'CONTENT_NOT_RECOGNIZED' },
-    });
+/** The states a file passes through after UPLOADING; the DB trigger rejects any shortcut. */
+function transitions(type: AssetType, target: AssetFileStatus): AssetFileStatus[] {
+  switch (target) {
+    case 'READY':
+      return type === 'VIDEO' ? ['UPLOADED', 'PROCESSING', 'READY'] : ['UPLOADED', 'READY'];
+    case 'PROCESSING':
+      return ['UPLOADED', 'PROCESSING'];
+    case 'UPLOADED':
+    case 'FAILED':
+      return [target];
+    case 'UPLOADING':
+      return [];
+  }
+}
 
-    await createUploadingFile(
-      IDS.uploadingVideoFile,
-      IDS.uploadingVideo,
-      'pending-video.mp4',
-      'video/mp4',
-      88_000n,
-    );
-
-    await createUploadingFile(
-      IDS.uploadedPdfFile,
-      IDS.uploadedPdf,
-      'awaiting-processing.pdf',
-      'application/pdf',
-      30_000n,
-    );
-    await tx.assetFile.update({
-      where: { id: IDS.uploadedPdfFile },
-      data: { status: 'UPLOADED' },
-    });
-
-    await createUploadingFile(
-      IDS.replacementReadyFile,
-      IDS.replacementImage,
-      'poster-current.png',
-      'image/png',
-      26_000n,
-    );
-    await tx.assetFile.update({
-      where: { id: IDS.replacementReadyFile },
-      data: { status: 'UPLOADED' },
-    });
-    await tx.assetFile.update({
-      where: { id: IDS.replacementReadyFile },
-      data: { status: 'READY' },
-    });
-    await createUploadingFile(
-      IDS.replacementFailedFile,
-      IDS.replacementImage,
-      'poster-replacement.png',
-      'image/png',
-      29_000n,
-    );
-    await tx.assetFile.update({
-      where: { id: IDS.replacementFailedFile },
-      data: { status: 'FAILED', lastError: 'CONTENT_NOT_RECOGNIZED' },
-    });
+export async function seedAssets(tx: Tx): Promise<void> {
+  await tx.asset.createMany({
+    data: ASSETS.map(({ id, type, title, archived }) => ({
+      id,
+      type,
+      title,
+      status: archived ? ('ARCHIVED' as const) : ('ACTIVE' as const),
+    })),
   });
 
-  return {
-    readyImageId: IDS.readyImage,
-    readyPdfId: IDS.readyPdf,
-    readyVideoId: IDS.readyVideo,
-  };
+  let fileNumber = 311;
+  for (const asset of ASSETS) {
+    for (const file of asset.files) {
+      const id = seedId(fileNumber++);
+      await tx.assetFile.create({
+        data: {
+          id,
+          assetId: asset.id,
+          storageKey: buildOriginalKey(asset.id, id),
+          originalFilename: file.filename,
+          mimeType: MIME_TYPE[asset.type],
+          sizeBytes: file.sizeBytes,
+          // Later attempts must sort after the file they replace.
+          createdAt: new Date(Date.now() + fileNumber),
+        },
+      });
+      for (const status of transitions(asset.type, file.status)) {
+        await tx.assetFile.update({
+          where: { id },
+          data: {
+            status,
+            lastError: status === 'FAILED' ? file.lastError : undefined,
+            playbackKey:
+              status === 'READY' && asset.type === 'VIDEO'
+                ? `assets/${asset.id}/${id}/hls/index.m3u8`
+                : undefined,
+          },
+        });
+      }
+    }
+  }
 }

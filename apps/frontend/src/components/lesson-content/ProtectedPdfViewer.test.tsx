@@ -145,6 +145,17 @@ it('does not announce every scrolled page and names the page area as a region', 
   expect(screen.getByRole('region', { name: 'PDF pages' })).toBeInTheDocument();
 });
 
+it('watermarks a PDF for an admin without a school, leaving the school name out', async () => {
+  vi.mocked(fetchSession).mockResolvedValue({ ...profile, schoolId: null });
+  render(
+    <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-1' }} title="Course handout" />,
+  );
+
+  const marks = await screen.findAllByText(/^Taylor Student · STU-001 · /);
+  expect(marks[0]).not.toHaveTextContent(/undefined|· ·|North High/);
+  expect(fetchSchool).not.toHaveBeenCalled();
+});
+
 it('renews access before the PDF link expires and keeps the viewer open', async () => {
   const renewedDocument = { ...pdfMocks.document };
   const renewedTask = { promise: Promise.resolve(renewedDocument), destroy: vi.fn() };
