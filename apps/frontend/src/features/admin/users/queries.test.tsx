@@ -206,6 +206,22 @@ describe('useDeleteUser', () => {
   });
 });
 
+describe('useDeleteUser when it fails', () => {
+  it.each([
+    { status: 404, refreshes: 1 },
+    { status: 409, refreshes: 0 },
+  ])('refreshes lists $refreshes times after a $status', async ({ status, refreshes }) => {
+    vi.mocked(deleteUser).mockRejectedValue(new ApiError(status, 'x'));
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useDeleteUser(), { wrapper: createWrapper(queryClient) });
+
+    await expect(result.current.mutateAsync('user-id')).rejects.toThrow();
+
+    expect(invalidate).toHaveBeenCalledTimes(refreshes);
+  });
+});
+
 describe('useResetUserPassword', () => {
   it('resets user password', async () => {
     mockedResetUserPassword.mockResolvedValue(undefined);

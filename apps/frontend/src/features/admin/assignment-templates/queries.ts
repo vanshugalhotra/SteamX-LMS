@@ -5,8 +5,10 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import {
   createAssignmentTemplate,
+  deleteAssignmentTemplate,
   fetchAssignmentTemplate,
   fetchAssignmentTemplates,
   updateAssignmentTemplate,
@@ -65,6 +67,14 @@ export function useUpdateAssignmentTemplate() {
     mutationFn: ({ id, body }: { id: string; body: UpdateAssignmentTemplatePayload }) =>
       updateAssignmentTemplate(id, body),
     onSuccess: invalidate,
+  });
+}
+
+export function useDeleteAssignmentTemplate() {
+  const invalidate = useInvalidateAssignmentTemplates();
+  return useMutation({
+    mutationFn: deleteAssignmentTemplate,
+    ...refreshAfterDelete(invalidate),
   });
 }
 

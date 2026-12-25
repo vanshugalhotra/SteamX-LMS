@@ -1,20 +1,23 @@
+import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
 import type { Course } from '../model/types';
 
-const { updateStatusMutateAsync, toastSuccess, toastError, useCourseOutlineMock } = vi.hoisted(
-  () => ({
+const { updateStatusMutateAsync, deleteMock, toastSuccess, toastError, useCourseOutlineMock } =
+  vi.hoisted(() => ({
+    deleteMock: vi.fn(),
     updateStatusMutateAsync: vi.fn(),
     toastSuccess: vi.fn(),
     toastError: vi.fn(),
     useCourseOutlineMock: vi.fn(),
-  }),
-);
+  }));
 
 vi.mock('../queries', () => ({
   useCourseOutline: useCourseOutlineMock,
+  useDeleteCourse: () => ({ mutateAsync: deleteMock }),
   useUpdateCourseStatus: () => ({ mutateAsync: updateStatusMutateAsync, isPending: false }),
 }));
 
@@ -29,12 +32,14 @@ vi.mock('@/components/ui/confirm-dialog', () => ({
     title,
     description,
     onConfirm,
+    children,
   }: {
     open: boolean;
     confirmLabel: string;
     title: string;
     description: string;
     onConfirm: () => void;
+    children?: ReactNode;
   }) =>
     open ? (
       <div>
@@ -43,6 +48,7 @@ vi.mock('@/components/ui/confirm-dialog', () => ({
         <button type="button" onClick={onConfirm}>
           Confirm {confirmLabel}
         </button>
+        {children}
       </div>
     ) : null,
 }));
@@ -69,6 +75,7 @@ function renderCard(item = course) {
 describe('CourseCard actions menu', () => {
   beforeEach(() => {
     updateStatusMutateAsync.mockReset();
+    deleteMock.mockReset();
     toastSuccess.mockReset();
     toastError.mockReset();
     useCourseOutlineMock.mockReturnValue({
@@ -134,6 +141,32 @@ describe('CourseCard actions menu', () => {
 
     expect(screen.getByRole('button', { name: 'Publish again' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
+  });
+
+  it('deletes a course after confirmation', async () => {
+    const user = userEvent.setup();
+    deleteMock.mockResolvedValue(null);
+    renderCard();
+
+    await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(deleteMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+
+    expect(deleteMock).toHaveBeenCalledExactlyOnceWith('course-1');
+    expect(toastSuccess).toHaveBeenCalledWith('Course deleted');
+  });
+
+  it('explains why a course in use cannot be deleted', async () => {
+    const user = userEvent.setup();
+    deleteMock.mockRejectedValue(new ApiError(409, 'x', { code: 'RESOURCE_IN_USE' }));
+    renderCard();
+
+    await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Archive it instead.');
   });
 
   it('keeps the actions keyboard accessible and restores focus when dismissed', async () => {

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { toastError } from '@/lib/toast-error';
-import { Archive, ArrowRight, BookOpen, Check, Ellipsis, Pencil } from 'lucide-react';
+import { Archive, ArrowRight, BookOpen, Check, Ellipsis, Pencil, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { DeleteDialog } from '@/components/ui/delete-dialog';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
@@ -15,7 +16,7 @@ import {
   getCourseStatusConfirmationTitle,
   type CourseStatusTransition,
 } from '../model/status-transitions';
-import { useCourseOutline, useUpdateCourseStatus } from '../queries';
+import { useCourseOutline, useDeleteCourse, useUpdateCourseStatus } from '../queries';
 import type { Course } from '../model/types';
 import { courseStatuses } from '../config/courses.config';
 import { CourseStatusBadge } from '@/components/ui/CourseStatusBadge';
@@ -23,6 +24,8 @@ import { CourseStatusBadge } from '@/components/ui/CourseStatusBadge';
 export function CourseCard({ course }: { course: Course }) {
   const updateStatus = useUpdateCourseStatus();
   const [nextStatus, setNextStatus] = useState<CourseStatusTransition | null>(null);
+  const remove = useDeleteCourse();
+  const [deleting, setDeleting] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -135,6 +138,17 @@ export function CourseCard({ course }: { course: Course }) {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setDeleting(true);
+              }}
+              className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-xs font-medium text-danger outline-none hover:bg-danger-soft focus:bg-danger-soft"
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" />
+              Delete
+            </button>
           </div>
         </div>
       </div>
@@ -191,6 +205,17 @@ export function CourseCard({ course }: { course: Course }) {
         }}
         onCancel={() => {
           if (!updateStatus.isPending) setNextStatus(null);
+        }}
+      />
+      <DeleteDialog
+        open={deleting}
+        resource="Course"
+        name={course.title}
+        description="Only a course with no modules, subscriptions, deliveries or assignment templates can be deleted."
+        inUseMessage="This course has modules, subscriptions, deliveries or assignment templates, so it cannot be deleted. Archive it instead."
+        onDelete={() => remove.mutateAsync(course.id)}
+        onClose={() => {
+          setDeleting(false);
         }}
       />
     </article>

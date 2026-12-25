@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { CirclePause, CirclePlay, Pencil } from 'lucide-react';
+import { CirclePause, CirclePlay, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { DeleteDialog } from '@/components/ui/delete-dialog';
 import { ButtonLink } from '@/components/ui/button-link';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { DeliveryCardArtwork } from '@/features/deliveries/components/DeliveryCardArtwork';
 import { DeliveryStatusBadges } from '@/features/deliveries/components/DeliveryStatusBadges';
 import { PATHS } from '@/lib/paths';
 import { DeliveryFormDialog } from './DeliveryFormDialog';
-import { useUpdateDeliveryStatus } from '../queries';
+import { useDeleteDelivery, useUpdateDeliveryStatus } from '../queries';
 import type { Delivery } from '../model/types';
 
 interface DeliveryCardProps {
@@ -19,8 +20,10 @@ interface DeliveryCardProps {
 
 export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
   const updateStatus = useUpdateDeliveryStatus();
+  const remove = useDeleteDelivery();
   const [renaming, setRenaming] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [statusError, setStatusError] = useState<ActionFailure | null>(null);
   const nextStatus = delivery.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
@@ -57,6 +60,14 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
                 onSelect: () => {
                   setStatusError(null);
                   setConfirmStatus(true);
+                },
+              },
+              {
+                label: 'Delete',
+                icon: Trash2,
+                danger: true,
+                onSelect: () => {
+                  setDeleting(true);
                 },
               },
             ]}
@@ -117,6 +128,17 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
         }}
         onCancel={() => {
           if (!updateStatus.isPending) setConfirmStatus(false);
+        }}
+      />
+      <DeleteDialog
+        open={deleting}
+        resource="Delivery"
+        name={delivery.displayName}
+        description="Only a delivery that never had students or assignments can be deleted. Its teacher assignments and lesson releases are deleted too."
+        inUseMessage="This delivery has assignments or enrollments, including removed students, so it cannot be deleted. Deactivate it instead."
+        onDelete={() => remove.mutateAsync(delivery.id)}
+        onClose={() => {
+          setDeleting(false);
         }}
       />
     </article>

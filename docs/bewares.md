@@ -16,20 +16,31 @@ Read **General** for your role, then the page you are working on.
 
 ## General
 
-| Record              | 🔒 Can't change later           | If it is wrong                   |
-| ------------------- | ------------------------------- | -------------------------------- |
-| School              | School code                     | Create a new school              |
-| Class               | School                          | Delete while empty, create again |
-| Teacher, student    | School, role                    | Create new, set old to Inactive  |
-| Module              | Course                          | Create new, archive old          |
-| Lesson              | Module                          | Create new, archive old          |
-| Asset               | Type (image, PDF, video)        | Upload a new asset               |
-| Subscription        | School, course, start date      | Revoke, create new               |
-| Delivery            | School, course, academic year   | Deactivate, create new           |
-| Assignment template | Course, linked module or lesson | Archive, create new              |
+| Record              | 🔒 Can't change later           | If it is wrong                    |
+| ------------------- | ------------------------------- | --------------------------------- |
+| School              | School code                     | Create a new school               |
+| Class               | School                          | Delete while empty, create again  |
+| Teacher, student    | School, role                    | Create new, set old to Inactive   |
+| Module              | Course                          | Create new, delete or archive old |
+| Lesson              | Module                          | Create new, delete or archive old |
+| Asset               | Type (image, PDF, video)        | Upload a new asset                |
+| Subscription        | School, course, start date      | Revoke, create new                |
+| Delivery            | School, course, academic year   | Deactivate, create new            |
+| Assignment template | Course, linked module or lesson | Archive, create new               |
 
-- **No delete button** for courses, modules, lessons, deliveries, templates, teachers or students.
-- **Don't create test records.** They stay in your lists.
+- **Delete works only on unused records.** There is no undo. If delete is refused:
+
+| Record           | Refused when it has                                   | Do this instead                    |
+| ---------------- | ----------------------------------------------------- | ---------------------------------- |
+| Course           | Modules, subscriptions, deliveries or templates       | Archive                            |
+| Module           | Lessons, assignments or templates                     | Remove them first, or archive      |
+| Lesson           | Content, releases, progress, assignments or templates | Clear and save content, or archive |
+| Template         | Copies made by teachers                               | Archive                            |
+| Delivery         | Assignments or students, even removed ones            | Deactivate                         |
+| Teacher, student | Any activity history                                  | Set to Inactive                    |
+| School           | Users, subscriptions or deliveries                    | Set to Inactive                    |
+
+- **Don't create test records.** Once used, they can't be deleted.
 - **Duplicate names are allowed, with no warning.** Search first and use clear names.
 - **Two admins editing the same record:** the last save wins.
 - **No history** of who changed what.
@@ -41,6 +52,7 @@ Read **General** for your role, then the page you are working on.
 >
 > ⚠️ **Can't undo:** "Permanently delete school data" removes all users, work and grades.
 
+- **"Delete unused school"** is for a school added by mistake. It never removes users or work.
 - **Inactive** blocks all the school's users at once. Subscription dates keep running.
 - **Error during a delete?** Check if the school is still listed before you retry.
 
@@ -57,7 +69,7 @@ Read **General** for your role, then the page you are working on.
 > 🔒 **Can't change later:** school and role.
 
 - **Check the name's spelling.** It creates the SteamX ID, and fixing the name won't fix the ID.
-- **Search before adding.** Duplicate accounts can't be deleted or merged.
+- **Search before adding.** Duplicates can't be merged. Only unused ones can be deleted.
 - **The password slip shows once.** Print or copy it before closing.
 - **Renaming a SteamX ID** stops the old one at once. Tell the person.
 - **A new student has no courses** until you add them to a delivery.
@@ -185,7 +197,7 @@ PowerPoint is not supported. Save it as PDF.
 
 > 🔒 **Can't change later:** student name, class and SteamX ID. Only the SteamX admin can.
 
-- **Search before creating.** Duplicates can't be deleted or merged.
+- **Search before creating.** Duplicates can't be merged, and only the SteamX admin can delete an unused one.
 - **The password slip shows once.** Print or copy it before closing.
 - **Created but not enrolled?** Search and enroll. Don't create again.
 - **Removing a student** hides the course but keeps their work. Enroll again to restore it.

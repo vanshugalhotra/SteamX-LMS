@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import { useMemo } from 'react';
 import {
   createAdmin,
@@ -148,7 +149,7 @@ export function useDeleteUser() {
   return useMutation({
     mutationFn: deleteUser,
     // Lists only: the edit page is still open, and refetching the deleted user would return 404.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: userKeys.lists() }),
+    ...refreshAfterDelete(() => queryClient.invalidateQueries({ queryKey: userKeys.lists() })),
   });
 }
 

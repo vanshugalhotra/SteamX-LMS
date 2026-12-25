@@ -47,6 +47,11 @@ export function updateSchoolStatus(id: string, status: SchoolStatus) {
   });
 }
 
+/** DELETE /schools/:id (unused schools only) */
+export function deleteSchool(id: string) {
+  return apiFetch<null>(SCHOOL_ENDPOINTS.byId(id), { method: 'DELETE' });
+}
+
 /** POST /schools/:id/purge */
 export function purgeSchool(id: string, confirmSchoolCode: string) {
   return apiFetch<SchoolPurgeResponse>(SCHOOL_ENDPOINTS.purge(id), {

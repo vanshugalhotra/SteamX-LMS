@@ -35,6 +35,11 @@ export function updateAssignmentTemplate(id: string, payload: UpdateAssignmentTe
   });
 }
 
+/** DELETE /assignment-templates/:id */
+export function deleteAssignmentTemplate(id: string) {
+  return apiFetch<null>(ASSIGNMENT_TEMPLATE_ENDPOINTS.byId(id), { method: 'DELETE' });
+}
+
 /** PATCH /assignment-templates/:id/status */
 export function updateAssignmentTemplateStatus(id: string, status: AssignmentTemplateStatus) {
   return apiFetch<AssignmentTemplateSummary>(ASSIGNMENT_TEMPLATE_ENDPOINTS.status(id), {

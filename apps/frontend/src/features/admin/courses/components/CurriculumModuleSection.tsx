@@ -1,7 +1,19 @@
 import { useState } from 'react';
-import { Archive, ArrowDown, ArrowUp, Check, ChevronDown, Pencil, Plus } from 'lucide-react';
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChevronDown,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { DeleteDialog } from '@/components/ui/delete-dialog';
+import { useDeleteLesson } from '@/features/admin/modules/lessons/queries';
+import { useDeleteCourseModule } from '@/features/admin/modules/queries';
 import { cn } from '@/lib/utils';
 import type { CourseOutlineModule, CourseOutlineLesson } from '../model/types';
 import { ActionMenu } from '@/components/ui/action-menu';
@@ -55,6 +67,10 @@ export function CurriculumModuleSection({
     lesson: CourseOutlineLesson;
     status: 'ACTIVE' | 'ARCHIVED';
   } | null>(null);
+  const deleteModule = useDeleteCourseModule();
+  const deleteLesson = useDeleteLesson();
+  const [deletingModule, setDeletingModule] = useState(false);
+  const [lessonToDelete, setLessonToDelete] = useState<CourseOutlineLesson | null>(null);
   const [actionError, setActionError] = useState<ActionFailure | null>(null);
   const canArchive = module.status !== 'ARCHIVED';
   const canPublish = module.status !== 'ACTIVE';
@@ -188,6 +204,14 @@ export function CurriculumModuleSection({
                   },
                 ]
               : []),
+            {
+              label: 'Delete module',
+              icon: Trash2,
+              danger: true,
+              onSelect: () => {
+                setDeletingModule(true);
+              },
+            },
           ]}
         />
       </div>
@@ -216,6 +240,9 @@ export function CurriculumModuleSection({
               }}
               onRequestStatus={(status) => {
                 setLessonStatusAction({ lesson, status });
+              }}
+              onRequestDelete={() => {
+                setLessonToDelete(lesson);
               }}
             />
           ))
@@ -255,6 +282,30 @@ export function CurriculumModuleSection({
           if (!lessonStatusUpdating) setLessonStatusAction(null);
         }}
       />
+      <DeleteDialog
+        open={deletingModule}
+        resource="Module"
+        name={module.title}
+        description="Only a module with no lessons, assignments or templates can be deleted."
+        inUseMessage="This module has lessons, assignments or templates, so it cannot be deleted. Remove them first, or archive the module instead."
+        onDelete={() => deleteModule.mutateAsync(module.id)}
+        onClose={() => {
+          setDeletingModule(false);
+        }}
+      />
+      {lessonToDelete && (
+        <DeleteDialog
+          open
+          resource="Lesson"
+          name={lessonToDelete.title}
+          description="Only an empty lesson that was never used can be deleted."
+          inUseMessage="This lesson still has content, or is used by a release, student progress, an assignment or a template. If it only has content, clear and save it first. Otherwise, archive the lesson."
+          onDelete={() => deleteLesson.mutateAsync(lessonToDelete.id)}
+          onClose={() => {
+            setLessonToDelete(null);
+          }}
+        />
+      )}
     </section>
   );
 }

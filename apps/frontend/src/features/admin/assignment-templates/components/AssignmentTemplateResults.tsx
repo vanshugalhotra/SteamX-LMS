@@ -1,4 +1,4 @@
-import { Archive, Check, FileText, Pencil, RotateCcw } from 'lucide-react';
+import { Archive, Check, FileText, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Link } from 'react-router';
@@ -8,11 +8,12 @@ import { Badge } from '@/components/ui/badge';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { DeleteDialog } from '@/components/ui/delete-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import type { PageChangeOptions, Paginated } from '@/lib/pagination';
 import { PATHS } from '@/lib/paths';
 import type { AssignmentTemplateStatus, AssignmentTemplateSummary } from '../model/types';
-import { useUpdateAssignmentTemplateStatus } from '../queries';
+import { useDeleteAssignmentTemplate, useUpdateAssignmentTemplateStatus } from '../queries';
 import { formatDate } from '@/lib/date-helper';
 
 const statusLabels: Record<AssignmentTemplateStatus, string> = {
@@ -61,6 +62,8 @@ export function AssignmentTemplateResults({
     template: AssignmentTemplateSummary;
     status: AssignmentTemplateStatus;
   } | null>(null);
+  const remove = useDeleteAssignmentTemplate();
+  const [templateToDelete, setTemplateToDelete] = useState<AssignmentTemplateSummary | null>(null);
   const [statusError, setStatusError] = useState<ActionFailure | null>(null);
 
   const confirmStatusChange = async () => {
@@ -183,6 +186,18 @@ export function AssignmentTemplateResults({
                 Archive
               </Button>
             )}
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-8 rounded-full px-3 text-xs"
+              aria-label={`Delete ${template.title}`}
+              onClick={() => {
+                setTemplateToDelete(template);
+              }}
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" />
+              Delete
+            </Button>
             {template.status === 'DRAFT' && (
               <Button
                 type="button"
@@ -263,6 +278,19 @@ export function AssignmentTemplateResults({
           if (!updateStatus.isPending) setSelected(null);
         }}
       />
+      {templateToDelete && (
+        <DeleteDialog
+          open
+          resource="Template"
+          name={templateToDelete.title}
+          description="Only a template that no teacher has copied can be deleted."
+          inUseMessage="Teachers have already copied this template, so it cannot be deleted. Archive it instead."
+          onDelete={() => remove.mutateAsync(templateToDelete.id)}
+          onClose={() => {
+            setTemplateToDelete(null);
+          }}
+        />
+      )}
     </section>
   );
 }
