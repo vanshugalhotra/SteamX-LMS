@@ -113,7 +113,7 @@ export function AssignmentTemplateFilters({
         <p className="text-xs text-gray-600">
           {coursesPending ? 'Loading course filters…' : `${String(courseCount)} courses available`}
         </p>
-        <Button variant="outline" size="sm" onClick={onClear} disabled={!hasFilters}>
+        <Button variant="secondary" size="sm" onClick={onClear} disabled={!hasFilters}>
           Clear filters
         </Button>
       </div>

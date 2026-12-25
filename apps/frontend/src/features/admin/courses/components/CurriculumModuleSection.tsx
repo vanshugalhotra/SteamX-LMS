@@ -137,7 +137,7 @@ export function CurriculumModuleSection({
           <Button
             type="button"
             size="sm"
-            variant="neo"
+            variant="secondary"
             onClick={onAddLesson}
             className="rounded-full"
           >

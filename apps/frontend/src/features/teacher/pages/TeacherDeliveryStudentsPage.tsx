@@ -172,7 +172,7 @@ function StudentsRoster({
                 ? `Enroll ${String(selected.length)} student${selected.length === 1 ? '' : 's'}`
                 : 'Enroll students'}
           </Button>
-          <ButtonLink to={PATHS.teacher.deliveryStudentNew(deliveryId)} variant="outline">
+          <ButtonLink to={PATHS.teacher.deliveryStudentNew(deliveryId)} variant="secondary">
             Create student
           </ButtonLink>
         </div>

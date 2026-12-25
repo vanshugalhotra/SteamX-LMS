@@ -44,7 +44,7 @@ export function ClassSectionDirectory({ currentId }: { currentId?: string }) {
       aria-labelledby="class-section-directory-title"
       className="relative rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
     >
-      <FormAccentBar segmented />
+      <FormAccentBar />
       <div className="space-y-4">
         <div>
           <h2 id="class-section-directory-title" className="text-lg font-semibold">

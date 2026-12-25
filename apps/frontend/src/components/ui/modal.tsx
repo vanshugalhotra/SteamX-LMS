@@ -63,7 +63,7 @@ export function Modal({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="-mt-1 -mr-2 grid size-9 shrink-0 place-items-center rounded-lg text-neutral-600 outline-none hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring"
+            className="-mt-2.5 -mr-3 grid size-11 shrink-0 place-items-center rounded-lg text-neutral-600 outline-none hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring"
           >
             <X className="size-5" strokeWidth={1.75} aria-hidden="true" />
           </button>

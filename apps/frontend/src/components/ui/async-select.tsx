@@ -112,7 +112,7 @@ export function AsyncSelect({
         maxLength={maxLength}
         placeholder={placeholder}
         disabled={disabled}
-        className={cn('h-10.5 pr-10', className)}
+        className={cn('pr-10', className)}
         onClick={() => {
           setOpen(true);
         }}
@@ -138,13 +138,14 @@ export function AsyncSelect({
             // This button disappears, so keep the focus in the control.
             inputRef.current?.focus();
           }}
-          className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-gray-600 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-ring"
+          className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-neutral-600 outline-none hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <X className="size-4" aria-hidden="true" />
+          <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </button>
       ) : (
         <ChevronDown
-          className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-gray-600"
+          className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-neutral-600"
+          strokeWidth={1.75}
           aria-hidden="true"
         />
       )}
@@ -153,12 +154,12 @@ export function AsyncSelect({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-gray-200 bg-white p-1 shadow-lg"
+          className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-white p-1 text-neutral-800 shadow-overlay"
         >
-          {isPending && <li className="px-3 py-2 text-xs text-gray-600">Searching…</li>}
-          {isError && <li className="px-3 py-2 text-xs text-danger">Couldn't load results.</li>}
+          {isPending && <li className="px-3 py-2 text-sm text-neutral-600">Searching…</li>}
+          {isError && <li className="px-3 py-2 text-sm text-danger-ink">Couldn't load results.</li>}
           {!isPending && !isError && options.length === 0 && (
-            <li className="px-3 py-2 text-xs text-gray-600">No results found.</li>
+            <li className="px-3 py-2 text-sm text-neutral-600">No results found.</li>
           )}
           {options.map((option, index) => (
             <li
@@ -173,14 +174,16 @@ export function AsyncSelect({
                 choose(option);
               }}
               className={cn(
-                'cursor-pointer rounded-lg px-3 py-2 text-sm',
-                index === active && 'bg-gray-100',
-                option.value === value && 'font-semibold',
+                'cursor-pointer rounded-md px-3 py-2.5 text-sm',
+                index === active && 'bg-neutral-100',
+                option.value === value && 'font-semibold text-primary-dark',
               )}
             >
               {option.label}
               {option.description && (
-                <span className="ml-2 text-xs font-normal text-gray-600">{option.description}</span>
+                <span className="ml-2 text-xs font-normal text-neutral-600">
+                  {option.description}
+                </span>
               )}
             </li>
           ))}

@@ -198,14 +198,10 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
         <FormSection title="Access">
           <div className="grid gap-x-4 sm:grid-cols-2">
             <FormField label="School">
-              {(aria) => (
-                <Input {...aria} value={subscription.schoolName} disabled className="h-10.5" />
-              )}
+              {(aria) => <Input {...aria} value={subscription.schoolName} disabled />}
             </FormField>
             <FormField label="Course">
-              {(aria) => (
-                <Input {...aria} value={subscription.courseTitle} disabled className="h-10.5" />
-              )}
+              {(aria) => <Input {...aria} value={subscription.courseTitle} disabled />}
             </FormField>
           </div>
         </FormSection>

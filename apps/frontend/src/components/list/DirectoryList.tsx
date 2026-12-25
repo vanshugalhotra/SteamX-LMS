@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Inbox } from 'lucide-react';
 import { AvatarInitial } from '@/components/ui/avatar-initial';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { ListError } from './ListStates';
 
@@ -59,13 +60,7 @@ export function DirectoryList<T>({
     return (
       <div className={cn('grid gap-3', gridColumns)} role="status" aria-label={loadingLabel}>
         {Array.from({ length: 6 }, (_, i) => (
-          <div
-            key={i}
-            className={cn(
-              'animate-pulse rounded-2xl bg-gray-100',
-              cardLayout === 'featured' ? 'h-72' : 'h-18',
-            )}
-          />
+          <Skeleton key={i} className={cardLayout === 'featured' ? 'h-72' : 'h-18'} />
         ))}
       </div>
     );
@@ -96,15 +91,15 @@ export function DirectoryList<T>({
                 card.content
                   ? 'group block h-full overflow-hidden rounded-lg border border-border bg-white transition-colors hover:border-neutral-400 motion-reduce:transition-none'
                   : 'flex items-center gap-3 rounded-lg border border-border bg-white p-3 transition-colors hover:border-neutral-400 motion-reduce:transition-none',
-                current && 'ring-2 ring-coral-500',
+                current && 'ring-2 ring-primary',
               )}
             >
               {card.content ?? (
                 <div className="flex min-w-0 items-center gap-3">
                   <AvatarInitial name={card.title} seed={card.id} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13.5px] font-semibold">{card.title}</p>
-                    <p className="truncate text-xs text-gray-600">{card.subtitle}</p>
+                    <p className="truncate text-sm font-semibold">{card.title}</p>
+                    <p className="truncate text-xs text-neutral-600">{card.subtitle}</p>
                   </div>
                   {card.badge}
                 </div>

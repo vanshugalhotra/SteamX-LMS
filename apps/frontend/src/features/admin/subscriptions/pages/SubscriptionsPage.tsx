@@ -52,7 +52,7 @@ export function SubscriptionsPage() {
           </div>
           <ButtonLink
             to={PATHS.admin.subscriptionNew}
-            variant="dark"
+            variant="secondary"
             size="sm"
             className="rounded-full bg-brand-navy text-white hover:bg-brand-navy/90"
           >

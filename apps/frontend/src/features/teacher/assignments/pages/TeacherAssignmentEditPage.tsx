@@ -175,7 +175,7 @@ export function TeacherAssignmentEditPage() {
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={() => {
               void navigate(backTo);
             }}

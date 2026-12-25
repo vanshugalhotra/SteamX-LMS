@@ -37,7 +37,7 @@ function LessonState({
             Try again
           </Button>
         )}
-        <ButtonLink to={PATHS.teacher.delivery(deliveryId)} variant="outline">
+        <ButtonLink to={PATHS.teacher.delivery(deliveryId)} variant="secondary">
           Back to delivery
         </ButtonLink>
       </div>
@@ -253,12 +253,12 @@ export function TeacherLessonPage() {
           </Button>
         )}
         {next ? (
-          <ButtonLink to={PATHS.teacher.deliveryLesson(id, next.id)} variant="dark">
+          <ButtonLink to={PATHS.teacher.deliveryLesson(id, next.id)} variant="secondary">
             Next lesson
             <ChevronRight className="size-4" aria-hidden="true" />
           </ButtonLink>
         ) : (
-          <Button type="button" variant="dark" disabled>
+          <Button type="button" variant="secondary" disabled>
             Next lesson
             <ChevronRight className="size-4" aria-hidden="true" />
           </Button>

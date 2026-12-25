@@ -187,7 +187,7 @@ export function DeliveryReleaseOutline({
                     {hasUnreleasedLessons && (
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         className="rounded-full text-brand-navy"
                         disabled={actionPending || Boolean(releaseDisabledReason)}
                         title={releaseDisabledReason}
@@ -201,7 +201,7 @@ export function DeliveryReleaseOutline({
                     {hasReleasedLessons && (
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         className="rounded-full text-brand-navy"
                         disabled={actionPending}
                         onClick={() => {
@@ -262,7 +262,7 @@ export function DeliveryReleaseOutline({
                               {lesson.released ? (
                                 <Button
                                   type="button"
-                                  variant="outline"
+                                  variant="secondary"
                                   className="rounded-full text-brand-navy"
                                   aria-label={`Unrelease ${lesson.title}`}
                                   disabled={actionPending}
@@ -276,7 +276,7 @@ export function DeliveryReleaseOutline({
                                 lesson.releasable && (
                                   <Button
                                     type="button"
-                                    variant="outline"
+                                    variant="secondary"
                                     className="rounded-full text-brand-navy"
                                     aria-label={`Release ${lesson.title}`}
                                     disabled={actionPending || Boolean(releaseDisabledReason)}

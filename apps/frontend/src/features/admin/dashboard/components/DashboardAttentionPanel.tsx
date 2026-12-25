@@ -10,6 +10,7 @@ import type {
   RecentlyExpiredSubscriptionItem,
   SetupIncompleteItem,
 } from '../model/types';
+import { formatDateTime, formatDayMonthYear } from '@/lib/date-helper';
 
 interface AttentionItem {
   label: string;
@@ -56,17 +57,6 @@ const categoryStyles = {
   pink: { iconBackground: 'bg-magenta-200', countBackground: 'bg-brand-tertiary' },
 } as const;
 
-function formatDate(value: string) {
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(undefined, {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }).format(date);
-}
-
 function categoryItems(data: AdminDashboardAttention): {
   recentlyExpired: AttentionItem[];
   deliveryCapReached: AttentionItem[];
@@ -77,7 +67,7 @@ function categoryItems(data: AdminDashboardAttention): {
   return {
     recentlyExpired: data.recentlyExpired.items.map((item: RecentlyExpiredSubscriptionItem) => ({
       label: item.schoolName,
-      description: `${item.courseTitle} · Ended ${formatDate(item.endDate)} · ${String(item.daysSinceExpiry)} ${item.daysSinceExpiry === 1 ? 'day' : 'days'} ago`,
+      description: `${item.courseTitle} · Ended ${formatDayMonthYear(item.endDate)} · ${String(item.daysSinceExpiry)} ${item.daysSinceExpiry === 1 ? 'day' : 'days'} ago`,
       to: PATHS.admin.subscriptionEdit(item.subscriptionId),
     })),
     deliveryCapReached: data.deliveryCapReached.items.map((item: DeliveryCapReachedItem) => ({
@@ -88,7 +78,7 @@ function categoryItems(data: AdminDashboardAttention): {
     expiringSubscriptions: data.expiringSubscriptions.items.map(
       (item: ExpiringSubscriptionItem) => ({
         label: item.schoolName,
-        description: `${item.courseTitle} · Ends ${formatDate(item.endDate)} · ${
+        description: `${item.courseTitle} · Ends ${formatDayMonthYear(item.endDate)} · ${
           item.daysLeft === 0
             ? 'Ends today'
             : `in ${String(item.daysLeft)} ${item.daysLeft === 1 ? 'day' : 'days'}`
@@ -106,7 +96,7 @@ function categoryItems(data: AdminDashboardAttention): {
       description:
         item.reason === 'FAILED'
           ? 'Latest file processing failed'
-          : `File processing is taking too long · Since ${formatTimestamp(item.since)}`,
+          : `File processing is taking too long · Since ${formatDateTime(item.since)}`,
       to: PATHS.admin.assetView(item.assetId),
     })),
   };
@@ -121,13 +111,6 @@ function setupReason(reason: SetupIncompleteItem['reason']) {
     case 'NO_STUDENTS':
       return 'No active students';
   }
-}
-
-function formatTimestamp(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 function AttentionCategory({
@@ -216,7 +199,7 @@ function AttentionCategory({
 export function DashboardAttentionPanel({ data }: { data: AdminDashboardAttention }) {
   const details = categoryItems(data);
   const storageSummary = data.storageCleanup.oldestQueuedAt
-    ? `Oldest queued ${formatTimestamp(data.storageCleanup.oldestQueuedAt)}`
+    ? `Oldest queued ${formatDateTime(data.storageCleanup.oldestQueuedAt)}`
     : 'Oldest queued timestamp unavailable';
   const lanes: AttentionLane[] = [
     {

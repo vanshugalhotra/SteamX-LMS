@@ -17,6 +17,7 @@ import { useListParams } from '@/lib/use-list-params';
 import { TEACHER_ASSIGNMENT_PAGE_SIZE, TEACHER_ASSIGNMENT_STATUS_FILTERS } from '../config';
 import type { DeliveryAssignmentStatusFilter, DeliveryAssignmentSummary } from '../model/types';
 import { AssignmentLifecycleActions } from '../components/AssignmentLifecycleActions';
+import { formatDate } from '@/lib/date-helper';
 
 interface WorkspaceAssignment {
   deliveryId: string;
@@ -26,7 +27,7 @@ interface WorkspaceAssignment {
 
 function formatDueDate(value: string | null) {
   if (!value) return 'No due date';
-  return `Due ${new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(value))}`;
+  return `Due ${formatDate(value, 'en')}`;
 }
 
 export function TeacherAssignmentWorkspacePage() {

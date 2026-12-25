@@ -267,22 +267,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
               compact && 'lg:justify-center',
             )}
           >
-            <Logo
-              key={`admin-logo-${compact ? 'compact' : 'expanded'}`}
-              accent="teal"
-              variant="compact"
-              markClassName={cn(
-                'transition-transform duration-300 ease-out',
-                compact && 'portal-logo-collapse',
-                'motion-safe:group-hover:rotate-12 motion-safe:group-hover:scale-110 motion-reduce:transition-none',
-              )}
-              className={cn(
-                'group min-w-0 overflow-hidden',
-                compact &&
-                  'lg:w-16 lg:justify-center lg:[&>img:first-child]:size-16 lg:[&>img+img]:hidden',
-                'lg:[&>img+img]:w-44',
-              )}
-            />
+            <Logo collapsed={compact} className="w-52" />
             <div className={cn('flex shrink-0 items-center gap-2', compact && 'lg:hidden')}>
               <button
                 ref={closeButtonRef}
@@ -366,12 +351,12 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
         <div
           role="group"
           aria-label="Admin account actions"
-          className={cn('shrink-0 p-3 lg:p-4', compact && 'lg:px-0 lg:py-3')}
+          className={cn('shrink-0 border-t border-border p-3 lg:px-4', compact && 'lg:px-0')}
         >
           {compact ? (
             <LogoutButton iconOnly className="mx-auto hidden lg:grid" />
           ) : (
-            <PortalSidebarAccount className="mt-0 hidden rounded-2xl lg:block" />
+            <PortalSidebarAccount className="hidden lg:flex" />
           )}
           <LogoutButton className="w-full lg:hidden" />
         </div>

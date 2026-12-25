@@ -168,9 +168,9 @@ describe('Class section pages', () => {
     expect(card?.parentElement).toBe(preview.parentElement);
     expect(card?.nextElementSibling).toBe(preview);
     expect(card?.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(card?.firstElementChild?.children).toHaveLength(4);
+    expect(card?.firstElementChild).toHaveClass('bg-logo-spectrum');
     expect(directory.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(directory.firstElementChild?.children).toHaveLength(4);
+    expect(directory.firstElementChild).toHaveClass('bg-logo-spectrum');
     const link = within(directory).getByRole('link', { name: /Grade 8 - A/ });
     expect(link).toHaveAttribute('href', PATHS.admin.classSectionEdit(section.id));
     expect(link).toHaveAttribute('aria-current', 'true');

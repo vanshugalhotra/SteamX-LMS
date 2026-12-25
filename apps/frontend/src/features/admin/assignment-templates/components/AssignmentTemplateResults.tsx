@@ -13,6 +13,7 @@ import type { PageChangeOptions, Paginated } from '@/lib/pagination';
 import { PATHS } from '@/lib/paths';
 import type { AssignmentTemplateStatus, AssignmentTemplateSummary } from '../model/types';
 import { useUpdateAssignmentTemplateStatus } from '../queries';
+import { formatDate } from '@/lib/date-helper';
 
 const statusLabels: Record<AssignmentTemplateStatus, string> = {
   DRAFT: 'Draft',
@@ -25,10 +26,6 @@ const statusVariants: Record<AssignmentTemplateStatus, 'warning' | 'success' | '
   ACTIVE: 'success',
   ARCHIVED: 'danger',
 };
-
-function formatUpdatedDate(value: string) {
-  return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(value));
-}
 
 interface AssignmentTemplateResultsProps {
   data: Paginated<AssignmentTemplateSummary> | undefined;
@@ -123,7 +120,7 @@ export function AssignmentTemplateResults({
       header: 'Last updated',
       width: '8rem',
       mobileLabel: true,
-      cell: (template) => formatUpdatedDate(template.updatedAt),
+      cell: (template) => formatDate(template.updatedAt, 'en'),
     },
     {
       key: 'action',
@@ -154,7 +151,7 @@ export function AssignmentTemplateResults({
               <Button
                 key={primary.status}
                 type="button"
-                variant="outline"
+                variant="secondary"
                 className="min-h-8 rounded-full px-3 text-xs"
                 disabled={updateStatus.isPending || template.itemCount === 0}
                 title={
@@ -174,7 +171,7 @@ export function AssignmentTemplateResults({
             {template.status === 'ACTIVE' && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 className="min-h-8 rounded-full px-3 text-xs"
                 disabled={updateStatus.isPending}
                 onClick={() => {
@@ -189,7 +186,7 @@ export function AssignmentTemplateResults({
             {template.status === 'DRAFT' && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 className="min-h-8 rounded-full px-3 text-xs md:col-start-2"
                 disabled={updateStatus.isPending}
                 onClick={() => {

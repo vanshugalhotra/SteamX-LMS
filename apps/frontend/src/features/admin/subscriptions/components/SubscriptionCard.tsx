@@ -106,7 +106,7 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
         <div className="relative z-10 flex flex-wrap gap-2">
           <ButtonLink
             to={PATHS.admin.subscriptionEdit(subscription.id)}
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="flex-1"
           >
@@ -115,7 +115,7 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
           </ButtonLink>
           <ButtonLink
             to={PATHS.admin.subscriptionRenew(subscription.id)}
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="flex-1"
           >

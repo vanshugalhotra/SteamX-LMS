@@ -10,29 +10,21 @@ import { PATHS } from '@/lib/paths';
 import { useAllTeacherSubmissions, useDeliveryAssignment, useTeacherSubmissions } from '../queries';
 import type { TeacherSubmissionStateFilter } from '../model/types';
 import { TeacherSubmissionReviewContent } from './TeacherSubmissionDetailPage';
+import { formatDate, formatDayMonthTime } from '@/lib/date-helper';
 
 const PAGE_SIZE = 20;
 
-function formatDate(value: string | null) {
+function formatSubmittedDate(value: string | null) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(date);
+  return formatDayMonthTime(value);
 }
 
 function formatDueDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date);
+  return formatDate(value, 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function initials(name: string) {
@@ -166,7 +158,7 @@ export function TeacherSubmissionRosterPage() {
         ) : (
           <div className="divide-y divide-gray-200">
             {visibleRows.map((row) => {
-              const submittedDate = formatDate(row.submittedAt);
+              const submittedDate = formatSubmittedDate(row.submittedAt);
               const selected = row.submissionId === submissionId;
               const stateLabel =
                 row.state === 'GRADED'

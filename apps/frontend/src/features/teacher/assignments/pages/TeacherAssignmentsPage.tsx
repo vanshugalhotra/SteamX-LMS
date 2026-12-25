@@ -21,11 +21,10 @@ import type {
 } from '../model/types';
 import { useDeliveryAssignments } from '../queries';
 import { AssignmentLifecycleActions } from '../components/AssignmentLifecycleActions';
+import { formatDate } from '@/lib/date-helper';
 
-function formatDate(value: string | null) {
-  return value
-    ? new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(value))
-    : 'No due date';
+function formatDueDate(value: string | null) {
+  return value ? formatDate(value, 'en') : 'No due date';
 }
 
 function statusBadge(status: DeliveryAssignmentStatus) {
@@ -134,7 +133,7 @@ export function TeacherAssignmentsPage() {
                           <>
                             <span className="inline-flex items-center gap-1.5">
                               <CalendarDays className="size-3.5" aria-hidden="true" />
-                              Due {formatDate(assignment.dueAt)}
+                              Due {formatDueDate(assignment.dueAt)}
                             </span>
                             {relativeDueDate(assignment.dueAt) && (
                               <span className="font-medium text-brand-navy">
@@ -176,7 +175,7 @@ export function TeacherAssignmentsPage() {
                         )}
                         <ButtonLink
                           to={PATHS.teacher.deliveryAssignmentEdit(id, assignment.id)}
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
                           className="rounded-lg"
                           aria-label={`Edit ${assignment.title}`}
@@ -228,7 +227,7 @@ export function TeacherAssignmentsPage() {
                   </ButtonLink>
                   <ButtonLink
                     to={PATHS.teacher.deliveryAssignmentTemplate(id)}
-                    variant="coralOutline"
+                    variant="secondary"
                     size="sm"
                     className="rounded-xl"
                   >
@@ -277,10 +276,7 @@ export function TeacherAssignmentsPage() {
                     <p className="text-xs font-semibold">{lesson.title}</p>
                     {lesson.releasedAt && (
                       <p className="mt-1 text-[11px] text-gray-600">
-                        Released{' '}
-                        {new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(
-                          new Date(lesson.releasedAt),
-                        )}
+                        Released {formatDate(lesson.releasedAt, 'en')}
                       </p>
                     )}
                   </div>
@@ -337,7 +333,7 @@ export function TeacherAssignmentsPage() {
         <div className="ml-auto flex flex-wrap gap-2">
           <ButtonLink
             to={PATHS.teacher.deliveryAssignmentTemplate(id)}
-            variant="coralOutline"
+            variant="secondary"
             size="sm"
             className="rounded-full"
           >

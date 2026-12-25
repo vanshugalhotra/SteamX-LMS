@@ -44,7 +44,7 @@ function BrandPanel() {
         className="pointer-events-none absolute -right-18.75 bottom-28 size-62.5 rounded-full bg-magenta-500"
       />
 
-      <Logo accent="white" size="lg" />
+      <Logo className="w-64" />
       <div className="relative">
         <h2 className="max-w-[14ch] text-[28px] leading-tight font-semibold tracking-tight min-[1025px]:text-[34px]">
           Your lessons are ready when you are.
@@ -62,7 +62,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
       <BrandPanel />
       <section className="flex items-start justify-center px-4 py-8 min-[600px]:items-center min-[600px]:px-6 min-[600px]:py-12 min-[900px]:rounded-4xl min-[900px]:border min-[900px]:border-border min-[900px]:bg-white min-[900px]:px-10">
         <div className="w-full max-w-[400px] min-[600px]:rounded-lg min-[600px]:border min-[600px]:border-border min-[600px]:bg-white min-[600px]:p-8 min-[900px]:border-0 min-[900px]:p-0">
-          <Logo accent="teal" className="mb-8 min-[900px]:hidden" />
+          <Logo className="mb-8 w-52 min-[900px]:hidden" />
           {children}
         </div>
       </section>

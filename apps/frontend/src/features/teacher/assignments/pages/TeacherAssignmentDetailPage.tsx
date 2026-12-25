@@ -11,12 +11,11 @@ import { PATHS } from '@/lib/paths';
 import type { DeliveryAssignmentItem } from '../model/types';
 import { useDeliveryAssignment } from '../queries';
 import { AssignmentLifecycleActions } from '../components/AssignmentLifecycleActions';
+import { formatDate } from '@/lib/date-helper';
 
-function formatDate(value: string | null) {
+function formatDueDate(value: string | null) {
   return value
-    ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(
-        new Date(value),
-      )
+    ? formatDate(value, 'en', { dateStyle: 'medium', timeStyle: 'short' })
     : 'No due date';
 }
 
@@ -118,7 +117,7 @@ export function TeacherAssignmentDetailPage() {
             )}
             <ButtonLink
               to={PATHS.teacher.deliveryAssignmentEdit(id, detail.id)}
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="rounded-lg"
             >
@@ -139,7 +138,7 @@ export function TeacherAssignmentDetailPage() {
           <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl bg-gray-50 p-3">
               <dt className="text-[10px] text-gray-600">Due date</dt>
-              <dd className="mt-1 text-xs font-semibold">{formatDate(detail.dueAt)}</dd>
+              <dd className="mt-1 text-xs font-semibold">{formatDueDate(detail.dueAt)}</dd>
             </div>
             <div className="rounded-xl bg-gray-50 p-3">
               <dt className="text-[10px] text-gray-600">Resubmissions</dt>

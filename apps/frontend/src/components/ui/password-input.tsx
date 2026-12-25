@@ -14,7 +14,7 @@ export function PasswordInput({ className, ...props }: PasswordInputProps) {
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
-        className={cn('pr-11', className)}
+        className={cn('pr-12', className)}
         {...props}
       />
       <button
@@ -23,7 +23,7 @@ export function PasswordInput({ className, ...props }: PasswordInputProps) {
           setVisible((v) => !v);
         }}
         aria-label={visible ? 'Hide password' : 'Show password'}
-        className="absolute top-1/2 right-1.5 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-neutral-600 transition-colors outline-none hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring"
+        className="absolute top-1/2 right-0 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-neutral-600 transition-colors outline-none hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring"
       >
         <svg
           width="20"
