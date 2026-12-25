@@ -4,9 +4,12 @@ import { Link } from 'react-router';
 import { LessonIcon } from '@/components/lesson-content/lesson-icons';
 import { cn } from '@/lib/utils';
 import { PATHS } from '@/lib/paths';
+import { plural } from '@/lib/plural';
+import type { LessonLocation } from '../model/lesson-location';
 import type { Lesson } from '../model/types';
 import { LESSON_TITLE_MAX_LENGTH } from '../config/lessons.config';
 import { Segmented } from './editor-ui';
+import { LessonPublishControls } from './LessonPublishControls';
 
 export type LessonEditorView = 'edit' | 'preview';
 
@@ -18,17 +21,9 @@ const VIEW_OPTIONS = [
   { value: 'preview', label: 'Preview' },
 ] as const;
 
-const plural = (count: number, word: string) => `${String(count)} ${word}${count === 1 ? '' : 's'}`;
-
-export interface LessonBreadcrumb {
-  courseTitle?: string;
-  moduleTitle?: string;
-  modulePosition?: number;
-}
-
-function Breadcrumb({ lesson, crumbs }: { lesson: Lesson; crumbs: LessonBreadcrumb }) {
-  const module = crumbs.moduleTitle
-    ? `Module ${String(crumbs.modulePosition ?? '')} · ${crumbs.moduleTitle}`
+function Breadcrumb({ lesson, location }: { lesson: Lesson; location?: LessonLocation }) {
+  const module = location
+    ? `Module ${String(location.moduleNumber)} · ${location.module.title}`
     : 'Module';
   return (
     <nav aria-label="Breadcrumb">
@@ -36,11 +31,29 @@ function Breadcrumb({ lesson, crumbs }: { lesson: Lesson; crumbs: LessonBreadcru
         <Link to={PATHS.admin.courses}>Courses &amp; Lessons</Link>
         {' / '}
         <Link to={PATHS.admin.courseCurriculum(lesson.courseId)}>
-          {crumbs.courseTitle ?? 'Course'}
+          {location?.courseTitle ?? 'Course'}
         </Link>
         {` / ${module} / `}
-        <b>Lesson {String(lesson.position)}</b>
+        <b>Lesson{location && ` ${String(location.lessonNumber)}`}</b>
       </p>
+    </nav>
+  );
+}
+
+function LessonLinks({ location }: { location: LessonLocation }) {
+  const { previous, next } = location;
+  return (
+    <nav aria-label="Other lessons" className="le-crumbs flex flex-wrap gap-x-4">
+      {previous && (
+        <Link to={PATHS.admin.lessonEdit(previous.id)} title={previous.title}>
+          ← Previous lesson
+        </Link>
+      )}
+      {next && (
+        <Link to={PATHS.admin.lessonEdit(next.id)} title={next.title}>
+          Next lesson →
+        </Link>
+      )}
     </nav>
   );
 }
@@ -93,7 +106,7 @@ function StatusPill({
 export function LessonEditorHeader({
   ref,
   lesson,
-  crumbs,
+  location,
   title,
   titleIssue,
   version,
@@ -110,7 +123,7 @@ export function LessonEditorHeader({
 }: {
   ref?: Ref<HTMLElement>;
   lesson: Lesson;
-  crumbs: LessonBreadcrumb;
+  location?: LessonLocation;
   title: string;
   titleIssue: string;
   version: number;
@@ -128,8 +141,11 @@ export function LessonEditorHeader({
   const editable = state === 'invalid' || state === 'unsaved';
   return (
     <header ref={ref} className="le-head">
-      <div className="min-w-[300px] flex-1">
-        <Breadcrumb lesson={lesson} crumbs={crumbs} />
+      <div className="min-w-[min(300px,100%)] flex-1">
+        <div className="flex flex-wrap justify-between gap-x-4">
+          <Breadcrumb lesson={lesson} location={location} />
+          {location && <LessonLinks location={location} />}
+        </div>
         {view === 'edit' ? (
           <>
             <input
@@ -154,47 +170,56 @@ export function LessonEditorHeader({
         ) : (
           <h1 className="le-title">{title}</h1>
         )}
-        <p className="le-mt mt-0.5">
-          {versionLine(state, version, editCount, justSaved)}
-          {lesson.audience === 'TEACHER_ONLY' && ' · Teachers only'}
-        </p>
+        <p className="le-mt mt-0.5">{versionLine(state, version, editCount, justSaved)}</p>
+        <LessonPublishControls
+          lesson={lesson}
+          location={location}
+          saved={state === 'saved' || state === 'empty'}
+        />
       </div>
-      <div className="le-actions">
-        <Segmented label="View" options={VIEW_OPTIONS} value={view} onChange={onViewChange} />
-        <StatusPill state={state} editCount={editCount} issueCount={issueCount} />
-        {editable && (
-          <>
-            <button type="button" className="lx-btn lx-btn-gh" onClick={onDiscard}>
-              Discard changes
+      <div>
+        <div className="le-actions">
+          <Segmented label="View" options={VIEW_OPTIONS} value={view} onChange={onViewChange} />
+          <StatusPill state={state} editCount={editCount} issueCount={issueCount} />
+          {editable && (
+            <>
+              <button type="button" className="lx-btn lx-btn-gh" onClick={onDiscard}>
+                Discard changes
+              </button>
+              <button type="button" className="lx-btn lx-btn-pr" onClick={onSave}>
+                <LessonIcon name="check" />
+                Save changes
+              </button>
+            </>
+          )}
+          {state === 'conflict' && (
+            <button type="button" className="lx-btn lx-btn-pr" onClick={onReload}>
+              <LessonIcon name="reload" />
+              Reload
             </button>
-            <button type="button" className="lx-btn lx-btn-pr" onClick={onSave}>
-              <LessonIcon name="check" />
+          )}
+          {state === 'saving' && (
+            <button type="button" className="lx-btn lx-btn-pr" disabled>
+              <i className="lx-spin" aria-hidden="true" />
+              Saving…
+            </button>
+          )}
+          {state === 'empty' && (
+            <button type="button" className="lx-btn lx-btn-pr" disabled>
               Save changes
             </button>
-          </>
-        )}
-        {state === 'conflict' && (
-          <button type="button" className="lx-btn lx-btn-pr" onClick={onReload}>
-            <LessonIcon name="reload" />
-            Reload
-          </button>
-        )}
-        {state === 'saving' && (
-          <button type="button" className="lx-btn lx-btn-pr" disabled>
-            <i className="lx-spin" aria-hidden="true" />
-            Saving…
-          </button>
-        )}
-        {state === 'empty' && (
-          <button type="button" className="lx-btn lx-btn-pr" disabled>
-            Save changes
-          </button>
-        )}
-        {state === 'saved' && (
-          <button type="button" className="lx-btn lx-btn-pr" disabled>
-            <LessonIcon name="check" />
-            Saved
-          </button>
+          )}
+          {state === 'saved' && (
+            <button type="button" className="lx-btn lx-btn-pr" disabled>
+              <LessonIcon name="check" />
+              Saved
+            </button>
+          )}
+        </div>
+        {lesson.status === 'ACTIVE' && (
+          <p className="le-mt mt-1.5">
+            Saving goes live in all schools. The old version is not kept.
+          </p>
         )}
       </div>
     </header>

@@ -1,5 +1,5 @@
 import { createContext, use, useState, type ReactNode } from 'react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, RouterProvider, type InitialEntry } from 'react-router';
 
 const RouteChildren = createContext<ReactNode>(null);
 
@@ -12,7 +12,7 @@ export function TestRouter({
   initialEntries,
   children,
 }: {
-  initialEntries?: string[];
+  initialEntries?: InitialEntry[];
   children?: ReactNode;
 }) {
   const [router] = useState(() =>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SyntheticEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
@@ -19,6 +19,8 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
   const [title, setTitle] = useState(module?.title ?? '');
   const [titleError, setTitleError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<ActionFailure | null>(null);
+  // A second click can arrive before `pending` disables the button, and would add a duplicate.
+  const submitting = useRef(false);
   const isEditing = module !== null;
 
   const close = () => {
@@ -28,6 +30,7 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
 
   const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting.current) return;
     const normalizedTitle = title.trim();
     if (!normalizedTitle) {
       setTitleError('Enter a module title.');
@@ -36,11 +39,14 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
 
     setTitleError(null);
     setSubmitError(null);
+    submitting.current = true;
     try {
       await onSave(normalizedTitle);
       close();
     } catch (error) {
       setSubmitError({ error });
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -60,7 +66,8 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
         </h2>
         {!isEditing && (
           <p className="mt-1 text-xs text-gray-600">
-            New modules start as drafts and can be published when they are ready.
+            New modules start as drafts and can be published when they are ready. A module can’t be
+            moved to another course later.
           </p>
         )}
         {submitError && <ActionError failure={submitError} className="mt-4" />}

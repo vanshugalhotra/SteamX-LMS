@@ -135,6 +135,19 @@ it('shows table controls contextually and inserts rows in the supported table sh
   expect(table?.content?.[0].content?.[0].type).toBe('tableHeader');
 });
 
+it('removes the typed command when the slash menu is dismissed with Escape', async () => {
+  const user = userEvent.setup();
+  render(<RichTextEditor initialValue={doc} editable onChange={vi.fn()} />);
+  const editor = screen.getByRole('textbox', { name: 'Lesson text' });
+  const before = editor.textContent;
+  editor.focus();
+  await user.keyboard('/');
+  expect(await screen.findByRole('listbox', { name: 'Quick insert' })).toBeInTheDocument();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('listbox', { name: 'Quick insert' })).not.toBeInTheDocument();
+  expect(editor.textContent).toBe(before);
+});
+
 it('closes the slash menu when the editor loses focus', async () => {
   const user = userEvent.setup();
   render(

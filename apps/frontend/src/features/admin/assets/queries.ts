@@ -41,8 +41,11 @@ export function assetsQueryOptions(params: AssetListParams) {
   });
 }
 
-export function useAssets(params: AssetListParams) {
-  return useQuery(assetsQueryOptions(params));
+export function useAssets(
+  params: AssetListParams,
+  options: { refetchOnWindowFocus?: 'always' } = {},
+) {
+  return useQuery({ ...assetsQueryOptions(params), ...options });
 }
 
 export function useAsset(id: string) {

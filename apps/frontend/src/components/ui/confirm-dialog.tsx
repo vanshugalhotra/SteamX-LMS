@@ -13,6 +13,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   /** danger: delete, deactivate, revoke, remove. */
   tone?: 'default' | 'danger';
+  /** A second way to go ahead, e.g. "Save and leave". Shown before the main button. */
+  extraAction?: ReactNode;
   children?: ReactNode;
   pending?: boolean;
   pendingLabel?: string;
@@ -28,6 +30,7 @@ export function ConfirmDialog({
   confirmDisabled,
   cancelLabel = 'Cancel',
   tone = 'default',
+  extraAction,
   children,
   pending = false,
   pendingLabel = 'Working…',
@@ -47,6 +50,7 @@ export function ConfirmDialog({
           <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>
             {cancelLabel}
           </Button>
+          {extraAction}
           <Button
             type="button"
             variant={tone === 'danger' ? 'danger' : 'default'}

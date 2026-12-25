@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { API_ERROR_CODE } from '@/lib/api-errors';
+import type { LessonLocation } from '../model/lesson-location';
 import type {
   Lesson,
   LessonContent,
@@ -12,10 +13,14 @@ import type {
 } from '../model/types';
 import { LessonEditor } from './LessonEditor';
 
-const { saveContent, updateLesson, handout, imageAsset } = vi.hoisted(() => ({
+const { saveContent, updateLesson, updateStatus, handout, imageAsset } = vi.hoisted(() => ({
   saveContent:
     vi.fn<(input: { id: string; body: SaveLessonContentPayload }) => Promise<LessonContent>>(),
-  updateLesson: vi.fn<(input: { id: string; body: { title: string } }) => Promise<Lesson>>(),
+  updateStatus: vi.fn(),
+  updateLesson:
+    vi.fn<
+      (input: { id: string; body: { title?: string; audience?: string } }) => Promise<Lesson>
+    >(),
   handout: {
     id: 'asset-1',
     type: 'PDF',
@@ -52,6 +57,7 @@ const { saveContent, updateLesson, handout, imageAsset } = vi.hoisted(() => ({
 vi.mock('../queries', () => ({
   useSaveLessonContent: () => ({ mutateAsync: saveContent, isPending: false }),
   useUpdateLesson: () => ({ mutateAsync: updateLesson, isPending: false }),
+  useUpdateLessonStatus: () => ({ mutateAsync: updateStatus, isPending: false }),
 }));
 vi.mock('@/features/admin/assets/queries', () => ({
   useAssets: () => ({
@@ -59,6 +65,7 @@ vi.mock('@/features/admin/assets/queries', () => ({
     isPending: false,
     error: null,
   }),
+  useAsset: () => ({ data: undefined }),
   useAssetAccess: () => ({
     data: {
       url: 'https://example.test/asset',
@@ -86,13 +93,35 @@ const lesson: Lesson = {
   updatedAt: '',
 };
 
+const videoBlock: LessonContentBlock = { id: 'v', type: 'VIDEO', content: {} };
+
 const textBlock = (id: string): LessonContentBlock => ({
   id,
   type: 'RICH_TEXT',
   content: { format: 'tiptap', doc: { type: 'doc', content: [{ type: 'paragraph' }] } },
 });
 
-function renderEditor(blocks: LessonContentBlock[] = [], onReload = vi.fn()) {
+const outlineLesson = { ...lesson, releaseCount: 2, blockCount: 1 };
+const location: LessonLocation = {
+  courseTitle: 'Robotics',
+  module: {
+    id: 'module-1',
+    title: 'Sensors',
+    position: 4,
+    status: 'ACTIVE',
+    lessons: [outlineLesson],
+  },
+  moduleNumber: 2,
+  lessonNumber: 1,
+  lesson: outlineLesson,
+  next: { ...outlineLesson, id: 'lesson-2', title: 'Light sensors' },
+};
+
+function renderEditor(
+  blocks: LessonContentBlock[] = [],
+  onReload = vi.fn(),
+  props: { lesson?: Lesson; location?: LessonLocation } = {},
+) {
   const router = createMemoryRouter([
     {
       path: '/',
@@ -101,6 +130,7 @@ function renderEditor(blocks: LessonContentBlock[] = [], onReload = vi.fn()) {
           lesson={lesson}
           content={{ version: 3, blocks, assets: {} }}
           onReload={onReload}
+          {...props}
         />
       ),
     },
@@ -560,6 +590,77 @@ it('asks before leaving with unsaved changes', async () => {
   const dialog = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
   await user.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
   expect(router.state.location.pathname).toBe('/curriculum');
+});
+
+it('saves and then leaves from the unsaved changes dialog', async () => {
+  const user = userEvent.setup();
+  const { router } = renderEditor();
+  await addBlock(user, 'Rich text');
+  await act(() => router.navigate('/curriculum'));
+  await user.click(await screen.findByRole('button', { name: 'Save and leave' }));
+  expect(await screen.findByText('Curriculum')).toBeInTheDocument();
+  expect(saveContent).toHaveBeenCalledOnce();
+});
+
+it('stays on the page and shows the error when saving before leaving fails', async () => {
+  const user = userEvent.setup();
+  saveContent.mockRejectedValue(new ApiError(409, 'x', { code: API_ERROR_CODE.VERSION_CONFLICT }));
+  const { router } = renderEditor();
+  await addBlock(user, 'Rich text');
+  await act(() => router.navigate('/curriculum'));
+  await user.click(await screen.findByRole('button', { name: 'Save and leave' }));
+  expect(await screen.findByText(/Copy your changes before you reload/)).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/');
+  expect(screen.queryByRole('button', { name: 'Save and leave' })).not.toBeInTheDocument();
+});
+
+it('publishes only when everything is saved', async () => {
+  const user = userEvent.setup();
+  updateStatus.mockResolvedValue({});
+  renderEditor([textBlock('a')], vi.fn(), { location });
+  const title = screen.getByRole('textbox', { name: 'Lesson title' });
+  await user.type(title, '!');
+  expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+  await user.type(title, '{Backspace}');
+  await user.click(screen.getByRole('button', { name: 'Publish' }));
+  await user.click(await screen.findByRole('button', { name: 'Publish lesson' }));
+  expect(updateStatus).toHaveBeenCalledWith({ id: 'lesson-1', status: 'ACTIVE' });
+});
+
+it('explains that the module must be published first', () => {
+  renderEditor([textBlock('a')], vi.fn(), {
+    location: { ...location, module: { ...location.module, status: 'DRAFT' } },
+  });
+  expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+  expect(screen.getByText('Publish its module first.')).toBeInTheDocument();
+});
+
+it('confirms before hiding a released lesson from students', async () => {
+  const user = userEvent.setup();
+  updateLesson.mockResolvedValue(lesson);
+  renderEditor([textBlock('a')], vi.fn(), { location });
+  await user.click(screen.getByRole('button', { name: 'Change to teachers only' }));
+  expect(updateLesson).not.toHaveBeenCalled();
+  await user.click(await screen.findByRole('button', { name: 'Make teachers only' }));
+  expect(updateLesson).toHaveBeenCalledWith({
+    id: 'lesson-1',
+    body: { audience: 'TEACHER_ONLY' },
+  });
+});
+
+it('links to the next lesson and warns on an archived one', () => {
+  renderEditor([], vi.fn(), { location, lesson: { ...lesson, status: 'ARCHIVED' } });
+  expect(screen.getByRole('link', { name: /Next lesson/ })).toHaveAttribute(
+    'href',
+    '/steamx/admin/lessons/lesson-2/edit',
+  );
+  expect(screen.queryByRole('link', { name: /Previous lesson/ })).not.toBeInTheDocument();
+  expect(screen.getByText(/still show your edits/)).toBeInTheDocument();
+});
+
+it('warns when the lesson is almost full', () => {
+  renderEditor(Array.from({ length: 92 }, (_, index) => ({ ...videoBlock, id: String(index) })));
+  expect(screen.getByText(/92 of 100 blocks used/)).toBeInTheDocument();
 });
 
 it('leaves without a prompt when nothing changed', async () => {

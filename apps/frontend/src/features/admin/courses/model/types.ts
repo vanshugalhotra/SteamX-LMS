@@ -40,6 +40,10 @@ export interface CourseOutlineLesson {
   position: number;
   status: ContentStatus;
   audience: LessonAudience;
+  /** Active deliveries with a release. Kept even while the lesson is Teachers only. */
+  releaseCount: number;
+  /** Top-level blocks; 0 means the lesson is empty. */
+  blockCount: number;
 }
 
 export interface CourseOutlineModule {

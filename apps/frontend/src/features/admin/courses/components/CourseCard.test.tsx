@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -91,16 +91,10 @@ describe('CourseCard actions menu', () => {
 
     await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
 
-    expect(screen.getByRole('link', { name: 'Edit course' })).toHaveAttribute(
-      'href',
-      '/steamx/admin/courses/course-1/edit',
-    );
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'Edit course' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeInTheDocument();
     expect(screen.getByText('1 module · 2 lessons')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Archive' })).toHaveClass(
-      'text-danger',
-      'hover:bg-danger-soft',
-    );
+    expect(await screen.findByRole('menuitem', { name: 'Archive' })).toHaveClass('text-danger-ink');
   });
 
   it('confirms before publishing a draft course', async () => {
@@ -109,11 +103,11 @@ describe('CourseCard actions menu', () => {
     renderCard();
 
     await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
-    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Publish' }));
 
     expect(screen.getByText('Publish “Robotics”?')).toBeVisible();
     expect(
-      screen.getByText('The course becomes available for new subscriptions and deliveries.'),
+      screen.getByText(/This does not publish what is inside.*It can’t go back to Draft/),
     ).toBeVisible();
     expect(updateStatusMutateAsync).not.toHaveBeenCalled();
 
@@ -129,8 +123,8 @@ describe('CourseCard actions menu', () => {
 
     await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
 
-    expect(screen.getByRole('button', { name: 'Archive' })).toHaveClass('text-danger');
-    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'Archive' })).toHaveClass('text-danger-ink');
+    expect(screen.queryByRole('menuitem', { name: 'Publish' })).not.toBeInTheDocument();
   });
 
   it('offers publishing an archived course again', async () => {
@@ -139,8 +133,8 @@ describe('CourseCard actions menu', () => {
 
     await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
 
-    expect(screen.getByRole('button', { name: 'Publish again' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'Publish again' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Archive' })).not.toBeInTheDocument();
   });
 
   it('deletes a course after confirmation', async () => {
@@ -149,7 +143,7 @@ describe('CourseCard actions menu', () => {
     renderCard();
 
     await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     expect(deleteMock).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
 
@@ -163,27 +157,24 @@ describe('CourseCard actions menu', () => {
     renderCard();
 
     await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Archive it instead.');
   });
 
-  it('keeps the actions keyboard accessible and restores focus when dismissed', async () => {
+  it('restores focus to the menu button when the menu is dismissed', async () => {
     const user = userEvent.setup();
     renderCard();
 
     const trigger = screen.getByRole('button', { name: 'Actions for Robotics' });
     await user.click(trigger);
-    expect(screen.getByRole('group', { name: 'Course actions for Robotics' })).toBeInTheDocument();
-
-    await user.tab();
-    expect(screen.getByRole('link', { name: 'Edit course' })).toHaveFocus();
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
-    expect(
-      screen.queryByRole('group', { name: 'Course actions for Robotics' }),
-    ).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

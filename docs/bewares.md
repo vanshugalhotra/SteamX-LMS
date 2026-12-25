@@ -41,7 +41,7 @@ Read **General** for your role, then the page you are working on.
 | School           | Users, subscriptions or deliveries                    | Set to Inactive                    |
 
 - **Don't create test records.** Once used, they can't be deleted.
-- **Duplicate names are allowed, with no warning.** Search first and use clear names.
+- **Duplicate names are allowed.** Only new teachers, students and courses show a warning. Search first and use clear names.
 - **Two admins editing the same record:** the last save wins.
 - **No history** of who changed what.
 - **No emails are sent.** Share passwords and new SteamX IDs yourself.
@@ -97,6 +97,7 @@ Read **General** for your role, then the page you are working on.
 - **Publish each level:** course, then module, then lesson.
 - **Archiving a course or module archives everything published inside.** You must publish each item again by hand.
 - **Archiving a lesson doesn't hide it** from students who have it. Ask teachers to unrelease it first.
+- **Changing Audience back to Students** shows the lesson at once in deliveries that had released it.
 - **Check Audience on every new lesson.** It starts as Students, so change it for answer keys.
 
 ## Lesson editor

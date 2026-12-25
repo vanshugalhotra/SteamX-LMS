@@ -1,8 +1,10 @@
 // The lesson canvas: block cards with insert points between them and the add-block grid at the end.
 import { useEffect, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
+import { Alert } from '@/components/ui/alert';
+import { useDragReorder } from '@/lib/use-drag-reorder';
 import type { Asset } from '@/features/admin/assets/model/types';
-import { LESSON_MAX_BLOCKS } from '../config/lessons.config';
+import { LESSON_BLOCKS_WARNING, LESSON_MAX_BLOCKS } from '../config/lessons.config';
 import {
   ADDABLE_BLOCKS,
   blockAnchorId,
@@ -86,10 +88,13 @@ export function BlockList({
   onAccordionTitleChange: (id: string, title: string) => void;
   onAddColumnBlock: (parentId: string, column: 0 | 1, block: LessonContentBlock) => void;
 }) {
-  const full = countBlocks(blocks) >= LESSON_MAX_BLOCKS;
+  const blockCount = countBlocks(blocks);
+  const full = blockCount >= LESSON_MAX_BLOCKS;
   const addDisabled = disabled || full;
-  const [draggedId, setDraggedId] = useState<string | null>(null);
-  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const drag = useDragReorder(
+    blocks.map((block) => block.id),
+    onReorder,
+  );
   const [recentId, setRecentId] = useState<string | null>(null);
   const recentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const invalidIds = [...incompleteIds, ...invalidAccordionIds];
@@ -132,31 +137,7 @@ export function BlockList({
   return (
     <section aria-label="Lesson content">
       {blocks.map((block, index) => (
-        <div
-          key={block.id}
-          onDragLeave={(event) => {
-            if (
-              !(event.relatedTarget instanceof Node) ||
-              !event.currentTarget.contains(event.relatedTarget)
-            ) {
-              setDropTargetId((current) => (current === block.id ? null : current));
-            }
-          }}
-          onDragOver={(event) => {
-            if (draggedId === null || draggedId === block.id) return;
-            event.preventDefault();
-            setDropTargetId(block.id);
-          }}
-          onDrop={(event) => {
-            event.preventDefault();
-            if (draggedId !== null) {
-              const fromIndex = blocks.findIndex((item) => item.id === draggedId);
-              if (fromIndex !== -1) onReorder(fromIndex, index);
-            }
-            setDraggedId(null);
-            setDropTargetId(null);
-          }}
-        >
+        <div key={block.id} {...drag.itemProps(block.id)}>
           {index > 0 && (
             <BlockInsertDivider
               items={ADDABLE_BLOCKS}
@@ -177,20 +158,12 @@ export function BlockList({
             selected={selectedId === block.id}
             invalid={invalidIds.includes(block.id)}
             isNew={recentId === block.id}
-            isDropTarget={dropTargetId === block.id}
+            isDropTarget={drag.dropTargetId === block.id}
             changed={changes.addedIds.has(block.id) || changes.editedIds.has(block.id)}
             onSelect={() => {
               if (selectedId !== block.id) onSelect(block.id);
             }}
-            onDragStart={(event) => {
-              event.dataTransfer.effectAllowed = 'move';
-              event.dataTransfer.setData('text/plain', block.id);
-              setDraggedId(block.id);
-            }}
-            onDragEnd={() => {
-              setDraggedId(null);
-              setDropTargetId(null);
-            }}
+            {...drag.handleProps(block.id)}
             onMove={(direction) => {
               onMove(index, direction);
             }}
@@ -222,11 +195,12 @@ export function BlockList({
           </BlockCard>
         </div>
       ))}
-      <p className="le-mt mb-1.5 mt-4">
-        {full
-          ? `A lesson can have up to ${String(LESSON_MAX_BLOCKS)} blocks.`
-          : 'Add a block to the end of the lesson'}
-      </p>
+      {blockCount >= LESSON_BLOCKS_WARNING && (
+        <Alert variant="warning" className="mt-4">
+          {blockCount} of {LESSON_MAX_BLOCKS} blocks used. Continue in a new lesson.
+        </Alert>
+      )}
+      {!full && <p className="le-mt mb-1.5 mt-4">Add a block to the end of the lesson</p>}
       <AddBlockGrid
         disabled={addDisabled}
         onAdd={(create) => {

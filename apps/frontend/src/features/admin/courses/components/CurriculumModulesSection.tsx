@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import type { CourseOutline, CourseOutlineModule, CourseOutlineLesson } from '../model/types';
@@ -7,26 +7,18 @@ import {
   useCreateCourseModule,
   useReorderCourseModules,
   useUpdateCourseModule,
-  useUpdateCourseModuleStatus,
 } from '@/features/admin/modules/queries';
 import {
   useCreateLesson,
   useReorderLessons,
   useUpdateLesson,
-  useUpdateLessonStatus,
 } from '@/features/admin/modules/lessons/queries';
+import { moveItem } from '@/lib/move-item';
+import { toastError } from '@/lib/toast-error';
+import { useDragReorder } from '@/lib/use-drag-reorder';
 import { CurriculumModuleSection } from './CurriculumModuleSection';
 import { LessonFormDialog } from './LessonFormDialog';
 import { ModuleFormDialog } from './ModuleFormDialog';
-
-function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
-  const reordered = [...items];
-  if (from < 0 || to < 0 || from >= reordered.length || to >= reordered.length) {
-    return reordered;
-  }
-  [reordered[from], reordered[to]] = [reordered[to], reordered[from]];
-  return reordered;
-}
 
 export function CurriculumModulesSection({
   outline,
@@ -44,15 +36,12 @@ export function CurriculumModulesSection({
   } | null>(null);
   const createModule = useCreateCourseModule();
   const updateModule = useUpdateCourseModule();
-  const updateModuleStatus = useUpdateCourseModuleStatus();
   const reorderModules = useReorderCourseModules();
   const updateLesson = useUpdateLesson();
   const createLesson = useCreateLesson();
-  const updateLessonStatus = useUpdateLessonStatus();
   const reorderLessons = useReorderLessons();
   const allExpanded = outline.modules.every((module) => !collapsedModules.has(module.id));
-  const moduleMutationPending =
-    createModule.isPending || updateModule.isPending || updateModuleStatus.isPending;
+  const moduleMutationPending = createModule.isPending || updateModule.isPending;
   const lessonMutationPending = updateLesson.isPending || createLesson.isPending;
 
   const toggleModule = (moduleId: string) => {
@@ -80,14 +69,18 @@ export function CurriculumModulesSection({
     }
   };
 
-  const moveModule = async (index: number, direction: -1 | 1) => {
-    const reordered = moveItem(outline.modules, index, index + direction);
-    await reorderModules.mutateAsync({
-      courseId: outline.course.id,
-      body: { moduleIds: reordered.map((module) => module.id) },
-    });
+  // The list already shows the new order; a failure puts the old one back and says why.
+  const moveModule = (from: number, to: number) => {
+    const moduleIds = moveItem(outline.modules, from, to).map((module) => module.id);
+    reorderModules.mutate(
+      { courseId: outline.course.id, body: { moduleIds } },
+      {
+        onError: (error) => {
+          toastError(error);
+        },
+      },
+    );
   };
-
   const saveLesson = async (title: string, audience: CourseOutlineLesson['audience']) => {
     if (!lessonDialog) return;
     if (lessonDialog.lesson) {
@@ -105,18 +98,22 @@ export function CurriculumModulesSection({
     }
   };
 
-  const moveLesson = async (
-    moduleId: string,
-    lessons: CourseOutlineLesson[],
-    index: number,
-    direction: -1 | 1,
-  ) => {
-    const reordered = moveItem(lessons, index, index + direction);
-    await reorderLessons.mutateAsync({
-      moduleId,
-      body: { lessonIds: reordered.map((lesson) => lesson.id) },
-    });
+  const moveLesson = (module: CourseOutlineModule, from: number, to: number) => {
+    const lessonIds = moveItem(module.lessons, from, to).map((lesson) => lesson.id);
+    reorderLessons.mutate(
+      { courseId: outline.course.id, moduleId: module.id, body: { lessonIds } },
+      {
+        onError: (error) => {
+          toastError(error);
+        },
+      },
+    );
   };
+  const reordering = reorderModules.isPending || reorderLessons.isPending;
+  const moduleDrag = useDragReorder(
+    outline.modules.map((module) => module.id),
+    moveModule,
+  );
 
   return (
     <section aria-labelledby="curriculum-title" className="space-y-4">
@@ -156,6 +153,18 @@ export function CurriculumModulesSection({
           <p className="mt-1 text-xs text-gray-600">
             Modules and lessons will appear here once they have been added to this course.
           </p>
+          {outline.course.status !== 'ARCHIVED' && (
+            <Button
+              type="button"
+              className="mt-4 rounded-full"
+              onClick={() => {
+                setModuleDialog('new');
+              }}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add first module
+            </Button>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -166,8 +175,10 @@ export function CurriculumModulesSection({
               index={index}
               count={outline.modules.length}
               expanded={!collapsedModules.has(module.id)}
-              reordering={reorderModules.isPending}
-              statusUpdating={updateModuleStatus.isPending}
+              reordering={reordering}
+              isDropTarget={moduleDrag.dropTargetId === module.id}
+              dropProps={moduleDrag.itemProps(module.id)}
+              handleProps={moduleDrag.handleProps(module.id)}
               onToggle={() => {
                 toggleModule(module.id);
               }}
@@ -177,31 +188,15 @@ export function CurriculumModulesSection({
               onAddLesson={() => {
                 setLessonDialog({ moduleId: module.id, lesson: null });
               }}
-              onMove={(direction) => moveModule(index, direction)}
-              onPublish={async () => {
-                await updateModuleStatus.mutateAsync({ id: module.id, status: 'ACTIVE' });
-                toast.success('Module published');
-              }}
-              onArchive={async () => {
-                await updateModuleStatus.mutateAsync({ id: module.id, status: 'ARCHIVED' });
-                toast.success('Module archived');
+              onMoveTo={(toIndex) => {
+                moveModule(index, toIndex);
               }}
               onEditLesson={(lesson) => {
                 setLessonDialog({ moduleId: module.id, lesson });
               }}
-              onMoveLesson={(lessonIndex, direction) =>
-                moveLesson(module.id, module.lessons, lessonIndex, direction)
-              }
-              onPublishLesson={async (lesson) => {
-                await updateLessonStatus.mutateAsync({ id: lesson.id, status: 'ACTIVE' });
-                toast.success('Lesson published');
+              onMoveLesson={(from, to) => {
+                moveLesson(module, from, to);
               }}
-              onArchiveLesson={async (lesson) => {
-                await updateLessonStatus.mutateAsync({ id: lesson.id, status: 'ARCHIVED' });
-                toast.success('Lesson archived');
-              }}
-              lessonReordering={reorderLessons.isPending}
-              lessonStatusUpdating={updateLessonStatus.isPending}
             />
           ))}
         </div>

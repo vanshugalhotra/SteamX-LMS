@@ -5,20 +5,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import type { Course } from '../model/types';
 
-const { createMutateAsync, updateMutateAsync, updateStatusMutateAsync, toastSuccess } = vi.hoisted(
-  () => ({
-    createMutateAsync: vi.fn(),
-    updateMutateAsync: vi.fn(),
-    updateStatusMutateAsync: vi.fn(),
-    toastSuccess: vi.fn(),
-  }),
-);
+const {
+  createMutateAsync,
+  updateMutateAsync,
+  updateStatusMutateAsync,
+  sameTitleCourse,
+  toastSuccess,
+} = vi.hoisted(() => ({
+  sameTitleCourse: vi.fn<(title: string) => unknown>(),
+  createMutateAsync: vi.fn(),
+  updateMutateAsync: vi.fn(),
+  updateStatusMutateAsync: vi.fn(),
+  toastSuccess: vi.fn(),
+}));
 
 vi.mock('sonner', () => ({
   toast: { success: toastSuccess },
 }));
 
 vi.mock('../queries', () => ({
+  useSameTitleCourse: sameTitleCourse,
   useCreateCourse: () => ({ mutateAsync: createMutateAsync, isPending: false }),
   useUpdateCourse: () => ({ mutateAsync: updateMutateAsync, isPending: false }),
   useUpdateCourseStatus: () => ({ mutateAsync: updateStatusMutateAsync, isPending: false }),
@@ -46,6 +52,7 @@ describe('CourseForm', () => {
     updateMutateAsync.mockReset();
     updateStatusMutateAsync.mockReset();
     toastSuccess.mockReset();
+    sameTitleCourse.mockReset();
   });
 
   it('creates courses as drafts by default', async () => {
@@ -67,6 +74,25 @@ describe('CourseForm', () => {
     expect(updateStatusMutateAsync).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalledWith('course-1');
     expect(toastSuccess).toHaveBeenCalledWith('Course created as a draft');
+  });
+
+  it('warns about a title that is already used without blocking the save', async () => {
+    const user = userEvent.setup();
+    renderCourseForm();
+    createMutateAsync.mockResolvedValue(createdCourse);
+    sameTitleCourse.mockImplementation((title) =>
+      title === 'Robotics' ? createdCourse : undefined,
+    );
+
+    await user.type(screen.getByRole('textbox', { name: /Course title/ }), 'Robotics');
+    expect(screen.queryByText('A course with this title already exists.')).not.toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByText('A course with this title already exists.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Add course' }));
+    await waitFor(() => {
+      expect(createMutateAsync).toHaveBeenCalledOnce();
+    });
   });
 
   it('reports a field-specific backend validation error', async () => {

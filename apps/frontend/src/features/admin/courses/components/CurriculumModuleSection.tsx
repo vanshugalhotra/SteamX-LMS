@@ -1,45 +1,39 @@
-import { useState } from 'react';
-import {
-  Archive,
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronDown,
-  Pencil,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { useState, type ComponentProps } from 'react';
+import { Archive, Check, ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { CourseStatusBadge } from '@/components/ui/CourseStatusBadge';
 import { DeleteDialog } from '@/components/ui/delete-dialog';
+import { LessonStatusDialog } from '@/features/admin/modules/lessons/components/LessonStatusDialog';
 import { useDeleteLesson } from '@/features/admin/modules/lessons/queries';
 import { useDeleteCourseModule } from '@/features/admin/modules/queries';
+import { plural } from '@/lib/plural';
+import { useDragReorder, type DragHandleProps } from '@/lib/use-drag-reorder';
 import { cn } from '@/lib/utils';
-import type { CourseOutlineModule, CourseOutlineLesson } from '../model/types';
-import { ActionMenu } from '@/components/ui/action-menu';
+import type { CourseOutlineLesson, CourseOutlineModule } from '../model/types';
 import { CurriculumLessonRow } from './CurriculumLessonRow';
-import { CourseStatusBadge } from '@/components/ui/CourseStatusBadge';
-import { ActionError, type ActionFailure } from '@/components/ui/error-state';
+import { DragHandle } from './DragHandle';
+import { ModuleStatusDialog } from './ModuleStatusDialog';
+import { getMoveActions } from './move-actions';
+
+type NextStatus = 'ACTIVE' | 'ARCHIVED';
 
 interface CurriculumModuleSectionProps {
   module: CourseOutlineModule;
   index: number;
   count: number;
   expanded: boolean;
+  /** An order is being saved, so moving is paused. */
   reordering: boolean;
-  statusUpdating: boolean;
+  isDropTarget: boolean;
+  dropProps: Pick<ComponentProps<'section'>, 'onDragLeave' | 'onDragOver' | 'onDrop'>;
+  handleProps: DragHandleProps;
   onToggle: () => void;
   onEdit: () => void;
   onAddLesson: () => void;
-  onMove: (direction: -1 | 1) => Promise<void>;
-  onPublish: () => Promise<void>;
-  onArchive: () => Promise<void>;
+  onMoveTo: (toIndex: number) => void;
   onEditLesson: (lesson: CourseOutlineLesson) => void;
-  onMoveLesson: (lessonIndex: number, direction: -1 | 1) => Promise<void>;
-  onPublishLesson: (lesson: CourseOutlineLesson) => Promise<void>;
-  onArchiveLesson: (lesson: CourseOutlineLesson) => Promise<void>;
-  lessonReordering: boolean;
-  lessonStatusUpdating: boolean;
+  onMoveLesson: (fromIndex: number, toIndex: number) => void;
 }
 
 export function CurriculumModuleSection({
@@ -48,84 +42,41 @@ export function CurriculumModuleSection({
   count,
   expanded,
   reordering,
-  statusUpdating,
+  isDropTarget,
+  dropProps,
+  handleProps,
   onToggle,
   onEdit,
   onAddLesson,
-  onMove,
-  onPublish,
-  onArchive,
+  onMoveTo,
   onEditLesson,
   onMoveLesson,
-  onPublishLesson,
-  onArchiveLesson,
-  lessonReordering,
-  lessonStatusUpdating,
 }: CurriculumModuleSectionProps) {
-  const [confirmStatus, setConfirmStatus] = useState<'ACTIVE' | 'ARCHIVED' | null>(null);
+  const [nextStatus, setNextStatus] = useState<NextStatus | null>(null);
   const [lessonStatusAction, setLessonStatusAction] = useState<{
     lesson: CourseOutlineLesson;
-    status: 'ACTIVE' | 'ARCHIVED';
+    nextStatus: NextStatus;
   } | null>(null);
   const deleteModule = useDeleteCourseModule();
   const deleteLesson = useDeleteLesson();
   const [deletingModule, setDeletingModule] = useState(false);
   const [lessonToDelete, setLessonToDelete] = useState<CourseOutlineLesson | null>(null);
-  const [actionError, setActionError] = useState<ActionFailure | null>(null);
-  const canArchive = module.status !== 'ARCHIVED';
-  const canPublish = module.status !== 'ACTIVE';
-  const publishLabel = module.status === 'ARCHIVED' ? 'Publish module again' : 'Publish module';
-  const lessonStatusTitle = lessonStatusAction ? lessonStatusAction.lesson.title : '';
-  const confirmationTitle =
-    confirmStatus === 'ACTIVE' ? `Publish “${module.title}”?` : `Archive “${module.title}”?`;
-  const confirmationDescription =
-    confirmStatus === 'ACTIVE'
-      ? 'Students will see its published lessons once a teacher releases them. The course must be published first.'
-      : 'Its published lessons are archived too. Lessons already released stay available. You can publish the module again later, but then its lessons need publishing again as well.';
-  const confirmLabel = confirmStatus === 'ACTIVE' ? publishLabel : 'Archive module';
-  const isLessonPublishing = lessonStatusAction?.status === 'ACTIVE';
-
-  const handleMove = async (direction: -1 | 1) => {
-    setActionError(null);
-    try {
-      await onMove(direction);
-    } catch (error) {
-      setActionError({ error });
-    }
-  };
-
-  const handleUpdateStatus = async () => {
-    if (!confirmStatus) return;
-    setActionError(null);
-    try {
-      if (confirmStatus === 'ACTIVE') await onPublish();
-      else await onArchive();
-      setConfirmStatus(null);
-    } catch (error) {
-      setConfirmStatus(null);
-      setActionError({ error });
-    }
-  };
-
-  const handleUpdateLessonStatus = async () => {
-    if (!lessonStatusAction) return;
-    setActionError(null);
-    try {
-      if (isLessonPublishing) await onPublishLesson(lessonStatusAction.lesson);
-      else await onArchiveLesson(lessonStatusAction.lesson);
-      setLessonStatusAction(null);
-    } catch (error) {
-      setLessonStatusAction(null);
-      setActionError({ error });
-    }
-  };
+  const lessonDrag = useDragReorder(
+    module.lessons.map((lesson) => lesson.id),
+    onMoveLesson,
+  );
 
   return (
     <section
-      className={cn('rounded-3xl bg-brand-side p-2', module.status === 'ARCHIVED' && 'opacity-80')}
+      {...dropProps}
+      className={cn(
+        'rounded-3xl bg-brand-side p-2',
+        module.status === 'ARCHIVED' && 'opacity-80',
+        isDropTarget && 'ring-2 ring-ring',
+      )}
     >
-      {actionError && <ActionError failure={actionError} className="mb-3" />}
-      <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
+      <div className="flex items-start gap-2 px-2 py-1.5 sm:items-center">
+        <DragHandle disabled={reordering} {...handleProps} />
         <button
           type="button"
           aria-expanded={expanded}
@@ -139,67 +90,55 @@ export function CurriculumModuleSection({
             aria-hidden="true"
           />
         </button>
-        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-sun text-[10px] font-semibold text-brand-navy">
+        <span className="mt-1 grid size-6 shrink-0 place-items-center rounded-full bg-brand-sun text-[10px] font-semibold text-brand-navy sm:mt-0">
           {index + 1}
         </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[13px] font-semibold">{module.title}</h3>
-          <p className="text-[11px] text-gray-600">
-            {module.lessons.length} {module.lessons.length === 1 ? 'lesson' : 'lessons'}
-          </p>
+        {/* On phones the badge and button move below the title. */}
+        <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-2">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[13px] font-semibold break-words">{module.title}</h3>
+            <p className="text-[11px] text-gray-600">{plural(module.lessons.length, 'lesson')}</p>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 sm:mt-0 sm:shrink-0">
+            <CourseStatusBadge status={module.status} />
+            {module.status !== 'ARCHIVED' && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={onAddLesson}
+                className="rounded-full"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                Add lesson
+              </Button>
+            )}
+          </div>
         </div>
-        <CourseStatusBadge status={module.status} />
-        {module.status !== 'ARCHIVED' && (
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            onClick={onAddLesson}
-            className="rounded-full"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            Add lesson
-          </Button>
-        )}
         <ActionMenu
           label={`Actions for module ${module.title}`}
           actions={[
             { label: 'Edit module', icon: Pencil, onSelect: onEdit },
-            ...(canPublish
+            ...(module.status !== 'ACTIVE'
               ? [
                   {
-                    label: publishLabel,
+                    label: module.status === 'ARCHIVED' ? 'Publish module again' : 'Publish module',
                     icon: Check,
                     onSelect: () => {
-                      setConfirmStatus('ACTIVE');
+                      setNextStatus('ACTIVE');
                     },
                   },
                 ]
               : []),
-            {
-              label: 'Move up',
-              icon: ArrowUp,
-              disabled: reordering || index === 0,
-              onSelect: () => {
-                void handleMove(-1);
-              },
-            },
-            {
-              label: 'Move down',
-              icon: ArrowDown,
-              disabled: reordering || index === count - 1,
-              onSelect: () => {
-                void handleMove(1);
-              },
-            },
-            ...(canArchive
+            ...getMoveActions(index, count, reordering, onMoveTo),
+            ...(module.status !== 'ARCHIVED'
               ? [
                   {
                     label: 'Archive module',
                     icon: Archive,
                     danger: true,
                     onSelect: () => {
-                      setConfirmStatus('ARCHIVED');
+                      setNextStatus('ARCHIVED');
                     },
                   },
                 ]
@@ -231,15 +170,18 @@ export function CurriculumModuleSection({
               lesson={lesson}
               index={lessonIndex}
               count={module.lessons.length}
-              reordering={lessonReordering}
+              reordering={reordering}
+              isDropTarget={lessonDrag.dropTargetId === lesson.id}
+              dropProps={lessonDrag.itemProps(lesson.id)}
+              handleProps={lessonDrag.handleProps(lesson.id)}
               onEdit={() => {
                 onEditLesson(lesson);
               }}
-              onMove={async (direction) => {
-                await onMoveLesson(lessonIndex, direction);
+              onMoveTo={(toIndex) => {
+                onMoveLesson(lessonIndex, toIndex);
               }}
               onRequestStatus={(status) => {
-                setLessonStatusAction({ lesson, status });
+                setLessonStatusAction({ lesson, nextStatus: status });
               }}
               onRequestDelete={() => {
                 setLessonToDelete(lesson);
@@ -248,40 +190,23 @@ export function CurriculumModuleSection({
           ))
         )}
       </ol>
-      <ConfirmDialog
-        open={confirmStatus !== null}
-        tone={confirmStatus === 'ARCHIVED' ? 'danger' : 'default'}
-        title={confirmationTitle}
-        description={confirmationDescription}
-        confirmLabel={confirmLabel}
-        pending={statusUpdating}
-        pendingLabel={confirmStatus === 'ACTIVE' ? 'Publishing…' : 'Archiving…'}
-        onConfirm={() => {
-          void handleUpdateStatus();
-        }}
-        onCancel={() => {
-          if (!statusUpdating) setConfirmStatus(null);
-        }}
-      />
-      <ConfirmDialog
-        open={lessonStatusAction !== null}
-        tone={isLessonPublishing ? 'default' : 'danger'}
-        title={`${isLessonPublishing ? 'Publish' : 'Archive'} “${lessonStatusTitle}”?`}
-        description={
-          isLessonPublishing
-            ? 'Students will see the lesson once a teacher releases it. Its module must be published first.'
-            : 'It can no longer be released. Where it is already released, it stays available. You can publish it again later.'
-        }
-        confirmLabel={isLessonPublishing ? 'Publish lesson' : 'Archive lesson'}
-        pending={lessonStatusUpdating}
-        pendingLabel={isLessonPublishing ? 'Publishing…' : 'Archiving…'}
-        onConfirm={() => {
-          void handleUpdateLessonStatus();
-        }}
-        onCancel={() => {
-          if (!lessonStatusUpdating) setLessonStatusAction(null);
-        }}
-      />
+      {nextStatus && (
+        <ModuleStatusDialog
+          module={module}
+          nextStatus={nextStatus}
+          onClose={() => {
+            setNextStatus(null);
+          }}
+        />
+      )}
+      {lessonStatusAction && (
+        <LessonStatusDialog
+          {...lessonStatusAction}
+          onClose={() => {
+            setLessonStatusAction(null);
+          }}
+        />
+      )}
       <DeleteDialog
         open={deletingModule}
         resource="Module"

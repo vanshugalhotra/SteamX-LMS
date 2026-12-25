@@ -1,4 +1,5 @@
 import { useNavigate, useParams } from 'react-router';
+import { ButtonLink } from '@/components/ui/button-link';
 import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import { CourseForm } from '../components/CourseForm';
@@ -40,7 +41,13 @@ export function CourseEditPage() {
     <CourseFormLayout
       title="Edit course"
       subtitle="Update the course details and manage its publication status."
-      backLabel={course?.title ?? 'All courses'}
+      action={
+        course && (
+          <ButtonLink to={PATHS.admin.courseCurriculum(course.id)} variant="secondary">
+            Open curriculum
+          </ButtonLink>
+        )
+      }
     >
       {content}
     </CourseFormLayout>

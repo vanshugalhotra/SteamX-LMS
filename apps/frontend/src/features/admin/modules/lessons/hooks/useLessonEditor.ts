@@ -7,14 +7,13 @@ import {
   getSupportRequestId,
   hasErrorCode,
 } from '@/lib/api-errors';
+import { moveItem } from '@/lib/move-item';
 import type { Lesson, LessonContent, LessonContentBlock } from '../model/types';
 import {
   countBlocks,
   findInvalidAccordionIds,
   findIncompleteBlockIds,
   insertBlock,
-  moveBlock,
-  reorderBlock,
   canDuplicateBlock,
   duplicateBlock as cloneBlock,
   removeBlockWithLocation,
@@ -188,10 +187,10 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     setAttempted(false);
   };
   const move = (index: number, direction: -1 | 1) => {
-    setBlocks((c) => moveBlock(c, index, direction));
+    setBlocks((c) => moveItem(c, index, index + direction));
   };
   const reorder = (fromIndex: number, toIndex: number) => {
-    setBlocks((c) => reorderBlock(c, fromIndex, toIndex));
+    setBlocks((c) => moveItem(c, fromIndex, toIndex));
   };
   const updateRichText = (id: string, doc: JSONContent) => {
     setBlocks((c) =>
