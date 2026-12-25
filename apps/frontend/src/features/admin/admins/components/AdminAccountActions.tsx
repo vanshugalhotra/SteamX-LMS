@@ -66,8 +66,6 @@ export function AdminAccountActions({ admin }: { admin: User }) {
         onClose={() => {
           setResetting(false);
         }}
-        // Stay open: the dialog shows the login slip next and closes when it is dismissed.
-        onSuccess={() => undefined}
       />
       <ConfirmDialog
         open={confirmingDelete}

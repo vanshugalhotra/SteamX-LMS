@@ -8,6 +8,7 @@ import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
 import { Button } from '@/components/ui/button';
+import { CopyButton } from '@/components/ui/copy-button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
@@ -19,8 +20,11 @@ import type { User } from '../../users/model/types';
 import type { CredentialSlipData } from '../../users/model/credential-slip';
 import { CredentialSlipDialog } from '../../users/components/CredentialSlip';
 import { useCreateTeacher, useUpdateUser, useUpdateUserStatus } from '../../users/queries';
-import { UserDeleteAction } from '../../users/components/UserDeleteAction';
+import { UserAccountActions } from '../../users/components/UserAccountActions';
+import { SameNameWarning } from '../../users/components/SameNameWarning';
+import { DEACTIVATE_DESCRIPTION } from '../../users/model/deactivation';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
+import { TeacherDeliveriesPanel } from './TeacherDeliveriesPanel';
 import { TeacherDirectory } from './TeacherDirectory';
 import { TeacherLivePreview } from './TeacherLivePreview';
 import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
@@ -68,6 +72,8 @@ export function TeacherForm({
   // Set after create; the page closes only once the slip is dismissed.
   const [slip, setSlip] = useState<CredentialSlipData | null>(null);
   const [selectedSchool, setSelectedSchool] = useState(presetSchool);
+  // The name as it was when the admin left the field; a duplicate check runs on it.
+  const [checkedName, setCheckedName] = useState('');
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
 
@@ -80,6 +86,7 @@ export function TeacherForm({
     setError,
     setFocus,
     setValue,
+    getValues,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<TeacherFormValues>({
     mode: 'onTouched',
@@ -173,6 +180,8 @@ export function TeacherForm({
         });
         createAttempt.renew();
         toast.success('Teacher created');
+        // The new account would match its own name.
+        setCheckedName('');
         setSlip({ name: created.name, steamxId: created.steamxId, password: values.password });
         return;
       }
@@ -207,6 +216,11 @@ export function TeacherForm({
           onSubmit={(e) => {
             void onSubmit(e);
           }}
+          onBlur={(e) => {
+            if (e.target instanceof HTMLInputElement && e.target.name === 'name') {
+              setCheckedName(e.target.value.trim());
+            }
+          }}
           className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
         >
           <FormAccentBar />
@@ -231,7 +245,7 @@ export function TeacherForm({
                   />
                 )}
                 {teacher && group.id === 'school' && (
-                  <div className="mt-4">
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="secondary"
@@ -242,7 +256,15 @@ export function TeacherForm({
                     >
                       Rename SteamX ID
                     </Button>
+                    <CopyButton value={teacher.steamxId} label="SteamX ID" showText />
                   </div>
+                )}
+                {!teacher && !busy && group.id === 'basic' && (
+                  <SameNameWarning
+                    role="teacher"
+                    schoolId={values.schoolId ?? ''}
+                    name={checkedName}
+                  />
                 )}
                 {teacher && group.id === 'account' && (
                   <Controller
@@ -267,34 +289,42 @@ export function TeacherForm({
             onCancel={onCancel}
             showRequiredNote
           />
-          {teacher && (
-            <RenameSteamxIdDialog
-              user={teacher}
-              open={renameDialogOpen}
-              onClose={() => {
-                setRenameDialogOpen(false);
-              }}
-            />
-          )}
-          <CredentialSlipDialog
-            data={slip}
-            onDone={() => {
-              setSlip(null);
-              onDone?.();
-            }}
-          />
         </form>
+        {teacher && <TeacherDeliveriesPanel teacherId={teacher.id} />}
         {teacher && (
-          <UserDeleteAction user={teacher} resource="Teacher" listPath={PATHS.admin.teachers} />
+          <UserAccountActions user={teacher} resource="Teacher" listPath={PATHS.admin.teachers} />
         )}
       </div>
+      {teacher && (
+        <RenameSteamxIdDialog
+          user={teacher}
+          open={renameDialogOpen}
+          onClose={() => {
+            setRenameDialogOpen(false);
+          }}
+        />
+      )}
+      <CredentialSlipDialog
+        data={slip}
+        onAddAnother={() => {
+          setSlip(null);
+          reset({
+            ...toDefaults(),
+            schoolId: getValues('schoolId'),
+          });
+        }}
+        onDone={() => {
+          setSlip(null);
+          onDone?.();
+        }}
+      />
       {/* Once the slip shows, the account exists and there is nothing left to save. */}
       <UnsavedChangesGuard when={isDirty && !isSubmitting && slip === null} />
       <ConfirmDialog
         open={confirmingDeactivation}
         tone="danger"
         title={`Deactivate ${teacher?.name ?? 'this teacher'}?`}
-        description="They will not be able to sign in until you activate the account again. Nothing is deleted."
+        description={DEACTIVATE_DESCRIPTION.teacher}
         confirmLabel="Save and deactivate"
         pending={busy}
         pendingLabel="Saving…"

@@ -61,6 +61,7 @@ const student: UserListItem = {
   userType: 'STUDENT',
   schoolId: 'school-id',
   createdAt: '2026-11-18T00:00:00.000Z',
+  mustChangePassword: false,
 };
 
 beforeEach(() => vi.resetAllMocks());

@@ -1,73 +1,48 @@
+import { useState } from 'react';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
+import { AsyncSelect } from '@/components/ui/async-select';
 import { DataTable } from '@/components/ui/data-table';
 import { useUrlListParams } from '@/lib/use-url-list-params';
+import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
+import { ResetCredentialDialog } from '../../users/components/ResetCredentialDialog';
 import { USER_STATUS_FILTERS } from '../../users/components/UserDirectory';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
-import { useUsers, useUser } from '../../users/queries';
+import type { UserListItem } from '../../users/model/types';
+import { useUsers } from '../../users/queries';
 import {
   getCredentialResetColumns,
   CREDENTIAL_RESETS_PAGE_SIZE,
   CREDENTIAL_RESETS_SEARCH_MAX_LENGTH,
+  RESET_ROLES,
 } from '../config/credential-resets.config';
-import { ResetCredentialDialog } from '../../users/components/ResetCredentialDialog';
-import { useState } from 'react';
-import type { UserListItem } from '../../users/model/types';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('users');
 
 export function CredentialResetsPage() {
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [resetTarget, setResetTarget] = useState<UserListItem | null>(null);
   const list = useUrlListParams();
+  const [role, setRole] = list.option('role', RESET_ROLES);
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
+  const [schoolId, setSchoolId] = list.id('schoolId');
   const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
-
-  // Query teachers and students separately since credential resets apply to both
-  const teachersQuery = useUsers({
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useUsers({
     page: list.page,
     limit: CREDENTIAL_RESETS_PAGE_SIZE,
     q: list.q,
-    role: 'teacher',
+    role,
     status,
+    schoolId: schoolId || undefined,
     sort,
   });
-
-  const studentsQuery = useUsers({
-    page: list.page,
-    limit: CREDENTIAL_RESETS_PAGE_SIZE,
-    q: list.q,
-    role: 'student',
-    status,
-    sort,
+  const schoolNames = useSchoolNames();
+  const columns = getCredentialResetColumns({
+    role,
+    schoolName: (id) => (id ? (schoolNames.get(id) ?? '-') : '-'),
+    onResetClick: setResetTarget,
   });
-
-  // Combine results from both queries
-  const teachers = teachersQuery.data?.items ?? [];
-  const students = studentsQuery.data?.items ?? [];
-  const users = [...teachers, ...students];
-  const isLoading = teachersQuery.isPending || studentsQuery.isPending;
-  const isError = teachersQuery.isError || studentsQuery.isError;
-  const error = teachersQuery.error ?? studentsQuery.error;
-  const isRefreshing = teachersQuery.isPlaceholderData || studentsQuery.isPlaceholderData;
-  const total = (teachersQuery.data?.total ?? 0) + (studentsQuery.data?.total ?? 0);
-
-  const refetch = () => {
-    void teachersQuery.refetch();
-    void studentsQuery.refetch();
-  };
-
-  // Fetch full user details for the reset dialog
-  const { data: selectedUser } = useUser(selectedUserId ?? '');
-
-  const handleResetClick = (user: UserListItem) => {
-    setSelectedUserId(user.id);
-    setResetDialogOpen(true);
-  };
-
-  const columns = getCredentialResetColumns({ onResetClick: handleResetClick });
 
   return (
     <>
@@ -79,10 +54,21 @@ export function CredentialResetsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <ListToolbar
+            variant="segmented"
+            filters={[...RESET_ROLES]}
+            filter={role}
+            onFilterChange={setRole}
+            filterLabel="Show teachers or students"
+          />
           <SearchBox
             value={list.search}
             onChange={list.setSearch}
-            placeholder="Search by name, SteamX ID or email"
+            placeholder={
+              role === 'teacher'
+                ? 'Search by name, SteamX ID or email'
+                : 'Search by name or SteamX ID'
+            }
             label="Search users"
             maxLength={CREDENTIAL_RESETS_SEARCH_MAX_LENGTH}
             className="min-w-60"
@@ -95,28 +81,35 @@ export function CredentialResetsPage() {
             onFilterChange={setStatus}
             filterLabel="Filter by status"
           />
+          <div className="w-full sm:max-w-64">
+            <AsyncSelect
+              aria-label="Filter by school"
+              value={schoolId}
+              onChange={setSchoolId}
+              useSearch={useAnySchoolSearch}
+              initialLabel={schoolNames.get(schoolId)}
+              placeholder="All schools"
+            />
+          </div>
           <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />
         </div>
-        <ListResults
-          data={
-            isLoading ? undefined : { page: list.page, limit: CREDENTIAL_RESETS_PAGE_SIZE, total }
-          }
-          isRefreshing={isRefreshing}
-          onPageChange={list.setPage}
-        >
+        <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
           <DataTable
             columns={columns}
-            rows={users}
+            rows={data?.items}
             getRowId={(user) => user.id}
-            isPending={isLoading}
+            isPending={isPending}
             isError={isError}
-            onRetry={refetch}
+            onRetry={() => void refetch()}
             emptyMessage={
               <ListEmptyState
-                plural="users"
+                plural={`${role}s`}
                 description="Teachers and students appear here once they are added."
-                hasFilters={list.q !== '' || status !== 'ALL'}
-                onClearFilters={list.clear}
+                hasFilters={list.q !== '' || status !== 'ALL' || schoolId !== ''}
+                // Not list.clear: that would also switch back to Teachers.
+                onClearFilters={() => {
+                  list.update({ q: '', status: '', schoolId: '' });
+                }}
               />
             }
             error={error}
@@ -125,18 +118,12 @@ export function CredentialResetsPage() {
         </ListResults>
       </div>
 
-      {selectedUser && (
+      {resetTarget && (
         <ResetCredentialDialog
-          user={selectedUser}
-          open={resetDialogOpen}
+          user={resetTarget}
+          open
           onClose={() => {
-            setResetDialogOpen(false);
-            setSelectedUserId(null);
-          }}
-          onSuccess={() => {
-            setResetDialogOpen(false);
-            setSelectedUserId(null);
-            refetch();
+            setResetTarget(null);
           }}
         />
       )}

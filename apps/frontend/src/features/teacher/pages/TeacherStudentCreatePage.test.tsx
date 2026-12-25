@@ -114,7 +114,7 @@ describe('TeacherStudentCreatePage', () => {
   it('hides admin-only parts: school field and the /users directory', () => {
     renderPage();
     expect(screen.queryByRole('combobox', { name: /^School/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/No class sections yet/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create a class' })).not.toBeInTheDocument();
     expect(mocks.classSearchSchool).toHaveBeenCalledWith('s1');
   });
 
@@ -143,7 +143,22 @@ describe('TeacherStudentCreatePage', () => {
     expect(mocks.refreshPicker).toHaveBeenCalled();
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Student created and enrolled');
     await user.click(within(slip).getByRole('button', { name: 'Done' }));
+    await user.click(within(slip).getByRole('button', { name: 'Close anyway' }));
     expect(await screen.findByText('Roster page')).toBeInTheDocument();
+  });
+
+  it('adds another student in the same class without leaving the page', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await fillAndSubmit(user);
+    const slip = await screen.findByRole('dialog', { name: 'Login details' });
+    expect(within(slip).queryByText(/Not in any course yet/)).not.toBeInTheDocument();
+    await user.click(within(slip).getByRole('button', { name: 'Done, add another' }));
+    await user.click(within(slip).getByRole('button', { name: 'Close anyway' }));
+
+    expect(screen.queryByText('Roster page')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: /Class section/ })).toHaveValue('Grade 5 - A');
   });
 
   it('skips enrollment when unchecked but still refreshes the picker', async () => {

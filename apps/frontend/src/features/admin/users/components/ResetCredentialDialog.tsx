@@ -4,6 +4,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
@@ -25,7 +26,8 @@ interface ResetCredentialDialogProps {
   user: Pick<User, 'id' | 'name' | 'steamxId'>;
   open: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  /** Called when the password was changed. Keep the dialog mounted: it shows the slip next. */
+  onSuccess?: () => void;
 }
 
 export function ResetCredentialDialog({
@@ -67,7 +69,7 @@ export function ResetCredentialDialog({
         newPassword,
       });
       toast.success('Password reset successfully');
-      onSuccess();
+      onSuccess?.();
       setSlip({ name: user.name, steamxId: user.steamxId, password: newPassword });
     } catch (error) {
       if (hasErrorCode(error, API_ERROR_CODE.CANNOT_RESET_OWN_PASSWORD)) {
@@ -101,6 +103,9 @@ export function ResetCredentialDialog({
             Set a new password for <span className="font-semibold">{user.steamxId}</span> (
             {user.name}). They will need to change it after their next login.
           </p>
+          <Alert variant="warning" className="mt-4">
+            The old password stops working and the user is signed out on every device.
+          </Alert>
 
           {formError && <ActionError failure={formError} className="mt-4 mb-4" />}
 

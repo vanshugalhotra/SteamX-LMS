@@ -228,7 +228,6 @@ function StudentsRoster({
           onClose={() => {
             setResetTarget(null);
           }}
-          onSuccess={() => undefined}
         />
       )}
 

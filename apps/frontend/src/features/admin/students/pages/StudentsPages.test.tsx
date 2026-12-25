@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
@@ -17,6 +18,10 @@ const {
   statusMock,
   deleteMock,
   toastMessageMock,
+  renameMock,
+  resetMock,
+  sameNameMock,
+  createClassMock,
 } = vi.hoisted(() => ({
   useUsersMock: vi.fn(),
   useUserMock: vi.fn(),
@@ -27,10 +32,14 @@ const {
   statusMock: vi.fn(),
   deleteMock: vi.fn(),
   toastMessageMock: vi.fn(),
+  renameMock: vi.fn(),
+  resetMock: vi.fn(),
+  sameNameMock: vi.fn(),
+  createClassMock: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), message: toastMessageMock },
+  toast: { success: vi.fn(), error: vi.fn(), message: toastMessageMock },
 }));
 vi.mock('../../users/queries', () => ({
   useUsers: useUsersMock,
@@ -39,7 +48,9 @@ vi.mock('../../users/queries', () => ({
   useUpdateUser: () => ({ mutateAsync: updateMock, isPending: false }),
   useUpdateUserStatus: () => ({ mutateAsync: statusMock, isPending: false }),
   useDeleteUser: () => ({ mutateAsync: deleteMock }),
-  useRenameSteamxId: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRenameSteamxId: () => ({ mutateAsync: renameMock, isPending: false }),
+  useResetUserPassword: () => ({ mutateAsync: resetMock, isPending: false }),
+  useSameNameUser: sameNameMock,
 }));
 vi.mock('../../schools/queries', () => ({
   useSchoolNames: () =>
@@ -63,6 +74,7 @@ vi.mock('../../schools/queries', () => ({
 }));
 vi.mock('../../class-sections/queries', () => ({
   useClassSection: useClassSectionMock,
+  useCreateClassSection: () => ({ mutateAsync: createClassMock }),
   useClassSectionSearch: (_search: string, schoolId: string) => ({
     options: schoolId ? [{ value: `class-${schoolId}`, label: 'Grade 5 - A' }] : [],
     isPending: false,
@@ -134,16 +146,19 @@ describe('Students pages', () => {
       'href',
       PATHS.admin.studentNew,
     );
-    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Alex Student/ })).toHaveAttribute(
       'href',
       PATHS.admin.studentEdit(student.id),
     );
+    expect(screen.getAllByText(student.steamxId)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Copy SteamX ID' })).toBeInTheDocument();
     expect(screen.queryByText('Class')).not.toBeInTheDocument();
-    expect(useUsersMock).toHaveBeenCalledTimes(1);
+    // One list and one count per status filter.
+    expect(useUsersMock).toHaveBeenCalledTimes(4);
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(useUsersMock).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
-    await user.click(screen.getByRole('button', { name: 'Inactive' }));
-    expect(screen.getByRole('button', { name: 'Inactive' })).toHaveAttribute(
+    await user.click(screen.getByRole('button', { name: 'Inactive 15' }));
+    expect(screen.getByRole('button', { name: 'Inactive 15' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -269,6 +284,16 @@ describe('Students pages', () => {
     expect(within(slip).getByText(generated)).toBeInTheDocument();
     expect(within(slip).getByRole('button', { name: 'Print slip' })).toBeInTheDocument();
     expect(within(slip).getByRole('button', { name: 'Download slip' })).toBeInTheDocument();
+    expect(within(slip).getByText(/Not in any course yet/)).toBeInTheDocument();
+    await user.click(within(slip).getByRole('button', { name: 'Done' }));
+    // Nothing was copied, printed or downloaded, so closing asks first.
+    expect(within(slip).getByText(/Close without saving the password/)).toBeInTheDocument();
+    await user.click(within(slip).getByRole('button', { name: 'Keep open' }));
+    expect(within(slip).getByText(generated)).toBeInTheDocument();
+    await user.click(within(slip).getByRole('button', { name: 'Copy' }));
+    await waitFor(async () => {
+      expect(await navigator.clipboard.readText()).toContain(generated);
+    });
     await user.click(within(slip).getByRole('button', { name: 'Done' }));
 
     expect(await screen.findByRole('heading', { name: 'Students' })).toBeInTheDocument();
@@ -325,6 +350,111 @@ describe('Students pages', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Deactivate them instead');
+  });
+
+  it('filters by class only inside a chosen school', async () => {
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.students);
+    expect(screen.getByRole('combobox', { name: 'Filter by class' })).toBeDisabled();
+    await user.click(screen.getByRole('combobox', { name: 'Filter by school' }));
+    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
+    expect(screen.getByRole('combobox', { name: 'Filter by class' })).toBeEnabled();
+  });
+
+  it('sends the class filter from the link, and drops it when the school changes', async () => {
+    const user = userEvent.setup();
+    const classId = '22222222-2222-4222-8222-222222222222';
+    renderPage(
+      `${PATHS.admin.students}?schoolId=11111111-1111-4111-8111-111111111111&classSectionId=${classId}`,
+    );
+    expect(useUsersMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ classSectionId: classId }),
+    );
+    await user.click(screen.getAllByRole('button', { name: 'Clear Filter by school' })[0]);
+    expect(useUsersMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ schoolId: undefined, classSectionId: undefined }),
+    );
+  });
+
+  it('creates a class in a dialog and keeps what was already typed', async () => {
+    const user = userEvent.setup();
+    createClassMock.mockResolvedValue({
+      id: 'class-new',
+      className: 'Grade 9',
+      sectionName: 'All',
+    });
+    renderPage(PATHS.admin.studentNew);
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Alex Student');
+    await user.click(screen.getByRole('combobox', { name: /School/ }));
+    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
+    await user.click(screen.getByRole('button', { name: 'Create a class' }));
+    const dialog = screen.getByRole('dialog', { name: 'Create a class' });
+    await user.type(within(dialog).getByRole('textbox', { name: /^Class/ }), 'Grade 9');
+    await user.click(within(dialog).getByRole('button', { name: 'Create class' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: /Class section/ })).toHaveValue('Grade 9 - All');
+    });
+    expect(createClassMock).toHaveBeenCalledWith({
+      schoolId: '11111111-1111-4111-8111-111111111111',
+      className: 'Grade 9',
+    });
+    expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveValue('Alex Student');
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it('warns about the same name in the school without blocking', async () => {
+    const user = userEvent.setup();
+    sameNameMock.mockImplementation((_role: string, schoolId: string, name: string) =>
+      schoolId && name === 'Alex Student' ? student : undefined,
+    );
+    renderPage(PATHS.admin.studentNew);
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Alex Student');
+    await user.click(screen.getByRole('combobox', { name: /School/ }));
+    expect(screen.queryByText(/is already in this school/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
+    expect(screen.getByText(/GPS-ALEX123\) is already in this school/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create student' })).toBeEnabled();
+  });
+
+  it('renames with a fixed school prefix and shows the new ID on the same page', async () => {
+    const user = userEvent.setup();
+    // Like the real query: the page renders again once the renamed user is refetched.
+    let refetchUser: (user: User) => void = vi.fn();
+    useUserMock.mockImplementation(() => {
+      const [data, setData] = useState(student);
+      refetchUser = setData;
+      return { data, isPending: false, error: null };
+    });
+    renameMock.mockImplementation(() => {
+      refetchUser({ ...student, steamxId: 'GPS-ADAL042' });
+      return Promise.resolve();
+    });
+    renderPage(PATHS.admin.studentEdit(student.id));
+    await user.click(screen.getByRole('button', { name: 'Rename SteamX ID' }));
+    const dialog = screen.getByRole('dialog', { name: 'Rename SteamX ID' });
+    expect(within(dialog).getByText('GPS-')).toBeInTheDocument();
+    await user.type(within(dialog).getByRole('textbox'), 'adal042{Enter}');
+
+    await waitFor(() => {
+      expect(renameMock).toHaveBeenCalledWith({ id: student.id, steamxId: 'GPS-ADAL042' });
+    });
+    expect(updateMock).not.toHaveBeenCalled();
+    expect(await screen.findByDisplayValue('GPS-ADAL042')).toBeInTheDocument();
+  });
+
+  it('says that a class change does not move deliveries', async () => {
+    const user = userEvent.setup();
+    useUserMock.mockReturnValue({
+      data: { ...student, profile: { classSectionId: 'class-old' } },
+      isPending: false,
+      error: null,
+    });
+    renderPage(PATHS.admin.studentEdit(student.id));
+    expect(screen.queryByText(/does not change the student’s deliveries/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: /Class section/ }));
+    await user.click(screen.getByRole('option', { name: 'Grade 5 - A' }));
+    expect(screen.getByText(/does not change the student’s deliveries/)).toBeInTheDocument();
   });
 
   it('does not show the directory on the create page', () => {

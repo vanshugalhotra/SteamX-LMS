@@ -108,6 +108,20 @@ describe('Admins pages', () => {
     );
   });
 
+  it('warns only when one active admin is left', () => {
+    const { unmount } = renderPage(PATHS.admin.admins);
+    expect(screen.getByText(/Only one active admin/)).toBeInTheDocument();
+    unmount();
+    mocks.useUsers.mockReturnValue({
+      data: { items: [admin], page: 1, limit: 10, total: 2 },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    renderPage(PATHS.admin.admins);
+    expect(screen.queryByText(/Only one active admin/)).not.toBeInTheDocument();
+  });
+
   it('creates an admin with an upper-case ID and shows the login slip', async () => {
     mocks.create.mockResolvedValue(admin);
     const user = userEvent.setup();
@@ -126,6 +140,7 @@ describe('Admins pages', () => {
       }),
     );
     await user.click(within(slip).getByRole('button', { name: 'Done' }));
+    await user.click(within(slip).getByRole('button', { name: 'Close anyway' }));
     expect(await screen.findByRole('heading', { name: 'Admins' })).toBeInTheDocument();
   });
 

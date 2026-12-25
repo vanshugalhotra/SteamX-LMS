@@ -27,7 +27,7 @@ export interface User {
   profile: UserProfile | null;
 }
 
-export type UserListItem = Omit<User, 'mustChangePassword' | 'profile'>;
+export type UserListItem = Omit<User, 'profile'>;
 
 export interface UserListParams {
   page: number;
@@ -38,6 +38,8 @@ export interface UserListParams {
   status: UserStatusFilter;
   /** Platform staff can filter by school; school users are scoped by the backend. */
   schoolId?: string;
+  /** Students only: their current class. */
+  classSectionId?: string;
   sort?: UserSort;
 }
 

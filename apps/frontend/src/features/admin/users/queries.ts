@@ -22,6 +22,7 @@ import {
 import type { UpdateUserPayload, User, UserListParams, UserStatus } from './model/types';
 import type { AsyncSearchResult } from '@/components/ui/async-select';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { LIST_SEARCH_MAX_LENGTH } from '@/lib/use-url-list-params';
 import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import { sessionQueryOptions } from '@/features/auth/queries';
 
@@ -42,6 +43,26 @@ export function usersQueryOptions(params: UserListParams) {
 
 export function useUsers(params: UserListParams) {
   return useQuery(usersQueryOptions(params));
+}
+
+/**
+ * A user in the school with exactly this name, for the duplicate warning. It is only a hint, so
+ * callers ignore loading and errors.
+ */
+export function useSameNameUser(role: 'teacher' | 'student', schoolId: string, name: string) {
+  const { data } = useQuery({
+    ...usersQueryOptions({
+      page: 1,
+      limit: 20,
+      q: name.slice(0, LIST_SEARCH_MAX_LENGTH),
+      role,
+      status: 'ALL',
+      schoolId,
+    }),
+    placeholderData: undefined,
+    enabled: schoolId !== '' && name !== '',
+  });
+  return data?.items.find((user) => user.name.toLowerCase() === name.toLowerCase());
 }
 
 function useActiveSchoolUserSearch(

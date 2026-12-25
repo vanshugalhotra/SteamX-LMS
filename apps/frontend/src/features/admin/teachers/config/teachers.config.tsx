@@ -1,9 +1,8 @@
-import { Pencil } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { AvatarInitial } from '@/components/ui/avatar-initial';
-import { ButtonLink } from '@/components/ui/button-link';
 import type { DataTableColumn } from '@/components/ui/data-table';
-import { PATHS } from '@/lib/paths';
-import { UserStatusBadge } from '../../users/components/UserStatusBadge';
+import { SteamxIdCell } from '../../users/components/SteamxIdCell';
+import { UserAccountBadges } from '../../users/components/UserAccountBadges';
 import type { UserListItem, UserStatusFilter } from '../../users/model/types';
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import { TEACHER_LIMITS, type TeacherFormValues } from '../model/schemas';
@@ -28,6 +27,7 @@ export interface TeacherFieldGroup {
 
 export function getTeacherColumns(
   schoolName: (schoolId: string | null) => string,
+  menu: (user: UserListItem) => ReactNode,
 ): DataTableColumn<UserListItem>[] {
   return [
     {
@@ -37,19 +37,17 @@ export function getTeacherColumns(
       cell: (t) => (
         <div className="flex min-w-0 items-center gap-3">
           <AvatarInitial name={t.name} seed={t.id} />
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold">{t.name}</p>
-            <p className="truncate text-[11px] text-gray-600">{t.steamxId}</p>
-          </div>
+          <p className="truncate text-[13px] font-semibold">{t.name}</p>
         </div>
       ),
     },
     {
       key: 'steamxId',
+      interactive: true,
       header: 'SteamX ID',
       width: '1.5fr',
       mobileLabel: true,
-      cell: (t) => <span className="truncate">{t.steamxId}</span>,
+      cell: (t) => <SteamxIdCell steamxId={t.steamxId} />,
     },
     {
       key: 'school',
@@ -68,8 +66,8 @@ export function getTeacherColumns(
     {
       key: 'status',
       header: 'Status',
-      width: '.8fr',
-      cell: (t) => <UserStatusBadge status={t.status} />,
+      width: '1.2fr',
+      cell: (t) => <UserAccountBadges user={t} />,
     },
     {
       key: 'actions',
@@ -77,17 +75,7 @@ export function getTeacherColumns(
       header: '',
       width: 'auto',
       className: 'md:justify-self-end',
-      cell: (t) => (
-        <ButtonLink
-          to={PATHS.admin.teacherEdit(t.id)}
-          variant="secondary"
-          size="sm"
-          className="border border-gray-200 bg-white text-foreground hover:bg-gray-100"
-        >
-          <Pencil className="size-3.5" aria-hidden="true" />
-          Edit
-        </ButtonLink>
-      ),
+      cell: menu,
     },
   ];
 }
@@ -106,19 +94,24 @@ export function getTeacherFieldGroups(
           label: 'Full name',
           maxLength: TEACHER_LIMITS.name,
           required: true,
-          width: 'half',
+          // Full width on create so the hint does not push the field out of line.
+          width: isEdit ? 'half' : 'full',
+          help: isEdit
+            ? undefined
+            : 'Check the spelling. The SteamX ID is made from it and won’t change if you fix the name later.',
         },
         {
           name: 'email',
           label: 'Email',
           type: 'email',
           maxLength: TEACHER_LIMITS.email,
-          width: 'half',
+          width: isEdit ? 'half' : 'full',
           placeholder: 'name@school.edu',
         },
         {
           name: 'primaryAssignment',
           label: 'Primary assignment',
+          help: 'A note only. It does not add the teacher to a delivery.',
           maxLength: TEACHER_LIMITS.primaryAssignment,
           placeholder: 'Optional, e.g. Grade 8 Science',
         },
@@ -137,7 +130,7 @@ export function getTeacherFieldGroups(
             },
             {
               name: 'steamxId',
-              label: 'SteamX ID (cannot be changed)',
+              label: 'SteamX ID',
               readOnly: true,
               width: 'half',
             },
@@ -146,6 +139,7 @@ export function getTeacherFieldGroups(
             {
               name: 'schoolId',
               label: 'School',
+              help: 'Can’t be changed later.',
               type: 'async-select',
               required: true,
               placeholder: 'Search schools by name or code',

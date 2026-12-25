@@ -3,6 +3,7 @@ import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
+import { Alert } from '@/components/ui/alert';
 import { DataTable } from '@/components/ui/data-table';
 import { PATHS } from '@/lib/paths';
 import { useUrlListParams } from '@/lib/use-url-list-params';
@@ -17,6 +18,7 @@ export function AdminsPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
+  const activeAdmins = useUsers({ page: 1, limit: 1, q: '', role: 'admin', status: 'ACTIVE' });
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useUsers({
     page: list.page,
     limit: ADMINS_PAGE_SIZE,
@@ -54,6 +56,11 @@ export function AdminsPage() {
         />
         <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />
       </div>
+      {activeAdmins.data?.total === 1 && (
+        <Alert variant="warning">
+          Only one active admin. Add another so you can’t be locked out.
+        </Alert>
+      )}
       <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
         <DataTable
           columns={adminColumns}

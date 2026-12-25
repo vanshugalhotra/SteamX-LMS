@@ -4,30 +4,28 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useRenameSteamxId } from '../queries';
 import { ADMIN_STEAMX_ID_HELP, adminSteamxIdSchema } from '../model/admin-steamx-id';
 import type { User } from '../model/types';
 
-// Mirrors backend isValidSteamxId: ^SCHOOLCODE-[A-Z]{4,8}[0-9]{3}$. The school code is the
-// current ID's prefix, since IDs are always SCHOOLCODE-NAMEPART###.
-function createRenameSteamxIdSchema(currentSteamxId: string) {
-  const schoolCode = currentSteamxId.slice(0, currentSteamxId.lastIndexOf('-'));
-  const escapedSchoolCode = schoolCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp(`^${escapedSchoolCode}-[A-Z]{4,8}[0-9]{3}$`);
-  return z.object({
-    steamxId: z
-      .string()
-      .min(1, 'Enter a new SteamX ID')
-      .refine(
-        (id) => pattern.test(id),
-        `Use the format ${schoolCode}-NAME123 (4-8 capital letters, then 3 digits)`,
-      ),
-  });
-}
+const SCHOOL_ID_FORMAT = '4-8 letters, then 3 digits';
+
+// Mirrors backend isValidSteamxId: ^SCHOOLCODE-[A-Z]{4,8}[0-9]{3}$. Only the part after the
+// school code is typed; the code itself can't change.
+const renameSchoolSteamxIdSchema = z.object({
+  steamxId: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .min(1, 'Enter a new SteamX ID')
+    .regex(/^[A-Z]{4,8}[0-9]{3}$/, `Use ${SCHOOL_ID_FORMAT}`),
+});
 
 const renameAdminSteamxIdSchema = z.object({ steamxId: adminSteamxIdSchema });
 
@@ -43,6 +41,8 @@ interface RenameSteamxIdDialogProps {
 
 export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDialogProps) {
   const isAdmin = user.userType === 'PLATFORM_STAFF';
+  // Everything up to the last hyphen, e.g. "NORTH-". Admin IDs have no fixed part.
+  const prefix = isAdmin ? '' : user.steamxId.slice(0, user.steamxId.lastIndexOf('-') + 1);
   const { dialogRef } = useNativeDialog(open);
   const renameMutation = useRenameSteamxId();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
@@ -53,9 +53,7 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
     reset,
     formState: { errors, isSubmitting },
   } = useForm<RenameSteamxIdValues>({
-    resolver: zodResolver(
-      isAdmin ? renameAdminSteamxIdSchema : createRenameSteamxIdSchema(user.steamxId),
-    ),
+    resolver: zodResolver(isAdmin ? renameAdminSteamxIdSchema : renameSchoolSteamxIdSchema),
     defaultValues: { steamxId: '' },
   });
 
@@ -72,7 +70,7 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
     try {
       await renameMutation.mutateAsync({
         id: user.id,
-        steamxId,
+        steamxId: prefix + steamxId,
       });
       toast.success('SteamX ID renamed successfully');
       handleClose();
@@ -99,31 +97,37 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
         <span className="font-mono">{user.steamxId}</span>).
       </p>
 
+      <Alert variant="warning" className="mt-4">
+        This changes the ID they sign in with. Tell them the new ID.
+      </Alert>
+
       {formError && <ActionError failure={formError} className="mt-4 mb-4" />}
 
-      <div className="mt-4 space-y-4">
-        <FormField label="New SteamX ID" error={errors.steamxId?.message}>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          void onSubmit(event);
+        }}
+        className="mt-4"
+      >
+        <FormField
+          label="New SteamX ID"
+          help={isAdmin ? ADMIN_STEAMX_ID_HELP : `After the school code: ${SCHOOL_ID_FORMAT}.`}
+          error={errors.steamxId?.message}
+        >
           {(control) => (
-            <div>
-              <input
+            <div className="flex items-center gap-2">
+              {prefix && <span className="shrink-0 font-mono text-sm">{prefix}</span>}
+              <Input
                 {...control}
                 {...register('steamxId')}
-                type="text"
-                placeholder={isAdmin ? 'e.g., ADM-PRIYA' : 'e.g., GPS-JPR-CHANCHAL078'}
+                placeholder={isAdmin ? 'e.g. ADM-PRIYA' : 'e.g. ADAL042'}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
                 disabled={busy}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
+                className="font-mono uppercase placeholder:normal-case"
               />
-              <p className="mt-1.5 text-xs text-gray-500">
-                {isAdmin ? (
-                  ADMIN_STEAMX_ID_HELP
-                ) : (
-                  <>
-                    Format: <span className="font-mono">SCHOOLCODE-NAMEPART###</span>
-                    <br />
-                    (4-8 letters, then exactly 3 digits)
-                  </>
-                )}
-              </p>
             </div>
           )}
         </FormField>
@@ -132,13 +136,7 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
           <Button type="button" variant="secondary" disabled={busy} onClick={handleClose}>
             Cancel
           </Button>
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              void onSubmit();
-            }}
-          >
+          <Button type="submit" disabled={busy}>
             {busy ? (
               <>
                 <Spinner />
@@ -149,7 +147,7 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
             )}
           </Button>
         </div>
-      </div>
+      </form>
     </dialog>
   );
 }

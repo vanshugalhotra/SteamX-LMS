@@ -16,6 +16,10 @@ const {
   statusMock,
   deleteMock,
   toastMessageMock,
+  renameMock,
+  resetMock,
+  sameNameMock,
+  deliveriesMock,
 } = vi.hoisted(() => ({
   updateMock: vi.fn(),
   statusMock: vi.fn(),
@@ -25,10 +29,14 @@ const {
   refetchMock: vi.fn(),
   createMock: vi.fn<(payload: CreateTeacherPayload) => Promise<unknown>>(),
   toastMessageMock: vi.fn(),
+  renameMock: vi.fn(),
+  resetMock: vi.fn(),
+  sameNameMock: vi.fn(),
+  deliveriesMock: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), message: toastMessageMock },
+  toast: { success: vi.fn(), error: vi.fn(), message: toastMessageMock },
 }));
 vi.mock('../../users/queries', () => ({
   useUsers: useUsersMock,
@@ -37,8 +45,11 @@ vi.mock('../../users/queries', () => ({
   useUpdateUser: () => ({ mutateAsync: updateMock, isPending: false }),
   useUpdateUserStatus: () => ({ mutateAsync: statusMock, isPending: false }),
   useDeleteUser: () => ({ mutateAsync: deleteMock }),
-  useRenameSteamxId: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRenameSteamxId: () => ({ mutateAsync: renameMock, isPending: false }),
+  useResetUserPassword: () => ({ mutateAsync: resetMock, isPending: false }),
+  useSameNameUser: sameNameMock,
 }));
+vi.mock('../../deliveries/queries', () => ({ useDeliveries: deliveriesMock }));
 vi.mock('../../schools/queries', () => ({
   useSchool: (id: string) => ({
     data: id ? { id, name: 'Greenfield', status: 'ACTIVE' } : undefined,
@@ -95,6 +106,24 @@ beforeEach(() => {
     isError: false,
     refetch: refetchMock,
   }));
+  deliveriesMock.mockReturnValue({
+    data: {
+      items: [
+        {
+          id: 'delivery-1',
+          displayName: 'Robotics 7A',
+          course: { id: 'c1', title: 'Robotics' },
+          status: 'ACTIVE',
+          subscriptionActive: true,
+        },
+      ],
+      page: 1,
+      limit: 5,
+      total: 1,
+    },
+    isPending: false,
+    error: null,
+  });
   useUserMock.mockReturnValue({
     data: teacher,
     isPending: false,
@@ -116,19 +145,22 @@ describe('Teachers pages', () => {
       'href',
       PATHS.admin.teacherNew,
     );
-    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Alex Teacher/ })).toHaveAttribute(
       'href',
       PATHS.admin.teacherEdit(teacher.id),
     );
+    expect(screen.getAllByText(teacher.steamxId)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Copy SteamX ID' })).toBeInTheDocument();
     expect(screen.queryByText('Delivery assignments')).not.toBeInTheDocument();
     expect(screen.queryByText('Primary assignment')).not.toBeInTheDocument();
-    expect(useUsersMock).toHaveBeenCalledTimes(1);
+    // One list and one count per status filter.
+    expect(useUsersMock).toHaveBeenCalledTimes(4);
     expect(useUsersMock).toHaveBeenCalledWith(expect.objectContaining({ limit: 10 }));
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(useUsersMock).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
-    await user.click(screen.getByRole('button', { name: 'Inactive' }));
-    expect(screen.getByRole('button', { name: 'Inactive' })).toHaveAttribute(
+    await user.click(screen.getByRole('button', { name: 'Inactive 15' }));
+    expect(screen.getByRole('button', { name: 'Inactive 15' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -290,6 +322,49 @@ describe('Teachers pages', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Deactivate them instead');
+  });
+
+  it('shows the deliveries the teacher is assigned to', () => {
+    renderPage(PATHS.admin.teacherEdit(teacher.id));
+    expect(deliveriesMock).toHaveBeenCalledWith(expect.objectContaining({ teacherId: teacher.id }));
+    expect(screen.getByRole('link', { name: 'Robotics 7A' })).toHaveAttribute(
+      'href',
+      PATHS.admin.deliveryTeachers('delivery-1'),
+    );
+  });
+
+  it('deactivates from the row menu only after a confirmation', async () => {
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.teachers);
+    await user.click(screen.getByRole('button', { name: 'Actions for Alex Teacher' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Deactivate' }));
+    const dialog = screen.getByRole('dialog', { name: 'Deactivate Alex Teacher?' });
+    expect(dialog).toHaveTextContent('They stay on their deliveries');
+    expect(statusMock).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
+    expect(statusMock).toHaveBeenCalledWith({ id: teacher.id, status: 'INACTIVE' });
+  });
+
+  it('shows the new password after a reset from the row menu', async () => {
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.teachers);
+    await user.click(screen.getByRole('button', { name: 'Actions for Alex Teacher' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Reset password' }));
+    const dialog = screen.getByRole('dialog', { name: 'Reset password' });
+    await user.type(within(dialog).getByLabelText(/New password/), 'Password1!');
+    await user.click(within(dialog).getByRole('button', { name: 'Reset password' }));
+    expect(await within(dialog).findByText('Password1!')).toBeInTheDocument();
+  });
+
+  it('marks users who still have a temporary password', () => {
+    useUsersMock.mockReturnValue({
+      data: { items: [{ ...teacher, mustChangePassword: true }], page: 1, limit: 10, total: 1 },
+      isPending: false,
+      isError: false,
+      refetch: refetchMock,
+    });
+    renderPage(PATHS.admin.teachers);
+    expect(screen.getByText('Temporary password')).toBeInTheDocument();
   });
 
   it('does not show the directory on the create page', () => {
