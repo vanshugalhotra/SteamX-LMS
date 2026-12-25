@@ -21,6 +21,8 @@ vi.mock('@/components/ui/confirm-dialog', async () => {
   return { ConfirmDialog: ConfirmDialogMock };
 });
 
+vi.mock('./CourseArchiveImpact', () => ({ CourseArchiveImpact: () => <p>Archive impact</p> }));
+
 import { CourseStatusSection } from './CourseStatusSection';
 
 const course: Course = {
@@ -49,6 +51,7 @@ describe('CourseStatusSection', () => {
 
     await user.click(screen.getByRole('button', { name: 'Archive' }));
     expect(updateStatusMutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByText('Archive impact')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Confirm Archive' }));
 
@@ -88,7 +91,7 @@ describe('CourseStatusSection', () => {
     expect(toastSuccess).toHaveBeenCalledWith('Course published');
   });
 
-  it('shows compact-mode errors', async () => {
+  it('keeps a failure in the dialog', async () => {
     const user = userEvent.setup();
     updateStatusMutateAsync.mockRejectedValue(new Error('Request failed'));
 

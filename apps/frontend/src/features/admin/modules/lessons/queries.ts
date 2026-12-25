@@ -19,6 +19,7 @@ import type {
   UpdateLessonPayload,
 } from './model/types';
 import type { ContentStatus } from '@/lib/content-status';
+import { optimisticOutline, sortByIds } from '@/features/admin/courses/optimistic-outline';
 
 export const lessonKeys = {
   all: ['lessons'] as const,
@@ -75,12 +76,26 @@ export function useCreateLesson() {
   });
 }
 
+interface ReorderLessonsVariables {
+  courseId: string;
+  moduleId: string;
+  body: ReorderLessonsPayload;
+}
+
 export function useReorderLessons() {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateLessons();
   return useMutation({
-    mutationFn: ({ moduleId, body }: { moduleId: string; body: ReorderLessonsPayload }) =>
-      reorderLessons(moduleId, body),
-    onSuccess: invalidate,
+    mutationFn: ({ moduleId, body }: ReorderLessonsVariables) => reorderLessons(moduleId, body),
+    ...optimisticOutline<ReorderLessonsVariables>(queryClient, (outline, { moduleId, body }) => ({
+      ...outline,
+      modules: outline.modules.map((module) =>
+        module.id === moduleId
+          ? { ...module, lessons: sortByIds(module.lessons, body.lessonIds) }
+          : module,
+      ),
+    })),
+    onSettled: invalidate,
   });
 }
 

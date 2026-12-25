@@ -16,6 +16,7 @@ import {
   updateCourse,
   updateCourseStatus,
 } from './api/api';
+import { COURSES_SEARCH_MAX_LENGTH } from './config/courses.config';
 import type { CourseListParams, UpdateCoursePayload } from './model/types';
 import type { ContentStatus } from '@/lib/content-status';
 import type { AsyncSearchResult } from '@/components/ui/async-select';
@@ -48,6 +49,19 @@ export function useCourseSearch(search: string, enabled = true): AsyncSearchResu
     [data],
   );
   return { options, isPending, isError };
+}
+
+/**
+ * A course with exactly this title, for the duplicate warning. It is only a hint, so callers
+ * ignore loading and errors.
+ */
+export function useSameTitleCourse(title: string) {
+  const { data } = useQuery({
+    ...coursesQueryOptions({ page: 1, limit: 20, q: title.slice(0, COURSES_SEARCH_MAX_LENGTH) }),
+    placeholderData: undefined,
+    enabled: title !== '',
+  });
+  return data?.items.find((course) => course.title.toLowerCase() === title.toLowerCase());
 }
 
 export function useCourse(id: string) {

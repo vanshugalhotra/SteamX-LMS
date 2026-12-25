@@ -118,7 +118,7 @@ export function LessonEditorSidebar({
         </p>
         <button type="button" className="lx-btn lx-btn-gh mt-2.5 w-full" onClick={onPreview}>
           <LessonIcon name="eye" />
-          Preview as student
+          Preview
         </button>
       </section>
       <section className="le-cd">

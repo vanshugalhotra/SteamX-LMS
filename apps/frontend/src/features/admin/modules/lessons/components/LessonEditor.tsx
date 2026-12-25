@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LessonContentView } from '@/components/lesson-content/LessonContentView';
 import { LessonIcon } from '@/components/lesson-content/lesson-icons';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
+import { Alert } from '@/components/ui/alert';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { RequestId } from '@/components/ui/error-state';
 import { useAssetAccess } from '@/features/admin/assets/queries';
@@ -10,14 +11,10 @@ import type { Asset } from '@/features/admin/assets/model/types';
 import { scrollToElement } from '@/lib/scroll';
 import { useLessonEditor } from '../hooks/useLessonEditor';
 import { blockAnchorId, getBlockLabel, listBlockIssues } from '../model/blocks';
+import type { LessonLocation } from '../model/lesson-location';
 import type { Lesson, LessonContent } from '../model/types';
 import { BlockList } from './BlockList';
-import {
-  LessonEditorHeader,
-  type LessonBreadcrumb,
-  type LessonEditorView,
-  type SaveState,
-} from './LessonEditorHeader';
+import { LessonEditorHeader, type LessonEditorView, type SaveState } from './LessonEditorHeader';
 import { LessonEditorSidebar } from './LessonEditorSidebar';
 import '@/components/lesson-content/lesson-content.css';
 import './lesson-editor.css';
@@ -36,12 +33,12 @@ interface Notice {
 export function LessonEditor({
   lesson,
   content,
-  crumbs = {},
+  location,
   onReload,
 }: {
   lesson: Lesson;
   content: LessonContent;
-  crumbs?: LessonBreadcrumb;
+  location?: LessonLocation;
   onReload: () => void;
 }) {
   const editor = useLessonEditor(lesson, content);
@@ -103,6 +100,9 @@ export function LessonEditor({
     const saved = await editor.save();
     setJustSaved(saved);
     if (saved) showNotice('Lesson saved', true);
+    // The reason a save failed is shown in the Edit view.
+    else setView('edit');
+    return saved;
   };
 
   const goToBlock = (anchorId: string) => {
@@ -116,7 +116,7 @@ export function LessonEditor({
       <LessonEditorHeader
         ref={headerRef}
         lesson={lesson}
-        crumbs={crumbs}
+        location={location}
         title={editor.title}
         titleIssue={editor.titleIssue}
         version={editor.version}
@@ -133,6 +133,12 @@ export function LessonEditor({
         onSave={() => void save()}
         onReload={onReload}
       />
+
+      {lesson.status === 'ARCHIVED' && (
+        <Alert variant="warning" className="mt-4">
+          Archived. Deliveries that already have this lesson still show your edits.
+        </Alert>
+      )}
 
       {view === 'edit' ? (
         <div className="le-grid">
@@ -172,6 +178,11 @@ export function LessonEditor({
                 <LessonIcon name="warning" />
                 <div>
                   <b>{editor.error.message}</b>
+                  {editor.error.conflict && (
+                    <p className="m-0">
+                      Copy your changes before you reload, or you will lose them.
+                    </p>
+                  )}
                   {editor.error.requestId && <RequestId requestId={editor.error.requestId} />}
                 </div>
                 {editor.error.conflict && (
@@ -266,7 +277,7 @@ export function LessonEditor({
           </div>
         )
       )}
-      <UnsavedChangesGuard when={editor.hasChanges} />
+      <UnsavedChangesGuard when={editor.hasChanges} onSave={save} />
     </div>
   );
 }

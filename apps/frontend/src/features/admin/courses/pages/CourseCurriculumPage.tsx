@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { BackLink } from '@/components/ui/back-link';
 import { ListError } from '@/components/list/ListStates';
 import { RecordError } from '@/components/ui/record-error';
@@ -10,7 +10,18 @@ import { CurriculumModulesSection } from '../components/CurriculumModulesSection
 import { useCourseOutline } from '../queries';
 
 function CourseCurriculumContent({ outline }: { outline: CourseOutline }) {
-  const [moduleDialog, setModuleDialog] = useState<CourseOutlineModule | 'new' | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Set by CourseCreatePage: a new course starts with its first module.
+  const addModule = (location.state as { addModule?: boolean } | null)?.addModule === true;
+  const [moduleDialog, setModuleDialog] = useState<CourseOutlineModule | 'new' | null>(
+    addModule ? 'new' : null,
+  );
+
+  // History state survives a refresh, so clear it or the dialog would open again.
+  useEffect(() => {
+    if (addModule) void navigate(location.pathname, { replace: true, state: null });
+  }, [addModule, location.pathname, navigate]);
 
   return (
     <>

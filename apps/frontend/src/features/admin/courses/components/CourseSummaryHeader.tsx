@@ -2,11 +2,25 @@ import { Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { PATHS } from '@/lib/paths';
+import { CONTENT_STATUS_PRESENTATION, type ContentStatus } from '@/lib/content-status';
 import type { CourseOutline } from '../model/types';
 import { CourseStatusNotice } from './CourseStatusNotice';
 import { CourseHero } from './CourseHero';
 import { CourseStatusBadge } from '@/components/ui/CourseStatusBadge';
 import { CourseStatusSection } from './CourseStatusSection';
+
+const SUMMARY_ORDER = ['ACTIVE', 'DRAFT', 'ARCHIVED'] as const;
+
+/** "12 published · 8 draft · 1 archived", leaving out statuses with none. */
+function summarizeStatuses(items: { status: ContentStatus }[]): string {
+  return SUMMARY_ORDER.map((status) => ({
+    label: CONTENT_STATUS_PRESENTATION[status].label.toLowerCase(),
+    count: items.filter((item) => item.status === status).length,
+  }))
+    .filter(({ count }) => count > 0)
+    .map(({ label, count }) => `${String(count)} ${label}`)
+    .join(' · ');
+}
 
 export function CourseSummaryHeader({
   outline,
@@ -15,7 +29,10 @@ export function CourseSummaryHeader({
   outline: CourseOutline;
   onAddModule: () => void;
 }) {
-  const lessonCount = outline.modules.reduce((total, module) => total + module.lessons.length, 0);
+  const totals = [
+    { label: 'Modules', items: outline.modules },
+    { label: 'Lessons', items: outline.modules.flatMap((module) => module.lessons) },
+  ];
 
   return (
     <>
@@ -31,15 +48,16 @@ export function CourseSummaryHeader({
                 ? outline.course.description
                 : 'No description yet.'}
             </p>
-            <dl className="mt-6 flex gap-8">
-              <div className="flex flex-col-reverse">
-                <dt className="mt-1 text-[11px] font-medium">Modules</dt>
-                <dd className="text-2xl font-semibold">{outline.modules.length}</dd>
-              </div>
-              <div className="flex flex-col-reverse">
-                <dt className="mt-1 text-[11px] font-medium">Lessons</dt>
-                <dd className="text-2xl font-semibold">{lessonCount}</dd>
-              </div>
+            <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
+              {totals.map(({ label, items }) => (
+                <div key={label} className="flex flex-col-reverse justify-end">
+                  <dt className="mt-1 text-[11px] font-medium">
+                    {label}
+                    <span className="block font-normal">{summarizeStatuses(items)}</span>
+                  </dt>
+                  <dd className="text-2xl font-semibold">{items.length}</dd>
+                </div>
+              ))}
             </dl>
           </div>
           <div className="relative flex flex-wrap items-center gap-2">

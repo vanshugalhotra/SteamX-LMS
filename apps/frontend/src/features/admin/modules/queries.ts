@@ -3,7 +3,6 @@ import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import {
   createCourseModule,
   deleteCourseModule,
-  fetchCourseModule,
   fetchCourseModules,
   reorderCourseModules,
   updateCourseModule,
@@ -16,12 +15,12 @@ import type {
   UpdateCourseModulePayload,
 } from './model/types';
 import type { ContentStatus } from '@/lib/content-status';
+import { optimisticOutline, sortByIds } from '../courses/optimistic-outline';
 import { courseKeys } from '../courses/queries';
 
 export const courseModuleKeys = {
   all: ['course-modules'] as const,
   list: (params: CourseModuleListParams) => [...courseModuleKeys.all, 'list', params] as const,
-  detail: (id: string) => [...courseModuleKeys.all, 'detail', id] as const,
 };
 
 export function courseModulesQueryOptions(params: CourseModuleListParams) {
@@ -34,14 +33,6 @@ export function courseModulesQueryOptions(params: CourseModuleListParams) {
 
 export function useCourseModules(params: CourseModuleListParams) {
   return useQuery(courseModulesQueryOptions(params));
-}
-
-export function useCourseModule(id: string) {
-  return useQuery({
-    queryKey: courseModuleKeys.detail(id),
-    queryFn: () => fetchCourseModule(id),
-    enabled: id !== '',
-  });
 }
 
 function useInvalidateCourseModules() {
@@ -64,11 +55,16 @@ export function useCreateCourseModule() {
 }
 
 export function useReorderCourseModules() {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateCourseModules();
   return useMutation({
     mutationFn: ({ courseId, body }: { courseId: string; body: ReorderCourseModulesPayload }) =>
       reorderCourseModules(courseId, body),
-    onSuccess: invalidate,
+    ...optimisticOutline<{ courseId: string; body: ReorderCourseModulesPayload }>(
+      queryClient,
+      (outline, { body }) => ({ ...outline, modules: sortByIds(outline.modules, body.moduleIds) }),
+    ),
+    onSettled: invalidate,
   });
 }
 

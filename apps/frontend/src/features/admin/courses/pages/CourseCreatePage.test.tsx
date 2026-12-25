@@ -50,12 +50,14 @@ describe('CourseCreatePage', () => {
     expect(navigate).toHaveBeenCalledWith(PATHS.admin.courses);
   });
 
-  it('opens the created course after successful creation', async () => {
+  it('opens the curriculum with the Add module dialog after creation', async () => {
     const user = userEvent.setup();
     render(<CourseCreatePage />);
 
     await user.click(screen.getByRole('button', { name: 'Course created' }));
 
-    expect(navigate).toHaveBeenCalledWith(PATHS.admin.courseEdit('course-1'));
+    expect(navigate).toHaveBeenCalledWith(PATHS.admin.courseCurriculum('course-1'), {
+      state: { addModule: true },
+    });
   });
 });

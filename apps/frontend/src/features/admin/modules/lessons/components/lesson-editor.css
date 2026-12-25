@@ -51,6 +51,11 @@
   color: var(--lx-mute);
   font-size: 11px;
 }
+.le-btn-sm {
+  height: 28px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
 .le-actions {
   display: flex;
   flex-wrap: wrap;

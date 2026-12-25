@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { NavigationType, useBlocker } from 'react-router';
+import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 /**
@@ -8,7 +9,18 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
  * blocked. A page that just saved or deleted its record navigates with
  * `state: { discardChanges: true }`, since there is nothing left to save. Needs a data router (createBrowserRouter or createMemoryRouter).
  */
-export function UnsavedChangesGuard({ when }: { when: boolean }) {
+export function UnsavedChangesGuard({
+  when,
+  onSave,
+}: {
+  when: boolean;
+  /**
+   * Adds "Save and leave". Resolve to false when saving failed: the user stays, and the page shows
+   * the error.
+   */
+  onSave?: () => Promise<boolean>;
+}) {
+  const [saving, setSaving] = useState(false);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation, historyAction }) =>
       when &&
@@ -29,6 +41,15 @@ export function UnsavedChangesGuard({ when }: { when: boolean }) {
     };
   }, [when]);
 
+  const saveAndLeave = async (save: () => Promise<boolean>) => {
+    if (blocker.state !== 'blocked') return;
+    setSaving(true);
+    const saved = await save();
+    setSaving(false);
+    if (saved) blocker.proceed();
+    else blocker.reset();
+  };
+
   return (
     <ConfirmDialog
       open={blocker.state === 'blocked'}
@@ -37,6 +58,16 @@ export function UnsavedChangesGuard({ when }: { when: boolean }) {
       description="If you leave this page now, the changes you made will be lost."
       confirmLabel="Discard changes"
       cancelLabel="Keep editing"
+      pending={saving}
+      pendingLabel="Saving…"
+      extraAction={
+        onSave &&
+        !saving && (
+          <Button type="button" onClick={() => void saveAndLeave(onSave)}>
+            Save and leave
+          </Button>
+        )
+      }
       onConfirm={() => {
         if (blocker.state === 'blocked') blocker.proceed();
       }}

@@ -10,6 +10,7 @@ import { getFieldErrors } from '@/lib/api-errors';
 import type { Course } from '../model/types';
 import { courseFields } from '../config/courses.config';
 import { CourseStatusSection } from './CourseStatusSection';
+import { SameTitleWarning } from './SameTitleWarning';
 import { courseSchema, type CourseFormValues } from '../model/schemas';
 import { useCreateCourse, useUpdateCourse } from '../queries';
 
@@ -24,6 +25,8 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
   const create = useCreateCourse();
   const update = useUpdateCourse();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
+  // The title as it was when the admin left the field; the duplicate check runs on it.
+  const [checkedTitle, setCheckedTitle] = useState('');
   const {
     register,
     control,
@@ -86,6 +89,11 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
         onSubmit={(event) => {
           void onSubmit(event);
         }}
+        onBlur={(event) => {
+          if (event.target instanceof HTMLInputElement && event.target.name === 'title') {
+            setCheckedTitle(event.target.value.trim());
+          }
+        }}
         className="min-w-0 rounded-lg border border-border bg-white p-4 sm:p-6"
       >
         {formError && <ActionError failure={formError} className="mb-2" />}
@@ -96,6 +104,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
           control={control}
           disabled={busy}
         />
+        {!course && !busy && <SameTitleWarning title={checkedTitle} />}
         <FormActions
           busy={busy}
           submitLabel={course ? 'Save changes' : 'Add course'}
@@ -104,7 +113,13 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
         />
       </form>
       <UnsavedChangesGuard when={isDirty && !isSubmitting} />
-      <CourseStatusSection course={course} />
+      {course ? (
+        <CourseStatusSection course={course} />
+      ) : (
+        <p className="rounded-3xl bg-white p-5 text-sm text-gray-600 shadow-md ring-1 ring-gray-200">
+          Starts as Draft. Students never see drafts.
+        </p>
+      )}
     </div>
   );
 }

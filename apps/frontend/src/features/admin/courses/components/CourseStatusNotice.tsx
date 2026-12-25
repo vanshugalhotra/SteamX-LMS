@@ -1,15 +1,18 @@
-import { Archive, CircleAlert } from 'lucide-react';
+import { Archive, CircleAlert, Info } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ContentStatus } from '@/lib/content-status';
 import { cn } from '@/lib/utils';
 
-const notices: Partial<
-  Record<ContentStatus, { icon: LucideIcon; className: string; text: string }>
-> = {
+const notices: Record<ContentStatus, { icon: LucideIcon; className: string; text: string }> = {
   DRAFT: {
     icon: CircleAlert,
     className: 'bg-brand-draft text-brand-draft-ink',
     text: 'This course is a draft. Students can’t see its content until it’s published.',
+  },
+  ACTIVE: {
+    icon: Info,
+    className: 'bg-info-tint text-info-ink',
+    text: 'Shared by all schools. Changes here affect every school using this course.',
   },
   ARCHIVED: {
     icon: Archive,
@@ -20,7 +23,6 @@ const notices: Partial<
 
 export function CourseStatusNotice({ status }: { status: ContentStatus }) {
   const notice = notices[status];
-  if (!notice) return null;
   const Icon = notice.icon;
 
   return (

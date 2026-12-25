@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router';
@@ -13,14 +13,15 @@ const {
   createModuleMutateAsync,
   updateModuleMutateAsync,
   updateModuleStatusMutateAsync,
-  reorderModulesMutateAsync,
+  reorderModulesMutate,
   updateLessonMutateAsync,
   createLessonMutateAsync,
   updateLessonStatusMutateAsync,
-  reorderLessonsMutateAsync,
+  reorderLessonsMutate,
   deleteModuleMock,
   deleteLessonMock,
   toastSuccess,
+  toastErrorMock,
 } = vi.hoisted(() => ({
   deleteModuleMock: vi.fn(),
   deleteLessonMock: vi.fn(),
@@ -29,19 +30,20 @@ const {
   createModuleMutateAsync: vi.fn(),
   updateModuleMutateAsync: vi.fn(),
   updateModuleStatusMutateAsync: vi.fn(),
-  reorderModulesMutateAsync: vi.fn(),
+  reorderModulesMutate: vi.fn(),
   updateLessonMutateAsync: vi.fn(),
   createLessonMutateAsync: vi.fn(),
   updateLessonStatusMutateAsync: vi.fn(),
-  reorderLessonsMutateAsync: vi.fn(),
+  reorderLessonsMutate: vi.fn(),
   toastSuccess: vi.fn(),
+  toastErrorMock: vi.fn(),
 }));
 
 vi.mock('../queries', () => ({
   useCourseOutline: useCourseOutlineMock,
   useUpdateCourseStatus: () => ({ mutateAsync: updateStatusMutateAsync, isPending: false }),
 }));
-vi.mock('sonner', () => ({ toast: { success: toastSuccess } }));
+vi.mock('sonner', () => ({ toast: { success: toastSuccess, error: toastErrorMock } }));
 vi.mock('@/features/admin/modules/queries', () => ({
   useDeleteCourseModule: () => ({ mutateAsync: deleteModuleMock }),
   useCreateCourseModule: () => ({ mutateAsync: createModuleMutateAsync, isPending: false }),
@@ -50,7 +52,7 @@ vi.mock('@/features/admin/modules/queries', () => ({
     mutateAsync: updateModuleStatusMutateAsync,
     isPending: false,
   }),
-  useReorderCourseModules: () => ({ mutateAsync: reorderModulesMutateAsync, isPending: false }),
+  useReorderCourseModules: () => ({ mutate: reorderModulesMutate, isPending: false }),
 }));
 vi.mock('@/features/admin/modules/lessons/queries', () => ({
   useDeleteLesson: () => ({ mutateAsync: deleteLessonMock }),
@@ -60,12 +62,14 @@ vi.mock('@/features/admin/modules/lessons/queries', () => ({
     mutateAsync: updateLessonStatusMutateAsync,
     isPending: false,
   }),
-  useReorderLessons: () => ({ mutateAsync: reorderLessonsMutateAsync, isPending: false }),
+  useReorderLessons: () => ({ mutate: reorderLessonsMutate, isPending: false }),
 }));
 vi.mock('@/components/ui/confirm-dialog', async () => {
   const { ConfirmDialogMock } = await import('@/test/mocks/confirm-dialog');
   return { ConfirmDialog: ConfirmDialogMock };
 });
+
+vi.mock('../components/CourseArchiveImpact', () => ({ CourseArchiveImpact: () => null }));
 
 import { CourseCurriculumPage } from './CourseCurriculumPage';
 
@@ -89,6 +93,8 @@ const outline: CourseOutline = {
           position: 1,
           status: 'ACTIVE',
           audience: 'STUDENT',
+          releaseCount: 2,
+          blockCount: 5,
         },
         {
           id: 'lesson-2',
@@ -96,6 +102,8 @@ const outline: CourseOutline = {
           position: 2,
           status: 'DRAFT',
           audience: 'TEACHER_ONLY',
+          releaseCount: 0,
+          blockCount: 0,
         },
       ],
     },
@@ -122,9 +130,9 @@ function mockOutline(overrides: Partial<OutlineQueryResult> = {}) {
   return result;
 }
 
-function pageElement() {
+function pageElement(state?: unknown) {
   return (
-    <TestRouter initialEntries={[PATHS.admin.courseCurriculum('course-1')]}>
+    <TestRouter initialEntries={[{ pathname: PATHS.admin.courseCurriculum('course-1'), state }]}>
       <Routes>
         <Route path={PATHS.admin.courseCurriculum(':id')} element={<CourseCurriculumPage />} />
         <Route path={PATHS.admin.lessonEdit(':id')} element={<div>Lesson editor route</div>} />
@@ -133,8 +141,8 @@ function pageElement() {
   );
 }
 
-function renderPage() {
-  return render(pageElement());
+function renderPage(state?: unknown) {
+  return render(pageElement(state));
 }
 
 describe('CourseCurriculumPage', () => {
@@ -146,11 +154,11 @@ describe('CourseCurriculumPage', () => {
     createModuleMutateAsync.mockReset();
     updateModuleMutateAsync.mockReset();
     updateModuleStatusMutateAsync.mockReset();
-    reorderModulesMutateAsync.mockReset();
+    reorderModulesMutate.mockReset();
     updateLessonMutateAsync.mockReset();
     createLessonMutateAsync.mockReset();
     updateLessonStatusMutateAsync.mockReset();
-    reorderLessonsMutateAsync.mockReset();
+    reorderLessonsMutate.mockReset();
     toastSuccess.mockReset();
   });
 
@@ -166,6 +174,7 @@ describe('CourseCurriculumPage', () => {
     expect(screen.getByText('Lessons', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
       '2',
     );
+    expect(screen.getByText('1 published · 1 draft')).toBeInTheDocument();
     expect(screen.getByText('How plants make food')).toBeInTheDocument();
     expect(screen.queryByText('Students')).not.toBeInTheDocument();
     expect(screen.getByText('Teachers only')).toBeInTheDocument();
@@ -235,6 +244,7 @@ describe('CourseCurriculumPage', () => {
     renderPage();
 
     expect(screen.getByText('No modules yet')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add first module' })).toBeInTheDocument();
     expect(screen.getByText('Modules', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
       '0',
     );
@@ -259,6 +269,47 @@ describe('CourseCurriculumPage', () => {
       courseId: 'course-1',
       body: { title: 'Matter' },
     });
+  });
+
+  it('adds one module when the form is submitted twice', async () => {
+    const user = userEvent.setup();
+    mockOutline();
+    createModuleMutateAsync.mockReturnValue(new Promise(() => undefined));
+
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'Add module' }));
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Forces');
+    await user.dblClick(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Add module' }),
+    );
+
+    expect(createModuleMutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it('opens the Add module dialog for a new course', () => {
+    mockOutline({ data: { ...outline, modules: [] } });
+    renderPage({ addModule: true });
+    expect(screen.getByRole('dialog', { name: 'Add module' })).toBeInTheDocument();
+  });
+
+  it('reorders lessons by dragging, without moving the module', () => {
+    mockOutline();
+    renderPage();
+    const [, firstLesson] = screen.getAllByTitle('Drag to reorder');
+    fireEvent.dragStart(firstLesson, { dataTransfer: { setData: vi.fn() } });
+    const target = screen.getByText('Teaching notes: lab setup');
+    fireEvent.dragOver(target);
+    fireEvent.drop(target);
+
+    expect(reorderLessonsMutate).toHaveBeenCalledWith(
+      {
+        courseId: 'course-1',
+        moduleId: 'module-1',
+        body: { lessonIds: ['lesson-2', 'lesson-1'] },
+      },
+      expect.anything(),
+    );
+    expect(reorderModulesMutate).not.toHaveBeenCalled();
   });
 
   it('validates an empty module title before calling the API', async () => {
@@ -323,16 +374,18 @@ describe('CourseCurriculumPage', () => {
       ],
     };
     mockOutline({ data: twoModuleOutline });
-    reorderModulesMutateAsync.mockResolvedValue([]);
 
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Actions for module Plants & Energy' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Move down' }));
 
-    expect(reorderModulesMutateAsync).toHaveBeenCalledWith({
-      courseId: 'course-1',
-      body: { moduleIds: ['module-2', 'module-1'] },
-    });
+    expect(reorderModulesMutate).toHaveBeenCalledWith(
+      {
+        courseId: 'course-1',
+        body: { moduleIds: ['module-2', 'module-1'] },
+      },
+      expect.anything(),
+    );
   });
 
   it('offers lesson-specific actions in each lesson menu', async () => {
@@ -395,6 +448,7 @@ describe('CourseCurriculumPage', () => {
 
     expect(screen.getByText('Publish “Teaching notes: lab setup”?')).toBeInTheDocument();
     expect(screen.getByText(/module must be published first/)).toBeInTheDocument();
+    expect(screen.getByText(/This lesson is empty/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Publish lesson' }));
 
     expect(updateLessonStatusMutateAsync).toHaveBeenCalledWith({
@@ -443,12 +497,43 @@ describe('CourseCurriculumPage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Plant energy');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Audience' }), 'TEACHER_ONLY');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(updateLessonMutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByText(/Students will lose access right away/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Confirm Make teachers only' }));
 
     expect(updateLessonMutateAsync).toHaveBeenCalledWith({
       id: 'lesson-1',
       body: { title: 'Plant energy', audience: 'TEACHER_ONLY' },
     });
     expect(toastSuccess).toHaveBeenCalledWith('Lesson updated');
+  });
+
+  it('warns that a lesson with old releases becomes visible to students at once', async () => {
+    const user = userEvent.setup();
+    mockOutline({
+      data: {
+        ...outline,
+        modules: [
+          {
+            ...outline.modules[0],
+            lessons: [
+              { ...outline.modules[0].lessons[0], audience: 'TEACHER_ONLY', releaseCount: 1 },
+            ],
+          },
+        ],
+      },
+    });
+
+    renderPage();
+    await user.click(
+      screen.getByRole('button', { name: 'Actions for lesson How plants make food' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit lesson' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Audience' }), 'STUDENT');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(screen.getByText(/Released in 1 delivery\. Students there will see it/)).toBeVisible();
+    expect(updateLessonMutateAsync).not.toHaveBeenCalled();
   });
 
   it('adds a draft lesson to the selected module', async () => {
@@ -479,7 +564,6 @@ describe('CourseCurriculumPage', () => {
   it('reorders lessons using the complete module lesson order', async () => {
     const user = userEvent.setup();
     mockOutline();
-    reorderLessonsMutateAsync.mockResolvedValue([]);
 
     renderPage();
     await user.click(
@@ -487,10 +571,14 @@ describe('CourseCurriculumPage', () => {
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Move down' }));
 
-    expect(reorderLessonsMutateAsync).toHaveBeenCalledWith({
-      moduleId: 'module-1',
-      body: { lessonIds: ['lesson-2', 'lesson-1'] },
-    });
+    expect(reorderLessonsMutate).toHaveBeenCalledWith(
+      {
+        courseId: 'course-1',
+        moduleId: 'module-1',
+        body: { lessonIds: ['lesson-2', 'lesson-1'] },
+      },
+      expect.anything(),
+    );
   });
 
   it('confirms before archiving a lesson', async () => {
@@ -504,6 +592,8 @@ describe('CourseCurriculumPage', () => {
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Archive lesson' }));
     expect(screen.getByText('Archive “How plants make food”?')).toBeInTheDocument();
+    expect(screen.getByText(/^Released in 2 deliveries/)).toBeInTheDocument();
+    expect(screen.getByText(/ask teachers to unrelease it first/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Archive lesson' }));
 
     expect(updateLessonStatusMutateAsync).toHaveBeenCalledWith({
@@ -521,7 +611,9 @@ describe('CourseCurriculumPage', () => {
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Actions for module Plants & Energy' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Archive module' }));
-    expect(screen.getByText(/Its published lessons are archived too/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^1 published lesson will be archived too\. 1 of them is released/),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Archive module' }));
 
     expect(updateModuleStatusMutateAsync).toHaveBeenCalledWith({

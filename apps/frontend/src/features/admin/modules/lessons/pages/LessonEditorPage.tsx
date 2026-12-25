@@ -2,18 +2,17 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
-import { useCourse } from '@/features/admin/courses/queries';
-import { useCourseModule } from '@/features/admin/modules/queries';
+import { useCourseOutline } from '@/features/admin/courses/queries';
 import { LessonEditor } from '../components/LessonEditor';
+import { locateLesson } from '../model/lesson-location';
 import { useLesson, useLessonContent } from '../queries';
 
 export function LessonEditorPage() {
   const { id = '' } = useParams();
   const lesson = useLesson(id);
   const content = useLessonContent(id);
-  // Breadcrumb names only; the editor works without them while they load.
-  const course = useCourse(lesson.data?.courseId ?? '');
-  const courseModule = useCourseModule(lesson.data?.moduleId ?? '');
+  // Breadcrumb, neighbours and publish state; content can be edited without them.
+  const outline = useCourseOutline(lesson.data?.courseId ?? '');
   const [reloadCount, setReloadCount] = useState(0);
 
   if (lesson.isPending || content.isPending) {
@@ -40,11 +39,7 @@ export function LessonEditorPage() {
         key={`${lesson.data.id}-${String(reloadCount)}`}
         lesson={lesson.data}
         content={content.data}
-        crumbs={{
-          courseTitle: course.data?.title,
-          moduleTitle: courseModule.data?.title,
-          modulePosition: courseModule.data?.position,
-        }}
+        location={locateLesson(outline.data, lesson.data.id)}
         onReload={() => {
           void content.refetch().then((result) => {
             if (result.isSuccess) {

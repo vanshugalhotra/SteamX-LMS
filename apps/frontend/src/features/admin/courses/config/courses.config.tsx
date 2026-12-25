@@ -25,7 +25,8 @@ export const courseStatuses = {
   ARCHIVED: {
     ...CONTENT_STATUS_PRESENTATION.ARCHIVED,
     bannerClass: 'bg-gray-200',
-    description: 'Retired from new use. Released content stays until it expires.',
+    description:
+      'Retired from new use. Released content stays until it expires. Can be published again.',
   },
 } as const;
 

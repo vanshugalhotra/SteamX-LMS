@@ -84,7 +84,7 @@ const SLASH_ITEMS: SlashItem[] = [
   ),
   format(
     'Checklist',
-    'List with check marks',
+    'For display only. Student ticks are not saved.',
     'checklist materials needed check',
     'checklist',
     (c) => c.toggleTaskList(),
@@ -325,6 +325,8 @@ export function RichTextEditor({
         const items = findSlashItems(current.query);
         if (event.key === 'Escape') {
           setSlashState(null);
+          // The typed command was never meant as lesson text.
+          currentEditor.commands.deleteRange({ from: current.from, to: current.to });
           return true;
         }
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
