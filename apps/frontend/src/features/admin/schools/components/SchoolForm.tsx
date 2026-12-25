@@ -14,6 +14,7 @@ import { getSchoolFieldGroups } from '../config/schools.config';
 import { createSchoolSchema, editSchoolSchema, type SchoolFormValues } from '../model/schemas';
 import type { School, SchoolInput } from '../model/types';
 import { useCreateSchool, useUpdateSchool, useUpdateSchoolStatus } from '../queries';
+import { SchoolDeactivationImpact } from './SchoolDeactivationImpact';
 import { SchoolDirectory } from './SchoolDirectory';
 import { SchoolLivePreview } from './SchoolLivePreview';
 import { SchoolStatusSection } from './SchoolStatusSection';
@@ -55,7 +56,7 @@ interface SchoolFormProps {
   /** Present when editing. */
   school?: School;
   /** Called after a create. Saving an edit stays on the page. */
-  onDone?: () => void;
+  onDone?: (school: School) => void;
   onCancel: () => void;
 }
 
@@ -77,7 +78,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
     formState: { errors, isDirty, isSubmitting },
   } = useForm<SchoolFormValues>({
     mode: 'onTouched',
-    resolver: zodResolver(school ? editSchoolSchema : createSchoolSchema),
+    resolver: zodResolver(school ? editSchoolSchema(school.contactPhone) : createSchoolSchema),
     defaultValues: toDefaults(school),
   });
   const values = useWatch({ control, defaultValue: toDefaults(school) });
@@ -140,9 +141,9 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
         toast.success('Changes saved');
         return;
       }
-      await create.mutateAsync({ code: values.code, ...toInput(values) });
+      const created = await create.mutateAsync({ code: values.code, ...toInput(values) });
       toast.success('School created');
-      onDone?.();
+      onDone?.(created);
     } catch (error) {
       showError(error);
     }
@@ -207,7 +208,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
         open={confirmingDeactivation}
         tone="danger"
         title={`Deactivate ${school?.name ?? 'this school'}?`}
-        description="Its teachers and students will not be able to sign in until you activate it again. Nothing is deleted."
+        description="Its users will not be able to sign in until you activate it again. Nothing is deleted. Subscription dates keep running."
         confirmLabel="Save and deactivate"
         pending={busy}
         pendingLabel="Saving…"
@@ -219,7 +220,9 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
         onCancel={() => {
           setConfirmingDeactivation(false);
         }}
-      />
+      >
+        {school && confirmingDeactivation && <SchoolDeactivationImpact schoolId={school.id} />}
+      </ConfirmDialog>
 
       <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <SchoolLivePreview

@@ -228,4 +228,19 @@ describe('SubscriptionForm', () => {
     expect(onDone).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Max deliveries *')).toHaveValue(5);
   });
+
+  it('starts with the preset school', () => {
+    render(
+      <TestRouter>
+        <SubscriptionForm
+          mode="create"
+          presetSchool={{ id: 'school-1', name: 'Greenfield School' }}
+          onDone={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      </TestRouter>,
+    );
+
+    expect(screen.getByRole('combobox', { name: /School/ })).toHaveValue('Greenfield School');
+  });
 });

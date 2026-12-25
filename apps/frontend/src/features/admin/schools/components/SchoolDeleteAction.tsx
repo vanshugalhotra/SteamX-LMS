@@ -2,8 +2,19 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DeleteDialog } from '@/components/ui/delete-dialog';
+import { ApiError } from '@/lib/api-client';
 import type { School } from '../model/types';
 import { useDeleteSchool } from '../queries';
+
+/** Names what the API says still uses the school, e.g. "users and deliveries". */
+function inUseMessage(error: unknown) {
+  const details = error instanceof ApiError ? error.details : undefined;
+  const { blockers } = (details ?? {}) as { blockers?: string[] };
+  const found = blockers?.length
+    ? new Intl.ListFormat('en').format(blockers)
+    : 'users, subscriptions or deliveries';
+  return `This school has ${found}, so it cannot be deleted here. Set it to inactive instead, or permanently delete all its data from the danger zone.`;
+}
 
 interface SchoolDeleteActionProps {
   school: School;
@@ -36,7 +47,7 @@ export function SchoolDeleteAction({ school, onDeleted }: SchoolDeleteActionProp
         resource="School"
         name={school.name}
         description="Only a school with no users, subscriptions or deliveries can be deleted. Its class sections are deleted too."
-        inUseMessage="This school has users, subscriptions or deliveries, so it cannot be deleted here. Set it to inactive instead, or permanently delete all its data from the danger zone."
+        inUseMessage={inUseMessage}
         onDelete={() => remove.mutateAsync(school.id)}
         onDeleted={onDeleted}
         onClose={() => {

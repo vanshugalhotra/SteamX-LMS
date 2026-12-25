@@ -2,7 +2,8 @@ import type { FieldConfig } from '@/components/form/FormRenderer';
 import { SCHOOL_LIMITS, type SchoolFormValues } from '../model/schemas';
 import type { SchoolSort, SchoolStatusFilter } from '../model/types';
 
-export const SCHOOLS_PAGE_SIZE = 10;
+/** Fills the three-column grid. */
+export const SCHOOLS_PAGE_SIZE = 9;
 export const SCHOOLS_SEARCH_MAX_LENGTH = 100;
 
 export interface SchoolFieldGroup {
@@ -34,18 +35,20 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           name: 'name',
           label: 'School name',
           required: true,
-          width: 'half',
           maxLength: SCHOOL_LIMITS.name,
+          showCount: true,
           placeholder: 'e.g. Greenfield Public School',
         },
         {
           name: 'code',
           label: isEdit ? 'School code (cannot be changed)' : 'School code',
+          help: isEdit
+            ? undefined
+            : "Can't be changed later. Every SteamX ID in this school starts with it.",
           required: !isEdit,
           readOnly: isEdit,
-          width: 'half',
           maxLength: SCHOOL_LIMITS.code,
-          autoCapitalize: 'characters',
+          uppercase: true,
           placeholder: 'e.g. GPS-JPR',
         },
       ],
@@ -99,6 +102,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           label: 'Contact person name',
           maxLength: SCHOOL_LIMITS.contactName,
           width: 'third',
+          placeholder: 'e.g. Asha Sharma',
         },
         {
           name: 'contactEmail',
@@ -106,7 +110,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           type: 'email',
           maxLength: SCHOOL_LIMITS.contactEmail,
           width: 'third',
-          placeholder: 'name@school.edu',
+          placeholder: 'e.g. name@school.edu',
         },
         {
           name: 'contactPhone',
@@ -114,7 +118,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           type: 'tel',
           maxLength: SCHOOL_LIMITS.contactPhone,
           width: 'third',
-          placeholder: '+91 98765 43210',
+          placeholder: 'e.g. +91 98765 43210',
         },
       ],
     },

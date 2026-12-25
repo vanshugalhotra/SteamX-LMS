@@ -18,6 +18,7 @@ const { listMock, detailMock, refetchMock, createMock, updateMock, deleteMock } 
   }),
 );
 
+const schoolStatus = vi.hoisted(() => ({ current: 'ACTIVE' }));
 vi.mock('../queries', () => ({
   useClassSections: listMock,
   useClassSection: detailMock,
@@ -26,6 +27,10 @@ vi.mock('../queries', () => ({
   useDeleteClassSection: () => ({ mutate: deleteMock, isPending: false }),
 }));
 vi.mock('../../schools/queries', () => ({
+  useSchool: (id: string) => ({
+    data: id ? { id, name: 'Greenfield', status: schoolStatus.current } : undefined,
+    isLoading: false,
+  }),
   useSchoolNames: () => new Map([['11111111-1111-4111-8111-111111111111', 'Greenfield']]),
   useSchoolSearch: () => ({
     options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'Greenfield' }],
@@ -65,6 +70,7 @@ function renderPage(path: string) {
 }
 
 beforeEach(() => {
+  schoolStatus.current = 'ACTIVE';
   vi.clearAllMocks();
   listMock.mockImplementation((params: ClassSectionListParams) => ({
     data: { items: [section], page: params.page, limit: params.limit, total: 15 },
@@ -132,6 +138,22 @@ describe('Class section pages', () => {
         className: 'Grade 8',
       });
     });
+  });
+
+  it('starts with the school from the link and leaves without asking', async () => {
+    const user = userEvent.setup();
+    renderPage(`${PATHS.admin.classSectionNew}?schoolId=${section.schoolId}`);
+
+    expect(screen.getByRole('combobox', { name: /^School/ })).toHaveValue('Greenfield');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('heading', { name: 'Class sections' })).toBeInTheDocument();
+  });
+
+  it('ignores an inactive school in the link', () => {
+    schoolStatus.current = 'INACTIVE';
+    renderPage(`${PATHS.admin.classSectionNew}?schoolId=${section.schoolId}`);
+
+    expect(screen.getByRole('combobox', { name: /^School/ })).toHaveValue('');
   });
 
   it('retains the list error and retry state', async () => {

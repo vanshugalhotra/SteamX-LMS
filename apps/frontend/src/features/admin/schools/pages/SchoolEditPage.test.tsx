@@ -81,7 +81,12 @@ describe('SchoolEditPage unused school delete', () => {
 
   it('stays on the page and explains when the school has data', async () => {
     const user = userEvent.setup();
-    mocks.remove.mockRejectedValue(new ApiError(409, 'x', { code: 'RESOURCE_IN_USE' }));
+    mocks.remove.mockRejectedValue(
+      new ApiError(409, 'x', {
+        code: 'RESOURCE_IN_USE',
+        details: { blockers: ['users', 'deliveries'] },
+      }),
+    );
     renderPage('admin');
 
     await user.click(screen.getByRole('button', { name: 'Delete unused school' }));
@@ -89,7 +94,7 @@ describe('SchoolEditPage unused school delete', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'This school has users, subscriptions or deliveries',
+      'This school has users and deliveries, so',
     );
   });
 });
