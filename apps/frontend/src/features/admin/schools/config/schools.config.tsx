@@ -47,7 +47,6 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
             : "Can't be changed later. Every SteamX ID in this school starts with it.",
           required: !isEdit,
           readOnly: isEdit,
-          width: 'half',
           maxLength: SCHOOL_LIMITS.code,
           uppercase: true,
           placeholder: 'e.g. GPS-JPR',

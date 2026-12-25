@@ -10,7 +10,7 @@ import { SchoolStatusBadge } from './SchoolStatusBadge';
 export function SchoolBanner({ school }: { school: School }) {
   return (
     <BrandBackdrop className="rounded-3xl p-6 text-neutral-900 lg:p-8">
-      <div className="relative flex flex-wrap items-end justify-between gap-6">
+      <div className="relative space-y-5">
         <div className="flex min-w-0 max-w-2xl flex-col gap-4 sm:flex-row sm:items-center">
           <span
             aria-hidden="true"

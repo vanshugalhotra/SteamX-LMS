@@ -37,7 +37,7 @@ export function SchoolCounts({ schoolId }: { schoolId: string }) {
       label: 'Classes',
       query: classes,
       to: withSchool(PATHS.admin.classSections, schoolId),
-      icon: 'curriculum',
+      icon: 'schools',
       tint: 'bg-coral-100',
     },
     {
@@ -59,7 +59,7 @@ export function SchoolCounts({ schoolId }: { schoolId: string }) {
   return (
     <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       {counts.map(({ label, query, to, icon, tint }) => (
-        <li key={label}>
+        <li key={label} className="last:col-span-2 md:last:col-span-1">
           <Link
             to={to}
             className={`group flex h-full flex-col gap-4 rounded-lg border border-transparent p-4 text-neutral-900 outline-none transition-colors hover:border-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none ${tint}`}

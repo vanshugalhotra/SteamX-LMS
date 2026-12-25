@@ -9,7 +9,7 @@ const STEPS = [
     label: 'Add class section',
     description: 'Students need a class before you can add them.',
     path: PATHS.admin.classSectionNew,
-    icon: 'curriculum',
+    icon: 'schools',
     tint: 'bg-coral-100',
   },
   {
