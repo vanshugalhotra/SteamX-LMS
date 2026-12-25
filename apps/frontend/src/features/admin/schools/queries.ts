@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import {
   createSchool,
+  deleteSchool,
   fetchSchools,
   updateSchool,
   updateSchoolStatus,
@@ -15,6 +16,7 @@ import {
   purgeSchool,
 } from './api/api';
 import { type SchoolInput, type SchoolListParams, type SchoolStatus } from './model/types';
+import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import type { AsyncSearchResult } from '@/components/ui/async-select';
 import { userKeys } from '@/features/admin/users/queries';
@@ -65,6 +67,15 @@ export function useUpdateSchoolStatus() {
     mutationFn: ({ id, status }: { id: string; status: SchoolStatus }) =>
       updateSchoolStatus(id, status),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: schoolKeys.all }),
+  });
+}
+
+export function useDeleteSchool() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deleteSchool,
+    // Lists only: the edit page is still open, and refetching the deleted school would return 404.
+    ...refreshAfterDelete(() => queryClient.invalidateQueries({ queryKey: schoolKeys.lists() })),
   });
 }
 

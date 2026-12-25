@@ -2,6 +2,7 @@ import { useNavigate, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import { useSession } from '@/features/auth/queries';
+import { SchoolDeleteAction } from '../components/SchoolDeleteAction';
 import { SchoolPurgeAction } from '../components/SchoolPurgeAction';
 import { SchoolForm } from '../components/SchoolForm';
 import { SchoolFormLayout } from '../components/SchoolFormLayout';
@@ -14,6 +15,9 @@ export function SchoolEditPage() {
   const { data: school, isPending, error, refetch } = useSchool(id);
   const backToList = () => {
     void navigate(PATHS.admin.schools);
+  };
+  const leaveDeletedSchool = () => {
+    void navigate(PATHS.admin.schools, { state: { discardChanges: true } });
   };
 
   let content;
@@ -40,12 +44,10 @@ export function SchoolEditPage() {
       <>
         <SchoolForm key={school.id} school={school} onCancel={backToList} />
         {session?.roleKey === 'admin' && (
-          <SchoolPurgeAction
-            school={school}
-            onPurged={() => {
-              void navigate(PATHS.admin.schools, { state: { discardChanges: true } });
-            }}
-          />
+          <>
+            <SchoolDeleteAction school={school} onDeleted={leaveDeletedSchool} />
+            <SchoolPurgeAction school={school} onPurged={leaveDeletedSchool} />
+          </>
         )}
       </>
     );

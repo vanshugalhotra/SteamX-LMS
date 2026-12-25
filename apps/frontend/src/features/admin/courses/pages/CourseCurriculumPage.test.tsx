@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
 import { PATHS } from '@/lib/paths';
+import { ApiError } from '@/lib/api-client';
 import type { CourseOutline } from '../model/types';
 
 const {
@@ -17,8 +18,12 @@ const {
   createLessonMutateAsync,
   updateLessonStatusMutateAsync,
   reorderLessonsMutateAsync,
+  deleteModuleMock,
+  deleteLessonMock,
   toastSuccess,
 } = vi.hoisted(() => ({
+  deleteModuleMock: vi.fn(),
+  deleteLessonMock: vi.fn(),
   useCourseOutlineMock: vi.fn(),
   updateStatusMutateAsync: vi.fn(),
   createModuleMutateAsync: vi.fn(),
@@ -38,6 +43,7 @@ vi.mock('../queries', () => ({
 }));
 vi.mock('sonner', () => ({ toast: { success: toastSuccess } }));
 vi.mock('@/features/admin/modules/queries', () => ({
+  useDeleteCourseModule: () => ({ mutateAsync: deleteModuleMock }),
   useCreateCourseModule: () => ({ mutateAsync: createModuleMutateAsync, isPending: false }),
   useUpdateCourseModule: () => ({ mutateAsync: updateModuleMutateAsync, isPending: false }),
   useUpdateCourseModuleStatus: () => ({
@@ -47,6 +53,7 @@ vi.mock('@/features/admin/modules/queries', () => ({
   useReorderCourseModules: () => ({ mutateAsync: reorderModulesMutateAsync, isPending: false }),
 }));
 vi.mock('@/features/admin/modules/lessons/queries', () => ({
+  useDeleteLesson: () => ({ mutateAsync: deleteLessonMock }),
   useCreateLesson: () => ({ mutateAsync: createLessonMutateAsync, isPending: false }),
   useUpdateLesson: () => ({ mutateAsync: updateLessonMutateAsync, isPending: false }),
   useUpdateLessonStatus: () => ({
@@ -133,6 +140,8 @@ function renderPage() {
 describe('CourseCurriculumPage', () => {
   beforeEach(() => {
     useCourseOutlineMock.mockReset();
+    deleteModuleMock.mockReset();
+    deleteLessonMock.mockReset();
     updateStatusMutateAsync.mockReset();
     createModuleMutateAsync.mockReset();
     updateModuleMutateAsync.mockReset();
@@ -582,5 +591,64 @@ describe('CourseCurriculumPage', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it('deletes a module after confirmation', async () => {
+    const user = userEvent.setup();
+    mockOutline();
+    deleteModuleMock.mockResolvedValue(null);
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Actions for module Plants & Energy' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete module' }));
+    expect(deleteModuleMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+
+    expect(deleteModuleMock).toHaveBeenCalledExactlyOnceWith('module-1');
+    expect(toastSuccess).toHaveBeenCalledWith('Module deleted');
+  });
+
+  it('explains why a module in use cannot be deleted', async () => {
+    const user = userEvent.setup();
+    mockOutline();
+    deleteModuleMock.mockRejectedValue(new ApiError(409, 'x', { code: 'RESOURCE_IN_USE' }));
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Actions for module Plants & Energy' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete module' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This module has lessons');
+  });
+
+  it('deletes the chosen lesson after confirmation', async () => {
+    const user = userEvent.setup();
+    mockOutline();
+    deleteLessonMock.mockResolvedValue(null);
+    renderPage();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Actions for lesson Teaching notes: lab setup' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete lesson' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+
+    expect(deleteLessonMock).toHaveBeenCalledExactlyOnceWith('lesson-2');
+    expect(toastSuccess).toHaveBeenCalledWith('Lesson deleted');
+  });
+
+  it('explains that a lesson with content cannot be deleted', async () => {
+    const user = userEvent.setup();
+    mockOutline();
+    deleteLessonMock.mockRejectedValue(new ApiError(409, 'x', { code: 'RESOURCE_IN_USE' }));
+    renderPage();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Actions for lesson How plants make food' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete lesson' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This lesson still has content');
   });
 });

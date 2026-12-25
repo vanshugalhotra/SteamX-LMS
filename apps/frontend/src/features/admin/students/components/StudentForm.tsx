@@ -18,6 +18,7 @@ import type { User } from '../../users/model/types';
 import type { CredentialSlipData } from '../../users/model/credential-slip';
 import { CredentialSlipDialog } from '../../users/components/CredentialSlip';
 import { useCreateStudent, useUpdateUser, useUpdateUserStatus } from '../../users/queries';
+import { UserDeleteAction } from '../../users/components/UserDeleteAction';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
 import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
 import { getStudentFieldGroups } from '../config/students.config';
@@ -247,120 +248,128 @@ export function StudentForm({
 
   return (
     <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
-      <form
-        noValidate
-        onSubmit={(e) => {
-          void onSubmit(e);
-        }}
-        className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
-      >
-        <FormAccentBar />
-        {formError && <ActionError failure={formError} className="mb-5" />}
+      <div className="min-w-0 space-y-4">
+        <form
+          noValidate
+          onSubmit={(e) => {
+            void onSubmit(e);
+          }}
+          className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
+        >
+          <FormAccentBar />
+          {formError && <ActionError failure={formError} className="mb-5" />}
 
-        {!delivery && (
-          <p className="mb-4 text-xs text-gray-600">
-            No class sections yet?{' '}
-            <Link to={PATHS.admin.classSectionNew} className="font-medium text-coral-700 underline">
-              Create one
-            </Link>
-            .
-          </p>
-        )}
+          {!delivery && (
+            <p className="mb-4 text-xs text-gray-600">
+              No class sections yet?{' '}
+              <Link
+                to={PATHS.admin.classSectionNew}
+                className="font-medium text-coral-700 underline"
+              >
+                Create one
+              </Link>
+              .
+            </p>
+          )}
 
-        {getStudentFieldGroups(Boolean(student), classLabel, Boolean(delivery))
-          .filter((group) => group.fields.length > 0 || (student && group.id === 'account'))
-          .map((group) => (
-            <FormSection key={group.id} title={group.title}>
-              {group.fields.length > 0 && (
-                <FormRenderer
-                  fields={group.fields}
-                  register={register}
-                  control={control}
-                  errors={errors}
-                  disabled={busy}
-                  onAsyncSelectOption={(fieldName, option) => {
-                    if (fieldName === 'schoolId') {
-                      setSelectedSchool(option);
-                    } else if (fieldName === 'classSectionId') {
-                      setSelectedClass(option);
-                    }
+          {getStudentFieldGroups(Boolean(student), classLabel, Boolean(delivery))
+            .filter((group) => group.fields.length > 0 || (student && group.id === 'account'))
+            .map((group) => (
+              <FormSection key={group.id} title={group.title}>
+                {group.fields.length > 0 && (
+                  <FormRenderer
+                    fields={group.fields}
+                    register={register}
+                    control={control}
+                    errors={errors}
+                    disabled={busy}
+                    onAsyncSelectOption={(fieldName, option) => {
+                      if (fieldName === 'schoolId') {
+                        setSelectedSchool(option);
+                      } else if (fieldName === 'classSectionId') {
+                        setSelectedClass(option);
+                      }
+                    }}
+                  />
+                )}
+                {student && group.id === 'school' && (
+                  <div className="mt-4">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        setRenameDialogOpen(true);
+                      }}
+                    >
+                      Rename SteamX ID
+                    </Button>
+                  </div>
+                )}
+                {student && group.id === 'account' && (
+                  <Controller
+                    control={control}
+                    name="status"
+                    render={({ field }) => (
+                      <UserStatusSection
+                        plural="students"
+                        value={field.value}
+                        onChange={field.onChange}
+                        disabled={busy}
+                      />
+                    )}
+                  />
+                )}
+              </FormSection>
+            ))}
+
+          {delivery && (
+            <div className="mb-4">
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={enroll && canEnroll}
+                  disabled={busy || !canEnroll}
+                  onChange={(event) => {
+                    setEnroll(event.target.checked);
                   }}
                 />
+                Enroll in this delivery
+              </label>
+              {delivery.enrollBlockReason && (
+                <p className="mt-1 text-xs text-gray-600">{delivery.enrollBlockReason}</p>
               )}
-              {student && group.id === 'school' && (
-                <div className="mt-4">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      setRenameDialogOpen(true);
-                    }}
-                  >
-                    Rename SteamX ID
-                  </Button>
-                </div>
-              )}
-              {student && group.id === 'account' && (
-                <Controller
-                  control={control}
-                  name="status"
-                  render={({ field }) => (
-                    <UserStatusSection
-                      plural="students"
-                      value={field.value}
-                      onChange={field.onChange}
-                      disabled={busy}
-                    />
-                  )}
-                />
-              )}
-            </FormSection>
-          ))}
+            </div>
+          )}
 
-        {delivery && (
-          <div className="mb-4">
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={enroll && canEnroll}
-                disabled={busy || !canEnroll}
-                onChange={(event) => {
-                  setEnroll(event.target.checked);
-                }}
-              />
-              Enroll in this delivery
-            </label>
-            {delivery.enrollBlockReason && (
-              <p className="mt-1 text-xs text-gray-600">{delivery.enrollBlockReason}</p>
-            )}
-          </div>
-        )}
+          <FormActions
+            busy={busy}
+            submitLabel={student ? 'Save changes' : 'Create student'}
+            onCancel={onCancel}
+            showRequiredNote
+          />
 
-        <FormActions
-          busy={busy}
-          submitLabel={student ? 'Save changes' : 'Create student'}
-          onCancel={onCancel}
-          showRequiredNote
-        />
-
-        {student && (
-          <RenameSteamxIdDialog
-            user={student}
-            open={renameDialogOpen}
-            onClose={() => {
-              setRenameDialogOpen(false);
+          {student && (
+            <RenameSteamxIdDialog
+              user={student}
+              open={renameDialogOpen}
+              onClose={() => {
+                setRenameDialogOpen(false);
+              }}
+            />
+          )}
+          <CredentialSlipDialog
+            data={slip}
+            onDone={() => {
+              setSlip(null);
+              onDone?.();
             }}
           />
+        </form>
+        {student && (
+          <UserDeleteAction user={student} resource="Student" listPath={PATHS.admin.students} />
         )}
-        <CredentialSlipDialog
-          data={slip}
-          onDone={() => {
-            setSlip(null);
-            onDone?.();
-          }}
-        />
-      </form>
+      </div>
       {/* Once the slip shows, the account exists and there is nothing left to save. */}
       <UnsavedChangesGuard when={isDirty && !isSubmitting && slip === null} />
       <ConfirmDialog

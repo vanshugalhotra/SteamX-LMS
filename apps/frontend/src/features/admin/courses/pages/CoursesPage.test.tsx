@@ -13,6 +13,7 @@ const { useCoursesMock, updateCourseStatusMock, useCourseOutlineMock } = vi.hois
 vi.mock('../queries', () => ({
   useCourses: useCoursesMock,
   useCourseOutline: useCourseOutlineMock,
+  useDeleteCourse: () => ({ mutateAsync: vi.fn() }),
   useUpdateCourseStatus: () => ({ mutateAsync: updateCourseStatusMock, isPending: false }),
 }));
 

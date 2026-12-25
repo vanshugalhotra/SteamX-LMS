@@ -23,6 +23,7 @@ it('links the lesson title to the lesson editor', () => {
           onEdit={vi.fn()}
           onMove={vi.fn()}
           onRequestStatus={vi.fn()}
+          onRequestDelete={vi.fn()}
         />
       </ul>
     </MemoryRouter>,
