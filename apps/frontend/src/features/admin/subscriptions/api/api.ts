@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
+import { buildListSearchParams } from '@/lib/search-params';
 import type {
   CreateSubscriptionPayload,
   RenewSubscriptionPayload,
@@ -10,15 +11,12 @@ import type {
 import { SUBSCRIPTION_ENDPOINTS } from './endpoints';
 
 export function buildSubscriptionListSearchParams(params: SubscriptionListParams) {
-  const search = new URLSearchParams({
-    page: String(params.page),
-    limit: String(params.limit),
+  return buildListSearchParams(params.page, params.limit, {
+    schoolId: params.schoolId,
+    courseId: params.courseId,
+    status: params.status,
+    sort: params.sort,
   });
-  if (params.schoolId) search.set('schoolId', params.schoolId);
-  if (params.courseId) search.set('courseId', params.courseId);
-  if (params.status) search.set('status', params.status);
-  if (params.sort) search.set('sort', params.sort);
-  return search;
 }
 
 /** GET /subscriptions */

@@ -155,3 +155,48 @@ it('watermarks a PDF for an admin without a school, leaving the school name out'
   expect(marks[0]).not.toHaveTextContent(/undefined|· ·|North High/);
   expect(fetchSchool).not.toHaveBeenCalled();
 });
+
+it('renews access before the PDF link expires and keeps the viewer open', async () => {
+  const renewedDocument = { ...pdfMocks.document };
+  const renewedTask = { promise: Promise.resolve(renewedDocument), destroy: vi.fn() };
+  pdfMocks.getDocument.mockReturnValueOnce(pdfMocks.loadingTask).mockReturnValueOnce(renewedTask);
+  vi.mocked(fetchAssetAccess)
+    .mockResolvedValueOnce({
+      url: 'https://media.example.test/signed/first.pdf',
+      expiresAt: new Date(Date.now() + 1200).toISOString(),
+      type: 'PDF',
+      mimeType: 'application/pdf',
+    })
+    .mockResolvedValueOnce({
+      url: 'https://media.example.test/signed/second.pdf',
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      type: 'PDF',
+      mimeType: 'application/pdf',
+    });
+  const { unmount } = render(
+    <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-1' }} title="Course handout" />,
+  );
+  expect(await screen.findByText('Page 1 of 50')).toBeInTheDocument();
+
+  await waitFor(
+    () => {
+      expect(pdfMocks.getDocument).toHaveBeenCalledTimes(2);
+    },
+    { timeout: 3000 },
+  );
+  expect(pdfMocks.getDocument).toHaveBeenLastCalledWith({
+    url: 'https://media.example.test/signed/second.pdf',
+    withCredentials: true,
+    disableAutoFetch: true,
+  });
+  // The reader keeps the open viewer: no expired message, and only the old document is released.
+  expect(screen.getByText('Page 1 of 50')).toBeInTheDocument();
+  expect(screen.queryByText(/has expired/)).not.toBeInTheDocument();
+  await waitFor(() => {
+    expect(pdfMocks.loadingTask.destroy).toHaveBeenCalledOnce();
+  });
+  expect(renewedTask.destroy).not.toHaveBeenCalled();
+
+  unmount();
+  expect(renewedTask.destroy).toHaveBeenCalledOnce();
+});

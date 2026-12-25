@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
+import { buildListSearchParams } from '@/lib/search-params';
 import { ASSET_ENDPOINTS } from './endpoints';
 import type {
   Asset,
@@ -15,16 +16,13 @@ import type {
 } from '../model/types';
 
 export function buildAssetListSearchParams(params: AssetListParams) {
-  const search = new URLSearchParams({
-    page: String(params.page),
-    limit: String(params.limit),
+  return buildListSearchParams(params.page, params.limit, {
+    type: params.type,
+    status: params.status,
+    fileStatus: params.fileStatus,
+    q: params.search,
+    sort: params.sort,
   });
-  if (params.type) search.set('type', params.type);
-  if (params.status) search.set('status', params.status);
-  if (params.fileStatus) search.set('fileStatus', params.fileStatus);
-  if (params.search) search.set('q', params.search);
-  if (params.sort) search.set('sort', params.sort);
-  return search;
 }
 
 /** GET /assets */

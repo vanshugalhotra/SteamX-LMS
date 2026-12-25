@@ -67,7 +67,7 @@ interface AssetUrlQuery {
   isError: boolean;
   isFetching: boolean;
   error: unknown;
-  refetch: () => Promise<unknown>;
+  refetch: () => Promise<{ data?: { url: string } }>;
 }
 
 type UseAssetUrl = (assetId: string) => AssetUrlQuery;
@@ -377,12 +377,13 @@ function AssetBlockView({
   lessonReference?: { deliveryId: string; lessonId: string };
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  // Signed image links expire; one fresh link is requested before the student sees an error.
+  const requestedFreshLink = useRef(false);
   const assetId = block.assetId ?? '';
   const archived = asset?.status === 'ARCHIVED';
   const notReady = asset?.file !== undefined && asset.file?.status !== 'READY';
   const ready = Boolean(assetId) && !archived && !notReady;
   const access = useAssetUrl(block.type === 'IMAGE' && ready ? assetId : '');
-  // TODO: Refresh signed URLs on expiry.
   const url = access.data?.url;
   const caption = getString(block.content, 'caption');
   const mediaSize = getOption(MEDIA_SIZES, block.content.size, 'full');
@@ -517,7 +518,15 @@ function AssetBlockView({
         caption={caption}
         size={mediaSize}
         onError={() => {
-          setFailedUrl(url);
+          if (requestedFreshLink.current) {
+            setFailedUrl(url);
+            return;
+          }
+          requestedFreshLink.current = true;
+          void access.refetch().then((fresh) => {
+            // The same link again cannot load either, so stop here instead of waiting forever.
+            if (fresh.data?.url === url) setFailedUrl(url);
+          });
         }}
       />
     );
