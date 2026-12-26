@@ -128,8 +128,9 @@ async function promptConfirmation(phrase: string): Promise<void> {
   }
 }
 
-export function getGitShortSha(): string {
-  return runCapture('git rev-parse --short HEAD');
+/** Full SHA, because the short form's length differs between CI's shallow clone and a full clone. */
+export function getGitSha(): string {
+  return runCapture('git rev-parse HEAD');
 }
 
 /**

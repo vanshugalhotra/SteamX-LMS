@@ -56,7 +56,8 @@ your AWS credentials belong to, then asks you to type the environment name.
 - If a new task fails its health check, the circuit breaker rolls back by itself, and the old tasks
   keep serving.
 - To go back by hand, run **Actions → Backend deploy (staging)** with `image_tag` set to an earlier
-  short SHA. The image must still be in ECR.
+  full commit SHA (`git rev-parse <commit>`). The image must still be in ECR. Images built before
+  the switch to full SHAs keep their short tag; copy it from ECR.
 - Before a risky migration, take a manual snapshot ([Backup and restore](./backup-restore.md#use-case-5-before-a-risky-migration)).
 - If a migration fails, the old tasks keep serving. Fix forward with a new migration. If Prisma
   recorded the migration as failed, use ECS Exec in a running task and run

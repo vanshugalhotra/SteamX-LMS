@@ -25,7 +25,7 @@ validation messages. Fixed application behavior lives in
 | variable                    | default       | what it does                                                                                   | set in production                |
 | --------------------------- | ------------- | ---------------------------------------------------------------------------------------------- | -------------------------------- |
 | `NODE_ENV`                  | `development` | Runtime mode; production enables secure auth cookies                                           | CDK plain ECS environment        |
-| `GIT_SHA`                   | `dev`         | Startup version label                                                                          | Docker build argument            |
+| `GIT_SHA`                   | `dev`         | Image tag (commit SHA), added to every log line as `version`                                   | Docker build argument            |
 | `PORT`                      | `3333`        | HTTP listen port                                                                               | CDK plain ECS environment        |
 | `LOG_LEVEL`                 | `info`        | Pino log threshold                                                                             | CDK plain ECS environment        |
 | `DB_POOL_MAX`               | `10`          | Maximum Prisma PostgreSQL pool size                                                            | Not set                          |

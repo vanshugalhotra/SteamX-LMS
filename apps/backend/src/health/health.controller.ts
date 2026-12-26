@@ -1,55 +1,46 @@
+/** Unauthenticated, unthrottled probes. The ALB and ECS call only /health/live. */
 import { Controller, Get, Res, VERSION_NEUTRAL } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { SkipThrottle } from '@nestjs/throttler';
 import { ApiOkResponse, ApiServiceUnavailableResponse } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Public } from '../auth/decorators/public.decorator.js';
-import type { Env } from '../config/env.schema.js';
-import { HealthLiveResponseDto } from './dto/health-live-response.dto.js';
+import { HealthErrorResponseDto, HealthOkResponseDto } from './dto/health-response.dto.js';
 import { HealthService } from './health.service.js';
 
 @Public()
 @SkipThrottle({ user: true, ip: true, login: true })
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
 export class HealthController {
-  constructor(
-    private readonly healthService: HealthService,
-    private readonly config: ConfigService<Env, true>,
-  ) {}
+  constructor(private readonly healthService: HealthService) {}
+
+  // ─────────────────────────────────────────
+  // GET /health/live — Liveness probe
+  // ─────────────────────────────────────────
 
   /** Reports that the API process is responsive without checking dependencies. */
   @Get('live')
-  @ApiOkResponse({ description: 'The API process is responsive.', type: HealthLiveResponseDto })
-  getLiveness(): HealthLiveResponseDto {
-    return { status: 'ok', version: this.config.get('GIT_SHA', { infer: true }) };
+  @ApiOkResponse({ description: 'The API process is responsive.', type: HealthOkResponseDto })
+  getLiveness(): HealthOkResponseDto {
+    return { status: 'ok' };
   }
 
-  /** Returns readiness status and sets HTTP 503 when the database check fails. */
+  // ─────────────────────────────────────────
+  // GET /health/ready — Database readiness, for manual diagnosis
+  // ─────────────────────────────────────────
+
+  /**
+   * Returns readiness status and sets HTTP 503 when the database check fails. Not for the ALB or
+   * ECS: a database outage would make them replace every task.
+   */
   @Get('ready')
-  @ApiOkResponse({
-    schema: {
-      type: 'object',
-      properties: { status: { type: 'string', enum: ['ok'] } },
-      required: ['status'],
-    },
-  })
+  @ApiOkResponse({ description: 'The database is reachable.', type: HealthOkResponseDto })
   @ApiServiceUnavailableResponse({
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', enum: ['error'] },
-        checks: {
-          type: 'object',
-          properties: { database: { type: 'string', enum: ['down'] } },
-          required: ['database'],
-        },
-      },
-      required: ['status', 'checks'],
-    },
+    description: 'The database check failed or timed out.',
+    type: HealthErrorResponseDto,
   })
   async getReadiness(
     @Res({ passthrough: true }) response: Response,
-  ): Promise<{ status: 'ok' } | { status: 'error'; checks: { database: 'down' } }> {
+  ): Promise<HealthOkResponseDto | HealthErrorResponseDto> {
     const healthy = await this.healthService.isDatabaseReady();
     if (healthy) {
       return { status: 'ok' };

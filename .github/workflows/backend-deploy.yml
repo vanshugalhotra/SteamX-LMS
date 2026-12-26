@@ -83,7 +83,8 @@ jobs:
             fi
             image_tag="$DISPATCH_IMAGE_TAG"
           else
-            image_tag="$(git rev-parse --short "$DEPLOY_SHA")"
+            # Full SHA, the same tag infra/scripts/deploy.ts uses.
+            image_tag="$DEPLOY_SHA"
           fi
 
           printf 'IMAGE_TAG=%s\n' "$image_tag" >> "$GITHUB_ENV"
