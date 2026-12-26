@@ -1,23 +1,22 @@
 import { Eye, Upload } from 'lucide-react';
-import type { AssignmentRubricCategory } from '../model/types';
+import { plural } from '@/lib/plural';
+import type { AssignmentBlueprintItem, AssignmentRubricCategory } from '../model/types';
 
-export type StudentPreviewItem =
-  | { type: 'SINGLE_CHOICE'; prompt: string; options: { text: string }[] }
-  | { type: 'TEXT'; prompt: string; config?: { maxLength: number } }
-  | {
-      type: 'FILE_UPLOAD';
-      prompt: string;
-      config: {
-        maxFiles: number;
-        maxSizeMb: number;
-        allowedTypes: ('PDF' | 'IMAGE' | 'PRESENTATION')[];
-      };
-    };
+type FileRules = Extract<AssignmentBlueprintItem, { type: 'FILE_UPLOAD' }>['config'];
+
+/** "PDF or image, up to 2 files, 10 MiB each". */
+function fileRules({ allowedTypes, maxFiles, maxSizeMb }: FileRules) {
+  const types = [
+    ...(allowedTypes.includes('PDF') ? ['PDF'] : []),
+    ...(allowedTypes.includes('IMAGE') ? ['image'] : []),
+  ].join(' or ');
+  return `${types || 'No file type chosen'}, up to ${plural(maxFiles, 'file')}, ${String(maxSizeMb)} MiB each`;
+}
 
 interface Props {
   title: string;
   description: string;
-  items: StudentPreviewItem[];
+  items: AssignmentBlueprintItem[];
   rubric: AssignmentRubricCategory[] | null;
   courseName?: string;
 }
@@ -88,22 +87,14 @@ export function AssignmentTemplateStudentPreview({
               {item.type === 'FILE_UPLOAD' && (
                 <div className="grid place-items-center rounded-[14px] border-[1.5px] border-dashed border-gray-300 bg-brand-tint px-4 py-5 text-center text-[13.5px] text-gray-500">
                   <Upload className="mb-2 size-5 text-brand-navy" aria-hidden="true" />
-                  <span>
-                    {item.config.allowedTypes.includes('PDF') &&
-                    item.config.allowedTypes.length === 1
-                      ? 'PDF only'
-                      : item.config.allowedTypes.every((type) => type === 'IMAGE')
-                        ? 'Images only'
-                        : 'Any file type'}
-                    . Students choose a file to upload here.
-                  </span>
+                  <span>{fileRules(item.config)}. Students choose a file to upload here.</span>
                 </div>
               )}
             </li>
           ))}
         </ol>
       ) : (
-        <p className="text-sm text-gray-500">Items you add will appear here.</p>
+        <p className="text-sm text-gray-500">Questions you add will appear here.</p>
       )}
       {rubric && (
         <section className="grid gap-0 rounded-2xl border-[1.5px] border-gray-200 p-4.5">

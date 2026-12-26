@@ -74,8 +74,7 @@ export function normalizeBlueprintItems(items: unknown[] = []): ClientBlueprintI
           maxSizeMb: typeof config.maxSizeMb === 'number' ? config.maxSizeMb : 1,
           allowedTypes: Array.isArray(config.allowedTypes)
             ? config.allowedTypes.filter(
-                (type): type is AssignmentAllowedFileType =>
-                  type === 'PDF' || type === 'IMAGE' || type === 'PRESENTATION',
+                (type): type is AssignmentAllowedFileType => type === 'PDF' || type === 'IMAGE',
               )
             : [],
         },

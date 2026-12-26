@@ -17,6 +17,8 @@ export interface DeliveryAssignmentOption {
   id: string;
   position: number;
   text: string;
+  /** Missing for copies of a template. */
+  isCorrect?: boolean;
 }
 
 export interface DeliveryAssignmentItem {

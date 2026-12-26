@@ -1,17 +1,17 @@
-import { Alert } from '@/components/ui/alert';
+import { useState } from 'react';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import type { AssignmentDefaults, AssignmentRubricCategory } from '../model/types';
 
 interface Props {
-  enabled: boolean;
-  categories: AssignmentRubricCategory[];
-  onEnabledChange: (enabled: boolean) => void;
-  onChange: (categories: AssignmentRubricCategory[]) => void;
+  /** Null while the rubric is switched off. */
+  rubric: AssignmentRubricCategory[] | null;
+  /** What the first switch-on starts with. */
+  initialCategories: AssignmentRubricCategory[];
+  onChange: (rubric: AssignmentRubricCategory[] | null) => void;
   defaults: AssignmentDefaults;
-  busy: boolean;
-  archived: boolean;
+  disabled: boolean;
   blockedByChoice: boolean;
   errors: Record<string, string>;
   toggleLabel?: string;
@@ -19,43 +19,56 @@ interface Props {
 }
 
 export function AssignmentRubricEditor({
-  enabled,
-  categories,
-  onEnabledChange,
+  rubric,
+  initialCategories,
   onChange,
   defaults,
-  busy,
-  archived,
+  disabled,
   blockedByChoice,
   errors,
   toggleLabel = 'Include rubric',
   description = 'Optional. Four categories used to review Text and File upload work.',
 }: Props) {
-  const disabled = busy || archived || blockedByChoice;
+  // Kept while the switch is off, so switching it back on restores the text.
+  const [kept, setKept] = useState(rubric ?? initialCategories);
+
+  const updateCategory = (index: number, change: Partial<AssignmentRubricCategory>) => {
+    const next = kept.map((category, i) => (i === index ? { ...category, ...change } : category));
+    setKept(next);
+    onChange(next);
+  };
 
   return (
     <section className="grid gap-4 rounded-[20px] border border-gray-200 bg-white p-5.5">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-[17px] font-bold text-brand-navy">Rubric</h2>
-          <p className="mt-1 text-[13px] text-gray-500">{description}</p>
+          <p className="mt-1 text-[13px] text-gray-500">
+            {blockedByChoice
+              ? 'Single choice questions are graded automatically, so there is no rubric.'
+              : description}
+          </p>
         </div>
-        <Switch
-          label={toggleLabel}
-          checked={enabled}
-          disabled={disabled}
-          onCheckedChange={onEnabledChange}
-          className="shrink-0 font-medium"
-        />
+        {!blockedByChoice && (
+          <Switch
+            label={toggleLabel}
+            checked={rubric !== null}
+            disabled={disabled}
+            onCheckedChange={(enabled) => {
+              onChange(enabled ? kept : null);
+            }}
+            className="shrink-0 font-medium"
+          />
+        )}
       </div>
-      {blockedByChoice && (
-        <Alert className="mt-4">A rubric is unavailable for all-Single-choice blueprints.</Alert>
+      {errors.rubric && (
+        <p data-invalid className="text-xs text-danger">
+          {errors.rubric}
+        </p>
       )}
-      {archived && <Alert className="mt-4">Rubrics are read-only for archived templates.</Alert>}
-      {errors.rubric && <p className="mt-3 text-xs text-danger">{errors.rubric}</p>}
-      {enabled && (
+      {rubric && (
         <div className="grid gap-3.5">
-          {categories.map((category, index) => (
+          {rubric.map((category, index) => (
             <div
               key={index}
               className="grid gap-2.5 md:grid-cols-[minmax(180px,1fr)_minmax(260px,2fr)]"
@@ -71,13 +84,7 @@ export function AssignmentRubricEditor({
                     maxLength={defaults.limits.rubric.nameMaxLength}
                     disabled={disabled}
                     onChange={(event) => {
-                      onChange(
-                        categories.map((candidate, candidateIndex) =>
-                          candidateIndex === index
-                            ? { ...candidate, name: event.target.value }
-                            : candidate,
-                        ),
-                      );
+                      updateCategory(index, { name: event.target.value });
                     }}
                   />
                 )}
@@ -93,16 +100,7 @@ export function AssignmentRubricEditor({
                     maxLength={defaults.limits.rubric.descriptionMaxLength}
                     disabled={disabled}
                     onChange={(event) => {
-                      onChange(
-                        categories.map((candidate, candidateIndex) =>
-                          candidateIndex === index
-                            ? {
-                                ...candidate,
-                                description: event.target.value === '' ? null : event.target.value,
-                              }
-                            : candidate,
-                        ),
-                      );
+                      updateCategory(index, { description: event.target.value || null });
                     }}
                   />
                 )}

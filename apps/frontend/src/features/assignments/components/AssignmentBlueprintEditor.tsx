@@ -1,9 +1,18 @@
+import { useState } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { plural } from '@/lib/plural';
 import type { AssignmentDefaults } from '../model/types';
 import { temporaryBlueprintId, type ClientBlueprintItem } from '../model/blueprint';
 import { AssignmentBlueprintItemFields } from './AssignmentBlueprintItemFields';
+
+const DEFAULT_MAX_SIZE_MB = 10;
+
+const hasText = (item: ClientBlueprintItem) =>
+  item.prompt.trim() !== '' ||
+  (item.type === 'SINGLE_CHOICE' && item.options.some((option) => option.text.trim() !== ''));
 
 interface Props {
   items: ClientBlueprintItem[];
@@ -23,10 +32,15 @@ export function AssignmentBlueprintEditor({
   errors,
 }: Props) {
   const limits = defaults.limits;
+  const [removing, setRemoving] = useState<number | null>(null);
   const hasChoice = items.some((item) => item.type === 'SINGLE_CHOICE');
   const hasOther = items.some((item) => item.type === 'TEXT' || item.type === 'FILE_UPLOAD');
   const mixed = hasChoice && hasOther;
   const atLimit = items.length >= limits.maxItems;
+
+  const removeItem = (index: number) => {
+    onChange(items.filter((_, itemIndex) => itemIndex !== index));
+  };
 
   const updateItem = (index: number, item: ClientBlueprintItem) => {
     const next = [...items];
@@ -45,7 +59,7 @@ export function AssignmentBlueprintEditor({
         type,
         prompt: '',
         options: [
-          { text: '', isCorrect: true },
+          { text: '', isCorrect: false },
           { text: '', isCorrect: false },
         ],
       };
@@ -63,7 +77,7 @@ export function AssignmentBlueprintEditor({
         prompt: '',
         config: {
           maxFiles: limits.fileUpload.minFiles,
-          maxSizeMb: limits.fileUpload.minSizeMb,
+          maxSizeMb: Math.min(DEFAULT_MAX_SIZE_MB, limits.fileUpload.maxSizeMb),
           allowedTypes: limits.fileUpload.allowedTypes,
         },
       };
@@ -74,20 +88,22 @@ export function AssignmentBlueprintEditor({
   return (
     <section className="rounded-[20px] border border-gray-200 bg-white p-5.5">
       <div>
-        <h2 className="text-[17px] font-bold text-brand-navy">Blueprint</h2>
+        <h2 className="text-[17px] font-bold text-brand-navy">Questions</h2>
         <p className="mt-1 text-[13px] text-gray-500">
-          Items appear to students in this order.{' '}
-          {items.length
-            ? `${String(items.length)} ${items.length === 1 ? 'item' : 'items'} so far.`
-            : 'Nothing added yet.'}
+          Questions appear to students in this order.{' '}
+          {items.length ? `${plural(items.length, 'question')} so far.` : 'Nothing added yet.'}
         </p>
       </div>
       {mixed && (
         <Alert className="mt-4">
-          Single-choice items cannot be mixed with text or file-upload items.
+          Single choice questions can&apos;t be mixed with text or file upload questions.
         </Alert>
       )}
-      {errors.blueprint && <p className="mt-3 text-xs text-danger">{errors.blueprint}</p>}
+      {errors.blueprint && (
+        <p data-invalid className="mt-3 text-xs text-danger">
+          {errors.blueprint}
+        </p>
+      )}
       {items.length === 0 ? (
         <div className="px-5 py-7 text-center">
           <div className="relative mx-auto h-18 w-24" aria-hidden="true">
@@ -96,10 +112,9 @@ export function AssignmentBlueprintEditor({
             <span className="absolute left-14.5 top-0 border-x-19 border-b-33 border-x-transparent border-b-[#F2C13B]" />
             <span className="absolute left-16 top-11 h-3.5 w-7 rounded-t-[28px] bg-[#F293D5]" />
           </div>
-          <h3 className="mt-2 text-[19px] font-bold text-brand-navy">Start your blueprint</h3>
+          <h3 className="mt-2 text-[19px] font-bold text-brand-navy">Add your first question</h3>
           <p className="mx-auto mt-2 max-w-md text-[14px] leading-relaxed text-gray-500">
-            Add a Single choice, Text or File upload item. A blueprint is either all Single choice
-            or all Text and File upload.
+            Use either Single choice questions only, or any mix of Text and File upload.
           </p>
         </div>
       ) : (
@@ -110,7 +125,7 @@ export function AssignmentBlueprintEditor({
               disabled={busy || archived}
               className="grid gap-3.5 rounded-[18px] border-[1.5px] border-gray-200 p-4"
             >
-              <legend className="sr-only">Item {String(index + 1)}</legend>
+              <legend className="sr-only">Question {String(index + 1)}</legend>
               <div className="flex items-center gap-2.5">
                 <span
                   className={`grid size-7.5 shrink-0 place-items-center rounded-full text-[13px] font-bold ${
@@ -136,7 +151,7 @@ export function AssignmentBlueprintEditor({
                     type="button"
                     variant="secondary"
                     className="size-9.5 p-0"
-                    aria-label={`Move item ${String(index + 1)} up`}
+                    aria-label={`Move question ${String(index + 1)} up`}
                     disabled={index === 0}
                     onClick={() => {
                       if (index > 0) {
@@ -152,7 +167,7 @@ export function AssignmentBlueprintEditor({
                     type="button"
                     variant="secondary"
                     className="size-9.5 p-0"
-                    aria-label={`Move item ${String(index + 1)} down`}
+                    aria-label={`Move question ${String(index + 1)} down`}
                     disabled={index === items.length - 1}
                     onClick={() => {
                       if (index < items.length - 1) {
@@ -168,9 +183,10 @@ export function AssignmentBlueprintEditor({
                     type="button"
                     variant="secondary"
                     className="size-9.5 p-0"
-                    aria-label={`Remove item ${String(index + 1)}`}
+                    aria-label={`Remove question ${String(index + 1)}`}
                     onClick={() => {
-                      onChange(items.filter((_, itemIndex) => itemIndex !== index));
+                      if (hasText(item)) setRemoving(index);
+                      else removeItem(index);
                     }}
                   >
                     <Trash2 className="size-4" />
@@ -191,7 +207,7 @@ export function AssignmentBlueprintEditor({
         </ol>
       )}
       {!archived && (
-        <div className="mt-4 flex flex-wrap gap-2.5" role="group" aria-label="Add an item">
+        <div className="mt-4 flex flex-wrap gap-2.5" role="group" aria-label="Add a question">
           {(['SINGLE_CHOICE', 'TEXT', 'FILE_UPLOAD'] as const).map((type) => (
             <Button
               key={type}
@@ -222,12 +238,26 @@ export function AssignmentBlueprintEditor({
         <p className="mt-4 flex items-start gap-2 text-[13px] text-gray-500">
           <AlertTriangle className="mt-0.5 size-4.5 shrink-0" aria-hidden="true" />
           {mixed
-            ? 'Remove every item of the other type before mixing blueprint types.'
+            ? 'Remove every question of the other type.'
             : hasChoice
-              ? 'This is a Single choice blueprint, so Text and File upload are unavailable.'
-              : 'Text and File upload items can’t be mixed with Single choice.'}
+              ? 'Single choice can’t be mixed with Text or File upload questions.'
+              : 'Text and File upload can’t be mixed with Single choice questions.'}
         </p>
       )}
+      <ConfirmDialog
+        open={removing !== null}
+        tone="danger"
+        title={`Remove question ${String((removing ?? 0) + 1)}?`}
+        description="Its text will be lost."
+        confirmLabel="Remove"
+        onConfirm={() => {
+          if (removing !== null) removeItem(removing);
+          setRemoving(null);
+        }}
+        onCancel={() => {
+          setRemoving(null);
+        }}
+      />
     </section>
   );
 }

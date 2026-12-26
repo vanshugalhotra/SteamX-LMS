@@ -8,6 +8,7 @@ import { SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { PATHS } from '@/lib/paths';
 import { useCourses, useCourseOutline } from '@/features/admin/courses/queries';
+import { useReturnState } from '@/lib/use-return-state';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import {
   ASSIGNMENT_TEMPLATE_SORT_OPTIONS,
@@ -20,6 +21,7 @@ import { AssignmentTemplateResults } from '../components/AssignmentTemplateResul
 
 export function AssignmentTemplatesPage() {
   const list = useUrlListParams();
+  const returnState = useReturnState();
   const [status, setStatus] = list.option('status', ASSIGNMENT_TEMPLATE_STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', ASSIGNMENT_TEMPLATE_SORT_OPTIONS);
   const [courseId] = list.id('courseId');
@@ -62,21 +64,6 @@ export function AssignmentTemplatesPage() {
     () => lessons.map((lesson) => ({ value: lesson.id, label: lesson.title })),
     [lessons],
   );
-  const courseNames = useMemo(
-    () => new Map((courses.data?.items ?? []).map((course) => [course.id, course.title])),
-    [courses.data?.items],
-  );
-  const moduleNames = useMemo(
-    () => new Map(modules.map((module) => [module.id, module.title])),
-    [modules],
-  );
-  const lessonNames = useMemo(
-    () =>
-      new Map(
-        modules.flatMap((module) => module.lessons.map((lesson) => [lesson.id, lesson.title])),
-      ),
-    [modules],
-  );
 
   return (
     <div className="space-y-6">
@@ -89,7 +76,7 @@ export function AssignmentTemplatesPage() {
             </p>
             <Button
               variant="brand"
-              render={<Link to={PATHS.admin.assignmentTemplateNew} />}
+              render={<Link to={PATHS.admin.assignmentTemplateNew} state={returnState} />}
               aria-label="Create assignment template"
               className="mt-5 rounded-full disabled:opacity-100"
             >
@@ -152,9 +139,6 @@ export function AssignmentTemplatesPage() {
         isRefreshing={templates.isPlaceholderData}
         hasFilters={hasFilters}
         onClearFilters={list.clear}
-        courseNames={courseNames}
-        moduleNames={moduleNames}
-        lessonNames={lessonNames}
         onRetry={() => {
           void templates.refetch();
         }}

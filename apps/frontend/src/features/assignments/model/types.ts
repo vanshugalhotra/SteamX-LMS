@@ -16,6 +16,12 @@ export interface AssignmentTemplateSummary {
   itemTypes: AssignmentItemType[];
   hasRubric: boolean;
   allowResubmission: boolean;
+  courseTitle: string;
+  /** The linked module, or the linked lesson's module. */
+  moduleTitle: string | null;
+  lessonTitle: string | null;
+  /** Admin list and detail only. */
+  deliveryCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -31,7 +37,7 @@ export interface AssignmentRubricCategory {
   description: string | null;
 }
 
-export type AssignmentAllowedFileType = 'PDF' | 'IMAGE' | 'PRESENTATION';
+export type AssignmentAllowedFileType = 'PDF' | 'IMAGE';
 
 export interface AssignmentBlueprintOption {
   text: string;
