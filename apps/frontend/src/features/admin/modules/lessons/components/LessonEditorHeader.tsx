@@ -145,7 +145,7 @@ export function LessonEditorHeader({
       <div className="min-w-[min(300px,100%)] flex-1">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <div className="-ml-2 flex items-center gap-1">
-            <BackButton fallbackPath={PATHS.admin.courseCurriculum(lesson.courseId)} iconOnly />
+            <BackButton fallbackPath={PATHS.admin.courseCurriculum(lesson.courseId)} />
             <Breadcrumb lesson={lesson} location={location} />
           </div>
           {location && <LessonLinks location={location} />}

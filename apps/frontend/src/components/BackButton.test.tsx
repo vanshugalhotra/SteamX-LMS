@@ -58,13 +58,12 @@ describe('BackButton', () => {
     expect(router.state.location.search).toBe('?q=alex&page=2');
   });
 
-  it('opens the dashboard after a direct link, then has nowhere left to go', async () => {
+  it('opens the fallback page after a direct link', async () => {
     openAt(admins);
 
     await clickBack();
 
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
   });
 
   it('does not reopen a form that was just saved', async () => {

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { ApiError } from '@/lib/api-client';
 import { getErrorMessage, isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
-import { StudentLessonBreadcrumb, StudentLessonState } from '../components/StudentLessonChrome';
+import { StudentLessonState } from '../components/StudentLessonChrome';
 import { StudentLessonCompletionAction } from '../components/StudentLessonCompletionAction';
 import { StudentLearningOutline } from '../components/StudentLearningOutline';
 import { StudentLessonNavigation } from '../components/StudentLessonNavigation';
@@ -62,12 +63,9 @@ export function StudentLessonPage() {
   if (outlineQuery.isPending || progressQuery.isPending) {
     return (
       <section className="space-y-4" aria-labelledby="student-lesson-loading">
-        <nav aria-label="Breadcrumb" className="text-xs text-gray-600">
-          <Link to={PATHS.student.courses} className="hover:underline">
-            Courses
-          </Link>
-          <span aria-hidden="true"> / Lesson</span>
-        </nav>
+        <Breadcrumb
+          items={[{ label: 'Courses', to: PATHS.student.courses }, { label: 'Lesson' }]}
+        />
         <div
           id="student-lesson-loading"
           role="status"
@@ -179,10 +177,12 @@ export function StudentLessonPage() {
 
   return (
     <section className="space-y-4" aria-labelledby="student-lesson-title">
-      <StudentLessonBreadcrumb
-        deliveryId={deliveryId}
-        courseTitle={course.title}
-        current={lesson.title}
+      <Breadcrumb
+        items={[
+          { label: 'Courses', to: PATHS.student.courses },
+          { label: course.title, to: PATHS.student.course(deliveryId) },
+          { label: lesson.title },
+        ]}
       />
       <div
         className={`grid min-w-0 items-start gap-5 ${

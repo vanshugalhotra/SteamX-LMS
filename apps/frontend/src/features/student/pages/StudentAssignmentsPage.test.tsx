@@ -267,7 +267,7 @@ describe('Student assignments', () => {
       'aria-valuenow',
       '100',
     );
-    await user.click(screen.getByRole('link', { name: 'Back to assignments' }));
+    await user.click(screen.getByRole('link', { name: 'Assignments' }));
   });
 
   it('counts file-upload submissions in assignment progress', async () => {

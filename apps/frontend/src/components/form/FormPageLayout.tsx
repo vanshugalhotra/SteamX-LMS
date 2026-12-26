@@ -10,8 +10,6 @@ interface FormPageLayoutProps {
   /** Where the breadcrumb's parent link goes. */
   backTo: string;
   backLabel: string;
-  /** Shows a Back arrow before the breadcrumb. Admin pages only. */
-  showBack?: boolean;
   tag?: string;
   tagVariant?: 'success' | 'warning' | 'neutral';
   /** Kept for callers that ask for a tighter header; the header is now always compact. */
@@ -31,7 +29,6 @@ export function FormPageLayout({
   subtitle,
   backTo,
   backLabel,
-  showBack = false,
   tag,
   tagVariant = 'success',
   className,
@@ -43,10 +40,7 @@ export function FormPageLayout({
   return (
     <div className={cn('max-w-4xl space-y-6', className)}>
       <header>
-        <Breadcrumb
-          items={[{ label: backLabel, to: backTo }, { label: title }]}
-          backFallback={showBack ? backTo : undefined}
-        />
+        <Breadcrumb items={[{ label: backLabel, to: backTo }, { label: title }]} />
         <h1 className="mt-3 flex flex-wrap items-center gap-3 text-xl font-semibold">
           {title}
           {tag && <Badge variant={tagVariant}>{tag}</Badge>}

@@ -66,7 +66,6 @@ export function SchoolPage() {
     <div className="max-w-7xl space-y-6">
       <Breadcrumb
         items={[{ label: 'Schools', to: PATHS.admin.schools }, { label: school?.name ?? 'School' }]}
-        backFallback={PATHS.admin.schools}
       />
       {content}
     </div>

@@ -16,7 +16,6 @@ export function DeliveryCreatePage() {
 
   return (
     <FormPageLayout
-      showBack
       title="Create delivery"
       subtitle="Assign a published course to a school for an academic year."
       backTo={backTo}

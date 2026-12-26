@@ -17,7 +17,6 @@ export function AdminFormLayout({
 }) {
   return (
     <FormPageLayout
-      showBack
       title={title}
       subtitle={subtitle}
       tag={tag}

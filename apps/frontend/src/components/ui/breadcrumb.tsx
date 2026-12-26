@@ -9,15 +9,11 @@ export interface BreadcrumbItem {
   to?: string;
 }
 
-interface BreadcrumbProps {
-  items: BreadcrumbItem[];
-  /** Starts the row with a Back arrow. After a direct link it opens this path. */
-  backFallback?: string;
-}
-
-export function Breadcrumb({ items, backFallback }: BreadcrumbProps) {
+/** A Back arrow, then the trail. After a direct link the arrow opens the nearest linked parent. */
+export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
+  const parentPath = items.reduce<string | undefined>((path, item) => item.to ?? path, undefined);
   const trail = (
-    <nav aria-label="Breadcrumb">
+    <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex flex-wrap items-center gap-1 text-sm text-neutral-600">
         {items.map((item, index) => (
           <Fragment key={`${item.label}-${String(index)}`}>
@@ -46,10 +42,10 @@ export function Breadcrumb({ items, backFallback }: BreadcrumbProps) {
     </nav>
   );
 
-  if (backFallback === undefined) return trail;
+  if (parentPath === undefined) return trail;
   return (
     <div className="-ml-2 flex items-center gap-1">
-      <BackButton fallbackPath={backFallback} iconOnly />
+      <BackButton fallbackPath={parentPath} />
       {trail}
     </div>
   );
