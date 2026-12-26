@@ -47,6 +47,7 @@ export function DeliveryManagementPage() {
 
   return (
     <FormPageLayout
+      showBack
       title={delivery?.displayName ?? 'Delivery'}
       subtitle={school.data?.name ?? 'Assign teachers and enroll students.'}
       backTo={backTo}

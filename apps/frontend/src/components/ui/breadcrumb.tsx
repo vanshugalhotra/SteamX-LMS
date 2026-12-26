@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { Link } from 'react-router';
+import { BackButton } from '@/components/BackButton';
 
 export interface BreadcrumbItem {
   label: string;
@@ -8,8 +9,14 @@ export interface BreadcrumbItem {
   to?: string;
 }
 
-export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
-  return (
+interface BreadcrumbProps {
+  items: BreadcrumbItem[];
+  /** Starts the row with a Back arrow. After a direct link it opens this path. */
+  backFallback?: string;
+}
+
+export function Breadcrumb({ items, backFallback }: BreadcrumbProps) {
+  const trail = (
     <nav aria-label="Breadcrumb">
       <ol className="flex flex-wrap items-center gap-1 text-sm text-neutral-600">
         {items.map((item, index) => (
@@ -37,5 +44,13 @@ export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
         ))}
       </ol>
     </nav>
+  );
+
+  if (backFallback === undefined) return trail;
+  return (
+    <div className="-ml-2 flex items-center gap-1">
+      <BackButton fallbackPath={backFallback} iconOnly />
+      {trail}
+    </div>
   );
 }

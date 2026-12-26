@@ -1,11 +1,9 @@
 import type { RefObject } from 'react';
 import { Bell, Menu } from 'lucide-react';
 import { useSession } from '@/features/auth/queries';
-import { BackButton } from '@/components/BackButton';
 import { PortalSearch } from '@/components/PortalSearch';
 import { PortalIcon, type IconName } from '@/components/PortalIcon';
 import { CalendarDate } from '@/components/CalendarDate';
-import { PATHS } from '@/lib/paths';
 import { ADMIN_NAV } from '../nav';
 
 interface AdminHeaderProps {
@@ -83,8 +81,7 @@ export function AdminHeader({ menuOpen, menuButtonRef, onMenuOpen }: AdminHeader
           >
             <Menu className="size-4" aria-hidden="true" />
           </button>
-          <BackButton dashboardPath={PATHS.admin.dashboard} />
-          {/* No room for it next to Back and search on a phone. */}
+          {/* No room for it next to search on a phone. */}
           <div className="max-sm:hidden">
             <CalendarDate />
           </div>

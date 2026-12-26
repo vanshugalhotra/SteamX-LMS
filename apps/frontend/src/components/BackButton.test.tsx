@@ -25,7 +25,7 @@ function openAt(path: string) {
     {
       element: (
         <>
-          <BackButton dashboardPath={dashboard} />
+          <BackButton fallbackPath={dashboard} />
           <Outlet />
         </>
       ),
@@ -88,5 +88,18 @@ describe('BackButton', () => {
       await screen.findByRole('dialog', { name: 'Discard unsaved changes?' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(schools);
+  });
+
+  it('opens the parent from a breadcrumb arrow after a direct link', async () => {
+    window.history.replaceState(null, '', adminNew);
+    router = createBrowserRouter([
+      { path: admins, element: <h1>Admins</h1> },
+      { path: adminNew, element: <AdminCreatePage /> },
+    ]);
+    render(<RouterProvider router={router} />);
+
+    await clickBack();
+
+    expect(await screen.findByRole('heading', { name: 'Admins' })).toBeInTheDocument();
   });
 });

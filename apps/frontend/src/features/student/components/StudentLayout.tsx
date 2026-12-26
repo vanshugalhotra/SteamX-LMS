@@ -130,7 +130,7 @@ export function StudentLayout() {
             >
               <Menu className="size-5" aria-hidden="true" />
             </button>
-            <BackButton dashboardPath={PATHS.student.dashboard} />
+            <BackButton fallbackPath={PATHS.student.dashboard} />
             <CalendarDate />
           </div>
           <PortalSearch

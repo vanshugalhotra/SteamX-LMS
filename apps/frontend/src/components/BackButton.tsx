@@ -1,5 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router';
+import { cn } from '@/lib/utils';
 
 /**
  * React Router numbers this tab's in-app history entries from 0. `history.length` would also count
@@ -10,12 +11,19 @@ function hasPreviousPage() {
   return (state?.idx ?? 0) > 0;
 }
 
-/** Portal header Back: the last page the user was on, or the dashboard after a direct link. */
-export function BackButton({ dashboardPath }: { dashboardPath: string }) {
+interface BackButtonProps {
+  /** Where Back goes after a direct link, when there is no earlier page in the app. */
+  fallbackPath: string;
+  /** Borderless icon, for the start of a breadcrumb row. */
+  iconOnly?: boolean;
+}
+
+/** Back to the last page the user was on, with its filters. */
+export function BackButton({ fallbackPath, iconOnly = false }: BackButtonProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  if (pathname === dashboardPath && !hasPreviousPage()) return null;
+  if (pathname === fallbackPath && !hasPreviousPage()) return null;
 
   return (
     <button
@@ -23,12 +31,17 @@ export function BackButton({ dashboardPath }: { dashboardPath: string }) {
       aria-label="Back"
       onClick={() => {
         if (hasPreviousPage()) void navigate(-1);
-        else void navigate(dashboardPath, { replace: true });
+        else void navigate(fallbackPath, { replace: true });
       }}
-      className="inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white text-sm font-medium text-brand-navy outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 sm:px-3"
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-4 focus-visible:ring-ring/40',
+        iconOnly
+          ? 'size-8 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+          : 'h-9 min-w-9 gap-1.5 border border-gray-200 bg-white text-sm font-medium text-brand-navy hover:bg-gray-50 sm:px-3',
+      )}
     >
       <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
-      <span className="max-sm:hidden">Back</span>
+      {!iconOnly && <span className="max-sm:hidden">Back</span>}
     </button>
   );
 }

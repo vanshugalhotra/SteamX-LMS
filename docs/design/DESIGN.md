@@ -70,6 +70,7 @@ Use tokens only. No hex values outside `index.css`.
   - Teacher: Dashboard, My classes, Assignments, Grading.
   - Student: Dashboard, My courses, Assignments, Grades.
 - **Page header:** breadcrumb (on detail and form pages), title, an optional one-line description, and one primary action.
+- **Back (admin):** a borderless arrow at the start of the breadcrumb row, never in the portal header. It returns to the last page with its filters, or to the parent after a direct link. Main pages have none.
 - **Page banner:** the page header on main admin and teacher pages. A `teal-500` panel with a coral and a yellow circle on the right, `neutral-900` text, and a navy rounded button. Use `ListPageHeader` on list pages with an add button and `BrandBackdrop` elsewhere; don't build new banner styles.
 - **Sidebar account (admin and teacher):** one compact row with name, role and Sign out; only the Sign out icon when the sidebar is collapsed.
 - **Templates:**

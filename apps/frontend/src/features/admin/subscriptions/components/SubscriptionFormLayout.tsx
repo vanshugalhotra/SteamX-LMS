@@ -16,7 +16,13 @@ export function SubscriptionFormLayout({
   children,
 }: SubscriptionFormLayoutProps) {
   return (
-    <FormPageLayout title={title} subtitle={subtitle} backTo={backTo} backLabel="Subscriptions">
+    <FormPageLayout
+      showBack
+      title={title}
+      subtitle={subtitle}
+      backTo={backTo}
+      backLabel="Subscriptions"
+    >
       {children}
     </FormPageLayout>
   );

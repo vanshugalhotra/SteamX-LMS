@@ -17,6 +17,7 @@ export function StudentFormLayout({
 }) {
   return (
     <FormPageLayout
+      showBack
       title={title}
       subtitle={subtitle}
       tag={tag}
