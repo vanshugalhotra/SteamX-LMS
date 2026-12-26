@@ -204,6 +204,22 @@
   --shadow-2xl: var(--shadow-overlay);
 }
 
+/* Sign-in and change-password pages only (features/auth/components/auth.css). The art has its own
+   soft backdrop, so the text, border and alert tones are tuned for it. Do not use these on other screens. */
+:root {
+  --auth-backdrop: #f8f5f4;
+  --auth-sky: #d3e7ef;
+  --auth-peach: #fce9d8;
+  --auth-muted: #363f58;
+  --auth-line: #7c8798;
+  --auth-soft: #eef0f8;
+  --auth-error: #9a1414;
+  --auth-success: #11663a;
+  --auth-alert-bg: #fff1f1;
+  --auth-alert-line: #e9a3a3;
+  --auth-alert-ink: #7f1515;
+}
+
 /* The logo mark's petals, read clockwise from the top left. Decorative strips only. */
 @utility bg-logo-spectrum {
   background-image: linear-gradient(
