@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AsyncSearchResult } from '@/components/ui/async-select';
+import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   fetchEnrollableClass,
@@ -76,10 +77,14 @@ export function useDeliveryReleaseOutline(deliveryId: string) {
   return useQuery(deliveryReleaseOutlineQueryOptions(deliveryId));
 }
 
+/** The teacher dashboard and My deliveries show released lesson counts, so they refresh too. */
 function useInvalidateDeliveryReleaseOutline() {
   const queryClient = useQueryClient();
   return (deliveryId: string) =>
-    queryClient.invalidateQueries({ queryKey: deliveryReadKeys.releaseOutline(deliveryId) });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.releaseOutline(deliveryId) }),
+      queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
+    ]);
 }
 
 export function useReleaseDeliveryLesson() {

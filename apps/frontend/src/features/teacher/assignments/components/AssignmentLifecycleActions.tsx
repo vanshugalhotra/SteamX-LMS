@@ -23,7 +23,10 @@ interface AssignmentLifecycleActionsProps {
   submissionCount: number;
   size?: 'sm' | 'default';
   className?: string;
+  /** Disables the actions and says why under them. */
   blockedReason?: string | null;
+  /** Disables the actions where the page already says why. */
+  disabled?: boolean;
 }
 
 export function AssignmentLifecycleActions({
@@ -35,6 +38,7 @@ export function AssignmentLifecycleActions({
   size = 'sm',
   className,
   blockedReason,
+  disabled = false,
 }: AssignmentLifecycleActionsProps) {
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<LifecycleDialog>(null);
@@ -102,7 +106,7 @@ export function AssignmentLifecycleActions({
             variant="brand"
             size={size}
             className="rounded-lg"
-            disabled={Boolean(blockedReason)}
+            disabled={disabled || Boolean(blockedReason)}
             onClick={() => {
               setDialog('publish');
             }}
@@ -116,7 +120,7 @@ export function AssignmentLifecycleActions({
             variant="secondary"
             size={size}
             className="rounded-lg"
-            disabled={Boolean(blockedReason)}
+            disabled={disabled || Boolean(blockedReason)}
             onClick={() => {
               setDialog('unpublish');
             }}
@@ -130,7 +134,7 @@ export function AssignmentLifecycleActions({
             variant="dangerOutline"
             size={size}
             className="rounded-lg"
-            disabled={Boolean(blockedReason)}
+            disabled={disabled || Boolean(blockedReason)}
             onClick={() => {
               setDialog('delete');
             }}

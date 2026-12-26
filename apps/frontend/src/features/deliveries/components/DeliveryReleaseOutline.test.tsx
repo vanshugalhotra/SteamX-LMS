@@ -47,12 +47,12 @@ vi.mock('../queries', () => ({
 
 import { DeliveryReleaseOutline } from './DeliveryReleaseOutline';
 
-function renderOutline(releaseDisabledReason?: string) {
+function renderOutline(releaseDisabled = false) {
   return render(
     <DeliveryReleaseOutline
       deliveryId="delivery-1"
       outline={releaseOutlineFixture}
-      releaseDisabledReason={releaseDisabledReason}
+      releaseDisabled={releaseDisabled}
     />,
   );
 }
@@ -106,7 +106,7 @@ describe('DeliveryReleaseOutline release controls', () => {
   });
 
   it('disables unavailable and pending release actions but allows eligible unrelease', () => {
-    const { unmount } = renderOutline('Releasing lessons requires a current subscription.');
+    const { unmount } = renderOutline(true);
     expect(screen.getByRole('button', { name: 'Release module' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Release What plants need' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Unrelease How plants make food' })).toBeEnabled();

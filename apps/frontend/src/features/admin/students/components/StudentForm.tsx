@@ -52,8 +52,8 @@ function toDefaults(student?: User, schoolName = '', fixedSchoolId = ''): Studen
 /** Teacher mode: create inside one delivery, optionally enrolling the new student. */
 export interface StudentDeliveryContext {
   schoolId: string;
-  /** Why enrollment is unavailable (inactive delivery / expired subscription), else null. */
-  enrollBlockReason: string | null;
+  /** False while the delivery is inactive or has no current subscription. */
+  canEnroll: boolean;
   /** Enrolls the new student in the delivery; rejects with the API error. */
   enrollStudent: (studentId: string) => Promise<unknown>;
   onChanged: () => void;
@@ -80,7 +80,7 @@ export function StudentForm({
 }: StudentFormProps) {
   const create = useCreateStudent();
   const [enroll, setEnroll] = useState(true);
-  const canEnroll = delivery?.enrollBlockReason === null;
+  const canEnroll = delivery?.canEnroll ?? false;
   const update = useUpdateUser();
   const updateStatus = useUpdateUserStatus();
   const createAttempt = useCreateAttemptId();
@@ -372,9 +372,6 @@ export function StudentForm({
                 />
                 Enroll in this delivery
               </label>
-              {delivery.enrollBlockReason && (
-                <p className="mt-1 text-xs text-gray-600">{delivery.enrollBlockReason}</p>
-              )}
             </div>
           )}
 

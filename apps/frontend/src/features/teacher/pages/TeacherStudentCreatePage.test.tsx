@@ -180,6 +180,9 @@ describe('TeacherStudentCreatePage', () => {
     expect(box).toBeDisabled();
     expect(box).not.toBeChecked();
     expect(screen.getByText(/delivery is inactive/)).toBeInTheDocument();
+    expect(
+      screen.getByText('You can create the account now, but not enroll the student yet.'),
+    ).toBeInTheDocument();
     await fillAndSubmit(user);
     await screen.findByRole('dialog', { name: 'Login details' });
     expect(mocks.enroll).not.toHaveBeenCalled();

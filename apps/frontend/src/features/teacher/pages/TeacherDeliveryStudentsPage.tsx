@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
-import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { ListToolbar } from '@/components/list/ListToolbar';
 import { Alert } from '@/components/ui/alert';
 import { AsyncMultiSelect } from '@/components/ui/async-multi-select';
@@ -20,10 +19,7 @@ import {
   getDeliveryEnrollmentColumns,
   type DeliveryEnrollmentStatusFilter,
 } from '@/features/admin/deliveries/config/delivery-students.config';
-import {
-  getDeliveryEnrollmentBlockReason,
-  getPageAfterRemoval,
-} from '@/features/admin/deliveries/model/rules';
+import { getPageAfterRemoval } from '@/features/admin/deliveries/model/rules';
 import {
   useDeliveryEnrollments,
   useEnrollDeliveryStudents,
@@ -33,22 +29,17 @@ import {
   describeEnrollmentCounts,
   describeEnrollmentFailure,
 } from '@/features/deliveries/model/enrollment-messages';
+import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { useDelivery, useEnrollableStudentSearch } from '@/features/deliveries/queries';
 import { PATHS } from '@/lib/paths';
-import { TeacherDeliveryTabs } from '../components/TeacherDeliveryTabs';
+import { TeacherDeliveryLayout } from '../components/TeacherDeliveryLayout';
 import { useListParams } from '@/lib/use-list-params';
 import { ResetCredentialDialog } from '@/features/admin/users/components/ResetCredentialDialog';
 import { ButtonLink } from '@/components/ui/button-link';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
 
-function StudentsRoster({
-  deliveryId,
-  blockReason,
-}: {
-  deliveryId: string;
-  blockReason: string | null;
-}) {
+function StudentsRoster({ deliveryId, locked }: { deliveryId: string; locked: boolean }) {
   const [resetTarget, setResetTarget] = useState<{
     id: string;
     name: string;
@@ -71,7 +62,6 @@ function StudentsRoster({
   });
   const enrollStudents = useEnrollDeliveryStudents();
   const removeStudent = useRemoveDeliveryStudent();
-  const locked = blockReason !== null;
   const pending = enrollStudents.isPending || removeStudent.isPending;
   const enrollDisabled = pending || locked;
 
@@ -139,8 +129,6 @@ function StudentsRoster({
 
   return (
     <div className="space-y-5">
-      {blockReason && <Alert>{blockReason}</Alert>}
-
       <section aria-label="Enroll students" className="rounded-2xl bg-gray-50 p-4">
         <h2 className="text-sm font-semibold">Add students</h2>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -271,21 +259,16 @@ export function TeacherDeliveryStudentsPage() {
   } else if (!delivery) {
     content = <Alert>Delivery details could not be loaded.</Alert>;
   } else {
-    content = (
-      <StudentsRoster deliveryId={id} blockReason={getDeliveryEnrollmentBlockReason(delivery)} />
-    );
+    content = <StudentsRoster deliveryId={id} locked={isDeliveryBlocked(delivery)} />;
   }
 
   return (
-    <FormPageLayout
-      title={delivery ? `${delivery.displayName} — Students` : 'Students'}
+    <TeacherDeliveryLayout
+      deliveryId={id}
+      delivery={delivery}
       subtitle="Manage who is enrolled in this delivery."
-      backTo={id ? PATHS.teacher.delivery(id) : PATHS.teacher.deliveries}
-      backLabel="Delivery details"
-      className="max-w-6xl"
-      tabs={id ? <TeacherDeliveryTabs deliveryId={id} /> : undefined}
     >
       {content}
-    </FormPageLayout>
+    </TeacherDeliveryLayout>
   );
 }

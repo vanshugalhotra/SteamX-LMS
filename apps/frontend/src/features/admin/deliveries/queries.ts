@@ -22,6 +22,7 @@ import {
 } from './api/api';
 import { subscriptionKeys } from '@/features/admin/subscriptions/queries';
 import { deliveryReadKeys } from '@/features/deliveries/queries';
+import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import type {
   CreateDeliveryPayload,
   DeliveryEnrollmentListParams,
@@ -124,6 +125,7 @@ function useInvalidateDeliveryEnrollments() {
       queryClient.invalidateQueries({
         queryKey: deliveryReadKeys.enrollableStudents(deliveryId),
       }),
+      queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
       invalidateSummary(deliveryId),
     ]);
 }

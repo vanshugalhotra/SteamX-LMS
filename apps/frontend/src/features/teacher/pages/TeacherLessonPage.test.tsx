@@ -92,7 +92,12 @@ function renderPage(lessonId = 'l2') {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.useDelivery.mockReturnValue({
-    data: { displayName: 'Science - Blue', course: { title: 'Science' } },
+    data: {
+      displayName: 'Science - Blue',
+      course: { title: 'Science' },
+      status: 'ACTIVE',
+      subscriptionActive: true,
+    },
     isPending: false,
     error: null,
     refetch: vi.fn(),
@@ -141,13 +146,31 @@ describe('TeacherLessonPage', () => {
     expect(screen.getByRole('button', { name: /Next lesson/ })).toBeDisabled();
   });
 
-  it('shows an access-expired message on 403 SUBSCRIPTION_EXPIRED', () => {
+  it('says the lesson cannot be opened on 403 SUBSCRIPTION_EXPIRED', () => {
     mockContent({
       data: undefined,
       error: new ApiError(403, 'x', { code: 'SUBSCRIPTION_EXPIRED' }),
     });
     renderPage('l2');
-    expect(screen.getByText(/Access expired/)).toBeInTheDocument();
+    expect(screen.getByText(/can't be opened while/)).toBeInTheDocument();
+  });
+
+  it('explains a content 404 of an inactive delivery', () => {
+    mocks.useDelivery.mockReturnValue({
+      data: {
+        displayName: 'Science - Blue',
+        course: { title: 'Science' },
+        status: 'INACTIVE',
+        subscriptionActive: true,
+      },
+      isPending: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    mockContent({ data: undefined, error: new ApiError(404, 'x', { code: 'NOT_FOUND' }) });
+    renderPage('l2');
+    expect(screen.getByText(/This delivery is inactive/)).toBeInTheDocument();
+    expect(screen.getByText(/can't be opened while/)).toBeInTheDocument();
   });
 
   it('shows Lesson unavailable on a content 404', () => {

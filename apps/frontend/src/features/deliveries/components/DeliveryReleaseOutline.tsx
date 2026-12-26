@@ -31,7 +31,8 @@ function getReleasedEligibleStudentLessons(module: ReleaseModule) {
 interface DeliveryReleaseOutlineProps {
   deliveryId: string;
   outline: ReleaseOutlineResponse;
-  releaseDisabledReason?: string;
+  /** The page explains why, in DeliveryBlockedNotice. */
+  releaseDisabled?: boolean;
   /** When set, lesson titles link to this URL (teacher lesson viewer). */
   lessonHref?: (lessonId: string) => string;
 }
@@ -39,7 +40,7 @@ interface DeliveryReleaseOutlineProps {
 export function DeliveryReleaseOutline({
   deliveryId,
   outline,
-  releaseDisabledReason,
+  releaseDisabled = false,
   lessonHref,
 }: DeliveryReleaseOutlineProps) {
   const [expandedModules, setExpandedModules] = useState(
@@ -189,8 +190,7 @@ export function DeliveryReleaseOutline({
                         type="button"
                         variant="secondary"
                         className="rounded-full text-brand-navy"
-                        disabled={actionPending || Boolean(releaseDisabledReason)}
-                        title={releaseDisabledReason}
+                        disabled={actionPending || releaseDisabled}
                         onClick={() => {
                           void releaseOneModule(module.id);
                         }}
@@ -279,8 +279,7 @@ export function DeliveryReleaseOutline({
                                     variant="secondary"
                                     className="rounded-full text-brand-navy"
                                     aria-label={`Release ${lesson.title}`}
-                                    disabled={actionPending || Boolean(releaseDisabledReason)}
-                                    title={releaseDisabledReason}
+                                    disabled={actionPending || releaseDisabled}
                                     onClick={() => {
                                       void releaseOneLesson(lesson.id);
                                     }}

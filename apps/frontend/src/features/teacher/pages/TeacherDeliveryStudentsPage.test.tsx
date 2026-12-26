@@ -219,16 +219,14 @@ describe('TeacherDeliveryStudentsPage', () => {
     expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled();
   });
 
-  it('renders Overview | Students tabs with Students active', () => {
+  it('renders the delivery tabs with Students active', () => {
     renderPage();
     const tabs = screen.getByRole('navigation', { name: 'Delivery sections' });
     expect(within(tabs).getByRole('link', { name: 'Students' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(within(tabs).getByRole('link', { name: 'Overview' })).not.toHaveAttribute(
-      'aria-current',
-    );
+    expect(within(tabs).getByRole('link', { name: 'Lessons' })).not.toHaveAttribute('aria-current');
   });
 
   it('offers Reset password only for active enrollments, never removed ones', () => {

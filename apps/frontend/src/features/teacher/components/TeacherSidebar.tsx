@@ -69,7 +69,7 @@ export function TeacherSidebar() {
             )}
           >
             <PortalIcon name="deliveries" />
-            <span className={cn(compact && 'lg:sr-only')}>My Deliveries</span>
+            <span className={cn(compact && 'lg:sr-only')}>My deliveries</span>
           </Link>
           <Link
             to={assignmentsPath}

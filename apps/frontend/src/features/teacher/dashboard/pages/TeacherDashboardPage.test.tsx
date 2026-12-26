@@ -42,6 +42,7 @@ const delivery: TeacherDashboardDelivery = {
   releasedLessons: 2,
   totalLessons: 4,
   releaseNudge: 'RUNNING_OUT',
+  subscriptionActive: true,
   subscriptionEndsOn: '2026-12-29',
 };
 
@@ -251,6 +252,16 @@ describe('TeacherDashboardPage', () => {
       'href',
       PATHS.teacher.deliveryAssignment('delivery-1', 'draft-assignment'),
     );
+  });
+
+  it('marks an active delivery that has no current subscription', async () => {
+    resolveDashboardData();
+    vi.mocked(fetchTeacherDashboardDeliveries).mockResolvedValue([
+      { ...delivery, subscriptionActive: false, subscriptionEndsOn: null },
+    ]);
+    renderDashboard();
+
+    expect(await screen.findByText('No current subscription')).toBeInTheDocument();
   });
 
   it('describes zero ungraded work without claiming every submission was graded', async () => {

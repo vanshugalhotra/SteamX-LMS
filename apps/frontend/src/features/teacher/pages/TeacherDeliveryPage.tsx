@@ -1,10 +1,11 @@
 import { useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { RecordError } from '@/components/ui/record-error';
-import { FormPageLayout } from '@/components/form/FormPageLayout';
-import { TeacherDeliveryTabs } from '../components/TeacherDeliveryTabs';
+import { TeacherDeliveryLayout } from '../components/TeacherDeliveryLayout';
 import { DeliveryReleaseOutline } from '@/features/deliveries/components/DeliveryReleaseOutline';
 import { DeliveryStudentLessonProgress } from '@/features/deliveries/components/DeliveryStudentLessonProgress';
+import { getStudentLessonReleaseProgress } from '@/features/deliveries/model/release-progress';
+import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { PATHS } from '@/lib/paths';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 
@@ -41,28 +42,19 @@ export function TeacherDeliveryPage() {
   } else if (!delivery || !outline) {
     content = <Alert>Delivery details could not be loaded.</Alert>;
   } else {
-    const releaseDisabledReason =
-      delivery.status !== 'ACTIVE'
-        ? 'Releasing lessons requires an active delivery.'
-        : !delivery.subscriptionActive
-          ? 'Releasing lessons requires a current subscription.'
-          : undefined;
     content = (
       <div className="space-y-7">
         <section
           aria-label="Student lesson release progress"
           className="rounded-3xl bg-gray-50 p-5"
         >
-          <DeliveryStudentLessonProgress
-            outline={outline}
-            delivery={{ status: delivery.status, subscriptionActive: delivery.subscriptionActive }}
-          />
+          <DeliveryStudentLessonProgress {...getStudentLessonReleaseProgress(outline)} />
         </section>
         <section aria-label="Course modules">
           <DeliveryReleaseOutline
             deliveryId={id}
             outline={outline}
-            releaseDisabledReason={releaseDisabledReason}
+            releaseDisabled={isDeliveryBlocked(delivery)}
             lessonHref={(lessonId) => PATHS.teacher.deliveryLesson(id, lessonId)}
           />
         </section>
@@ -70,21 +62,13 @@ export function TeacherDeliveryPage() {
     );
   }
 
-  const pageTitle = delivery?.displayName ?? 'Delivery details';
-  const pageSubtitle = delivery
-    ? 'Review lesson progress and view the active course outline.'
-    : 'View delivery information and its release outline.';
-
   return (
-    <FormPageLayout
-      title={pageTitle}
-      subtitle={pageSubtitle}
-      backTo={PATHS.teacher.deliveries}
-      backLabel="My Deliveries"
-      className="max-w-6xl"
-      tabs={id ? <TeacherDeliveryTabs deliveryId={id} /> : undefined}
+    <TeacherDeliveryLayout
+      deliveryId={id}
+      delivery={delivery}
+      subtitle="Release lessons and see what students can open."
     >
       {content}
-    </FormPageLayout>
+    </TeacherDeliveryLayout>
   );
 }
