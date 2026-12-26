@@ -25,11 +25,7 @@ import {
   useUpdateAssignmentTemplateStatus,
 } from '../queries';
 import { AssignmentBlueprintEditor } from '@/features/assignments/components/AssignmentBlueprintEditor';
-import {
-  normalizeBlueprintItems,
-  normalizeRubric,
-  type ClientBlueprintItem,
-} from '../model/blueprint';
+import { normalizeBlueprintItems, normalizeRubric } from '../model/blueprint';
 import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
 import {
   AssignmentTemplateStudentPreview,
@@ -188,7 +184,7 @@ export function AssignmentTemplateForm({
           `Use at most ${String(limits.promptMaxLength)} characters`;
       }
       if (item.type === 'SINGLE_CHOICE') {
-        const options = item.options ?? [];
+        const options = item.options;
         if (options.length < limits.options.min) {
           nextErrors[`${itemKey}-options`] = `Add at least ${String(limits.options.min)} options`;
         } else if (options.length > limits.options.max) {
@@ -213,8 +209,8 @@ export function AssignmentTemplateForm({
         }
       }
       if (item.type === 'FILE_UPLOAD') {
-        const maxFiles = item.config?.maxFiles ?? 0;
-        const maxSizeMb = item.config?.maxSizeMb ?? 0;
+        const maxFiles = item.config.maxFiles;
+        const maxSizeMb = item.config.maxSizeMb;
         if (
           !Number.isInteger(maxFiles) ||
           maxFiles < limits.fileUpload.minFiles ||
@@ -231,7 +227,7 @@ export function AssignmentTemplateForm({
           nextErrors[`${itemKey}-size`] =
             `Use ${String(limits.fileUpload.minSizeMb)}–${String(limits.fileUpload.maxSizeMb)} MiB`;
         }
-        if (!item.config?.allowedTypes?.length) {
+        if (!item.config.allowedTypes.length) {
           nextErrors[`${itemKey}-types`] = 'Select at least one allowed file type';
         }
       }
@@ -290,7 +286,7 @@ export function AssignmentTemplateForm({
           return {
             type: 'SINGLE_CHOICE' as const,
             prompt: item.prompt.trim(),
-            options: (item.options ?? []).map((option) => ({
+            options: item.options.map((option) => ({
               text: option.text.trim(),
               isCorrect: option.isCorrect,
             })),
@@ -307,9 +303,9 @@ export function AssignmentTemplateForm({
           type: 'FILE_UPLOAD' as const,
           prompt: item.prompt.trim(),
           config: {
-            maxFiles: item.config?.maxFiles ?? 1,
-            maxSizeMb: item.config?.maxSizeMb ?? 1,
-            allowedTypes: item.config?.allowedTypes ?? [],
+            maxFiles: item.config.maxFiles,
+            maxSizeMb: item.config.maxSizeMb,
+            allowedTypes: item.config.allowedTypes,
           },
         };
       });
@@ -450,7 +446,7 @@ export function AssignmentTemplateForm({
             return {
               type: 'SINGLE_CHOICE' as const,
               prompt: item.prompt.trim(),
-              options: (item.options ?? []).map((option) => ({
+              options: item.options.map((option) => ({
                 text: option.text.trim(),
                 isCorrect: option.isCorrect,
               })),
@@ -467,9 +463,9 @@ export function AssignmentTemplateForm({
             type: 'FILE_UPLOAD' as const,
             prompt: item.prompt.trim(),
             config: {
-              maxFiles: item.config?.maxFiles ?? 1,
-              maxSizeMb: item.config?.maxSizeMb ?? 1,
-              allowedTypes: item.config?.allowedTypes ?? [],
+              maxFiles: item.config.maxFiles,
+              maxSizeMb: item.config.maxSizeMb,
+              allowedTypes: item.config.allowedTypes,
             },
           };
         });
@@ -548,7 +544,7 @@ export function AssignmentTemplateForm({
             title={title}
             description={description}
             courseName={selectedCourseName}
-            items={(blueprintItems as ClientBlueprintItem[]).map((item): StudentPreviewItem => {
+            items={blueprintItems.map((item): StudentPreviewItem => {
               if (item.type === 'SINGLE_CHOICE') {
                 return {
                   type: 'SINGLE_CHOICE',
@@ -712,7 +708,7 @@ export function AssignmentTemplateForm({
               {defaults.data && (
                 <>
                   <AssignmentBlueprintEditor
-                    items={blueprintItems as ClientBlueprintItem[]}
+                    items={blueprintItems}
                     onChange={(items) => {
                       setValue('blueprint.items', items, {
                         shouldDirty: true,
@@ -756,9 +752,7 @@ export function AssignmentTemplateForm({
                     defaults={defaults.data}
                     busy={busy}
                     archived={archived}
-                    blockedByChoice={(blueprintItems as ClientBlueprintItem[]).some(
-                      (item) => item.type === 'SINGLE_CHOICE',
-                    )}
+                    blockedByChoice={blueprintItems.some((item) => item.type === 'SINGLE_CHOICE')}
                     errors={blueprintErrors}
                   />
                 </>
