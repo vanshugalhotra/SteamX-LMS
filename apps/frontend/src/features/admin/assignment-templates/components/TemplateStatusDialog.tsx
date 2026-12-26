@@ -1,0 +1,57 @@
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import type { AssignmentTemplateSummary } from '../model/types';
+import { usedInLabel } from '../model/template-display';
+
+interface TemplateStatusDialogProps {
+  /** The status to change to. The dialog is closed while this is null. */
+  nextStatus: 'ACTIVE' | 'ARCHIVED' | null;
+  /** Missing while a new template is not saved yet. */
+  template?: AssignmentTemplateSummary;
+  hasUnsavedChanges?: boolean;
+  pending: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+/** Confirms activating, reactivating or archiving, from the list and from the editor. */
+export function TemplateStatusDialog({
+  nextStatus,
+  template,
+  hasUnsavedChanges = false,
+  pending,
+  onConfirm,
+  onCancel,
+}: TemplateStatusDialogProps) {
+  const name = template ? `“${template.title}”` : 'this template';
+  const usedIn = template && usedInLabel(template);
+  let action = 'Activate';
+  let description =
+    "Teachers will be able to copy this template. Check the questions and correct answers first. Later edits won't reach copies teachers have already made, and it can't go back to Draft.";
+  if (nextStatus === 'ARCHIVED') {
+    action = 'Archive';
+    description = [
+      usedIn && `${usedIn}.`,
+      'Teachers can no longer copy it and it becomes read-only. Copies already made are not affected. You can reactivate it later.',
+      hasUnsavedChanges && 'Your unsaved changes will be lost.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  } else if (template?.status === 'ARCHIVED') {
+    action = 'Reactivate';
+    description = 'Teachers will be able to copy this template again.';
+  }
+
+  return (
+    <ConfirmDialog
+      open={nextStatus !== null}
+      tone={nextStatus === 'ARCHIVED' ? 'danger' : 'default'}
+      title={`${action} ${name}?`}
+      description={description}
+      confirmLabel={action}
+      pending={pending}
+      pendingLabel="Updating…"
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
+  );
+}

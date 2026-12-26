@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { LIST_SEARCH_MAX_LENGTH } from '@/lib/use-url-list-params';
 import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import {
   createAssignmentTemplate,
@@ -46,6 +47,24 @@ export function useAssignmentTemplate(id: string) {
     queryFn: () => fetchAssignmentTemplate(id),
     enabled: id !== '',
   });
+}
+
+/**
+ * A template of the course with exactly this title, for the duplicate warning. It is only a hint,
+ * so callers ignore loading and errors.
+ */
+export function useSameTitleTemplate(title: string, courseId: string) {
+  const { data } = useQuery({
+    ...assignmentTemplatesQueryOptions({
+      page: 1,
+      limit: 20,
+      courseId,
+      q: title.slice(0, LIST_SEARCH_MAX_LENGTH),
+    }),
+    placeholderData: undefined,
+    enabled: title !== '' && courseId !== '',
+  });
+  return data?.items.find((template) => template.title.toLowerCase() === title.toLowerCase());
 }
 
 function useInvalidateAssignmentTemplates() {
