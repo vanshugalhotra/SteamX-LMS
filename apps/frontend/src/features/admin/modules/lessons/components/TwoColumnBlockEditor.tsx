@@ -1,5 +1,6 @@
 // Editor for two-column blocks: spacing and split controls plus one child block per column.
 import type { CSSProperties, ReactNode } from 'react';
+import { COLUMN_GAP_PX, COLUMN_SPLIT_TRACKS } from '@/components/lesson-content/content-options';
 import { LessonIcon } from '@/components/lesson-content/lesson-icons';
 import {
   ADDABLE_BLOCKS,
@@ -19,17 +20,6 @@ const GAP_OPTIONS = COLUMN_GAPS.map((value) => ({
   label: value[0].toUpperCase() + value.slice(1),
 }));
 const SPLIT_OPTIONS = COLUMN_SPLITS.map((value) => ({ value, label: value.replace('-', ' / ') }));
-const GAP_PX: Record<(typeof COLUMN_GAPS)[number], string> = {
-  none: '0px',
-  small: '8px',
-  medium: '16px',
-  large: '32px',
-};
-const SPLIT_TRACKS: Record<(typeof COLUMN_SPLITS)[number], string> = {
-  '50-50': 'minmax(0,1fr) minmax(0,1fr)',
-  '33-67': 'minmax(0,1fr) minmax(0,2fr)',
-  '67-33': 'minmax(0,2fr) minmax(0,1fr)',
-};
 const NOT_IN_COLUMNS = { TWO_COLUMN: 'Not in columns' } as const;
 
 export function TwoColumnBlockEditor({
@@ -81,7 +71,9 @@ export function TwoColumnBlockEditor({
       </div>
       <div
         className="le-cc"
-        style={{ '--gap': GAP_PX[gap], '--split': SPLIT_TRACKS[split] } as CSSProperties}
+        style={
+          { '--gap': COLUMN_GAP_PX[gap], '--split': COLUMN_SPLIT_TRACKS[split] } as CSSProperties
+        }
       >
         {([0, 1] as const).map((column) => {
           const child = columns[column];

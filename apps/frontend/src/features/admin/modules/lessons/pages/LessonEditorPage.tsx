@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
+import { toastError } from '@/lib/toast-error';
 import { useCourseOutline } from '@/features/admin/courses/queries';
 import { LessonEditor } from '../components/LessonEditor';
 import { locateLesson } from '../model/lesson-location';
@@ -9,17 +10,28 @@ import { useLesson, useLessonContent } from '../queries';
 
 export function LessonEditorPage() {
   const { id = '' } = useParams();
+  // Keyed, so each lesson waits for its own fresh data before the editor opens.
+  return <LessonEditorLoader key={id} id={id} />;
+}
+
+function LessonEditorLoader({ id }: { id: string }) {
   const lesson = useLesson(id);
   const content = useLessonContent(id);
   // Breadcrumb, neighbours and publish state; content can be edited without them.
   const outline = useCourseOutline(lesson.data?.courseId ?? '');
   const [reloadCount, setReloadCount] = useState(0);
+  const [opened, setOpened] = useState(false);
 
-  if (lesson.isPending || content.isPending) {
+  // The editor copies the data when it mounts, so a cached copy must not open it.
+  const refreshing = [lesson, content].some(
+    (query) => query.isFetching && !query.isFetchedAfterMount,
+  );
+  if (lesson.isPending || content.isPending || (!opened && refreshing)) {
     return <div role="status" className="h-52 animate-pulse rounded-3xl bg-gray-100" />;
   }
   const error = lesson.error ?? content.error;
-  if (error || !lesson.data || !content.data) {
+  // Once open, a failed refetch must not unmount the editor and lose its edits.
+  if (!lesson.data || !content.data || (!opened && error)) {
     return (
       <RecordError
         resource="Lesson"
@@ -32,6 +44,14 @@ export function LessonEditorPage() {
       />
     );
   }
+  if (!opened) setOpened(true);
+
+  const reload = async () => {
+    const results = await Promise.all([lesson.refetch(), content.refetch()]);
+    const failed = results.find((result) => result.isError);
+    if (failed) toastError(failed.error);
+    else setReloadCount((count) => count + 1);
+  };
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-7xl">
@@ -41,11 +61,7 @@ export function LessonEditorPage() {
         content={content.data}
         location={locateLesson(outline.data, lesson.data.id)}
         onReload={() => {
-          void content.refetch().then((result) => {
-            if (result.isSuccess) {
-              setReloadCount((count) => count + 1);
-            }
-          });
+          void reload();
         }}
       />
     </div>

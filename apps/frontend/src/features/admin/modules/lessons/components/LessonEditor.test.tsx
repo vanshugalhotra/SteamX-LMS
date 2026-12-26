@@ -370,6 +370,8 @@ it('offers a reload on version conflict', async () => {
     await screen.findByText('This lesson changed while you were editing.'),
   ).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Reload latest version' }));
+  expect(onReload).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Discard and reload' }));
   expect(onReload).toHaveBeenCalledOnce();
 });
 

@@ -15,10 +15,6 @@ export interface Lesson {
   updatedAt: string;
 }
 
-export interface LessonListParams {
-  moduleId: string;
-}
-
 export interface CreateLessonPayload {
   title: string;
   audience?: LessonAudience;

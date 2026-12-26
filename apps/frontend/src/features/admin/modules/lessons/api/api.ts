@@ -4,7 +4,6 @@ import type {
   CreateLessonPayload,
   Lesson,
   LessonContent,
-  LessonListParams,
   ReorderLessonsPayload,
   SaveLessonContentPayload,
   UpdateLessonPayload,
@@ -17,11 +16,6 @@ export function createLesson(moduleId: string, payload: CreateLessonPayload) {
     method: 'POST',
     body: JSON.stringify(payload),
   });
-}
-
-/** GET /modules/:moduleId/lessons */
-export function fetchLessons(params: LessonListParams) {
-  return apiFetch<Lesson[]>(LESSON_ENDPOINTS.byModule(params.moduleId));
 }
 
 /** PUT /modules/:moduleId/lessons/order */
