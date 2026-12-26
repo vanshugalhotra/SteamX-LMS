@@ -16,11 +16,6 @@ export function createCourseModule(courseId: string, payload: CreateCourseModule
   });
 }
 
-/** GET /courses/:courseId/modules */
-export function fetchCourseModules(courseId: string) {
-  return apiFetch<CourseModule[]>(COURSE_MODULE_ENDPOINTS.byCourse(courseId));
-}
-
 /** PUT /courses/:courseId/modules/order */
 export function reorderCourseModules(courseId: string, payload: ReorderCourseModulesPayload) {
   return apiFetch<CourseModule[]>(COURSE_MODULE_ENDPOINTS.reorder(courseId), {

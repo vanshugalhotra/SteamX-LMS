@@ -23,7 +23,9 @@ import type { WatermarkIdentity } from './Watermark';
 import { getReferenceKey, type ProtectedMediaReference } from './protected-access';
 import { RICH_TEXT_CONTENT_CLASS, RICH_TEXT_EXTENSIONS } from './rich-text-extensions';
 import {
+  COLUMN_GAP_PX,
   COLUMN_GAPS,
+  COLUMN_SPLIT_TRACKS,
   COLUMN_SPLITS,
   getAccordionBody,
   MEDIA_SIZES,
@@ -77,18 +79,6 @@ const EMPTY_DOC: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] }
 export const MIN_CONTENTS_HEADINGS = 3;
 const NARROW_QUERY = '(max-width: 1000px)';
 const COPIED_RESET_MS = 1600;
-
-const COLUMN_GAP_PX: Record<(typeof COLUMN_GAPS)[number], string> = {
-  none: '0px',
-  small: '8px',
-  medium: '16px',
-  large: '32px',
-};
-const COLUMN_SPLIT_TRACKS: Record<(typeof COLUMN_SPLITS)[number], string> = {
-  '50-50': 'minmax(0,1fr) minmax(0,1fr)',
-  '33-67': 'minmax(0,1fr) minmax(0,2fr)',
-  '67-33': 'minmax(0,2fr) minmax(0,1fr)',
-};
 
 interface TocHeading {
   id: string;

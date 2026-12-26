@@ -1,4 +1,4 @@
-import { Node, mergeAttributes } from '@tiptap/core';
+import { Node, mergeAttributes, type NodeConfig } from '@tiptap/core';
 import CodeBlock from '@tiptap/extension-code-block';
 import Color from '@tiptap/extension-color';
 import Highlight from '@tiptap/extension-highlight';
@@ -11,6 +11,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import StarterKit from '@tiptap/starter-kit';
 import { TextStyle } from '@tiptap/extension-text-style';
 import { CodeHighlight } from './code-highlight';
+import { MAX_LINK_LENGTH } from './content-options';
 
 const Callout = Node.create({
   name: 'callout',
@@ -79,6 +80,13 @@ const Callout = Node.create({
   },
 });
 
+// Text colour is rendered as `data-text-color` with no `style`, which TextStyle alone does not parse.
+const PaletteTextStyle = TextStyle.extend({
+  parseHTML() {
+    return [...(this.parent?.() ?? []), { tag: 'span[data-text-color]' }];
+  },
+});
+
 const PaletteColor = Color.extend({
   addGlobalAttributes() {
     return [
@@ -118,6 +126,21 @@ const SupportedTableHeader = TableHeader.extend({ content: CELL_CONTENT });
 const SupportedTableCell = TableCell.extend({ content: CELL_CONTENT });
 const SupportedTaskItem = TaskItem.extend({ content: 'paragraph' });
 const CodeBlockWithLanguageLabel = CodeBlock.extend({
+  addAttributes() {
+    return {
+      language: {
+        default: null,
+        rendered: false,
+        // Our own HTML has `data-language`; other sources put a `language-*` class on <code>.
+        parseHTML: (element: HTMLElement) => {
+          const language =
+            element.getAttribute('data-language') ??
+            /(?:^|\s)language-(\S+)/.exec(element.querySelector('code')?.className ?? '')?.[1];
+          return language && language !== 'plain' ? language : null;
+        },
+      },
+    };
+  },
   renderHTML({ node, HTMLAttributes }) {
     const language = typeof node.attrs.language === 'string' ? node.attrs.language : '';
     const languageLabels: Record<string, string> = {
@@ -154,23 +177,50 @@ const CodeBlockWithLanguageLabel = CodeBlock.extend({
   },
 });
 
+// The backend only accepts simple blocks in quotes and list items too.
+const SUPPORTED_CONTENT: Partial<Record<string, string>> = {
+  blockquote: '(paragraph | bulletList | orderedList)+',
+  listItem: CELL_CONTENT,
+};
+// The backend rejects a list that starts at 0, so typing "0. " stays plain text.
+const NO_ZERO_START: Partial<NodeConfig> = {
+  addInputRules() {
+    const rules = this.parent?.() ?? [];
+    for (const rule of rules) rule.find = /^([1-9]\d*)\.\s$/;
+    return rules;
+  },
+};
+const SupportedStarterKit = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) => {
+      if (extension.name === 'orderedList') return extension.extend(NO_ZERO_START);
+      const content = SUPPORTED_CONTENT[extension.name];
+      return content ? extension.extend({ content }) : extension;
+    });
+  },
+});
+
 export const RICH_TEXT_EXTENSIONS = [
-  StarterKit.configure({
+  SupportedStarterKit.configure({
     heading: { levels: [1, 2, 3] },
     codeBlock: false,
     link: {
       openOnClick: false,
       autolink: false,
       protocols: ['http', 'https', 'mailto'],
+      // Stops a pasted address becoming a link with another protocol, such as ftp:.
+      shouldAutoLink: (url) =>
+        url.length <= MAX_LINK_LENGTH && !/^(?!https?:|mailto:)[a-z][a-z\d+.-]*:/i.test(url),
       HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' },
     },
   }),
   CodeBlockWithLanguageLabel,
-  TextStyle,
+  PaletteTextStyle,
   PaletteColor.configure({ types: ['textStyle'] }),
   PaletteHighlight.configure({ multicolor: true }),
-  Subscript,
-  Superscript,
+  // The backend does not accept both on the same text.
+  Subscript.extend({ excludes: 'superscript' }),
+  Superscript.extend({ excludes: 'subscript' }),
   TextAlign.configure({
     types: ['heading', 'paragraph'],
     alignments: ['left', 'center', 'right', 'justify'],

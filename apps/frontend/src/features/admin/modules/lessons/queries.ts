@@ -1,11 +1,10 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import {
   createLesson,
   deleteLesson,
   fetchLesson,
   fetchLessonContent,
-  fetchLessons,
   reorderLessons,
   saveLessonContent,
   updateLesson,
@@ -13,7 +12,6 @@ import {
 } from './api/api';
 import type {
   CreateLessonPayload,
-  LessonListParams,
   ReorderLessonsPayload,
   SaveLessonContentPayload,
   UpdateLessonPayload,
@@ -23,28 +21,16 @@ import { optimisticOutline, sortByIds } from '@/features/admin/courses/optimisti
 
 export const lessonKeys = {
   all: ['lessons'] as const,
-  list: (params: LessonListParams) => [...lessonKeys.all, 'list', params] as const,
   detail: (id: string) => [...lessonKeys.all, 'detail', id] as const,
   content: (id: string) => [...lessonKeys.all, 'content', id] as const,
 };
-
-export function lessonsQueryOptions(params: LessonListParams) {
-  return queryOptions({
-    queryKey: lessonKeys.list(params),
-    queryFn: () => fetchLessons(params),
-    enabled: params.moduleId !== '',
-  });
-}
-
-export function useLessons(params: LessonListParams) {
-  return useQuery(lessonsQueryOptions(params));
-}
 
 export function useLesson(id: string) {
   return useQuery({
     queryKey: lessonKeys.detail(id),
     queryFn: () => fetchLesson(id),
     enabled: id !== '',
+    refetchOnMount: 'always',
   });
 }
 
@@ -53,6 +39,7 @@ export function useLessonContent(id: string) {
     queryKey: lessonKeys.content(id),
     queryFn: () => fetchLessonContent(id),
     enabled: id !== '',
+    refetchOnMount: 'always',
   });
 }
 

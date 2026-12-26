@@ -252,6 +252,8 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     removeBlock,
     duplicate,
     lastRemoved,
+    // Restoring counts toward the block limit just as duplicating does.
+    undoBlocked: lastRemoved !== null && !canDuplicateBlock(blocks, lastRemoved.block),
     undoRemove,
     move,
     reorder,
