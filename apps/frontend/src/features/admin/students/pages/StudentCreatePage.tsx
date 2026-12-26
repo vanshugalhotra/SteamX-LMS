@@ -6,7 +6,7 @@ import { StudentFormLayout } from '../components/StudentFormLayout';
 export function StudentCreatePage() {
   const navigate = useNavigate();
   const backToList = () => {
-    void navigate(PATHS.admin.students);
+    void navigate(PATHS.admin.students, { replace: true });
   };
 
   return (

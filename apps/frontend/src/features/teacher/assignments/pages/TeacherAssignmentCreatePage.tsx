@@ -271,13 +271,14 @@ export function TeacherAssignmentCreatePage() {
       });
       createAttempt.renew();
       void navigate(PATHS.teacher.deliveryAssignment(id, created.id), {
+        replace: true,
         state: { from: PATHS.teacher.deliveryAssignments(id), discardChanges: true },
       });
     } catch (error) {
       if (hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
         createAttempt.renew();
         toast.message('Assignment was already created. The assignments list has been refreshed.');
-        void navigate(backTo, { state: { discardChanges: true } });
+        void navigate(backTo, { replace: true, state: { discardChanges: true } });
         return;
       }
       const mapped = mapServerBlueprintErrors(getFieldErrors(error));
@@ -496,7 +497,7 @@ export function TeacherAssignmentCreatePage() {
             type="button"
             variant="secondary"
             onClick={() => {
-              void navigate(backTo);
+              void navigate(backTo, { replace: true });
             }}
             disabled={create.isPending}
           >

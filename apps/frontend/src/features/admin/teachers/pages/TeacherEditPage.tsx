@@ -13,7 +13,7 @@ export function TeacherEditPage() {
   const { data: user, isPending, error, refetch } = useUser(id);
   const schoolNames = useSchoolNames();
   const backToList = () => {
-    void navigate(PATHS.admin.teachers);
+    void navigate(PATHS.admin.teachers, { replace: true });
   };
 
   // A student's id must not open the teacher form.

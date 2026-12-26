@@ -11,7 +11,7 @@ export function AssignmentTemplateEditPage() {
   const navigate = useNavigate();
   const [activeView, setActiveView] = useState<'build' | 'preview'>('build');
   const template = useAssignmentTemplate(id);
-  const back = () => void navigate(PATHS.admin.assignmentTemplates);
+  const back = () => void navigate(PATHS.admin.assignmentTemplates, { replace: true });
   let content;
   if (template.isPending) {
     content = (

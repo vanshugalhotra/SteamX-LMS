@@ -55,7 +55,9 @@ Destroying Foundation deletes all data.
 ## Compute and roles
 
 - ECS service `api`: ARM64, 0.5 vCPU / 1 GB, scaling at 60% CPU (1-2 tasks on both environments). Deployments are rolling
-  (100%/200%) with a circuit breaker that rolls back. The ALB health check is `/health/live`.
+  (100%/200%) with a circuit breaker that rolls back. The ALB and ECS health
+  checks use `/health/live`. `/health/ready` checks the database and is for manual diagnosis only.
+  Do not use it as a health check: a database outage would make ECS replace every task.
 - The task role can write only `media/assets/*` and `uploads/submissions/*`. It can create
   MediaConvert jobs on the Default queue and pass only the Foundation MediaConvert role. That role
   reads `media/assets/*` and writes only `media/assets/*/hls/*`.

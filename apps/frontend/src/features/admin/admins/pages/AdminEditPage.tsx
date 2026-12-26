@@ -12,7 +12,7 @@ export function AdminEditPage() {
   const navigate = useNavigate();
   const { data: user, isPending, error, refetch } = useUser(id);
   const backToList = () => {
-    void navigate(PATHS.admin.admins);
+    void navigate(PATHS.admin.admins, { replace: true });
   };
 
   // A teacher's or student's id must not open the admin form.

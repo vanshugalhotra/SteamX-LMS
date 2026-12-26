@@ -20,7 +20,7 @@ export function ClassSectionEditPage() {
   const remove = useDeleteClassSection();
   const [confirming, setConfirming] = useState(false);
   const backToList = () => {
-    void navigate(PATHS.admin.classSections);
+    void navigate(PATHS.admin.classSections, { replace: true });
   };
   const schoolName = section ? (schoolNames.get(section.schoolId) ?? '') : '';
 
@@ -28,7 +28,10 @@ export function ClassSectionEditPage() {
     remove.mutate(id, {
       onSuccess: () => {
         toast.success('Class section deleted');
-        void navigate(PATHS.admin.classSections, { state: { discardChanges: true } });
+        void navigate(PATHS.admin.classSections, {
+          replace: true,
+          state: { discardChanges: true },
+        });
       },
       onError: (e) => {
         setConfirming(false);

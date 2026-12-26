@@ -131,6 +131,7 @@ export function TeacherAssignmentTemplatePage() {
         },
       });
       void navigate(PATHS.teacher.deliveryAssignment(id, created.id), {
+        replace: true,
         state: { from: PATHS.teacher.deliveryAssignments(id), discardChanges: true },
       });
     } catch (error) {
@@ -355,7 +356,7 @@ export function TeacherAssignmentTemplatePage() {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => void navigate(backTo)}
+                onClick={() => void navigate(backTo, { replace: true })}
                 disabled={copy.isPending}
               >
                 Cancel
@@ -368,7 +369,11 @@ export function TeacherAssignmentTemplatePage() {
         )}
         {!selectedTemplate && (
           <div className="flex justify-end">
-            <Button type="button" variant="secondary" onClick={() => void navigate(backTo)}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void navigate(backTo, { replace: true })}
+            >
               Back to assignments
             </Button>
           </div>

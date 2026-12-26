@@ -7,10 +7,13 @@ export function CourseCreatePage() {
   const navigate = useNavigate();
   const openCurriculum = (createdCourseId: string) => {
     // The curriculum page reads this to open its "Add module" dialog.
-    void navigate(PATHS.admin.courseCurriculum(createdCourseId), { state: { addModule: true } });
+    void navigate(PATHS.admin.courseCurriculum(createdCourseId), {
+      replace: true,
+      state: { addModule: true },
+    });
   };
   const cancel = () => {
-    void navigate(PATHS.admin.courses);
+    void navigate(PATHS.admin.courses, { replace: true });
   };
 
   return (

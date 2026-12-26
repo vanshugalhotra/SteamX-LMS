@@ -14,10 +14,10 @@ export function SchoolEditPage() {
   const session = useSession();
   const { data: school, isPending, error, refetch } = useSchool(id);
   const backToSchool = () => {
-    void navigate(PATHS.admin.schoolView(id));
+    void navigate(PATHS.admin.schoolView(id), { replace: true });
   };
   const leaveDeletedSchool = () => {
-    void navigate(PATHS.admin.schools, { state: { discardChanges: true } });
+    void navigate(PATHS.admin.schools, { replace: true, state: { discardChanges: true } });
   };
 
   let content;

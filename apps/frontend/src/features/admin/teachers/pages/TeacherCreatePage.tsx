@@ -8,7 +8,7 @@ export function TeacherCreatePage() {
   const navigate = useNavigate();
   const preset = usePresetSchool();
   const backToList = () => {
-    void navigate(PATHS.admin.teachers);
+    void navigate(PATHS.admin.teachers, { replace: true });
   };
 
   return (

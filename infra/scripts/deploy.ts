@@ -8,7 +8,7 @@ import {
   assertCleanWorkingTree,
   assertHeadIsOriginMain,
   confirmAction,
-  getGitShortSha,
+  getGitSha,
   ensureRdsAvailable,
   rdsExists,
   run,
@@ -81,7 +81,7 @@ async function main(): Promise<void> {
   if (config.protectData) {
     assertHeadIsOriginMain();
   }
-  const sha = getGitShortSha();
+  const sha = getGitSha();
   await confirmAction(config, `Deploy ${target}`, deployConsequences(targets, sha));
 
   for (const t of targets) {

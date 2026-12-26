@@ -11,7 +11,7 @@ export function CourseEditPage() {
   const navigate = useNavigate();
   const { data: course, isPending, error, refetch } = useCourse(id);
   const backToList = () => {
-    void navigate(PATHS.admin.courses);
+    void navigate(PATHS.admin.courses, { replace: true });
   };
 
   let content;

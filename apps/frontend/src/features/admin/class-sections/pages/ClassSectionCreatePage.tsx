@@ -8,7 +8,7 @@ export function ClassSectionCreatePage() {
   const navigate = useNavigate();
   const preset = usePresetSchool();
   const backToList = () => {
-    void navigate(PATHS.admin.classSections);
+    void navigate(PATHS.admin.classSections, { replace: true });
   };
 
   return (

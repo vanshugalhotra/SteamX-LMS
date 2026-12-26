@@ -22,7 +22,7 @@ export function SchoolCreatePage() {
         <SchoolForm
           onDone={setCreated}
           onCancel={() => {
-            void navigate(PATHS.admin.schools);
+            void navigate(PATHS.admin.schools, { replace: true });
           }}
         />
       )}
