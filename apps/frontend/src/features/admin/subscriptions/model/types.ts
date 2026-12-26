@@ -15,11 +15,14 @@ export interface Subscription {
   status: SubscriptionStatus;
   /** Only on the current (ACTIVE) term; null for UPCOMING and EXPIRED. */
   activeDeliveries: number | null;
+  /** The following term of the same school and course. It may start after a gap. */
+  nextTerm: { startDate: string; endDate: string } | null;
 }
 
 export interface SubscriptionListParams {
   page: number;
   limit: number;
+  q?: string;
   schoolId?: string;
   courseId?: string;
   status?: SubscriptionStatus;

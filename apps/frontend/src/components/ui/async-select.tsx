@@ -13,6 +13,10 @@ export interface AsyncSearchResult {
   options: AsyncOption[];
   isPending: boolean;
   isError: boolean;
+  /** True while `options` still belong to an earlier search text. */
+  isStale?: boolean;
+  /** Matches on the server, when `options` may hold only the first of them. */
+  total?: number;
 }
 
 export interface AsyncSelectProps {
@@ -28,6 +32,8 @@ export interface AsyncSelectProps {
   initialLabel?: string;
   excludeValues?: readonly string[];
   placeholder?: string;
+  /** Shown when nothing matches. Say who is left out, if that is not obvious. */
+  emptyText?: string;
   className?: string;
   maxLength?: number;
   disabled?: boolean;
@@ -46,6 +52,7 @@ export function AsyncSelect({
   initialLabel = '',
   excludeValues = [],
   placeholder,
+  emptyText = 'No results found.',
   className,
   maxLength = 120,
   disabled,
@@ -56,7 +63,14 @@ export function AsyncSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<AsyncOption | null>(null);
-  const { options: searchOptions, isPending, isError } = useSearch(query, searchContext);
+  const {
+    options: searchOptions,
+    isPending,
+    isError,
+    isStale = false,
+    total = 0,
+  } = useSearch(query, searchContext);
+  const isSearching = isPending || isStale;
   const options = searchOptions.filter((option) => !excludeValues.includes(option.value));
   const [active, setActive] = useState(0);
 
@@ -82,7 +96,8 @@ export function AsyncSelect({
       setActive((i) => Math.max(i - 1, 0));
     } else if (e.key === 'Enter' && open) {
       e.preventDefault();
-      if (active < options.length) choose(options[active]);
+      // Old results do not match the typed text, so Enter would pick the wrong record.
+      if (!isStale && active < options.length) choose(options[active]);
     } else if (e.key === 'Escape') {
       setOpen(false);
     }
@@ -156,10 +171,9 @@ export function AsyncSelect({
           role="listbox"
           className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-white p-1 text-neutral-800 shadow-overlay"
         >
-          {isPending && <li className="px-3 py-2 text-sm text-neutral-600">Searching…</li>}
           {isError && <li className="px-3 py-2 text-sm text-danger-ink">Couldn't load results.</li>}
-          {!isPending && !isError && options.length === 0 && (
-            <li className="px-3 py-2 text-sm text-neutral-600">No results found.</li>
+          {!isSearching && !isError && options.length === 0 && (
+            <li className="px-3 py-2 text-sm text-neutral-600">{emptyText}</li>
           )}
           {options.map((option, index) => (
             <li
@@ -187,6 +201,13 @@ export function AsyncSelect({
               )}
             </li>
           ))}
+          {/* Below the options, so they do not move while the user types. */}
+          {isSearching && <li className="px-3 py-2 text-sm text-neutral-600">Searching…</li>}
+          {!isSearching && !isError && total > searchOptions.length && (
+            <li className="px-3 py-2 text-sm text-neutral-600">
+              Showing {options.length} of {total}. Keep typing.
+            </li>
+          )}
         </ul>
       )}
     </div>

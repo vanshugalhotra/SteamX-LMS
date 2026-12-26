@@ -4,25 +4,55 @@ import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
-import { formatDate } from '@/lib/date-helper';
-import { PATHS } from '@/lib/paths';
+import { Badge } from '@/components/ui/badge';
+import { formatDayMonthYear } from '@/lib/date-helper';
+import { PATHS, withParams } from '@/lib/paths';
+import { plural } from '@/lib/plural';
+import { useReturnState } from '@/lib/use-return-state';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { SubscriptionStatusBadge } from './SubscriptionStatusBadge';
+import { getDaysLeft, isRenewedWithoutGap } from '../model/rules';
 import type { Subscription } from '../model/types';
 import { useRevokeSubscription } from '../queries';
 import { getCourseAccent } from '@/lib/course-accent';
 
-const SUBSCRIPTION_DATE_FORMAT: Intl.DateTimeFormatOptions = {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-};
+/** Revoking a term that has not started deletes it, so nobody loses access. */
+function getRevokeCopy({ status, courseTitle, schoolName, activeDeliveries }: Subscription) {
+  if (status === 'UPCOMING') {
+    return {
+      action: 'Cancel term',
+      title: 'Cancel this upcoming term?',
+      description: `${courseTitle} for ${schoolName}. It will be deleted. Current access does not change.`,
+      confirmLabel: 'Cancel term',
+      pendingLabel: 'Cancelling…',
+      done: 'Upcoming term cancelled',
+    };
+  }
+  const affected = activeDeliveries
+    ? `${plural(activeDeliveries, 'active delivery', 'active deliveries')} ${activeDeliveries === 1 ? 'loses' : 'lose'} access right away.`
+    : 'The school loses access to this course right away.';
+  return {
+    action: 'Revoke',
+    title: `Revoke ${courseTitle} for ${schoolName}?`,
+    description: `${affected} This can't be undone.`,
+    confirmLabel: 'Revoke subscription',
+    pendingLabel: 'Revoking…',
+    done: 'Subscription revoked',
+  };
+}
 
-function formatSubscriptionDate(value: string) {
-  return formatDate(`${value}T00:00:00`, 'en-GB', SUBSCRIPTION_DATE_FORMAT);
+/** What the end date means for the school, or null when nothing needs attention. */
+function getEndNote(subscription: Subscription, daysLeft: number | null) {
+  if (daysLeft !== null) {
+    return "After the end date, students lose access and teachers can't grade.";
+  }
+  if (subscription.status === 'EXPIRED' && !subscription.nextTerm) {
+    return 'Renew to restore access. Nothing was deleted.';
+  }
+  return null;
 }
 
 interface SubscriptionCardProps {
@@ -33,15 +63,19 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
   const [revokeOpen, setRevokeOpen] = useState(false);
   const revoke = useRevokeSubscription();
   // Only the current term reports usage; other terms' caps don't apply to today's deliveries.
-  const { activeDeliveries, maxDeliveries } = subscription;
+  const { activeDeliveries, maxDeliveries, nextTerm } = subscription;
   const usage =
     activeDeliveries === null ? null : Math.min(100, (activeDeliveries / maxDeliveries) * 100);
-  const term = `${formatSubscriptionDate(subscription.startDate)} – ${formatSubscriptionDate(subscription.endDate)}`;
+  const term = `${formatDayMonthYear(subscription.startDate)} – ${formatDayMonthYear(subscription.endDate)}`;
+  const daysLeft = getDaysLeft(subscription);
+  const endNote = getEndNote(subscription, daysLeft);
+  const revokeCopy = getRevokeCopy(subscription);
+  const returnState = useReturnState();
   const confirmRevoke = async () => {
     try {
       await revoke.mutateAsync(subscription.id);
       setRevokeOpen(false);
-      toast.success('Subscription revoked');
+      toast.success(revokeCopy.done);
     } catch (error) {
       toastError(error);
     }
@@ -70,24 +104,50 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
       </div>
       <div className="space-y-3 p-4">
         <div className="min-w-0">
-          <h2 className="text-[13px] font-semibold">
+          <h2 className="text-sm font-semibold">
             <Link
               to={PATHS.admin.subscriptionEdit(subscription.id)}
+              state={returnState}
               className={cn(stretchedLinkClass, 'truncate')}
             >
               {subscription.courseTitle}
             </Link>
           </h2>
-          <p className="mt-0.5 truncate text-[11px] text-gray-600">{subscription.schoolName}</p>
+          <p className="mt-0.5 truncate text-xs text-neutral-600">{subscription.schoolName}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SubscriptionStatusBadge status={subscription.status} />
-          <span className="rounded-full bg-brand-chip px-2.5 py-1 text-[10px] font-semibold text-brand-navy">
-            {activeDeliveries === null
-              ? `Up to ${String(maxDeliveries)} ${maxDeliveries === 1 ? 'delivery' : 'deliveries'}`
-              : `${String(activeDeliveries)} of ${String(maxDeliveries)} deliveries`}
-          </span>
+          {daysLeft !== null && (
+            <Badge variant="warning">
+              {daysLeft === 0 ? 'Ends today' : `Ends in ${plural(daysLeft, 'day')}`}
+            </Badge>
+          )}
+          {activeDeliveries === null ? (
+            <Badge>{`Up to ${plural(maxDeliveries, 'delivery', 'deliveries')}`}</Badge>
+          ) : (
+            <Link
+              to={withParams(PATHS.admin.deliveries, {
+                schoolId: subscription.schoolId,
+                courseId: subscription.courseId,
+                status: 'ACTIVE',
+              })}
+              className="relative z-10 text-xs font-medium text-primary-dark underline"
+            >
+              {activeDeliveries} of {plural(maxDeliveries, 'delivery', 'deliveries')}
+            </Link>
+          )}
+          {activeDeliveries !== null && activeDeliveries >= maxDeliveries && (
+            <Badge variant="warning">Limit reached</Badge>
+          )}
         </div>
+        {endNote && <p className="text-xs text-neutral-600">{endNote}</p>}
+        {nextTerm && (
+          <p className="text-xs text-neutral-600">
+            {isRenewedWithoutGap(subscription)
+              ? `Renewed until ${formatDayMonthYear(nextTerm.endDate)}`
+              : `Next term: ${formatDayMonthYear(nextTerm.startDate)} – ${formatDayMonthYear(nextTerm.endDate)}`}
+          </p>
+        )}
         {usage !== null && (
           <div
             role="progressbar"
@@ -106,6 +166,7 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
         <div className="relative z-10 flex flex-wrap gap-2">
           <ButtonLink
             to={PATHS.admin.subscriptionEdit(subscription.id)}
+            state={returnState}
             variant="secondary"
             size="sm"
             className="flex-1"
@@ -113,14 +174,17 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
             <Pencil className="size-3.5" aria-hidden="true" />
             Edit
           </ButtonLink>
-          <ButtonLink
-            to={PATHS.admin.subscriptionRenew(subscription.id)}
-            variant="secondary"
-            size="sm"
-            className="flex-1"
-          >
-            Renew
-          </ButtonLink>
+          {!nextTerm && (
+            <ButtonLink
+              to={PATHS.admin.subscriptionRenew(subscription.id)}
+              state={returnState}
+              variant="secondary"
+              size="sm"
+              className="flex-1"
+            >
+              Renew
+            </ButtonLink>
+          )}
           {subscription.status !== 'EXPIRED' && (
             <Button
               type="button"
@@ -132,7 +196,7 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
                 setRevokeOpen(true);
               }}
             >
-              Revoke
+              {revokeCopy.action}
             </Button>
           )}
         </div>
@@ -140,11 +204,12 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
       <ConfirmDialog
         open={revokeOpen}
         tone="danger"
-        title={`Revoke ${subscription.courseTitle} for ${subscription.schoolName}?`}
-        description="Teachers and students lose access to the course immediately. This cannot be undone."
-        confirmLabel="Revoke subscription"
+        title={revokeCopy.title}
+        description={revokeCopy.description}
+        confirmLabel={revokeCopy.confirmLabel}
+        cancelLabel="Keep term"
         pending={revoke.isPending}
-        pendingLabel="Revoking…"
+        pendingLabel={revokeCopy.pendingLabel}
         onConfirm={() => {
           void confirmRevoke();
         }}

@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TestRouter } from '@/test/TestRouter';
 import { ApiError } from '@/lib/api-client';
 import type { Delivery, DeliveryEnrollment } from '../model/types';
 import { DeliveryStudentsPanel } from './DeliveryStudentsPanel';
@@ -31,8 +32,8 @@ vi.mock('../queries', () => ({
     variables: mocks.removeVariables,
   }),
 }));
-vi.mock('@/features/admin/users/queries', () => ({
-  useActiveStudentSearch: mocks.studentSearch,
+vi.mock('@/features/deliveries/queries', () => ({
+  useEnrollableStudentSearch: mocks.studentSearch,
 }));
 
 const delivery: Delivery = {
@@ -44,6 +45,8 @@ const delivery: Delivery = {
   status: 'ACTIVE',
   displayName: 'Robotics - Grade 5 Blue - 2026-27',
   subscriptionActive: true,
+  activeTeachers: [{ id: 'teacher-1', name: 'Ava Rivers' }],
+  activeStudentCount: 24,
   createdAt: '2026-11-18T00:00:00.000Z',
   updatedAt: '2026-11-18T00:00:00.000Z',
 };
@@ -67,7 +70,6 @@ const enrollment = (
 const studentSearchOptions = [
   { value: 'student-ada', label: 'Ada Student', description: 'STU-001' },
   { value: 'student-bea', label: 'Bea Student', description: 'STU-002' },
-  { value: 'active-student', label: 'Already Active', description: 'STU-003' },
 ];
 
 let rows: DeliveryEnrollment[] = [];
@@ -95,42 +97,36 @@ beforeEach(() => {
 });
 
 async function chooseStudent(user: ReturnType<typeof userEvent.setup>, optionName: string) {
-  await user.click(screen.getByRole('combobox', { name: 'Search active students' }));
+  await user.click(screen.getByRole('combobox', { name: 'Search students to enroll' }));
   await user.click(screen.getByRole('option', { name: optionName }));
 }
 
 describe('DeliveryStudentsPanel enrollment lifecycle', () => {
-  it('searches in the delivery school and omits active students visible on the roster page', async () => {
+  it('searches the students who can be added to this delivery', async () => {
     const user = userEvent.setup();
-    rows = [enrollment('ACTIVE', 'active-student')];
-    total = 1;
-    render(<DeliveryStudentsPanel delivery={delivery} />);
+    render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
 
-    expect(mocks.studentSearch).toHaveBeenCalledWith('', 'school-id');
-    await user.click(screen.getByRole('combobox', { name: 'Search active students' }));
+    expect(mocks.studentSearch).toHaveBeenCalledWith('', 'delivery-id');
+    await user.click(screen.getByRole('combobox', { name: 'Search students to enroll' }));
 
     expect(screen.getByRole('option', { name: 'Ada Student STU-001' })).toBeInTheDocument();
-    expect(
-      screen.queryByRole('option', { name: 'Already Active STU-003' }),
-    ).not.toBeInTheDocument();
-
     await user.click(screen.getByRole('option', { name: 'Ada Student STU-001' }));
     expect(screen.getByRole('list', { name: 'Selected students' })).toHaveTextContent(
       'Ada Student',
     );
-    expect(screen.getByText(/1 selected/)).toBeInTheDocument();
   });
 
   it('defaults to Active and sends selected status or an unfiltered All query', async () => {
     const user = userEvent.setup();
     total = 25;
-    render(<DeliveryStudentsPanel delivery={delivery} />);
+    render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
 
     expect(screen.getByRole('button', { name: 'Active' })).toHaveAttribute('aria-pressed', 'true');
     expect(mocks.list).toHaveBeenLastCalledWith({
       deliveryId: 'delivery-id',
       page: 1,
       limit: 20,
+      q: '',
       status: 'ACTIVE',
     });
 
@@ -139,6 +135,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
       deliveryId: 'delivery-id',
       page: 2,
       limit: 20,
+      q: '',
       status: 'ACTIVE',
     });
 
@@ -147,6 +144,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
       deliveryId: 'delivery-id',
       page: 1,
       limit: 20,
+      q: '',
       status: 'REMOVED',
     });
 
@@ -155,6 +153,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
       deliveryId: 'delivery-id',
       page: 1,
       limit: 20,
+      q: '',
       status: undefined,
     });
   });
@@ -166,7 +165,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
       enrollment('COMPLETED', 'completed-student'),
     ];
     total = rows.length;
-    render(<DeliveryStudentsPanel delivery={delivery} />);
+    render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
 
     expect(screen.getAllByText('Active')).toHaveLength(2);
     expect(screen.getAllByText('Removed')).toHaveLength(2);
@@ -189,7 +188,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
       const user = userEvent.setup();
       rows = [enrollment(status)];
       mocks.enroll.mockResolvedValue({ enrolled: 0, reactivated: 1, alreadyEnrolled: 0 });
-      render(<DeliveryStudentsPanel delivery={delivery} />);
+      render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
 
       await user.click(screen.getByRole('button', { name: 'Reactivate' }));
 
@@ -199,18 +198,17 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
           body: { studentIds: ['student-id'] },
         });
       });
-      expect(mocks.toastSuccess).toHaveBeenCalledWith('Student reactivated');
+      expect(mocks.toastSuccess).toHaveBeenCalledWith(`${status} student is active again`);
     },
   );
 
   it('submits all selected IDs, reports backend counts, and clears selections', async () => {
     const user = userEvent.setup();
     mocks.enroll.mockResolvedValue({ enrolled: 1, reactivated: 1, alreadyEnrolled: 2 });
-    render(<DeliveryStudentsPanel delivery={delivery} />);
+    render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
 
     await chooseStudent(user, 'Ada Student STU-001');
     await chooseStudent(user, 'Bea Student STU-002');
-    expect(screen.getByText(/2 selected/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Enroll 2 students' }));
 
@@ -221,10 +219,49 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
       });
     });
     expect(mocks.toastSuccess).toHaveBeenCalledWith(
-      'Enrollment results: 1 enrolled, 1 reactivated, 2 already enrolled',
+      '1 student enrolled, 1 reactivated, 2 already enrolled',
     );
     expect(screen.queryByRole('list', { name: 'Selected students' })).not.toBeInTheDocument();
-    expect(screen.getByText(/0 selected/)).toBeInTheDocument();
+  });
+
+  it('names the student who stopped the whole request', async () => {
+    const user = userEvent.setup();
+    mocks.enroll.mockRejectedValue(
+      new ApiError(409, 'x', {
+        code: 'STUDENT_NOT_ACTIVE',
+        details: { studentIds: ['student-bea'] },
+      }),
+    );
+    render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
+
+    await chooseStudent(user, 'Ada Student STU-001');
+    await chooseStudent(user, 'Bea Student STU-002');
+    await user.click(screen.getByRole('button', { name: 'Enroll 2 students' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bea Student is inactive. No students were added. Remove the student with the problem and try again.',
+    );
+  });
+
+  it('searches the enrolled students and says what an empty tab means', async () => {
+    const user = userEvent.setup();
+    render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
+
+    expect(screen.getByText('No students yet')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Removed' }));
+    expect(screen.getByText('No removed students')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search enrolled students' }), 'drew');
+    await waitFor(() => {
+      expect(mocks.list).toHaveBeenLastCalledWith({
+        deliveryId: 'delivery-id',
+        page: 1,
+        limit: 20,
+        q: 'drew',
+        status: 'REMOVED',
+      });
+    });
+    expect(screen.getByText('No students match your search')).toBeInTheDocument();
   });
 
   it('rejects empty submissions and keeps selected students after an error', async () => {
@@ -232,7 +269,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
     mocks.enroll.mockRejectedValue(
       new ApiError(409, 'Delivery is inactive', { code: 'DELIVERY_NOT_ACTIVE' }),
     );
-    render(<DeliveryStudentsPanel delivery={delivery} />);
+    render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
 
     expect(screen.getByRole('button', { name: 'Enroll students' })).toBeDisabled();
     await chooseStudent(user, 'Ada Student STU-001');
@@ -246,7 +283,9 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
 
   it('shows a loading label and disables batch controls while enrolling', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<DeliveryStudentsPanel delivery={delivery} />);
+    const { rerender } = render(<DeliveryStudentsPanel delivery={delivery} />, {
+      wrapper: TestRouter,
+    });
     await chooseStudent(user, 'Ada Student STU-001');
     mocks.enrollIsPending = true;
     mocks.enrollVariables = {
@@ -256,26 +295,27 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
     rerender(<DeliveryStudentsPanel delivery={delivery} />);
 
     expect(screen.getByRole('button', { name: 'Enrolling…' })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'Search active students' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Search students to enroll' })).toBeDisabled();
   });
 
   it('disables batch enrollment when delivery or subscription eligibility blocks it', () => {
     const { rerender } = render(
       <DeliveryStudentsPanel delivery={{ ...delivery, status: 'INACTIVE' }} />,
+      { wrapper: TestRouter },
     );
     expect(screen.getByRole('button', { name: 'Enroll students' })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'Search active students' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Search students to enroll' })).toBeDisabled();
 
     rerender(<DeliveryStudentsPanel delivery={{ ...delivery, subscriptionActive: false }} />);
     expect(screen.getByRole('button', { name: 'Enroll students' })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'Search active students' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Search students to enroll' })).toBeDisabled();
   });
 
   it('shows a loading label and disables reactivation while the request is pending', () => {
     rows = [enrollment('REMOVED')];
     mocks.enrollIsPending = true;
     mocks.enrollVariables = { deliveryId: 'delivery-id', body: { studentIds: ['student-id'] } };
-    render(<DeliveryStudentsPanel delivery={delivery} />);
+    render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
 
     expect(screen.getByRole('button', { name: 'Reactivating…' })).toBeDisabled();
   });
@@ -284,6 +324,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
     rows = [enrollment('REMOVED')];
     const { rerender } = render(
       <DeliveryStudentsPanel delivery={{ ...delivery, status: 'INACTIVE' }} />,
+      { wrapper: TestRouter },
     );
 
     expect(screen.getByRole('button', { name: 'Reactivate' })).toBeDisabled();
@@ -297,7 +338,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
     rows = [enrollment('ACTIVE')];
     total = 1;
     mocks.remove.mockResolvedValue(undefined);
-    render(<DeliveryStudentsPanel delivery={delivery} />);
+    render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
 
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     const dialog = screen.getByRole('dialog', {
@@ -320,7 +361,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
     mocks.enroll.mockRejectedValue(
       new ApiError(409, 'Delivery is inactive', { code: 'DELIVERY_NOT_ACTIVE' }),
     );
-    render(<DeliveryStudentsPanel delivery={delivery} />);
+    render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
 
     await user.click(screen.getByRole('button', { name: 'Reactivate' }));
 

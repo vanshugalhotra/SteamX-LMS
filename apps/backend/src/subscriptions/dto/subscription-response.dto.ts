@@ -1,6 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { SubscriptionStatus } from '../../entitlement/subscription-term.js';
 
+export class SubscriptionNextTermDto {
+  @ApiProperty({ format: 'date' })
+  startDate!: string;
+
+  @ApiProperty({ format: 'date' })
+  endDate!: string;
+}
+
 export class SubscriptionResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -41,4 +49,13 @@ export class SubscriptionResponseDto {
       'null for UPCOMING and EXPIRED terms.',
   })
   activeDeliveries!: number | null;
+
+  @ApiProperty({
+    type: SubscriptionNextTermDto,
+    nullable: true,
+    description:
+      'The term that follows this one for the same school and course, or null when this is the latest. ' +
+      'It may start after a gap.',
+  })
+  nextTerm!: SubscriptionNextTermDto | null;
 }

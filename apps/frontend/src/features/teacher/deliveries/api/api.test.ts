@@ -15,6 +15,8 @@ const delivery: TeacherDelivery = {
   status: 'INACTIVE',
   displayName: 'Robotics - Grade 5 Blue - 2026-27',
   subscriptionActive: false,
+  activeTeachers: [{ id: 'teacher-1', name: 'Ava Rivers' }],
+  activeStudentCount: 24,
   createdAt: '2026-11-18T00:00:00.000Z',
   updatedAt: '2026-11-18T00:00:00.000Z',
 };

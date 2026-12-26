@@ -53,6 +53,8 @@ const delivery = {
   status: 'ACTIVE',
   displayName: 'Robotics - Grade 5',
   subscriptionActive: true,
+  activeTeachers: [] as { id: string; name: string }[],
+  activeStudentCount: 24,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 } as const;

@@ -24,20 +24,10 @@ vi.mock('@/features/admin/courses/queries', () => ({
     isError: false,
     refetch: vi.fn(),
   }),
-  useCourseSearch: () => ({
-    options: [{ value: '22222222-2222-4222-8222-222222222222', label: 'Robotics' }],
-    isPending: false,
-    isError: false,
-  }),
 }));
 
 vi.mock('@/features/admin/schools/queries', () => ({
   useAnySchoolSearch: () => ({
-    options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'North School' }],
-    isPending: false,
-    isError: false,
-  }),
-  useAnySchoolSearchWhenEnabled: () => ({
     options: [{ value: '11111111-1111-4111-8111-111111111111', label: 'North School' }],
     isPending: false,
     isError: false,
@@ -55,6 +45,8 @@ const delivery: Delivery = {
   status: 'ACTIVE',
   displayName: 'Robotics - Grade 5 Blue - 2026-27',
   subscriptionActive: true,
+  activeTeachers: [{ id: 'teacher-1', name: 'Ava Rivers' }],
+  activeStudentCount: 24,
   createdAt: '2026-11-18T00:00:00.000Z',
   updatedAt: '2026-11-18T00:00:00.000Z',
 };
@@ -98,7 +90,8 @@ describe('DeliveriesPage', () => {
     await screen.findByText('Grade 5 Blue · 2026-27');
     expect(mockedFetchDeliveries).toHaveBeenNthCalledWith(1, {
       page: 1,
-      limit: 20,
+      limit: 21,
+      q: '',
       schoolId: undefined,
       courseId: undefined,
       academicYear: undefined,
@@ -115,7 +108,8 @@ describe('DeliveriesPage', () => {
     await waitFor(() => {
       expect(mockedFetchDeliveries).toHaveBeenLastCalledWith({
         page: 1,
-        limit: 20,
+        limit: 21,
+        q: '',
         schoolId: '11111111-1111-4111-8111-111111111111',
         courseId: '22222222-2222-4222-8222-222222222222',
         academicYear: undefined,
@@ -123,5 +117,21 @@ describe('DeliveriesPage', () => {
         sort: 'created',
       });
     });
+    expect(screen.getByRole('link', { name: 'Create delivery' })).toHaveAttribute(
+      'href',
+      `${PATHS.admin.deliveryNew}?schoolId=${delivery.schoolId}&courseId=${delivery.course.id}`,
+    );
+  });
+
+  it('sends the search text and treats it as a filter', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Grade 5 Blue · 2026-27');
+    mockedFetchDeliveries.mockResolvedValue({ items: [], page: 1, limit: 21, total: 0 });
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search deliveries' }), 'blue');
+
+    expect(await screen.findByText('No deliveries match your filters')).toBeInTheDocument();
+    expect(mockedFetchDeliveries).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'blue' }));
   });
 });

@@ -1,27 +1,22 @@
 import type { ReactNode } from 'react';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
-import { PATHS } from '@/lib/paths';
 
 interface SubscriptionFormLayoutProps {
   title: string;
   subtitle: string;
-  backLabel?: string;
+  /** The list view the admin came from. */
+  backTo: string;
   children: ReactNode;
 }
 
 export function SubscriptionFormLayout({
   title,
   subtitle,
-  backLabel = 'Subscriptions',
+  backTo,
   children,
 }: SubscriptionFormLayoutProps) {
   return (
-    <FormPageLayout
-      title={title}
-      subtitle={subtitle}
-      backTo={PATHS.admin.subscriptions}
-      backLabel={backLabel}
-    >
+    <FormPageLayout title={title} subtitle={subtitle} backTo={backTo} backLabel="Subscriptions">
       {children}
     </FormPageLayout>
   );

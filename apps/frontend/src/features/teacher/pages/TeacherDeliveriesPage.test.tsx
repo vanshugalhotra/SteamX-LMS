@@ -64,6 +64,8 @@ const delivery: TeacherDelivery = {
   status: 'INACTIVE',
   displayName: 'Robotics - Grade 5 Blue - 2026-27',
   subscriptionActive: false,
+  activeTeachers: [{ id: 'teacher-1', name: 'Ava Rivers' }],
+  activeStudentCount: 24,
   createdAt: '2026-11-18T00:00:00.000Z',
   updatedAt: '2026-11-18T00:00:00.000Z',
 };
@@ -97,7 +99,7 @@ beforeEach(() => {
   mockedFetchTeacherDeliveries.mockResolvedValue({
     items: [delivery],
     page: 1,
-    limit: 20,
+    limit: 21,
     total: 1,
   });
   mockedFetchDeliveryReleaseOutline.mockReset();
@@ -116,7 +118,7 @@ describe('TeacherDeliveriesPage', () => {
     mockedFetchTeacherDeliveries.mockResolvedValue({
       items: [],
       page: 1,
-      limit: 20,
+      limit: 21,
       total: 0,
     });
     renderPage();
@@ -131,7 +133,7 @@ describe('TeacherDeliveriesPage', () => {
       .mockResolvedValueOnce({
         items: [delivery],
         page: 1,
-        limit: 20,
+        limit: 21,
         total: 1,
       });
     renderPage();
@@ -152,7 +154,6 @@ describe('TeacherDeliveriesPage', () => {
     expect(cardLink).toHaveAttribute('href', PATHS.teacher.delivery(delivery.id));
     expect(screen.getByText('Robotics')).toBeInTheDocument();
     expect(cardLink).toHaveTextContent('Inactive');
-    expect(cardLink).toHaveTextContent('Subscription inactive');
     expect(await screen.findByText('1 of 2 lessons released')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Lessons' })).toHaveAttribute(
       'href',
@@ -187,7 +188,7 @@ describe('TeacherDeliveriesPage', () => {
     await waitFor(() => {
       expect(mockedFetchTeacherDeliveries).toHaveBeenLastCalledWith({
         page: 1,
-        limit: 20,
+        limit: 21,
         status: 'INACTIVE',
       });
     });
@@ -216,21 +217,21 @@ describe('TeacherDeliveriesPage', () => {
       .mockResolvedValueOnce({
         items: [delivery],
         page: 1,
-        limit: 20,
-        total: 21,
+        limit: 21,
+        total: 22,
       })
       .mockResolvedValueOnce({
         items: [{ ...delivery, id: 'delivery-2' }],
         page: 2,
-        limit: 20,
-        total: 21,
+        limit: 21,
+        total: 22,
       });
     renderPage();
 
-    await screen.findByText('Showing 1-20 of 21');
+    await screen.findByText('Showing 1-21 of 22');
     await user.click(screen.getByRole('button', { name: 'Next' }));
 
-    expect(await screen.findByText('Showing 21-21 of 21')).toBeInTheDocument();
-    expect(mockedFetchTeacherDeliveries).toHaveBeenLastCalledWith({ page: 2, limit: 20 });
+    expect(await screen.findByText('Showing 22-22 of 22')).toBeInTheDocument();
+    expect(mockedFetchTeacherDeliveries).toHaveBeenLastCalledWith({ page: 2, limit: 21 });
   });
 });

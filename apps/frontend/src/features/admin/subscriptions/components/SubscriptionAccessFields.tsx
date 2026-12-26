@@ -1,4 +1,4 @@
-import { Controller, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form';
+import { Controller, type Control, type FieldErrors } from 'react-hook-form';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect } from '@/components/ui/async-select';
@@ -11,7 +11,6 @@ import type { SubscriptionFormValues } from '../model/schemas';
 
 interface SubscriptionAccessFieldsProps {
   control: Control<SubscriptionFormValues>;
-  register: UseFormRegister<SubscriptionFormValues>;
   errors: FieldErrors<SubscriptionFormValues>;
   disabled: boolean;
   courses: ReturnType<typeof useCourses>;
@@ -20,14 +19,13 @@ interface SubscriptionAccessFieldsProps {
 
 export function SubscriptionAccessFields({
   control,
-  register,
   errors,
   disabled,
   courses,
   presetSchoolName,
 }: SubscriptionAccessFieldsProps) {
   return (
-    <FormSection title="Access">
+    <FormSection title="Access" description="School, course and start date can't be changed later.">
       <div className="grid gap-x-4 sm:grid-cols-2">
         <FormField label="School *" error={errors.schoolId?.message}>
           {(aria) => (
@@ -50,21 +48,28 @@ export function SubscriptionAccessFields({
         </FormField>
         <FormField label="Course *" error={errors.courseId?.message}>
           {(aria) => (
-            <Select
-              {...aria}
-              {...register('courseId')}
-              disabled={disabled || courses.isPending || courses.isError}
-              className="w-full"
-            >
-              <option value="">
-                {courses.isPending ? 'Loading published courses…' : 'Select course'}
-              </option>
-              {courses.data?.items.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {course.title}
-                </option>
-              ))}
-            </Select>
+            // Controlled, so a course from the URL is selected once the options load.
+            <Controller
+              control={control}
+              name="courseId"
+              render={({ field }) => (
+                <Select
+                  {...aria}
+                  {...field}
+                  disabled={disabled || courses.isPending || courses.isError}
+                  className="w-full"
+                >
+                  <option value="">
+                    {courses.isPending ? 'Loading published courses…' : 'Select course'}
+                  </option>
+                  {courses.data?.items.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.title}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            />
           )}
         </FormField>
         {courses.isError && (

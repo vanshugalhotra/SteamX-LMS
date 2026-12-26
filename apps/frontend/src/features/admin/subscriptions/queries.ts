@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { deliveryReadKeys } from '@/features/deliveries/queries';
 import {
   createSubscription,
   fetchSubscription,
@@ -34,8 +35,11 @@ export function subscriptionsQueryOptions(params: SubscriptionListParams) {
   });
 }
 
-export function useSubscriptions(params: SubscriptionListParams) {
-  return useQuery(subscriptionsQueryOptions(params));
+export function useSubscriptions(
+  params: SubscriptionListParams,
+  options: { enabled?: boolean; refetchOnWindowFocus?: 'always' } = {},
+) {
+  return useQuery({ ...subscriptionsQueryOptions(params), ...options });
 }
 
 export function useSubscription(id: string) {
@@ -46,10 +50,14 @@ export function useSubscription(id: string) {
   });
 }
 
-/** Searches courses for the subscription directory filter. */
+/** Deliveries show whether their school has a current subscription, so they refresh too. */
 function useInvalidateSubscriptions() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: subscriptionKeys.all });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: subscriptionKeys.all }),
+      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.all }),
+    ]);
 }
 
 export function useCreateSubscription() {

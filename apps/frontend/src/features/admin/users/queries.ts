@@ -65,18 +65,15 @@ export function useSameNameUser(role: 'teacher' | 'student', schoolId: string, n
   return data?.items.find((user) => user.name.toLowerCase() === name.toLowerCase());
 }
 
-function useActiveSchoolUserSearch(
-  search: string,
-  schoolId: string,
-  role: 'teacher' | 'student',
-): AsyncSearchResult {
+/** Searches active teachers within the selected delivery's school. */
+export function useActiveTeacherSearch(search: string, schoolId: string): AsyncSearchResult {
   const q = useDebouncedValue(search.trim());
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isError, isPlaceholderData } = useQuery({
     ...usersQueryOptions({
       page: 1,
       limit: 20,
       q,
-      role,
+      role: 'teacher',
       status: 'ACTIVE',
       schoolId,
     }),
@@ -91,17 +88,13 @@ function useActiveSchoolUserSearch(
       })),
     [data],
   );
-  return { options, isPending, isError };
-}
-
-/** Searches active teachers within the selected delivery's school. */
-export function useActiveTeacherSearch(search: string, schoolId: string): AsyncSearchResult {
-  return useActiveSchoolUserSearch(search, schoolId, 'teacher');
-}
-
-/** Searches active students within the selected delivery's school. */
-export function useActiveStudentSearch(search: string, schoolId: string): AsyncSearchResult {
-  return useActiveSchoolUserSearch(search, schoolId, 'student');
+  return {
+    options,
+    isPending,
+    isError,
+    isStale: isPlaceholderData || q !== search.trim(),
+    total: data?.total,
+  };
 }
 
 export function useUser(id: string) {

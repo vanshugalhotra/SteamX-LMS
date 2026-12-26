@@ -1,92 +1,116 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormSection } from '@/components/form/FormSection';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { Alert } from '@/components/ui/alert';
 import { AsyncSelect } from '@/components/ui/async-select';
-import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
-import { useCourses } from '@/features/admin/courses/queries';
 import { useSchoolSearch } from '@/features/admin/schools/queries';
-import { getFieldErrors } from '@/lib/api-errors';
+import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import type { Delivery } from '../model/types';
 import { deliveryFormSchema, type DeliveryFormValues } from '../model/schemas';
 import { useCreateDelivery, useUpdateDeliveryLabel } from '../queries';
+import { useAvailableCourses } from '../use-available-courses';
+import { DeliveryCourseField } from './DeliveryCourseField';
+
+/** Fits "2026-2027", so a wrong format is reported instead of being cut to a valid-looking year. */
+const ACADEMIC_YEAR_MAX_LENGTH = 9;
 
 type DeliveryFormProps =
   | {
       mode: 'create';
-      onDone: () => void;
+      /** School and course already chosen when the form opens. */
+      presetSchool?: { id: string; name: string };
+      presetCourseId?: string;
+      onCreated: (delivery: Delivery) => void;
       onCancel: () => void;
-      onBusyChange?: (busy: boolean) => void;
     }
   | {
       mode: 'rename';
       delivery: Delivery;
       onDone: () => void;
       onCancel: () => void;
-      onBusyChange?: (busy: boolean) => void;
+      onBusyChange: (busy: boolean) => void;
     };
 
 export function DeliveryForm(props: DeliveryFormProps) {
   const isCreate = props.mode === 'create';
   const delivery = props.mode === 'rename' ? props.delivery : undefined;
+  const presetSchool = isCreate ? props.presetSchool : undefined;
   const create = useCreateDelivery();
   const rename = useUpdateDeliveryLabel();
-  const courses = useCourses(
-    { page: 1, limit: 100, q: '', status: 'ACTIVE' },
-    { enabled: isCreate },
-  );
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   const {
     register,
     control,
     handleSubmit,
     setError,
+    setFocus,
+    setValue,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<DeliveryFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(deliveryFormSchema),
     defaultValues: {
-      schoolId: delivery?.schoolId ?? '',
-      courseId: delivery?.course.id ?? '',
+      schoolId: delivery?.schoolId ?? presetSchool?.id ?? '',
+      courseId: delivery?.course.id ?? (isCreate ? props.presetCourseId : undefined) ?? '',
       academicYear: delivery?.academicYear ?? '',
       label: delivery?.label ?? '',
     },
   });
+  const schoolId = useWatch({ control, name: 'schoolId' });
+  const available = useAvailableCourses(isCreate ? schoolId : '');
   const busy = isSubmitting || create.isPending || rename.isPending;
+
+  const showError = (error: unknown) => {
+    const fieldErrors = getFieldErrors(error);
+    let hasFieldError = false;
+    for (const field of ['schoolId', 'courseId', 'academicYear', 'label'] as const) {
+      if (Object.hasOwn(fieldErrors, field)) {
+        setError(field, { message: fieldErrors[field] });
+        hasFieldError = true;
+      }
+    }
+    if (hasFieldError) return;
+    if (hasErrorCode(error, API_ERROR_CODE.DELIVERY_ALREADY_EXISTS)) {
+      setError('label', { message: getErrorMessage(error) });
+      setFocus('label');
+      return;
+    }
+    setFormError({ error });
+  };
 
   const onSubmit = handleSubmit(async (values) => {
     if (busy) return;
     setFormError(null);
-    props.onBusyChange?.(true);
-    try {
-      if (delivery) {
-        await rename.mutateAsync({ id: delivery.id, body: { label: values.label } });
-        toast.success('Delivery renamed');
-      } else {
-        await create.mutateAsync(values);
-        toast.success('Delivery created');
+    if (props.mode === 'create') {
+      if (!available.canUse(values.courseId)) {
+        setError('courseId', { message: 'Choose a course.' });
+        setFocus('courseId');
+        return;
       }
+      try {
+        const created = await create.mutateAsync(values);
+        toast.success('Delivery created. Assign a teacher, then add students.');
+        props.onCreated(created);
+      } catch (error) {
+        showError(error);
+      }
+      return;
+    }
+    props.onBusyChange(true);
+    try {
+      await rename.mutateAsync({ id: props.delivery.id, body: { label: values.label } });
+      toast.success('Delivery renamed');
       props.onDone();
     } catch (error) {
-      const fieldErrors = getFieldErrors(error);
-      let hasFieldError = false;
-      for (const field of ['schoolId', 'courseId', 'academicYear', 'label'] as const) {
-        if (Object.hasOwn(fieldErrors, field)) {
-          setError(field, { message: fieldErrors[field] });
-          hasFieldError = true;
-        }
-      }
-      if (!hasFieldError) setFormError({ error });
+      showError(error);
     } finally {
-      props.onBusyChange?.(false);
+      props.onBusyChange(false);
     }
   });
 
@@ -102,7 +126,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
         <h2 id="delivery-form-title" className="text-xl font-semibold">
           {delivery ? 'Rename delivery' : 'Create delivery'}
         </h2>
-        <p className="mt-1 text-sm text-gray-600">
+        <p className="mt-1 text-sm text-neutral-600">
           {delivery
             ? 'Change the name shown for this delivery.'
             : 'Assign a published course to a school for an academic year.'}
@@ -126,91 +150,67 @@ export function DeliveryForm(props: DeliveryFormProps) {
           </FormField>
         </FormSection>
       ) : (
-        <>
-          <FormSection title="Delivery details">
-            <FormField label="School *" error={errors.schoolId?.message}>
-              {(aria) => (
-                <Controller
-                  control={control}
-                  name="schoolId"
-                  render={({ field }) => (
-                    <AsyncSelect
-                      {...aria}
-                      value={field.value}
-                      onChange={field.onChange}
-                      useSearch={useSchoolSearch}
-                      placeholder="Search active schools"
-                      disabled={busy}
-                    />
-                  )}
-                />
-              )}
-            </FormField>
-            <FormField label="Course *" error={errors.courseId?.message}>
-              {(aria) => (
-                <Select
-                  {...aria}
-                  {...register('courseId')}
-                  disabled={busy || courses.isPending || courses.isError}
-                  className="w-full"
-                >
-                  <option value="">
-                    {courses.isPending ? 'Loading published courses…' : 'Select course'}
-                  </option>
-                  {courses.data?.items.map((course) => (
-                    <option key={course.id} value={course.id}>
-                      {course.title}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </FormField>
-            {courses.isError && (
-              <div className="space-y-2" role="alert">
-                <Alert>We couldn&apos;t load the published courses.</Alert>
-                <Button type="button" variant="secondary" onClick={() => void courses.refetch()}>
-                  Retry courses
-                </Button>
-              </div>
+        <FormSection
+          title="Delivery details"
+          description="Check the school, course and academic year carefully. They can't be changed later."
+        >
+          <FormField label="School *" error={errors.schoolId?.message}>
+            {(aria) => (
+              <Controller
+                control={control}
+                name="schoolId"
+                render={({ field }) => (
+                  <AsyncSelect
+                    {...aria}
+                    value={field.value}
+                    onChange={(value) => {
+                      field.onChange(value);
+                      setValue('courseId', '');
+                    }}
+                    useSearch={useSchoolSearch}
+                    initialLabel={presetSchool?.name}
+                    placeholder="Search active schools"
+                    disabled={busy}
+                  />
+                )}
+              />
             )}
-            {!courses.isPending && !courses.isError && courses.data.items.length === 0 && (
-              <p className="text-xs text-gray-600">No published courses are available.</p>
+          </FormField>
+          <DeliveryCourseField
+            control={control}
+            error={errors.courseId?.message}
+            disabled={busy}
+            schoolId={schoolId}
+            available={available}
+          />
+          <FormField label="Academic year *" error={errors.academicYear?.message}>
+            {(aria) => (
+              <Input
+                {...aria}
+                {...register('academicYear')}
+                maxLength={ACADEMIC_YEAR_MAX_LENGTH}
+                disabled={busy}
+                placeholder="2026-27"
+              />
             )}
-            <FormField label="Academic year *" error={errors.academicYear?.message}>
-              {(aria) => (
-                <Input
-                  {...aria}
-                  {...register('academicYear')}
-                  maxLength={7}
-                  disabled={busy}
-                  placeholder="2026-27"
-                />
-              )}
-            </FormField>
-            <FormField label="Delivery name *" error={errors.label?.message}>
-              {(aria) => (
-                <Input
-                  {...aria}
-                  {...register('label')}
-                  maxLength={100}
-                  disabled={busy}
-                  placeholder="For example, Grade 5 Blue"
-                />
-              )}
-            </FormField>
-          </FormSection>
-          <p className="text-xs text-gray-600">
-            A current school subscription and available delivery capacity are required.
-          </p>
-        </>
+          </FormField>
+          <FormField label="Delivery name *" error={errors.label?.message}>
+            {(aria) => (
+              <Input
+                {...aria}
+                {...register('label')}
+                maxLength={100}
+                disabled={busy}
+                placeholder="For example, Grade 5 Blue"
+              />
+            )}
+          </FormField>
+        </FormSection>
       )}
       <FormActions
         busy={busy}
         submitLabel={delivery ? 'Save name' : 'Create delivery'}
         onCancel={props.onCancel}
-        submitDisabled={
-          isCreate && (courses.isPending || courses.isError || !courses.data.items.length)
-        }
       />
     </form>
   );

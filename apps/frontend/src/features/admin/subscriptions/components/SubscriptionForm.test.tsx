@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
 import type { Subscription } from '../model/types';
 
 const {
@@ -13,6 +14,7 @@ const {
   createMutateAsyncMock,
   renewMutateAsyncMock,
   updateMutateAsyncMock,
+  findOverlappingTermMock,
 } = vi.hoisted(() => ({
   useCoursesMock: vi.fn(),
   useSchoolSearchMock: vi.fn(),
@@ -22,6 +24,7 @@ const {
   createMutateAsyncMock: vi.fn(),
   renewMutateAsyncMock: vi.fn(),
   updateMutateAsyncMock: vi.fn(),
+  findOverlappingTermMock: vi.fn(),
 }));
 
 vi.mock('@/features/admin/courses/queries', () => ({
@@ -30,6 +33,7 @@ vi.mock('@/features/admin/courses/queries', () => ({
 vi.mock('@/features/admin/schools/queries', () => ({
   useSchoolSearch: useSchoolSearchMock,
 }));
+vi.mock('../api/api', () => ({ findOverlappingTerm: findOverlappingTermMock }));
 vi.mock('../queries', () => ({
   useCreateSubscription: useCreateSubscriptionMock,
   useRenewSubscription: useRenewSubscriptionMock,
@@ -50,10 +54,14 @@ const subscription: Subscription = {
   createdAt: '2026-10-25T00:00:00.000Z',
   status: 'ACTIVE',
   activeDeliveries: 2,
+  nextTerm: null,
 };
 
 describe('SubscriptionForm', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime('2026-12-26T12:00:00Z');
+    findOverlappingTermMock.mockReset();
     useCoursesMock.mockClear();
     useCoursesMock.mockReturnValue({
       data: { items: [{ id: 'course-1', title: 'Robotics', status: 'ACTIVE' }] },
@@ -82,6 +90,8 @@ describe('SubscriptionForm', () => {
       isPending: false,
     });
   });
+
+  afterEach(() => vi.useRealTimers());
 
   it('creates a subscription with the selected school, course, dates, and limit', async () => {
     const user = userEvent.setup();
@@ -227,6 +237,164 @@ describe('SubscriptionForm', () => {
     expect(renewMutateAsyncMock).not.toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Max deliveries *')).toHaveValue(5);
+  });
+
+  it('asks before an edit ends access now', async () => {
+    const user = userEvent.setup();
+    render(
+      <SubscriptionForm
+        mode="edit"
+        subscription={subscription}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: TestRouter },
+    );
+    fireEvent.change(screen.getByLabelText('End date *'), { target: { value: '2026-12-25' } });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'End access now?' });
+    expect(dialog).toHaveTextContent('Access ends now. 2 active deliveries are affected.');
+    expect(updateMutateAsyncMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'End access' }));
+    await waitFor(() => {
+      expect(updateMutateAsyncMock).toHaveBeenCalledWith({
+        id: 'subscription-1',
+        body: { endDate: '2026-12-25', maxDeliveries: 4 },
+      });
+    });
+  });
+
+  it('saves without asking when the last day is today', async () => {
+    const user = userEvent.setup();
+    render(
+      <SubscriptionForm
+        mode="edit"
+        subscription={subscription}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: TestRouter },
+    );
+    fireEvent.change(screen.getByLabelText('End date *'), { target: { value: '2026-12-26' } });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updateMutateAsyncMock).toHaveBeenCalled();
+    });
+  });
+
+  it('keeps a one-year term when the start moves, until the end date is edited', () => {
+    render(<SubscriptionForm mode="create" onDone={vi.fn()} onCancel={vi.fn()} />, {
+      wrapper: TestRouter,
+    });
+    const start = screen.getByLabelText('Start date *');
+    const end = screen.getByLabelText('End date *');
+    expect(start).toHaveValue('2026-12-26');
+    expect(end).toHaveValue('2027-12-25');
+
+    fireEvent.change(start, { target: { value: '2027-04-01' } });
+    expect(end).toHaveValue('2028-03-31');
+
+    fireEvent.change(start, { target: { value: '20270-04-01' } });
+    expect(end).toHaveValue('2028-03-31');
+
+    fireEvent.change(end, { target: { value: '2027-09-30' } });
+    fireEvent.change(start, { target: { value: '2027-05-01' } });
+    expect(end).toHaveValue('2027-09-30');
+  });
+
+  it('warns about a term that is already over but allows it', () => {
+    render(<SubscriptionForm mode="create" onDone={vi.fn()} onCancel={vi.fn()} />, {
+      wrapper: TestRouter,
+    });
+    expect(screen.queryByText(/already over/)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Start date *'), { target: { value: '2025-01-01' } });
+
+    expect(
+      screen.getByText('This term is already over. It will be saved as Expired.'),
+    ).toBeInTheDocument();
+  });
+
+  it('names the term that overlaps', async () => {
+    const user = userEvent.setup();
+    renewMutateAsyncMock.mockRejectedValue(
+      new ApiError(409, 'x', { code: 'SUBSCRIPTION_OVERLAP' }),
+    );
+    findOverlappingTermMock.mockResolvedValue({ startDate: '2027-07-05', endDate: '2027-10-25' });
+    render(
+      <SubscriptionForm
+        mode="renew"
+        subscription={subscription}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: TestRouter },
+    );
+    await user.click(screen.getByRole('button', { name: 'Renew subscription' }));
+
+    expect(
+      await screen.findByText('Overlaps the term 5 Jul 2027 to 25 Oct 2027.'),
+    ).toBeInTheDocument();
+  });
+
+  it('still explains an overlap when the other term cannot be loaded', async () => {
+    const user = userEvent.setup();
+    renewMutateAsyncMock.mockRejectedValue(
+      new ApiError(409, 'x', { code: 'SUBSCRIPTION_OVERLAP' }),
+    );
+    findOverlappingTermMock.mockRejectedValue(new Error('offline'));
+    render(
+      <SubscriptionForm
+        mode="renew"
+        subscription={subscription}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: TestRouter },
+    );
+    await user.click(screen.getByRole('button', { name: 'Renew subscription' }));
+
+    expect(
+      await screen.findByText(
+        'These dates overlap another subscription for this school and course.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('warns when a renewal allows fewer deliveries than exist', async () => {
+    const user = userEvent.setup();
+    render(
+      <SubscriptionForm
+        mode="renew"
+        subscription={subscription}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: TestRouter },
+    );
+    const limit = screen.getByLabelText('Max deliveries *');
+    await user.clear(limit);
+    await user.type(limit, '1');
+
+    expect(
+      screen.getByText('Existing deliveries stay, but no new ones can be created.'),
+    ).toBeInTheDocument();
+  });
+
+  it('starts with the preset course', () => {
+    render(
+      <SubscriptionForm
+        mode="create"
+        presetCourseId="course-1"
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: TestRouter },
+    );
+    expect(screen.getByLabelText('Course *')).toHaveValue('course-1');
   });
 
   it('starts with the preset school', () => {

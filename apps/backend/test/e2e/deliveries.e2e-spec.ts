@@ -17,6 +17,7 @@ import {
   EnrollmentStatus,
   LessonAudience,
   SchoolStatus,
+  UserStatus,
 } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { DeliveryEntitlementService } from '../../src/entitlement/delivery-entitlement.service.js';
@@ -24,7 +25,9 @@ import {
   addSubscription,
   assignTeacherRow,
   createDeliveryRow,
+  createStudentIn,
   createSubscribedCourse,
+  createTeacherIn,
   endSubscription,
 } from '../support/factories/deliveries.js';
 import {
@@ -112,6 +115,8 @@ describe('Deliveries API (e2e)', () => {
       status: DeliveryStatus.ACTIVE,
       displayName: `${response.body.course.title} - Blue - 2030-31`,
       subscriptionActive: true,
+      activeTeachers: [],
+      activeStudentCount: 0,
     });
   });
 
@@ -448,6 +453,51 @@ describe('Deliveries API (e2e)', () => {
 
     expect(activeById.get(currentDelivery)).toBe(true);
     expect(activeById.get(endedDelivery)).toBe(false);
+  });
+
+  it('reports active teachers and the ACTIVE enrollment count of each delivery', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
+    const sectionId = fixture.schoolA.section.id;
+    const [staffed, empty] = [
+      await createDeliveryRow(prisma, { schoolId: schoolA, courseId }),
+      await createDeliveryRow(prisma, { schoolId: schoolA, courseId }),
+    ];
+    const teacher = fixture.schoolA.teacher;
+    const removed = await createTeacherIn(prisma, schoolA);
+    const inactive = await createTeacherIn(prisma, schoolA, UserStatus.INACTIVE);
+    const assignTo = { schoolId: schoolA, deliveryId: staffed };
+    await assignTeacherRow(prisma, { ...assignTo, teacherId: teacher.id });
+    await assignTeacherRow(prisma, { ...assignTo, teacherId: removed.id, removed: true });
+    await assignTeacherRow(prisma, { ...assignTo, teacherId: inactive.id });
+    for (const status of [
+      EnrollmentStatus.ACTIVE,
+      EnrollmentStatus.ACTIVE,
+      EnrollmentStatus.REMOVED,
+      EnrollmentStatus.COMPLETED,
+    ]) {
+      const student = await createStudentIn(prisma, schoolA, sectionId);
+      await prisma.deliveryEnrollment.create({
+        data: {
+          ...assignTo,
+          studentId: student.id,
+          status,
+          enrolledAt: new Date('2026-01-01'),
+          endedAt: status === EnrollmentStatus.ACTIVE ? null : new Date('2026-02-01'),
+        },
+      });
+    }
+    const { name } = await prisma.user.findUniqueOrThrow({ where: { id: teacher.id } });
+    const staffedFields = { activeTeachers: [{ id: teacher.id, name }], activeStudentCount: 2 };
+
+    const list = await call('get', `?courseId=${courseId}`);
+    const byId = new Map(
+      (list.body.items as { id: string }[]).map((item) => [item.id, item] as const),
+    );
+
+    expect(byId.get(staffed)).toMatchObject(staffedFields);
+    expect(byId.get(empty)).toMatchObject({ activeTeachers: [], activeStudentCount: 0 });
+    // The assigned teacher gets the same fields as an admin.
+    expect((await call('get', `/${staffed}`, teacherACookie)).body).toMatchObject(staffedFields);
   });
 
   it.each([

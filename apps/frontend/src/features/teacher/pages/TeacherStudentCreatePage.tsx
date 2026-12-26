@@ -5,9 +5,8 @@ import { Alert } from '@/components/ui/alert';
 import { useEnrollDeliveryStudents } from '@/features/admin/deliveries/queries';
 import { getDeliveryEnrollmentBlockReason } from '@/features/admin/deliveries/model/rules';
 import { StudentForm } from '@/features/admin/students/components/StudentForm';
-import { useDelivery } from '@/features/deliveries/queries';
+import { useDelivery, useInvalidateEnrollableStudents } from '@/features/deliveries/queries';
 import { PATHS } from '@/lib/paths';
-import { useInvalidateEnrollableStudents } from '../enrollments/queries';
 
 export function TeacherStudentCreatePage() {
   const { id = '' } = useParams();
@@ -15,7 +14,7 @@ export function TeacherStudentCreatePage() {
   const deliveryQuery = useDelivery(id);
   const delivery = deliveryQuery.data;
   const enrollStudents = useEnrollDeliveryStudents();
-  const refreshPicker = useInvalidateEnrollableStudents();
+  const refreshPicker = useInvalidateEnrollableStudents(id);
   const backToRoster = () => {
     void navigate(PATHS.teacher.deliveryStudents(id));
   };

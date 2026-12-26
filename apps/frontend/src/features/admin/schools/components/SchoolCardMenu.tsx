@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { ActionMenu } from '@/components/ui/action-menu';
-import { PATHS, withSchool } from '@/lib/paths';
+import { PATHS, withParams, withSchool } from '@/lib/paths';
 import type { School } from '../model/types';
 
 /** Shortcuts to the school's records. Each list opens filtered by this school. */
@@ -37,7 +37,11 @@ export function SchoolCardMenu({ school }: { school: School }) {
           {
             label: 'Subscriptions',
             icon: CalendarRange,
-            onSelect: openList(PATHS.admin.subscriptions),
+            onSelect: () => {
+              void navigate(
+                withParams(PATHS.admin.subscriptions, { schoolId: school.id, status: 'ALL' }),
+              );
+            },
           },
         ]}
       />

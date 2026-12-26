@@ -14,6 +14,7 @@ export function toDeliveryTeacherResponse(
     teacherId: assignment.teacherId,
     name: assignment.teacher.user.name,
     steamxId: assignment.teacher.user.steamxId,
+    accountStatus: assignment.teacher.user.status,
     assignedAt: assignment.assignedAt,
     assignedBy: assignment.assignedBy,
     removedAt: assignment.removedAt,

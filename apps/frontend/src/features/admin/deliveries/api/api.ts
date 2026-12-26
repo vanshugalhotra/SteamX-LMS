@@ -85,9 +85,10 @@ export function fetchDeliveryEnrollments({
   deliveryId,
   page,
   limit,
+  q,
   status,
 }: DeliveryEnrollmentListParams) {
-  const search = buildListSearchParams(page, limit, { status });
+  const search = buildListSearchParams(page, limit, { q, status });
   return apiFetch<Paginated<DeliveryEnrollment>>(
     `${DELIVERY_ENDPOINTS.enrollments(deliveryId)}?${search.toString()}`,
   );

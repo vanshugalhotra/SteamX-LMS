@@ -12,7 +12,7 @@ const DELIVERY_TEACHER_SELECT = {
   assignedById: true,
   removedAt: true,
   removedById: true,
-  teacher: { select: { user: { select: { name: true, steamxId: true } } } },
+  teacher: { select: { user: { select: { name: true, steamxId: true, status: true } } } },
   assignedBy: { select: { id: true, name: true } },
   removedBy: { select: { id: true, name: true } },
 } satisfies Prisma.DeliveryTeacherSelect;

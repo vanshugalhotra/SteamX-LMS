@@ -1,33 +1,42 @@
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
+import { usePresetCourse } from '@/features/admin/courses/use-preset-course';
+import { getReturnPath } from '@/features/auth/model/redirects';
 import { PATHS } from '@/lib/paths';
 import { usePresetSchool } from '@/features/admin/schools/use-preset-school';
 import { SubscriptionForm } from '../components/SubscriptionForm';
 import { SubscriptionFormLayout } from '../components/SubscriptionFormLayout';
+import { useShowSavedTerm } from '../use-show-saved-term';
 
 export function SubscriptionCreatePage() {
   const navigate = useNavigate();
-  const preset = usePresetSchool();
-  const backToDirectory = () => {
-    void navigate(PATHS.admin.subscriptions);
-  };
+  const backTo = getReturnPath(useLocation().state) ?? PATHS.admin.subscriptions;
+  const showSavedTerm = useShowSavedTerm();
+  const presetSchool = usePresetSchool();
+  const presetCourse = usePresetCourse();
 
   return (
     <SubscriptionFormLayout
       title="New subscription"
       subtitle="Grant a school access to a published course for a defined term."
+      backTo={backTo}
     >
-      {preset.isLoading ? (
+      {presetSchool.isLoading || presetCourse.isLoading ? (
         <div
           className="h-64 rounded-xl bg-gray-100 motion-safe:animate-pulse"
           role="status"
-          aria-label="Loading school"
+          aria-label="Loading form"
         />
       ) : (
         <SubscriptionForm
-          presetSchool={preset.school}
+          presetSchool={presetSchool.school}
+          presetCourseId={presetCourse.course?.id}
           mode="create"
-          onDone={backToDirectory}
-          onCancel={backToDirectory}
+          onDone={(saved) => {
+            showSavedTerm(saved, 'Subscription created');
+          }}
+          onCancel={() => {
+            void navigate(backTo);
+          }}
         />
       )}
     </SubscriptionFormLayout>

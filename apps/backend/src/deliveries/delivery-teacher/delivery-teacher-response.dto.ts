@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { UserStatus } from '../../generated/prisma/client.js';
 import { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
 
 export class DeliveryTeacherActorDto {
@@ -21,6 +22,13 @@ export class DeliveryTeacherResponseDto {
 
   @ApiProperty()
   steamxId!: string;
+
+  @ApiProperty({
+    enum: UserStatus,
+    description:
+      "The teacher's account status; an INACTIVE teacher stays assigned but can't sign in.",
+  })
+  accountStatus!: UserStatus;
 
   @ApiProperty({ format: 'date-time' })
   assignedAt!: Date;

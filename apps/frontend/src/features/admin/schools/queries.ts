@@ -106,26 +106,28 @@ export function useSchoolNames() {
   return useMemo(() => new Map((data?.items ?? []).map((s) => [s.id, s.name])), [data]);
 }
 
-function useSchoolSearchBy(
-  search: string,
-  status: 'ACTIVE' | 'ALL',
-  enabled = true,
-): AsyncSearchResult {
+function useSchoolSearchBy(search: string, status: 'ACTIVE' | 'ALL'): AsyncSearchResult {
   const q = useDebouncedValue(search.trim());
-  const { data, isPending, isError } = useQuery({
-    ...schoolsQueryOptions({ page: 1, limit: 20, q, status }),
-    enabled,
+  const { data, isPending, isError, isPlaceholderData } = useSchools({
+    page: 1,
+    limit: 20,
+    q,
+    status,
   });
   const options = useMemo(
     () => (data?.items ?? []).map((s) => ({ value: s.id, label: s.name, description: s.code })),
     [data],
   );
-  return { options, isPending, isError };
+  return {
+    options,
+    isPending,
+    isError,
+    isStale: isPlaceholderData || q !== search.trim(),
+    total: data?.total,
+  };
 }
 
 /** For forms: only active schools can get new users. */
 export const useSchoolSearch = (search: string) => useSchoolSearchBy(search, 'ACTIVE');
 /** For filters: every school. */
 export const useAnySchoolSearch = (search: string) => useSchoolSearchBy(search, 'ALL');
-export const useAnySchoolSearchWhenEnabled = (search: string, enabled: boolean) =>
-  useSchoolSearchBy(search, 'ALL', enabled);

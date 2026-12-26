@@ -20,6 +20,7 @@ import {
   updateDeliveryLabel,
   updateDeliveryStatus,
 } from './api/api';
+import { subscriptionKeys } from '@/features/admin/subscriptions/queries';
 import { deliveryReadKeys } from '@/features/deliveries/queries';
 import type {
   CreateDeliveryPayload,
@@ -80,25 +81,51 @@ export function useDeliveryEnrollments(params: DeliveryEnrollmentListParams) {
   });
 }
 
+/** Subscriptions show how many active deliveries use them, so they refresh too. */
 function useInvalidateDeliveries() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: deliveryKeys.all });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.all }),
+      queryClient.invalidateQueries({ queryKey: subscriptionKeys.all }),
+    ]);
+}
+
+/** Lists and the delivery itself carry its teachers and student count. */
+function useInvalidateDeliverySummary() {
+  const queryClient = useQueryClient();
+  return (deliveryId: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: [...deliveryKeys.all, 'list'] }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.detail(deliveryId) }),
+    ]);
 }
 
 function useInvalidateDeliveryTeachers() {
   const queryClient = useQueryClient();
+  const invalidateSummary = useInvalidateDeliverySummary();
   return (deliveryId: string) =>
-    queryClient.invalidateQueries({
-      queryKey: [...deliveryKeys.all, 'teachers', { deliveryId }],
-    });
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: [...deliveryKeys.all, 'teachers', { deliveryId }],
+      }),
+      invalidateSummary(deliveryId),
+    ]);
 }
 
 function useInvalidateDeliveryEnrollments() {
   const queryClient = useQueryClient();
+  const invalidateSummary = useInvalidateDeliverySummary();
   return (deliveryId: string) =>
-    queryClient.invalidateQueries({
-      queryKey: [...deliveryKeys.all, 'enrollments', { deliveryId }],
-    });
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: [...deliveryKeys.all, 'enrollments', { deliveryId }],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: deliveryReadKeys.enrollableStudents(deliveryId),
+      }),
+      invalidateSummary(deliveryId),
+    ]);
 }
 
 export function useAssignDeliveryTeacher() {

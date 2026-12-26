@@ -14,6 +14,8 @@ for fields and limits.
 - `schoolId`, `courseId` and `startDate` never change after creation.
 - `activeDeliveries` counts the pair's ACTIVE deliveries today. Only the current (ACTIVE) term has
   it; it is `null` on UPCOMING and EXPIRED terms, because their cap doesn't govern today's deliveries.
+- `nextTerm` holds the dates of the term that follows for the same pair, or `null` on the latest term. It
+  can start after a gap; only a `startDate` one day after this `endDate` keeps access continuous.
 
 ## Lifecycle
 
@@ -41,6 +43,8 @@ for fields and limits.
 - **Renew** (`POST /subscriptions/:id/renew`): creates a new term for the same pair. `startDate`
   defaults to the source end date + 1, and `maxDeliveries` defaults to the source cap. Same grant
   rules as create.
+- **Logs**: there is no history table. Update logs the dates and cap `before` and `after`; renew logs
+  the new term and its source; revoke logs the term `before` and the `outcome` (`DELETE` or `END`).
 
 ## List
 

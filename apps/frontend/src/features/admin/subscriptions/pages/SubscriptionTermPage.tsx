@@ -1,9 +1,11 @@
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
+import { getReturnPath } from '@/features/auth/model/redirects';
 import { PATHS } from '@/lib/paths';
 import { SubscriptionForm } from '../components/SubscriptionForm';
 import { SubscriptionFormLayout } from '../components/SubscriptionFormLayout';
 import { useSubscription } from '../queries';
+import { useShowSavedTerm } from '../use-show-saved-term';
 
 const PAGE_COPY = {
   edit: {
@@ -20,9 +22,8 @@ export function SubscriptionTermPage({ mode }: { mode: 'edit' | 'renew' }) {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { data: subscription, isPending, error, refetch } = useSubscription(id);
-  const backToDirectory = () => {
-    void navigate(PATHS.admin.subscriptions);
-  };
+  const backTo = getReturnPath(useLocation().state) ?? PATHS.admin.subscriptions;
+  const showSavedTerm = useShowSavedTerm();
   const pageCopy = PAGE_COPY[mode];
 
   let content;
@@ -39,7 +40,7 @@ export function SubscriptionTermPage({ mode }: { mode: 'edit' | 'renew' }) {
       <RecordError
         resource="Subscription"
         error={error}
-        backTo={PATHS.admin.subscriptions}
+        backTo={backTo}
         backLabel="Back to subscriptions"
         onRetry={() => void refetch()}
       />
@@ -50,18 +51,18 @@ export function SubscriptionTermPage({ mode }: { mode: 'edit' | 'renew' }) {
         key={subscription.id}
         mode={mode}
         subscription={subscription}
-        onDone={backToDirectory}
-        onCancel={backToDirectory}
+        onDone={(saved) => {
+          showSavedTerm(saved, 'Subscription renewed');
+        }}
+        onCancel={() => {
+          void navigate(backTo);
+        }}
       />
     );
   }
 
   return (
-    <SubscriptionFormLayout
-      title={pageCopy.title}
-      subtitle={pageCopy.subtitle}
-      backLabel={subscription?.courseTitle ?? 'Subscriptions'}
-    >
+    <SubscriptionFormLayout title={pageCopy.title} subtitle={pageCopy.subtitle} backTo={backTo}>
       {content}
     </SubscriptionFormLayout>
   );

@@ -12,6 +12,7 @@ import { SUBSCRIPTION_ENDPOINTS } from './endpoints';
 
 export function buildSubscriptionListSearchParams(params: SubscriptionListParams) {
   return buildListSearchParams(params.page, params.limit, {
+    q: params.q,
     schoolId: params.schoolId,
     courseId: params.courseId,
     status: params.status,
@@ -23,6 +24,30 @@ export function buildSubscriptionListSearchParams(params: SubscriptionListParams
 export function fetchSubscriptions(params: SubscriptionListParams) {
   const search = buildSubscriptionListSearchParams(params);
   return apiFetch<Paginated<Subscription>>(`${SUBSCRIPTION_ENDPOINTS.list}?${search.toString()}`);
+}
+
+/** The largest page the API returns. */
+const MAX_PAGE_SIZE = 100;
+
+/** The saved term that shares days with these dates, to name it in the overlap error. */
+export async function findOverlappingTerm({
+  schoolId,
+  courseId,
+  startDate,
+  endDate,
+  exceptId,
+}: {
+  schoolId: string;
+  courseId: string;
+  startDate: string;
+  endDate: string;
+  /** The term being edited. */
+  exceptId?: string;
+}) {
+  const { items } = await fetchSubscriptions({ page: 1, limit: MAX_PAGE_SIZE, schoolId, courseId });
+  return items.find(
+    (term) => term.id !== exceptId && term.startDate <= endDate && term.endDate >= startDate,
+  );
 }
 
 /** GET /subscriptions/:id */

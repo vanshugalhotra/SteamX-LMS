@@ -9,6 +9,8 @@ export interface DeliveryTeacher {
   teacherId: string;
   name: string;
   steamxId: string;
+  /** An inactive teacher stays assigned but can't sign in. */
+  accountStatus: 'ACTIVE' | 'INACTIVE';
   assignedAt: string;
   assignedBy: { id: string; name: string } | null;
   removedAt: string | null;
@@ -40,6 +42,7 @@ export interface DeliveryEnrollmentListParams {
   deliveryId: string;
   page: number;
   limit: number;
+  q?: string;
   status?: DeliveryEnrollmentStatus;
 }
 

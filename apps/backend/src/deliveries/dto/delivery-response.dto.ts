@@ -9,6 +9,14 @@ export class DeliveryCourseDto {
   title!: string;
 }
 
+export class DeliveryActiveTeacherDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
 export class DeliveryResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -35,6 +43,15 @@ export class DeliveryResponseDto {
     description: 'Whether the school currently has course access; informational for reads.',
   })
   subscriptionActive!: boolean;
+
+  @ApiProperty({
+    type: [DeliveryActiveTeacherDto],
+    description: 'Teachers assigned now whose account is ACTIVE, earliest assigned first.',
+  })
+  activeTeachers!: DeliveryActiveTeacherDto[];
+
+  @ApiProperty({ type: 'integer', minimum: 0, description: 'Students with an ACTIVE enrollment.' })
+  activeStudentCount!: number;
 
   @ApiProperty({ format: 'date-time' })
   createdAt!: Date;

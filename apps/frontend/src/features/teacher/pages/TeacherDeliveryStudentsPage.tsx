@@ -10,11 +10,14 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
 import { Pagination } from '@/components/ui/pagination';
-import { DELIVERY_ASSIGNMENTS_PAGE_SIZE } from '@/features/admin/deliveries/config/deliveries.config';
 import {
+  DELIVERY_ASSIGNMENTS_PAGE_SIZE,
+  MAX_DELIVERY_ENROLLMENT_BATCH_SIZE,
+} from '@/features/admin/deliveries/config/deliveries.config';
+import {
+  DELIVERY_ENROLLMENT_EMPTY_TEXT,
   DELIVERY_ENROLLMENT_STATUS_FILTERS,
   getDeliveryEnrollmentColumns,
-  MAX_DELIVERY_ENROLLMENT_BATCH_SIZE,
   type DeliveryEnrollmentStatusFilter,
 } from '@/features/admin/deliveries/config/delivery-students.config';
 import {
@@ -26,7 +29,11 @@ import {
   useEnrollDeliveryStudents,
   useRemoveDeliveryStudent,
 } from '@/features/admin/deliveries/queries';
-import { useDelivery } from '@/features/deliveries/queries';
+import {
+  describeEnrollmentCounts,
+  describeEnrollmentFailure,
+} from '@/features/deliveries/model/enrollment-messages';
+import { useDelivery, useEnrollableStudentSearch } from '@/features/deliveries/queries';
 import { PATHS } from '@/lib/paths';
 import { TeacherDeliveryTabs } from '../components/TeacherDeliveryTabs';
 import { useListParams } from '@/lib/use-list-params';
@@ -34,10 +41,6 @@ import { ResetCredentialDialog } from '@/features/admin/users/components/ResetCr
 import { ButtonLink } from '@/components/ui/button-link';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
-import {
-  useEnrollableStudentSearch,
-  useInvalidateEnrollableStudents,
-} from '../enrollments/queries';
 
 function StudentsRoster({
   deliveryId,
@@ -68,39 +71,37 @@ function StudentsRoster({
   });
   const enrollStudents = useEnrollDeliveryStudents();
   const removeStudent = useRemoveDeliveryStudent();
-  const refreshPicker = useInvalidateEnrollableStudents();
   const locked = blockReason !== null;
   const pending = enrollStudents.isPending || removeStudent.isPending;
   const enrollDisabled = pending || locked;
 
-  const enroll = async (studentIds: string[]) => {
+  const enroll = async (students: AsyncOption[]) => {
     setActionError(null);
     try {
-      const counts = await enrollStudents.mutateAsync({ deliveryId, body: { studentIds } });
-      void refreshPicker();
-      return counts;
+      return await enrollStudents.mutateAsync({
+        deliveryId,
+        body: { studentIds: students.map((student) => student.value) },
+      });
     } catch (error) {
-      setActionError({ error });
+      setActionError(describeEnrollmentFailure(error, students));
       return null;
     }
   };
 
   const enrollSelected = async () => {
     if (selected.length === 0 || enrollDisabled) return;
-    const counts = await enroll(selected.map((student) => student.value));
+    const counts = await enroll(selected);
     if (!counts) return;
     setSelected([]);
-    toast.success(
-      `Enrollment results: ${String(counts.enrolled)} enrolled, ${String(counts.reactivated)} reactivated, ${String(counts.alreadyEnrolled)} already enrolled`,
-    );
+    toast.success(describeEnrollmentCounts(counts));
   };
 
   const reactivate = async (studentId: string) => {
     if (enrollDisabled) return;
-    const counts = await enroll([studentId]);
-    if (counts) {
-      toast.success(counts.reactivated ? 'Student reactivated' : 'Student is already active');
-    }
+    const name =
+      enrollments.data?.items.find((item) => item.studentId === studentId)?.name ?? 'Student';
+    const counts = await enroll([{ value: studentId, label: name }]);
+    if (counts) toast.success(`${name} is active again`);
   };
 
   const confirmRemove = async () => {
@@ -109,7 +110,6 @@ function StudentsRoster({
     setActionError(null);
     try {
       await removeStudent.mutateAsync({ deliveryId, studentId: removeTarget.id });
-      void refreshPicker();
       if (total !== undefined) {
         setPage(getPageAfterRemoval(page, total, DELIVERY_ASSIGNMENTS_PAGE_SIZE));
       }
@@ -157,6 +157,7 @@ function StudentsRoster({
               searchContext={deliveryId}
               maxSelected={MAX_DELIVERY_ENROLLMENT_BATCH_SIZE}
               placeholder="Search students by name or SteamX ID"
+              emptyText="No student to add. Inactive and already enrolled students are not listed."
               disabled={enrollDisabled}
               disableRemove={pending}
             />
@@ -176,10 +177,6 @@ function StudentsRoster({
             Create student
           </ButtonLink>
         </div>
-        <p className="mt-2 text-xs text-gray-600" aria-live="polite">
-          {String(selected.length)} selected (maximum {String(MAX_DELIVERY_ENROLLMENT_BATCH_SIZE)}).
-          Only active students in this school who aren&apos;t already enrolled are listed.
-        </p>
       </section>
 
       {actionError && <ActionError failure={actionError} />}
@@ -207,7 +204,7 @@ function StudentsRoster({
           isPending={enrollments.isPending}
           isError={enrollments.isError}
           onRetry={() => void enrollments.refetch()}
-          emptyMessage="No students enrolled yet."
+          emptyMessage={DELIVERY_ENROLLMENT_EMPTY_TEXT[statusFilter]}
           error={enrollments.error}
           loadingLabel="Loading students"
         />

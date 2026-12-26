@@ -19,7 +19,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('sonner', () => ({
   toast: { success: mocks.toastSuccess, error: mocks.toastError, message: vi.fn() },
 }));
-vi.mock('@/features/deliveries/queries', () => ({ useDelivery: mocks.useDelivery }));
+vi.mock('@/features/deliveries/queries', () => ({
+  useDelivery: mocks.useDelivery,
+  useInvalidateEnrollableStudents: () => mocks.refreshPicker,
+}));
 vi.mock('@/features/admin/users/queries', () => ({
   useCreateStudent: () => ({ mutateAsync: mocks.create, isPending: false }),
   useUpdateUser: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -42,9 +45,6 @@ vi.mock('@/features/admin/class-sections/queries', () => ({
       isError: false,
     };
   },
-}));
-vi.mock('../enrollments/queries', () => ({
-  useInvalidateEnrollableStudents: () => mocks.refreshPicker,
 }));
 
 import { TeacherStudentCreatePage } from './TeacherStudentCreatePage';

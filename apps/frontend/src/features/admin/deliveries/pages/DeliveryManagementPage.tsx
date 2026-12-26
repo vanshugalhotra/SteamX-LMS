@@ -1,20 +1,24 @@
-import { useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { useSchool } from '@/features/admin/schools/queries';
+import { getReturnPath } from '@/features/auth/model/redirects';
+import { getDeliveryStatus } from '@/features/deliveries/model/status';
 import { PATHS } from '@/lib/paths';
 import { DeliveryStudentsPanel } from '../components/DeliveryStudentsPanel';
+import { DeliveryTabs } from '../components/DeliveryTabs';
 import { DeliveryTeachersPanel } from '../components/DeliveryTeachersPanel';
 import { useDelivery } from '../queries';
 
 export function DeliveryManagementPage() {
   const { id = '', kind = '' } = useParams();
+  const { state } = useLocation() as { state: unknown };
+  const backTo = getReturnPath(state) ?? PATHS.admin.deliveries;
   const { data: delivery, isPending, error, refetch } = useDelivery(id);
+  const school = useSchool(delivery?.schoolId ?? '');
   const isTeacherPage = kind === 'teachers';
   const validKind = isTeacherPage || kind === 'students';
-  const title = isTeacherPage ? 'Assign teachers' : 'Enroll students';
-  const subtitle = isTeacherPage
-    ? 'Assign teachers from this school to the delivery.'
-    : 'Enroll active students from this school in the delivery.';
+  const status = delivery && getDeliveryStatus(delivery);
 
   let content;
   if (!validKind || error) {
@@ -22,14 +26,14 @@ export function DeliveryManagementPage() {
       <RecordError
         resource={validKind ? 'Delivery' : 'Page'}
         error={validKind ? error : null}
-        backTo={PATHS.admin.deliveries}
+        backTo={backTo}
         backLabel="Back to deliveries"
         onRetry={() => void refetch()}
       />
     );
   } else if (isPending) {
     content = (
-      <p role="status" className="p-8 text-center text-sm text-gray-600">
+      <p role="status" className="p-8 text-center text-sm text-neutral-600">
         Loading delivery…
       </p>
     );
@@ -43,18 +47,13 @@ export function DeliveryManagementPage() {
 
   return (
     <FormPageLayout
-      title={title}
-      subtitle={delivery ? `${delivery.displayName} · ${subtitle}` : subtitle}
-      backTo={PATHS.admin.deliveries}
+      title={delivery?.displayName ?? 'Delivery'}
+      subtitle={school.data?.name ?? 'Assign teachers and enroll students.'}
+      backTo={backTo}
       backLabel="Deliveries"
-      tag={
-        delivery
-          ? delivery.subscriptionActive
-            ? 'Subscription active'
-            : 'Subscription inactive'
-          : undefined
-      }
-      tagVariant={delivery?.subscriptionActive ? 'success' : 'warning'}
+      tag={status?.label}
+      tagVariant={status?.variant}
+      tabs={delivery && validKind ? <DeliveryTabs deliveryId={id} state={state} /> : undefined}
     >
       {content}
     </FormPageLayout>

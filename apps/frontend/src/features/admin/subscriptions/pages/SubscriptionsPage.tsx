@@ -3,16 +3,16 @@ import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
-import { ListToolbar } from '@/components/list/ListToolbar';
+import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
-import { CourseSchoolSearch } from '@/features/admin/components/CourseSchoolSearch';
 import { useCourses } from '@/features/admin/courses/queries';
 import { useAnySchoolSearch, useSchoolNames } from '@/features/admin/schools/queries';
-import { useUrlListParams } from '@/lib/use-url-list-params';
-import { PATHS } from '@/lib/paths';
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
+import { PATHS, withParams } from '@/lib/paths';
+import { useReturnState } from '@/lib/use-return-state';
 import {
   SUBSCRIPTIONS_PAGE_SIZE,
   SUBSCRIPTION_SORT_OPTIONS,
@@ -33,11 +33,14 @@ export function SubscriptionsPage() {
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useSubscriptions({
     page: list.page,
     limit: SUBSCRIPTIONS_PAGE_SIZE,
+    q: list.q,
     schoolId: schoolId || undefined,
     courseId: courseId || undefined,
     status: status === 'ALL' ? undefined : status,
     sort,
   });
+  const returnState = useReturnState();
+  const createPath = withParams(PATHS.admin.subscriptionNew, { schoolId, courseId });
 
   return (
     <div className="space-y-6">
@@ -51,7 +54,8 @@ export function SubscriptionsPage() {
             </p>
           </div>
           <ButtonLink
-            to={PATHS.admin.subscriptionNew}
+            to={createPath}
+            state={returnState}
             variant="secondary"
             size="sm"
             className="rounded-full bg-brand-navy text-white hover:bg-brand-navy/90"
@@ -105,11 +109,12 @@ export function SubscriptionsPage() {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <CourseSchoolSearch
-          onSelect={({ type, id }) => {
-            if (type === 'course') setCourseId(id);
-            else setSchoolId(id);
-          }}
+        <SearchBox
+          value={list.search}
+          onChange={list.setSearch}
+          label="Search subscriptions"
+          placeholder="Search by course or school"
+          maxLength={LIST_SEARCH_MAX_LENGTH}
         />
         <ListToolbar
           variant="segmented"
@@ -157,10 +162,11 @@ export function SubscriptionsPage() {
           </div>
         ) : (
           <ListEmptyState
-            plural="subscriptions"
-            description="A subscription lets one school use one course between two dates."
-            add={{ label: 'Add first subscription', to: PATHS.admin.subscriptionNew }}
-            hasFilters={status !== 'ALL' || schoolId !== '' || courseId !== ''}
+            // Active is the default view, so other terms may exist even without any filter.
+            plural={status === 'ACTIVE' ? 'active subscriptions' : 'subscriptions'}
+            description="A subscription lets one school use one course between two dates. Upcoming and expired ones are under All."
+            add={{ label: 'New subscription', to: createPath }}
+            hasFilters={list.q !== '' || status !== 'ACTIVE' || schoolId !== '' || courseId !== ''}
             onClearFilters={list.clear}
           />
         )}

@@ -11,7 +11,7 @@ interface FormPageLayoutProps {
   backTo: string;
   backLabel: string;
   tag?: string;
-  tagVariant?: 'success' | 'warning';
+  tagVariant?: 'success' | 'warning' | 'neutral';
   /** Kept for callers that ask for a tighter header; the header is now always compact. */
   compactHeader?: boolean;
   className?: string;

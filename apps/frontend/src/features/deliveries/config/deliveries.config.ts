@@ -1,7 +1,10 @@
 import type { FilterOption } from '@/components/list/ListToolbar';
 import type { DeliveryStatus } from '../model/types';
 
-export const DELIVERIES_PAGE_SIZE = 20;
+/** Fills the three-column card grid. */
+export const DELIVERIES_PAGE_SIZE = 21;
+/** The most students one enroll request accepts. */
+export const MAX_DELIVERY_ENROLLMENT_BATCH_SIZE = 500;
 
 export type DeliveryStatusFilter = DeliveryStatus | 'ALL';
 
