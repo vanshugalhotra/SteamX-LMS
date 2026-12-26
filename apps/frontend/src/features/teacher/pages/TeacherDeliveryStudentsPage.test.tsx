@@ -1,13 +1,16 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
+import { TestRouter } from '@/test/TestRouter';
 import { ApiError } from '@/lib/api-client';
 import type { Delivery, DeliveryEnrollment } from '@/features/admin/deliveries/model/types';
+import type { StudentProgress } from '@/features/deliveries/model/types';
 
 const mocks = vi.hoisted(() => ({
   useDelivery: vi.fn(),
   useDeliveryEnrollments: vi.fn(),
+  useStudentProgressList: vi.fn(),
   enroll: vi.fn(),
   remove: vi.fn(),
   toastSuccess: vi.fn(),
@@ -16,12 +19,27 @@ const mocks = vi.hoisted(() => ({
 vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess } }));
 vi.mock('@/features/deliveries/queries', () => ({
   useDelivery: mocks.useDelivery,
-  useEnrollableStudentSearch: () => ({ options: [], isPending: false, isError: false }),
+  useStudentProgressList: mocks.useStudentProgressList,
+  useEnrollableStudentSearch: () => ({
+    options: [
+      { value: 'st8', label: 'Pia Park' },
+      { value: 'st9', label: 'Quinn Reyes' },
+    ],
+    isPending: false,
+    isError: false,
+  }),
 }));
 vi.mock('@/features/admin/deliveries/queries', () => ({
   useDeliveryEnrollments: mocks.useDeliveryEnrollments,
   useEnrollDeliveryStudents: () => ({ mutateAsync: mocks.enroll, isPending: false }),
   useRemoveDeliveryStudent: () => ({ mutateAsync: mocks.remove, isPending: false }),
+}));
+vi.mock('@/features/admin/deliveries/components/AddClassDialog', () => ({
+  AddClassDialog: ({ delivery }: { delivery: { id: string } }) => (
+    <div role="dialog" aria-label="Add class stub">
+      class:{delivery.id}
+    </div>
+  ),
 }));
 // The admin reset dialog has its own tests; a stub exposes the props this page passes it.
 vi.mock('@/features/admin/users/components/ResetCredentialDialog', () => ({
@@ -79,6 +97,32 @@ function mockDelivery(over: Record<string, unknown> = {}) {
   });
 }
 
+function student(over: Partial<StudentProgress> = {}): StudentProgress {
+  return {
+    id: 'st1',
+    name: 'Sam Student',
+    steamxId: 'SCH-SAM001',
+    classSection: { className: 'Grade 8', sectionName: 'A' },
+    lessonsCompleted: 2,
+    lessonsTotal: 3,
+    assignments: { notSubmitted: 1, submitted: 0, graded: 1 },
+    averageGradePercent: 85,
+    averageGradeLevel: '4-',
+    ...over,
+  };
+}
+
+/** The Active tab. The other tabs use mockRoster. */
+function mockProgress(items: StudentProgress[] | undefined, over: Record<string, unknown> = {}) {
+  mocks.useStudentProgressList.mockReturnValue({
+    data: items && { page: 1, limit: 20, total: items.length, items },
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+    ...over,
+  });
+}
+
 function mockRoster(items: DeliveryEnrollment[] | undefined, over: Record<string, unknown> = {}) {
   mocks.useDeliveryEnrollments.mockReturnValue({
     data: items && { page: 1, limit: 20, total: items.length, items },
@@ -89,22 +133,24 @@ function mockRoster(items: DeliveryEnrollment[] | undefined, over: Record<string
   });
 }
 
-function renderPage() {
+function renderPage(search = '') {
   return render(
-    <MemoryRouter initialEntries={['/steamx/teacher/deliveries/d1/students']}>
+    <TestRouter initialEntries={[`/steamx/teacher/deliveries/d1/students${search}`]}>
+      <Link to="/elsewhere">Leave page</Link>
       <Routes>
         <Route
           path="/steamx/teacher/deliveries/:id/students"
           element={<TeacherDeliveryStudentsPage />}
         />
       </Routes>
-    </MemoryRouter>,
+    </TestRouter>,
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   mockDelivery();
+  mockProgress([student()]);
   mockRoster([row('ACTIVE'), row('REMOVED', 'st2', 'Rae Removed')]);
 });
 
@@ -127,36 +173,118 @@ describe('TeacherDeliveryStudentsPage', () => {
 
   it('shows a retryable error when the roster fails to load', async () => {
     const refetch = vi.fn();
-    mockRoster(undefined, { isError: true, refetch });
+    mockProgress(undefined, { isError: true, refetch });
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(refetch).toHaveBeenCalled();
   });
 
   it('shows the empty state', () => {
-    mockRoster([]);
+    mockProgress([]);
     renderPage();
     expect(screen.getByText('No students yet')).toBeInTheDocument();
+  });
+
+  it('shows how each active student is doing and links to their page', () => {
+    mockProgress([
+      student(),
+      student({
+        id: 'st3',
+        name: 'New Kid',
+        lessonsCompleted: 0,
+        lessonsTotal: 0,
+        assignments: { notSubmitted: 0, submitted: 0, graded: 0 },
+        averageGradePercent: null,
+        averageGradeLevel: null,
+      }),
+    ]);
+    renderPage();
+    const [sam, kid] = screen
+      .getAllByRole('button', { name: /^Remove / })
+      .map((button) => button.closest('li'));
+    for (const text of ['2 of 3 lessons', '1 not submitted', '85%']) {
+      expect(sam).toHaveTextContent(text);
+    }
+    for (const text of ['None released', 'No assignments', 'No grades yet']) {
+      expect(kid).toHaveTextContent(text);
+    }
+    expect(screen.getByRole('link', { name: 'Sam Student' })).toHaveAttribute(
+      'href',
+      '/steamx/teacher/deliveries/d1/students/st1',
+    );
+  });
+
+  it('sorts by least progress and sends the search to whichever list is shown', async () => {
+    renderPage('?q=sam');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'completion');
+    expect(mocks.useStudentProgressList).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'sam', sort: 'completion' }),
+      true,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Removed' }));
+    expect(mocks.useDeliveryEnrollments).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'sam', status: 'REMOVED' }),
+      true,
+    );
+    expect(screen.queryByRole('combobox', { name: 'Sort by' })).not.toBeInTheDocument();
+  });
+
+  it('says when a search finds nobody', () => {
+    mockProgress([]);
+    renderPage('?q=zzz');
+    expect(screen.getByText('No students match your search')).toBeInTheDocument();
+  });
+
+  it('names a single student it added, and counts several', async () => {
+    renderPage();
+    const picker = screen.getByRole('combobox', { name: 'Search students to enroll' });
+    mocks.enroll.mockResolvedValue({ enrolled: 1, reactivated: 0, alreadyEnrolled: 0 });
+    await userEvent.click(picker);
+    await userEvent.click(screen.getByRole('option', { name: /Pia Park/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Enroll 1 student' }));
+    expect(mocks.toastSuccess).toHaveBeenLastCalledWith('Pia Park added');
+
+    mocks.enroll.mockResolvedValue({ enrolled: 2, reactivated: 0, alreadyEnrolled: 0 });
+    for (const name of [/Pia Park/, /Quinn Reyes/]) {
+      await userEvent.click(picker);
+      await userEvent.click(screen.getByRole('option', { name }));
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Enroll 2 students' }));
+    expect(mocks.toastSuccess).toHaveBeenLastCalledWith('2 students enrolled');
+  });
+
+  it('warns before leaving with picked students', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Search students to enroll' }));
+    await userEvent.click(screen.getByRole('option', { name: /Pia Park/ }));
+    await userEvent.click(screen.getByRole('link', { name: 'Leave page' }));
+    expect(screen.getByRole('dialog', { name: 'Leave without enrolling?' })).toBeInTheDocument();
+  });
+
+  it('opens Add class for this delivery', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Add class' }));
+    expect(screen.getByRole('dialog', { name: 'Add class stub' })).toHaveTextContent('class:d1');
   });
 
   it('asks for confirmation with a warning before removing', async () => {
     mocks.remove.mockResolvedValue(undefined);
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Sam Student' }));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('no longer be able to reset their password');
+    expect(dialog).toHaveTextContent('Their work and grades are kept');
     expect(mocks.remove).not.toHaveBeenCalled();
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove student' }));
     await waitFor(() => {
       expect(mocks.remove).toHaveBeenCalledWith({ deliveryId: 'd1', studentId: 'st1' });
     });
-    expect(mocks.toastSuccess).toHaveBeenCalledWith('Student removed');
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Sam Student removed');
   });
 
   it('reactivates a removed student through the enroll endpoint', async () => {
     mocks.enroll.mockResolvedValue({ enrolled: 0, reactivated: 1, alreadyEnrolled: 0 });
-    renderPage();
+    renderPage('?status=ALL');
     await userEvent.click(screen.getByRole('button', { name: 'Reactivate' }));
     await waitFor(() => {
       expect(mocks.enroll).toHaveBeenCalledWith({
@@ -177,7 +305,7 @@ describe('TeacherDeliveryStudentsPage', () => {
     ['STUDENT_NOT_ACTIVE', 409, 'This student is inactive.'],
   ])('shows the %s error from the server on reactivate', async (code, status, message) => {
     mocks.enroll.mockRejectedValue(new ApiError(status, 'raw', { code }));
-    renderPage();
+    renderPage('?status=ALL');
     await userEvent.click(screen.getByRole('button', { name: 'Reactivate' }));
     expect(await screen.findByText(message)).toBeInTheDocument();
   });
@@ -185,7 +313,7 @@ describe('TeacherDeliveryStudentsPage', () => {
   it('shows ENROLLMENT_NOT_ACTIVE when removing a completed enrollment is rejected', async () => {
     mocks.remove.mockRejectedValue(new ApiError(409, 'raw', { code: 'ENROLLMENT_NOT_ACTIVE' }));
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Sam Student' }));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove student' }),
     );
@@ -195,7 +323,7 @@ describe('TeacherDeliveryStudentsPage', () => {
   it('blocks enroll and reactivate but keeps Remove enabled when the delivery is locked', async () => {
     mocks.remove.mockResolvedValue(undefined);
     mockDelivery({ data: { ...delivery, status: 'INACTIVE' } });
-    renderPage();
+    renderPage('?status=ALL');
     expect(screen.getByText(/delivery is inactive/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reactivate' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Enroll students' })).toBeDisabled();
@@ -214,7 +342,7 @@ describe('TeacherDeliveryStudentsPage', () => {
 
   it('also blocks enroll and reactivate when the subscription has ended', () => {
     mockDelivery({ data: { ...delivery, subscriptionActive: false } });
-    renderPage();
+    renderPage('?status=ALL');
     expect(screen.getByRole('button', { name: 'Reactivate' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled();
   });
@@ -230,7 +358,7 @@ describe('TeacherDeliveryStudentsPage', () => {
   });
 
   it('offers Reset password only for active enrollments, never removed ones', () => {
-    renderPage();
+    renderPage('?status=ALL');
     expect(screen.getAllByRole('button', { name: /Reset password for/ })).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Reset password for Sam Student' })).toBeEnabled();
     expect(

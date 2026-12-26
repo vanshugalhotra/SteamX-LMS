@@ -52,6 +52,7 @@ export function TeacherDeliveryPage() {
         </section>
         <section aria-label="Course modules">
           <DeliveryReleaseOutline
+            key={id}
             deliveryId={id}
             outline={outline}
             releaseDisabled={isDeliveryBlocked(delivery)}
@@ -66,7 +67,7 @@ export function TeacherDeliveryPage() {
     <TeacherDeliveryLayout
       deliveryId={id}
       delivery={delivery}
-      subtitle="Release lessons and see what students can open."
+      subtitle="Students see only the lessons you release. Lessons added later must be released too."
     >
       {content}
     </TeacherDeliveryLayout>

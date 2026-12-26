@@ -1,5 +1,5 @@
 /** Shows a new password once, with copy, print and download for handing it to one person. */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -78,8 +78,8 @@ function printSlip(data: CredentialSlipData) {
 
 interface CredentialSlipProps {
   data: CredentialSlipData;
-  /** Extra line for the admin, e.g. what to do next. Not part of the printed slip. */
-  note?: string;
+  /** Extra text for the person on screen, e.g. what to do next. Not part of the printed slip. */
+  note?: ReactNode;
   onDone: () => void;
   /** Shows "Done, add another" on create forms. */
   onAddAnother?: () => void;
@@ -135,7 +135,7 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
           <dd className="font-mono text-base font-semibold break-all">{data.password}</dd>
         </div>
       </dl>
-      {note && <p className="mt-3 text-sm text-gray-600">{note}</p>}
+      {note && <div className="mt-3 text-sm text-gray-600">{note}</div>}
       {closing && (
         <Alert variant="warning" className="mt-4">
           <p>
@@ -225,7 +225,7 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
 interface CredentialSlipDialogProps {
   /** The dialog is open while data is present. */
   data: CredentialSlipData | null;
-  note?: string;
+  note?: ReactNode;
   onDone: () => void;
   onAddAnother?: () => void;
 }

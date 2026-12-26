@@ -84,6 +84,7 @@ function renderPage() {
 
 describe('TeacherDeliveryPage', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     mocks.useDeliveryMock.mockReset();
     mocks.useDeliveryReleaseOutlineMock.mockReset();
     mocks.releaseLesson.mockReset().mockResolvedValue({});
@@ -124,8 +125,8 @@ describe('TeacherDeliveryPage', () => {
       throw new Error('Expected the teacher-only lesson row to be rendered.');
     }
     expect(within(teacherOnlyRow).queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Release module' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Unrelease module' })).toBeInTheDocument();
+    expect(screen.getByText('Release 1 lesson')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Unrelease module/ })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Lessons in Plants and Energy' }),
     ).toBeInTheDocument();
@@ -149,9 +150,9 @@ describe('TeacherDeliveryPage', () => {
     renderPage();
 
     expect(screen.getByText(/Ask your SteamX admin to/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Release module' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Release 1 lesson/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Release What plants need' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Unrelease How plants make food' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Unrelease How plants make food' })).toBeDisabled();
   });
 
   it('shows Lessons | Students | Assignments tabs with Lessons active', () => {

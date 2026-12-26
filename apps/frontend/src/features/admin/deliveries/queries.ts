@@ -74,11 +74,11 @@ export function useDeliveryTeachers(params: DeliveryTeacherListParams) {
   });
 }
 
-export function useDeliveryEnrollments(params: DeliveryEnrollmentListParams) {
+export function useDeliveryEnrollments(params: DeliveryEnrollmentListParams, enabled = true) {
   return useQuery({
     queryKey: deliveryKeys.enrollments(params),
     queryFn: () => fetchDeliveryEnrollments(params),
-    enabled: params.deliveryId !== '',
+    enabled: enabled && params.deliveryId !== '',
   });
 }
 
@@ -125,6 +125,7 @@ function useInvalidateDeliveryEnrollments() {
       queryClient.invalidateQueries({
         queryKey: deliveryReadKeys.enrollableStudents(deliveryId),
       }),
+      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.studentProgress(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
       invalidateSummary(deliveryId),
     ]);

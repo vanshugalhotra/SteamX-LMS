@@ -383,6 +383,14 @@ export const router = createBrowserRouter([
             },
           },
           {
+            path: `${PATHS.teacher.deliveries}/:id/students/:studentId`,
+            lazy: async () => {
+              const { TeacherDeliveryStudentPage } =
+                await import('@/features/teacher/pages/TeacherDeliveryStudentPage');
+              return { Component: TeacherDeliveryStudentPage };
+            },
+          },
+          {
             path: `${PATHS.teacher.deliveries}/:id/assignments`,
             lazy: async () => {
               const { TeacherAssignmentsPage } =

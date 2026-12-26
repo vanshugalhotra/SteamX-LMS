@@ -88,7 +88,9 @@ export function getStudentFieldGroups(
           width: isEdit ? 'half' : 'full',
           help: isEdit
             ? undefined
-            : 'Check the spelling. The SteamX ID is made from it and won’t change if you fix the name later.',
+            : fixedSchool
+              ? 'Check it carefully. The SteamX ID is made from it, and only your SteamX admin can change the name later.'
+              : 'Check the spelling. The SteamX ID is made from it and won’t change if you fix the name later.',
         },
         {
           name: 'guardianName',
@@ -135,6 +137,9 @@ export function getStudentFieldGroups(
           name: 'classSectionId',
           label: 'Class section',
           type: 'async-select',
+          help: fixedSchool
+            ? 'Check it carefully. Only your SteamX admin can change it later.'
+            : undefined,
           required: true,
           placeholder: isEdit || fixedSchool ? 'Search class sections' : 'Choose a school first',
           useSearch: useClassSectionSearch,

@@ -37,17 +37,23 @@ export function TeacherStudentCreatePage() {
     content = <Alert>Delivery details could not be loaded.</Alert>;
   } else {
     content = (
-      <StudentForm
-        delivery={{
-          enrollStudent: (studentId) =>
-            enrollStudents.mutateAsync({ deliveryId: id, body: { studentIds: [studentId] } }),
-          schoolId: delivery.schoolId,
-          canEnroll: !isDeliveryBlocked(delivery),
-          onChanged: () => void refreshPicker(),
-        }}
-        onDone={backToRoster}
-        onCancel={backToRoster}
-      />
+      <div className="space-y-4">
+        <p className="text-sm text-neutral-600">
+          Search for the student under “Add students” first. Duplicate accounts can’t be merged, and
+          only your SteamX admin can delete an unused one.
+        </p>
+        <StudentForm
+          delivery={{
+            enrollStudent: (studentId) =>
+              enrollStudents.mutateAsync({ deliveryId: id, body: { studentIds: [studentId] } }),
+            schoolId: delivery.schoolId,
+            canEnroll: !isDeliveryBlocked(delivery),
+            onChanged: () => void refreshPicker(),
+          }}
+          onDone={backToRoster}
+          onCancel={backToRoster}
+        />
+      </div>
     );
   }
 

@@ -1,0 +1,119 @@
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
+import type { DataTableColumn } from '@/components/ui/data-table';
+import { SteamxIdCell } from '@/features/admin/users/components/SteamxIdCell';
+import type { StudentProgress, StudentProgressSort } from '@/features/deliveries/model/types';
+import { PATHS } from '@/lib/paths';
+
+export const STUDENT_PROGRESS_SORT_OPTIONS: { value: StudentProgressSort; label: string }[] = [
+  { value: 'name', label: 'Name' },
+  { value: 'completion', label: 'Least progress first' },
+];
+
+/** Not "missing" or "late": the count includes work that is not due yet. */
+function describeAssignments({ notSubmitted, submitted, graded }: StudentProgress['assignments']) {
+  if (notSubmitted > 0) return `${String(notSubmitted)} not submitted`;
+  return submitted + graded > 0 ? 'All submitted' : 'No assignments';
+}
+
+interface StudentProgressColumnOptions {
+  deliveryId: string;
+  pending: boolean;
+  removingId: string | null;
+  onRemove: (student: StudentProgress) => void;
+  onResetPassword: (student: StudentProgress) => void;
+}
+
+export function getStudentProgressColumns({
+  deliveryId,
+  pending,
+  removingId,
+  onRemove,
+  onResetPassword,
+}: StudentProgressColumnOptions): DataTableColumn<StudentProgress>[] {
+  return [
+    {
+      key: 'student',
+      header: 'Student',
+      width: '2fr',
+      cell: (student) => (
+        <div>
+          <Link
+            to={PATHS.teacher.deliveryStudent(deliveryId, student.id)}
+            className="block truncate text-sm font-semibold underline-offset-2 hover:underline"
+          >
+            {student.name}
+          </Link>
+          <SteamxIdCell steamxId={student.steamxId} />
+        </div>
+      ),
+    },
+    {
+      key: 'class',
+      header: 'Class',
+      width: '1.2fr',
+      mobileLabel: true,
+      cell: ({ classSection }) => `${classSection.className} - ${classSection.sectionName}`,
+    },
+    {
+      key: 'lessons',
+      header: 'Lessons completed',
+      width: '1.2fr',
+      mobileLabel: true,
+      cell: ({ lessonsCompleted, lessonsTotal }) =>
+        lessonsTotal === 0
+          ? 'None released'
+          : `${String(lessonsCompleted)} of ${String(lessonsTotal)} lessons`,
+    },
+    {
+      key: 'assignments',
+      header: 'Assignments',
+      width: '1.2fr',
+      mobileLabel: true,
+      cell: (student) => describeAssignments(student.assignments),
+    },
+    {
+      key: 'average',
+      header: 'Average grade',
+      width: '1fr',
+      mobileLabel: true,
+      cell: ({ averageGradePercent }) =>
+        averageGradePercent === null ? 'No grades yet' : `${String(averageGradePercent)}%`,
+    },
+    {
+      key: 'actions',
+      header: '',
+      // A fixed width keeps the header in line with the rows.
+      width: '15rem',
+      className: 'md:justify-self-end',
+      cell: (student) => (
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={pending}
+            aria-label={`Reset password for ${student.name}`}
+            onClick={() => {
+              onResetPassword(student);
+            }}
+          >
+            Reset password
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="dangerOutline"
+            disabled={pending}
+            aria-label={`Remove ${student.name}`}
+            onClick={() => {
+              onRemove(student);
+            }}
+          >
+            {removingId === student.id ? 'Removing…' : 'Remove'}
+          </Button>
+        </div>
+      ),
+    },
+  ];
+}

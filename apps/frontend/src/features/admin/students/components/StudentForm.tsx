@@ -28,7 +28,6 @@ import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialo
 import { getStudentFieldGroups } from '../config/students.config';
 import { createStudentSchema, editStudentSchema, type StudentFormValues } from '../model/schemas';
 import { PATHS } from '@/lib/paths';
-import { toastError } from '@/lib/toast-error';
 import { CreateClassDialog } from '../../class-sections/components/CreateClassDialog';
 import { classSectionLabel } from '../../class-sections/model/types';
 import { StudentDirectory } from './StudentDirectory';
@@ -87,6 +86,11 @@ export function StudentForm({
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   // Set after create; the page closes only once the slip is dismissed.
   const [slip, setSlip] = useState<CredentialSlipData | null>(null);
+  // The account exists but enrolling it failed; the slip offers to try only that again.
+  const [notEnrolled, setNotEnrolled] = useState<{ studentId: string; error: unknown } | null>(
+    null,
+  );
+  const [retryingEnroll, setRetryingEnroll] = useState(false);
   // The name as it was when the admin left the field; a duplicate check runs on it.
   const [checkedName, setCheckedName] = useState('');
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
@@ -176,6 +180,21 @@ export function StudentForm({
     setFormError({ error });
   };
 
+  const retryEnroll = async () => {
+    if (!delivery || !notEnrolled) return;
+    const { studentId } = notEnrolled;
+    setRetryingEnroll(true);
+    try {
+      await delivery.enrollStudent(studentId);
+      setNotEnrolled(null);
+      toast.success('Student enrolled');
+    } catch (error) {
+      setNotEnrolled({ studentId, error });
+    } finally {
+      setRetryingEnroll(false);
+    }
+  };
+
   const save = async (values: StudentFormValues) => {
     if (busy) return;
     setFormError(null);
@@ -211,26 +230,19 @@ export function StudentForm({
           schoolId: delivery?.schoolId ?? values.schoolId,
         });
         createAttempt.renew();
-        let enrolled = false;
-        let enrollFailed = false;
+        let result = 'Student created';
         if (delivery) {
           if (enroll && canEnroll) {
             try {
               await delivery.enrollStudent(created.id);
-              enrolled = true;
+              result = 'Student created and enrolled';
             } catch (error) {
-              enrollFailed = true;
-              // The student exists; say so rather than implying the whole action failed.
-              toastError(error, undefined, {
-                context:
-                  'Student created, but not enrolled in this delivery. You can enroll them from the roster search.',
-              });
+              setNotEnrolled({ studentId: created.id, error });
             }
           }
           delivery.onChanged();
         }
-        if (enrolled) toast.success('Student created and enrolled');
-        else if (!enrollFailed) toast.success('Student created');
+        toast.success(result);
         // The new account would match its own name.
         setCheckedName('');
         setSlip({ name: created.name, steamxId: created.steamxId, password: values.password });
@@ -397,9 +409,32 @@ export function StudentForm({
       )}
       <CredentialSlipDialog
         data={slip}
-        note={delivery ? undefined : 'Not in any course yet. Add this student to a delivery.'}
+        note={
+          notEnrolled ? (
+            <Alert
+              variant="warning"
+              title="Account created, but not enrolled in this delivery."
+              action={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={retryingEnroll}
+                  onClick={() => void retryEnroll()}
+                >
+                  Try again
+                </Button>
+              }
+            >
+              {getErrorMessage(notEnrolled.error)}
+            </Alert>
+          ) : delivery ? undefined : (
+            'Not in any course yet. Add this student to a delivery.'
+          )
+        }
         onAddAnother={() => {
           setSlip(null);
+          setNotEnrolled(null);
           reset({
             ...toDefaults(),
             schoolId: getValues('schoolId'),

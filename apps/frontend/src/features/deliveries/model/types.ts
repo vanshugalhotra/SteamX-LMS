@@ -79,6 +79,59 @@ export interface ReleaseOutlineResponse {
   modules: ReleaseModule[];
 }
 
+export type StudentProgressSort = 'name' | 'completion';
+
+export interface StudentProgressListParams {
+  deliveryId: string;
+  page: number;
+  limit: number;
+  q?: string;
+  sort?: StudentProgressSort;
+}
+
+/** An active student of the delivery. Counts cover released lessons and published assignments. */
+export interface StudentProgress {
+  id: string;
+  name: string;
+  steamxId: string;
+  classSection: { className: string; sectionName: string };
+  lessonsCompleted: number;
+  lessonsTotal: number;
+  assignments: { notSubmitted: number; submitted: number; graded: number };
+  averageGradePercent: number | null;
+  averageGradeLevel: string | null;
+}
+
+export interface StudentLessonProgress {
+  moduleTitle: string;
+  lessonTitle: string;
+  completed: boolean;
+  completedAt: string | null;
+}
+
+export interface StudentAssignmentProgress {
+  id: string;
+  title: string;
+  dueAt: string | null;
+  status: 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
+  /** Also true for work that was not submitted and is past its due date. */
+  isLate: boolean;
+  isOverdue: boolean;
+  submittedAt: string | null;
+  gradePercent: number | null;
+  level: string | null;
+}
+
+export interface StudentProgressDetail {
+  id: string;
+  name: string;
+  steamxId: string;
+  classSection: { className: string; sectionName: string };
+  /** In module and lesson order. */
+  lessons: StudentLessonProgress[];
+  assignments: StudentAssignmentProgress[];
+}
+
 export interface LessonReleaseResponse {
   lessonId: string;
   released: boolean;

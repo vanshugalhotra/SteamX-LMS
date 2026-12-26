@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,9 +9,17 @@ const mocks = vi.hoisted(() => ({
   useDelivery: vi.fn(),
   useOutline: vi.fn(),
   useContent: vi.fn(),
+  release: vi.fn(),
+  unrelease: vi.fn(),
+  toastSuccess: vi.fn(),
 }));
 
-vi.mock('@/features/deliveries/queries', () => ({ useDelivery: mocks.useDelivery }));
+vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess, error: vi.fn() } }));
+vi.mock('@/features/deliveries/queries', () => ({
+  useDelivery: mocks.useDelivery,
+  useReleaseDeliveryLesson: () => ({ mutateAsync: mocks.release, isPending: false }),
+  useUnreleaseDeliveryLesson: () => ({ mutateAsync: mocks.unrelease, isPending: false }),
+}));
 vi.mock('../lessons/queries', () => ({ useTeacherLessonOutline: mocks.useOutline }));
 vi.mock('@/features/student/queries', () => ({ useStudentLessonContent: mocks.useContent }));
 vi.mock('@/features/student/components/StudentLessonContent', () => ({
@@ -27,6 +35,7 @@ const lessons = [
     position: 1,
     audience: 'TEACHER_ONLY',
     released: false,
+    releasable: false,
     moduleId: 'm1',
     modulePosition: 1,
   },
@@ -36,6 +45,7 @@ const lessons = [
     position: 2,
     audience: 'STUDENT',
     released: false,
+    releasable: true,
     moduleId: 'm1',
     modulePosition: 1,
   },
@@ -45,6 +55,7 @@ const lessons = [
     position: 1,
     audience: 'STUDENT',
     released: true,
+    releasable: true,
     moduleId: 'm2',
     modulePosition: 2,
   },
@@ -124,6 +135,28 @@ describe('TeacherLessonPage', () => {
     expect(screen.getByText('content for l1')).toBeInTheDocument();
   });
 
+  it('releases the lesson from its page', async () => {
+    renderPage('l2');
+    await userEvent.click(screen.getByRole('button', { name: 'Release Planets' }));
+    expect(mocks.release).toHaveBeenCalledWith({ deliveryId: 'd1', lessonId: 'l2' });
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Planets released');
+  });
+
+  it('asks before unreleasing the lesson', async () => {
+    mockContent({ data: { lessonId: 'l3', title: 'Stars', blocks: [], assets: [] } });
+    renderPage('l3');
+    await userEvent.click(screen.getByRole('button', { name: 'Unrelease Stars' }));
+    expect(mocks.unrelease).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Unrelease Stars?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Unrelease' }));
+    expect(mocks.unrelease).toHaveBeenCalledWith({ deliveryId: 'd1', lessonId: 'l3' });
+  });
+
+  it('offers no release for a teacher-only lesson', () => {
+    renderPage('l1');
+    expect(screen.queryByRole('button', { name: /^(Release|Unrelease)/ })).not.toBeInTheDocument();
+  });
+
   it('links previous and next across modules in outline order', () => {
     renderPage('l2');
     expect(screen.getByRole('link', { name: /Previous/ })).toHaveAttribute(
@@ -170,6 +203,7 @@ describe('TeacherLessonPage', () => {
     mockContent({ data: undefined, error: new ApiError(404, 'x', { code: 'NOT_FOUND' }) });
     renderPage('l2');
     expect(screen.getByText(/This delivery is inactive/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Release Planets' })).toBeDisabled();
     expect(screen.getByText(/can't be opened while/)).toBeInTheDocument();
   });
 

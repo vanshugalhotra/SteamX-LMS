@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { Spinner } from '@/components/ui/spinner';
 import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
+import { LessonReleaseButton } from '@/features/deliveries/components/LessonReleaseButton';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { useDelivery } from '@/features/deliveries/queries';
 import { StudentLessonContent } from '@/features/student/components/StudentLessonContent';
@@ -49,8 +50,11 @@ function LessonState({
 
 function AudienceBadge({ lesson }: { lesson: TeacherOutlineLesson }) {
   if (lesson.audience === 'TEACHER_ONLY') return <Badge variant="neutral">Teacher only</Badge>;
-  if (!lesson.released) return <Badge variant="warning">Not released</Badge>;
-  return null;
+  return lesson.released ? (
+    <Badge variant="success">Released</Badge>
+  ) : (
+    <Badge variant="warning">Not released</Badge>
+  );
 }
 
 export function TeacherLessonPage() {
@@ -190,7 +194,18 @@ export function TeacherLessonPage() {
                 {content?.title ?? lesson.title}
               </h1>
               <AudienceBadge lesson={lesson} />
+              {delivery && (
+                <LessonReleaseButton
+                  key={lesson.id}
+                  deliveryId={id}
+                  lesson={lesson}
+                  disabled={isDeliveryBlocked(delivery)}
+                />
+              )}
             </div>
+            <p className="text-sm text-neutral-600">
+              SteamX can update this lesson at any time. Look through it before class.
+            </p>
           </header>
           {body}
         </div>
