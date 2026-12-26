@@ -1,15 +1,13 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import {
   createCourseModule,
   deleteCourseModule,
-  fetchCourseModules,
   reorderCourseModules,
   updateCourseModule,
   updateCourseModuleStatus,
 } from './api/api';
 import type {
-  CourseModuleListParams,
   CreateCourseModulePayload,
   ReorderCourseModulesPayload,
   UpdateCourseModulePayload,
@@ -20,20 +18,7 @@ import { courseKeys } from '../courses/queries';
 
 export const courseModuleKeys = {
   all: ['course-modules'] as const,
-  list: (params: CourseModuleListParams) => [...courseModuleKeys.all, 'list', params] as const,
 };
-
-export function courseModulesQueryOptions(params: CourseModuleListParams) {
-  return queryOptions({
-    queryKey: courseModuleKeys.list(params),
-    queryFn: () => fetchCourseModules(params.courseId),
-    enabled: params.courseId !== '',
-  });
-}
-
-export function useCourseModules(params: CourseModuleListParams) {
-  return useQuery(courseModulesQueryOptions(params));
-}
 
 function useInvalidateCourseModules() {
   const queryClient = useQueryClient();

@@ -12,10 +12,6 @@ export interface CourseModule {
   updatedAt: string;
 }
 
-export interface CourseModuleListParams {
-  courseId: string;
-}
-
 export interface CreateCourseModulePayload {
   title: string;
 }

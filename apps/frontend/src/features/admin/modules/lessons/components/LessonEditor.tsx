@@ -44,6 +44,7 @@ export function LessonEditor({
   const editor = useLessonEditor(lesson, content);
   const [view, setView] = useState<LessonEditorView>('edit');
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [reloadOpen, setReloadOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(content.blocks.at(0)?.id ?? null);
   const [justSaved, setJustSaved] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -105,6 +106,11 @@ export function LessonEditor({
     return saved;
   };
 
+  const reload = () => {
+    if (editor.hasChanges) setReloadOpen(true);
+    else onReload();
+  };
+
   const goToBlock = (anchorId: string) => {
     setSelectedId(anchorId);
     const target = document.getElementById(blockAnchorId(anchorId));
@@ -131,7 +137,7 @@ export function LessonEditor({
           setDiscardOpen(true);
         }}
         onSave={() => void save()}
-        onReload={onReload}
+        onReload={reload}
       />
 
       {lesson.status === 'ARCHIVED' && (
@@ -186,7 +192,7 @@ export function LessonEditor({
                   {editor.error.requestId && <RequestId requestId={editor.error.requestId} />}
                 </div>
                 {editor.error.conflict && (
-                  <button type="button" className="lx-btn lx-btn-pr" onClick={onReload}>
+                  <button type="button" className="lx-btn lx-btn-pr" onClick={reload}>
                     <LessonIcon name="reload" />
                     Reload latest version
                   </button>
@@ -260,12 +266,30 @@ export function LessonEditor({
           setDiscardOpen(false);
         }}
       />
-      {editor.lastRemoved && view === 'edit' ? (
+      <ConfirmDialog
+        open={reloadOpen}
+        tone="danger"
+        title="Discard unsaved changes?"
+        description="Reloading replaces your unsaved title and lesson content with the latest saved version."
+        confirmLabel="Discard and reload"
+        onConfirm={() => {
+          setReloadOpen(false);
+          onReload();
+        }}
+        onCancel={() => {
+          setReloadOpen(false);
+        }}
+      />
+      {editor.lastRemoved && view === 'edit' && !editor.pending ? (
         <div role="status" className="le-toast">
           <span>{getBlockLabel(editor.lastRemoved.block.type)} block removed</span>
-          <button type="button" aria-label="Undo remove" onClick={editor.undoRemove}>
-            Undo
-          </button>
+          {editor.undoBlocked ? (
+            <span>The lesson is full, so it can’t be restored.</span>
+          ) : (
+            <button type="button" aria-label="Undo remove" onClick={editor.undoRemove}>
+              Undo
+            </button>
+          )}
         </div>
       ) : (
         notice && (
