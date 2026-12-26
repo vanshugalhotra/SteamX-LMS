@@ -171,8 +171,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   ENROLLMENT_NOT_FOUND: "We couldn't find this enrollment.",
   ENROLLMENT_NOT_ACTIVE: 'Completed enrollments cannot be removed.',
   TEACHER_ALREADY_ASSIGNED: 'This teacher is already assigned to this delivery.',
-  ASSIGNMENT_BLUEPRINT_INVALID:
-    'Assignment blueprint cannot be activated. Complete the title and blueprint items first.',
+  ASSIGNMENT_BLUEPRINT_INVALID: "This assignment isn't finished. Complete every question first.",
   ASSIGNMENT_TEMPLATE_ARCHIVED: 'Archived assignment templates are read-only.',
   ASSIGNMENT_TEMPLATE_COURSE_ARCHIVED:
     'Assignment templates cannot be created for archived courses.',
@@ -182,7 +181,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
     'Multiple-choice assignments are auto-graded and cannot be graded manually.',
   ASSIGNMENT_CONTENT_LOCKED: 'This assignment content is locked and cannot be changed.',
   ASSIGNMENT_DUE_DATE_REQUIRED: 'A due date is required before publishing this assignment.',
-  ASSIGNMENT_LESSON_NOT_STUDENT_FACING: 'Assignments cannot use a teacher-only lesson anchor.',
+  ASSIGNMENT_LESSON_NOT_STUDENT_FACING: "Assignments can't be attached to a teacher-only lesson.",
   ASSIGNMENT_HAS_SUBMISSIONS: 'Assignments with submissions cannot be deleted.',
   ASSIGNMENT_UNPUBLISHED_FROM_DRAFT: 'A draft assignment cannot be unpublished.',
   TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY: 'This template has already been copied to this delivery.',
@@ -205,7 +204,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   LAST_ADMIN_CANNOT_BE_DEACTIVATED: 'This is the last active admin, so it cannot be deactivated.',
   LAST_ADMIN_CANNOT_BE_DELETED: 'This is the last active admin, so it cannot be deleted.',
   LESSON_ANCHORS_PUBLISHED_ASSIGNMENT:
-    'This lesson anchors a published assignment, so it cannot be made teacher-only.',
+    'A published assignment is attached to this lesson, so it cannot be made teacher-only.',
   LESSON_NOT_RELEASABLE: 'This lesson cannot be released yet.',
   MODULE_NOT_ACTIVE: 'This module is not active.',
   RELATED_DATA_CONFLICT: 'This change conflicts with related records. Review them and try again.',

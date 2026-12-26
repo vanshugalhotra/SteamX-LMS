@@ -1,5 +1,5 @@
 /** Response DTOs for assignment template endpoints. */
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ContentStatus } from '../../../generated/prisma/client.js';
 import { PaginationResponseDto } from '../../../common/pagination/pagination-response.dto.js';
 import { AssignmentBlueprintDto } from '../../blueprint/blueprint.dto.js';
@@ -19,6 +19,19 @@ export class AssignmentTemplateSummaryDto {
   @ApiProperty({ format: 'uuid', nullable: true })
   lessonId!: string | null;
 
+  @ApiProperty()
+  courseTitle!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The linked module, or the linked lesson's module.",
+  })
+  moduleTitle!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  lessonTitle!: string | null;
+
   @ApiProperty({ maxLength: ASSIGNMENT_LIMITS.titleMaxLength })
   title!: string;
 
@@ -36,6 +49,12 @@ export class AssignmentTemplateSummaryDto {
 
   @ApiProperty()
   allowResubmission!: boolean;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    description: 'Deliveries with a copy of this template. Admin list and detail only.',
+  })
+  deliveryCount?: number;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;

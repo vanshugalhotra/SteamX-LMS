@@ -8,7 +8,6 @@ export const ASSIGNMENT_ITEM_TYPE = {
 export const FILE_UPLOAD_TYPE = {
   PDF: 'PDF',
   IMAGE: 'IMAGE',
-  PRESENTATION: 'PRESENTATION',
 } as const;
 
 export const RUBRIC_SIZE = 4;

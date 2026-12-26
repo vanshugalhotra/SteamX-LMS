@@ -108,7 +108,7 @@ describe('getErrorMessage', () => {
 
   it('maps assignment lifecycle errors to specific messages', () => {
     expect(getErrorMessage(apiError(409, API_ERROR_CODE.ASSIGNMENT_BLUEPRINT_INVALID))).toBe(
-      'Assignment blueprint cannot be activated. Complete the title and blueprint items first.',
+      "This assignment isn't finished. Complete every question first.",
     );
     expect(
       getErrorMessage(apiError(409, API_ERROR_CODE.ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION)),

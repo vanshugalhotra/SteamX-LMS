@@ -158,10 +158,9 @@ PowerPoint is not supported. Save it as PDF.
 > 🔒 **Can't change later:** course, and linked module or lesson. Active templates can't return to Draft.
 
 - **Check everything before activating.** Later edits don't reach copies teachers already made.
-- **Check the correct answers.** The first option is marked correct by default.
+- **Check the correct answers.** None is marked until you choose one.
 - **Multiple-choice** can't be mixed with other question types or have a rubric.
-- **Raise the file limit.** It starts at 1 file of 1 MB (max 5 files, 25 MB each).
-- **Accept PDF and images only.** With "Presentation only", students can't submit.
+- **Check the file limit.** It starts at 1 file of 10 MB (max 5 files, 25 MB each).
 - **Save before archiving.** Unsaved changes are lost.
 
 ## Dashboard
@@ -183,7 +182,7 @@ PowerPoint is not supported. Save it as PDF.
 - **Delivery missing?** Ask the SteamX admin to add you.
 - **Finish grading before the subscription ends.** After it you can't grade, edit or open files.
 - **Two teachers on one delivery:** the last save wins. Agree who grades what.
-- **Assignment and grading pages don't save drafts** or warn you when you leave.
+- **Assignment and grading pages don't save drafts.**
 - **No emails are sent.** Tell students about new work and date changes.
 - **Forgot your password?** Ask the SteamX admin.
 
@@ -207,10 +206,9 @@ PowerPoint is not supported. Save it as PDF.
 
 > 🔒 **Can't change later:** questions, rubric, and linked module or lesson, even in Draft.
 
-- **Check the correct answers.** The first option is marked correct by default, and you can't see the key later.
+- **Check the correct answers.** None is marked until you choose one, and you can't change it later.
 - **Multiple-choice** can't be mixed with other question types or have a rubric.
-- **Raise the file limit.** It starts at 1 file of 1 MB (max 5 files, 25 MB each).
-- **Accept PDF and images only.** With "Presentation only", students can't submit.
+- **Check the file limit.** It starts at 1 file of 10 MB (max 5 files, 25 MB each).
 - **Don't link to a teacher-only lesson.** You won't be able to publish.
 
 | Linked to | Students see it when                  |

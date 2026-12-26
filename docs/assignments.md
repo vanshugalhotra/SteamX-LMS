@@ -74,7 +74,7 @@ work produces a null average.
 ## File submissions
 
 Students initialize an upload for a published, visible `FILE_UPLOAD` item. PDF and image files are
-supported; presentation uploads are not enabled. The server checks the item rules and applies its
+supported. The server checks the item rules and applies its
 25 MiB maximum. Upload URLs are short-lived and pending uploads expire.
 
 When the student submits, the server checks that each pending key belongs to that student, assignment,
@@ -103,7 +103,9 @@ results; that is the teacher's choice, and the new submission is marked late.
 ## Lists
 
 - `GET /assignment-templates`: `q` matches the title; filters `courseId`, `moduleId`, `lessonId`,
-  `status`; sort `updated` (default), `title` or `created`.
+  `status`; sort `updated` (default), `title` or `created`. `moduleId` also matches templates of the
+  module's lessons. Admins also get `deliveryCount` (existing copies) here and on the detail; teachers
+  do not, because it covers all schools.
 - `GET /deliveries/:id/assignments`: `q` matches the title; filters `status`, `moduleId`, `lessonId`,
   `needsGrading=true` (a SUBMITTED submission from an active student); sort `updated` (default), `due` (no due
   date last), `title` or `created`.

@@ -16,6 +16,7 @@ import { useDelivery } from '@/features/deliveries/queries';
 import { getFieldErrors } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { getDeliveryWriteBlocker } from '../config';
+import { PastDueWarning } from '../components/PastDueWarning';
 import { useDeliveryAssignment, useUpdateDeliveryAssignment } from '../queries';
 
 function toDateTimeLocal(value: string | null) {
@@ -165,6 +166,7 @@ export function TeacherAssignmentEditPage() {
               />
             )}
           </FormField>
+          <PastDueWarning dueAt={dueAt} />
           <Checkbox
             label="Allow resubmission"
             checked={allowResubmission}
@@ -174,16 +176,14 @@ export function TeacherAssignmentEditPage() {
             disabled={update.isPending}
           />
         </FormSection>
-        <FormSection title="Anchor context">
+        <FormSection title="Attached to">
           <div className="flex flex-wrap gap-2">
-            {detail.moduleId && <Badge variant="neutral">Module anchor preserved</Badge>}
-            {detail.lessonId && <Badge variant="neutral">Lesson anchor preserved</Badge>}
-            {!detail.moduleId && !detail.lessonId && (
-              <Badge variant="neutral">Whole-course assignment</Badge>
-            )}
+            {detail.moduleId && <Badge variant="neutral">A module</Badge>}
+            {detail.lessonId && <Badge variant="neutral">A lesson</Badge>}
+            {!detail.moduleId && !detail.lessonId && <Badge variant="neutral">Whole course</Badge>}
           </div>
           <p className="mt-2 text-xs text-gray-600">
-            Assignment anchors are frozen and cannot be changed after creation.
+            This can&apos;t be changed after the assignment is created.
           </p>
         </FormSection>
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

@@ -9,6 +9,7 @@ import { Checkbox } from '@/components/ui/choice';
 import { ActionError, ErrorState, type ActionFailure } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
 import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
+import { toRubricPayload, validateRubric } from '@/features/assignments/model/blueprint-form';
 import type { AssignmentRubricCategory } from '@/features/assignments/model/types';
 import {
   useActiveAssignmentTemplates,
@@ -18,8 +19,10 @@ import {
 import { useDelivery } from '@/features/deliveries/queries';
 import { getFieldErrors } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
+import { plural } from '@/lib/plural';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
+import { PastDueWarning } from '../components/PastDueWarning';
 import { useCreateDeliveryAssignmentFromTemplate } from '../queries';
 
 function mapTemplateOverrideErrors(fields: Record<string, string>) {
@@ -87,21 +90,7 @@ export function TeacherAssignmentTemplatePage() {
       errors.description = `Use at most ${String(defaults.data.limits.descriptionMaxLength)} characters`;
     }
     if (dueAt && Number.isNaN(new Date(dueAt).getTime())) errors.dueAt = 'Enter a valid due date';
-    if (rubricOverride) {
-      rubricOverride.forEach((category, index) => {
-        if (!category.name.trim()) errors[`rubric-${String(index)}-name`] = 'Enter a category name';
-        else if (category.name.trim().length > defaults.data.limits.rubric.nameMaxLength) {
-          errors[`rubric-${String(index)}-name`] =
-            `Use at most ${String(defaults.data.limits.rubric.nameMaxLength)} characters`;
-        }
-        if (
-          (category.description ?? '').length > defaults.data.limits.rubric.descriptionMaxLength
-        ) {
-          errors[`rubric-${String(index)}-description`] =
-            `Use at most ${String(defaults.data.limits.rubric.descriptionMaxLength)} characters`;
-        }
-      });
-    }
+    Object.assign(errors, validateRubric(rubricOverride, defaults.data.limits.rubric));
     if (Object.keys(errors).length) {
       setFieldErrors(errors);
       return;
@@ -120,14 +109,7 @@ export function TeacherAssignmentTemplatePage() {
               : {}),
           ...(dueAt ? { dueAt: new Date(dueAt).toISOString() } : {}),
           ...(resubmissionOverride !== null ? { allowResubmission: resubmissionOverride } : {}),
-          ...(rubricOverride
-            ? {
-                rubric: rubricOverride.map((category) => ({
-                  name: category.name.trim(),
-                  description: category.description?.trim() ?? null,
-                })),
-              }
-            : {}),
+          ...(rubricOverride ? { rubric: toRubricPayload(rubricOverride) ?? undefined } : {}),
         },
       });
       void navigate(PATHS.teacher.deliveryAssignment(id, created.id), {
@@ -212,6 +194,9 @@ export function TeacherAssignmentTemplatePage() {
           <legend className="mb-2 text-sm font-semibold text-brand-navy">
             Choose an active template
           </legend>
+          <p className="text-sm text-gray-600">
+            The questions can&apos;t be changed. Each template can be used once per delivery.
+          </p>
           {templates.data.map((candidate) => (
             <label
               key={candidate.id}
@@ -235,7 +220,7 @@ export function TeacherAssignmentTemplatePage() {
               <span>
                 <span className="block font-semibold text-brand-navy">{candidate.title}</span>
                 <span className="mt-1 block text-sm text-gray-600">
-                  {candidate.itemCount} {candidate.itemCount === 1 ? 'item' : 'items'}
+                  {plural(candidate.itemCount, 'question')}
                   {candidate.hasRubric ? ' · Includes rubric' : ''}
                 </span>
               </span>
@@ -321,6 +306,7 @@ export function TeacherAssignmentTemplatePage() {
                   />
                 )}
               </FormField>
+              <PastDueWarning dueAt={dueAt} />
               <Checkbox
                 label="Allow resubmission"
                 checked={resubmissionOverride ?? selectedTemplate.blueprint.allowResubmission}
@@ -332,20 +318,12 @@ export function TeacherAssignmentTemplatePage() {
             </section>
             {selectedTemplate.blueprint.rubric && (
               <AssignmentRubricEditor
-                enabled={rubricOverride !== null}
-                categories={rubricOverride ?? selectedTemplate.blueprint.rubric}
-                onEnabledChange={(enabled) => {
-                  setRubricOverride(
-                    enabled
-                      ? (selectedTemplate.blueprint.rubric?.map((category) => ({ ...category })) ??
-                          null)
-                      : null,
-                  );
-                }}
+                key={selectedTemplate.id}
+                rubric={rubricOverride}
+                initialCategories={selectedTemplate.blueprint.rubric}
                 onChange={setRubricOverride}
                 defaults={defaults.data}
-                busy={copy.isPending}
-                archived={false}
+                disabled={copy.isPending}
                 blockedByChoice={false}
                 errors={fieldErrors}
                 toggleLabel="Customize rubric"

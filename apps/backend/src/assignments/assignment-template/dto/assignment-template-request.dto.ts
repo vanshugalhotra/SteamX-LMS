@@ -78,7 +78,10 @@ export class AssignmentTemplateListQueryDto extends PaginationQueryDto {
   @IsUUID()
   courseId?: string;
 
-  @ApiPropertyOptional({ format: 'uuid' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Matches templates of the module and of its lessons.',
+  })
   @IsDefinedIfPresent()
   @IsUUID()
   moduleId?: string;

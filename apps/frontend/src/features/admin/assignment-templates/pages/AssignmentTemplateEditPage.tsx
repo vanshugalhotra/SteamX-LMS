@@ -1,6 +1,7 @@
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { useState } from 'react';
 import { RecordError } from '@/components/ui/record-error';
+import { getReturnPath } from '@/features/auth/model/redirects';
 import { PATHS } from '@/lib/paths';
 import { AssignmentTemplateForm } from '../components/AssignmentTemplateForm';
 import { AssignmentTemplateEditorShell } from '../components/AssignmentTemplateEditorShell';
@@ -11,7 +12,7 @@ export function AssignmentTemplateEditPage() {
   const navigate = useNavigate();
   const [activeView, setActiveView] = useState<'build' | 'preview'>('build');
   const template = useAssignmentTemplate(id);
-  const back = () => void navigate(PATHS.admin.assignmentTemplates, { replace: true });
+  const backTo = getReturnPath(useLocation().state) ?? PATHS.admin.assignmentTemplates;
   let content;
   if (template.isPending) {
     content = (
@@ -26,7 +27,7 @@ export function AssignmentTemplateEditPage() {
       <RecordError
         resource="Assignment template"
         error={template.error}
-        backTo={PATHS.admin.assignmentTemplates}
+        backTo={backTo}
         backLabel="Back to templates"
         onRetry={() => void template.refetch()}
       />
@@ -37,13 +38,16 @@ export function AssignmentTemplateEditPage() {
         key={template.data.id}
         template={template.data}
         activeView={activeView}
-        onCancel={back}
+        onViewChange={setActiveView}
+        onCancel={() => void navigate(backTo, { replace: true })}
       />
     );
   }
   return (
     <AssignmentTemplateEditorShell
-      title="Edit template"
+      title={template.data?.title ?? 'Edit template'}
+      status={template.data?.status}
+      backTo={backTo}
       activeView={activeView}
       onViewChange={setActiveView}
     >

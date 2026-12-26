@@ -224,6 +224,10 @@ describe('Teacher template and class-section access (e2e)', () => {
     const detail = await get(`/assignment-templates/${templates.activeX}`, cookies.teacher).expect(
       200,
     );
+    // Usage counts include other schools, so they are for admins only.
+    expect(detail.body).not.toHaveProperty('deliveryCount');
+    const list = await get('/assignment-templates', cookies.teacher).expect(200);
+    expect(list.body.items[0]).not.toHaveProperty('deliveryCount');
     // Deliberate: teachers see answer keys of visible templates (client decision).
     expect(detail.body.blueprint.items[0].options).toEqual(CHOICE_BLUEPRINT.items[0]!.options);
 

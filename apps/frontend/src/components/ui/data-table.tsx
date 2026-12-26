@@ -24,6 +24,8 @@ interface DataTableProps<T> {
   getRowId: (row: T) => string;
   /** Page the whole row opens. The first column becomes the link text. */
   getRowLink?: (row: T) => string;
+  /** Router state for the row link, e.g. useReturnState(). */
+  rowLinkState?: unknown;
   isPending: boolean;
   isError: boolean;
   onRetry: () => void;
@@ -39,6 +41,7 @@ export function DataTable<T>({
   rows,
   getRowId,
   getRowLink,
+  rowLinkState,
   isPending,
   isError,
   onRetry,
@@ -100,7 +103,7 @@ export function DataTable<T>({
               >
                 {c.mobileLabel && <span className="text-neutral-600 md:hidden">{c.header}: </span>}
                 {getRowLink && index === 0 ? (
-                  <Link to={getRowLink(row)} className={stretchedLinkClass}>
+                  <Link to={getRowLink(row)} state={rowLinkState} className={stretchedLinkClass}>
                     {c.cell(row)}
                   </Link>
                 ) : (
