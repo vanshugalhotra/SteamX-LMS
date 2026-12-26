@@ -10,27 +10,29 @@ import { useUrlListParams } from '@/lib/use-url-list-params';
 import { classSectionLabel } from '../../class-sections/model/types';
 import { useClassSection, useClassSectionSearch } from '../../class-sections/queries';
 import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
+import { USER_STATUS_FILTERS } from '../../users/components/UserDirectory';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
 import { useUserRowActions } from '../../users/use-user-row-actions';
 import {
   getStudentColumns,
-  STUDENT_STATUS_FILTERS,
   STUDENTS_PAGE_SIZE,
   STUDENTS_SEARCH_MAX_LENGTH,
 } from '../config/students.config';
 
+const STATUS_FILTERS = USER_STATUS_FILTERS('students');
+
 export function StudentsPage() {
   const list = useUrlListParams();
-  const [status, setStatus] = list.option('status', STUDENT_STATUS_FILTERS);
+  const [status, setStatus] = list.option('status', STATUS_FILTERS);
   const [schoolId] = list.id('schoolId');
   const [classParam, setClassId] = list.id('classSectionId');
   // A class belongs to one school, so it only filters together with that school.
   const classId = schoolId ? classParam : '';
   const classSection = useClassSection(classId);
   const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
-  const filters = useStatusFilterCounts(STUDENT_STATUS_FILTERS, {
+  const filters = useStatusFilterCounts(STATUS_FILTERS, {
     role: 'student',
     schoolId: schoolId || undefined,
     classSectionId: classId || undefined,

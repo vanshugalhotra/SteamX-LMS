@@ -12,7 +12,6 @@ export function AdminDirectory({ currentId }: { currentId?: string }) {
       searchMaxLength={ADMINS_SEARCH_MAX_LENGTH}
       editPath={PATHS.admin.adminEdit}
       currentId={currentId}
-      rail
     />
   );
 }
