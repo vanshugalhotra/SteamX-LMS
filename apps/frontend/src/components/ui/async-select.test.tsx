@@ -54,6 +54,57 @@ describe('AsyncSelect', () => {
     expect(onSelectOption).toHaveBeenCalledWith(option);
   });
 
+  it('ignores Enter while the options belong to an earlier search', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const option = { value: 'school-1', label: 'Ashford School' };
+    const props = { 'aria-label': 'School', value: '', onChange };
+    const result = { options: [option], isPending: false, isError: false };
+    const { rerender } = render(
+      <AsyncSelect {...props} useSearch={() => ({ ...result, isStale: true })} />,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'School' }));
+    await user.keyboard('{Enter}');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText('Searching…')).toBeInTheDocument();
+
+    rerender(<AsyncSelect {...props} useSearch={() => ({ ...result, isStale: false })} />);
+    await user.keyboard('{Enter}');
+    expect(onChange).toHaveBeenCalledWith('school-1');
+  });
+
+  it('says when there are more matches, and uses its own empty text', async () => {
+    const user = userEvent.setup();
+    const props = {
+      'aria-label': 'Teacher',
+      value: '',
+      onChange: vi.fn(),
+      emptyText: 'No active teacher found.',
+    };
+    const { rerender } = render(
+      <AsyncSelect
+        {...props}
+        useSearch={() => ({
+          options: [{ value: 't1', label: 'Ava Rivers' }],
+          isPending: false,
+          isError: false,
+          total: 51,
+        })}
+      />,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Teacher' }));
+    expect(screen.getByText('Showing 1 of 51. Keep typing.')).toBeInTheDocument();
+
+    rerender(
+      <AsyncSelect
+        {...props}
+        useSearch={() => ({ options: [], isPending: false, isError: false, total: 0 })}
+      />,
+    );
+    expect(screen.getByText('No active teacher found.')).toBeInTheDocument();
+  });
+
   it('shows the label of a value set from outside and lets the user clear it', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

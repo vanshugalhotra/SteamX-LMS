@@ -13,12 +13,15 @@ export function formatDateTime(value: string): string {
     : formatDate(value, undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-/** For a date without a time (YYYY-MM-DD), read as local midnight. Returns other input unchanged. */
+/**
+ * For example "25 Dec 2026", from a date without a time (YYYY-MM-DD), read as local midnight.
+ * Returns other input unchanged.
+ */
 export function formatDayMonthYear(value: string): string {
   const dateTime = `${value}T00:00:00`;
   return Number.isNaN(new Date(dateTime).getTime())
     ? value
-    : formatDate(dateTime, undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    : formatDate(dateTime, 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** For example "25 Dec, 3:05 pm" (en-IN, no year). */

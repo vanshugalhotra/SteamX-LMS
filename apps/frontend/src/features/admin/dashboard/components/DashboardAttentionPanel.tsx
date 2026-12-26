@@ -210,7 +210,7 @@ export function DashboardAttentionPanel({ data }: { data: AdminDashboardAttentio
           title: 'Recently expired',
           ...data.recentlyExpired,
           items: details.recentlyExpired,
-          listPath: PATHS.admin.subscriptions,
+          listPath: `${PATHS.admin.subscriptions}?status=EXPIRED&sort=start`,
           icon: 'subscriptions',
           tone: 'coral',
         },

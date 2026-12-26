@@ -1,4 +1,5 @@
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
+import { Alert } from '@/components/ui/alert';
 import { FormSection } from '@/components/form/FormSection';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -8,14 +9,27 @@ interface SubscriptionTermsFieldsProps {
   register: UseFormRegister<SubscriptionFormValues>;
   errors: FieldErrors<SubscriptionFormValues>;
   disabled: boolean;
-  startDateDisabled?: boolean;
+  startDateDisabled: boolean;
+  onStartDateChange: (value: string) => void;
+  /** Active deliveries of the term being edited, or null when it is not the current one. */
+  deliveriesInUse: number | null;
+  /** The term ends before today. */
+  isOver: boolean;
+  /** The limit is lower than the number of deliveries that already exist. */
+  isBelowUse: boolean;
 }
+
+const LIMIT_HELP = 'The most active deliveries this school can have for this course.';
 
 export function SubscriptionTermsFields({
   register,
   errors,
   disabled,
-  startDateDisabled = false,
+  startDateDisabled,
+  onStartDateChange,
+  deliveriesInUse,
+  isOver,
+  isBelowUse,
 }: SubscriptionTermsFieldsProps) {
   return (
     <FormSection title="Subscription terms">
@@ -24,16 +38,32 @@ export function SubscriptionTermsFields({
           {(aria) => (
             <Input
               {...aria}
-              {...register('startDate')}
+              {...register('startDate', {
+                onChange: (event: { target: { value: string } }) => {
+                  onStartDateChange(event.target.value);
+                },
+              })}
               type="date"
               disabled={disabled || startDateDisabled}
             />
           )}
         </FormField>
-        <FormField label="End date *" error={errors.endDate?.message}>
+        <FormField
+          label="End date *"
+          help="Last day of access, India time."
+          error={errors.endDate?.message}
+        >
           {(aria) => <Input {...aria} {...register('endDate')} type="date" disabled={disabled} />}
         </FormField>
-        <FormField label="Max deliveries *" error={errors.maxDeliveries?.message}>
+        <FormField
+          label="Max deliveries *"
+          help={
+            deliveriesInUse === null
+              ? LIMIT_HELP
+              : `${LIMIT_HELP} ${String(deliveriesInUse)} in use.`
+          }
+          error={errors.maxDeliveries?.message}
+        >
           {(aria) => (
             <Input
               {...aria}
@@ -46,10 +76,19 @@ export function SubscriptionTermsFields({
             />
           )}
         </FormField>
-        <p className="self-center text-xs text-gray-600">
-          How many active deliveries this school can run for the course.
-        </p>
       </div>
+      {(isOver || isBelowUse) && (
+        <div className="mb-4 space-y-2">
+          {isOver && (
+            <Alert variant="warning">This term is already over. It will be saved as Expired.</Alert>
+          )}
+          {isBelowUse && (
+            <Alert variant="warning">
+              Existing deliveries stay, but no new ones can be created.
+            </Alert>
+          )}
+        </div>
+      )}
     </FormSection>
   );
 }

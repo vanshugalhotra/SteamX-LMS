@@ -1,5 +1,7 @@
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { formatDate } from '@/lib/date-helper';
 import type { DeliveryTeacher } from '../model/types';
 
 export function getDeliveryTeacherColumns(
@@ -15,7 +17,10 @@ export function getDeliveryTeacherColumns(
       cell: (teacher) => (
         <div>
           <p className="truncate text-sm font-semibold">{teacher.name}</p>
-          <p className="text-xs text-gray-600">{teacher.steamxId}</p>
+          <p className="text-xs text-neutral-600">{teacher.steamxId}</p>
+          {teacher.accountStatus === 'INACTIVE' && (
+            <Badge variant="warning">Inactive: can&apos;t sign in</Badge>
+          )}
         </div>
       ),
     },
@@ -24,7 +29,7 @@ export function getDeliveryTeacherColumns(
       header: 'Assigned',
       width: '1fr',
       mobileLabel: true,
-      cell: (teacher) => new Date(teacher.assignedAt).toLocaleDateString(),
+      cell: (teacher) => formatDate(teacher.assignedAt, 'en-GB'),
     },
     {
       key: 'actions',

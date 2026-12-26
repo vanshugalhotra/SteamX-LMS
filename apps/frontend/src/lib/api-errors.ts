@@ -162,7 +162,8 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   SUBSCRIPTION_ALREADY_ENDED: 'This subscription has already ended.',
   SUBSCRIPTION_OVERLAP: 'These dates overlap another subscription for this school and course.',
   SUBSCRIPTION_INVALID_DATE_RANGE: 'The end date must be on or after the start date.',
-  DELIVERY_ALREADY_EXISTS: 'A delivery already exists for this class, course, and school year.',
+  DELIVERY_ALREADY_EXISTS:
+    'A delivery with this name already exists for this school, course and year.',
   DELIVERY_LIMIT_REACHED: 'The active delivery limit has been reached.',
   DELIVERY_NOT_ACTIVE: 'This delivery is inactive.',
   STUDENT_NOT_ACTIVE: 'This student is inactive.',

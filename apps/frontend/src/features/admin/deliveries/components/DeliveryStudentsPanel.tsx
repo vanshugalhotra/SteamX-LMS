@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { ListToolbar } from '@/components/list/ListToolbar';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
+import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { AsyncMultiSelect } from '@/components/ui/async-multi-select';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { Alert } from '@/components/ui/alert';
@@ -9,15 +10,23 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { Pagination } from '@/components/ui/pagination';
-import { useActiveStudentSearch } from '@/features/admin/users/queries';
+import {
+  describeEnrollmentCounts,
+  describeEnrollmentFailure,
+} from '@/features/deliveries/model/enrollment-messages';
+import { useEnrollableStudentSearch } from '@/features/deliveries/queries';
 import { useListParams } from '@/lib/use-list-params';
+import { LIST_SEARCH_MAX_LENGTH } from '@/lib/use-url-list-params';
 import type { Delivery } from '../model/types';
 import { getDeliveryEnrollmentBlockReason, getPageAfterRemoval } from '../model/rules';
-import { DELIVERY_ASSIGNMENTS_PAGE_SIZE } from '../config/deliveries.config';
 import {
+  DELIVERY_ASSIGNMENTS_PAGE_SIZE,
+  MAX_DELIVERY_ENROLLMENT_BATCH_SIZE,
+} from '../config/deliveries.config';
+import {
+  DELIVERY_ENROLLMENT_EMPTY_TEXT,
   DELIVERY_ENROLLMENT_STATUS_FILTERS,
   getDeliveryEnrollmentColumns,
-  MAX_DELIVERY_ENROLLMENT_BATCH_SIZE,
   type DeliveryEnrollmentStatusFilter,
 } from '../config/delivery-students.config';
 import {
@@ -25,12 +34,17 @@ import {
   useEnrollDeliveryStudents,
   useRemoveDeliveryStudent,
 } from '../queries';
+import { AddClassDialog } from './AddClassDialog';
 
 export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
   const [selectedStudents, setSelectedStudents] = useState<AsyncOption[]>([]);
   const [actionError, setActionError] = useState<ActionFailure | null>(null);
+  const [addingClass, setAddingClass] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const {
+    search,
+    setSearch,
+    q,
     filter: statusFilter,
     setFilter: setStatusFilter,
     page,
@@ -40,6 +54,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
     deliveryId: delivery.id,
     page,
     limit: DELIVERY_ASSIGNMENTS_PAGE_SIZE,
+    q,
     status: statusFilter === 'ALL' ? undefined : statusFilter,
   });
   const enrollStudents = useEnrollDeliveryStudents();
@@ -64,11 +79,9 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
         body: { studentIds: selectedStudents.map((student) => student.value) },
       });
       setSelectedStudents([]);
-      toast.success(
-        `Enrollment results: ${String(counts.enrolled)} enrolled, ${String(counts.reactivated)} reactivated, ${String(counts.alreadyEnrolled)} already enrolled`,
-      );
+      toast.success(describeEnrollmentCounts(counts));
     } catch (error) {
-      setActionError({ error });
+      setActionError(describeEnrollmentFailure(error, selectedStudents));
     }
   };
 
@@ -89,14 +102,12 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
   };
 
   const reactivate = async (id: string) => {
+    const name = enrollments.data?.items.find((item) => item.studentId === id)?.name ?? 'Student';
     if (enrollLocked) return;
     setActionError(null);
     try {
-      const counts = await enrollStudents.mutateAsync({
-        deliveryId: delivery.id,
-        body: { studentIds: [id] },
-      });
-      toast.success(counts.reactivated ? 'Student reactivated' : 'Student is already active');
+      await enrollStudents.mutateAsync({ deliveryId: delivery.id, body: { studentIds: [id] } });
+      toast.success(`${name} is active again`);
     } catch (error) {
       setActionError({ error });
     }
@@ -115,29 +126,35 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
   );
   return (
     <div className="space-y-5">
+      <UnsavedChangesGuard
+        when={selectedStudents.length > 0 && !pending}
+        title="Leave without enrolling?"
+        description="The students you picked are not enrolled yet."
+        confirmLabel="Leave"
+        cancelLabel="Stay"
+      />
       {blockReason && <Alert>{blockReason}</Alert>}
 
-      <section aria-label="Enroll students" className="rounded-2xl bg-gray-50 p-4">
+      <section aria-label="Enroll students" className="rounded-2xl bg-neutral-50 p-4">
         <h2 className="text-sm font-semibold">Add students</h2>
+        <p className="mt-0.5 text-sm text-neutral-600">
+          Students see only the lessons a teacher has released.
+        </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <div className="min-w-0 flex-1">
             <AsyncMultiSelect
-              aria-label="Search active students"
+              aria-label="Search students to enroll"
               selectedLabel="Selected students"
               selectedOptions={selectedStudents}
               onChange={(options) => {
                 setSelectedStudents(options);
                 setActionError(null);
               }}
-              useSearch={useActiveStudentSearch}
-              searchContext={delivery.schoolId}
-              excludeValues={
-                enrollments.data?.items
-                  .filter((enrollment) => enrollment.status === 'ACTIVE')
-                  .map((enrollment) => enrollment.studentId) ?? []
-              }
+              useSearch={useEnrollableStudentSearch}
+              searchContext={delivery.id}
               maxSelected={MAX_DELIVERY_ENROLLMENT_BATCH_SIZE}
               placeholder="Search students by name or SteamX ID"
+              emptyText="No student to add. Inactive and already enrolled students are not listed."
               disabled={pending || enrollLocked}
               disableRemove={pending}
             />
@@ -158,12 +175,17 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
                 ? `Enroll ${String(selectedStudents.length)} student${selectedStudents.length === 1 ? '' : 's'}`
                 : 'Enroll students'}
           </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={pending || enrollLocked}
+            onClick={() => {
+              setAddingClass(true);
+            }}
+          >
+            Add class
+          </Button>
         </div>
-        <p className="mt-2 text-xs text-gray-600" aria-live="polite">
-          {String(selectedStudents.length)} selected (maximum{' '}
-          {String(MAX_DELIVERY_ENROLLMENT_BATCH_SIZE)}). Already-active students on the current
-          roster page are excluded; other roster pages may contain more active enrollments.
-        </p>
       </section>
 
       {actionError && <ActionError failure={actionError} />}
@@ -184,6 +206,13 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
             filterLabel="Filter by enrollment status"
           />
         </div>
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          label="Search enrolled students"
+          placeholder="Search by name or SteamX ID"
+          maxLength={LIST_SEARCH_MAX_LENGTH}
+        />
         <DataTable
           columns={columns}
           rows={enrollments.data?.items}
@@ -191,7 +220,9 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
           isPending={enrollments.isPending}
           isError={enrollments.isError}
           onRetry={() => void enrollments.refetch()}
-          emptyMessage="No students enrolled yet."
+          emptyMessage={
+            q ? 'No students match your search' : DELIVERY_ENROLLMENT_EMPTY_TEXT[statusFilter]
+          }
           error={enrollments.error}
           loadingLabel="Loading students"
         />
@@ -204,6 +235,14 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
           />
         )}
       </section>
+      {addingClass && (
+        <AddClassDialog
+          delivery={delivery}
+          onClose={() => {
+            setAddingClass(false);
+          }}
+        />
+      )}
       <ConfirmDialog
         open={removing !== null}
         tone="danger"

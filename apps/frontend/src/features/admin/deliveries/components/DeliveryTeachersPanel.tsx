@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { Alert } from '@/components/ui/alert';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -69,6 +70,9 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
     pending,
     removeTeacher.isPending ? removeTeacher.variables.teacherId : null,
   );
+  const isOnlyActiveTeacher =
+    delivery.activeTeachers.length === 1 && delivery.activeTeachers[0].id === removing?.id;
+
   return (
     <div className="space-y-5">
       <section aria-label="Assign teacher" className="rounded-2xl bg-gray-50 p-4">
@@ -84,6 +88,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
                 searchContext={delivery.schoolId}
                 excludeValues={teachers.data?.items.map((teacher) => teacher.teacherId) ?? []}
                 placeholder="Search teachers by name or SteamX ID"
+                emptyText="No active teacher found."
                 disabled={pending}
               />
             </div>
@@ -111,7 +116,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
           isPending={teachers.isPending}
           isError={teachers.isError}
           onRetry={() => void teachers.refetch()}
-          emptyMessage="No teachers assigned yet."
+          emptyMessage="No teacher yet. Assign one so lessons can be released and work graded."
           error={teachers.error}
           loadingLabel="Loading teachers"
         />
@@ -128,7 +133,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
         open={removing !== null}
         tone="danger"
         title={`Remove ${removing?.name ?? 'this teacher'} from ${delivery.displayName}?`}
-        description="They lose access to this delivery. You can assign them again later."
+        description="They lose access to this delivery. Submissions and grades stay. You can assign them again later."
         confirmLabel="Remove teacher"
         pending={removeTeacher.isPending}
         pendingLabel="Removing…"
@@ -138,7 +143,14 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
         onCancel={() => {
           setRemoving(null);
         }}
-      />
+      >
+        {isOnlyActiveTeacher && (
+          <Alert variant="warning">
+            This is the only active teacher. No teacher can release lessons or grade work here until
+            you assign another.
+          </Alert>
+        )}
+      </ConfirmDialog>
     </div>
   );
 }

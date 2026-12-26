@@ -1,5 +1,5 @@
 import { getStudentLessonReleaseProgress } from '../model/release-progress';
-import { DeliveryStatusBadges } from './DeliveryStatusBadges';
+import { DeliveryStatusBadge } from './DeliveryStatusBadge';
 import type { DeliveryStatus, ReleaseOutlineResponse } from '../model/types';
 
 export function DeliveryStudentLessonProgress({
@@ -23,7 +23,7 @@ export function DeliveryStudentLessonProgress({
             : `${String(released)} of ${String(total)} ${compact ? 'lessons' : 'student lessons'} released`}
         </p>
         {delivery && (
-          <DeliveryStatusBadges
+          <DeliveryStatusBadge
             status={delivery.status}
             subscriptionActive={delivery.subscriptionActive}
           />

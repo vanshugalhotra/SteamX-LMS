@@ -14,7 +14,7 @@ import type { AuthProfile } from '@/features/auth/api/api';
 import { sessionQueryOptions } from '@/features/auth/queries';
 import type { UserListItem } from './model/types';
 import {
-  useActiveStudentSearch,
+  useActiveTeacherSearch,
   useCreateTeacher,
   useDeleteUser,
   useRenameSteamxId,
@@ -86,11 +86,11 @@ describe('create-user duplicate handling', () => {
   });
 });
 
-describe('active student search', () => {
-  it('searches active students by query and delivery school', async () => {
+describe('active teacher search', () => {
+  it('searches active teachers by query and delivery school', async () => {
     mockedFetchUsers.mockResolvedValue({ items: [student], page: 1, limit: 20, total: 1 });
     const Wrapper = createWrapper();
-    const { result } = renderHook(() => useActiveStudentSearch('Ada', 'school-id'), {
+    const { result } = renderHook(() => useActiveTeacherSearch('Taylor', 'school-id'), {
       wrapper: Wrapper,
     });
 
@@ -98,8 +98,8 @@ describe('active student search', () => {
       expect(mockedFetchUsers).toHaveBeenCalledWith({
         page: 1,
         limit: 20,
-        q: 'Ada',
-        role: 'student',
+        q: 'Taylor',
+        role: 'teacher',
         status: 'ACTIVE',
         schoolId: 'school-id',
       });
@@ -113,7 +113,7 @@ describe('active student search', () => {
 
   it('does not search without a school context', () => {
     const Wrapper = createWrapper();
-    const { result } = renderHook(() => useActiveStudentSearch('', ''), { wrapper: Wrapper });
+    const { result } = renderHook(() => useActiveTeacherSearch('', ''), { wrapper: Wrapper });
 
     expect(result.current.options).toEqual([]);
     expect(mockedFetchUsers).not.toHaveBeenCalled();

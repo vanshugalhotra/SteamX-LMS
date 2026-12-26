@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { ErrorState } from '@/components/ui/error-state';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
-import { DeliveryStatusBadges } from '@/features/deliveries/components/DeliveryStatusBadges';
+import { DeliveryStatusBadge } from '@/features/deliveries/components/DeliveryStatusBadge';
 import { PATHS } from '@/lib/paths';
 import { useDeliveries } from '../../deliveries/queries';
 
@@ -43,7 +43,7 @@ export function TeacherDeliveriesPanel({ teacherId }: { teacherId: string }) {
                 </Link>
                 <p className="text-xs text-gray-600">{delivery.course.title}</p>
               </div>
-              <DeliveryStatusBadges
+              <DeliveryStatusBadge
                 status={delivery.status}
                 subscriptionActive={delivery.subscriptionActive}
               />

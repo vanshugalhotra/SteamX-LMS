@@ -37,13 +37,7 @@ describe('formatDateTime', () => {
 
 describe('formatDayMonthYear', () => {
   it('formats a date-only value as that calendar day', () => {
-    expect(formatDayMonthYear('2026-12-25')).toBe(
-      new Intl.DateTimeFormat(undefined, {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }).format(new Date(2026, 11, 25)),
-    );
+    expect(formatDayMonthYear('2026-12-25')).toBe('25 Dec 2026');
   });
 
   it('returns invalid input unchanged', () => {

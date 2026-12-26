@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,16 +21,10 @@ vi.mock('@/components/ui/confirm-dialog', () => ({
 }));
 vi.mock('@/features/admin/courses/queries', () => ({
   useCourses: useCoursesMock,
-  useCourseSearch: () => ({
-    options: [{ value: '22222222-2222-4222-8222-222222222222', label: 'Robotics' }],
-    isPending: false,
-    isError: false,
-  }),
 }));
 vi.mock('@/features/admin/schools/queries', () => ({
   useSchoolNames: () => new Map(),
   useAnySchoolSearch: schoolSearchMock,
-  useAnySchoolSearchWhenEnabled: schoolSearchMock,
 }));
 
 import { SubscriptionsPage } from './SubscriptionsPage';
@@ -48,12 +42,13 @@ const subscription: Subscription = {
   createdAt: '2026-10-25T00:00:00.000Z',
   status: 'ACTIVE',
   activeDeliveries: 2,
+  nextTerm: null,
 };
 
 describe('SubscriptionsPage', () => {
   beforeEach(() => {
     useSubscriptionsMock.mockReset().mockReturnValue({
-      data: { items: [subscription], page: 1, limit: 6, total: 1 },
+      data: { items: [subscription], page: 1, limit: 12, total: 1 },
       isPending: false,
       isError: false,
       isPlaceholderData: false,
@@ -92,7 +87,7 @@ describe('SubscriptionsPage', () => {
     expect(screen.getByText('Greenfield School')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Robotics' })).toBeInTheDocument();
     expect(screen.getByText('1 Nov 2026 – 30 Jun 2027')).toBeInTheDocument();
-    expect(screen.getByText(/2 of 4\s+deliveries/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '2 of 4 deliveries' })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Active deliveries used' })).toHaveAttribute(
       'aria-valuenow',
       '2',
@@ -112,7 +107,7 @@ describe('SubscriptionsPage', () => {
   it('distinguishes an empty directory from an empty filtered result', async () => {
     const user = userEvent.setup();
     useSubscriptionsMock.mockReturnValue({
-      data: { items: [], page: 1, limit: 6, total: 0 },
+      data: { items: [], page: 1, limit: 12, total: 0 },
       isPending: false,
       isError: false,
       isPlaceholderData: false,
@@ -125,8 +120,8 @@ describe('SubscriptionsPage', () => {
       </TestRouter>,
     );
 
-    expect(screen.getByText('No subscriptions yet')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Active' }));
+    expect(screen.getByText('No active subscriptions yet')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'All' }));
     await waitFor(() => {
       expect(screen.getByText('No subscriptions match your filters')).toBeInTheDocument();
     });
@@ -148,9 +143,10 @@ describe('SubscriptionsPage', () => {
 
     await waitFor(() => {
       expect(useSubscriptionsMock).toHaveBeenLastCalledWith({
-        sort: 'start',
+        q: '',
+        sort: 'end',
         page: 1,
-        limit: 6,
+        limit: 12,
         schoolId: '11111111-1111-4111-8111-111111111111',
         courseId: '22222222-2222-4222-8222-222222222222',
         status: 'UPCOMING',
@@ -158,35 +154,38 @@ describe('SubscriptionsPage', () => {
     });
   });
 
-  it('lets the header search select a course filter', async () => {
-    const user = userEvent.setup();
-
+  it('opens on active terms, the first to end first', () => {
     render(
       <TestRouter>
         <SubscriptionsPage />
       </TestRouter>,
     );
 
-    await user.type(
-      screen.getByRole('searchbox', { name: 'Search by course or school' }),
-      'Robotics',
-    );
-    await user.click(
-      within(screen.getByRole('list', { name: 'Course and school search results' })).getByRole(
-        'button',
-        { name: 'Robotics (Course)' },
-      ),
+    expect(useSubscriptionsMock).toHaveBeenLastCalledWith({
+      q: '',
+      sort: 'end',
+      page: 1,
+      limit: 12,
+      schoolId: undefined,
+      courseId: undefined,
+      status: 'ACTIVE',
+    });
+  });
+
+  it('sends the search text', async () => {
+    const user = userEvent.setup();
+    render(
+      <TestRouter>
+        <SubscriptionsPage />
+      </TestRouter>,
     );
 
+    await user.type(screen.getByRole('searchbox', { name: 'Search subscriptions' }), 'green');
+
     await waitFor(() => {
-      expect(useSubscriptionsMock).toHaveBeenLastCalledWith({
-        sort: 'start',
-        page: 1,
-        limit: 6,
-        schoolId: undefined,
-        courseId: '22222222-2222-4222-8222-222222222222',
-        status: undefined,
-      });
+      expect(useSubscriptionsMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: 'green' }),
+      );
     });
   });
 });

@@ -9,6 +9,8 @@ import {
   releaseDeliveryModule,
   unreleaseDeliveryLesson,
 } from '@/features/deliveries/api/api';
+import { subscriptionKeys } from '@/features/admin/subscriptions/queries';
+import { deliveryReadKeys } from '@/features/deliveries/queries';
 import type { Delivery, ReleaseOutlineResponse } from './model/types';
 import {
   deliveryKeys,
@@ -56,6 +58,8 @@ const deliveryResponse: Delivery = {
   status: 'ACTIVE',
   displayName: 'Robotics - Grade 5 Blue - 2026-27',
   subscriptionActive: true,
+  activeTeachers: [{ id: 'teacher-1', name: 'Ava Rivers' }],
+  activeStudentCount: 24,
   createdAt: '2026-11-18T00:00:00.000Z',
   updatedAt: '2026-11-18T00:00:00.000Z',
 };
@@ -235,10 +239,11 @@ describe('delivery mutations', () => {
     ).toBe(false);
   });
 
-  it('invalidates list and detail queries after creating a delivery', async () => {
+  it('invalidates deliveries and subscription usage after creating a delivery', async () => {
     mockedCreateDelivery.mockResolvedValue(deliveryResponse);
     const { queryClient, Wrapper } = createWrapper();
     seedDeliveryQueries(queryClient);
+    queryClient.setQueryData(subscriptionKeys.detail('subscription-id'), {});
     const { result } = renderHook(() => useCreateDelivery(), { wrapper: Wrapper });
 
     await act(async () => {
@@ -251,6 +256,9 @@ describe('delivery mutations', () => {
     });
 
     expectDeliveryQueriesInvalidated(queryClient);
+    expect(
+      queryClient.getQueryState(subscriptionKeys.detail('subscription-id'))?.isInvalidated,
+    ).toBe(true);
   });
 
   it('invalidates enrollment lists for every status after enrolling or reactivating', async () => {
@@ -286,6 +294,10 @@ describe('delivery mutations', () => {
         total: 0,
       });
     }
+    // Cards and the picker depend on who is enrolled.
+    seedDeliveryQueries(queryClient);
+    const pickerKey = deliveryReadKeys.enrollableStudents('delivery-id');
+    queryClient.setQueryData(pickerKey, {});
     const { result } = renderHook(() => useEnrollDeliveryStudents(), { wrapper: Wrapper });
 
     await act(async () => {
@@ -304,5 +316,7 @@ describe('delivery mutations', () => {
     expect(
       queryClient.getQueryState(deliveryKeys.enrollments(otherDeliveryParams))?.isInvalidated,
     ).toBe(false);
+    expectDeliveryQueriesInvalidated(queryClient);
+    expect(queryClient.getQueryState(pickerKey)?.isInvalidated).toBe(true);
   });
 });

@@ -1,16 +1,22 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormSection } from '@/components/form/FormSection';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormActions } from '@/components/form/FormActions';
+import { Alert } from '@/components/ui/alert';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
-import { formatDate } from '@/lib/date-helper';
+import { formatDayMonthYear } from '@/lib/date-helper';
+import { plural } from '@/lib/plural';
 import { useCourses } from '@/features/admin/courses/queries';
+import { findOverlappingTerm } from '../api/api';
+import { oneYearTermEnd, todayInIndia } from '../model/dates';
+import { getRenewalStart } from '../model/rules';
 import type {
   CreateSubscriptionPayload,
   RenewSubscriptionPayload,
@@ -22,67 +28,40 @@ import { useCreateSubscription, useRenewSubscription, useUpdateSubscription } fr
 import { SubscriptionAccessFields } from './SubscriptionAccessFields';
 import { SubscriptionTermsFields } from './SubscriptionTermsFields';
 
-const DATE_FORMAT: Intl.DateTimeFormatOptions = {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-};
-
-function formatDateOnly(year: number, month: number, day: number) {
-  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
-
-function addDateDays(value: string, days: number) {
-  const [year, month, day] = value.split('-').map(Number);
-  const result = new Date(Date.UTC(year, month - 1, day + days));
-  return formatDateOnly(result.getUTCFullYear(), result.getUTCMonth() + 1, result.getUTCDate());
-}
-
-function formatSubscriptionDate(value: string) {
-  return formatDate(`${value}T00:00:00`, 'en-GB', DATE_FORMAT);
-}
-
 type SubscriptionFormProps =
   | {
       mode: 'create';
       /** School already chosen when the form opens. */
       presetSchool?: { id: string; name: string };
-      onDone: () => void;
+      /** Course already chosen when the form opens. */
+      presetCourseId?: string;
+      onDone: (saved: Subscription) => void;
       onCancel: () => void;
     }
   | {
       mode: 'edit' | 'renew';
       subscription: Subscription;
       /** Called after a create or renew. Saving an edit stays on the page. */
-      onDone: () => void;
+      onDone: (saved: Subscription) => void;
       onCancel: () => void;
     };
 
-function getDefaultStartDate(
-  subscription: Subscription | undefined,
-  mode: 'create' | 'edit' | 'renew',
-) {
-  if (subscription && mode === 'edit') return subscription.startDate;
-  if (subscription) return addDateDays(subscription.endDate, 1);
-  const today = new Date();
-  return formatDateOnly(today.getFullYear(), today.getMonth() + 1, today.getDate());
-}
-
-function getDefaultEndDate(
-  startDate: string,
+function getDefaultDates(
   subscription: Subscription | undefined,
   mode: SubscriptionFormProps['mode'],
 ) {
-  if (subscription && mode === 'edit') return subscription.endDate;
-  const [year, month, day] = startDate.split('-').map(Number);
-  const result = new Date(Date.UTC(year + 1, month - 1, day - 1));
-  return formatDateOnly(result.getUTCFullYear(), result.getUTCMonth() + 1, result.getUTCDate());
+  if (subscription && mode === 'edit') {
+    return { startDate: subscription.startDate, endDate: subscription.endDate };
+  }
+  const startDate = subscription ? getRenewalStart(subscription) : todayInIndia();
+  return { startDate, endDate: oneYearTermEnd(startDate) };
 }
 
 export function SubscriptionForm(props: SubscriptionFormProps) {
   const { mode, onDone, onCancel } = props;
   const subscription = mode === 'create' ? undefined : props.subscription;
   const presetSchool = mode === 'create' ? props.presetSchool : undefined;
+  const presetCourseId = mode === 'create' ? props.presetCourseId : undefined;
   const create = useCreateSubscription();
   const renew = useRenewSubscription();
   const update = useUpdateSubscription();
@@ -91,7 +70,8 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
     { enabled: !subscription },
   );
   const [formError, setFormError] = useState<ActionFailure | null>(null);
-  const startDate = getDefaultStartDate(subscription, mode);
+  /** An edit that ends access now, waiting for the admin to confirm it. */
+  const [endingNow, setEndingNow] = useState<SubscriptionFormValues | null>(null);
   const {
     register,
     control,
@@ -99,21 +79,50 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
     reset,
     setError,
     setFocus,
-    formState: { errors, isDirty, isSubmitting },
+    setValue,
+    formState: { errors, dirtyFields, isDirty, isSubmitting },
   } = useForm<SubscriptionFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(subscriptionFormSchema),
     defaultValues: {
       schoolId: subscription?.schoolId ?? presetSchool?.id ?? '',
-      courseId: subscription?.courseId ?? '',
-      startDate,
-      endDate: getDefaultEndDate(startDate, subscription, mode),
+      courseId: subscription?.courseId ?? presetCourseId ?? '',
+      ...getDefaultDates(subscription, mode),
       maxDeliveries: subscription?.maxDeliveries,
     },
   });
   const busy = isSubmitting || create.isPending || renew.isPending || update.isPending;
+  const [startDate, endDate, maxDeliveries] = useWatch({
+    control,
+    name: ['startDate', 'endDate', 'maxDeliveries'],
+  });
+  const activeDeliveries = subscription?.activeDeliveries ?? null;
+  const today = todayInIndia();
 
-  const showError = (error: unknown) => {
+  const keepOneYear = (nextStart: string) => {
+    // A half-typed date can be empty or have a year of five digits.
+    const isFullDate = nextStart.length === 'YYYY-MM-DD'.length;
+    if (isFullDate && !dirtyFields.endDate) {
+      setValue('endDate', oneYearTermEnd(nextStart), { shouldValidate: true });
+    }
+  };
+
+  const describeOverlap = async (error: unknown, values: SubscriptionFormValues) => {
+    try {
+      const term = await findOverlappingTerm({
+        ...values,
+        exceptId: mode === 'edit' ? subscription?.id : undefined,
+      });
+      if (term) {
+        return `Overlaps the term ${formatDayMonthYear(term.startDate)} to ${formatDayMonthYear(term.endDate)}.`;
+      }
+    } catch {
+      // The dates of the other term are only a help. The general message below still applies.
+    }
+    return getErrorMessage(error);
+  };
+
+  const showError = async (error: unknown, values: SubscriptionFormValues) => {
     const fieldErrors = getFieldErrors(error);
     const fields = ['schoolId', 'courseId', 'startDate', 'endDate', 'maxDeliveries'] as const;
     let hasMappedFieldError = false;
@@ -127,7 +136,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
 
     if (hasErrorCode(error, API_ERROR_CODE.SUBSCRIPTION_OVERLAP)) {
       const field = mode === 'edit' ? 'endDate' : 'startDate';
-      setError(field, { message: getErrorMessage(error) });
+      setError(field, { message: await describeOverlap(error, values) });
       setFocus(field);
       return;
     }
@@ -144,8 +153,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
     setFormError({ error });
   };
 
-  const onSubmit = handleSubmit(async (values) => {
-    if (busy) return;
+  const save = async (values: SubscriptionFormValues) => {
     setFormError(null);
     try {
       if (mode === 'edit' && subscription) {
@@ -164,8 +172,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
           endDate: values.endDate,
           maxDeliveries: values.maxDeliveries,
         };
-        await renew.mutateAsync({ id: subscription.id, body });
-        toast.success('Subscription renewed');
+        onDone(await renew.mutateAsync({ id: subscription.id, body }));
       } else {
         const body: CreateSubscriptionPayload = {
           schoolId: values.schoolId,
@@ -174,13 +181,20 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
           endDate: values.endDate,
           maxDeliveries: values.maxDeliveries,
         };
-        await create.mutateAsync(body);
-        toast.success('Subscription created');
+        onDone(await create.mutateAsync(body));
       }
-      onDone();
     } catch (error) {
-      showError(error);
+      await showError(error, values);
     }
+  };
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (busy) return;
+    if (mode === 'edit' && subscription?.status === 'ACTIVE' && values.endDate < today) {
+      setEndingNow(values);
+      return;
+    }
+    await save(values);
   });
 
   return (
@@ -194,11 +208,17 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
       <UnsavedChangesGuard when={isDirty && !isSubmitting} />
       {formError && <ActionError failure={formError} />}
       {subscription && (
-        <p className="rounded-xl bg-gray-50 p-4 text-xs leading-relaxed text-gray-600">
+        <p className="rounded-lg bg-neutral-50 p-4 text-sm text-neutral-600">
           {mode === 'edit'
-            ? 'Update the subscription end date or delivery limit. School, course, and start date cannot be changed.'
-            : `Renewing adds a new term that starts after ${formatSubscriptionDate(subscription.endDate)}. The current term stays on record.`}
+            ? "School, course and start date can't be changed."
+            : `Adds a new term after the one ending ${formatDayMonthYear(subscription.endDate)}. Existing deliveries, students and grades continue. You don't need a new delivery.`}
         </p>
+      )}
+      {mode === 'renew' && subscription?.nextTerm && (
+        <Alert variant="info">
+          Already renewed until {formatDayMonthYear(subscription.nextTerm.endDate)}. This adds
+          another term after it.
+        </Alert>
       )}
 
       {subscription ? (
@@ -215,7 +235,6 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
       ) : (
         <SubscriptionAccessFields
           control={control}
-          register={register}
           errors={errors}
           disabled={busy}
           courses={courses}
@@ -227,6 +246,12 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
         errors={errors}
         disabled={busy}
         startDateDisabled={mode === 'edit'}
+        onStartDateChange={keepOneYear}
+        deliveriesInUse={mode === 'edit' ? activeDeliveries : null}
+        isOver={mode !== 'edit' && startDate <= endDate && endDate !== '' && endDate < today}
+        isBelowUse={
+          mode === 'renew' && activeDeliveries !== null && maxDeliveries < activeDeliveries
+        }
       />
 
       <FormActions
@@ -243,6 +268,21 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
         submitDisabled={
           !subscription && (courses.isPending || courses.isError || !courses.data.items.length)
         }
+      />
+      <ConfirmDialog
+        open={endingNow !== null}
+        tone="danger"
+        title="End access now?"
+        description={`The end date is before today. Access ends now. ${plural(activeDeliveries ?? 0, 'active delivery is', 'active deliveries are')} affected.`}
+        confirmLabel="End access"
+        onConfirm={() => {
+          if (!endingNow) return;
+          setEndingNow(null);
+          void save(endingNow);
+        }}
+        onCancel={() => {
+          setEndingNow(null);
+        }}
       />
     </form>
   );

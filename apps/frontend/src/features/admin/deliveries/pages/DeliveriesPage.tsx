@@ -5,15 +5,15 @@ import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
-import { ListToolbar } from '@/components/list/ListToolbar';
+import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
-import { CourseSchoolSearch } from '@/features/admin/components/CourseSchoolSearch';
 import { getCourseAccent } from '@/lib/course-accent';
 import { useCourses } from '@/features/admin/courses/queries';
 import { useAnySchoolSearch, useSchoolNames } from '@/features/admin/schools/queries';
-import { PATHS } from '@/lib/paths';
-import { useUrlListParams } from '@/lib/use-url-list-params';
+import { PATHS, withParams } from '@/lib/paths';
+import { useReturnState } from '@/lib/use-return-state';
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import {
   DELIVERIES_PAGE_SIZE,
   DELIVERY_SORT_OPTIONS,
@@ -32,12 +32,15 @@ export function DeliveriesPage() {
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useDeliveries({
     page: list.page,
     limit: DELIVERIES_PAGE_SIZE,
+    q: list.q,
     schoolId: schoolId || undefined,
     courseId: courseId || undefined,
     status: status === 'ALL' ? undefined : status,
     sort,
   });
   const schoolNames = useSchoolNames();
+  const returnState = useReturnState();
+  const createPath = withParams(PATHS.admin.deliveryNew, { schoolId, courseId });
 
   return (
     <div className="space-y-6">
@@ -49,7 +52,7 @@ export function DeliveriesPage() {
               Run a course for a class, assign teachers, and enroll students.
             </p>
           </div>
-          <ButtonLink to={PATHS.admin.deliveryNew} variant="brand" className="rounded-full">
+          <ButtonLink to={createPath} state={returnState} variant="brand" className="rounded-full">
             <Plus className="size-4" aria-hidden="true" />
             Create delivery
           </ButtonLink>
@@ -107,11 +110,12 @@ export function DeliveriesPage() {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <CourseSchoolSearch
-          onSelect={({ type, id }) => {
-            if (type === 'course') setCourseId(id);
-            else setSchoolId(id);
-          }}
+        <SearchBox
+          value={list.search}
+          onChange={list.setSearch}
+          label="Search deliveries"
+          placeholder="Search by delivery, course or school"
+          maxLength={LIST_SEARCH_MAX_LENGTH}
         />
         <div className="w-full sm:max-w-64">
           <AsyncSelect
@@ -161,8 +165,8 @@ export function DeliveriesPage() {
           <ListEmptyState
             plural="deliveries"
             description="A delivery runs one course for a class, with its teachers and students."
-            add={{ label: 'Create first delivery', to: PATHS.admin.deliveryNew }}
-            hasFilters={status !== 'ALL' || schoolId !== '' || courseId !== ''}
+            add={{ label: 'Create first delivery', to: createPath }}
+            hasFilters={list.q !== '' || status !== 'ALL' || schoolId !== '' || courseId !== ''}
             onClearFilters={list.clear}
           />
         )}

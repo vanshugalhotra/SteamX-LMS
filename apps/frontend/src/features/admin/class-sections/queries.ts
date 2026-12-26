@@ -59,7 +59,13 @@ export function useClassSectionSearch(search: string, schoolId: string): AsyncSe
     () => (data?.items ?? []).map((c) => ({ value: c.id, label: classSectionLabel(c) })),
     [data],
   );
-  return { options, isPending: schoolId !== '' && isPending, isError };
+  return {
+    options,
+    isPending: schoolId !== '' && isPending,
+    isError,
+    isStale: q !== search.trim(),
+    total: data?.total,
+  };
 }
 
 export function useClassSection(id: string) {

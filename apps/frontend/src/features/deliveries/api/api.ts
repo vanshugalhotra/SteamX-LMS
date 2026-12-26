@@ -1,17 +1,24 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
 import { buildListSearchParams } from '@/lib/search-params';
+import { MAX_DELIVERY_ENROLLMENT_BATCH_SIZE } from '../config/deliveries.config';
 import { DELIVERY_ENDPOINTS } from './endpoints';
 import type {
   Delivery,
   DeliveryListParams,
+  EnrollableStudent,
+  EnrollableStudentListParams,
   LessonReleaseResponse,
   ModuleReleaseResponse,
   ReleaseOutlineResponse,
 } from '../model/types';
 
+/** The largest page the API returns. */
+const MAX_PAGE_SIZE = 100;
+
 export function buildDeliveryListSearchParams(params: DeliveryListParams) {
   return buildListSearchParams(params.page, params.limit, {
+    q: params.q,
     schoolId: params.schoolId,
     courseId: params.courseId,
     teacherId: params.teacherId,
@@ -30,6 +37,36 @@ export function fetchDeliveries(params: DeliveryListParams) {
 /** GET /deliveries/:id; server-side school and teacher assignment scope is enforced. */
 export function fetchDelivery(id: string) {
   return apiFetch<Delivery>(DELIVERY_ENDPOINTS.byId(id));
+}
+
+/** GET /deliveries/:id/enrollable-students (teacher-accessible; /users is admin-only). */
+export function fetchEnrollableStudents({
+  deliveryId,
+  page,
+  limit,
+  q,
+  classSectionId,
+}: EnrollableStudentListParams) {
+  const search = buildListSearchParams(page, limit, { q, classSectionId });
+  return apiFetch<Paginated<EnrollableStudent>>(
+    `${DELIVERY_ENDPOINTS.enrollableStudents(deliveryId)}?${search.toString()}`,
+  );
+}
+
+/** Every student of one class who can be enrolled, up to what one enroll request accepts. */
+export async function fetchEnrollableClass(deliveryId: string, classSectionId: string) {
+  const students: EnrollableStudent[] = [];
+  for (let page = 1; students.length < MAX_DELIVERY_ENROLLMENT_BATCH_SIZE; page += 1) {
+    const { items, total } = await fetchEnrollableStudents({
+      deliveryId,
+      classSectionId,
+      page,
+      limit: MAX_PAGE_SIZE,
+    });
+    students.push(...items);
+    if (items.length === 0 || students.length >= total) break;
+  }
+  return students;
 }
 
 /** GET /deliveries/:id/releases; server-side delivery visibility is enforced. */

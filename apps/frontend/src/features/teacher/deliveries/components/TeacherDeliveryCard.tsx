@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { DeliveryStudentLessonProgress } from '@/features/deliveries/components/DeliveryStudentLessonProgress';
 import { DeliveryCardArtwork } from '@/features/deliveries/components/DeliveryCardArtwork';
-import { DeliveryStatusBadges } from '@/features/deliveries/components/DeliveryStatusBadges';
+import { DeliveryStatusBadge } from '@/features/deliveries/components/DeliveryStatusBadge';
 import { useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 import { PATHS } from '@/lib/paths';
 import type { TeacherDelivery } from '../model/types';
@@ -23,7 +23,7 @@ export function TeacherDeliveryCard({ delivery }: { delivery: TeacherDelivery })
         <div className="space-y-3 p-4">
           {/* TODO: Show school and enrolled-student details when the teacher delivery API provides them. */}
           <h3 className="truncate text-[13px] font-semibold">{delivery.course.title}</h3>
-          <DeliveryStatusBadges
+          <DeliveryStatusBadge
             status={delivery.status}
             subscriptionActive={delivery.subscriptionActive}
           />

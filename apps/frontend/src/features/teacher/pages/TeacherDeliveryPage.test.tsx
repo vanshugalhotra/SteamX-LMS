@@ -36,6 +36,8 @@ const delivery: Delivery = {
   status: 'ACTIVE',
   displayName: 'Science Grade 6 - Blue Class - 2026-27',
   subscriptionActive: true,
+  activeTeachers: [{ id: 'teacher-1', name: 'Ava Rivers' }],
+  activeStudentCount: 24,
   createdAt: '2026-11-18T00:00:00.000Z',
   updatedAt: '2026-11-18T00:00:00.000Z',
 };
@@ -111,7 +113,7 @@ describe('TeacherDeliveryPage', () => {
     renderPage();
 
     expect(screen.getByRole('heading', { name: delivery.displayName })).toBeInTheDocument();
-    expect(screen.getByText('Subscription active')).toBeInTheDocument();
+    expect(screen.getByText('Active')).toBeInTheDocument();
     expect(screen.getByText('Plants and Energy')).toBeInTheDocument();
     expect(screen.getByText('How plants make food')).toBeInTheDocument();
     expect(screen.getAllByText('Released')).toHaveLength(2);

@@ -5,7 +5,6 @@ import type { DataTableColumn } from '@/components/ui/data-table';
 import type { DeliveryEnrollment, DeliveryEnrollmentStatus } from '../model/types';
 
 export type DeliveryEnrollmentStatusFilter = DeliveryEnrollmentStatus | 'ALL';
-export const MAX_DELIVERY_ENROLLMENT_BATCH_SIZE = 500;
 
 export const DELIVERY_ENROLLMENT_STATUS_FILTERS: FilterOption<DeliveryEnrollmentStatusFilter>[] = [
   { value: 'ACTIVE', label: 'Active' },
@@ -13,6 +12,13 @@ export const DELIVERY_ENROLLMENT_STATUS_FILTERS: FilterOption<DeliveryEnrollment
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'ALL', label: 'All' },
 ];
+
+export const DELIVERY_ENROLLMENT_EMPTY_TEXT: Record<DeliveryEnrollmentStatusFilter, string> = {
+  ACTIVE: 'No students yet',
+  REMOVED: 'No removed students',
+  COMPLETED: 'No completed students',
+  ALL: 'No students yet',
+};
 
 const ENROLLMENT_STATUS_LABELS = {
   ACTIVE: 'Active',

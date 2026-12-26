@@ -10,12 +10,14 @@ const mocks = vi.hoisted(() => ({
   useDeliveryEnrollments: vi.fn(),
   enroll: vi.fn(),
   remove: vi.fn(),
-  refreshPicker: vi.fn(),
   toastSuccess: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess } }));
-vi.mock('@/features/deliveries/queries', () => ({ useDelivery: mocks.useDelivery }));
+vi.mock('@/features/deliveries/queries', () => ({
+  useDelivery: mocks.useDelivery,
+  useEnrollableStudentSearch: () => ({ options: [], isPending: false, isError: false }),
+}));
 vi.mock('@/features/admin/deliveries/queries', () => ({
   useDeliveryEnrollments: mocks.useDeliveryEnrollments,
   useEnrollDeliveryStudents: () => ({ mutateAsync: mocks.enroll, isPending: false }),
@@ -35,10 +37,6 @@ vi.mock('@/features/admin/users/components/ResetCredentialDialog', () => ({
     </div>
   ),
 }));
-vi.mock('../enrollments/queries', () => ({
-  useEnrollableStudentSearch: () => ({ options: [], isPending: false, isError: false }),
-  useInvalidateEnrollableStudents: () => mocks.refreshPicker,
-}));
 
 import { TeacherDeliveryStudentsPage } from './TeacherDeliveryStudentsPage';
 
@@ -51,6 +49,8 @@ const delivery: Delivery = {
   status: 'ACTIVE',
   displayName: 'Science - Blue - 2026-27',
   subscriptionActive: true,
+  activeTeachers: [{ id: 'teacher-1', name: 'Ava Rivers' }],
+  activeStudentCount: 24,
   createdAt: '',
   updatedAt: '',
 };
@@ -136,10 +136,10 @@ describe('TeacherDeliveryStudentsPage', () => {
   it('shows the empty state', () => {
     mockRoster([]);
     renderPage();
-    expect(screen.getByText('No students enrolled yet.')).toBeInTheDocument();
+    expect(screen.getByText('No students yet')).toBeInTheDocument();
   });
 
-  it('asks for confirmation with a warning before removing, then refreshes', async () => {
+  it('asks for confirmation with a warning before removing', async () => {
     mocks.remove.mockResolvedValue(undefined);
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
@@ -151,11 +151,10 @@ describe('TeacherDeliveryStudentsPage', () => {
     await waitFor(() => {
       expect(mocks.remove).toHaveBeenCalledWith({ deliveryId: 'd1', studentId: 'st1' });
     });
-    expect(mocks.refreshPicker).toHaveBeenCalled();
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Student removed');
   });
 
-  it('reactivates a removed student through the enroll endpoint and refreshes', async () => {
+  it('reactivates a removed student through the enroll endpoint', async () => {
     mocks.enroll.mockResolvedValue({ enrolled: 0, reactivated: 1, alreadyEnrolled: 0 });
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Reactivate' }));
@@ -165,8 +164,7 @@ describe('TeacherDeliveryStudentsPage', () => {
         body: { studentIds: ['st2'] },
       });
     });
-    expect(mocks.refreshPicker).toHaveBeenCalled();
-    expect(mocks.toastSuccess).toHaveBeenCalledWith('Student reactivated');
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Rae Removed is active again');
   });
 
   it.each([
@@ -182,7 +180,6 @@ describe('TeacherDeliveryStudentsPage', () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Reactivate' }));
     expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(mocks.refreshPicker).not.toHaveBeenCalled();
   });
 
   it('shows ENROLLMENT_NOT_ACTIVE when removing a completed enrollment is rejected', async () => {

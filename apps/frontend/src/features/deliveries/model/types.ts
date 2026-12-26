@@ -12,13 +12,35 @@ export interface Delivery {
   status: DeliveryStatus;
   displayName: string;
   subscriptionActive: boolean;
+  /** Teachers assigned now whose account is active, longest assigned first. */
+  activeTeachers: { id: string; name: string }[];
+  activeStudentCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** An active student of the delivery's school who is not enrolled in it now. */
+export interface EnrollableStudent {
+  id: string;
+  name: string;
+  steamxId: string;
+  classSection: { id: string; className: string; sectionName: string };
+  /** How an earlier enrollment in this delivery ended, if there was one. */
+  previousEnrollment: 'REMOVED' | 'COMPLETED' | null;
+}
+
+export interface EnrollableStudentListParams {
+  deliveryId: string;
+  page: number;
+  limit: number;
+  q?: string;
+  classSectionId?: string;
 }
 
 export interface DeliveryListParams {
   page: number;
   limit: number;
+  q?: string;
   schoolId?: string;
   courseId?: string;
   /** Deliveries this teacher is assigned to. */
