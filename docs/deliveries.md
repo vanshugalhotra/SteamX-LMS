@@ -78,7 +78,7 @@ delivery, as enroll does.
 
 ## Lists
 
-- `GET /deliveries`: `q` matches label, course title, school name or school code; filters `schoolId`
+- `GET /deliveries`: `q` matches label, academic year, course title, school name or school code; filters `schoolId`
   (admins), `courseId`, `academicYear`, `status`, `teacherId` (current assignment); sort `created`
   (default), `course`, `label` or `year`. `teacherId` is combined with teacher visibility using `AND`,
   so a teacher asking for another teacher's deliveries gets only the ones they also teach.

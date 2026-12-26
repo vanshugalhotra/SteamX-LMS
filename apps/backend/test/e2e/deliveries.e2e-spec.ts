@@ -430,6 +430,27 @@ describe('Deliveries API (e2e)', () => {
     expect(itemIds(response)).toEqual([match]);
   });
 
+  it('searches by academic year within the teacher’s own deliveries', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolA);
+    const [match, otherYear] = [
+      await createDeliveryRow(prisma, { schoolId: schoolA, courseId, academicYear: '2041-42' }),
+      await createDeliveryRow(prisma, { schoolId: schoolA, courseId, academicYear: '2042-43' }),
+    ];
+    // Same year, but not taught by this teacher.
+    await createDeliveryRow(prisma, { schoolId: schoolA, courseId, academicYear: '2041-42' });
+    for (const deliveryId of [match, otherYear]) {
+      await assignTeacherRow(prisma, {
+        schoolId: schoolA,
+        deliveryId,
+        teacherId: fixture.schoolA.teacher.id,
+      });
+    }
+
+    const response = await call('get', '?q=2041-42', teacherACookie);
+
+    expect(itemIds(response)).toEqual([match]);
+  });
+
   it('reports subscriptionActive from each delivery’s own school-course pair', async () => {
     const current = await createSubscribedCourse(prisma, schoolA);
     const ended = await createSubscribedCourse(prisma, schoolA);

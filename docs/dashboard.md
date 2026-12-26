@@ -9,9 +9,11 @@ folder with a raw-SQL repository. List shapes and caps are in Swagger.
 - The SQL **restates the scope rules**: the active delivery assignment (admin and teacher
   repositories) and the active student enrollment (student repository). If `src/access/` changes,
   change these too ([Access & scope](./access.md#where-each-rule-lives)).
-- Lesson counts use `releasedStudentLessonFilter` / `servableContentSql`. Assignment visibility uses
-  `studentVisibleAssignmentSql`. Dashboard totals therefore match the learning and progress views.
+- Student progress uses `releasedStudentLessonFilter` / `servableContentSql`. Assignment visibility uses
+  `studentVisibleAssignmentSql`. Student numbers therefore match the learning and progress views.
   Never hand-write status predicates; use `entitlement/status-rules.ts`.
+- `releasedLessons` and `totalLessons` on teacher deliveries match the release outline: ACTIVE student
+  lessons in ACTIVE modules (`releasableLessonSql`, the twin of `getLessonReleaseIneligibilityReason`).
 - "Valid subscription" means the entitlement gate evaluated with the database `business_today()`.
   Reporting windows (expiring in 30 days, expired in the last 60 days, setup grace of 7 days) are
   extra conditions on top of that gate. They do not decide validity.
@@ -33,9 +35,11 @@ folder with a raw-SQL repository. List shapes and caps are in Swagger.
   incomplete course read 100%. Expired access shows zero progress and no next lesson.
 - **Hidden auto-graded scores** (before the due date) are left out of recent
   grades, the same as in learning ([Assignments](./assignments.md#answer-privacy)).
-- **Teacher lists need no current subscription.** Student lists drop deliveries without access today.
+- **Teacher lists need no current subscription.** Deliveries carry `subscriptionActive` instead. Student
+  lists drop deliveries without access today.
 - **All cutoffs use one request timestamp** computed in the service. An assignment due exactly at
   request time counts as overdue.
-- **Nudges:** `NOTHING_RELEASED` fires when students are enrolled but nothing is released.
-  `RUNNING_OUT` fires when 80% or more of student/lesson pairs are complete and an eligible lesson
-  is still unreleased.
+- **Nudges:** `NOTHING_RELEASED` fires when students are enrolled but can open no lesson. A released
+  lesson that was archived later still counts, because students can still open it.
+  `RUNNING_OUT` fires when 80% or more of student/lesson pairs are complete and a lesson
+  that can be released is still unreleased.

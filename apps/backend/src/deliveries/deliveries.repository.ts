@@ -100,6 +100,7 @@ export class DeliveriesRepository {
           ? {
               OR: [
                 { label: textMatch(query.q) },
+                { academicYear: textMatch(query.q) },
                 { course: searchAny(['title'], query.q) },
                 { school: searchAny(['name', 'code'], query.q) },
               ],
