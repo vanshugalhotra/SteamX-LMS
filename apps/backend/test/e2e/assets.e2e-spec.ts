@@ -855,6 +855,8 @@ describe('Assets endpoints (e2e)', () => {
     const readyImageFile = await createDatabaseFile(readyImageId, AssetFileStatus.READY);
     await createDatabaseFile(readyImageId, AssetFileStatus.UPLOADING);
     await createDatabaseFile(readyImageId, AssetFileStatus.FAILED, 'image/png', {
+      // Clearly the newest: files created in the same millisecond are ordered by random id.
+      createdAt: new Date(Date.now() + 1_000),
       lastError: 'PROCESSING_FAILED',
     });
 
