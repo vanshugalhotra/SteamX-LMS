@@ -12,6 +12,10 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 export function UnsavedChangesGuard({
   when,
   onSave,
+  title = 'Discard unsaved changes?',
+  description = 'If you leave this page now, the changes you made will be lost.',
+  confirmLabel = 'Discard changes',
+  cancelLabel = 'Keep editing',
 }: {
   when: boolean;
   /**
@@ -19,6 +23,10 @@ export function UnsavedChangesGuard({
    * the error.
    */
   onSave?: () => Promise<boolean>;
+  title?: string;
+  description?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
 }) {
   const [saving, setSaving] = useState(false);
   const blocker = useBlocker(
@@ -54,10 +62,10 @@ export function UnsavedChangesGuard({
     <ConfirmDialog
       open={blocker.state === 'blocked'}
       tone="danger"
-      title="Discard unsaved changes?"
-      description="If you leave this page now, the changes you made will be lost."
-      confirmLabel="Discard changes"
-      cancelLabel="Keep editing"
+      title={title}
+      description={description}
+      confirmLabel={confirmLabel}
+      cancelLabel={cancelLabel}
       pending={saving}
       pendingLabel="Saving…"
       extraAction={

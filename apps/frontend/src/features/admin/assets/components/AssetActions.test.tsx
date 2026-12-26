@@ -9,6 +9,7 @@ describe('AssetActions', () => {
       <AssetActions
         status="ACTIVE"
         statusPending={false}
+        renameDisabled={false}
         deleteBlockedReason={null}
         replacementAction={<div>Replace file</div>}
         onRename={vi.fn()}
@@ -40,6 +41,7 @@ describe('AssetActions', () => {
       <AssetActions
         status="ARCHIVED"
         statusPending={false}
+        renameDisabled={false}
         deleteBlockedReason="Used in 2 lessons. Remove it first."
         replacementAction={<div>Replace file</div>}
         onRename={onRename}

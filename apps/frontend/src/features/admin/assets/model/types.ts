@@ -26,6 +26,13 @@ export interface Asset {
   createdAt: string;
   updatedAt: string;
   file: AssetFileSummary | null;
+  /** Newer attempt to replace the live file, still running or failed. */
+  replacement: AssetReplacement | null;
+}
+
+export interface AssetReplacement {
+  status: AssetFileStatus;
+  lastError: string | null;
 }
 
 export interface AssetListParams {
@@ -99,7 +106,7 @@ export interface UploadInstructions {
 }
 
 export interface AssetUploadRequest {
-  asset: Omit<Asset, 'file'>;
+  asset: Omit<Asset, 'file' | 'replacement'>;
   file: AssetFile;
   upload: UploadInstructions;
 }

@@ -1,16 +1,11 @@
 import { Archive, ArchiveRestore } from 'lucide-react';
-import { Link } from 'react-router';
-import { Badge } from '@/components/ui/badge';
+import { Link, useLocation } from 'react-router';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
-import {
-  FILE_STATUS_PRESENTATION,
-  formatAssetDate,
-  formatAssetSize,
-  getAssetPresentation,
-} from '../config/assets.config';
+import { formatAssetDate, formatAssetSize, getAssetPresentation } from '../config/assets.config';
 import { statusActionLabel } from '../model/asset-rules';
 import type { Asset } from '../model/types';
+import { AssetStatusBadges } from './AssetStatusBadges';
 
 interface AssetCardProps {
   asset: Asset;
@@ -19,6 +14,7 @@ interface AssetCardProps {
 }
 
 export function AssetCard({ asset, onToggleStatus, statusPending }: AssetCardProps) {
+  const { pathname, search } = useLocation();
   const presentation = getAssetPresentation(asset.type, asset.file?.mimeType);
   const TypeIcon = presentation.icon;
   const ToggleIcon = asset.status === 'ACTIVE' ? Archive : ArchiveRestore;
@@ -48,10 +44,15 @@ export function AssetCard({ asset, onToggleStatus, statusPending }: AssetCardPro
 
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="min-w-0">
-          <h2 className="truncate text-[13px] font-semibold" title={asset.title}>
+          <h2
+            className="line-clamp-2 wrap-break-word text-[13px] font-semibold"
+            title={asset.title}
+          >
             {/* The link is stretched over the whole card. */}
             <Link
               to={PATHS.admin.assetView(asset.id)}
+              // The detail page links back to this search, filter and page.
+              state={{ from: `${pathname}${search}` }}
               className="outline-none after:absolute after:inset-0"
             >
               {asset.title}
@@ -65,16 +66,7 @@ export function AssetCard({ asset, onToggleStatus, statusPending }: AssetCardPro
         </div>
 
         <div className="mt-auto flex flex-wrap items-center gap-1.5">
-          {asset.file ? (
-            <Badge variant={FILE_STATUS_PRESENTATION[asset.file.status].variant}>
-              {FILE_STATUS_PRESENTATION[asset.file.status].label}
-            </Badge>
-          ) : (
-            <Badge variant="neutral">No file</Badge>
-          )}
-          <Badge variant={asset.status === 'ACTIVE' ? 'neutral' : 'warning'}>
-            {asset.status === 'ACTIVE' ? 'Active' : 'Archived'}
-          </Badge>
+          <AssetStatusBadges asset={asset} />
           <button
             type="button"
             disabled={statusPending}

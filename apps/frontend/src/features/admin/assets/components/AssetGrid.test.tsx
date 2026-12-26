@@ -10,6 +10,10 @@ vi.mock('../hooks/use-asset-actions', () => ({
   useToggleAssetStatus: () => ({ toggleStatus, statusPendingId: null }),
 }));
 
+vi.mock('../queries', () => ({
+  useAsset: (id: string) => ({ data: id ? { usedIn: { total: 3, items: [] } } : undefined }),
+}));
+
 import { AssetGrid } from './AssetGrid';
 
 const asset: Asset = {
@@ -20,6 +24,7 @@ const asset: Asset = {
   createdAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-01T00:00:00.000Z',
   file: null,
+  replacement: null,
 };
 
 function renderGrid(item: Asset) {
@@ -48,6 +53,7 @@ describe('AssetGrid', () => {
 
     await user.click(screen.getByRole('button', { name: /Archive/ }));
     const dialog = screen.getByRole('dialog', { name: 'Archive “Diagram”?' });
+    expect(within(dialog).getByText(/Used in 3 lessons/)).toBeInTheDocument();
     expect(toggleStatus).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Archive asset' }));
 

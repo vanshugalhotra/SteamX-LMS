@@ -1,4 +1,6 @@
+import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
+import { PATHS } from '@/lib/paths';
 import type { AssetDetail } from '../model/types';
 
 const LESSON_STATUS = {
@@ -41,9 +43,12 @@ export function AssetUsageList({ usedIn }: { usedIn: AssetDetail['usedIn'] }) {
                   →
                 </span>
                 <span className="sr-only">, </span>
-                <span className="rounded-full bg-coral-100 px-3 py-1 font-semibold text-coral-900">
+                <Link
+                  to={PATHS.admin.lessonEdit(item.lessonId)}
+                  className="rounded-full bg-coral-100 px-3 py-1 font-semibold text-coral-900 outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
+                >
                   {item.lessonTitle}
-                </span>
+                </Link>
                 <Badge variant={status.variant}>{status.label}</Badge>
               </li>
             );

@@ -1,34 +1,64 @@
-import type { AssetFileStatus, AssetStatus, AssetType } from './types';
+import { plural } from '@/lib/plural';
+import type { Asset, AssetFileStatus, AssetReplacement, AssetStatus, AssetType } from './types';
 
-const IN_FLIGHT: readonly AssetFileStatus[] = ['UPLOADING', 'UPLOADED', 'PROCESSING'];
-const PROCESSING_MESSAGE = 'A file is still being processed. Try again in a moment.';
+const CLEANUP_NOTE = 'Unfinished files are removed after 24 hours.';
+const PROCESSING_MESSAGE = 'A new file is still processing. Try again when it is ready.';
 
-export function isFileInFlight(status: AssetFileStatus | undefined): boolean {
-  return status !== undefined && IN_FLIGHT.includes(status);
+/** By the API's `lastError` codes. */
+const FILE_FAILURE_MESSAGES: Record<string, string> = {
+  SIZE_MISMATCH: 'The uploaded file size did not match the selected file.',
+  FILE_TOO_LARGE: 'The uploaded file exceeds the allowed size.',
+  TYPE_MISMATCH: 'The uploaded file type did not match the selected file.',
+  CONTENT_NOT_RECOGNIZED: 'The file contents could not be verified as the selected file type.',
+  ASSET_TYPE_NOT_SUPPORTED: 'This file type is not supported.',
+  PROCESSING_FAILED: 'The file uploaded, but could not be processed.',
+  MEDIACONVERT_JOB_FAILED: 'The video could not be converted. Export it again as MP4.',
+  PROCESSING_TIMED_OUT: 'Processing took too long.',
+};
+
+export function fileFailureMessage(lastError: string | null): string {
+  return FILE_FAILURE_MESSAGES[lastError ?? ''] ?? 'The file could not be verified.';
 }
 
-export function lessonCountLabel(count: number): string {
-  return `${String(count)} lesson${count === 1 ? '' : 's'}`;
+/** An UPLOADING file is left out: an abandoned upload keeps that status until cleanup. */
+function isProcessing(status: AssetFileStatus | undefined): boolean {
+  return status === 'UPLOADED' || status === 'PROCESSING';
+}
+
+/** True while the server is still working on the asset's file or on its replacement. */
+export function isAssetProcessing(asset: {
+  file: { status: AssetFileStatus } | null;
+  replacement: AssetReplacement | null;
+}): boolean {
+  return isProcessing(asset.file?.status) || isProcessing(asset.replacement?.status);
+}
+
+/** Why the live file was not replaced, or null when there is nothing to report. */
+export function replacementNotice(replacement: AssetReplacement | null): string | null {
+  if (replacement?.status === 'FAILED') {
+    return `The last replacement failed: ${fileFailureMessage(replacement.lastError)} The current file is still live.`;
+  }
+  if (replacement?.status === 'UPLOADING') {
+    return 'The last replacement did not finish. The current file is still live.';
+  }
+  return null;
 }
 
 /** Why delete is not offered, or null when it is. The API still has the final say. */
 export function deleteBlockedReason(input: {
   usedInTotal: number;
-  fileStatus?: AssetFileStatus;
+  processing: boolean;
 }): string | null {
   if (input.usedInTotal > 0) {
     const where = input.usedInTotal === 1 ? 'that lesson' : 'those lessons';
-    return `Used in ${lessonCountLabel(input.usedInTotal)}. Remove it from ${where} first.`;
+    return `Used in ${plural(input.usedInTotal, 'lesson')}. Remove it from ${where} first.`;
   }
-  return isFileInFlight(input.fileStatus) ? PROCESSING_MESSAGE : null;
+  return input.processing ? PROCESSING_MESSAGE : null;
 }
 
-export function replaceBlockedReason(
-  fileStatus?: AssetFileStatus,
-  assetType?: AssetType,
-): string | null {
+export function replaceBlockedReason(processing: boolean, assetType: AssetType): string | null {
   if (assetType === 'PPTX') return 'Replacing legacy PPTX assets is not supported.';
-  return isFileInFlight(fileStatus) ? PROCESSING_MESSAGE : null;
+  return processing ? PROCESSING_MESSAGE : null;
 }
 
 export function canPreview(fileStatus?: AssetFileStatus, assetType?: AssetType): boolean {
@@ -36,12 +66,17 @@ export function canPreview(fileStatus?: AssetFileStatus, assetType?: AssetType):
 }
 
 export function previewUnavailableMessage(
-  fileStatus?: AssetFileStatus,
-  assetType?: AssetType,
+  file: Pick<NonNullable<Asset['file']>, 'status' | 'lastError'> | null,
+  assetType: AssetType,
 ): string {
   if (assetType === 'PPTX') return 'Previewing legacy PowerPoint assets is not supported.';
-  if (fileStatus === undefined) return 'No file has been uploaded yet.';
-  if (fileStatus === 'FAILED') return 'This file failed to process, so there is no preview.';
+  if (file === null) return 'No file has been uploaded yet.';
+  if (file.status === 'FAILED') {
+    return `${fileFailureMessage(file.lastError)} Upload the file again. ${CLEANUP_NOTE}`;
+  }
+  if (file.status === 'UPLOADING') {
+    return `The upload did not finish. Upload the file again. ${CLEANUP_NOTE}`;
+  }
   return 'Preview is available once processing finishes.';
 }
 

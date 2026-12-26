@@ -254,7 +254,7 @@ export function DashboardAttentionPanel({ data }: { data: AdminDashboardAttentio
           title: 'Problem assets',
           ...data.problemAssets,
           items: details.problemAssets,
-          listPath: PATHS.admin.assets,
+          listPath: `${PATHS.admin.assets}?fileStatus=FAILED`,
           icon: 'assets',
           tone: 'sun',
         },

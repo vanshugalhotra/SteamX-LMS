@@ -48,6 +48,7 @@ function ActionRow({
 interface AssetActionsProps {
   status: AssetStatus;
   statusPending: boolean;
+  renameDisabled: boolean;
   deleteBlockedReason: string | null;
   replacementAction: ReactNode;
   onRename: () => void;
@@ -58,6 +59,7 @@ interface AssetActionsProps {
 export function AssetActions({
   status,
   statusPending,
+  renameDisabled,
   deleteBlockedReason,
   replacementAction,
   onRename,
@@ -72,6 +74,7 @@ export function AssetActions({
         icon={Pencil}
         label="Rename"
         description="Change the title shown in the library"
+        disabled={renameDisabled}
         onClick={onRename}
       />
       {replacementAction}

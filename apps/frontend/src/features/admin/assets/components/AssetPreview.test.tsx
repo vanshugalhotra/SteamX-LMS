@@ -27,6 +27,7 @@ it('uses the protected viewer without requesting a cached PDF URL', async () => 
 
   const { container } = render(
     <AssetPreview
+      uploading={false}
       asset={{
         id: 'asset-1',
         type: 'PDF',

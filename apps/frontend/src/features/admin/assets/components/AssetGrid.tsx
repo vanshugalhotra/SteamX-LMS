@@ -77,7 +77,7 @@ export function AssetGrid({
         {content}
       </ListResults>
       <ArchiveAssetDialog
-        title={archiving?.title ?? null}
+        asset={archiving}
         onConfirm={() => {
           if (archiving) toggleStatus(archiving);
           setArchiving(null);
