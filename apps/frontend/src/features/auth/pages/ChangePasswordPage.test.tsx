@@ -14,7 +14,7 @@ vi.mock('../api/api', () => ({
   changePassword: changePasswordApi,
   logout: logoutApi,
   login: vi.fn(),
-  fetchSession: vi.fn(),
+  fetchSession: vi.fn().mockResolvedValue(null),
 }));
 
 import { ChangePasswordPage } from './ChangePasswordPage';
@@ -39,7 +39,7 @@ async function fill(current: string, next: string, confirm: string) {
   if (current) await user.type(screen.getByLabelText('Current password'), current);
   if (next) await user.type(screen.getByLabelText('New password'), next);
   if (confirm) await user.type(screen.getByLabelText('Confirm new password'), confirm);
-  await user.click(screen.getByRole('button', { name: 'Change password' }));
+  await user.click(screen.getByRole('button', { name: 'Save new password' }));
 }
 
 describe('ChangePasswordPage', () => {
@@ -147,7 +147,7 @@ describe('ChangePasswordPage', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
 
-    expect(screen.getByRole('button', { name: /Change password/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Save new password/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Signing out/i })).toBeDisabled();
   });
 

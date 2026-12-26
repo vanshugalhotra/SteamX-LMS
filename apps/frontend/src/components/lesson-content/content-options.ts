@@ -16,6 +16,9 @@ export const ACCORDION_VARIANTS = ['default', 'hint'] as const;
 /** Missing means 'viewer', the look PDFs had before the option existed. */
 export const PDF_DISPLAYS = ['card', 'viewer'] as const;
 
+/** Longer link addresses are rejected by the backend. */
+export const MAX_LINK_LENGTH = 2000;
+
 export const CALLOUT_VARIANTS = ['note', 'tip', 'warning', 'objective'] as const;
 
 /** The rich-text document inside an accordion block's `body`. */

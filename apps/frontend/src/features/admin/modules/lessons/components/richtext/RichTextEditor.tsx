@@ -2,10 +2,12 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { ChainedCommands, Editor, JSONContent } from '@tiptap/react';
 import { EditorContent, useEditor } from '@tiptap/react';
+import { ReplaceStep, type Transform } from '@tiptap/pm/transform';
 import { LessonIcon, type LessonIconName } from '@/components/lesson-content/lesson-icons';
 import { BLOCK_META, newHintBlock } from '../../model/blocks';
 import type { BlockType, LessonContentBlock } from '../../model/types';
 import { RICH_TEXT_CONTENT_CLASS, RICH_TEXT_EXTENSIONS } from './extensions';
+import { cleanPasted } from './paste';
 import { RichTextContextToolbar } from './RichTextContextToolbar';
 import { RichTextToolbar } from './RichTextToolbar';
 
@@ -213,6 +215,14 @@ function findSlashItems(query: string) {
   );
 }
 
+function typedSlash(transaction: Transform) {
+  return transaction.steps.some(
+    (step) =>
+      step instanceof ReplaceStep &&
+      step.slice.content.textBetween(0, step.slice.content.size) === '/',
+  );
+}
+
 function caretRect(editor: Editor, pos: number) {
   try {
     return editor.view.coordsAtPos(pos);
@@ -269,7 +279,9 @@ export function RichTextEditor({
     }
   };
 
-  const updateSlash = (current: Editor | null) => {
+  /** Only typing "/" opens the menu; other changes update or close an open one. */
+  const updateSlash = (current: Editor | null, opening = false) => {
+    if (!opening && !slashRef.current) return;
     if (!current?.isEditable) {
       setSlashState(null);
       return;
@@ -290,6 +302,10 @@ export function RichTextEditor({
       return;
     }
     const from = $from.start() + match.index + match[0].lastIndexOf('/');
+    if (!opening && from !== slashRef.current?.from) {
+      setSlashState(null);
+      return;
+    }
     const caret = caretRect(current, from);
     setMenuPosition({ left: caret.left, top: caret.bottom + MENU_GAP });
     setSlashState({ from, to: selection.from, query: match[1] });
@@ -318,19 +334,18 @@ export function RichTextEditor({
     editable,
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label },
+      transformPasted: cleanPasted,
       handleKeyDown: (_view, event) => {
         const current = slashRef.current;
         const currentEditor = editorRef.current;
         if (!current || !currentEditor) return false;
         const items = findSlashItems(current.query);
         if (event.key === 'Escape') {
+          // The text stays: it may be a path or a command that belongs to the lesson.
           setSlashState(null);
-          // The typed command was never meant as lesson text.
-          currentEditor.commands.deleteRange({ from: current.from, to: current.to });
           return true;
         }
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          event.preventDefault();
           const step = event.key === 'ArrowDown' ? 1 : -1;
           // Step past disabled items, at most one full lap.
           const count = items.length;
@@ -339,7 +354,10 @@ export function RichTextEditor({
               (_, offset) => (slashIndexRef.current + step * (offset + 1) + count * count) % count,
             )
             .find((index) => !isDisabled(items[index]));
-          if (next !== undefined) setIndex(next);
+          // With nothing to choose, the arrows move the caret as usual.
+          if (next === undefined) return false;
+          event.preventDefault();
+          setIndex(next);
           return true;
         }
         if ((event.key === 'Enter' || event.key === 'Tab') && slashIndexRef.current >= 0) {
@@ -352,9 +370,9 @@ export function RichTextEditor({
         return false;
       },
     },
-    onUpdate: ({ editor: current }) => {
+    onUpdate: ({ editor: current, transaction }) => {
       onChange(current.getJSON());
-      updateSlash(current);
+      updateSlash(current, typedSlash(transaction));
     },
     onSelectionUpdate: ({ editor: current }) => {
       updateSlash(current);

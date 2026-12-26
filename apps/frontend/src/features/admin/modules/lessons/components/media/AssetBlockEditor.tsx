@@ -91,9 +91,10 @@ export function AssetBlockEditor({
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [videoSize, setVideoSize] = useState<{ width: number; height: number } | null>(null);
   const meta = BLOCK_META[block.type];
-  const usable = asset?.status === 'ACTIVE' && asset.file?.status === 'READY';
+  // Archived assets stay in lessons, so they preview like any other with a READY file.
+  const viewable = asset?.file?.status === 'READY';
   const previewAssetId =
-    (block.type === 'IMAGE' || block.type === 'VIDEO') && usable ? asset.id : '';
+    (block.type === 'IMAGE' || block.type === 'VIDEO') && viewable ? asset.id : '';
   const access = useAssetAccess(previewAssetId);
   if (
     !meta?.assetType ||
@@ -206,7 +207,7 @@ export function AssetBlockEditor({
           {block.type === 'VIDEO' ? (
             <span className="lx-play" aria-hidden="true" />
           ) : (
-            usable && <Spinner />
+            viewable && <Spinner />
           )}
         </div>
         <figcaption>{caption}</figcaption>
@@ -310,7 +311,7 @@ export function AssetBlockEditor({
               <span className="le-as-sub">{fileSize}</span>
             </p>
             {note && <span className="lx-pill lx-pill-er">{note}</span>}
-            {usable && (
+            {viewable && (
               <button
                 type="button"
                 className="lx-btn lx-btn-gh"
@@ -325,7 +326,7 @@ export function AssetBlockEditor({
             )}
             {replaceButton}
           </div>
-          {pdfOpen && usable && (
+          {pdfOpen && viewable && (
             <div id={`${id}-pdf`} className="le-pdfv">
               <Suspense
                 fallback={
