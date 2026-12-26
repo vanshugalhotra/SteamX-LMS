@@ -1,10 +1,10 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { PortalSearch } from './PortalSearch';
 
-function renderSearch(onSearch = vi.fn()) {
+function renderSearch() {
   return render(
     <MemoryRouter initialEntries={['/steamx/student/courses']}>
       <Routes>
@@ -16,7 +16,6 @@ function renderSearch(onSearch = vi.fn()) {
                 { label: 'Dashboard', to: '/steamx/student/dashboard', group: 'Student' },
                 { label: 'Courses', to: '/steamx/student/courses', group: 'Student' },
               ]}
-              onSearch={onSearch}
             />
           }
         />
@@ -26,10 +25,9 @@ function renderSearch(onSearch = vi.fn()) {
 }
 
 describe('PortalSearch', () => {
-  it('supports Ctrl+K, filtering, keyboard selection, and same-page search', async () => {
+  it('supports Ctrl+K, filtering, keyboard selection, and the current page', async () => {
     const user = userEvent.setup();
-    const onSearch = vi.fn();
-    renderSearch(onSearch);
+    renderSearch();
 
     await user.keyboard('{Control>}k{/Control}');
     const search = screen.getByRole('combobox', { name: 'Search pages' });
@@ -39,8 +37,8 @@ describe('PortalSearch', () => {
     expect(screen.getByRole('option', { name: /Courses/ })).toBeInTheDocument();
     await user.keyboard('{Enter}');
 
-    expect(onSearch).toHaveBeenCalledWith('Courses');
-    expect(onSearch).toHaveBeenLastCalledWith('');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(search).toHaveValue('');
   });
 
   it('navigates to a matching page', async () => {
@@ -93,8 +91,7 @@ describe('PortalSearch', () => {
 
   it('keeps the results open while a result is pressed, then selects it', async () => {
     const user = userEvent.setup();
-    const onSearch = vi.fn();
-    renderSearch(onSearch);
+    renderSearch();
     const search = screen.getByRole('combobox', { name: 'Search pages' });
     await user.type(search, 'Courses');
     const option = screen.getByRole('option', { name: /Courses/ });
@@ -104,7 +101,6 @@ describe('PortalSearch', () => {
     expect(option).toBeInTheDocument();
 
     await user.pointer({ keys: '[/MouseLeft]', target: option });
-    expect(onSearch).toHaveBeenLastCalledWith('');
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 

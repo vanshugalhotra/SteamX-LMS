@@ -28,6 +28,10 @@ interface FallbackScreenProps {
 }
 
 function FallbackScreen({ title, message, requestId, retry = false }: FallbackScreenProps) {
+  // React Router numbers this tab's in-app history from 0; at 0, Back would do nothing or leave the app.
+  const historyState = window.history.state as { idx?: number } | null;
+  const canGoBack = (historyState?.idx ?? 0) > 0;
+
   return (
     <div role="alert" className="grid min-h-screen place-items-center p-6">
       <div className="max-w-sm text-center">
@@ -48,14 +52,16 @@ function FallbackScreen({ title, message, requestId, retry = false }: FallbackSc
               Try again
             </Button>
           )}
-          <Button
-            variant="secondary"
-            onClick={() => {
-              window.history.back();
-            }}
-          >
-            Go back
-          </Button>
+          {canGoBack && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                window.history.back();
+              }}
+            >
+              Go back
+            </Button>
+          )}
           <a href={PATHS.home} className={buttonVariants({ variant: 'secondary' })}>
             Go to home
           </a>
@@ -70,7 +76,7 @@ export function NotFoundScreen() {
   return (
     <FallbackScreen
       title="Page not found"
-      message="This page doesn't exist or may have been moved. Check the address, or go back."
+      message="This page doesn't exist or may have been moved. Check the address."
     />
   );
 }
@@ -131,7 +137,7 @@ export function RootError() {
   return (
     <FallbackScreen
       title="Something went wrong"
-      message="This page stopped working. Try again, or go back. If it keeps happening, contact support."
+      message="This page stopped working. Try again. If it keeps happening, contact support."
       retry
     />
   );
