@@ -9,13 +9,15 @@ import type { EnrollableStudentResponseDto } from './enrollments/dto/enrollable-
 
 /**
  * Builds the delivery response, including a display name and subscription-state snapshot.
- * @param delivery Stored delivery and selected course fields.
+ * @param delivery Stored delivery with its course and active teachers.
  * @param subscriptionActive Current access state for this school-course pair.
+ * @param activeStudentCount ACTIVE enrollments in this delivery.
  * @returns The public delivery response.
  */
 export function toDeliveryResponse(
   delivery: DeliveryRecord,
   subscriptionActive: boolean,
+  activeStudentCount: number,
 ): DeliveryResponseDto {
   return {
     id: delivery.id,
@@ -26,6 +28,8 @@ export function toDeliveryResponse(
     status: delivery.status,
     displayName: `${delivery.course.title} - ${delivery.label} - ${delivery.academicYear}`,
     subscriptionActive,
+    activeTeachers: delivery.teachers.map(({ teacher }) => teacher.user),
+    activeStudentCount,
     createdAt: delivery.createdAt,
     updatedAt: delivery.updatedAt,
   };
@@ -64,5 +68,7 @@ export function toEnrollableStudentResponse(
     name: student.name,
     steamxId: student.steamxId,
     classSection: student.studentProfile.classSection,
+    // One row per student and delivery, so at most one.
+    previousEnrollment: student.studentProfile.enrollments[0]?.status ?? null,
   };
 }

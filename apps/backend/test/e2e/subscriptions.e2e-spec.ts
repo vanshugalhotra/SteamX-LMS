@@ -35,6 +35,7 @@ type Term = {
   maxDeliveries: number;
   status: string;
   activeDeliveries: number | null;
+  nextTerm: { startDate: string; endDate: string } | null;
 };
 
 describe('Subscriptions API (e2e)', () => {
@@ -215,6 +216,7 @@ describe('Subscriptions API (e2e)', () => {
       maxDeliveries: 3,
       status: 'ACTIVE',
       activeDeliveries: 0,
+      nextTerm: null,
     });
     expect(await hasCourseAccessToday(pair)).toBe(true);
   });
@@ -554,6 +556,38 @@ describe('Subscriptions API (e2e)', () => {
       ['ACTIVE', 1],
       ['EXPIRED', null],
     ]);
+  });
+
+  it('reports the following term of the same school and course, with or without a gap', async () => {
+    const pair = await newPair();
+    const current = await grant(pair, -5, 5);
+    // Granted out of order, so the result can't depend on insertion order.
+    const afterGap = await grant(pair, 40, 50);
+    const adjacent = await grant(pair, 6, 20);
+    await grant({ ...pair, schoolId: fixture.schoolB.school.id }, 60, 70);
+    await grant({ ...pair, courseId: await newCourse() }, 60, 70);
+    const term = ({ startDate, endDate }: Term) => ({ startDate, endDate });
+
+    const list = await call('get', '', adminCookie).query({
+      schoolId: pair.schoolId,
+      courseId: pair.courseId,
+    });
+    // One row per page: the next term must not depend on being on the same page.
+    const lastPage = await call('get', '', adminCookie).query({
+      schoolId: pair.schoolId,
+      courseId: pair.courseId,
+      limit: 1,
+      page: 3,
+    });
+    const single = await call('get', `/${current.id}`);
+
+    expect(list.body.items.map((item: Term) => [item.id, item.nextTerm])).toEqual([
+      [afterGap.id, null],
+      [adjacent.id, term(afterGap)],
+      [current.id, term(adjacent)],
+    ]);
+    expect(lastPage.body.items[0]).toMatchObject({ id: current.id, nextTerm: term(adjacent) });
+    expect(single.body.nextTerm).toEqual(term(adjacent));
   });
 
   // -------------------- Update --------------------

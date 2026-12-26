@@ -550,6 +550,42 @@ describe('Request logging (e2e)', () => {
     expect(String(unmatched?.routePattern)).not.toContain('no-such-route');
   });
 
+  it('logs the dates and limit of an upcoming term that revoke deletes', async () => {
+    // Revoke removes the row, so this line is the only record of what the school had.
+    const course = await prisma.course.create({
+      data: { title: 'Revoke log', status: ContentStatus.ACTIVE },
+    });
+    const term = { startDate: '2098-01-01', endDate: '2098-12-31', maxDeliveries: 4 };
+    const subscription = await prisma.subscription.create({
+      data: {
+        schoolId: fixture.schoolA.school.id,
+        courseId: course.id,
+        startDate: new Date(term.startDate),
+        endDate: new Date(term.endDate),
+        maxDeliveries: term.maxDeliveries,
+      },
+    });
+    const firstLine = streamChunks.length;
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/subscriptions/${subscription.id}/revoke`)
+      .set('Origin', origin)
+      .set('Cookie', adminCookie)
+      .expect(204);
+
+    const revoked = streamChunks
+      .slice(firstLine)
+      .join('')
+      .split(/\r?\n/)
+      .find((line) => line.includes('Subscription revoked'));
+    expect(JSON.parse(revoked ?? '{}')).toMatchObject({
+      subscriptionId: subscription.id,
+      outcome: 'DELETE',
+      before: term,
+    });
+    await prisma.course.delete({ where: { id: course.id } });
+  });
+
   afterAll(async () => {
     if (previousLogLevel === undefined) {
       delete process.env.LOG_LEVEL;

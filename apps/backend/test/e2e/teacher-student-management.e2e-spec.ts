@@ -33,7 +33,7 @@ import { expectError } from '../support/expect-error.js';
 import { loginAsCookie } from '../support/login.js';
 
 const NEW_PASSWORD = 'Teacher reset password 2026!';
-const PICKER_FIELDS = ['classSection', 'id', 'name', 'steamxId'];
+const PICKER_FIELDS = ['classSection', 'id', 'name', 'previousEnrollment', 'steamxId'];
 
 describe('Teacher student management (e2e)', () => {
   let app: INestApplication<App>;
@@ -325,7 +325,7 @@ describe('Teacher student management (e2e)', () => {
 
   // -------------------- Picker shape and scope --------------------
 
-  it('returns only ACTIVE same-school students, with exactly four fields', async () => {
+  it('returns only ACTIVE same-school students, with only the allowed fields', async () => {
     const token = `ACC4Scope${randomUUID().slice(0, 8)}`;
     const active = await seedStudent(`${token} Active`);
     const inactive = await seedStudent(`${token} Inactive`);
@@ -354,12 +354,41 @@ describe('Teacher student management (e2e)', () => {
             className: fixture.schoolA.section.className,
             sectionName: fixture.schoolA.section.sectionName,
           },
+          previousEnrollment: null,
         },
       ]);
       expect(Object.keys(response.body.items[0]).sort()).toEqual(PICKER_FIELDS);
     }
     // Search also matches SteamX ID.
     expect(await pickerIds(cookies.teacher, active.steamxId)).toEqual([active.id]);
+  });
+
+  it('marks a student removed from this delivery, but not one removed from another', async () => {
+    const name = `ACC4 Earlier ${randomUUID().slice(0, 8)}`;
+    const removedHere = await seedStudent(`${name} Here`);
+    const removedElsewhere = await seedStudent(`${name} Elsewhere`);
+    for (const [id, student] of [
+      [deliveryId, removedHere],
+      [otherDeliveryId, removedElsewhere],
+    ] as const) {
+      await enroll(cookies.admin, [student.id], id).expect(200);
+      await send('delete', `/deliveries/${id}/enrollments/${student.id}`, cookies.admin).expect(
+        204,
+      );
+    }
+
+    const response = await picker(cookies.teacher, name).expect(200);
+
+    // Name order: "Elsewhere" before "Here".
+    expect(
+      (response.body.items as { id: string; previousEnrollment: string | null }[]).map((item) => [
+        item.id,
+        item.previousEnrollment,
+      ]),
+    ).toEqual([
+      [removedElsewhere.id, null],
+      [removedHere.id, 'REMOVED'],
+    ]);
   });
 
   it('lists every enrollable student when q is omitted', async () => {

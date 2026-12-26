@@ -13,6 +13,9 @@ at `/api/docs`.
   409 `DELIVERY_ALREADY_EXISTS`.
 - `subscriptionActive` in responses is informational: whether the school has course access today.
   Reads never depend on it.
+- `activeTeachers` (id and name) lists teachers assigned now whose account is ACTIVE, the same rule as
+  the dashboard's `NO_TEACHER` alert. `activeStudentCount` counts ACTIVE enrollments. Assigned teachers
+  get both fields too, so they see their co-teachers' names.
 
 ## Lifecycle
 
@@ -40,7 +43,8 @@ cap. The school check runs in the app only.
 - **Remove** (`DELETE /deliveries/:id/teachers/:teacherId`): sets `removedAt`; the row stays as
   history. No active stint gives 404 `TEACHER_NOT_ASSIGNED`. Re-adding creates a new row.
 - **List** (`GET /deliveries/:id/teachers`): active stints, newest first, paginated.
-  `includeRemoved=true` adds history.
+  `includeRemoved=true` adds history. `accountStatus` shows teachers who are still assigned but
+  INACTIVE, so can't sign in.
 - The teacher and delivery status checks run in the app only, with no DB trigger. A concurrent
   deactivation can leave an active stint on an INACTIVE delivery or teacher. This is accepted: writes
   on the delivery still return 409, and an inactive teacher cannot log in.
@@ -81,5 +85,7 @@ delivery, as enroll does.
 - `GET /deliveries/:id/enrollments`: `q` matches student name or SteamX ID; filters `status`,
   `classSectionId`; sort `name` (default) or `enrolled`.
 - `GET /deliveries/:id/enrollable-students`: `q` (any length) and `classSectionId`; fixed name order.
+  `previousEnrollment` is `REMOVED` or `COMPLETED` when enrolling the student would reactivate an earlier
+  enrollment in this delivery, else `null`.
 
 Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

@@ -36,6 +36,8 @@ export type SubscriptionSummary = {
   activeDeliveries: number;
 };
 
+export type NextTerm = { startDate: string; endDate: string };
+
 export type SubscriptionEligibilityError =
   | { schoolNotFound: true }
   | { schoolInactive: true }
@@ -327,6 +329,32 @@ export class SubscriptionsRepository {
       FROM page_pairs p
       LEFT JOIN delivery_stats ds USING (school_id, course_id)
     `);
+  }
+
+  /**
+   * Finds the term that follows each given term for the same school and course.
+   * @param ids Subscription IDs.
+   * @returns Next terms by subscription ID; the latest term of a pair is absent.
+   */
+  async findNextTerms(ids: string[]): Promise<Map<string, NextTerm>> {
+    // Terms of a pair never overlap (exclusion constraint), so the next start is the next term.
+    const rows = await this.prisma.$queryRaw<(NextTerm & { id: string })[]>`
+      SELECT term.id::text AS "id",
+        to_char(term.next_start, 'YYYY-MM-DD') AS "startDate",
+        to_char(term.next_end, 'YYYY-MM-DD') AS "endDate"
+      FROM (
+        SELECT s.id,
+          LEAD(s.start_date) OVER pair_terms AS next_start,
+          LEAD(s.end_date) OVER pair_terms AS next_end
+        FROM subscriptions s
+        WHERE (s.school_id, s.course_id) IN (
+          SELECT school_id, course_id FROM subscriptions WHERE id = ANY(${ids}::uuid[])
+        )
+        WINDOW pair_terms AS (PARTITION BY s.school_id, s.course_id ORDER BY s.start_date)
+      ) term
+      WHERE term.id = ANY(${ids}::uuid[]) AND term.next_start IS NOT NULL
+    `;
+    return new Map(rows.map(({ id, startDate, endDate }) => [id, { startDate, endDate }]));
   }
 }
 

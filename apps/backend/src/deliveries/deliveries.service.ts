@@ -29,7 +29,7 @@ import type { DeliveryResponseDto } from './dto/delivery-response.dto.js';
 import type { UpdateDeliveryLabelDto } from './dto/update-delivery-label.dto.js';
 import type { UpdateDeliveryStatusDto } from './dto/update-delivery-status.dto.js';
 import { toDeliveryResponse } from './deliveries.mapper.js';
-import { DeliveriesRepository } from './deliveries.repository.js';
+import { DeliveriesRepository, type DeliveryRecord } from './deliveries.repository.js';
 import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 
 /**
@@ -134,7 +134,7 @@ export class DeliveriesService {
   // GET /deliveries — List deliveries
   // ─────────────────────────────────────────
   /**
-   * Lists scoped deliveries and attaches current subscription state.
+   * Lists scoped deliveries with their derived fields.
    * @param actor Authenticated actor; school staff are filtered to active assignments.
    * @param query School scope, filters, and page settings.
    * @returns A paginated delivery response.
@@ -145,25 +145,7 @@ export class DeliveriesService {
   ): Promise<PaginationResponseDto<DeliveryResponseDto>> {
     const scope = resolveSchoolScope(actor, query.schoolId);
     const { items, total } = await this.deliveries.findMany(scope, actor, query);
-    const activity = await this.courseEntitlement.getCourseAccessibility(
-      items.map(({ schoolId, courseId }) => ({ schoolId, courseId })),
-    );
-    const activeByPair = new Map(
-      activity.map(({ schoolId, courseId, accessible }) => [`${schoolId}:${courseId}`, accessible]),
-    );
-    return paginate(
-      items.map((delivery) => {
-        const key = `${delivery.schoolId}:${delivery.courseId}`;
-        const subscriptionActive = activeByPair.get(key);
-        if (subscriptionActive === undefined) {
-          throw new Error('Expected delivery page subscription activity to exist');
-        }
-        return toDeliveryResponse(delivery, subscriptionActive);
-      }),
-      query.page,
-      query.limit,
-      total,
-    );
+    return paginate(await this.toResponses(items), query.page, query.limit, total);
   }
 
   // ─────────────────────────────────────────
@@ -294,15 +276,29 @@ export class DeliveriesService {
     }
   }
 
-  /** Adds current subscription activity to a delivery response. */
-  private async toResponse(delivery: Parameters<typeof toDeliveryResponse>[0]) {
-    const [activity] = await this.courseEntitlement.getCourseAccessibility([
-      { schoolId: delivery.schoolId, courseId: delivery.courseId },
+  /** Adds current course access and student counts, with one query each for the whole page. */
+  private async toResponses(deliveries: DeliveryRecord[]): Promise<DeliveryResponseDto[]> {
+    const [activity, studentCounts] = await Promise.all([
+      this.courseEntitlement.getCourseAccessibility(
+        deliveries.map(({ schoolId, courseId }) => ({ schoolId, courseId })),
+      ),
+      this.deliveries.countActiveEnrollments(deliveries.map(({ id }) => id)),
     ]);
-    if (!activity) {
-      throw new Error('Expected delivery subscription activity to exist');
-    }
-    return toDeliveryResponse(delivery, activity.accessible);
+    const activeByPair = new Map(
+      activity.map(({ schoolId, courseId, accessible }) => [`${schoolId}:${courseId}`, accessible]),
+    );
+    return deliveries.map((delivery) => {
+      const subscriptionActive = activeByPair.get(`${delivery.schoolId}:${delivery.courseId}`);
+      if (subscriptionActive === undefined) {
+        throw new Error('Expected delivery subscription activity to exist');
+      }
+      return toDeliveryResponse(delivery, subscriptionActive, studentCounts.get(delivery.id) ?? 0);
+    });
+  }
+
+  private async toResponse(delivery: DeliveryRecord): Promise<DeliveryResponseDto> {
+    const [response] = await this.toResponses([delivery]);
+    return response!;
   }
 
   /**

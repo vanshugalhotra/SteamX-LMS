@@ -1,4 +1,8 @@
-import type { SubscriptionRecord, SubscriptionSummary } from './subscriptions.repository.js';
+import type {
+  NextTerm,
+  SubscriptionRecord,
+  SubscriptionSummary,
+} from './subscriptions.repository.js';
 import type { SubscriptionResponseDto } from './dto/subscription-response.dto.js';
 import { deriveSubscriptionStatus, SubscriptionStatus } from '../entitlement/subscription-term.js';
 import { toDateOnly } from './subscription-rules.js';
@@ -8,12 +12,14 @@ import { toDateOnly } from './subscription-rules.js';
  * @param subscription Stored subscription and related display names.
  * @param today Database business date used to derive status.
  * @param summary Pair-level active delivery count.
+ * @param nextTerm The pair's following term, or null when this is the latest.
  * @returns The public subscription response.
  */
 export function toSubscriptionResponse(
   subscription: SubscriptionRecord,
   today: string,
   summary: Pick<SubscriptionSummary, 'activeDeliveries'>,
+  nextTerm: NextTerm | null,
 ): SubscriptionResponseDto {
   const status = deriveSubscriptionStatus(
     toDateOnly(subscription.startDate),
@@ -33,5 +39,6 @@ export function toSubscriptionResponse(
     status,
     // The count is the pair's today; next to another term's cap it would read as a broken limit.
     activeDeliveries: status === SubscriptionStatus.ACTIVE ? summary.activeDeliveries : null,
+    nextTerm,
   };
 }

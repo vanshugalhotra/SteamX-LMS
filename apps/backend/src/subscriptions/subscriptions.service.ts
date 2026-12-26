@@ -25,6 +25,7 @@ import { addDateDays, decideSubscriptionRevoke, toDateOnly } from './subscriptio
 import { toSubscriptionResponse } from './subscriptions.mapper.js';
 import { SubscriptionsRepository } from './subscriptions.repository.js';
 import type {
+  NextTerm,
   SubscriptionEligibilityError,
   SubscriptionRecord,
   SubscriptionSummary,
@@ -83,7 +84,7 @@ export class SubscriptionsService {
   // GET /subscriptions — List subscriptions
   // ─────────────────────────────────────────
   /**
-   * Lists terms with one derived school-course summary per page pair.
+   * Lists terms with derived fields loaded once for the whole page.
    * @param actor Platform staff actor.
    * @param query Filters and page settings.
    * @returns A paginated response.
@@ -97,15 +98,23 @@ export class SubscriptionsService {
     assertEndRange(query.endFrom, query.endTo);
     const today = await this.courseEntitlement.businessToday();
     const { items, total } = await this.subscriptions.findMany(query, today);
-    const summaries = await this.subscriptions.findDerivedFieldsBySchoolCourse(
-      items.map(({ schoolId, courseId }) => ({ schoolId, courseId })),
-    );
+    const [summaries, nextTerms] = await Promise.all([
+      this.subscriptions.findDerivedFieldsBySchoolCourse(
+        items.map(({ schoolId, courseId }) => ({ schoolId, courseId })),
+      ),
+      this.subscriptions.findNextTerms(items.map(({ id }) => id)),
+    ]);
     const summaryByPair = new Map(
       summaries.map((summary) => [`${summary.schoolId}:${summary.courseId}`, summary]),
     );
     return paginate(
       items.map((item) =>
-        withSummary(item, today, summaryByPair.get(`${item.schoolId}:${item.courseId}`)),
+        withSummary(
+          item,
+          today,
+          summaryByPair.get(`${item.schoolId}:${item.courseId}`),
+          nextTerms.get(item.id),
+        ),
       ),
       query.page,
       query.limit,
@@ -177,6 +186,8 @@ export class SubscriptionsService {
           subscriptionId: result.record.id,
           schoolId: result.record.schoolId,
           courseId: result.record.courseId,
+          before: loggedTerm(current),
+          after: loggedTerm(result.record),
         },
         'Subscription updated',
       );
@@ -215,6 +226,7 @@ export class SubscriptionsService {
     if (!revoked) {
       throw new NotFoundException(API_ERROR.SUBSCRIPTION_NOT_FOUND);
     }
+    // DELETE removes the row, so this log is the only record of the term.
     this.logger.info(
       {
         actorId: actor.userId,
@@ -222,6 +234,8 @@ export class SubscriptionsService {
         subscriptionId: current.id,
         schoolId: current.schoolId,
         courseId: current.courseId,
+        outcome: decision.action,
+        before: loggedTerm(current),
       },
       'Subscription revoked',
     );
@@ -271,6 +285,8 @@ export class SubscriptionsService {
           subscriptionId: subscription.id,
           schoolId: subscription.schoolId,
           courseId: subscription.courseId,
+          sourceSubscriptionId: current.id,
+          after: loggedTerm(subscription),
         },
         'Subscription renewed',
       );
@@ -317,7 +333,7 @@ export class SubscriptionsService {
   }
 
   /**
-   * Adds pair-level summary fields and derives response status from the business date.
+   * Adds the pair summary and next term, and derives response status from the business date.
    * @param subscription Stored term and related display names.
    * @param today Database business date.
    * @returns The subscription response.
@@ -326,10 +342,13 @@ export class SubscriptionsService {
     subscription: SubscriptionRecord,
     today: string,
   ): Promise<SubscriptionResponseDto> {
-    const [summary] = await this.subscriptions.findDerivedFieldsBySchoolCourse([
-      { schoolId: subscription.schoolId, courseId: subscription.courseId },
+    const [[summary], nextTerms] = await Promise.all([
+      this.subscriptions.findDerivedFieldsBySchoolCourse([
+        { schoolId: subscription.schoolId, courseId: subscription.courseId },
+      ]),
+      this.subscriptions.findNextTerms([subscription.id]),
     ]);
-    return withSummary(subscription, today, summary);
+    return withSummary(subscription, today, summary, nextTerms.get(subscription.id));
   }
 
   /**
@@ -369,11 +388,17 @@ function withSummary(
   subscription: SubscriptionRecord,
   today: string,
   summary: SubscriptionSummary | undefined,
+  nextTerm: NextTerm | undefined,
 ): SubscriptionResponseDto {
   if (!summary) {
     throw new Error('Expected subscription summary to exist');
   }
-  return toSubscriptionResponse(subscription, today, summary);
+  return toSubscriptionResponse(subscription, today, summary, nextTerm ?? null);
+}
+
+/** The values an admin can grant or change, for the audit log. */
+function loggedTerm({ startDate, endDate, maxDeliveries }: SubscriptionRecord) {
+  return { startDate: toDateOnly(startDate), endDate: toDateOnly(endDate), maxDeliveries };
 }
 
 /** Keeps the shared NOT_FOUND code and names the missing body field so clients can tell which id failed. */

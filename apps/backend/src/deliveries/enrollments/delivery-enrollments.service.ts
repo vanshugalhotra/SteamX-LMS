@@ -98,7 +98,7 @@ export class DeliveryEnrollmentsService {
    * @param actor Authenticated actor.
    * @param deliveryId Delivery being enrolled into.
    * @param query Optional search text and page settings.
-   * @returns Paginated picker rows with id, name, SteamX ID and class section only.
+   * @returns Paginated picker rows; see EnrollableStudentResponseDto for the only allowed fields.
    */
   async findEnrollable(
     actor: AuthContext,

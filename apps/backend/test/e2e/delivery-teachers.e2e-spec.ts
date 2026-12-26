@@ -100,6 +100,7 @@ describe('Delivery teachers API (e2e)', () => {
       teacherId,
       steamxId: fixture.schoolA.teacher.steamxId,
       assignedBy: { id: fixture.admin.id },
+      accountStatus: 'ACTIVE',
       removedAt: null,
     });
     expect((await call('get', `/${deliveryId}`, teacherCookie)).status).toBe(200);
@@ -188,6 +189,23 @@ describe('Delivery teachers API (e2e)', () => {
   });
 
   // -------------------- List --------------------
+
+  it('keeps an INACTIVE teacher in the list and reports their account status', async () => {
+    const { deliveryId } = await newDelivery();
+    const inactive = await createTeacherIn(prisma, schoolA, UserStatus.INACTIVE);
+    await assignTeacherRow(prisma, { schoolId: schoolA, deliveryId, teacherId });
+    await assignTeacherRow(prisma, { schoolId: schoolA, deliveryId, teacherId: inactive.id });
+
+    const response = await call('get', `/${deliveryId}/teachers`);
+    const statusById = Object.fromEntries(
+      (response.body.items as { teacherId: string; accountStatus: string }[]).map((item) => [
+        item.teacherId,
+        item.accountStatus,
+      ]),
+    );
+
+    expect(statusById).toEqual({ [teacherId]: 'ACTIVE', [inactive.id]: 'INACTIVE' });
+  });
 
   it('lists active stints by default and adds removed ones with includeRemoved=true', async () => {
     const { deliveryId } = await newDelivery();

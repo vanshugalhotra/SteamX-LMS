@@ -77,10 +77,10 @@ export class DeliveryEnrollmentsController {
   // ─────────────────────────────────────────
 
   /**
-   * Lists delivery enrollments, defaulting to all statuses and sorting newest first.
+   * Lists delivery enrollments, defaulting to all statuses, sorted by student name.
    * @param actor Authenticated actor whose school and active teacher assignment scope the delivery.
    * @param id Delivery UUID.
-   * @param query Optional status filter and page settings.
+   * @param query Optional filters, search, sort and page settings.
    * @returns The paginated enrollment list.
    */
   @RequirePermission(PERMISSION.ENROLLMENT_MANAGE)
@@ -109,14 +109,15 @@ export class DeliveryEnrollmentsController {
    * Uses enrollment.manage on purpose; there is no separate picker permission.
    * @param actor Authenticated actor whose school and active teacher assignment scope the delivery.
    * @param id Delivery UUID.
-   * @param query Optional search (min 2 characters) and page settings.
+   * @param query Optional class filter, search and page settings.
    * @returns Paginated picker rows.
    */
   @RequirePermission(PERMISSION.ENROLLMENT_MANAGE)
   @Get(':id/enrollable-students')
   @ApiOperation({ summary: 'List students to enroll in a delivery' })
   @ApiOkResponse({
-    description: 'Paginated students: id, name, SteamX ID and class section only.',
+    description:
+      'Paginated students: id, name, SteamX ID, class section and any earlier enrollment here.',
     type: EnrollableStudentListResponseDto,
   })
   @ApiBadRequestResponse({ description: 'The delivery ID or query is invalid.' })

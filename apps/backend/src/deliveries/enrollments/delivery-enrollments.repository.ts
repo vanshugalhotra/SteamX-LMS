@@ -31,8 +31,21 @@ export type DeliveryEnrollmentRecord = Prisma.DeliveryEnrollmentGetPayload<{
   select: typeof ENROLLMENT_SELECT;
 }>;
 
+/** The shared picker fields plus the student's enrollment row in this delivery, if one exists. */
+function enrollableSelect(deliveryId: string) {
+  return {
+    ...enrollableStudentSelect,
+    studentProfile: {
+      select: {
+        ...enrollableStudentSelect.studentProfile.select,
+        enrollments: { where: { deliveryId }, select: { status: true } },
+      },
+    },
+  } satisfies Prisma.UserSelect;
+}
+
 export type EnrollableStudentRecord = Prisma.UserGetPayload<{
-  select: typeof enrollableStudentSelect;
+  select: ReturnType<typeof enrollableSelect>;
 }>;
 
 const ENROLLMENT_SORTS: Record<
@@ -81,7 +94,7 @@ export class DeliveryEnrollmentsRepository {
    * @param enrollable Scope from enrollableStudents(actor, delivery.schoolId); required.
    * @param deliveryId Delivery the caller is enrolling into.
    * @param query Optional search text and page settings.
-   * @returns Picker rows (enrollableStudentSelect only) and the matching total.
+   * @returns Picker rows with any earlier enrollment in this delivery, and the matching total.
    */
   findEnrollable(
     enrollable: Prisma.UserWhereInput,
@@ -114,7 +127,8 @@ export class DeliveryEnrollmentsRepository {
       orderBy,
       page: query.page,
       limit: query.limit,
-      findMany: (args) => this.prisma.user.findMany({ ...args, select: enrollableStudentSelect }),
+      findMany: (args) =>
+        this.prisma.user.findMany({ ...args, select: enrollableSelect(deliveryId) }),
       count: (filter) => this.prisma.user.count({ where: filter }),
     });
   }

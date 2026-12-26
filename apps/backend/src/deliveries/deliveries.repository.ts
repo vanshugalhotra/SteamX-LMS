@@ -1,8 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { ContentStatus, DeliveryStatus, Prisma } from '../generated/prisma/client.js';
+import {
+  ContentStatus,
+  DeliveryStatus,
+  EnrollmentStatus,
+  Prisma,
+  UserStatus,
+} from '../generated/prisma/client.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { schoolFilter } from '../access/school-scope.js';
-import { deliveryVisibility, hasActiveDeliveryAssignment } from '../access/delivery-visibility.js';
+import {
+  activeDeliveryAssignment,
+  deliveryVisibility,
+  hasActiveDeliveryAssignment,
+} from '../access/delivery-visibility.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import { searchAny, textMatch } from '../common/query/text-search.js';
 import { toOrderBy, type SortOption } from '../common/query/sort.js';
@@ -30,6 +40,12 @@ const DELIVERY_SELECT = {
   createdAt: true,
   updatedAt: true,
   course: { select: { id: true, title: true } },
+  // Same rule as the dashboard's NO_TEACHER alert: assigned now, with an account that can sign in.
+  teachers: {
+    where: { ...activeDeliveryAssignment, teacher: { user: { status: UserStatus.ACTIVE } } },
+    orderBy: [{ assignedAt: 'asc' }, { id: 'asc' }],
+    select: { teacher: { select: { user: { select: { id: true, name: true } } } } },
+  },
 } satisfies Prisma.DeliverySelect;
 
 export type DeliveryRecord = Prisma.DeliveryGetPayload<{ select: typeof DELIVERY_SELECT }>;
@@ -117,6 +133,20 @@ export class DeliveriesRepository {
       where: { id, ...schoolFilter(scope), ...visibility },
       select: DELIVERY_SELECT,
     });
+  }
+
+  /**
+   * Counts ACTIVE enrollments per delivery; deliveries without any are absent from the map.
+   * Not a nested `_count`: Prisma would aggregate the whole enrollments table per call.
+   * @param deliveryIds Deliveries already loaded under the caller's scope.
+   */
+  async countActiveEnrollments(deliveryIds: string[]): Promise<Map<string, number>> {
+    const groups = await this.prisma.deliveryEnrollment.groupBy({
+      by: ['deliveryId'],
+      where: { deliveryId: { in: deliveryIds }, status: EnrollmentStatus.ACTIVE },
+      _count: { _all: true },
+    });
+    return new Map(groups.map((group) => [group.deliveryId, group._count._all]));
   }
 
   // -------------------- Writes --------------------
