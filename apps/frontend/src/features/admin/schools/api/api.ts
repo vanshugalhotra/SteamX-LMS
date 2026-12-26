@@ -32,7 +32,7 @@ export function createSchool(payload: CreateSchoolPayload) {
 }
 
 /** PATCH /schools/:id */
-export function updateSchool(id: string, payload: SchoolInput) {
+export function updateSchool(id: string, payload: Partial<SchoolInput>) {
   return apiFetch<School>(SCHOOL_ENDPOINTS.byId(id), {
     method: 'PATCH',
     body: JSON.stringify(payload),

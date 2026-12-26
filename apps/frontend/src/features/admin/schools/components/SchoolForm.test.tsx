@@ -64,13 +64,20 @@ const savedSchool: School = {
 
 function renderEditForm() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const form = (school: School) => (
     <QueryClientProvider client={client}>
       <TestRouter>
-        <SchoolForm school={savedSchool} onCancel={vi.fn()} />
+        <SchoolForm school={school} onCancel={vi.fn()} />
       </TestRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(form(savedSchool));
+  /** As when the school query refetches. */
+  return {
+    refetched: (changes: Partial<School>) => {
+      view.rerender(form({ ...savedSchool, ...changes }));
+    },
+  };
 }
 
 describe('SchoolForm', () => {
@@ -225,5 +232,62 @@ describe('SchoolForm', () => {
     await waitFor(() => {
       expect(updateSchoolStatusMock).toHaveBeenCalledWith({ id: 'school-1', status: 'INACTIVE' });
     });
+  });
+
+  it('does not reactivate a school that was deactivated elsewhere', async () => {
+    const user = userEvent.setup();
+    const deactivated: School = { ...savedSchool, status: 'INACTIVE' };
+    updateSchoolMock.mockResolvedValue(deactivated);
+    const { refetched } = renderEditForm();
+    const save = screen.getByRole('button', { name: 'Save changes' });
+
+    await user.type(screen.getByRole('textbox', { name: /City/ }), ' City');
+    await user.click(save);
+    await waitFor(() => {
+      expect(updateSchoolMock).toHaveBeenCalledOnce();
+    });
+    refetched({ status: 'INACTIVE' });
+
+    expect(screen.getByRole('radio', { name: 'Inactive' })).toBeChecked();
+    await user.type(screen.getByRole('textbox', { name: /State/ }), ' State');
+    await user.click(save);
+    await waitFor(() => {
+      expect(updateSchoolMock).toHaveBeenCalledTimes(2);
+    });
+    expect(updateSchoolStatusMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps edited fields over newer data and sends only those', async () => {
+    const user = userEvent.setup();
+    updateSchoolMock.mockResolvedValue(savedSchool);
+    const { refetched } = renderEditForm();
+    const city = screen.getByRole('textbox', { name: /City/ });
+
+    await user.clear(city);
+    await user.type(city, 'Kota');
+    refetched({ city: 'Ajmer', contactEmail: 'new@rvs.edu' });
+
+    expect(city).toHaveValue('Kota');
+    expect(screen.getByRole('textbox', { name: /Contact email/ })).toHaveValue('new@rvs.edu');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(updateSchoolMock).toHaveBeenCalledWith({ id: 'school-1', body: { city: 'Kota' } });
+    });
+  });
+
+  it('skips the details update when only the status changed', async () => {
+    const user = userEvent.setup();
+    updateSchoolStatusMock.mockResolvedValue(savedSchool);
+    renderEditForm();
+
+    await user.click(screen.getByText('Inactive'));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Deactivate River Valley School?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Save and deactivate' }));
+
+    await waitFor(() => {
+      expect(updateSchoolStatusMock).toHaveBeenCalledWith({ id: 'school-1', status: 'INACTIVE' });
+    });
+    expect(updateSchoolMock).not.toHaveBeenCalled();
   });
 });
