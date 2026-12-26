@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ useUsers: vi.fn(), reset: vi.fn() }));
 
 vi.mock('../../users/queries', () => ({
   useUsers: mocks.useUsers,
-  useResetUserPassword: () => ({ mutateAsync: mocks.reset, isPending: false }),
+  useResetUserPassword: () => ({ mutateAsync: mocks.reset, reset: vi.fn(), isPending: false }),
 }));
 vi.mock('../../schools/queries', () => ({
   useSchoolNames: () => new Map([['school-1', 'Northstar']]),

@@ -6,19 +6,13 @@ import { useClassSectionSearch } from '../../class-sections/queries';
 import { useSchoolSearch } from '../../schools/queries';
 import { SteamxIdCell } from '../../users/components/SteamxIdCell';
 import { UserAccountBadges } from '../../users/components/UserAccountBadges';
-import type { UserListItem, UserStatusFilter } from '../../users/model/types';
+import type { UserListItem } from '../../users/model/types';
 import { STUDENT_LIMITS, type StudentFormValues } from '../model/schemas';
 
 export const STUDENTS_PAGE_SIZE = 10;
 
 /** Backend limit for the `q` search param (UserListQueryDto). */
 export const STUDENTS_SEARCH_MAX_LENGTH = 100;
-
-export const STUDENT_STATUS_FILTERS: { value: UserStatusFilter; label: string }[] = [
-  { value: 'ALL', label: 'All students' },
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'INACTIVE', label: 'Inactive' },
-];
 
 export function getStudentColumns(
   schoolName: (schoolId: string | null) => string,

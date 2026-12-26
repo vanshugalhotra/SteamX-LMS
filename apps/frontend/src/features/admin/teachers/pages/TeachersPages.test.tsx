@@ -46,7 +46,7 @@ vi.mock('../../users/queries', () => ({
   useUpdateUserStatus: () => ({ mutateAsync: statusMock, isPending: false }),
   useDeleteUser: () => ({ mutateAsync: deleteMock }),
   useRenameSteamxId: () => ({ mutateAsync: renameMock, isPending: false }),
-  useResetUserPassword: () => ({ mutateAsync: resetMock, isPending: false }),
+  useResetUserPassword: () => ({ mutateAsync: resetMock, reset: vi.fn(), isPending: false }),
   useSameNameUser: sameNameMock,
 }));
 vi.mock('../../deliveries/queries', () => ({ useDeliveries: deliveriesMock }));

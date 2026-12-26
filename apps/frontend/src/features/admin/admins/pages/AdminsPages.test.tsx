@@ -35,7 +35,11 @@ vi.mock('../../users/queries', async () => {
     useUpdateUser: () => ({ mutateAsync: mocks.update, isPending: false }),
     useUpdateUserStatus: () => ({ mutateAsync: mocks.status, isPending: false }),
     useRenameSteamxId: () => ({ mutateAsync: mocks.rename, isPending: false }),
-    useResetUserPassword: () => ({ mutateAsync: mocks.resetPassword, isPending: false }),
+    useResetUserPassword: () => ({
+      mutateAsync: mocks.resetPassword,
+      reset: vi.fn(),
+      isPending: false,
+    }),
     useDeleteUser: () =>
       useMutation({ mutationFn: (id: string) => mocks.remove(id) as Promise<null> }),
   };
