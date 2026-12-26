@@ -32,7 +32,7 @@ import { AssignmentTemplatesPage } from './AssignmentTemplatesPage';
 const template: AssignmentTemplateSummary = {
   id: 'template-1',
   courseId: '22222222-2222-4222-8222-222222222222',
-  moduleId: '33333333-3333-4333-8333-333333333333',
+  moduleId: null,
   lessonId: '44444444-4444-4444-8444-444444444444',
   title: 'Light sensor reflection',
   status: 'ACTIVE',
@@ -40,6 +40,10 @@ const template: AssignmentTemplateSummary = {
   itemTypes: ['TEXT', 'FILE_UPLOAD'],
   hasRubric: true,
   allowResubmission: false,
+  courseTitle: 'Robotics',
+  moduleTitle: 'Sensors',
+  lessonTitle: 'Light',
+  deliveryCount: 3,
   createdAt: '2026-12-01T00:00:00.000Z',
   updatedAt: '2026-12-02T00:00:00.000Z',
 };
@@ -136,7 +140,10 @@ describe('AssignmentTemplatesPage', () => {
   it('shows results without blueprint or answer-key fields', () => {
     renderPage();
     expect(screen.getByText('Light sensor reflection')).toBeInTheDocument();
-    expect(screen.getByText(/Sensors.*Light/)).toBeInTheDocument();
+    expect(screen.getByText('Sensors › Light')).toBeInTheDocument();
+    expect(
+      screen.getByText('2 questions · Text · File upload · Rubric · Used in 3 deliveries'),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/answer key|blueprint/i)).not.toBeInTheDocument();
   });
 
@@ -148,10 +155,10 @@ describe('AssignmentTemplatesPage', () => {
     );
   });
 
-  it('disables activation and reactivation when no blueprint items exist', () => {
+  it('disables activation and reactivation when there are no questions', () => {
     useAssignmentTemplatesMock.mockReturnValue({
       data: {
-        items: [{ ...template, status: 'DRAFT' as const, itemCount: 0 }],
+        items: [{ ...template, status: 'DRAFT' as const, itemCount: 0, deliveryCount: 0 }],
         page: 1,
         limit: 10,
         total: 1,
@@ -162,6 +169,7 @@ describe('AssignmentTemplatesPage', () => {
     });
     renderPage();
     expect(screen.getByRole('button', { name: 'Activate' })).toBeDisabled();
+    expect(screen.getByText('No questions yet')).toBeInTheDocument();
   });
 
   it('provides edit navigation for existing template rows', () => {
@@ -170,7 +178,7 @@ describe('AssignmentTemplatesPage', () => {
       'href',
       '/steamx/admin/assignment-templates/template-1/edit',
     );
-    expect(screen.getByRole('link', { name: 'Open Light sensor reflection' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Edit Light sensor reflection' })).toHaveAttribute(
       'href',
       '/steamx/admin/assignment-templates/template-1/edit',
     );
@@ -181,9 +189,24 @@ describe('AssignmentTemplatesPage', () => {
     deleteMock
       .mockRejectedValueOnce(new ApiError(409, 'x', { code: 'RESOURCE_IN_USE' }))
       .mockResolvedValueOnce(null);
+    useAssignmentTemplatesMock.mockReturnValue({
+      data: {
+        items: [{ ...template, status: 'ARCHIVED' as const, deliveryCount: 0 }],
+        page: 1,
+        limit: 10,
+        total: 1,
+      },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
     renderPage();
+    expect(screen.getByRole('link', { name: 'View Light sensor reflection' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Delete Light sensor reflection' }));
+    await user.click(
+      screen.getByRole('button', { name: 'More actions for Light sensor reflection' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete “Light sensor reflection”?' });
     expect(deleteMock).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -196,6 +219,33 @@ describe('AssignmentTemplatesPage', () => {
       expect(dialog).not.toBeInTheDocument();
     });
     expect(deleteMock).toHaveBeenLastCalledWith('template-1');
+  });
+
+  it('hides Delete for a template in use and links an unfinished one after a failed activation', async () => {
+    const user = userEvent.setup();
+    updateStatusMock.mockRejectedValueOnce(
+      new ApiError(409, 'x', { code: 'ASSIGNMENT_BLUEPRINT_INVALID' }),
+    );
+    useAssignmentTemplatesMock.mockReturnValue({
+      data: { items: [{ ...template, status: 'ARCHIVED' as const }], page: 1, limit: 10, total: 1 },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    await user.click(
+      screen.getByRole('button', { name: 'More actions for Light sensor reflection' }),
+    );
+    expect(await screen.findByRole('menuitem', { name: 'Duplicate' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Delete' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Reactivate' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reactivate' }),
+    );
+    expect(await screen.findByText("This template isn't finished.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open template' })).toBeInTheDocument();
   });
 
   it('shows loading, filtered empty, and retry states', () => {

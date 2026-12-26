@@ -14,8 +14,8 @@ export const TEACHER_ASSIGNMENT_STATUS_FILTERS: FilterOption<DeliveryAssignmentS
 
 export const ASSIGNMENT_ERRORS: ErrorOverrides = {
   ASSIGNMENT_DUE_DATE_REQUIRED: 'A due date is required before publishing this assignment.',
-  ASSIGNMENT_BLUEPRINT_INVALID: 'The assignment blueprint is invalid or incomplete.',
-  ASSIGNMENT_LESSON_NOT_STUDENT_FACING: 'This assignment uses a teacher-only lesson anchor.',
+  ASSIGNMENT_BLUEPRINT_INVALID: "This assignment isn't finished. Complete every question first.",
+  ASSIGNMENT_LESSON_NOT_STUDENT_FACING: 'This assignment is attached to a teacher-only lesson.',
   DELIVERY_NOT_ACTIVE: 'This delivery is inactive and cannot change assignment status.',
   SUBSCRIPTION_EXPIRED: 'This delivery subscription is expired.',
   ASSIGNMENT_HAS_SUBMISSIONS: 'Assignments with submissions cannot be deleted.',

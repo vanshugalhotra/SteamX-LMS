@@ -96,7 +96,7 @@ const detail: DeliveryAssignmentDetail = {
       prompt: 'Choose the best approach.',
       config: null,
       options: [
-        { id: 'option-1', position: 1, text: 'Prototype first' },
+        { id: 'option-1', position: 1, text: 'Prototype first', isCorrect: true },
         { id: 'option-2', position: 2, text: 'Guess and test' },
       ],
     },
@@ -239,6 +239,7 @@ describe('TeacherAssignmentDetailPage', () => {
     expect(await screen.findByText('Choose the best approach.')).toBeInTheDocument();
     const items = screen.getAllByRole('article');
     expect(items[0]).toHaveTextContent('Choose the best approach.');
+    expect(screen.getByText('Correct answer').closest('li')).toHaveTextContent('Prototype first');
     expect(screen.getByRole('button', { name: 'Unpublish' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
   });
@@ -400,8 +401,14 @@ describe('TeacherAssignmentDetailPage', () => {
   });
 
   it.each([
-    ['ASSIGNMENT_BLUEPRINT_INVALID', 'The assignment blueprint is invalid or incomplete.'],
-    ['ASSIGNMENT_LESSON_NOT_STUDENT_FACING', 'This assignment uses a teacher-only lesson anchor.'],
+    [
+      'ASSIGNMENT_BLUEPRINT_INVALID',
+      "This assignment isn't finished. Complete every question first.",
+    ],
+    [
+      'ASSIGNMENT_LESSON_NOT_STUDENT_FACING',
+      'This assignment is attached to a teacher-only lesson.',
+    ],
     ['DELIVERY_NOT_ACTIVE', 'This delivery is inactive and cannot change assignment status.'],
     ['SUBSCRIPTION_EXPIRED', 'This delivery subscription is expired.'],
   ])('shows readable publish conflict %s', async (code, message) => {

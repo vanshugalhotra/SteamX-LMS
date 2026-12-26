@@ -503,8 +503,13 @@ describe('Assignment template endpoints (e2e)', () => {
     expect(page.body.items[0]).not.toHaveProperty('blueprint');
 
     const byModule = await listTemplates(adminCookie, { moduleId: anchors.moduleId }).expect(200);
-    expect(byModule.body.items.map((item: { id: string }) => item.id)).toContain(templateA.id);
-    expect(byModule.body.items.map((item: { id: string }) => item.id)).not.toContain(templateB.id);
+    expect(byModule.body.items.map((item: { id: string }) => item.id).sort()).toEqual(
+      [templateA.id, templateB.id].sort(),
+    );
+    const byModuleAndLesson = await listTemplates(adminCookie, anchors).expect(200);
+    expect(byModuleAndLesson.body.items.map((item: { id: string }) => item.id)).toEqual([
+      templateB.id,
+    ]);
     const byLesson = await listTemplates(adminCookie, { lessonId: anchors.lessonId }).expect(200);
     expect(byLesson.body.items.map((item: { id: string }) => item.id)).toEqual([templateB.id]);
     const drafts = await listTemplates(adminCookie, {
@@ -513,7 +518,20 @@ describe('Assignment template endpoints (e2e)', () => {
     }).expect(200);
     expect(drafts.body.total).toBe(2);
 
+    const lessonDetail = await getTemplate(adminCookie, templateB.id).expect(200);
+    expect(lessonDetail.body).toMatchObject({
+      moduleId: null,
+      courseTitle: 'Template list course',
+      moduleTitle: expect.stringMatching(/^Module /),
+      lessonTitle: expect.stringMatching(/^Lesson /),
+      deliveryCount: 0,
+    });
+
     const detail = await getTemplate(adminCookie, templateA.id).expect(200);
+    expect(detail.body).toMatchObject({
+      moduleTitle: lessonDetail.body.moduleTitle,
+      lessonTitle: null,
+    });
     expect(detail.body.blueprint.items[0].options[0].isCorrect).toBe(true);
 
     const removable = await createTemplate(courseId);
@@ -562,6 +580,11 @@ describe('Assignment template endpoints (e2e)', () => {
       },
     });
 
+    const list = await listTemplates(adminCookie, { courseId }).expect(200);
+    expect(list.body.items[0].deliveryCount).toBe(1);
+    const detail = await getTemplate(adminCookie, template.id).expect(200);
+    expect(detail.body.deliveryCount).toBe(1);
+
     const blocked = await deleteTemplate(adminCookie, template.id).expect(409);
     expect(blocked.body.code).toBe('RESOURCE_IN_USE');
   });
@@ -599,7 +622,7 @@ describe('Assignment template endpoints (e2e)', () => {
           maxFiles: 5,
           minSizeMb: 1,
           maxSizeMb: 25,
-          allowedTypes: ['PDF', 'IMAGE', 'PRESENTATION'],
+          allowedTypes: ['PDF', 'IMAGE'],
         },
       },
     });

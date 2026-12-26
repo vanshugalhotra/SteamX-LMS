@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ContentStatus } from '../../generated/prisma/client.js';
+import { ContentStatus, UserType } from '../../generated/prisma/client.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
 import { templateVisibility } from '../../access/template-visibility.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
@@ -73,7 +73,8 @@ export class AssignmentTemplatesService {
     query: AssignmentTemplateListQueryDto,
   ): Promise<PaginationResponseDto<AssignmentTemplateSummaryDto>> {
     const { items, total } = await this.templates.findMany(query, templateVisibility(actor));
-    return paginate(items.map(toAssignmentTemplateSummary), query.page, query.limit, total);
+    const summaries = await this.withDeliveryCounts(actor, items.map(toAssignmentTemplateSummary));
+    return paginate(summaries, query.page, query.limit, total);
   }
 
   /**
@@ -82,7 +83,9 @@ export class AssignmentTemplatesService {
    * @throws NotFoundException when the template is missing or outside templateVisibility.
    */
   async findById(actor: AuthContext, id: string): Promise<AssignmentTemplateResponseDto> {
-    return toAssignmentTemplateResponse(await this.requireTemplate(actor, id));
+    const template = toAssignmentTemplateResponse(await this.requireTemplate(actor, id));
+    const [response] = await this.withDeliveryCounts(actor, [template]);
+    return response!;
   }
 
   /** Updates mutable fields and rechecks publish rules while the template is active. */
@@ -183,6 +186,21 @@ export class AssignmentTemplatesService {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }
     }
+  }
+
+  /** Adds delivery counts for admins only; teachers must not see usage by other schools. */
+  private async withDeliveryCounts<T extends AssignmentTemplateSummaryDto>(
+    actor: AuthContext,
+    templates: T[],
+  ): Promise<T[]> {
+    if (actor.userType !== UserType.PLATFORM_STAFF) {
+      return templates;
+    }
+    const counts = await this.templates.countDeliveries(templates.map(({ id }) => id));
+    return templates.map((template) => ({
+      ...template,
+      deliveryCount: counts.get(template.id) ?? 0,
+    }));
   }
 
   /** Loads a visible template or returns the standard not-found response. */

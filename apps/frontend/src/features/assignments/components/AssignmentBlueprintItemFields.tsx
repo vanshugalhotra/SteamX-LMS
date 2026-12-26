@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
@@ -10,9 +11,7 @@ import type { AssignmentAllowedFileType, AssignmentDefaults } from '../model/typ
 import type { ClientBlueprintItem } from '../model/blueprint';
 
 function fileTypeSelectionKey(types: AssignmentAllowedFileType[]) {
-  const ordered = (['PDF', 'IMAGE', 'PRESENTATION'] as const).filter((type) =>
-    types.includes(type),
-  );
+  const ordered = (['PDF', 'IMAGE'] as const).filter((type) => types.includes(type));
   return ordered.join('+');
 }
 
@@ -23,16 +22,15 @@ const FILE_TYPE_OPTIONS: {
 }[] = [
   { value: 'PDF', label: 'PDF only', types: ['PDF'] },
   { value: 'IMAGE', label: 'Image only', types: ['IMAGE'] },
-  { value: 'PRESENTATION', label: 'Presentation only', types: ['PRESENTATION'] },
   { value: 'PDF+IMAGE', label: 'PDF & Image', types: ['PDF', 'IMAGE'] },
-  { value: 'PDF+PRESENTATION', label: 'PDF & Presentation', types: ['PDF', 'PRESENTATION'] },
-  { value: 'IMAGE+PRESENTATION', label: 'Image & Presentation', types: ['IMAGE', 'PRESENTATION'] },
-  {
-    value: 'PDF+IMAGE+PRESENTATION',
-    label: 'Any supported file type',
-    types: ['PDF', 'IMAGE', 'PRESENTATION'],
-  },
 ];
+
+/** The first two options with the same text, or null. */
+function findDuplicateOptions(options: { text: string }[]) {
+  const texts = options.map((option) => option.text.trim().toLowerCase());
+  const second = texts.findIndex((text, index) => text !== '' && texts.indexOf(text) < index);
+  return second === -1 ? null : [texts.indexOf(texts[second]) + 1, second + 1];
+}
 
 interface Props {
   item: ClientBlueprintItem;
@@ -44,13 +42,11 @@ interface Props {
 
 export function AssignmentBlueprintItemFields({ item, index, onChange, defaults, errors }: Props) {
   const limits = defaults.limits;
+  const duplicates = item.type === 'SINGLE_CHOICE' ? findDuplicateOptions(item.options) : null;
 
   return (
     <>
-      <FormField
-        label={`${item.type === 'SINGLE_CHOICE' ? 'Question' : 'Prompt'} (required)`}
-        error={errors[`item-${String(index)}-prompt`]}
-      >
+      <FormField label="Question (required)" error={errors[`item-${String(index)}-prompt`]}>
         {(aria) =>
           item.type === 'SINGLE_CHOICE' ? (
             <Input
@@ -104,6 +100,9 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
                 />
                 <Input
                   aria-label={`Option ${String(optionIndex + 1)} text`}
+                  aria-invalid={Boolean(
+                    errors[`item-${String(index)}-option-${String(optionIndex)}`],
+                  )}
                   value={option.text}
                   placeholder={`Option ${String(optionIndex + 1)}`}
                   maxLength={limits.options.textMaxLength}
@@ -140,10 +139,19 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
             </div>
           ))}
           {errors[`item-${String(index)}-options`] && (
-            <p className="text-xs text-danger">{errors[`item-${String(index)}-options`]}</p>
+            <p data-invalid className="text-xs text-danger">
+              {errors[`item-${String(index)}-options`]}
+            </p>
           )}
           {errors[`item-${String(index)}-correct`] && (
-            <p className="text-xs text-danger">{errors[`item-${String(index)}-correct`]}</p>
+            <p data-invalid className="text-xs text-danger">
+              {errors[`item-${String(index)}-correct`]}
+            </p>
+          )}
+          {duplicates && (
+            <Alert variant="warning">
+              Options {duplicates[0]} and {duplicates[1]} are the same.
+            </Alert>
           )}
           {item.options.length < limits.options.max && (
             <Button
@@ -203,7 +211,11 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
       )}
       {item.type === 'FILE_UPLOAD' && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="Maximum files" error={errors[`item-${String(index)}-files`]}>
+          <FormField
+            label="Maximum files"
+            help={`Up to ${String(limits.fileUpload.maxFiles)}`}
+            error={errors[`item-${String(index)}-files`]}
+          >
             {(aria) => (
               <Input
                 {...aria}
@@ -220,7 +232,11 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
               />
             )}
           </FormField>
-          <FormField label="Maximum size (MiB)" error={errors[`item-${String(index)}-size`]}>
+          <FormField
+            label="Maximum size (MiB)"
+            help={`Up to ${String(limits.fileUpload.maxSizeMb)} MiB`}
+            error={errors[`item-${String(index)}-size`]}
+          >
             {(aria) => (
               <Input
                 {...aria}
@@ -244,28 +260,27 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
                 const selectedOption = FILE_TYPE_OPTIONS.find(
                   (option) => option.value === selectionKey,
                 );
-                const fileOptions = FILE_TYPE_OPTIONS.filter((option) =>
-                  option.types.every((type) => limits.fileUpload.allowedTypes.includes(type)),
-                );
                 return (
                   <AsyncSelect
                     {...aria}
                     value={selectionKey}
-                    initialLabel={selectedOption?.label ?? 'Any supported file type'}
+                    initialLabel={selectedOption?.label}
                     placeholder="Select accepted files"
                     onChange={(value) => {
-                      const option = fileOptions.find((candidate) => candidate.value === value);
+                      const option = FILE_TYPE_OPTIONS.find(
+                        (candidate) => candidate.value === value,
+                      );
                       onChange({
                         ...item,
                         config: {
                           ...item.config,
-                          allowedTypes: option?.types ?? limits.fileUpload.allowedTypes,
+                          allowedTypes: option?.types ?? [],
                         },
                       });
                     }}
                     useSearch={(search) =>
                       staticOptionSearch(
-                        fileOptions.map((option) => ({
+                        FILE_TYPE_OPTIONS.map((option) => ({
                           value: option.value,
                           label: option.label,
                         })),

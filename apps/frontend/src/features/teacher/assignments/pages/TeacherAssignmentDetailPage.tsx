@@ -6,7 +6,7 @@ import { ButtonLink } from '@/components/ui/button-link';
 import { RecordError } from '@/components/ui/record-error';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
-import { useDelivery } from '@/features/deliveries/queries';
+import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 import { PATHS } from '@/lib/paths';
 import type { DeliveryAssignmentItem } from '../model/types';
 import { useDeliveryAssignment } from '../queries';
@@ -54,6 +54,7 @@ export function TeacherAssignmentDetailPage() {
       : undefined;
   const assignment = useDeliveryAssignment(id, assignmentId);
   const delivery = useDelivery(id);
+  const outline = useDeliveryReleaseOutline(id);
   const backTo =
     fromState ?? (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);
 
@@ -78,6 +79,11 @@ export function TeacherAssignmentDetailPage() {
     );
   } else {
     const detail = assignment.data;
+    const modules = outline.data?.modules ?? [];
+    const attachedModule = modules.find((module) => module.id === detail.moduleId);
+    const attachedLesson = modules
+      .flatMap((module) => module.lessons)
+      .find((lesson) => lesson.id === detail.lessonId);
     const orderedItems = [...detail.items].sort((a, b) => a.position - b.position);
     content = (
       <div className="space-y-6">
@@ -159,8 +165,8 @@ export function TeacherAssignmentDetailPage() {
           </dl>
           <div className="mt-3 flex flex-wrap gap-2">
             {detail.hasRubric && <Badge variant="neutral">Rubric included</Badge>}
-            {detail.moduleId && <Badge variant="neutral">Module {detail.moduleId}</Badge>}
-            {detail.lessonId && <Badge variant="neutral">Lesson {detail.lessonId}</Badge>}
+            {attachedModule && <Badge variant="neutral">Module: {attachedModule.title}</Badge>}
+            {attachedLesson && <Badge variant="neutral">Lesson: {attachedLesson.title}</Badge>}
           </div>
         </section>
 
@@ -183,15 +189,15 @@ export function TeacherAssignmentDetailPage() {
           </section>
         )}
 
-        <section aria-label="Assignment blueprint" className="space-y-3">
-          <h2 className="text-sm font-semibold">Blueprint items</h2>
+        <section aria-label="Questions" className="space-y-3">
+          <h2 className="text-sm font-semibold">Questions</h2>
           {orderedItems.length ? (
             orderedItems.map((item, index) => (
               <article key={item.id} className="rounded-2xl border border-gray-200 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">
-                      Item {index + 1}
+                      Question {index + 1}
                     </p>
                     <h3 className="mt-1 text-sm font-semibold">{item.prompt}</h3>
                   </div>
@@ -204,6 +210,11 @@ export function TeacherAssignmentDetailPage() {
                       .map((option) => (
                         <li key={option.id} className="rounded-lg bg-gray-50 px-3 py-2 text-xs">
                           {option.text}
+                          {option.isCorrect && (
+                            <Badge variant="success" className="ml-2">
+                              Correct answer
+                            </Badge>
+                          )}
                         </li>
                       ))}
                   </ol>
@@ -215,7 +226,7 @@ export function TeacherAssignmentDetailPage() {
             ))
           ) : (
             <p className="rounded-xl bg-gray-50 p-5 text-center text-sm text-gray-600">
-              No blueprint items.
+              No questions.
             </p>
           )}
         </section>

@@ -1,7 +1,6 @@
 /** Owns assignment template persistence and paginated filtering through Prisma. */
 import { Injectable } from '@nestjs/common';
 import { ContentStatus, Prisma } from '../../generated/prisma/client.js';
-import type { AssignmentTemplate } from '../../generated/prisma/client.js';
 import { paginatedSearch } from '../../common/repositories/paginated-search.js';
 import { searchAny } from '../../common/query/text-search.js';
 import { toOrderBy, type SortOption } from '../../common/query/sort.js';
@@ -23,6 +22,16 @@ const TEMPLATE_SORTS: Record<
   created: { defaultOrder: 'desc', orderBy: (order) => ({ createdAt: order }) },
 };
 
+const TEMPLATE_INCLUDE = {
+  course: { select: { title: true } },
+  module: { select: { title: true } },
+  lesson: { select: { title: true, module: { select: { title: true } } } },
+} satisfies Prisma.AssignmentTemplateInclude;
+
+export type AssignmentTemplateRecord = Prisma.AssignmentTemplateGetPayload<{
+  include: typeof TEMPLATE_INCLUDE;
+}>;
+
 @Injectable()
 export class AssignmentTemplatesRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -32,7 +41,7 @@ export class AssignmentTemplatesRepository {
     body: CreateAssignmentTemplateDto,
     createdById: string,
     blueprint: AssignmentBlueprint,
-  ): Promise<AssignmentTemplate> {
+  ): Promise<AssignmentTemplateRecord> {
     return this.prisma.assignmentTemplate.create({
       data: {
         courseId: body.courseId,
@@ -44,6 +53,7 @@ export class AssignmentTemplatesRepository {
         status: ContentStatus.DRAFT,
         blueprint: toJsonInput(blueprint),
       },
+      include: TEMPLATE_INCLUDE,
     });
   }
 
@@ -51,13 +61,16 @@ export class AssignmentTemplatesRepository {
   findMany(
     query: AssignmentTemplateListQueryDto,
     visibility: Prisma.AssignmentTemplateWhereInput,
-  ): Promise<{ items: AssignmentTemplate[]; total: number }> {
+  ): Promise<{ items: AssignmentTemplateRecord[]; total: number }> {
     // AND, not spread: a spread `status` filter would overwrite the teacher rule's ACTIVE status.
     const where: Prisma.AssignmentTemplateWhereInput = {
       AND: [
         visibility,
         query.courseId === undefined ? {} : { courseId: query.courseId },
-        query.moduleId === undefined ? {} : { moduleId: query.moduleId },
+        // A module also covers templates attached to its lessons.
+        query.moduleId === undefined
+          ? {}
+          : { OR: [{ moduleId: query.moduleId }, { lesson: { moduleId: query.moduleId } }] },
         query.lessonId === undefined ? {} : { lessonId: query.lessonId },
         query.status === undefined ? {} : { status: query.status },
         searchAny(['title'], query.q),
@@ -69,9 +82,20 @@ export class AssignmentTemplatesRepository {
       orderBy: toOrderBy(TEMPLATE_SORTS, query.sort, query.order),
       page: query.page,
       limit: query.limit,
-      findMany: (args) => this.prisma.assignmentTemplate.findMany(args),
+      findMany: (args) =>
+        this.prisma.assignmentTemplate.findMany({ ...args, include: TEMPLATE_INCLUDE }),
       count: (filter) => this.prisma.assignmentTemplate.count({ where: filter }),
     });
+  }
+
+  /** Counts copies per template; one copy per delivery, so this is the number of deliveries using it. */
+  async countDeliveries(templateIds: string[]): Promise<Map<string | null, number>> {
+    const groups = await this.prisma.assignment.groupBy({
+      by: ['sourceTemplateId'],
+      where: { sourceTemplateId: { in: templateIds } },
+      _count: { _all: true },
+    });
+    return new Map(groups.map((group) => [group.sourceTemplateId, group._count._all]));
   }
 
   /**
@@ -82,8 +106,11 @@ export class AssignmentTemplatesRepository {
   findById(
     id: string,
     visibility: Prisma.AssignmentTemplateWhereInput,
-  ): Promise<AssignmentTemplate | null> {
-    return this.prisma.assignmentTemplate.findFirst({ where: { id, ...visibility } });
+  ): Promise<AssignmentTemplateRecord | null> {
+    return this.prisma.assignmentTemplate.findFirst({
+      where: { id, ...visibility },
+      include: TEMPLATE_INCLUDE,
+    });
   }
 
   /** Applies a patch only while the template retains the status already checked by the service. */
@@ -92,7 +119,7 @@ export class AssignmentTemplatesRepository {
     status: ContentStatus,
     body: UpdateAssignmentTemplateDto,
     blueprint?: AssignmentBlueprint,
-  ): Promise<AssignmentTemplate | null> {
+  ): Promise<AssignmentTemplateRecord | null> {
     const result = await this.prisma.assignmentTemplate.updateMany({
       where: { id, status },
       data: {
@@ -109,9 +136,9 @@ export class AssignmentTemplatesRepository {
    * just status, keeps a concurrent draft blueprint save from slipping past the activation check.
    */
   async updateStatus(
-    current: Pick<AssignmentTemplate, 'id' | 'status' | 'updatedAt'>,
+    current: Pick<AssignmentTemplateRecord, 'id' | 'status' | 'updatedAt'>,
     status: ContentStatus,
-  ): Promise<AssignmentTemplate | null> {
+  ): Promise<AssignmentTemplateRecord | null> {
     const { id } = current;
     const result = await this.prisma.assignmentTemplate.updateMany({
       where: { id, status: current.status, updatedAt: current.updatedAt },
@@ -121,8 +148,8 @@ export class AssignmentTemplatesRepository {
   }
 
   /** Reloads by primary key; only for rows the same call just matched. */
-  private reloadAfterWrite(id: string): Promise<AssignmentTemplate | null> {
-    return this.prisma.assignmentTemplate.findUnique({ where: { id } });
+  private reloadAfterWrite(id: string): Promise<AssignmentTemplateRecord | null> {
+    return this.prisma.assignmentTemplate.findUnique({ where: { id }, include: TEMPLATE_INCLUDE });
   }
 
   /** Deletes a template; foreign-key errors are left for the service to translate. */

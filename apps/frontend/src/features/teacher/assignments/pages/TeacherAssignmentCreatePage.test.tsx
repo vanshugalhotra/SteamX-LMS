@@ -65,7 +65,7 @@ vi.mock('@/features/assignments/queries', () => ({
           maxFiles: 5,
           minSizeMb: 1,
           maxSizeMb: 25,
-          allowedTypes: ['PDF', 'IMAGE', 'PRESENTATION'],
+          allowedTypes: ['PDF', 'IMAGE'],
         },
         feedback: { maxLength: 5000 },
       },
@@ -113,16 +113,16 @@ describe('TeacherAssignmentCreatePage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Reflection');
     await user.click(screen.getByRole('button', { name: 'Create assignment' }));
 
-    expect(await screen.findByText('Add at least one blueprint item')).toBeInTheDocument();
+    expect(await screen.findByText('Add at least one question')).toBeInTheDocument();
     expect(mocks.create).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Text' }));
     await user.click(screen.getByRole('button', { name: 'Create assignment' }));
-    expect(await screen.findByText('Enter a prompt')).toBeInTheDocument();
+    expect(await screen.findByText('Enter a question')).toBeInTheDocument();
     expect(mocks.create).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Remove item 1' }));
-    expect(screen.getByText('Start your blueprint')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Remove item 1' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove question 1' }));
+    expect(screen.getByText('Add your first question')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove question 1' })).not.toBeInTheDocument();
   });
 
   it('creates a configured text blueprint using the selected response limit', async () => {
@@ -131,7 +131,7 @@ describe('TeacherAssignmentCreatePage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Reflection');
     await user.click(screen.getByRole('button', { name: 'Text' }));
     await user.type(
-      screen.getByRole('textbox', { name: 'Prompt (required)' }),
+      screen.getByRole('textbox', { name: 'Question (required)' }),
       'Explain your idea',
     );
     await user.click(screen.getByRole('combobox', { name: 'Response size' }));
@@ -213,7 +213,7 @@ describe('TeacherAssignmentCreatePage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Upload');
     await user.click(screen.getByRole('button', { name: 'File upload' }));
     await user.type(
-      screen.getByRole('textbox', { name: 'Prompt (required)' }),
+      screen.getByRole('textbox', { name: 'Question (required)' }),
       'Upload your sketch',
     );
     const maxFiles = screen.getByRole('spinbutton', { name: 'Maximum files' });
@@ -238,7 +238,7 @@ describe('TeacherAssignmentCreatePage', () => {
                 prompt: 'Upload your sketch',
                 config: {
                   maxFiles: 2,
-                  maxSizeMb: 1,
+                  maxSizeMb: 10,
                   allowedTypes: ['PDF'],
                 },
               },
@@ -256,7 +256,7 @@ describe('TeacherAssignmentCreatePage', () => {
     renderPage();
     await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Reflection');
     await user.click(screen.getByRole('button', { name: 'Text' }));
-    await user.type(screen.getByRole('textbox', { name: 'Prompt (required)' }), 'Explain');
+    await user.type(screen.getByRole('textbox', { name: 'Question (required)' }), 'Explain');
     await user.click(screen.getByRole('switch', { name: 'Include rubric' }));
     await user.clear(screen.getByRole('textbox', { name: 'Category 1' }));
     await user.type(screen.getByRole('textbox', { name: 'Category 1' }), 'Reasoning');
@@ -296,7 +296,7 @@ describe('TeacherAssignmentCreatePage', () => {
     renderPage();
     await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Keep my title');
     await user.click(screen.getByRole('button', { name: 'Text' }));
-    const prompt = screen.getByRole('textbox', { name: 'Prompt (required)' });
+    const prompt = screen.getByRole('textbox', { name: 'Question (required)' });
     await user.type(prompt, 'Keep my prompt');
     await user.click(screen.getByRole('button', { name: 'Create assignment' }));
 
@@ -322,7 +322,7 @@ describe('TeacherAssignmentCreatePage', () => {
     renderPage();
     await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Reflection');
     await user.click(screen.getByRole('button', { name: 'Text' }));
-    await user.type(screen.getByRole('textbox', { name: 'Prompt (required)' }), 'Explain');
+    await user.type(screen.getByRole('textbox', { name: 'Question (required)' }), 'Explain');
     await user.click(screen.getByRole('button', { name: 'Create assignment' }));
 
     expect(await screen.findByText('Assignment list')).toBeInTheDocument();
@@ -337,20 +337,20 @@ describe('TeacherAssignmentCreatePage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Ordered');
     await user.click(screen.getByRole('button', { name: 'Text' }));
     await user.type(
-      screen.getAllByRole('textbox', { name: 'Prompt (required)' })[0],
+      screen.getAllByRole('textbox', { name: 'Question (required)' })[0],
       'Text prompt',
     );
     await user.click(screen.getByRole('button', { name: 'File upload' }));
     expect(container.querySelector('[class*="sm:grid-cols-"]')).toBeInTheDocument();
     await user.type(
-      screen.getAllByRole('textbox', { name: 'Prompt (required)' })[1],
+      screen.getAllByRole('textbox', { name: 'Question (required)' })[1],
       'File prompt',
     );
-    const moveUp = screen.getByRole('button', { name: 'Move item 2 up' });
+    const moveUp = screen.getByRole('button', { name: 'Move question 2 up' });
     moveUp.focus();
     await user.keyboard('{Enter}');
-    expect(screen.getByRole('button', { name: 'Move item 1 up' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move item 2 down' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move question 1 up' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move question 2 down' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Create assignment' }));
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith({
@@ -367,8 +367,8 @@ describe('TeacherAssignmentCreatePage', () => {
                 prompt: 'File prompt',
                 config: {
                   maxFiles: 1,
-                  maxSizeMb: 1,
-                  allowedTypes: ['PDF', 'IMAGE', 'PRESENTATION'],
+                  maxSizeMb: 10,
+                  allowedTypes: ['PDF', 'IMAGE'],
                 },
               },
               { type: 'TEXT', prompt: 'Text prompt', config: { maxLength: 20000 } },

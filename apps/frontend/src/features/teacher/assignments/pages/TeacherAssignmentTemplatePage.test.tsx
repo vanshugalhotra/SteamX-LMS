@@ -92,7 +92,7 @@ const defaults = {
       maxFiles: 5,
       minSizeMb: 1,
       maxSizeMb: 25,
-      allowedTypes: ['PDF', 'IMAGE', 'PRESENTATION'],
+      allowedTypes: ['PDF', 'IMAGE'],
     },
     feedback: { maxLength: 5000 },
   },
