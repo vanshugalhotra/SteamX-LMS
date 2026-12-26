@@ -1,15 +1,25 @@
 // The server rejects the whole lesson for one unsupported node or attribute.
 import { Editor, type JSONContent } from '@tiptap/core';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { RICH_TEXT_EXTENSIONS } from './extensions';
 import { cleanPasted } from './paste';
 
-const createEditor = (content: string | JSONContent = '') =>
-  new Editor({
+const editors: Editor[] = [];
+
+const createEditor = (content: string | JSONContent = '') => {
+  const editor = new Editor({
     extensions: RICH_TEXT_EXTENSIONS,
     content,
     editorProps: { transformPasted: cleanPasted },
   });
+  editors.push(editor);
+  return editor;
+};
+
+// A live editor's timers can fire after jsdom is gone, which fails the whole run.
+afterEach(() => {
+  for (const editor of editors.splice(0)) editor.destroy();
+});
 
 /** Everything the server allows directly inside a quote or a list item. */
 const SIMPLE_BLOCKS = ['paragraph', 'bulletList', 'orderedList'];
