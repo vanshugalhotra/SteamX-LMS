@@ -75,11 +75,14 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
     setError,
     setFocus,
     setValue,
-    formState: { errors, isDirty, isSubmitting },
+    formState: { errors, isDirty, isSubmitting, dirtyFields },
   } = useForm<SchoolFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(school ? editSchoolSchema(school.contactPhone) : createSchoolSchema),
     defaultValues: toDefaults(school),
+    // A refetched school updates the fields the admin has not edited.
+    values: school && toDefaults(school),
+    resetOptions: { keepDirtyValues: true },
   });
   const values = useWatch({ control, defaultValue: toDefaults(school) });
   const previewValues = {
@@ -125,19 +128,34 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
     setFormError(null);
     try {
       if (school) {
-        await update.mutateAsync({ id: school.id, body: toInput(values) });
-        if (values.status !== school.status) {
+        // Only what the admin changed, so newer changes made elsewhere are not overwritten.
+        const changes: Partial<SchoolInput> = Object.fromEntries(
+          Object.entries(toInput(values)).filter(
+            ([field]) => dirtyFields[field as keyof SchoolInput],
+          ),
+        );
+        const detailsChanged = Object.keys(changes).length > 0;
+        if (!detailsChanged && !dirtyFields.status) {
+          toast.info('No changes to save');
+          return;
+        }
+        let saved = school;
+        if (detailsChanged) {
+          saved = await update.mutateAsync({ id: school.id, body: changes });
+        }
+        if (dirtyFields.status) {
           try {
-            await updateStatus.mutateAsync({ id: school.id, status: values.status });
+            saved = await updateStatus.mutateAsync({ id: school.id, status: values.status });
           } catch (error) {
+            if (!detailsChanged) throw error;
             // Details are already saved; only the status change is still unsaved.
-            reset({ ...values, status: school.status });
+            reset(toDefaults(saved), { keepDirtyValues: false });
             setValue('status', values.status, { shouldDirty: true });
             setFormError({ error, context: 'Details saved, but the status was not changed.' });
             return;
           }
         }
-        reset(values);
+        reset(toDefaults(saved), { keepDirtyValues: false });
         toast.success('Changes saved');
         return;
       }
