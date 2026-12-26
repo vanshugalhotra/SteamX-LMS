@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, CircleHelp, LockKeyhole, UserRound } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useLocation } from 'react-router';
-import { Alert } from '@/components/ui/alert';
 import { RequestId } from '@/components/ui/error-state';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
@@ -22,10 +21,6 @@ const LOGIN_ERRORS: ErrorOverrides = {
     'We couldn’t sign you in. Check your SteamX ID and password, or ask your teacher.',
   UNAUTHORIZED: 'We couldn’t sign you in. Check your SteamX ID and password, or ask your teacher.',
 };
-
-// Icon inside the input, left side; the input gets pl-10 to make room.
-const FIELD_ICON =
-  'pointer-events-none absolute top-1/2 left-3.5 z-10 size-4 -translate-y-1/2 text-neutral-500';
 
 function isSessionExpired(state: unknown) {
   return (
@@ -89,98 +84,89 @@ export function LoginPage() {
 
   return (
     <AuthLayout>
-      <p className="text-sm font-medium text-primary">Sign in</p>
-      <h1 className="mt-1 text-xl font-semibold sm:text-2xl">Welcome back</h1>
-      <p className="mt-2 text-sm text-neutral-600">
-        Use the SteamX ID and password your teacher gave you.
-      </p>
-
-      {sessionExpired && !login.isError && (
-        <Alert className="mt-6">Your session has expired. Please sign in again.</Alert>
-      )}
-
-      {login.isError && (
-        <Alert className="mt-6">
-          {getErrorMessage(login.error, LOGIN_ERRORS)}
-          {getSupportRequestId(login.error) && (
-            <RequestId requestId={getSupportRequestId(login.error) ?? ''} />
-          )}
-        </Alert>
-      )}
+      <h1 className="auth-title">Sign in</h1>
+      <p className="auth-lead">Use the SteamX ID and password you were given.</p>
 
       <form
         noValidate
-        className="mt-8"
         onSubmit={(e) => {
           void onSubmit(e);
         }}
       >
-        <FormField label="SteamX ID" error={errors.steamxId?.message}>
-          {(control) => (
-            <div className="relative">
-              <UserRound className={FIELD_ICON} strokeWidth={1.75} aria-hidden="true" />
-              <Input
-                {...control}
-                {...register('steamxId')}
-                type="text"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder="Enter your SteamX ID"
-                className="h-12 pl-10"
-                disabled={busy}
-              />
-            </div>
-          )}
-        </FormField>
+        <div className="auth-field">
+          <FormField
+            label="SteamX ID"
+            help="Example: NORTH-ADAL042"
+            error={errors.steamxId?.message}
+          >
+            {(control) => (
+              <div className="auth-control">
+                <Input
+                  {...control}
+                  {...register('steamxId')}
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  disabled={busy}
+                />
+              </div>
+            )}
+          </FormField>
+        </div>
 
-        <FormField label="Password" error={errors.password?.message}>
-          {(control) => (
-            <div className="relative">
-              <LockKeyhole className={FIELD_ICON} strokeWidth={1.75} aria-hidden="true" />
-              <PasswordInput
-                {...control}
-                {...register('password')}
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                className="h-12 pl-10"
-                disabled={busy}
-              />
-            </div>
-          )}
-        </FormField>
+        <div className="auth-field">
+          <FormField label="Password" error={errors.password?.message}>
+            {(control) => (
+              <div className="auth-control">
+                <PasswordInput
+                  {...control}
+                  {...register('password')}
+                  autoComplete="current-password"
+                  disabled={busy}
+                />
+              </div>
+            )}
+          </FormField>
+        </div>
+
+        {sessionExpired && !login.isError && (
+          <div role="alert" className="auth-alert">
+            Your session has expired. Please sign in again.
+          </div>
+        )}
+
+        {login.isError && (
+          <div role="alert" className="auth-alert">
+            {getErrorMessage(login.error, LOGIN_ERRORS)}
+            {getSupportRequestId(login.error) && (
+              <RequestId requestId={getSupportRequestId(login.error) ?? ''} />
+            )}
+          </div>
+        )}
 
         <Button
           type="submit"
           size="lg"
-          className="mt-2 w-full"
-          loading={busy}
-          disabled={rateLimitUntil !== null}
+          className="auth-submit"
+          disabled={busy || rateLimitUntil !== null}
+          aria-busy={busy || undefined}
         >
-          {busy ? (
-            'Signing in…'
-          ) : (
-            <>
-              Sign in
-              <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
-            </>
-          )}
+          {busy ? 'Signing in…' : 'Sign in'}
         </Button>
+        <p className="auth-shared">On a shared computer? Log out when you finish.</p>
       </form>
 
-      <div className="mt-6 flex items-start gap-3 rounded-lg bg-neutral-50 p-4 text-sm text-neutral-700">
-        <CircleHelp
-          className="mt-0.5 size-4 shrink-0 text-neutral-500"
-          strokeWidth={1.75}
-          aria-hidden="true"
-        />
-        <p>Forgot your password or SteamX ID? Ask your teacher. They can reset it for you.</p>
+      <div className="auth-help">
+        <p>
+          <strong>Forgot your password or SteamX ID?</strong>
+        </p>
+        <p>Students: ask your teacher.</p>
+        <p>Teachers: contact your SteamX admin.</p>
       </div>
+
       {marketingUrl && (
-        <a
-          href={marketingUrl}
-          className="mt-6 inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-neutral-600 hover:text-primary-dark"
-        >
+        <a href={marketingUrl} className="auth-back">
           <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
           Back to website
         </a>

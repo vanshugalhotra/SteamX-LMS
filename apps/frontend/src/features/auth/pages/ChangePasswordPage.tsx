@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Controller, useForm } from 'react-hook-form';
+import { Check, UserRound } from 'lucide-react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -14,8 +15,7 @@ import { changePassword } from '../api/api';
 import { AuthLayout } from '../components/AuthLayout';
 import { newPasswordSchema } from '@/lib/password-policy';
 import { getHomePath } from '../model/redirects';
-import { sessionQueryOptions, useLogout } from '../queries';
-import { Spinner } from '@/components/ui/spinner';
+import { sessionQueryOptions, useLogout, useSession } from '../queries';
 
 const changePasswordSchema = z
   .object({
@@ -30,7 +30,14 @@ const changePasswordSchema = z
 
 type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
+const ROLE_LABELS: Partial<Record<string, string>> = {
+  admin: 'Admin',
+  teacher: 'Teacher',
+  student: 'Student',
+};
+
 export function ChangePasswordPage() {
+  const session = useSession();
   const navigate = useNavigate();
   const logout = useLogout();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
@@ -44,6 +51,13 @@ export function ChangePasswordPage() {
     resolver: zodResolver(changePasswordSchema),
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
   });
+
+  const [newPassword, confirmPassword] = useWatch({
+    control,
+    name: ['newPassword', 'confirmPassword'],
+  });
+  const passwordsMatch = confirmPassword !== '' && confirmPassword === newPassword;
+  const roleLabel = session && ROLE_LABELS[session.roleKey];
 
   const onSubmit = handleSubmit(async ({ currentPassword, newPassword }) => {
     setFormError(null);
@@ -59,103 +73,128 @@ export function ChangePasswordPage() {
 
   return (
     <AuthLayout>
-      <p className="text-sm font-medium text-primary">Account security</p>
-      <h1 className="mt-1 text-xl font-semibold sm:text-2xl">Set a new password</h1>
-      <p className="mt-2 text-sm text-neutral-600">
-        You need to change your password before continuing.
+      {session && (
+        <p className="auth-account">
+          <UserRound className="size-4.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span>
+            Signed in as <strong>{session.name}</strong> ({session.steamxId})
+            {roleLabel && ` · ${roleLabel}`}
+          </span>
+        </p>
+      )}
+      <h1 className="auth-title">Change your password</h1>
+      <p className="auth-lead auth-why">
+        You’re using a temporary password. Choose a new one to continue. Saving will sign out any
+        other active sessions.
       </p>
-
-      {formError && <ActionError failure={formError} className="mt-6" />}
 
       <form
         noValidate
-        className="mt-8"
         onSubmit={(e) => {
           void onSubmit(e);
         }}
       >
-        <FormField label="Current password" error={errors.currentPassword?.message}>
-          {(control) => (
-            <PasswordInput
-              {...control}
-              {...register('currentPassword')}
-              autoComplete="current-password"
-              placeholder="Enter your current password"
-              className="h-12"
-              disabled={isSubmitting}
-            />
-          )}
-        </FormField>
+        {/* Lets password managers save the new password to the right account. */}
+        {session && (
+          <input
+            type="text"
+            autoComplete="username"
+            value={session.steamxId}
+            readOnly
+            tabIndex={-1}
+            aria-hidden="true"
+            className="sr-only"
+          />
+        )}
 
-        <FormField label="New password" error={errors.newPassword?.message}>
-          {(aria) => (
-            <Controller
-              control={control}
-              name="newPassword"
-              render={({ field }) => (
-                <NewPasswordInput
+        <div className="auth-field">
+          <FormField label="Current password" error={errors.currentPassword?.message}>
+            {(aria) => (
+              <div className="auth-control">
+                <PasswordInput
                   {...aria}
-                  name={field.name}
-                  ref={field.ref}
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  onBlur={field.onBlur}
-                  placeholder="Enter a new password"
-                  className="h-12"
+                  {...register('currentPassword')}
+                  autoComplete="current-password"
                   disabled={isSubmitting}
                 />
-              )}
-            />
-          )}
-        </FormField>
+              </div>
+            )}
+          </FormField>
+        </div>
 
-        <FormField label="Confirm new password" error={errors.confirmPassword?.message}>
-          {(control) => (
-            <PasswordInput
-              {...control}
-              {...register('confirmPassword')}
-              autoComplete="new-password"
-              placeholder="Re-enter your new password"
-              className="h-12"
-              disabled={isSubmitting}
-            />
-          )}
-        </FormField>
+        <div className="auth-field auth-new-password">
+          <FormField
+            label="New password"
+            help="Remember it. If you forget it, only your teacher or SteamX admin can reset it."
+            error={errors.newPassword?.message}
+          >
+            {(aria) => (
+              <div className="auth-control">
+                <Controller
+                  control={control}
+                  name="newPassword"
+                  render={({ field }) => (
+                    <NewPasswordInput
+                      {...aria}
+                      name={field.name}
+                      ref={field.ref}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      disabled={isSubmitting}
+                    />
+                  )}
+                />
+              </div>
+            )}
+          </FormField>
+        </div>
+
+        <div className="auth-field">
+          <FormField label="Confirm new password" error={errors.confirmPassword?.message}>
+            {(aria) => (
+              <div className="auth-control">
+                <PasswordInput
+                  {...aria}
+                  {...register('confirmPassword')}
+                  autoComplete="new-password"
+                  disabled={isSubmitting}
+                />
+                <div role="status">
+                  {passwordsMatch && (
+                    <p className="auth-match">
+                      <Check aria-hidden="true" />
+                      Passwords match
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </FormField>
+        </div>
+
+        {formError && <ActionError failure={formError} className="auth-alert" />}
 
         <Button
           type="submit"
           size="lg"
-          className="mt-2 w-full"
+          className="auth-submit"
           disabled={isSubmitting || logout.isPending}
         >
-          {isSubmitting ? (
-            <>
-              <Spinner />
-              Saving…
-            </>
-          ) : (
-            'Change password'
-          )}
+          {isSubmitting ? 'Saving…' : 'Save new password'}
         </Button>
 
         <Button
           type="button"
           variant="secondary"
           size="lg"
-          className="mt-3 w-full"
+          className="auth-secondary"
           disabled={isSubmitting || logout.isPending}
           onClick={() => {
             logout.mutate();
           }}
         >
-          {logout.isPending ? (
-            <>
-              <Spinner />
-              Signing out…
-            </>
-          ) : (
-            'Sign out'
-          )}
+          {logout.isPending ? 'Signing out…' : 'Sign out'}
         </Button>
       </form>
     </AuthLayout>
