@@ -28,8 +28,8 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
           <h1 className="text-xl font-semibold">Something went wrong</h1>
           <p className="max-w-sm text-sm text-neutral-600">
-            Something on this page stopped working. Reload the page to try again, or go back. If it
-            keeps happening, contact support.
+            Something on this page stopped working. Reload the page to try again. If it keeps
+            happening, contact support.
           </p>
           <div className="flex gap-3">
             <Button

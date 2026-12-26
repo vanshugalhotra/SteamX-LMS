@@ -16,7 +16,6 @@ interface PortalSearchProps {
   placeholder?: string;
   ariaLabel?: string;
   className?: string;
-  onSearch?: (query: string) => void;
   quickActions?: PortalSearchItem[];
   /** Hint beside the page the user is already on. */
   currentPageLabel?: string;
@@ -27,9 +26,8 @@ export function PortalSearch({
   placeholder = 'Search pages...',
   ariaLabel = 'Search pages',
   className,
-  onSearch,
   quickActions,
-  currentPageLabel = 'Search this page',
+  currentPageLabel = 'Current page',
 }: PortalSearchProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -73,9 +71,7 @@ export function PortalSearch({
   function selectItem(item: PortalSearchItem) {
     setQuery('');
     setOpen(false);
-    onSearch?.('');
     if (item.to === pathname) {
-      window.dispatchEvent(new CustomEvent('steamx:search', { detail: { q: normalized } }));
       inputRef.current?.blur();
       return;
     }
@@ -129,14 +125,15 @@ export function PortalSearch({
           role="combobox"
           aria-expanded={open}
           aria-controls="portal-search-results"
+          aria-activedescendant={
+            open && results[selected] ? `portal-search-option-${String(selected)}` : undefined
+          }
           aria-label={ariaLabel}
           value={query}
           onChange={(event) => {
-            const next = event.target.value;
-            setQuery(next);
+            setQuery(event.target.value);
             setOpen(true);
             setSelected(-1);
-            onSearch?.(next);
           }}
           onFocus={() => {
             setOpen(true);
@@ -151,8 +148,6 @@ export function PortalSearch({
       </label>
       {open && (
         <div
-          id="portal-search-results"
-          role="listbox"
           // Keep focus in the input while pressing a result, or the list would close before the
           // click lands (Safari does not focus buttons on click).
           onMouseDown={(event) => {
@@ -167,10 +162,11 @@ export function PortalSearch({
                 : `No pages match "${query.trim()}"`
               : 'Quick actions'}
           </p>
-          {results.length ? (
-            results.map((item, index) => (
+          <div id="portal-search-results" role="listbox">
+            {results.map((item, index) => (
               <button
                 key={`${item.to}-${item.label}`}
+                id={`portal-search-option-${String(index)}`}
                 type="button"
                 role="option"
                 aria-selected={selected === index}
@@ -197,8 +193,9 @@ export function PortalSearch({
                   {item.to === pathname ? currentPageLabel : (item.group ?? 'Navigate')}
                 </span>
               </button>
-            ))
-          ) : (
+            ))}
+          </div>
+          {!results.length && (
             <p className="px-3 py-4 text-center text-sm text-neutral-600">No pages found</p>
           )}
         </div>
