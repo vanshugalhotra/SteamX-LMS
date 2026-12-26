@@ -12,6 +12,8 @@ Read this before changing any screen. It is the reference for how the LMS looks 
 
 **Approved exceptions:** the page banner (section 5) and `FormAccentBar`, the thin logo-colour gradient line on top of form cards. Don't add others.
 
+**Sign-in and Change password only:** `AuthLayout` puts an illustrated, animated scene with a soft gradient behind the form. It must stop moving for people who ask their device for reduced motion. Don't use it, or its look, inside the app.
+
 **Logo:** always use the `Logo` component. It shows the client's own artwork with only the white background removed. Don't redraw, recolour, stretch or animate it. The wordmark is navy, so never put it on a dark background.
 
 ## 2. Colour
@@ -99,7 +101,7 @@ Use the shared components; don't restyle them per page. If a page needs somethin
 
 - One column on phones, a 6-column grid from tablet up (`width: 'full' | 'half' | 'third'` in field config).
 - **Label:** above the field. A red `*` marks required fields (`required` prop). Help text goes under the label (`help` prop). Errors go under the field, in plain words that say how to fix the problem.
-- **Inputs:** 44px tall (48px on the login screens); read-only fields have a grey fill; disabled fields are dimmed.
+- **Inputs:** 44px tall; read-only fields have a grey fill; disabled fields are dimmed.
 - **Validation:** on blur (`mode: 'onTouched'`). Keep the user's input after a server error.
 - **Save bar:** `FormActions` sticks to the bottom. Cancel sits left of the main action; the main action names what it does and shows "Saving…" while busy.
 - **After saving:** an edit stays on the page, shows a toast and resets the form to the saved values. A create goes on to its next step.
