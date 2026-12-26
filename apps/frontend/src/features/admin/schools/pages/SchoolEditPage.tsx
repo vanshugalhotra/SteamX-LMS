@@ -2,6 +2,7 @@ import { useNavigate, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import { useSession } from '@/features/auth/queries';
+import { isStatus404 } from '@/lib/api-errors';
 import { SchoolDeleteAction } from '../components/SchoolDeleteAction';
 import { SchoolPurgeAction } from '../components/SchoolPurgeAction';
 import { SchoolForm } from '../components/SchoolForm';
@@ -29,7 +30,8 @@ export function SchoolEditPage() {
         aria-label="Loading school"
       />
     );
-  } else if (error) {
+    // A failed background refetch keeps the loaded form, unless the school is gone.
+  } else if (error && (!school || isStatus404(error))) {
     content = (
       <RecordError
         resource="School"

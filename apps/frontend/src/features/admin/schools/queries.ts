@@ -60,7 +60,8 @@ export function useCreateSchool() {
 export function useUpdateSchool() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: SchoolInput }) => updateSchool(id, body),
+    mutationFn: ({ id, body }: { id: string; body: Partial<SchoolInput> }) =>
+      updateSchool(id, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: schoolKeys.all }),
   });
 }

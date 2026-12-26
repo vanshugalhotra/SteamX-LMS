@@ -5,10 +5,14 @@ import { FormField } from '@/components/ui/form-field';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
-import { isStatus404 } from '@/lib/api-errors';
+import { getErrorKind, isStatus404 } from '@/lib/api-errors';
+import { ApiError } from '@/lib/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import type { School } from '../model/types';
 import { schoolKeys, usePurgeSchool } from '../queries';
+
+/** No answer arrived in time, so the server may still be purging. */
+const TIMEOUT_STATUSES = [0, 408, 504];
 
 interface SchoolPurgeActionProps {
   school: School;
@@ -50,7 +54,16 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
         onPurged();
         return;
       }
-      setFailure({ error });
+      const timedOut = error instanceof ApiError && TIMEOUT_STATUSES.includes(error.status);
+      // Either way the page may be showing an outdated school.
+      if (timedOut || getErrorKind(error) === 'conflict') {
+        void queryClient.invalidateQueries({ queryKey: schoolKeys.all });
+      }
+      setFailure(
+        timedOut
+          ? 'The purge may still be running. Check whether the school is still listed before you try again.'
+          : { error },
+      );
     } finally {
       submitting.current = false;
     }
@@ -107,6 +120,7 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
             files for this school will be deleted.
           </li>
           <li>Course content and the asset library are not affected.</li>
+          <li>The school must have no current or future subscription.</li>
           <li>
             This can take up to 10 minutes. If you see an error, check whether the school is still
             listed before you try again.

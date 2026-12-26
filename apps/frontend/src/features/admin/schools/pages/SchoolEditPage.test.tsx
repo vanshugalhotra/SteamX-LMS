@@ -111,3 +111,25 @@ describe('SchoolEditPage purge access', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('SchoolEditPage failed refetch', () => {
+  const failed = (status: number) => ({
+    data: school,
+    isPending: false,
+    error: new ApiError(status, 'x'),
+    refetch: vi.fn(),
+  });
+
+  it('keeps the form when the school was already loaded', () => {
+    mocks.useSchool.mockReturnValue(failed(503));
+    renderPage('admin');
+    expect(screen.getByText('School form')).toBeInTheDocument();
+  });
+
+  it('shows not found when the school was deleted', () => {
+    mocks.useSchool.mockReturnValue(failed(404));
+    renderPage('admin');
+    expect(screen.getByText('School not found')).toBeInTheDocument();
+    expect(screen.queryByText('School form')).toBeNull();
+  });
+});
