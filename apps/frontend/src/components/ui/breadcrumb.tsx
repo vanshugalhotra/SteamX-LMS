@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { Link } from 'react-router';
+import { BackButton } from '@/components/BackButton';
 
 export interface BreadcrumbItem {
   label: string;
@@ -8,9 +9,11 @@ export interface BreadcrumbItem {
   to?: string;
 }
 
+/** A Back arrow, then the trail. After a direct link the arrow opens the nearest linked parent. */
 export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
-  return (
-    <nav aria-label="Breadcrumb">
+  const parentPath = items.reduce<string | undefined>((path, item) => item.to ?? path, undefined);
+  const trail = (
+    <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex flex-wrap items-center gap-1 text-sm text-neutral-600">
         {items.map((item, index) => (
           <Fragment key={`${item.label}-${String(index)}`}>
@@ -37,5 +40,13 @@ export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
         ))}
       </ol>
     </nav>
+  );
+
+  if (parentPath === undefined) return trail;
+  return (
+    <div className="-ml-2 flex items-center gap-1">
+      <BackButton fallbackPath={parentPath} />
+      {trail}
+    </div>
   );
 }

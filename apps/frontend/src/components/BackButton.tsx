@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 
 /**
  * React Router numbers this tab's in-app history entries from 0. `history.length` would also count
@@ -10,12 +10,9 @@ function hasPreviousPage() {
   return (state?.idx ?? 0) > 0;
 }
 
-/** Portal header Back: the last page the user was on, or the dashboard after a direct link. */
-export function BackButton({ dashboardPath }: { dashboardPath: string }) {
+/** Back to the last page with its filters, or to `fallbackPath` after a direct link. */
+export function BackButton({ fallbackPath }: { fallbackPath: string }) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-
-  if (pathname === dashboardPath && !hasPreviousPage()) return null;
 
   return (
     <button
@@ -23,12 +20,11 @@ export function BackButton({ dashboardPath }: { dashboardPath: string }) {
       aria-label="Back"
       onClick={() => {
         if (hasPreviousPage()) void navigate(-1);
-        else void navigate(dashboardPath, { replace: true });
+        else void navigate(fallbackPath, { replace: true });
       }}
-      className="inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white text-sm font-medium text-brand-navy outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 sm:px-3"
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-neutral-600 outline-none hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-4 focus-visible:ring-ring/40"
     >
       <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
-      <span className="max-sm:hidden">Back</span>
     </button>
   );
 }

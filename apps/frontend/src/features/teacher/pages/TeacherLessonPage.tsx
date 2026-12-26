@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { Spinner } from '@/components/ui/spinner';
@@ -165,22 +166,13 @@ export function TeacherLessonPage() {
 
   return (
     <section className="space-y-4" aria-labelledby="teacher-lesson-title">
-      <nav
-        aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-2 text-xs text-gray-600"
-      >
-        <Link to={PATHS.teacher.deliveries} className="hover:underline">
-          My Deliveries
-        </Link>
-        <span aria-hidden="true">/</span>
-        <Link to={PATHS.teacher.delivery(id)} className="hover:underline">
-          {delivery?.displayName ?? 'Delivery'}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="font-medium text-gray-900">
-          {lesson.title}
-        </span>
-      </nav>
+      <Breadcrumb
+        items={[
+          { label: 'My Deliveries', to: PATHS.teacher.deliveries },
+          { label: delivery?.displayName ?? 'Delivery', to: PATHS.teacher.delivery(id) },
+          { label: lesson.title },
+        ]}
+      />
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-4">
           <header className="space-y-2">

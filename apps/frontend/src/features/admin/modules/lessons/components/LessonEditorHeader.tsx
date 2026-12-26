@@ -1,6 +1,7 @@
 // Sticky editor header: breadcrumb, title, version line, Edit/Preview switch and save controls.
 import type { Ref } from 'react';
 import { Link } from 'react-router';
+import { BackButton } from '@/components/BackButton';
 import { LessonIcon } from '@/components/lesson-content/lesson-icons';
 import { cn } from '@/lib/utils';
 import { PATHS } from '@/lib/paths';
@@ -142,8 +143,11 @@ export function LessonEditorHeader({
   return (
     <header ref={ref} className="le-head">
       <div className="min-w-[min(300px,100%)] flex-1">
-        <div className="flex flex-wrap justify-between gap-x-4">
-          <Breadcrumb lesson={lesson} location={location} />
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <div className="-ml-2 flex items-center gap-1">
+            <BackButton fallbackPath={PATHS.admin.courseCurriculum(lesson.courseId)} />
+            <Breadcrumb lesson={lesson} location={location} />
+          </div>
           {location && <LessonLinks location={location} />}
         </div>
         {view === 'edit' ? (

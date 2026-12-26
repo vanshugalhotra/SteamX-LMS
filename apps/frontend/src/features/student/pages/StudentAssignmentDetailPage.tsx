@@ -2,6 +2,7 @@ import { ArrowLeft, LockKeyhole } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
 import { getErrorMessage, isStatus404 } from '@/lib/api-errors';
@@ -170,23 +171,9 @@ export function StudentAssignmentDetailPage() {
 
   return (
     <section className="space-y-5" aria-labelledby="assignment-detail-title">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-gray-600">
-        <Link
-          to={PATHS.student.assignments}
-          className="rounded outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
-        >
-          Assignments
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="font-medium text-gray-900">{detail.title}</span>
-      </nav>
-      <Link
-        to={PATHS.student.assignments}
-        className="inline-flex items-center gap-2 rounded-xl text-sm font-semibold text-brand-navy outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Back to assignments
-      </Link>
+      <Breadcrumb
+        items={[{ label: 'Assignments', to: PATHS.student.assignments }, { label: detail.title }]}
+      />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 id="assignment-detail-title" tabIndex={-1} className="text-2xl font-bold">

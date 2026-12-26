@@ -2,6 +2,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { Pool } from 'pg';
 import { getTestDatabaseUrl } from './setup-env.js';
 
+// Every migration that changes roles, permissions or grants must use this suffix, or tests lose its rows.
 const REFERENCE_MIGRATION_SUFFIX = '_reference_data';
 
 export async function resetTestDatabase(): Promise<void> {
@@ -30,30 +31,29 @@ export async function resetTestDatabase(): Promise<void> {
       $reset$;
     `);
 
-    const migrationDirectories = await readdir(
-      new URL('../../../prisma/migrations/', import.meta.url),
-      { withFileTypes: true },
-    );
-    const referenceMigration = migrationDirectories.find(
-      (entry) => entry.isDirectory() && entry.name.endsWith(REFERENCE_MIGRATION_SUFFIX),
-    );
-    if (!referenceMigration) {
-      throw new Error('Reference-data migration directory was not found.');
+    const migrationsUrl = new URL('../../../prisma/migrations/', import.meta.url);
+    const migrationDirectories = await readdir(migrationsUrl, { withFileTypes: true });
+    // Names start with a timestamp, so sorting replays them in the order Prisma applied them.
+    const referenceMigrations = migrationDirectories
+      .filter((entry) => entry.isDirectory() && entry.name.endsWith(REFERENCE_MIGRATION_SUFFIX))
+      .map((entry) => entry.name)
+      .sort();
+    if (referenceMigrations.length === 0) {
+      throw new Error('No reference-data migration directory was found.');
     }
 
-    const migrationSql = await readFile(
-      new URL(
-        `../../../prisma/migrations/${referenceMigration.name}/migration.sql`,
-        import.meta.url,
-      ),
-      'utf8',
-    );
     await pool.query('DELETE FROM role_permissions');
-    for (const statement of migrationSql
-      .split(';')
-      .map((statement) => statement.trim())
-      .filter((statement) => statement.length > 0)) {
-      await pool.query(statement);
+    for (const migrationName of referenceMigrations) {
+      const migrationSql = await readFile(
+        new URL(`${migrationName}/migration.sql`, migrationsUrl),
+        'utf8',
+      );
+      for (const statement of migrationSql
+        .split(';')
+        .map((statement) => statement.trim())
+        .filter((statement) => statement.length > 0)) {
+        await pool.query(statement);
+      }
     }
   } finally {
     await pool.end();

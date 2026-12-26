@@ -1,6 +1,7 @@
 import { BookOpen, LockKeyhole } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
 import { getErrorMessage, isStatus404 } from '@/lib/api-errors';
@@ -14,18 +15,7 @@ function isApiStatus(error: unknown, status: number) {
 
 function StudentCourseBreadcrumb({ current }: { current: string }) {
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-gray-600">
-      <Link
-        to={PATHS.student.courses}
-        className="rounded outline-none hover:text-foreground hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
-      >
-        Courses
-      </Link>
-      <span aria-hidden="true">/</span>
-      <span aria-current="page" className="font-medium text-gray-900">
-        {current}
-      </span>
-    </nav>
+    <Breadcrumb items={[{ label: 'Courses', to: PATHS.student.courses }, { label: current }]} />
   );
 }
 

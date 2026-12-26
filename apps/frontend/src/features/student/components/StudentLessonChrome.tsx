@@ -4,41 +4,6 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { PATHS } from '@/lib/paths';
 
-export function StudentLessonBreadcrumb({
-  deliveryId,
-  courseTitle,
-  current,
-}: {
-  deliveryId: string;
-  courseTitle: string;
-  current: string;
-}) {
-  return (
-    <nav
-      aria-label="Breadcrumb"
-      className="flex flex-wrap items-center gap-2 text-xs text-gray-600"
-    >
-      <Link
-        to={PATHS.student.courses}
-        className="rounded outline-none hover:text-foreground hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
-      >
-        Courses
-      </Link>
-      <span aria-hidden="true">/</span>
-      <Link
-        to={PATHS.student.course(deliveryId)}
-        className="rounded outline-none hover:text-foreground hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
-      >
-        {courseTitle}
-      </Link>
-      <span aria-hidden="true">/</span>
-      <span aria-current="page" className="font-medium text-gray-900">
-        {current}
-      </span>
-    </nav>
-  );
-}
-
 export function StudentLessonState({
   title,
   message,
@@ -72,14 +37,14 @@ export function StudentLessonState({
           Try again
         </Button>
       )}
-      {!retryable && (
+      <div>
         <Link
           to={PATHS.student.courses}
           className="inline-flex rounded-xl px-3 py-2 text-sm font-medium text-brand-navy outline-none hover:bg-brand-side focus-visible:ring-4 focus-visible:ring-ring/40"
         >
           Back to courses
         </Link>
-      )}
+      </div>
     </section>
   );
 }

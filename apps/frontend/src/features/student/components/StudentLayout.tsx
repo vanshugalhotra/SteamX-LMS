@@ -3,7 +3,6 @@ import { Menu } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 import { useSession } from '@/features/auth/queries';
 import { StudentSidebar } from './StudentSidebar';
-import { BackButton } from '@/components/BackButton';
 import { PortalSearch } from '@/components/PortalSearch';
 import { CalendarDate } from '@/components/CalendarDate';
 import { PATHS } from '@/lib/paths';
@@ -130,7 +129,6 @@ export function StudentLayout() {
             >
               <Menu className="size-5" aria-hidden="true" />
             </button>
-            <BackButton dashboardPath={PATHS.student.dashboard} />
             <CalendarDate />
           </div>
           <PortalSearch
