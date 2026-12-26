@@ -47,6 +47,22 @@ describe('useListParams', () => {
     expect(result.current.page).toBe(1);
   });
 
+  it('stays on page 1 when a filter change is undone', () => {
+    const { result } = renderHook(() => useListParams<'ALL' | 'ACTIVE'>('ALL'));
+
+    act(() => {
+      result.current.setPage(3);
+    });
+    act(() => {
+      result.current.setFilter('ACTIVE');
+    });
+    act(() => {
+      result.current.setFilter('ALL');
+    });
+
+    expect(result.current.page).toBe(1);
+  });
+
   it('keeps the page when nothing changes', () => {
     const { result } = renderHook(() => useListParams('ALL'));
 
