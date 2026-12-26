@@ -204,6 +204,20 @@ describe('TeacherAssignmentsPage', () => {
     expect(await screen.findByText('No assignments for this class yet')).toBeInTheDocument();
   });
 
+  it('explains a blocked delivery once and disables the actions', async () => {
+    mockedFetchDelivery.mockResolvedValue({ ...delivery, subscriptionActive: false });
+    renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
+
+    expect(await screen.findByRole('button', { name: 'Unpublish' })).toBeDisabled();
+    expect(screen.getAllByText(/no current subscription for this course/)).toHaveLength(1);
+    expect(screen.queryByText(/changes are disabled/)).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Delivery sections' })).getByRole('link', {
+        name: 'Assignments',
+      }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
   it('offers retry after a list error', async () => {
     const user = userEvent.setup();
     mockedFetchAssignments

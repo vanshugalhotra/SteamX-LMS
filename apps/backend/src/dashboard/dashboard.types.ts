@@ -30,6 +30,7 @@ export type TeacherDeliveryRow = {
   releasedLessons: bigint;
   totalLessons: bigint;
   releaseNudge: ReleaseNudge | null;
+  subscriptionActive: boolean;
   subscriptionEndsOn: string | null;
 };
 

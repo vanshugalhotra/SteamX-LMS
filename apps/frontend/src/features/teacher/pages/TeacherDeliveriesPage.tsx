@@ -1,163 +1,128 @@
-import { Alert } from '@/components/ui/alert';
-import { useEffect } from 'react';
+import { Inbox } from 'lucide-react';
+import { ListResults } from '@/components/list/ListResults';
+import { ListEmptyState, ListError } from '@/components/list/ListStates';
+import { ListToolbar, SearchBox, type FilterOption } from '@/components/list/ListToolbar';
 import { Button } from '@/components/ui/button';
-import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
-import { Pagination } from '@/components/ui/pagination';
+import { EmptyState } from '@/components/ui/empty-state';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
+import { useDeliveries } from '@/features/admin/deliveries/queries';
 import {
   DELIVERIES_PAGE_SIZE,
-  DELIVERY_STATUS_FILTERS,
   type DeliveryStatusFilter,
 } from '@/features/deliveries/config/deliveries.config';
-import { useListParams } from '@/lib/use-list-params';
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
+import { useTeacherDashboardDeliveries } from '../dashboard/queries';
 import { TeacherDeliveryCard } from '../deliveries/components/TeacherDeliveryCard';
-import { useTeacherDeliveries, useTeacherDeliverySearch } from '../deliveries/queries';
-import { createPortal } from 'react-dom';
-import { useOutletContext } from 'react-router';
-import type { TeacherOutletContext } from '../components/TeacherLayout';
+
+/** Active comes first, so it is the default. Admins start with all deliveries instead. */
+const STATUS_FILTERS: FilterOption<DeliveryStatusFilter>[] = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'INACTIVE', label: 'Inactive' },
+  { value: 'ALL', label: 'All' },
+];
+
+const COUNT_LABELS: Record<DeliveryStatusFilter, string> = {
+  ACTIVE: 'Active deliveries',
+  INACTIVE: 'Inactive deliveries',
+  ALL: 'Assigned deliveries',
+};
+
+const NOT_ASSIGNED_HELP = 'Ask your SteamX admin to add you to a delivery.';
 
 export function TeacherDeliveriesPage() {
-  const { search, setSearch, q, filter, setFilter, page, setPage } =
-    useListParams<DeliveryStatusFilter>('ALL');
-  const outletContext = useOutletContext<TeacherOutletContext | null>();
-  const headerSlot = outletContext?.headerSlot ?? null;
-  const setHeaderSlotActive = outletContext?.setHeaderSlotActive;
-
-  useEffect(() => {
-    if (!setHeaderSlotActive) return;
-    setHeaderSlotActive(true);
-    return () => {
-      setHeaderSlotActive(false);
-    };
-  }, [setHeaderSlotActive]);
-  const status = filter === 'ALL' ? undefined : filter;
-  const deliveries = useTeacherDeliveries(
-    {
-      page,
-      limit: DELIVERIES_PAGE_SIZE,
-      ...(status ? { status } : {}),
-    },
-    !q,
-  );
-  const searchDeliveries = useTeacherDeliverySearch(status, Boolean(q));
-  const normalizedSearch = q.toLowerCase();
-  const searchResults = q
-    ? searchDeliveries.data?.filter((delivery) => {
-        return [
-          delivery.course.title,
-          delivery.label,
-          delivery.academicYear,
-          delivery.displayName,
-        ].some((value) => value.toLowerCase().includes(normalizedSearch));
-      })
-    : undefined;
-  const visibleDeliveries = q
-    ? searchResults?.slice((page - 1) * DELIVERIES_PAGE_SIZE, page * DELIVERIES_PAGE_SIZE)
-    : deliveries.data?.items;
-  const resultCount = q ? searchResults?.length : deliveries.data?.total;
-  const isPending = q ? searchDeliveries.isPending : deliveries.isPending;
-  const isError = q ? searchDeliveries.isError : deliveries.isError;
-  const refetch = q ? searchDeliveries.refetch : deliveries.refetch;
-  const deliveryCount =
-    isPending || isError || (!q && deliveries.isPlaceholderData) ? '—' : String(resultCount ?? 0);
-  const deliveryCountLabel = q
-    ? 'Matching deliveries'
-    : filter === 'ALL'
-      ? 'Assigned deliveries'
-      : filter === 'ACTIVE'
-        ? 'Active deliveries'
-        : 'Inactive deliveries';
+  const list = useUrlListParams();
+  const [status, setStatus] = list.option('status', STATUS_FILTERS);
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useDeliveries({
+    page: list.page,
+    limit: DELIVERIES_PAGE_SIZE,
+    q: list.q,
+    status: status === 'ALL' ? undefined : status,
+  });
+  // One request for every active delivery. The cards work without it.
+  const summaries = useTeacherDashboardDeliveries();
+  const summaryById = new Map(summaries.data?.map((summary) => [summary.deliveryId, summary]));
 
   return (
     <section className="space-y-6" aria-labelledby="teacher-deliveries-title">
-      {headerSlot ? (
-        createPortal(
-          <SearchBox
-            value={search}
-            onChange={setSearch}
-            placeholder="Search my deliveries"
-            label="Search my deliveries"
-            shortcut
-            iconPosition="start"
-          />,
-          headerSlot,
-        )
-      ) : (
-        <SearchBox
-          value={search}
-          onChange={setSearch}
-          placeholder="Search my deliveries"
-          label="Search my deliveries"
-          shortcut
-          iconPosition="start"
-        />
-      )}
-
       <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative max-w-2xl">
-          <h2 id="teacher-deliveries-title" className="text-2xl font-semibold">
+          <h1 id="teacher-deliveries-title" className="text-2xl font-semibold">
             My deliveries
-          </h2>
-          <p className="mt-1 text-sm">
-            The classes you teach. View the deliveries assigned to you.
-          </p>
+          </h1>
+          <p className="mt-1 text-sm">The classes you teach.</p>
           <div className="mt-6">
-            <p className="text-2xl font-semibold">{deliveryCount}</p>
-            <p className="mt-1 text-xs">{deliveryCountLabel}</p>
+            <p className="text-2xl font-semibold">
+              {data && !isPlaceholderData ? data.total : '—'}
+            </p>
+            <p className="mt-1 text-xs">{list.q ? 'Matching deliveries' : COUNT_LABELS[status]}</p>
           </div>
         </div>
       </BrandBackdrop>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchBox
+          value={list.search}
+          onChange={list.setSearch}
+          label="Search my deliveries"
+          placeholder="Search by course, name or year"
+          maxLength={LIST_SEARCH_MAX_LENGTH}
+        />
         <ListToolbar
           variant="segmented"
-          filters={DELIVERY_STATUS_FILTERS}
-          filter={filter}
-          onFilterChange={setFilter}
+          filters={STATUS_FILTERS}
+          filter={status}
+          onFilterChange={setStatus}
           filterLabel="Filter by delivery status"
         />
       </div>
 
-      <section className="space-y-4" aria-label="Delivery results">
+      <ListResults
+        label="Delivery results"
+        data={data}
+        isRefreshing={isPlaceholderData}
+        onPageChange={list.setPage}
+      >
         {isPending ? (
           <p role="status" aria-label="Loading deliveries" className="p-8 text-center text-sm">
             Loading deliveries…
           </p>
         ) : isError ? (
-          <div role="alert" className="space-y-3 p-3">
-            <Alert>We couldn&apos;t load your deliveries. Please try again.</Alert>
-            <Button variant="secondary" onClick={() => void refetch()}>
-              Try again
-            </Button>
-          </div>
-        ) : visibleDeliveries?.length ? (
+          <ListError error={error} onRetry={() => void refetch()} />
+        ) : data.items.length > 0 ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {visibleDeliveries.map((delivery) => (
-              <TeacherDeliveryCard key={delivery.id} delivery={delivery} />
+            {data.items.map((delivery) => (
+              <TeacherDeliveryCard
+                key={delivery.id}
+                delivery={delivery}
+                summary={summaryById.get(delivery.id)}
+              />
             ))}
           </div>
+        ) : status === 'ACTIVE' && !list.q ? (
+          <EmptyState
+            icon={Inbox}
+            title="No active deliveries"
+            description={NOT_ASSIGNED_HELP}
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setStatus('ALL');
+                }}
+              >
+                Show all
+              </Button>
+            }
+          />
         ) : (
-          <div className="rounded-2xl bg-gray-50 px-6 py-12 text-center">
-            <p className="text-sm font-semibold">
-              {q
-                ? 'No deliveries match your search.'
-                : filter === 'ALL'
-                  ? 'No deliveries assigned yet.'
-                  : `No ${filter.toLowerCase()} deliveries found.`}
-            </p>
-          </div>
+          <ListEmptyState
+            plural="deliveries"
+            description={NOT_ASSIGNED_HELP}
+            hasFilters={list.q !== '' || status !== 'ALL'}
+            onClearFilters={list.clear}
+          />
         )}
-        {!isError && resultCount !== undefined && resultCount > 0 && (
-          <div className="px-1 pb-1">
-            <Pagination
-              page={q ? page : (deliveries.data?.page ?? page)}
-              limit={q ? DELIVERIES_PAGE_SIZE : (deliveries.data?.limit ?? DELIVERIES_PAGE_SIZE)}
-              total={resultCount}
-              onPageChange={setPage}
-            />
-          </div>
-        )}
-      </section>
+      </ListResults>
     </section>
   );
 }

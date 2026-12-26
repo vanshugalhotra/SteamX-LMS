@@ -12,6 +12,7 @@ export interface TeacherDashboardDelivery {
   releasedLessons: number;
   totalLessons: number;
   releaseNudge: 'NOTHING_RELEASED' | 'RUNNING_OUT' | null;
+  subscriptionActive: boolean;
   subscriptionEndsOn: string | null;
 }
 

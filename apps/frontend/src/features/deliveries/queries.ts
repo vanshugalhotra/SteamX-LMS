@@ -1,22 +1,27 @@
 import { useMemo } from 'react';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AsyncSearchResult } from '@/components/ui/async-select';
+import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   fetchEnrollableClass,
   fetchEnrollableStudents,
   fetchDelivery,
   fetchDeliveryReleaseOutline,
+  fetchStudentProgress,
+  fetchStudentProgressList,
   releaseDeliveryLesson,
   releaseDeliveryModule,
   unreleaseDeliveryLesson,
 } from './api/api';
+import type { StudentProgressListParams } from './model/types';
 
 export const deliveryReadKeys = {
   all: ['deliveries'] as const,
   detail: (id: string) => ['deliveries', 'detail', id] as const,
   enrollableStudents: (deliveryId: string) =>
     ['deliveries', 'enrollable-students', deliveryId] as const,
+  studentProgress: (deliveryId: string) => ['deliveries', 'student-progress', deliveryId] as const,
   releaseOutline: (deliveryId: string) => ['deliveries', 'release-outline', deliveryId] as const,
 };
 
@@ -64,6 +69,21 @@ export function useInvalidateEnrollableStudents(deliveryId: string) {
     queryClient.invalidateQueries({ queryKey: deliveryReadKeys.enrollableStudents(deliveryId) });
 }
 
+export function useStudentProgressList(params: StudentProgressListParams, enabled: boolean) {
+  return useQuery({
+    queryKey: [...deliveryReadKeys.studentProgress(params.deliveryId), 'list', params],
+    queryFn: () => fetchStudentProgressList(params),
+    enabled,
+  });
+}
+
+export function useStudentProgress(deliveryId: string, studentId: string) {
+  return useQuery({
+    queryKey: [...deliveryReadKeys.studentProgress(deliveryId), 'student', studentId],
+    queryFn: () => fetchStudentProgress(deliveryId, studentId),
+  });
+}
+
 export function deliveryReleaseOutlineQueryOptions(deliveryId: string) {
   return queryOptions({
     queryKey: deliveryReadKeys.releaseOutline(deliveryId),
@@ -76,10 +96,15 @@ export function useDeliveryReleaseOutline(deliveryId: string) {
   return useQuery(deliveryReleaseOutlineQueryOptions(deliveryId));
 }
 
+/** Student progress, the teacher dashboard and My deliveries count released lessons. */
 function useInvalidateDeliveryReleaseOutline() {
   const queryClient = useQueryClient();
   return (deliveryId: string) =>
-    queryClient.invalidateQueries({ queryKey: deliveryReadKeys.releaseOutline(deliveryId) });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.releaseOutline(deliveryId) }),
+      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.studentProgress(deliveryId) }),
+      queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
+    ]);
 }
 
 export function useReleaseDeliveryLesson() {

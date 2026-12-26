@@ -7,17 +7,13 @@ import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { Pagination } from '@/components/ui/pagination';
 import { RecordError } from '@/components/ui/record-error';
-import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { ListToolbar } from '@/components/list/ListToolbar';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
-import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
+import { isDeliveryBlocked } from '@/features/deliveries/model/status';
+import { TeacherDeliveryLayout } from '@/features/teacher/components/TeacherDeliveryLayout';
 import { PATHS } from '@/lib/paths';
 import { useListParams } from '@/lib/use-list-params';
-import {
-  getDeliveryWriteBlocker,
-  TEACHER_ASSIGNMENT_PAGE_SIZE,
-  TEACHER_ASSIGNMENT_STATUS_FILTERS,
-} from '../config';
+import { TEACHER_ASSIGNMENT_PAGE_SIZE, TEACHER_ASSIGNMENT_STATUS_FILTERS } from '../config';
 import type {
   DeliveryAssignmentStatus,
   DeliveryAssignmentStatusFilter,
@@ -197,7 +193,7 @@ export function TeacherAssignmentsPage() {
                           status={assignment.status}
                           submissionCount={assignment.submissionCount}
                           className="contents"
-                          blockedReason={getDeliveryWriteBlocker(delivery.data)}
+                          disabled={isDeliveryBlocked(delivery.data)}
                         />
                       </div>
                     </div>
@@ -300,33 +296,12 @@ export function TeacherAssignmentsPage() {
     );
   }
 
-  const title = delivery.data?.displayName ?? 'Assignments';
   return (
-    <FormPageLayout
-      title={title}
-      subtitle="Assignments for this delivery"
-      backTo={PATHS.teacher.delivery(id)}
-      backLabel="Delivery"
-      className="max-w-6xl"
+    <TeacherDeliveryLayout
+      deliveryId={id}
+      delivery={delivery.data}
+      subtitle="Set work for this delivery and grade it."
     >
-      {delivery.data && (
-        <BrandBackdrop className="mb-5 rounded-3xl p-6 text-brand-navy lg:p-8">
-          <div className="relative max-w-2xl">
-            <h2 className="text-2xl font-semibold">{delivery.data.displayName}</h2>
-            <p className="mt-1 text-sm">
-              {delivery.data.course.title}: {delivery.data.academicYear}
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Badge variant={delivery.data.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                {delivery.data.status}
-              </Badge>
-              <Badge variant={delivery.data.subscriptionActive ? 'success' : 'warning'}>
-                {delivery.data.subscriptionActive ? 'Subscription active' : 'Subscription inactive'}
-              </Badge>
-            </div>
-          </div>
-        </BrandBackdrop>
-      )}
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-gray-600">Status</span>
         <ListToolbar
@@ -359,6 +334,6 @@ export function TeacherAssignmentsPage() {
         </div>
       </div>
       {content}
-    </FormPageLayout>
+    </TeacherDeliveryLayout>
   );
 }

@@ -29,6 +29,7 @@ export function toTeacherDeliveryResponse(row: TeacherDeliveryRow): TeacherDeliv
     releasedLessons: Number(row.releasedLessons),
     totalLessons: Number(row.totalLessons),
     releaseNudge: row.releaseNudge,
+    subscriptionActive: row.subscriptionActive,
     subscriptionEndsOn: row.subscriptionEndsOn,
   };
 }

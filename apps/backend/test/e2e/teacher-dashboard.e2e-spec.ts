@@ -5,6 +5,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import {
   AssignmentStatus,
+  ContentStatus,
   DeliveryStatus,
   LessonAudience,
   UserStatus,
@@ -135,6 +136,13 @@ describe('Teacher dashboard (e2e)', () => {
     return ids;
   }
 
+  async function archiveLesson(lessonId: string): Promise<void> {
+    await prisma.lesson.update({
+      where: { id: lessonId },
+      data: { status: ContentStatus.ARCHIVED },
+    });
+  }
+
   async function businessDate(offsetDays: number): Promise<string> {
     const [row] = await prisma.$queryRaw<{ day: string }[]>`
       SELECT (business_today() + ${offsetDays}::int)::text AS day
@@ -249,6 +257,61 @@ describe('Teacher dashboard (e2e)', () => {
       });
     });
 
+    it('counts the same lessons as the release outline, leaving out archived ones', async () => {
+      const delivery = await teachingDelivery();
+      const [released, , archivedReleased, archived] = await lessons(delivery, 4);
+      const archivedModule = await createModuleRow(prisma, delivery.courseId, 2);
+      const inArchivedModule = await createLessonRow(prisma, {
+        courseId: delivery.courseId,
+        moduleId: archivedModule,
+        position: 1,
+      });
+      for (const lessonId of [released!, archivedReleased!, inArchivedModule]) {
+        await releaseLesson(prisma, delivery, lessonId);
+      }
+      await archiveLesson(archivedReleased!);
+      await archiveLesson(archived!);
+      await prisma.module.update({
+        where: { id: archivedModule },
+        data: { status: ContentStatus.ARCHIVED },
+      });
+
+      const [card] = await getDashboard<TeacherDeliveryResponseDto[]>('deliveries');
+      const outline = await request(app.getHttpServer())
+        .get(`/api/v1/deliveries/${delivery.deliveryId}/releases`)
+        .set('Cookie', teacherCookie)
+        .expect(200);
+
+      expect(card).toMatchObject({ releasedLessons: 1, totalLessons: 2 });
+      expect(outline.body.modules).toEqual([
+        expect.objectContaining({ releasedCount: 1, releasableLessonCount: 2 }),
+      ]);
+    });
+
+    it('sends no release nudge when only an archived lesson is unreleased', async () => {
+      const delivery = await teachingDelivery();
+      const [released, archived] = await lessons(delivery, 2);
+      await releaseLesson(prisma, delivery, released!);
+      await archiveLesson(archived!);
+      await completeLesson(prisma, delivery, await enrolledStudent(delivery), released!);
+
+      const [card] = await getDashboard<TeacherDeliveryResponseDto[]>('deliveries');
+
+      expect(card?.releaseNudge).toBeNull();
+    });
+
+    it('does not report NOTHING_RELEASED while students can open an archived lesson', async () => {
+      const delivery = await teachingDelivery();
+      const [archivedReleased] = await lessons(delivery, 2);
+      await releaseLesson(prisma, delivery, archivedReleased!);
+      await archiveLesson(archivedReleased!);
+      await enrolledStudent(delivery);
+
+      const [card] = await getDashboard<TeacherDeliveryResponseDto[]>('deliveries');
+
+      expect(card).toMatchObject({ releasedLessons: 0, totalLessons: 1, releaseNudge: null });
+    });
+
     it('counts submitted, ungraded work from active students only', async () => {
       const delivery = await teachingDelivery();
       const dueAt = new Date(Date.now() + DAY_MS);
@@ -338,14 +401,20 @@ describe('Teacher dashboard (e2e)', () => {
       },
     );
 
-    it('keeps a delivery listed without a notice after its subscription ended', async () => {
-      const delivery = await teachingDelivery({ subscription: { to: 10 } });
+    it('keeps a delivery listed, marked without access, after its subscription ended', async () => {
+      const current = await teachingDelivery({ title: 'A course' });
+      const delivery = await teachingDelivery({ title: 'B course', subscription: { to: 10 } });
       await endSubscription(prisma, delivery.subscriptionId);
 
       const cards = await getDashboard<TeacherDeliveryResponseDto[]>('deliveries');
 
       expect(cards).toEqual([
-        expect.objectContaining({ deliveryId: delivery.deliveryId, subscriptionEndsOn: null }),
+        expect.objectContaining({ deliveryId: current.deliveryId, subscriptionActive: true }),
+        expect.objectContaining({
+          deliveryId: delivery.deliveryId,
+          subscriptionActive: false,
+          subscriptionEndsOn: null,
+        }),
       ]);
     });
   });

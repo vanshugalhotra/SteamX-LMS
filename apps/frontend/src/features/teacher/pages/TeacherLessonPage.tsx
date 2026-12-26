@@ -6,6 +6,9 @@ import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { Spinner } from '@/components/ui/spinner';
+import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
+import { LessonReleaseButton } from '@/features/deliveries/components/LessonReleaseButton';
+import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { useDelivery } from '@/features/deliveries/queries';
 import { StudentLessonContent } from '@/features/student/components/StudentLessonContent';
 import { useStudentLessonContent } from '@/features/student/queries';
@@ -47,8 +50,11 @@ function LessonState({
 
 function AudienceBadge({ lesson }: { lesson: TeacherOutlineLesson }) {
   if (lesson.audience === 'TEACHER_ONLY') return <Badge variant="neutral">Teacher only</Badge>;
-  if (!lesson.released) return <Badge variant="warning">Not released</Badge>;
-  return null;
+  return lesson.released ? (
+    <Badge variant="success">Released</Badge>
+  ) : (
+    <Badge variant="warning">Not released</Badge>
+  );
 }
 
 export function TeacherLessonPage() {
@@ -125,18 +131,20 @@ export function TeacherLessonPage() {
         <Spinner className="size-8 border-4 text-brand-teal" />
       </div>
     );
-  } else if (hasErrorCode(contentQuery.error, API_ERROR_CODE.SUBSCRIPTION_EXPIRED)) {
+  } else if (
+    hasErrorCode(contentQuery.error, API_ERROR_CODE.SUBSCRIPTION_EXPIRED) ||
+    (isStatus404(contentQuery.error) && delivery && isDeliveryBlocked(delivery))
+  ) {
     body = (
       <Alert>
-        Access expired: this school&apos;s subscription for the course is not current, so lesson
-        content can&apos;t be opened.
+        This lesson can&apos;t be opened while the delivery is inactive or has no current
+        subscription.
       </Alert>
     );
   } else if (isStatus404(contentQuery.error)) {
     body = (
       <Alert>
-        Lesson unavailable. It may no longer exist, the delivery may be inactive, or you may not be
-        assigned to it.
+        Lesson unavailable. It may no longer exist, or you may not be assigned to this delivery.
       </Alert>
     );
   } else if (contentQuery.error) {
@@ -168,11 +176,12 @@ export function TeacherLessonPage() {
     <section className="space-y-4" aria-labelledby="teacher-lesson-title">
       <Breadcrumb
         items={[
-          { label: 'My Deliveries', to: PATHS.teacher.deliveries },
+          { label: 'My deliveries', to: PATHS.teacher.deliveries },
           { label: delivery?.displayName ?? 'Delivery', to: PATHS.teacher.delivery(id) },
           { label: lesson.title },
         ]}
       />
+      {delivery && <DeliveryBlockedNotice delivery={delivery} />}
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-4">
           <header className="space-y-2">
@@ -185,7 +194,18 @@ export function TeacherLessonPage() {
                 {content?.title ?? lesson.title}
               </h1>
               <AudienceBadge lesson={lesson} />
+              {delivery && (
+                <LessonReleaseButton
+                  key={lesson.id}
+                  deliveryId={id}
+                  lesson={lesson}
+                  disabled={isDeliveryBlocked(delivery)}
+                />
+              )}
             </div>
+            <p className="text-sm text-neutral-600">
+              SteamX can update this lesson at any time. Look through it before class.
+            </p>
           </header>
           {body}
         </div>

@@ -54,6 +54,9 @@ describe('useCreateDeliveryAssignmentFromTemplate', () => {
       expect(invalidate).toHaveBeenCalledWith({
         queryKey: ['deliveries', 'detail', 'delivery-1'],
       });
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ['deliveries', 'student-progress', 'delivery-1'],
+      });
     });
 
     expect(apiFetch).toHaveBeenCalledWith('/deliveries/delivery-1/assignments/from-template', {

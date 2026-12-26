@@ -13,8 +13,7 @@ const mocks = vi.hoisted(() => ({
   releaseModule: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
-  releaseLessonPending: false,
-  unreleaseModulePending: false,
+
   releaseModulePending: false,
 }));
 
@@ -30,14 +29,15 @@ vi.mock('@/components/ui/confirm-dialog', async () => {
 vi.mock('../queries', () => ({
   useReleaseDeliveryLesson: () => ({
     mutateAsync: mocks.releaseLesson,
-    isPending: mocks.releaseLessonPending,
+    isPending: false,
   }),
   useUnreleaseDeliveryLesson: () => ({
     mutateAsync: mocks.unreleaseLesson,
+    isPending: false,
   }),
   useUnreleaseDeliveryModule: () => ({
     mutateAsync: mocks.unreleaseModule,
-    isPending: mocks.unreleaseModulePending,
+    isPending: false,
   }),
   useReleaseDeliveryModule: () => ({
     mutateAsync: mocks.releaseModule,
@@ -47,18 +47,19 @@ vi.mock('../queries', () => ({
 
 import { DeliveryReleaseOutline } from './DeliveryReleaseOutline';
 
-function renderOutline(releaseDisabledReason?: string) {
+function renderOutline(releaseDisabled = false) {
   return render(
     <DeliveryReleaseOutline
       deliveryId="delivery-1"
       outline={releaseOutlineFixture}
-      releaseDisabledReason={releaseDisabledReason}
+      releaseDisabled={releaseDisabled}
     />,
   );
 }
 
 describe('DeliveryReleaseOutline release controls', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     mocks.releaseLesson.mockReset().mockResolvedValue({});
     mocks.unreleaseLesson.mockReset().mockResolvedValue(undefined);
     mocks.unreleaseModule.mockReset().mockResolvedValue({ succeeded: 1, failures: [] });
@@ -70,8 +71,7 @@ describe('DeliveryReleaseOutline release controls', () => {
     });
     mocks.toastError.mockReset();
     mocks.toastSuccess.mockReset();
-    mocks.releaseLessonPending = false;
-    mocks.unreleaseModulePending = false;
+
     mocks.releaseModulePending = false;
   });
 
@@ -88,39 +88,83 @@ describe('DeliveryReleaseOutline release controls', () => {
       deliveryId: 'delivery-1',
       lessonId: 'unreleased-lesson',
     });
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('What plants need released');
+
     await user.click(screen.getByRole('button', { name: 'Unrelease How plants make food' }));
+    expect(screen.getByText('Unrelease How plants make food?')).toBeInTheDocument();
+    expect(screen.getByText(/Students lose this lesson.*Their work is kept/)).toBeInTheDocument();
+    expect(mocks.unreleaseLesson).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirm Unrelease' }));
     expect(mocks.unreleaseLesson).toHaveBeenCalledWith({
       deliveryId: 'delivery-1',
       lessonId: 'released-lesson',
     });
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('How plants make food unreleased');
     mocks.releaseLesson.mockRejectedValueOnce(new Error('release failed'));
     await user.click(screen.getByRole('button', { name: 'Release What plants need' }));
     expect(mocks.toastError).toHaveBeenCalledOnce();
 
-    await user.click(screen.getByRole('button', { name: 'Release module' }));
+    await user.click(screen.getByRole('button', { name: 'Release 1 lesson in Plants and Energy' }));
     expect(mocks.releaseModule).toHaveBeenCalledWith({
       deliveryId: 'delivery-1',
       moduleId: 'module-1',
     });
-    expect(mocks.toastSuccess).toHaveBeenCalledWith('1 lesson released; 1 not eligible');
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('1 lesson released');
   });
 
-  it('disables unavailable and pending release actions but allows eligible unrelease', () => {
-    const { unmount } = renderOutline('Releasing lessons requires a current subscription.');
-    expect(screen.getByRole('button', { name: 'Release module' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Release What plants need' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Unrelease How plants make food' })).toBeEnabled();
+  it('disables release and unrelease while blocked or working', () => {
+    const { unmount } = renderOutline(true);
+    const expectAllDisabled = () => {
+      for (const button of screen.getAllByRole('button', { name: /^(Release|Unrelease) / })) {
+        expect(button).toBeDisabled();
+      }
+    };
+    expect(screen.getAllByRole('button', { name: /^(Release|Unrelease) / })).toHaveLength(5);
+    expectAllDisabled();
     unmount();
 
-    mocks.releaseLessonPending = true;
     mocks.releaseModulePending = true;
-    mocks.unreleaseModulePending = true;
     renderOutline();
+    expectAllDisabled();
+  });
 
-    expect(screen.getByRole('button', { name: 'Release module' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Release What plants need' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Unrelease How plants make food' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Unrelease module' })).toBeDisabled();
+  it('opens the first module with lessons to release and remembers what was opened', async () => {
+    const user = userEvent.setup();
+    const [plants] = releaseOutlineFixture.modules;
+    const outline: ReleaseOutlineResponse = {
+      modules: [
+        { ...plants, id: 'done', title: 'Done', releasedCount: 2, lessons: [] },
+        { ...plants, id: 'next', title: 'Next', lessons: [] },
+        { ...plants, id: 'later', title: 'Later', lessons: [] },
+      ],
+    };
+    const isOpen = (title: string) =>
+      screen.getByRole('button', { name: `Lessons in ${title}` }).getAttribute('aria-expanded');
+    const { unmount } = render(<DeliveryReleaseOutline deliveryId="d1" outline={outline} />);
+    expect(['Done', 'Next', 'Later'].map(isOpen)).toEqual(['false', 'true', 'false']);
+
+    await user.click(screen.getByRole('button', { name: 'Expand all' }));
+    expect(['Done', 'Next', 'Later'].map(isOpen)).toEqual(['true', 'true', 'true']);
+    await user.click(screen.getByRole('button', { name: 'Lessons in Next' }));
+    unmount();
+
+    render(<DeliveryReleaseOutline deliveryId="d1" outline={outline} />);
+    expect(['Done', 'Next', 'Later'].map(isOpen)).toEqual(['true', 'false', 'true']);
+  });
+
+  it('keeps every module closed when nothing is left to release', () => {
+    const [plants] = releaseOutlineFixture.modules;
+    render(
+      <DeliveryReleaseOutline
+        deliveryId="delivery-1"
+        outline={{ modules: [{ ...plants, releasedCount: 0, releasableLessonCount: 0 }] }}
+      />,
+    );
+    expect(screen.getByText('No lessons to release yet')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lessons in/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   it('confirms module unrelease for currently released eligible lessons', async () => {
@@ -146,8 +190,8 @@ describe('DeliveryReleaseOutline release controls', () => {
     });
     render(<DeliveryReleaseOutline deliveryId="delivery-1" outline={partialOutline} />);
 
-    await user.click(screen.getByRole('button', { name: 'Unrelease module' }));
-    expect(screen.getByText(/2 currently released student lessons/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Unrelease module Plants and Energy' }));
+    expect(screen.getByText('Unrelease 2 lessons in Plants and Energy?')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Unrelease module' }));
     await vi.waitFor(() => {
       expect(mocks.toastError).toHaveBeenCalledWith(

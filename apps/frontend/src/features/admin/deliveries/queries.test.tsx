@@ -11,6 +11,7 @@ import {
 } from '@/features/deliveries/api/api';
 import { subscriptionKeys } from '@/features/admin/subscriptions/queries';
 import { deliveryReadKeys } from '@/features/deliveries/queries';
+import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import type { Delivery, ReleaseOutlineResponse } from './model/types';
 import {
   deliveryKeys,
@@ -237,6 +238,35 @@ describe('delivery mutations', () => {
     expect(
       queryClient.getQueryState(deliveryKeys.releaseOutline('other-delivery'))?.isInvalidated,
     ).toBe(false);
+  });
+
+  it('refreshes the teacher dashboard numbers after releasing or enrolling', async () => {
+    mockedReleaseDeliveryLesson.mockResolvedValue({
+      lessonId: 'lesson-id',
+      released: true,
+      releasedAt: '2026-11-24T16:00:00.000Z',
+    });
+    mockedEnrollDeliveryStudents.mockResolvedValue({
+      enrolled: 1,
+      reactivated: 0,
+      alreadyEnrolled: 0,
+    });
+    const { queryClient, Wrapper } = createWrapper();
+    const key = teacherDashboardKeys.deliveries();
+    const release = renderHook(() => useReleaseDeliveryLesson(), { wrapper: Wrapper });
+    const enroll = renderHook(() => useEnrollDeliveryStudents(), { wrapper: Wrapper });
+
+    queryClient.setQueryData(key, []);
+    await act(async () => {
+      await release.result.current.mutateAsync({ deliveryId: 'd', lessonId: 'lesson-id' });
+    });
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+
+    queryClient.setQueryData(key, []);
+    await act(async () => {
+      await enroll.result.current.mutateAsync({ deliveryId: 'd', body: { studentIds: ['s'] } });
+    });
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
   it('invalidates deliveries and subscription usage after creating a delivery', async () => {

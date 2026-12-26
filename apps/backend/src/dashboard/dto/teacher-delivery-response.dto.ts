@@ -32,14 +32,23 @@ export class TeacherDeliveryResponseDto {
   @ApiProperty({ minimum: 0 })
   ungradedSubmissions!: number;
 
-  @ApiProperty({ minimum: 0 })
+  @ApiProperty({
+    minimum: 0,
+    description: 'Released lessons among `totalLessons`; matches the release outline.',
+  })
   releasedLessons!: number;
 
-  @ApiProperty({ minimum: 0 })
+  @ApiProperty({
+    minimum: 0,
+    description: 'ACTIVE student lessons in ACTIVE modules. Archived lessons are not counted.',
+  })
   totalLessons!: number;
 
   @ApiProperty({ enum: RELEASE_NUDGE_TYPES, nullable: true })
   releaseNudge!: ReleaseNudge | null;
+
+  @ApiProperty({ description: 'Whether the school has access to this course today.' })
+  subscriptionActive!: boolean;
 
   @ApiProperty({ format: 'date', nullable: true })
   subscriptionEndsOn!: string | null;

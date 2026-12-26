@@ -31,7 +31,7 @@ export function TeacherLayout() {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         const search = document.querySelector<HTMLInputElement>(
-          '[data-teacher-header-slot] input[type="search"], input[aria-label="Search my deliveries"], input[aria-label="Search classes and assignments"]',
+          '[data-teacher-header-slot] input[type="search"], input[aria-label="Search classes and assignments"]',
         );
         search?.focus();
       }
@@ -66,7 +66,7 @@ export function TeacherLayout() {
                       icon: <PortalIcon name="dashboard" />,
                     },
                     {
-                      label: 'My Deliveries',
+                      label: 'My deliveries',
                       to: PATHS.teacher.deliveries,
                       group: 'Teaching',
                       icon: <PortalIcon name="deliveries" />,

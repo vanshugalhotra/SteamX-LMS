@@ -6,14 +6,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { formatDate } from '@/lib/date-helper';
+import { plural } from '@/lib/plural';
 import { toastError } from '@/lib/toast-error';
-import {
-  useReleaseDeliveryLesson,
-  useReleaseDeliveryModule,
-  useUnreleaseDeliveryModule,
-  useUnreleaseDeliveryLesson,
-} from '../queries';
+import { useReleaseDeliveryModule, useUnreleaseDeliveryModule } from '../queries';
 import type { ReleaseModule, ReleaseOutlineResponse } from '../model/types';
+import { LessonReleaseButton } from './LessonReleaseButton';
 
 function moduleReleaseLabel(module: ReleaseModule) {
   if (module.releasableLessonCount === 0) return 'No student lessons';
@@ -28,10 +25,40 @@ function getReleasedEligibleStudentLessons(module: ReleaseModule) {
   );
 }
 
+function countLessonsToRelease(module: ReleaseModule) {
+  return module.releasableLessonCount - module.releasedCount;
+}
+
+const openModulesKey = (deliveryId: string) => `delivery-open-modules:${deliveryId}`;
+
+/**
+ * The modules left open earlier in this browser tab, so coming back from a lesson keeps the place.
+ * At first only the module to release from next is open.
+ */
+function getInitialOpenModules(deliveryId: string, modules: ReleaseModule[]): string[] {
+  try {
+    const saved = sessionStorage.getItem(openModulesKey(deliveryId));
+    if (saved !== null) return saved.split(',');
+  } catch {
+    // Storage can be blocked in the browser. The default below is fine then.
+  }
+  const next = modules.find((module) => countLessonsToRelease(module) > 0);
+  return next ? [next.id] : [];
+}
+
+function saveOpenModules(deliveryId: string, moduleIds: string[]) {
+  try {
+    sessionStorage.setItem(openModulesKey(deliveryId), moduleIds.join(','));
+  } catch {
+    // Only the memory of open modules is lost.
+  }
+}
+
 interface DeliveryReleaseOutlineProps {
   deliveryId: string;
   outline: ReleaseOutlineResponse;
-  releaseDisabledReason?: string;
+  /** Also stops unreleasing. The page explains why, in DeliveryBlockedNotice. */
+  releaseDisabled?: boolean;
   /** When set, lesson titles link to this URL (teacher lesson viewer). */
   lessonHref?: (lessonId: string) => string;
 }
@@ -39,60 +66,35 @@ interface DeliveryReleaseOutlineProps {
 export function DeliveryReleaseOutline({
   deliveryId,
   outline,
-  releaseDisabledReason,
+  releaseDisabled = false,
   lessonHref,
 }: DeliveryReleaseOutlineProps) {
-  const [expandedModules, setExpandedModules] = useState(
-    () => new Set(outline.modules.map((module) => module.id)),
+  const [openModules, setOpenModules] = useState(() =>
+    getInitialOpenModules(deliveryId, outline.modules),
   );
   const [moduleToUnrelease, setModuleToUnrelease] = useState<ReleaseModule | null>(null);
-  const releaseLesson = useReleaseDeliveryLesson();
-  const unreleaseLesson = useUnreleaseDeliveryLesson();
   const unreleaseModule = useUnreleaseDeliveryModule();
   const releaseModule = useReleaseDeliveryModule();
-  const actionPending =
-    releaseLesson.isPending ||
-    unreleaseLesson.isPending ||
-    unreleaseModule.isPending ||
-    releaseModule.isPending;
+  const actionsDisabled = releaseDisabled || unreleaseModule.isPending || releaseModule.isPending;
+  const allOpen = outline.modules.every((module) => openModules.includes(module.id));
+
+  const changeOpenModules = (moduleIds: string[]) => {
+    setOpenModules(moduleIds);
+    saveOpenModules(deliveryId, moduleIds);
+  };
 
   const toggleModule = (moduleId: string) => {
-    setExpandedModules((current) => {
-      const next = new Set(current);
-      if (next.has(moduleId)) next.delete(moduleId);
-      else next.add(moduleId);
-      return next;
-    });
-  };
-
-  const releaseOneLesson = async (lessonId: string) => {
-    try {
-      await releaseLesson.mutateAsync({ deliveryId, lessonId });
-      toast.success('Lesson released');
-    } catch (error) {
-      toastError(error);
-    }
-  };
-
-  const unreleaseOneLesson = async (lessonId: string) => {
-    try {
-      await unreleaseLesson.mutateAsync({ deliveryId, lessonId });
-      toast.success('Lesson unreleased');
-    } catch (error) {
-      toastError(error);
-    }
+    changeOpenModules(
+      openModules.includes(moduleId)
+        ? openModules.filter((id) => id !== moduleId)
+        : [...openModules, moduleId],
+    );
   };
 
   const releaseOneModule = async (moduleId: string) => {
     try {
       const result = await releaseModule.mutateAsync({ deliveryId, moduleId });
-      toast.success(
-        `${String(result.newlyReleased)} ${result.newlyReleased === 1 ? 'lesson' : 'lessons'} released${
-          result.skippedNotReleasable > 0
-            ? `; ${String(result.skippedNotReleasable)} not eligible`
-            : ''
-        }`,
-      );
+      toast.success(`${plural(result.newlyReleased, 'lesson')} released`);
     } catch (error) {
       toastError(error);
     }
@@ -111,7 +113,7 @@ export function DeliveryReleaseOutline({
           context: `${String(succeeded)} of ${String(lessons.length)} lessons unreleased; ${String(failures.length)} failed.`,
         });
       } else {
-        toast.success(`${String(succeeded)} ${succeeded === 1 ? 'lesson' : 'lessons'} unreleased`);
+        toast.success(`${plural(succeeded, 'lesson')} unreleased`);
       }
     } catch (error) {
       toastError(error, undefined, { context: 'Module unrelease failed.' });
@@ -138,12 +140,25 @@ export function DeliveryReleaseOutline({
 
   return (
     <>
+      {outline.modules.length > 1 && (
+        <div className="mb-3 flex justify-end">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              changeOpenModules(allOpen ? [] : outline.modules.map((module) => module.id));
+            }}
+          >
+            {allOpen ? 'Collapse all' : 'Expand all'}
+          </Button>
+        </div>
+      )}
       <ol className="space-y-3">
         {outline.modules.map((module) => {
-          const expanded = expandedModules.has(module.id);
+          const expanded = openModules.includes(module.id);
           const lessonsId = `module-lessons-${module.id}`;
           const hasReleasedLessons = module.releasedCount > 0;
-          const hasUnreleasedLessons = module.releasedCount < module.releasableLessonCount;
+          const lessonsToRelease = countLessonsToRelease(module);
 
           return (
             <li key={module.id}>
@@ -168,7 +183,9 @@ export function DeliveryReleaseOutline({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{module.title}</span>
                       <span className="block text-xs text-gray-600">
-                        {module.releasedCount} of {module.releasableLessonCount} lessons released
+                        {module.releasableLessonCount === 0
+                          ? 'No lessons to release yet'
+                          : `${String(module.releasedCount)} of ${String(module.releasableLessonCount)} lessons released`}
                       </span>
                     </span>
                     <Badge
@@ -184,18 +201,18 @@ export function DeliveryReleaseOutline({
                     </Badge>
                   </button>
                   <div className="flex flex-wrap items-center gap-2 pl-12 sm:pl-0">
-                    {hasUnreleasedLessons && (
+                    {lessonsToRelease > 0 && (
                       <Button
                         type="button"
                         variant="secondary"
                         className="rounded-full text-brand-navy"
-                        disabled={actionPending || Boolean(releaseDisabledReason)}
-                        title={releaseDisabledReason}
+                        aria-label={`Release ${plural(lessonsToRelease, 'lesson')} in ${module.title}`}
+                        disabled={actionsDisabled}
                         onClick={() => {
                           void releaseOneModule(module.id);
                         }}
                       >
-                        Release module
+                        Release {plural(lessonsToRelease, 'lesson')}
                       </Button>
                     )}
                     {hasReleasedLessons && (
@@ -203,7 +220,8 @@ export function DeliveryReleaseOutline({
                         type="button"
                         variant="secondary"
                         className="rounded-full text-brand-navy"
-                        disabled={actionPending}
+                        aria-label={`Unrelease module ${module.title}`}
+                        disabled={actionsDisabled}
                         onClick={() => {
                           setModuleToUnrelease(module);
                         }}
@@ -259,36 +277,11 @@ export function DeliveryReleaseOutline({
                                     ? 'Not released'
                                     : 'Not releasable'}
                               </Badge>
-                              {lesson.released ? (
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  className="rounded-full text-brand-navy"
-                                  aria-label={`Unrelease ${lesson.title}`}
-                                  disabled={actionPending}
-                                  onClick={() => {
-                                    void unreleaseOneLesson(lesson.id);
-                                  }}
-                                >
-                                  Unrelease
-                                </Button>
-                              ) : (
-                                lesson.releasable && (
-                                  <Button
-                                    type="button"
-                                    variant="secondary"
-                                    className="rounded-full text-brand-navy"
-                                    aria-label={`Release ${lesson.title}`}
-                                    disabled={actionPending || Boolean(releaseDisabledReason)}
-                                    title={releaseDisabledReason}
-                                    onClick={() => {
-                                      void releaseOneLesson(lesson.id);
-                                    }}
-                                  >
-                                    Release
-                                  </Button>
-                                )
-                              )}
+                              <LessonReleaseButton
+                                deliveryId={deliveryId}
+                                lesson={lesson}
+                                disabled={actionsDisabled}
+                              />
                             </>
                           )}
                         </li>
@@ -305,8 +298,13 @@ export function DeliveryReleaseOutline({
       </ol>
       <ConfirmDialog
         open={moduleToUnrelease !== null}
-        title="Unrelease module lessons?"
-        description={`This will remove the release from ${String(moduleUnreleaseCount)} currently released student ${moduleUnreleaseCount === 1 ? 'lesson' : 'lessons'} in ${moduleToUnrelease?.title ?? 'this module'}.`}
+        tone="danger"
+        title={`Unrelease ${plural(moduleUnreleaseCount, 'lesson')} in ${moduleToUnrelease?.title ?? 'this module'}?`}
+        description={
+          moduleUnreleaseCount === 1
+            ? 'Students lose it, and its assignments and grades, until you release it again. Their work is kept.'
+            : 'Students lose them, and their assignments and grades, until you release them again. Their work is kept.'
+        }
         confirmLabel="Unrelease module"
         pending={unreleaseModule.isPending}
         pendingLabel="Unreleasing…"
