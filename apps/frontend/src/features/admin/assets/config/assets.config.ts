@@ -28,7 +28,7 @@ export const FILE_STATUS_PRESENTATION: Record<
   AssetFileStatus,
   { label: string; variant: 'success' | 'warning' | 'danger' | 'neutral' }
 > = {
-  UPLOADING: { label: 'Uploading', variant: 'warning' },
+  UPLOADING: { label: 'Not finished', variant: 'warning' },
   UPLOADED: { label: 'Uploaded', variant: 'warning' },
   PROCESSING: { label: 'Processing', variant: 'warning' },
   READY: { label: 'Ready', variant: 'success' },
@@ -48,6 +48,11 @@ export const ASSET_TYPE_FILTERS = [
   indicatorClassName?: string;
 }[];
 
+export const ASSET_FILE_STATUS_FILTERS: { value: 'ALL' | 'FAILED'; label: string }[] = [
+  { value: 'ALL', label: 'All files' },
+  { value: 'FAILED', label: 'Failed' },
+];
+
 export const ASSET_STATUS_FILTERS: { value: AssetStatus; label: string }[] = [
   { value: 'ACTIVE', label: 'Active' },
   { value: 'ARCHIVED', label: 'Archived' },
@@ -63,13 +68,32 @@ export const ASSET_SORT_OPTIONS: { value: AssetSort; label: string }[] = [
 /** Mirrors the backend title limit (AssetDto). */
 export const ASSET_TITLE_MAX_LENGTH = 200;
 
+const KB = 1024;
+const MB = 1024 * KB;
+const GB = 1024 * MB;
+
+/** "10 MB", "1.5 GB". Divides by 1024, like the upload limits. */
 export function formatAssetSize(sizeBytes: number | null): string {
   if (sizeBytes === null) return 'Size unavailable';
-  if (sizeBytes < 1_000) return `${String(sizeBytes)} B`;
-  if (sizeBytes < 1_000_000) return `${String(Math.round(sizeBytes / 1_000))} KB`;
-  if (sizeBytes < 1_000_000_000) return `${(sizeBytes / 1_000_000).toFixed(1)} MB`;
-  return `${(sizeBytes / (1024 * 1024 * 1024)).toFixed(1)} GiB`;
+  if (sizeBytes < KB) return `${String(sizeBytes)} B`;
+  if (sizeBytes < MB) return `${String(Math.round(sizeBytes / KB))} KB`;
+  if (sizeBytes < GB) return `${String(Number((sizeBytes / MB).toFixed(1)))} MB`;
+  return `${String(Number((sizeBytes / GB).toFixed(1)))} GB`;
 }
+
+/** "120 MB of 480 MB · 25%" */
+export function formatUploadProgress(sizeBytes: number, percent: number): string {
+  const sentBytes = Math.round((sizeBytes * percent) / 100);
+  return `${formatAssetSize(sentBytes)} of ${formatAssetSize(sizeBytes)} · ${String(percent)}%`;
+}
+
+/** Leave dialog while a file is being sent. */
+export const UPLOAD_LEAVE_TEXT = {
+  title: 'Upload in progress',
+  description: 'Leaving will stop it.',
+  confirmLabel: 'Stop upload',
+  cancelLabel: 'Stay',
+};
 
 export function formatAssetDate(date: string): string {
   return formatDate(date, 'en-GB', {

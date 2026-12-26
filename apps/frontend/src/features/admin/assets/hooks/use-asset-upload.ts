@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { useNavigate } from 'react-router';
 import type { ActionFailure } from '@/components/ui/error-state';
-import { PATHS } from '@/lib/paths';
 import { fetchAssetFile } from '../api/api';
 import { AssetPutError, putAssetFile } from '../api/put-asset-file';
 import {
@@ -11,11 +9,14 @@ import {
   validateAssetUploadFile,
   type ValidatedAssetFile,
 } from '../config/upload-validation';
-import type { AssetFile, AssetType, AssetUploadRequest } from '../model/types';
+import { ASSET_TITLE_MAX_LENGTH } from '../config/assets.config';
+import { fileFailureMessage } from '../model/asset-rules';
+import type { AssetType, AssetUploadRequest } from '../model/types';
 import {
   assetKeys,
   useCompleteAssetFileUpload,
   useCreateAsset,
+  useDeleteAsset,
   useRequestAssetFileUpload,
 } from '../queries';
 
@@ -24,36 +25,31 @@ interface UseAssetUploadOptions {
   existingAsset?: { id: string; type: AssetType };
 }
 
+export type AssetUpload = ReturnType<typeof useAssetUpload>;
+
 export type AssetUploadPhase =
   'idle' | 'preparing' | 'uploading' | 'completing' | 'processing' | 'ready' | 'failed';
 export type AssetUploadRetryStep = 'create' | 'replace' | 'complete' | 'status';
 
-const PROCESSING_POLL_INTERVAL_MS = 3000;
-const PROCESSING_POLL_TIMEOUT_MS = 10 * 60 * 1000;
-
-const UPLOAD_FAILURE_MESSAGES: Record<string, string> = {
-  SIZE_MISMATCH: 'The uploaded file size did not match the selected file.',
-  FILE_TOO_LARGE: 'The uploaded file exceeds the allowed size.',
-  TYPE_MISMATCH: 'The uploaded file type did not match the selected file.',
-  CONTENT_NOT_RECOGNIZED: 'The file contents could not be verified as the selected file type.',
-  ASSET_TYPE_NOT_SUPPORTED: 'This file type is not supported.',
-  PROCESSING_FAILED: 'The file uploaded, but could not be processed.',
-};
+// The server checks videos every 30 seconds and fails them after 2 hours, so this always ends.
+const PROCESSING_POLL_INTERVAL_MS = 10_000;
 
 const FINALIZATION_FAILED =
   'The file was uploaded, but final verification did not finish. Retry finalization.';
 
-function getFileFailureMessage(file: AssetFile): string {
-  return (
-    UPLOAD_FAILURE_MESSAGES[file.lastError ?? ''] ??
-    'The file could not be verified. Choose the file again or retry the upload.'
-  );
+function titleFromFilename(filename: string): string {
+  return filename
+    .replace(/\.[^.]+$/, '')
+    .replace(/[-_]+/g, ' ')
+    .trim()
+    .slice(0, ASSET_TITLE_MAX_LENGTH);
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
 }
 
 function getPutFailureMessage(error: unknown): string {
-  if (error instanceof DOMException && error.name === 'AbortError') {
-    return 'Upload canceled. Retry to request a fresh upload link.';
-  }
   if (error instanceof AssetPutError) {
     if (error.status === 403) {
       return 'The upload link may have expired. Retry to request a fresh link.';
@@ -70,14 +66,16 @@ function getPutFailureMessage(error: unknown): string {
 }
 
 export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const createAsset = useCreateAsset();
   const requestFile = useRequestAssetFileUpload();
   const completeFile = useCompleteAssetFileUpload();
+  const deleteAsset = useDeleteAsset();
   const isReplacement = Boolean(existingAsset);
   const putTask = useRef<{ abort: () => void } | null>(null);
-  const readyTimeout = useRef<number | null>(null);
+  const unmounted = useRef(false);
+  /** The last title taken from a filename; any other title was typed by the admin. */
+  const autoTitle = useRef('');
   const validationRun = useRef(0);
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -90,11 +88,11 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
   const [retryStep, setRetryStep] = useState<AssetUploadRetryStep>('create');
   const [uploadRequest, setUploadRequest] = useState<AssetUploadRequest | null>(null);
 
+  /** Leaving the page now would stop the upload. */
+  const uploading = phase === 'preparing' || phase === 'uploading' || phase === 'completing';
   const busy =
     isValidating ||
-    phase === 'preparing' ||
-    phase === 'uploading' ||
-    phase === 'completing' ||
+    uploading ||
     phase === 'processing' ||
     phase === 'ready' ||
     createAsset.isPending ||
@@ -105,24 +103,19 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
   const titleDisabled = busy || Boolean(uploadRequest);
   const canRetry = phase === 'failed' && Boolean(error ?? uploadRequest);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
       putTask.current?.abort();
-      if (readyTimeout.current !== null) window.clearTimeout(readyTimeout.current);
       validationRun.current += 1;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const showUploadSuccess = useCallback(() => {
     setPhase('ready');
     toast.success(isReplacement ? 'File replaced' : 'Asset uploaded and ready');
-    // A replacement stays on the details page; the caller shows the result.
-    if (isReplacement) return;
-    readyTimeout.current = window.setTimeout(() => {
-      void navigate(PATHS.admin.assets);
-    }, 850);
-  }, [isReplacement, navigate]);
+  }, [isReplacement]);
 
   const processingAssetId = uploadRequest?.asset.id;
   const processingFileId = uploadRequest?.file.id;
@@ -131,7 +124,6 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
 
     let cancelled = false;
     let timer: number;
-    const deadline = Date.now() + PROCESSING_POLL_TIMEOUT_MS;
 
     const poll = async () => {
       try {
@@ -144,14 +136,8 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
           } else {
             setRetryStep('replace');
             setPhase('failed');
-            setError(getFileFailureMessage(result));
+            setError(fileFailureMessage(result.lastError));
           }
-          return;
-        }
-        if (Date.now() >= deadline) {
-          setRetryStep('status');
-          setPhase('failed');
-          setError('Processing is taking longer than expected. Retry the status check.');
           return;
         }
         timer = window.setTimeout(() => void poll(), PROCESSING_POLL_INTERVAL_MS);
@@ -196,9 +182,15 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
         return;
       }
       setValidatedFile(validated);
-      setTitle((current) =>
-        current.trim() ? current : selected.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
-      );
+      // On a retry the asset is already saved under its title.
+      if (!retryingExistingAsset) {
+        const previousAutoTitle = autoTitle.current;
+        const nextAutoTitle = titleFromFilename(selected.name);
+        autoTitle.current = nextAutoTitle;
+        setTitle((current) =>
+          current.trim() === '' || current === previousAutoTitle ? nextAutoTitle : current,
+        );
+      }
     } catch (validationError) {
       if (validationRun.current !== currentRun) return;
       setFileError(
@@ -211,8 +203,25 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     }
   };
 
+  /** The file and title stay, so the upload can be started again. */
+  const handleCancelled = (assetId: string) => {
+    setUploadRequest(null);
+    setRetryStep('create');
+    setProgress(0);
+    setPhase('idle');
+    toast.info('Upload cancelled');
+    // Only a new asset is removed; a replacement must never delete the asset it belongs to.
+    // If this fails, the server's cleanup removes the unfinished asset later.
+    if (!isReplacement) deleteAsset.mutate(assetId);
+  };
+
   const finishUpload = async (request: AssetUploadRequest) => {
     if (!file) return;
+    // The admin left while the upload was being prepared.
+    if (unmounted.current) {
+      handleCancelled(request.asset.id);
+      return;
+    }
     const expiry = Date.parse(request.upload.expiresAt);
     if (!Number.isFinite(expiry) || expiry <= Date.now()) {
       setRetryStep('replace');
@@ -230,6 +239,10 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     try {
       await task.promise;
     } catch (putError) {
+      if (isAbortError(putError)) {
+        handleCancelled(request.asset.id);
+        return;
+      }
       setRetryStep('replace');
       setPhase('failed');
       setError(getPutFailureMessage(putError));
@@ -252,7 +265,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
       if (result.status === 'FAILED') {
         setRetryStep('replace');
         setPhase('failed');
-        setError(getFileFailureMessage(result));
+        setError(fileFailureMessage(result.lastError));
         return;
       }
       if (result.status === 'PROCESSING') {
@@ -344,7 +357,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
         } else if (result.status === 'FAILED') {
           setRetryStep('replace');
           setPhase('failed');
-          setError(getFileFailureMessage(result));
+          setError(fileFailureMessage(result.lastError));
         } else if (result.status === 'PROCESSING') {
           setPhase('processing');
         } else {
@@ -371,6 +384,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
   const reset = () => {
     putTask.current?.abort();
     validationRun.current += 1;
+    setTitle('');
     setFile(null);
     setValidatedFile(null);
     setFileError(null);
@@ -402,6 +416,8 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     error,
     setError,
     retryStep,
+    assetId: uploadRequest?.asset.id,
+    uploading,
     busy,
     fileSelectionDisabled,
     titleDisabled,

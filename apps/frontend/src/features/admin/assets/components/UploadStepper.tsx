@@ -16,6 +16,7 @@ function getActiveStep(phase: AssetUploadPhase, retryStep: AssetUploadRetryStep)
   return 0;
 }
 
+/** Hidden on phones, where the form shows its own progress. */
 export function UploadStepper({
   phase,
   progress,
@@ -31,7 +32,7 @@ export function UploadStepper({
 
   return (
     <section
-      className="relative min-h-96 self-stretch overflow-hidden rounded-3xl bg-teal-500 p-6 text-gray-900"
+      className="relative hidden min-h-96 self-stretch overflow-hidden rounded-3xl bg-teal-500 p-6 text-gray-900 lg:block"
       aria-labelledby="upload-progress-title"
     >
       <span
@@ -49,7 +50,8 @@ export function UploadStepper({
         {UPLOAD_STEPS.map((step, index) => {
           const complete = phase === 'ready' || index < activeStep;
           const current = index === activeStep && phase !== 'ready';
-          const failed = phase === 'failed' && current;
+          // A failed status check says nothing about the file itself.
+          const failed = phase === 'failed' && current && retryStep !== 'status';
           return (
             <li
               key={step.title}

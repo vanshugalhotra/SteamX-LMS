@@ -1,4 +1,5 @@
 import type { SupportedAssetType } from '../model/types';
+import { formatAssetSize } from './assets.config';
 
 const MIB = 1024 * 1024;
 const MIN_UPLOAD_BYTES = 16;
@@ -137,7 +138,7 @@ export async function validateAssetUploadFile(file: File): Promise<ValidatedAsse
   }
   if (file.size > details.maxBytes) {
     throw new AssetUploadValidationError(
-      `This file exceeds the ${formatUploadLimit(details.maxBytes)} limit.`,
+      `This file exceeds the ${formatAssetSize(details.maxBytes)} limit.`,
     );
   }
 
@@ -150,15 +151,9 @@ export async function validateAssetUploadFile(file: File): Promise<ValidatedAsse
 
   if (detectFileSignature(bytes) !== details.signature) {
     throw new AssetUploadValidationError(
-      `The file contents are not a valid ${details.mimeType} file.`,
+      `This file is damaged or is not a real ${details.signature} file. Save it again as ${details.signature} and retry.`,
     );
   }
 
   return { type: details.type, mimeType: details.mimeType };
-}
-
-export function formatUploadLimit(bytes: number): string {
-  const GIB = 1024 * MIB;
-  if (bytes >= GIB && bytes % GIB === 0) return `${String(bytes / GIB)} GiB`;
-  return `${String(bytes / MIB)} MiB`;
 }

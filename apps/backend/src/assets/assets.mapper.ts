@@ -7,7 +7,11 @@ import {
   CreateAssetResponseDto,
   UploadInstructionsDto,
 } from './dto/asset-response.dto.js';
-import type { AssetLibraryDetailDto, AssetListItemDto } from './dto/asset-library-response.dto.js';
+import type {
+  AssetLibraryDetailDto,
+  AssetListItemDto,
+  AssetReplacementDto,
+} from './dto/asset-library-response.dto.js';
 import type {
   AssetDetailRecord,
   AssetFileSelection,
@@ -18,11 +22,16 @@ import type {
 
 /** READY is the serving file; before one exists, the newest upload attempt is current. */
 export function pickCurrentFile(files: AssetFileSelection[]): AssetFileSelection | null {
-  const readyFile = files.find((file) => file.status === AssetFileStatus.READY);
-  if (readyFile) {
-    return readyFile;
-  }
+  return files.find((file) => file.status === AssetFileStatus.READY) ?? pickNewestFile(files);
+}
 
+/** The running or failed attempt to replace the serving file, or null when there is none. */
+export function pickReplacement(files: AssetFileSelection[]): AssetFileSelection | null {
+  const newest = pickNewestFile(files);
+  return newest?.id === pickCurrentFile(files)?.id ? null : newest;
+}
+
+function pickNewestFile(files: AssetFileSelection[]): AssetFileSelection | null {
   return (
     [...files].sort(
       (left, right) =>
@@ -53,6 +62,11 @@ function toFileSummary(file: AssetFileSelection): NonNullable<AssetSummary['file
     sizeBytes: file.sizeBytes === null ? null : Number(file.sizeBytes),
     lastError: file.lastError,
   };
+}
+
+function toReplacementDto(files: AssetFileSelection[]): AssetReplacementDto | null {
+  const replacement = pickReplacement(files);
+  return replacement ? { status: replacement.status, lastError: replacement.lastError } : null;
 }
 
 /** Shapes file state for JSON responses without exposing storage internals. */
@@ -88,6 +102,7 @@ export function toAssetListItemDto(asset: AssetLibraryRecord): AssetListItemDto 
     createdAt: asset.createdAt,
     updatedAt: asset.updatedAt,
     file: file ? { id: file.id, ...toFileSummary(file) } : null,
+    replacement: toReplacementDto(asset.files),
   };
 }
 
@@ -104,6 +119,7 @@ export function toAssetLibraryDetailDto(
     createdAt: asset.createdAt,
     updatedAt: asset.updatedAt,
     file: file ? toAssetFileDto(file) : null,
+    replacement: toReplacementDto(asset.files),
     usedIn,
   };
 }

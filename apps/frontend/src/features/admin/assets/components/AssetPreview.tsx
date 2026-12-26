@@ -16,7 +16,7 @@ const LazyProtectedPdfViewer = lazy(() =>
 
 type PreviewAsset = Pick<AssetDetail, 'id' | 'type' | 'title' | 'file'>;
 
-export function AssetPreview({ asset }: { asset: PreviewAsset }) {
+export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; uploading: boolean }) {
   const ready = canPreview(asset.file?.status, asset.type);
   const access = useAssetAccess(ready && asset.type !== 'PDF' ? asset.id : '');
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function AssetPreview({ asset }: { asset: PreviewAsset }) {
         <div className="text-center">
           <Icon className="mx-auto size-10" aria-hidden="true" />
           <p className="mt-2 text-xs font-semibold">
-            {previewUnavailableMessage(asset.file?.status, asset.type)}
+            {uploading ? 'Upload in progress.' : previewUnavailableMessage(asset.file, asset.type)}
           </p>
         </div>
       </div>
@@ -63,6 +63,8 @@ export function AssetPreview({ asset }: { asset: PreviewAsset }) {
         }
       >
         <LazyProtectedPdfViewer
+          // The viewer loads once per asset, so a replaced file needs a new one.
+          key={asset.file?.id}
           reference={{ kind: 'asset', assetId: asset.id }}
           title={asset.title}
         />

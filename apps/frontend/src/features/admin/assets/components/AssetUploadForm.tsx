@@ -1,15 +1,23 @@
 import { useRef, useState, type DragEvent, type SyntheticEvent } from 'react';
 import { FileText, Image as ImageIcon, Upload, Video, X } from 'lucide-react';
 import { useNavigate } from 'react-router';
+import { ButtonLink } from '@/components/ui/button-link';
+import { FormField } from '@/components/ui/form-field';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ActionError } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { PATHS } from '@/lib/paths';
-import { ASSET_TITLE_MAX_LENGTH, formatAssetSize } from '../config/assets.config';
-import { ASSET_UPLOAD_LIMITS, formatUploadLimit } from '../config/upload-validation';
+import {
+  ASSET_TITLE_MAX_LENGTH,
+  formatAssetSize,
+  formatUploadProgress,
+  UPLOAD_LEAVE_TEXT,
+} from '../config/assets.config';
+import { ASSET_UPLOAD_LIMITS } from '../config/upload-validation';
 import { useAssetUpload } from '../hooks/use-asset-upload';
+import { SameTitleWarning } from './SameTitleWarning';
 import { UploadStepper } from './UploadStepper';
 
 export function AssetUploadForm() {
@@ -29,6 +37,8 @@ export function AssetUploadForm() {
     error,
     setError,
     retryStep,
+    assetId,
+    uploading,
     busy,
     fileSelectionDisabled,
     titleDisabled,
@@ -38,7 +48,11 @@ export function AssetUploadForm() {
     startUpload,
     retryUpload,
     cancelUpload,
+    reset,
   } = useAssetUpload();
+  // The server carries on without this page, also when checking its status failed.
+  const processingOnServer =
+    phase === 'processing' || (phase === 'failed' && retryStep === 'status');
 
   const handleDrop = (event: DragEvent<HTMLLabelElement>) => {
     event.preventDefault();
@@ -67,27 +81,34 @@ export function AssetUploadForm() {
         onSubmit={submit}
       >
         {/* An upload in progress always has a file, so leaving during it asks too. */}
-        <UnsavedChangesGuard when={phase !== 'ready' && (title.trim() !== '' || file !== null)} />
+        <UnsavedChangesGuard
+          when={phase !== 'ready' && !processingOnServer && (title.trim() !== '' || file !== null)}
+          {...(uploading ? UPLOAD_LEAVE_TEXT : {})}
+        />
         {error && <ActionError failure={error} />}
 
-        <div>
-          <label htmlFor="asset-title" className="mb-1 block text-xs font-medium">
-            Title *
-          </label>
-          <Input
-            id="asset-title"
-            value={title}
-            maxLength={ASSET_TITLE_MAX_LENGTH}
-            required
-            disabled={titleDisabled}
-            aria-invalid={Boolean(error && !title.trim())}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              if (error && event.target.value.trim()) setError(null);
-            }}
-            placeholder="Give this asset a title"
-          />
-        </div>
+        <FormField
+          label="Title"
+          required
+          help="Be specific, such as “Grade 8 Robotics – Sensors”. This is what you search for when building lessons."
+        >
+          {(control) => (
+            <Input
+              {...control}
+              value={title}
+              maxLength={ASSET_TITLE_MAX_LENGTH}
+              required
+              disabled={titleDisabled}
+              aria-invalid={Boolean(error && !title.trim())}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                if (error && event.target.value.trim()) setError(null);
+              }}
+              placeholder="Give this asset a title"
+            />
+          )}
+        </FormField>
+        {!titleDisabled && <SameTitleWarning title={title} />}
 
         <div>
           <p className="mb-1 block text-xs font-medium">File *</p>
@@ -116,11 +137,13 @@ export function AssetUploadForm() {
             <span className="text-sm font-medium">
               {isDragging ? 'Drop your file here' : 'Drag a file here or browse'}
             </span>
-            <span className="text-[11px] text-gray-600">JPG, PNG, WebP, PDF or MP4.</span>
+            <span className="text-[11px] text-gray-600">
+              JPG, PNG, WebP, PDF or MP4. PowerPoint is not supported. Save it as PDF.
+            </span>
             <span className="text-[10px] text-gray-600">
-              Images up to {formatUploadLimit(ASSET_UPLOAD_LIMITS.image)}, PDFs up to{' '}
-              {formatUploadLimit(ASSET_UPLOAD_LIMITS.pdf)}, videos up to{' '}
-              {formatUploadLimit(ASSET_UPLOAD_LIMITS.video)}.
+              Images up to {formatAssetSize(ASSET_UPLOAD_LIMITS.image)}, PDFs up to{' '}
+              {formatAssetSize(ASSET_UPLOAD_LIMITS.pdf)}, videos up to{' '}
+              {formatAssetSize(ASSET_UPLOAD_LIMITS.video)}.
             </span>
             <input
               ref={fileInput}
@@ -193,9 +216,11 @@ export function AssetUploadForm() {
                     ? 'Processing your video…'
                     : 'Checking and preparing your file…'}
               </p>
-              {phase === 'uploading' && <span>{progress}%</span>}
+              {phase === 'uploading' && file && (
+                <span>{formatUploadProgress(file.size, progress)}</span>
+              )}
             </div>
-            {phase === 'uploading' ? (
+            {phase === 'uploading' && (
               <div
                 className="h-2 overflow-hidden rounded-full bg-gray-200"
                 role="progressbar"
@@ -209,16 +234,17 @@ export function AssetUploadForm() {
                   style={{ width: `${String(progress)}%` }}
                 />
               </div>
-            ) : (
-              <p className="text-[11px] text-gray-600">
-                The asset will appear in the library once it is Ready.
-              </p>
             )}
+            <p className="text-[11px] text-gray-600">
+              {phase === 'processing'
+                ? 'You can leave this page. Processing continues and can take up to 2 hours.'
+                : 'Keep this page open until the upload finishes.'}
+            </p>
           </div>
         )}
 
         {phase === 'ready' && (
-          <Alert variant="success">Asset is ready and will be added to your library.</Alert>
+          <Alert variant="success">“{title.trim()}” is ready to use in lessons.</Alert>
         )}
 
         {canRetry && (
@@ -238,34 +264,42 @@ export function AssetUploadForm() {
         )}
 
         <div className="flex flex-wrap justify-end gap-2 pt-1">
-          {phase === 'uploading' ? (
+          {phase === 'ready' && assetId !== undefined && (
+            <>
+              <Button type="button" variant="secondary" onClick={reset}>
+                Upload another
+              </Button>
+              <ButtonLink to={PATHS.admin.assetView(assetId)} variant="secondary">
+                View asset
+              </ButtonLink>
+              <ButtonLink to={PATHS.admin.assets}>Back to library</ButtonLink>
+            </>
+          )}
+          {phase === 'uploading' && (
             <Button type="button" variant="secondary" onClick={cancelUpload}>
               Cancel upload
             </Button>
-          ) : (
+          )}
+          {phase !== 'uploading' && phase !== 'ready' && (
             <Button
               type="button"
               variant="secondary"
               className="border border-gray-200 bg-white text-gray-900 hover:bg-gray-100"
-              disabled={busy}
+              disabled={busy && !processingOnServer}
               onClick={() => void navigate(PATHS.admin.assets)}
             >
-              Cancel
+              {processingOnServer ? 'Back to library' : 'Cancel'}
             </Button>
           )}
-          {phase !== 'uploading' && phase !== 'failed' ? (
+          {(phase === 'idle' || phase === 'preparing' || phase === 'completing') && (
             <Button type="submit" disabled={busy || !file || !validatedFile}>
               {phase === 'preparing'
                 ? 'Preparing…'
                 : phase === 'completing'
                   ? 'Verifying…'
-                  : phase === 'processing'
-                    ? 'Processing…'
-                    : phase === 'ready'
-                      ? 'Ready'
-                      : 'Upload asset'}
+                  : 'Upload asset'}
             </Button>
-          ) : null}
+          )}
         </div>
       </form>
     </div>

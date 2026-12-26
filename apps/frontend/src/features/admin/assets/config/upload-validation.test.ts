@@ -64,7 +64,7 @@ describe('validateAssetUploadFile', () => {
     ).rejects.toThrow('at least 16 bytes');
     await expect(
       validateAssetUploadFile(makeFile('fake.pdf', 'application/pdf', bytes(...zeros(16)))),
-    ).rejects.toThrow('not a valid application/pdf');
+    ).rejects.toThrow('not a real PDF file');
   });
 
   it.each([
@@ -74,7 +74,7 @@ describe('validateAssetUploadFile', () => {
       'IMAGE',
       bytes(0xff, 0xd8, 0xff, ...zeros(13)),
       10 * 1024 * 1024,
-      '10 MiB',
+      '10 MB',
     ],
     [
       'document.pdf',
@@ -82,7 +82,7 @@ describe('validateAssetUploadFile', () => {
       'PDF',
       bytes(0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, ...zeros(8)),
       50 * 1024 * 1024,
-      '50 MiB',
+      '50 MB',
     ],
     [
       'video.mp4',
@@ -90,7 +90,7 @@ describe('validateAssetUploadFile', () => {
       'VIDEO',
       bytes(0, 0, 0, 16, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0),
       1024 * 1024 * 1024,
-      '1 GiB',
+      '1 GB',
     ],
   ] as const)(
     'accepts %s at its size limit and rejects it above the limit',

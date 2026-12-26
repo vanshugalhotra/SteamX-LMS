@@ -11,12 +11,13 @@ import {
   deleteAsset,
   fetchAsset,
   fetchAssetAccess,
-  fetchAssetFile,
   fetchAssets,
   requestAssetFileUpload,
   updateAsset,
   updateAssetStatus,
 } from './api/api';
+import { ASSETS_SEARCH_MAX_LENGTH } from './config/assets.config';
+import { isAssetProcessing } from './model/asset-rules';
 import type {
   AssetListParams,
   AssetStatus,
@@ -25,12 +26,13 @@ import type {
   UpdateAssetPayload,
 } from './model/types';
 
+const PROCESSING_REFRESH_MS = 15_000;
+
 export const assetKeys = {
   all: ['assets'] as const,
   list: (params: AssetListParams) => [...assetKeys.all, 'list', params] as const,
   detail: (id: string) => [...assetKeys.all, 'detail', id] as const,
   access: (id: string) => [...assetKeys.all, 'access', id] as const,
-  file: (id: string, fileId: string) => [...assetKeys.all, 'file', id, fileId] as const,
 };
 
 export function assetsQueryOptions(params: AssetListParams) {
@@ -43,9 +45,28 @@ export function assetsQueryOptions(params: AssetListParams) {
 
 export function useAssets(
   params: AssetListParams,
-  options: { refetchOnWindowFocus?: 'always' } = {},
+  options: { refetchOnWindowFocus?: 'always'; enabled?: boolean } = {},
 ) {
-  return useQuery({ ...assetsQueryOptions(params), ...options });
+  return useQuery({
+    ...assetsQueryOptions(params),
+    refetchInterval: ({ state }) =>
+      state.data?.items.some(isAssetProcessing) ? PROCESSING_REFRESH_MS : false,
+    ...options,
+  });
+}
+
+/** An active asset with this title, ignoring case. */
+export function useSameTitleAsset(title: string) {
+  const { data } = useQuery({
+    ...assetsQueryOptions({
+      page: 1,
+      limit: 20,
+      search: title.slice(0, ASSETS_SEARCH_MAX_LENGTH),
+    }),
+    placeholderData: undefined,
+    enabled: title !== '',
+  });
+  return data?.items.find((asset) => asset.title.toLowerCase() === title.toLowerCase());
 }
 
 export function useAsset(id: string) {
@@ -53,6 +74,8 @@ export function useAsset(id: string) {
     queryKey: assetKeys.detail(id),
     queryFn: () => fetchAsset(id),
     enabled: id !== '',
+    refetchInterval: ({ state }) =>
+      state.data && isAssetProcessing(state.data) ? PROCESSING_REFRESH_MS : false,
   });
 }
 
@@ -65,14 +88,6 @@ export function useAssetAccess(id: string) {
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-  });
-}
-
-export function useAssetFile(id: string, fileId: string) {
-  return useQuery({
-    queryKey: assetKeys.file(id, fileId),
-    queryFn: () => fetchAssetFile(id, fileId),
-    enabled: id !== '' && fileId !== '',
   });
 }
 

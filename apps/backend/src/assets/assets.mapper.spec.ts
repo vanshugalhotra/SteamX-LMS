@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AssetFileStatus } from '../generated/prisma/client.js';
 import type { AssetFileSelection } from './assets.types.js';
-import { pickCurrentFile } from './assets.mapper.js';
+import { pickCurrentFile, pickReplacement } from './assets.mapper.js';
 
 function file(id: string, status: AssetFileStatus, createdAt: string): AssetFileSelection {
   return {
@@ -41,5 +41,20 @@ describe('pickCurrentFile', () => {
 
   it('returns null when there are no files', () => {
     expect(pickCurrentFile([])).toBeNull();
+  });
+});
+
+describe('pickReplacement', () => {
+  const ready = file('ready', AssetFileStatus.READY, '2026-01-01T00:00:00Z');
+  const failed = file('failed', AssetFileStatus.FAILED, '2026-01-02T00:00:00Z');
+
+  it('returns the newer attempt beside a READY file', () => {
+    expect(pickReplacement([failed, ready])).toBe(failed);
+  });
+
+  it('returns null when the only attempt is already the current file', () => {
+    expect(pickReplacement([ready])).toBeNull();
+    expect(pickReplacement([failed])).toBeNull();
+    expect(pickReplacement([])).toBeNull();
   });
 });

@@ -33,7 +33,9 @@ keys, buckets and the cleanup queue: [Storage](./storage.md).
    `PROCESSING_FAILED`. The admin retries by uploading again (`POST /assets/:id/files`).
 
 Becoming `READY` deletes the previous `READY` row in the same transaction; its storage prefix is
-queued for cleanup by a trigger. A failed replacement leaves the old file serving. Replace and
+queued for cleanup by a trigger. It also updates the asset's `updatedAt`. A failed replacement leaves
+the old file serving. Library list and detail return the serving file as `file`, and a newer running
+or failed attempt as `replacement` (`status`, `lastError`; null when there is none). Replace and
 delete return `409 REPLACEMENT_IN_PROGRESS` while a file is `UPLOADED` or `PROCESSING`.
 
 ## File `lastError` codes

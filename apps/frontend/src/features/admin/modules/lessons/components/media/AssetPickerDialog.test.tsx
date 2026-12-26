@@ -21,6 +21,7 @@ const handout: Asset = {
   title: 'Handout',
   status: 'ACTIVE',
   createdAt: '',
+  replacement: null,
   updatedAt: '',
   file: {
     id: 'file-1',

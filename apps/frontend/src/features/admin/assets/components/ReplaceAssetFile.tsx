@@ -1,21 +1,47 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ActionError } from '@/components/ui/error-state';
-import { ASSET_ACCEPT, formatAssetSize } from '../config/assets.config';
-import { useAssetUpload } from '../hooks/use-asset-upload';
-import type { AssetType } from '../model/types';
+import {
+  ASSET_ACCEPT,
+  formatAssetSize,
+  formatUploadProgress,
+  UPLOAD_LEAVE_TEXT,
+} from '../config/assets.config';
+import type { AssetUpload } from '../hooks/use-asset-upload';
+import { replacementNotice } from '../model/asset-rules';
+import type { AssetDetail } from '../model/types';
+import { ReplaceFileDialog } from './ReplaceFileDialog';
 
 interface ReplaceAssetFileProps {
-  asset: { id: string; type: AssetType };
+  asset: Pick<AssetDetail, 'type' | 'title' | 'file' | 'replacement' | 'usedIn'>;
+  upload: AssetUpload;
   blockedReason: string | null;
+  /** True while the asset is being renamed. */
+  disabled: boolean;
 }
 
-export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps) {
-  const upload = useAssetUpload({ existingAsset: asset });
+function describeAction(type: AssetDetail['type'], hasLiveFile: boolean): string {
+  if (type === 'PPTX') return 'PPTX uploads are no longer supported.';
+  const kind = type === 'PDF' ? 'PDF' : type.toLowerCase();
+  if (!hasLiveFile) return `Must be the same type (${kind}).`;
+  return `Must be the same type (${kind}). It changes in every lesson and every school that uses it. The current file stays live until the new one is ready.`;
+}
+
+export function ReplaceAssetFile({
+  asset,
+  upload,
+  blockedReason,
+  disabled,
+}: ReplaceAssetFileProps) {
+  const [confirming, setConfirming] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { phase, file, validatedFile } = upload;
+  const hasLiveFile = asset.file?.status === 'READY';
+  const actionLabel = hasLiveFile ? 'Replace file' : 'Upload file';
+  const notice = phase === 'idle' ? replacementNotice(asset.replacement) : null;
   const working = phase === 'preparing' || phase === 'completing' || phase === 'processing';
 
   const onPick = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -30,7 +56,7 @@ export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps
   } else if (phase === 'ready') {
     body = (
       <div className="space-y-2" role="status">
-        <p className="text-xs font-semibold">File replaced. The new file is live.</p>
+        <p className="text-xs font-semibold">The new file is live.</p>
         <Button size="sm" variant="secondary" onClick={upload.reset}>
           Done
         </Button>
@@ -53,7 +79,8 @@ export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps
           />
         </div>
         <p className="text-[11px] text-gray-600">
-          {upload.progress}% uploaded. The current file stays live.
+          {file && formatUploadProgress(file.size, upload.progress)}. Keep this page open until the
+          upload finishes.
         </p>
         <Button size="sm" variant="secondary" onClick={upload.cancelUpload}>
           Cancel
@@ -66,13 +93,14 @@ export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps
         {phase === 'preparing'
           ? 'Preparing the upload…'
           : phase === 'processing'
-            ? 'Processing the new video…'
+            ? 'Processing the new video… You can leave this page. Processing continues.'
             : 'Verifying the new file…'}
       </p>
     );
   } else {
     body = (
       <div className="space-y-2">
+        {notice && <Alert variant="warning">{notice}</Alert>}
         {upload.fileError && <Alert>{upload.fileError}</Alert>}
         {phase === 'failed' && upload.error && <ActionError failure={upload.error} />}
         {file && validatedFile && (
@@ -82,22 +110,29 @@ export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps
         )}
         <div className="flex flex-wrap gap-2">
           {phase === 'failed' && upload.canRetry && (
-            <Button size="sm" onClick={() => void upload.retryUpload()}>
+            <Button size="sm" disabled={disabled} onClick={() => void upload.retryUpload()}>
               {upload.retryStep === 'status' ? 'Retry status check' : 'Retry'}
             </Button>
           )}
           {phase !== 'failed' && file && validatedFile && (
-            <Button size="sm" onClick={() => void upload.startUpload()}>
-              Replace file
+            <Button
+              size="sm"
+              disabled={disabled}
+              onClick={() => {
+                if (hasLiveFile) setConfirming(true);
+                else void upload.startUpload();
+              }}
+            >
+              {actionLabel}
             </Button>
           )}
           <Button
             size="sm"
             variant="secondary"
-            disabled={upload.fileSelectionDisabled}
+            disabled={disabled || upload.fileSelectionDisabled}
             onClick={() => inputRef.current?.click()}
           >
-            {file ? 'Choose another file' : 'Choose replacement file'}
+            {file ? 'Choose another file' : hasLiveFile ? 'Choose replacement file' : 'Choose file'}
           </Button>
         </div>
         {upload.isValidating && <p className="text-[11px] text-gray-600">Checking the file…</p>}
@@ -111,11 +146,11 @@ export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps
         <ArrowLeftRight className="size-4 text-foreground" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
-        <h3 className="text-xs font-semibold">Replace file</h3>
+        <h3 className="text-xs font-semibold">
+          {hasLiveFile ? 'Replace file' : 'Upload a new file'}
+        </h3>
         <p className="mt-0.5 mb-2 text-[11px] text-gray-600">
-          {asset.type === 'PPTX'
-            ? 'PPTX uploads are no longer supported.'
-            : `Upload a new ${asset.type.toLowerCase()} file. The current file stays live until it is ready.`}
+          {describeAction(asset.type, hasLiveFile)}
         </p>
         <input
           ref={inputRef}
@@ -127,6 +162,22 @@ export function ReplaceAssetFile({ asset, blockedReason }: ReplaceAssetFileProps
           onChange={onPick}
         />
         {body}
+        {/* Mounted only while uploading: the router allows one guard, and Rename has its own. */}
+        {upload.uploading && <UnsavedChangesGuard when {...UPLOAD_LEAVE_TEXT} />}
+        {file && (
+          <ReplaceFileDialog
+            open={confirming}
+            asset={asset}
+            file={file}
+            onConfirm={() => {
+              setConfirming(false);
+              void upload.startUpload();
+            }}
+            onCancel={() => {
+              setConfirming(false);
+            }}
+          />
+        )}
       </div>
     </div>
   );

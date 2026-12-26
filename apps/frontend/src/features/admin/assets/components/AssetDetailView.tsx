@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
-import { PATHS } from '@/lib/paths';
 import {
   useDeleteAssetAction,
   useRenameAsset,
   useToggleAssetStatus,
 } from '../hooks/use-asset-actions';
-import { deleteBlockedReason, replaceBlockedReason } from '../model/asset-rules';
+import { useAssetUpload } from '../hooks/use-asset-upload';
+import { deleteBlockedReason, isAssetProcessing, replaceBlockedReason } from '../model/asset-rules';
 import type { AssetDetail } from '../model/types';
 import { ArchiveAssetDialog } from './ArchiveAssetDialog';
 import { AssetActions } from './AssetActions';
@@ -19,18 +19,27 @@ import { DeleteAssetDialog } from './DeleteAssetDialog';
 import { RenameAssetForm } from './RenameAssetForm';
 import { ReplaceAssetFile } from './ReplaceAssetFile';
 
-export function AssetDetailView({ asset }: { asset: AssetDetail }) {
+interface AssetDetailViewProps {
+  asset: AssetDetail;
+  /** The library, with the search and filters the admin came from. */
+  backTo: string;
+}
+
+export function AssetDetailView({ asset, backTo }: AssetDetailViewProps) {
   const navigate = useNavigate();
   const { renameAsset, renaming } = useRenameAsset();
   const { toggleStatus, statusPendingId } = useToggleAssetStatus();
   const { removeAsset, deleting } = useDeleteAssetAction();
+  // Lives here because rename, replace and delete must not run together.
+  const upload = useAssetUpload({ existingAsset: asset });
+  const processing = isAssetProcessing(asset);
   const [renameOpen, setRenameOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
 
   const onDelete = async () => {
     if (await removeAsset(asset.id)) {
-      void navigate(PATHS.admin.assets, { state: { discardChanges: true } });
+      void navigate(backTo, { state: { discardChanges: true } });
     } else {
       setConfirmDelete(false);
     }
@@ -39,7 +48,7 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
   return (
     <div className="space-y-6">
       <Link
-        to={PATHS.admin.assets}
+        to={backTo}
         className="inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-gray-600 outline-none hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/40"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />
@@ -63,7 +72,7 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
         <AssetDetailHeader asset={asset} />
       )}
 
-      <AssetPreview asset={asset} />
+      <AssetPreview asset={asset} uploading={upload.uploading} />
       <AssetInfoCards asset={asset} />
 
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
@@ -78,14 +87,18 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
           <AssetActions
             status={asset.status}
             statusPending={statusPendingId === asset.id}
-            deleteBlockedReason={deleteBlockedReason({
-              usedInTotal: asset.usedIn.total,
-              fileStatus: asset.file?.status,
-            })}
+            renameDisabled={upload.uploading}
+            deleteBlockedReason={
+              upload.uploading
+                ? 'Wait for the upload to finish, or cancel it first.'
+                : deleteBlockedReason({ usedInTotal: asset.usedIn.total, processing })
+            }
             replacementAction={
               <ReplaceAssetFile
-                asset={{ id: asset.id, type: asset.type }}
-                blockedReason={replaceBlockedReason(asset.file?.status, asset.type)}
+                asset={asset}
+                upload={upload}
+                blockedReason={replaceBlockedReason(processing, asset.type)}
+                disabled={renameOpen}
               />
             }
             onRename={() => {
@@ -103,7 +116,7 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
       </div>
 
       <ArchiveAssetDialog
-        title={confirmArchive ? asset.title : null}
+        asset={confirmArchive ? asset : null}
         onConfirm={() => {
           setConfirmArchive(false);
           toggleStatus(asset);
