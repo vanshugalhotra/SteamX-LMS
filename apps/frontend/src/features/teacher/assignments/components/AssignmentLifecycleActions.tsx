@@ -82,7 +82,7 @@ export function AssignmentLifecycleActions({
         await remove.mutateAsync({ deliveryId, assignmentId });
         toast.success('Assignment deleted successfully.', { duration: 5000 });
         setDialog(null);
-        void navigate(PATHS.teacher.deliveryAssignments(deliveryId));
+        void navigate(PATHS.teacher.deliveryAssignments(deliveryId), { replace: true });
       } catch (error) {
         setDialog(null);
         toastError(error, ASSIGNMENT_ERRORS, {

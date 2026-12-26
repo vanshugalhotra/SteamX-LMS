@@ -20,7 +20,7 @@ export function AdminAccountActions({ admin }: { admin: User }) {
     remove.mutate(admin.id, {
       onSuccess: () => {
         toast.success('Admin deleted');
-        void navigate(PATHS.admin.admins, { state: { discardChanges: true } });
+        void navigate(PATHS.admin.admins, { replace: true, state: { discardChanges: true } });
       },
       onError: (error) => {
         setConfirmingDelete(false);

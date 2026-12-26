@@ -35,7 +35,7 @@ export function SubscriptionCreatePage() {
             showSavedTerm(saved, 'Subscription created');
           }}
           onCancel={() => {
-            void navigate(backTo);
+            void navigate(backTo, { replace: true });
           }}
         />
       )}

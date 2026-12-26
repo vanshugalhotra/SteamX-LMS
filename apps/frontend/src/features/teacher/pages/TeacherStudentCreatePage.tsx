@@ -16,7 +16,7 @@ export function TeacherStudentCreatePage() {
   const enrollStudents = useEnrollDeliveryStudents();
   const refreshPicker = useInvalidateEnrollableStudents(id);
   const backToRoster = () => {
-    void navigate(PATHS.teacher.deliveryStudents(id));
+    void navigate(PATHS.teacher.deliveryStudents(id), { replace: true });
   };
 
   let content;

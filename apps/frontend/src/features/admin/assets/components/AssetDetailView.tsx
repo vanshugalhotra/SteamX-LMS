@@ -39,7 +39,7 @@ export function AssetDetailView({ asset, backTo }: AssetDetailViewProps) {
 
   const onDelete = async () => {
     if (await removeAsset(asset.id)) {
-      void navigate(backTo, { state: { discardChanges: true } });
+      void navigate(backTo, { replace: true, state: { discardChanges: true } });
     } else {
       setConfirmDelete(false);
     }

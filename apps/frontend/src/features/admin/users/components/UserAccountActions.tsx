@@ -67,7 +67,7 @@ export function UserAccountActions({ user, resource, listPath }: UserAccountActi
         description={`The ${noun} account will be deleted permanently.`}
         onDelete={() => remove.mutateAsync(user.id)}
         onDeleted={() => {
-          void navigate(listPath, { state: { discardChanges: true } });
+          void navigate(listPath, { replace: true, state: { discardChanges: true } });
         }}
         onClose={() => {
           setConfirming(false);

@@ -16,6 +16,8 @@ export function useShowSavedTerm() {
     };
     // Deliveries need a current term, so an upcoming one offers nothing to do yet.
     toast.success(message, status === 'ACTIVE' ? { action: createDelivery } : undefined);
-    void navigate(withParams(PATHS.admin.subscriptions, { schoolId, status: 'ALL' }));
+    void navigate(withParams(PATHS.admin.subscriptions, { schoolId, status: 'ALL' }), {
+      replace: true,
+    });
   };
 }

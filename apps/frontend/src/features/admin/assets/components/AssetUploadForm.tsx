@@ -286,7 +286,7 @@ export function AssetUploadForm() {
               variant="secondary"
               className="border border-gray-200 bg-white text-gray-900 hover:bg-gray-100"
               disabled={busy && !processingOnServer}
-              onClick={() => void navigate(PATHS.admin.assets)}
+              onClick={() => void navigate(PATHS.admin.assets, { replace: true })}
             >
               {processingOnServer ? 'Back to library' : 'Cancel'}
             </Button>

@@ -74,6 +74,7 @@ export function TeacherAssignmentEditPage() {
         },
       });
       void navigate(PATHS.teacher.deliveryAssignment(id, updated.id), {
+        replace: true,
         state: { from: PATHS.teacher.deliveryAssignments(id), discardChanges: true },
       });
     } catch (error) {
@@ -190,7 +191,7 @@ export function TeacherAssignmentEditPage() {
             type="button"
             variant="secondary"
             onClick={() => {
-              void navigate(backTo);
+              void navigate(backTo, { replace: true });
             }}
             disabled={update.isPending}
           >

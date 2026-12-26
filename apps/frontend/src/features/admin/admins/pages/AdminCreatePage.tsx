@@ -6,7 +6,7 @@ import { AdminFormLayout } from '../components/AdminFormLayout';
 export function AdminCreatePage() {
   const navigate = useNavigate();
   const backToList = () => {
-    void navigate(PATHS.admin.admins);
+    void navigate(PATHS.admin.admins, { replace: true });
   };
 
   return (

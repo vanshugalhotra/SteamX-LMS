@@ -55,7 +55,7 @@ export function SubscriptionTermPage({ mode }: { mode: 'edit' | 'renew' }) {
           showSavedTerm(saved, 'Subscription renewed');
         }}
         onCancel={() => {
-          void navigate(backTo);
+          void navigate(backTo, { replace: true });
         }}
       />
     );

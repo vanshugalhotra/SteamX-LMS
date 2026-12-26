@@ -18,7 +18,7 @@ export function StudentEditPage() {
   const section = useClassSection(classId);
   const schoolNames = useSchoolNames();
   const backToList = () => {
-    void navigate(PATHS.admin.students);
+    void navigate(PATHS.admin.students, { replace: true });
   };
 
   // A teacher's id must not open the student form.

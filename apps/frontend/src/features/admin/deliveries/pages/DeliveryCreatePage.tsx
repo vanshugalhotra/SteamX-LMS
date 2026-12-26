@@ -31,10 +31,10 @@ export function DeliveryCreatePage() {
           presetSchool={presetSchool.school}
           presetCourseId={presetCourse.course?.id}
           onCreated={(delivery) => {
-            void navigate(PATHS.admin.deliveryTeachers(delivery.id), { state });
+            void navigate(PATHS.admin.deliveryTeachers(delivery.id), { replace: true, state });
           }}
           onCancel={() => {
-            void navigate(backTo);
+            void navigate(backTo, { replace: true });
           }}
         />
       )}

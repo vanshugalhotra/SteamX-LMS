@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
+import { BackButton } from '@/components/BackButton';
 import { CalendarDate } from '@/components/CalendarDate';
 import { PortalSearch } from '@/components/PortalSearch';
 import { useSession } from '@/features/auth/queries';
@@ -48,7 +49,10 @@ export function TeacherLayout() {
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur lg:px-8">
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
-            <CalendarDate />
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <BackButton dashboardPath={PATHS.teacher.dashboard} />
+              <CalendarDate />
+            </div>
             <div
               ref={setHeaderSlot}
               data-teacher-header-slot
