@@ -1,113 +1,136 @@
-import { useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation } from 'react-router';
+import { useEffect } from 'react';
+import { Menu } from 'lucide-react';
+import { Outlet, useLocation, useMatch } from 'react-router';
+import { AccountMenu } from '@/components/AccountMenu';
 import { CalendarDate } from '@/components/CalendarDate';
-import { PortalSearch } from '@/components/PortalSearch';
-import { useSession } from '@/features/auth/queries';
-import { PATHS } from '@/lib/paths';
 import { PortalIcon } from '@/components/PortalIcon';
+import { PortalSearch, type ListSearch, type PortalSearchItem } from '@/components/PortalSearch';
+import type { Delivery } from '@/features/deliveries/model/types';
+import { PATHS } from '@/lib/paths';
+import { usePortalDrawer } from '@/lib/use-portal-drawer';
+import { useActiveTeacherDeliveries } from '../deliveries/queries';
 import { TeacherSidebar } from './TeacherSidebar';
 
-export interface TeacherOutletContext {
-  headerSlot: HTMLElement | null;
-  setHeaderSlotActive: (active: boolean) => void;
+const APP_TITLE = 'SteamX LMS';
+
+const PAGES: PortalSearchItem[] = [
+  {
+    label: 'Dashboard',
+    to: PATHS.teacher.dashboard,
+    group: 'Teaching',
+    icon: <PortalIcon name="dashboard" />,
+  },
+  {
+    label: 'My deliveries',
+    to: PATHS.teacher.deliveries,
+    group: 'Teaching',
+    icon: <PortalIcon name="deliveries" />,
+  },
+  {
+    label: 'Assignments',
+    to: PATHS.teacher.assignments,
+    group: 'Teaching',
+    icon: <PortalIcon name="assignments" />,
+  },
+  {
+    label: 'Change password',
+    to: PATHS.changePassword,
+    group: 'Account',
+    icon: <PortalIcon name="resets" />,
+  },
+];
+
+function deliveryPages(deliveries: Delivery[]): PortalSearchItem[] {
+  return deliveries.map(({ id, label, course }) => ({
+    label,
+    to: PATHS.teacher.delivery(id),
+    group: course.title,
+    icon: <PortalIcon name="deliveries" />,
+  }));
+}
+
+function listSearches(deliveries: Delivery[]): ListSearch[] {
+  return [
+    {
+      name: 'assignments',
+      to: PATHS.teacher.assignments,
+      icon: <PortalIcon name="assignments" />,
+    },
+    ...deliveries.map(({ id, label, course }) => ({
+      name: `students in ${label}`,
+      to: PATHS.teacher.deliveryStudents(id),
+      // One class can take several courses.
+      group: course.title,
+      icon: <PortalIcon name="students" />,
+    })),
+  ];
 }
 
 export function TeacherLayout() {
-  const profile = useSession();
-  const location = useLocation();
-  const previousPathname = useRef(location.pathname);
-  const mainRef = useRef<HTMLElement>(null);
-  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
-  const [headerSlotActive, setHeaderSlotActive] = useState(false);
+  const { menuOpen, openMenu, closeMenu, menuButtonRef, mainRef } = usePortalDrawer();
+  const { pathname } = useLocation();
+  const deliveryId = useMatch(`${PATHS.teacher.deliveries}/:id/*`)?.params.id;
+  const deliveries = useActiveTeacherDeliveries().data ?? [];
 
+  const section =
+    deliveries.find(({ id }) => id === deliveryId)?.label ??
+    PAGES.find(({ to }) => pathname === to || pathname.startsWith(`${to}/`))?.label;
   useEffect(() => {
-    if (previousPathname.current === location.pathname) return;
-    previousPathname.current = location.pathname;
-    mainRef.current?.focus();
-  }, [location.pathname]);
-
-  useEffect(() => {
-    const handleShortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        const search = document.querySelector<HTMLInputElement>(
-          '[data-teacher-header-slot] input[type="search"], input[aria-label="Search classes and assignments"]',
-        );
-        search?.focus();
-      }
-    };
-    window.addEventListener('keydown', handleShortcut);
+    document.title = section ? `${section} · ${APP_TITLE}` : APP_TITLE;
     return () => {
-      window.removeEventListener('keydown', handleShortcut);
+      document.title = APP_TITLE;
     };
-  }, []);
+  }, [section]);
 
   return (
-    <div className="flex min-h-svh flex-col bg-white lg:flex-row">
-      <TeacherSidebar />
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur lg:px-8">
+    <div className="flex min-h-svh bg-white">
+      <a
+        href="#teacher-main"
+        inert={menuOpen}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-brand-navy focus:shadow-lg focus-visible:ring-4 focus-visible:ring-ring/40"
+      >
+        Skip to main content
+      </a>
+      <TeacherSidebar isOpen={menuOpen} onClose={closeMenu} deliveries={deliveries} />
+      <div id="teacher-content" className="min-w-0 flex-1" inert={menuOpen}>
+        <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/95 px-3 py-3 shadow-sm backdrop-blur sm:px-5 lg:px-8">
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <CalendarDate />
-            </div>
-            <div
-              ref={setHeaderSlot}
-              data-teacher-header-slot
-              className="flex w-full min-w-0 max-w-130 justify-self-center *:w-full"
-            >
-              {!headerSlotActive && (
-                <PortalSearch
-                  items={[
-                    {
-                      label: 'Dashboard',
-                      to: PATHS.teacher.dashboard,
-                      group: 'Teaching',
-                      icon: <PortalIcon name="dashboard" />,
-                    },
-                    {
-                      label: 'My deliveries',
-                      to: PATHS.teacher.deliveries,
-                      group: 'Teaching',
-                      icon: <PortalIcon name="deliveries" />,
-                    },
-                    {
-                      label: 'Assignments',
-                      to: PATHS.teacher.assignments,
-                      group: 'Teaching',
-                      icon: <PortalIcon name="assignments" />,
-                    },
-                  ]}
-                  placeholder="Search or jump to a page"
-                  ariaLabel="Search or jump to a page"
-                />
-              )}
-            </div>
-            <div
-              role="group"
-              aria-label={`${profile?.name ?? 'Teacher'}, teacher`}
-              className="flex min-w-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 text-brand-navy shadow-sm sm:pr-3"
-            >
-              <span
-                aria-hidden="true"
-                className="grid size-9 shrink-0 place-items-center rounded-full bg-coral-500 text-xs font-semibold text-brand-navy"
+              <button
+                ref={menuButtonRef}
+                type="button"
+                aria-label="Open navigation menu"
+                aria-expanded={menuOpen}
+                aria-controls="teacher-navigation"
+                onClick={openMenu}
+                className="grid size-11 shrink-0 place-items-center rounded-xl border border-gray-200 bg-white outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 lg:hidden"
               >
-                {profile?.name.trim().charAt(0).toUpperCase() ?? 'T'}
-              </span>
-              <div className="min-w-0 leading-tight max-sm:sr-only">
-                <p className="truncate text-xs font-medium">{profile?.name ?? 'Teacher'}</p>
-                <p className="text-[10px] text-gray-600">Teacher</p>
+                <Menu className="size-5" aria-hidden="true" />
+              </button>
+              {/* No room for it next to search on a phone. */}
+              <div className="max-sm:hidden">
+                <CalendarDate />
               </div>
             </div>
+            <PortalSearch
+              items={[...PAGES, ...deliveryPages(deliveries)]}
+              quickActions={PAGES}
+              listSearches={listSearches(deliveries)}
+              placeholder="Search or jump to a page"
+              ariaLabel="Search or jump to a page"
+              className="min-w-0 justify-self-center"
+            />
+            <AccountMenu />
           </div>
         </header>
         <main
           ref={mainRef}
+          id="teacher-main"
           tabIndex={-1}
           aria-label="Teacher portal"
           className="space-y-6 p-5 lg:p-8"
         >
-          <Outlet context={{ headerSlot, setHeaderSlotActive } satisfies TeacherOutletContext} />
+          <Outlet />
         </main>
       </div>
     </div>

@@ -25,7 +25,7 @@ vi.mock('./api/api', () => ({
 describe('teacher dashboard queries', () => {
   it('loads independent dashboard resources under stable query keys', async () => {
     vi.mocked(fetchTeacherDashboardDeliveries).mockResolvedValue([]);
-    vi.mocked(fetchTeacherDashboardToGrade).mockResolvedValue({ total: 0, items: [] });
+    vi.mocked(fetchTeacherDashboardToGrade).mockResolvedValue({ total: 0, assignments: [] });
     vi.mocked(fetchTeacherDashboardAssignments).mockResolvedValue({
       dueSoon: { total: 0, items: [] },
       overdue: { total: 0, items: [] },
@@ -54,7 +54,10 @@ describe('teacher dashboard queries', () => {
       expect(result.current.attention.isSuccess).toBe(true);
     });
     expect(client.getQueryData(teacherDashboardKeys.deliveries())).toEqual([]);
-    expect(client.getQueryData(teacherDashboardKeys.toGrade())).toEqual({ total: 0, items: [] });
+    expect(client.getQueryData(teacherDashboardKeys.toGrade())).toEqual({
+      total: 0,
+      assignments: [],
+    });
     expect(fetchTeacherDashboardAssignments).toHaveBeenCalledOnce();
     expect(fetchTeacherDashboardStudentsAttention).toHaveBeenCalledOnce();
     client.clear();

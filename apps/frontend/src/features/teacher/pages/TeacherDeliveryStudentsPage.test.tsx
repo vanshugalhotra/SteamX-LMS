@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   useDeliveryEnrollments: vi.fn(),
   useStudentProgressList: vi.fn(),
   enroll: vi.fn(),
+  invalidateProgress: vi.fn(),
   remove: vi.fn(),
   toastSuccess: vi.fn(),
 }));
@@ -20,6 +21,7 @@ vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess } }));
 vi.mock('@/features/deliveries/queries', () => ({
   useDelivery: mocks.useDelivery,
   useStudentProgressList: mocks.useStudentProgressList,
+  useInvalidateStudentProgress: () => mocks.invalidateProgress,
   useEnrollableStudentSearch: () => ({
     options: [
       { value: 'st8', label: 'Pia Park' },
@@ -46,11 +48,15 @@ vi.mock('@/features/admin/users/components/ResetCredentialDialog', () => ({
   ResetCredentialDialog: (props: {
     user: { id: string; name: string; steamxId: string };
     onClose: () => void;
+    onSuccess?: () => void;
   }) => (
     <div role="dialog" aria-label="Reset stub">
       reset:{props.user.id}:{props.user.name}:{props.user.steamxId}
       <button type="button" onClick={props.onClose}>
         close
+      </button>
+      <button type="button" onClick={props.onSuccess}>
+        reset done
       </button>
     </div>
   ),
@@ -108,6 +114,7 @@ function student(over: Partial<StudentProgress> = {}): StudentProgress {
     assignments: { notSubmitted: 1, submitted: 0, graded: 1 },
     averageGradePercent: 85,
     averageGradeLevel: '4-',
+    mustChangePassword: false,
     ...over,
   };
 }
@@ -375,6 +382,25 @@ describe('TeacherDeliveryStudentsPage', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'close' }));
     expect(screen.queryByRole('dialog', { name: 'Reset stub' })).not.toBeInTheDocument();
+  });
+
+  it('marks students who still have a temporary password', () => {
+    mockProgress([
+      student({ mustChangePassword: true }),
+      student({ id: 'st3', name: 'New Kid', mustChangePassword: false }),
+    ]);
+    renderPage();
+    expect(screen.getAllByText('Temporary password')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Sam Student' }).closest('li')).toHaveTextContent(
+      'Temporary password',
+    );
+  });
+
+  it('reloads the list after a reset, so the badge shows', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset password for Sam Student' }));
+    await userEvent.click(screen.getByRole('button', { name: 'reset done' }));
+    expect(mocks.invalidateProgress).toHaveBeenCalledOnce();
   });
 
   it('links Create student to the delivery create page', () => {

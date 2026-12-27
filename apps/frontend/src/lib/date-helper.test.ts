@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime, formatDayMonthTime, formatDayMonthYear } from './date-helper';
+import {
+  describeDaysAgo,
+  formatDate,
+  formatDateTime,
+  formatDayMonthTime,
+  formatDayMonthYear,
+} from './date-helper';
 
 describe('formatDate', () => {
   it('formats dates with the provided locale and options', () => {
@@ -42,5 +48,14 @@ describe('formatDayMonthYear', () => {
 describe('formatDayMonthTime', () => {
   it('formats in en-IN without the year', () => {
     expect(formatDayMonthTime(LOCAL_TIME)).toBe('25 Dec, 3:05 pm');
+  });
+});
+
+describe('describeDaysAgo', () => {
+  it('counts calendar days, not 24-hour periods', () => {
+    const now = new Date('2026-12-25T01:00:00');
+    expect(describeDaysAgo('2026-12-25T00:30:00', now)).toBe('today');
+    expect(describeDaysAgo('2026-12-24T23:00:00', now)).toBe('yesterday');
+    expect(describeDaysAgo('2026-12-18T23:00:00', now)).toBe('7 days ago');
   });
 });

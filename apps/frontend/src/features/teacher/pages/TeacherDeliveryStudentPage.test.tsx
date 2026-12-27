@@ -71,9 +71,11 @@ function mockStudent(over: Record<string, unknown> = {}) {
   });
 }
 
-function renderPage() {
+function renderPage(state?: { from: string }) {
   return render(
-    <MemoryRouter initialEntries={[PATHS.teacher.deliveryStudent('d1', 'st1')]}>
+    <MemoryRouter
+      initialEntries={[{ pathname: PATHS.teacher.deliveryStudent('d1', 'st1'), state }]}
+    >
       <Routes>
         <Route
           path={PATHS.teacher.deliveryStudent(':id', ':studentId')}
@@ -91,6 +93,18 @@ beforeEach(() => {
 });
 
 describe('TeacherDeliveryStudentPage', () => {
+  it('goes back to the dashboard when opened from it, else to the students', () => {
+    const { unmount } = renderPage({ from: PATHS.teacher.dashboard });
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      PATHS.teacher.dashboard,
+    );
+    unmount();
+
+    renderPage();
+    expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
+  });
+
   it('lists lessons by module with completion dates', () => {
     renderPage();
     expect(mocks.useStudentProgress).toHaveBeenCalledWith('d1', 'st1');

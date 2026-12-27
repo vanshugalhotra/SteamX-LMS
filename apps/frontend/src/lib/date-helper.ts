@@ -33,3 +33,19 @@ export function formatDayMonthTime(date: string): string {
     minute: '2-digit',
   });
 }
+
+const DAY_MS = 86_400_000;
+
+/** Calendar days between two local midnights, negative when `to` is earlier. */
+export function calendarDaysBetween(from: Date, to: Date): number {
+  const midnight = (date: Date) => new Date(date).setHours(0, 0, 0, 0);
+  // Rounding absorbs daylight saving shifts.
+  return Math.round((midnight(to) - midnight(from)) / DAY_MS);
+}
+
+/** "today", "yesterday" or "7 days ago". */
+export function describeDaysAgo(value: string, now = new Date()): string {
+  const days = calendarDaysBetween(new Date(value), now);
+  if (days <= 0) return 'today';
+  return days === 1 ? 'yesterday' : `${String(days)} days ago`;
+}

@@ -335,7 +335,7 @@ export const router = createBrowserRouter([
           const { TeacherLayout } = await import('@/features/teacher/components/TeacherLayout');
           return { Component: TeacherLayout };
         },
-        children: [
+        children: insideLayout(PATHS.teacher.base, [
           {
             path: PATHS.teacher.dashboard,
             lazy: async () => {
@@ -457,7 +457,7 @@ export const router = createBrowserRouter([
             },
           },
           { path: PATHS.teacher.base, loader: () => redirect(PATHS.teacher.dashboard) },
-        ],
+        ]),
       },
       {
         loader: roleProtectedLoader('student'),

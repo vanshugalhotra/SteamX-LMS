@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router';
+import { usePortalDrawer } from '@/lib/use-portal-drawer';
 import { findNavItem } from '../nav';
 import { AdminHeader } from './AdminHeader';
 import { AdminSidebar } from './AdminSidebar';
@@ -7,13 +8,8 @@ import { AdminSidebar } from './AdminSidebar';
 const APP_TITLE = 'SteamX LMS';
 
 export function AdminLayout() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const mainRef = useRef<HTMLElement>(null);
-  const wasMenuOpen = useRef(false);
-  const focusRouteAfterClose = useRef(false);
+  const { menuOpen, openMenu, closeMenu, menuButtonRef, mainRef } = usePortalDrawer();
   const location = useLocation();
-  const previousPathname = useRef(location.pathname);
   const section = findNavItem(location.pathname)?.label;
 
   useEffect(() => {
@@ -22,51 +18,6 @@ export function AdminLayout() {
       document.title = APP_TITLE;
     };
   }, [section]);
-
-  useEffect(() => {
-    if (previousPathname.current === location.pathname) return;
-    previousPathname.current = location.pathname;
-    const drawerWasOpen = wasMenuOpen.current;
-    focusRouteAfterClose.current = drawerWasOpen;
-    setMenuOpen(false);
-    if (!drawerWasOpen) mainRef.current?.focus();
-  }, [location.pathname]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
-    };
-    const desktopBreakpoint =
-      typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 64rem)') : undefined;
-    const closeOnDesktop = (event: MediaQueryListEvent) => {
-      if (!event.matches) return;
-      focusRouteAfterClose.current = true;
-      setMenuOpen(false);
-    };
-
-    document.addEventListener('keydown', closeOnEscape);
-    desktopBreakpoint?.addEventListener('change', closeOnDesktop);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', closeOnEscape);
-      desktopBreakpoint?.removeEventListener('change', closeOnDesktop);
-    };
-  }, [menuOpen]);
-
-  useEffect(() => {
-    if (menuOpen) {
-      wasMenuOpen.current = true;
-    } else if (wasMenuOpen.current) {
-      if (focusRouteAfterClose.current) mainRef.current?.focus();
-      else menuButtonRef.current?.focus();
-      focusRouteAfterClose.current = false;
-      wasMenuOpen.current = false;
-    }
-  }, [menuOpen]);
 
   return (
     <div className="flex min-h-svh flex-col bg-white lg:flex-row">
@@ -77,20 +28,9 @@ export function AdminLayout() {
       >
         Skip to main content
       </a>
-      <AdminSidebar
-        isOpen={menuOpen}
-        onClose={() => {
-          setMenuOpen(false);
-        }}
-      />
+      <AdminSidebar isOpen={menuOpen} onClose={closeMenu} />
       <div id="admin-content" className="min-w-0 flex-1" inert={menuOpen}>
-        <AdminHeader
-          menuOpen={menuOpen}
-          menuButtonRef={menuButtonRef}
-          onMenuOpen={() => {
-            setMenuOpen(true);
-          }}
-        />
+        <AdminHeader menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuOpen={openMenu} />
         <main
           ref={mainRef}
           id="admin-main"

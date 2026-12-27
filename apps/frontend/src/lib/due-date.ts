@@ -1,10 +1,6 @@
-import { formatDate } from '@/lib/date-helper';
+import { calendarDaysBetween, formatDate } from '@/lib/date-helper';
 
 const DAY_MS = 86_400_000;
-
-function startOfDay(date: Date) {
-  return new Date(date).setHours(0, 0, 0, 0);
-}
 
 /**
  * "Due today, 3:05 PM", "Due in 5 days" or "Due 7 days ago". Never "overdue": late work is still
@@ -12,9 +8,7 @@ function startOfDay(date: Date) {
  */
 export function describeDueDate(dueAt: string | null, now = new Date()) {
   if (!dueAt) return 'No due date';
-  const due = new Date(dueAt);
-  // Calendar days between two local midnights; rounding absorbs daylight saving shifts.
-  const days = Math.round((startOfDay(due) - startOfDay(now)) / DAY_MS);
+  const days = calendarDaysBetween(now, new Date(dueAt));
   const time = formatDate(dueAt, undefined, { timeStyle: 'short' });
   if (days === 0) return `Due today, ${time}`;
   if (days === 1) return `Due tomorrow, ${time}`;

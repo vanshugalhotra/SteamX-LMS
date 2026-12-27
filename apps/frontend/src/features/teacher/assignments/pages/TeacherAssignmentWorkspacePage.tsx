@@ -1,7 +1,4 @@
 import { useQueries } from '@tanstack/react-query';
-import { useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { useOutletContext } from 'react-router';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
@@ -13,7 +10,6 @@ import { getDeliveryStatus, isDeliveryBlocked } from '@/features/deliveries/mode
 import type { Delivery } from '@/features/deliveries/model/types';
 import { useTeacherDeliverySearch } from '@/features/teacher/deliveries/queries';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
-import type { TeacherOutletContext } from '../../components/TeacherLayout';
 import { AssignmentRow } from '../components/AssignmentRow';
 import { NewAssignmentButtons } from '../components/NewAssignmentButtons';
 import { ASSIGNMENT_VIEWS, TEACHER_ASSIGNMENT_PAGE_SIZE, type AssignmentView } from '../config';
@@ -57,18 +53,6 @@ export function TeacherAssignmentWorkspacePage() {
   const list = useUrlListParams();
   const [view, setView] = list.option('view', VIEWS);
   const [past, setPast] = list.option('past', PAST_OPTIONS);
-  const outletContext = useOutletContext<TeacherOutletContext | null>();
-  const headerSlot = outletContext?.headerSlot ?? null;
-  const setHeaderSlotActive = outletContext?.setHeaderSlotActive;
-
-  useEffect(() => {
-    if (!setHeaderSlotActive) return;
-    setHeaderSlotActive(true);
-    return () => {
-      setHeaderSlotActive(false);
-    };
-  }, [setHeaderSlotActive]);
-
   const deliveries = useTeacherDeliverySearch(undefined, true);
   const currentDeliveries = (deliveries.data ?? []).filter((item) => !isDeliveryBlocked(item));
   const shownDeliveries = past === 'show' ? (deliveries.data ?? []) : currentDeliveries;
@@ -143,20 +127,6 @@ export function TeacherAssignmentWorkspacePage() {
 
   return (
     <section className="space-y-6" aria-labelledby="teacher-assignment-workspace-title">
-      {headerSlot &&
-        createPortal(
-          <SearchBox
-            value={list.search}
-            onChange={list.setSearch}
-            placeholder="Search classes and assignments"
-            label="Search classes and assignments"
-            maxLength={LIST_SEARCH_MAX_LENGTH}
-            shortcut
-            iconPosition="start"
-          />,
-          headerSlot,
-        )}
-
       <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative max-w-2xl">
           <h1 id="teacher-assignment-workspace-title" className="text-2xl font-semibold">
@@ -185,6 +155,13 @@ export function TeacherAssignmentWorkspacePage() {
       </BrandBackdrop>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <SearchBox
+          value={list.search}
+          onChange={list.setSearch}
+          label="Search classes and assignments"
+          placeholder="Search classes and assignments"
+          maxLength={LIST_SEARCH_MAX_LENGTH}
+        />
         <ListToolbar
           variant="segmented"
           className="flex-wrap"

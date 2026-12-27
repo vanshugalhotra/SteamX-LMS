@@ -95,6 +95,8 @@ export interface StudentProgress {
   name: string;
   steamxId: string;
   classSection: { className: string; sectionName: string };
+  /** Still has the password an admin or teacher gave them. */
+  mustChangePassword: boolean;
   lessonsCompleted: number;
   lessonsTotal: number;
   assignments: { notSubmitted: number; submitted: number; graded: number };

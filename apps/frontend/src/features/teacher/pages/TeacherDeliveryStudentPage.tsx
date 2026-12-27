@@ -1,16 +1,18 @@
 /** Read-only: how one student is doing in a delivery, lesson by lesson and assignment by assignment. */
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { Badge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button-link';
 import { RecordError } from '@/components/ui/record-error';
 import { SteamxIdCell } from '@/features/admin/users/components/SteamxIdCell';
+import { getReturnPath } from '@/features/auth/model/redirects';
 import type {
   StudentAssignmentProgress,
   StudentLessonProgress,
   StudentProgressDetail,
 } from '@/features/deliveries/model/types';
 import { useStudentProgress } from '@/features/deliveries/queries';
+import { isTeacherDashboard } from '@/features/teacher/dashboard/return-path';
 import { formatDate } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
 import { useReturnState } from '@/lib/use-return-state';
@@ -176,7 +178,8 @@ function StudentDetails({
 export function TeacherDeliveryStudentPage() {
   const { id = '', studentId = '' } = useParams();
   const { data: student, isPending, error, refetch } = useStudentProgress(id, studentId);
-  const backTo = PATHS.teacher.deliveryStudents(id);
+  const backTo = getReturnPath(useLocation().state) ?? PATHS.teacher.deliveryStudents(id);
+  const fromDashboard = isTeacherDashboard(backTo);
 
   let content;
   if (isPending) {
@@ -191,7 +194,7 @@ export function TeacherDeliveryStudentPage() {
         resource="Student"
         error={error}
         backTo={backTo}
-        backLabel="Back to students"
+        backLabel={fromDashboard ? 'Back to dashboard' : 'Back to students'}
         onRetry={() => void refetch()}
       />
     );
@@ -204,7 +207,7 @@ export function TeacherDeliveryStudentPage() {
       title={student?.name ?? 'Student'}
       subtitle="Progress in this delivery. Only released lessons and published assignments are counted."
       backTo={backTo}
-      backLabel="Students"
+      backLabel={fromDashboard ? 'Dashboard' : 'Students'}
     >
       {content}
     </FormPageLayout>

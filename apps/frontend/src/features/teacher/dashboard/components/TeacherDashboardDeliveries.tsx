@@ -1,123 +1,85 @@
+/** One short row per delivery with its next step. The My deliveries page has the full cards. */
 import { Link } from 'react-router';
-import { Badge } from '@/components/ui/badge';
+import { ButtonLink } from '@/components/ui/button-link';
 import { PATHS } from '@/lib/paths';
+import { plural } from '@/lib/plural';
+import { describeSubscriptionEnd } from '../../deliveries/subscription-end';
 import type { TeacherDashboardDelivery } from '../model/types';
-import { DashboardEmptyState, DashboardPanel } from './DashboardPanel';
-import { formatDayMonthYear } from '@/lib/date-helper';
+import { DashboardPanel, DashboardPanelFooter, dashboardTextLinkClass } from './DashboardPanel';
 
-function DeliveryCard({ delivery }: { delivery: TeacherDashboardDelivery }) {
-  const nudge =
-    delivery.releaseNudge === 'RUNNING_OUT'
-      ? 'Most released lesson work is complete, and additional lessons remain.'
-      : delivery.releaseNudge === 'NOTHING_RELEASED'
-        ? 'No lessons have been released for enrolled students yet.'
-        : null;
+const MAX_ROWS = 8;
 
+interface NextStep {
+  note: string;
+  action?: { label: string; to: string };
+}
+
+function getNextStep(delivery: TeacherDashboardDelivery): NextStep | null {
+  const { deliveryId, ungradedSubmissions } = delivery;
+  if (!delivery.subscriptionActive) {
+    const waiting =
+      ungradedSubmissions > 0 ? ` ${plural(ungradedSubmissions, 'submission')} waiting.` : '';
+    return {
+      note: `No current subscription. You can't grade or release. Ask your SteamX admin to renew it.${waiting}`,
+    };
+  }
+  if (delivery.enrolledStudents === 0) {
+    return {
+      note: 'No students yet.',
+      action: { label: 'Add students', to: PATHS.teacher.deliveryStudents(deliveryId) },
+    };
+  }
+  if (delivery.releaseNudge === null) return null;
+  return {
+    note:
+      delivery.releaseNudge === 'NOTHING_RELEASED'
+        ? 'Nothing released yet. Students see no lessons.'
+        : 'Students have almost finished. Release the next lesson.',
+    action: { label: 'Release lessons', to: PATHS.teacher.delivery(deliveryId) },
+  };
+}
+
+/** Something to do first, then the rest, then the ones the teacher can't work in. */
+function rank(delivery: TeacherDashboardDelivery) {
+  if (!delivery.subscriptionActive) return 2;
+  return getNextStep(delivery) ? 0 : 1;
+}
+
+function DeliveryRow({ delivery }: { delivery: TeacherDashboardDelivery }) {
+  const { deliveryId, label, courseTitle, subscriptionEndsOn } = delivery;
+  const nextStep = getNextStep(delivery);
   return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white">
-      <div className="flex flex-1 flex-col gap-5 p-5">
-        <div className="min-w-0">
-          <Link
-            to={PATHS.teacher.delivery(delivery.deliveryId)}
-            className="rounded-sm text-[15px] font-semibold text-brand-navy underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
-          >
-            {delivery.courseTitle}
-          </Link>
-          <p className="mt-1 text-xs text-gray-600">
-            {delivery.label} · {delivery.academicYear}
-          </p>
-          {!delivery.subscriptionActive && (
-            <p className="mt-2">
-              <Badge variant="warning">No current subscription</Badge>
-            </p>
-          )}
-          {delivery.subscriptionEndsOn && (
-            <p className="mt-2 inline-flex rounded-full bg-yellow-100 px-3 py-1 text-xs font-medium text-brand-navy">
-              Subscription ending soon · {formatDayMonthYear(delivery.subscriptionEndsOn)}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <div className="mb-2 flex items-baseline justify-between gap-2 text-xs text-gray-600">
-            <span>Average lesson progress</span>
-            <span className="font-semibold text-brand-navy">
-              {delivery.averageProgressPercent}%
-            </span>
-          </div>
-          <div
-            role="progressbar"
-            aria-label={`Average lesson progress for ${delivery.courseTitle}`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={delivery.averageProgressPercent}
-            className="h-2 overflow-hidden rounded-full bg-gray-100"
-          >
-            <div
-              className="h-full rounded-full bg-teal-500"
-              style={{ width: `${String(delivery.averageProgressPercent)}%` }}
-            />
-          </div>
-          <p className="mt-2 text-xs text-gray-600">
-            {delivery.releasedLessons} of {delivery.totalLessons} lessons released
-          </p>
-        </div>
-
-        <dl className="flex gap-7">
-          <div>
-            <dt className="text-xs text-gray-600">Active enrollments</dt>
-            <dd className="text-xl font-bold tracking-tight text-brand-navy">
-              {delivery.enrolledStudents.toLocaleString()}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-gray-600">Lessons released</dt>
-            <dd className="text-xl font-bold tracking-tight text-brand-navy">
-              {delivery.releasedLessons}/{delivery.totalLessons}
-            </dd>
-          </div>
-        </dl>
-
-        {nudge && (
-          <p className="rounded-lg border-l-4 border-yellow-400 bg-yellow-50 px-3 py-2 text-xs leading-relaxed text-gray-700">
-            {nudge}
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 sm:px-6">
+      <div className="min-w-0 flex-1 basis-64 space-y-1">
+        <Link to={PATHS.teacher.delivery(deliveryId)} className={dashboardTextLinkClass}>
+          {label}
+        </Link>
+        <p className="text-xs text-gray-600">
+          {courseTitle} · {delivery.academicYear}
+        </p>
+        <p className="text-xs text-gray-600">
+          {plural(delivery.enrolledStudents, 'student')} · {delivery.releasedLessons} of{' '}
+          {plural(delivery.totalLessons, 'lesson')} released · {delivery.averageProgressPercent}%
+          average progress
+        </p>
+        {nextStep && <p className="text-xs font-medium text-warning-ink">{nextStep.note}</p>}
+        {subscriptionEndsOn && (
+          <p className="text-xs font-medium text-warning-ink">
+            {describeSubscriptionEnd(subscriptionEndsOn)}
           </p>
         )}
       </div>
-      <div
-        className={`flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3 ${
-          delivery.ungradedSubmissions > 0
-            ? 'border-coral-200 bg-coral-50'
-            : 'border-gray-200 bg-gray-50'
-        }`}
-      >
-        <div>
-          <p className="text-sm font-semibold text-brand-navy">
-            {delivery.ungradedSubmissions === 0
-              ? 'No submissions awaiting grading'
-              : `${delivery.ungradedSubmissions.toLocaleString()} ${
-                  delivery.ungradedSubmissions === 1 ? 'submission' : 'submissions'
-                } to grade`}
-          </p>
-          <p className="text-xs text-gray-600">
-            {delivery.ungradedSubmissions === 0 ? 'No ungraded work reported' : 'Awaiting review'}
-          </p>
-        </div>
-        <Link
-          to={
-            delivery.ungradedSubmissions > 0
-              ? PATHS.teacher.deliveryAssignments(delivery.deliveryId)
-              : PATHS.teacher.delivery(delivery.deliveryId)
-          }
-          className="inline-flex min-h-9 items-center rounded-lg bg-coral-500 px-4 text-sm font-semibold text-brand-navy outline-none hover:bg-coral-600 focus-visible:ring-4 focus-visible:ring-ring/40"
+      {nextStep?.action && (
+        <ButtonLink
+          to={nextStep.action.to}
+          variant="secondary"
+          size="sm"
+          aria-label={`${nextStep.action.label} in ${label}, ${courseTitle}`}
         >
-          {delivery.ungradedSubmissions > 0 ? 'Review assignments' : 'View delivery'}
-          <span aria-hidden="true" className="ml-2">
-            →
-          </span>
-        </Link>
-      </div>
-    </article>
+          {nextStep.action.label}
+        </ButtonLink>
+      )}
+    </li>
   );
 }
 
@@ -126,26 +88,23 @@ export function TeacherDashboardDeliveries({
 }: {
   deliveries: TeacherDashboardDelivery[];
 }) {
+  const rows = [...deliveries].sort((a, b) => rank(a) - rank(b)).slice(0, MAX_ROWS);
   return (
     <DashboardPanel
       title="My deliveries"
       titleId="teacher-dashboard-deliveries-title"
-      note={`${deliveries.length.toLocaleString()} active ${
-        deliveries.length === 1 ? 'delivery' : 'deliveries'
-      }`}
+      note={`${deliveries.length.toLocaleString()} active`}
     >
-      {deliveries.length === 0 ? (
-        <DashboardEmptyState
-          title="No active deliveries yet"
-          description="Deliveries assigned to you will appear here with their enrollment and lesson progress."
-        />
-      ) : (
-        <div className="grid gap-4 p-4 sm:p-5 xl:grid-cols-2">
-          {deliveries.map((delivery) => (
-            <DeliveryCard key={delivery.deliveryId} delivery={delivery} />
-          ))}
-        </div>
-      )}
+      <ul className="divide-y divide-gray-200">
+        {rows.map((delivery) => (
+          <DeliveryRow key={delivery.deliveryId} delivery={delivery} />
+        ))}
+      </ul>
+      <DashboardPanelFooter>
+        <Link to={PATHS.teacher.deliveries} className={dashboardTextLinkClass}>
+          All deliveries
+        </Link>
+      </DashboardPanelFooter>
     </DashboardPanel>
   );
 }

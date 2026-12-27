@@ -15,6 +15,7 @@ import {
 import type {
   TeacherAssignmentsResponse,
   TeacherDashboardDelivery,
+  TeacherStudentAttentionItem,
   TeacherStudentsAttentionResponse,
   TeacherToGradeResponse,
 } from '../model/types';
@@ -26,7 +27,10 @@ vi.mock('../api/api', () => ({
   fetchTeacherDashboardStudentsAttention: vi.fn(),
   fetchTeacherDashboardToGrade: vi.fn(),
 }));
+vi.mock('../../deliveries/queries', () => ({ useActiveTeacherDeliveries: () => ({ data: [] }) }));
 vi.mock('@/features/auth/queries', () => ({ useSession: vi.fn() }));
+
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
 const delivery: TeacherDashboardDelivery = {
   deliveryId: 'delivery-1',
@@ -43,23 +47,29 @@ const delivery: TeacherDashboardDelivery = {
   totalLessons: 4,
   releaseNudge: 'RUNNING_OUT',
   subscriptionActive: true,
-  subscriptionEndsOn: '2026-12-29',
+  subscriptionEndsOn: null,
 };
 
 const toGrade: TeacherToGradeResponse = {
-  total: 3,
-  items: [
+  total: 15,
+  assignments: [
     {
-      submissionId: 'submission-1',
       assignmentId: 'assignment-1',
       assignmentTitle: 'Label the robot',
       deliveryId: 'delivery-1',
       deliveryLabel: 'Grade 7',
       courseTitle: 'Electronics Lab',
-      studentId: 'student-1',
-      studentName: 'Aarav Mehta',
-      submittedAt: '2026-12-17T10:00:00.000Z',
-      isLate: true,
+      waitingCount: 12,
+      oldestSubmittedAt: daysAgo(7),
+    },
+    {
+      assignmentId: 'assignment-2',
+      assignmentTitle: 'Design journal',
+      deliveryId: 'delivery-1',
+      deliveryLabel: 'Grade 7',
+      courseTitle: 'Electronics Lab',
+      waitingCount: 3,
+      oldestSubmittedAt: daysAgo(1),
     },
   ],
 };
@@ -80,7 +90,21 @@ const assignments: TeacherAssignmentsResponse = {
       },
     ],
   },
-  overdue: { total: 0, items: [] },
+  overdue: {
+    total: 1,
+    items: [
+      {
+        assignmentId: 'past-assignment',
+        title: 'Name the parts',
+        deliveryId: 'delivery-1',
+        deliveryLabel: 'Grade 7',
+        courseTitle: 'Electronics Lab',
+        dueAt: daysAgo(3),
+        submittedCount: 10,
+        enrolledCount: 12,
+      },
+    ],
+  },
   drafts: {
     total: 1,
     items: [
@@ -96,37 +120,41 @@ const assignments: TeacherAssignmentsResponse = {
   },
 };
 
+function attentionItem(
+  id: string,
+  studentName: string,
+  overrides: Partial<TeacherStudentAttentionItem> = {},
+): TeacherStudentAttentionItem {
+  return {
+    studentId: id,
+    studentName,
+    deliveryId: 'delivery-1',
+    deliveryLabel: 'Grade 7',
+    courseTitle: 'Electronics Lab',
+    reason: 'OVERDUE_NOT_SUBMITTED',
+    lastActivityAt: null,
+    overdueCount: 2,
+    ...overrides,
+  };
+}
+
 const attention: TeacherStudentsAttentionResponse = {
-  total: 15,
+  total: 2,
   items: [
-    {
-      studentId: 'student-2',
-      studentName: 'Diya Sharma',
-      deliveryId: 'delivery-1',
-      deliveryLabel: 'Grade 7',
-      courseTitle: 'Electronics Lab',
-      reason: 'OVERDUE_NOT_SUBMITTED',
-      lastActivityAt: null,
-      overdueCount: 2,
-    },
-    {
-      studentId: 'student-3',
-      studentName: 'Nikhil Das',
-      deliveryId: 'delivery-1',
-      deliveryLabel: 'Grade 7',
-      courseTitle: 'Electronics Lab',
+    attentionItem('student-2', 'Diya Sharma', { lastActivityAt: daysAgo(16) }),
+    attentionItem('student-3', 'Nikhil Das', {
       reason: 'INACTIVE',
-      lastActivityAt: '2026-12-10T10:00:00.000Z',
+      lastActivityAt: daysAgo(20),
       overdueCount: null,
-    },
+    }),
   ],
 };
 
 let queryClient: QueryClient;
 
-function renderDashboard() {
+function renderDashboard(search = '') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[PATHS.teacher.dashboard + search]}>
       <QueryClientProvider client={queryClient}>
         <TeacherDashboardPage />
       </QueryClientProvider>
@@ -165,151 +193,189 @@ describe('TeacherDashboardPage', () => {
     queryClient.clear();
   });
 
-  it('uses the authenticated teacher name and shows independently loading resources', () => {
-    let finishLoading: (deliveries: TeacherDashboardDelivery[]) => void = () => {
-      throw new Error('The pending delivery query has not started.');
-    };
-    vi.mocked(fetchTeacherDashboardDeliveries).mockReturnValue(
-      new Promise<TeacherDashboardDelivery[]>((resolve) => {
-        finishLoading = resolve;
-      }),
-    );
-    vi.mocked(fetchTeacherDashboardToGrade).mockResolvedValue(toGrade);
-    vi.mocked(fetchTeacherDashboardAssignments).mockResolvedValue(assignments);
-    vi.mocked(fetchTeacherDashboardStudentsAttention).mockResolvedValue(attention);
-
+  it('greets the teacher and puts work before deliveries', async () => {
+    resolveDashboardData();
     renderDashboard();
 
-    expect(screen.getByRole('heading', { name: /Jordan Lee/ })).toBeInTheDocument();
-    expect(screen.queryByText(/Khushi/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Jordan Lee/ })).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Loading deliveries' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Active deliveries: Not available. My deliveries' }),
-    ).toBeInTheDocument();
-    finishLoading([delivery]);
+    await screen.findByText('Label the robot');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'To grade',
+      'Students needing attention',
+      'Assignments',
+      'My deliveries',
+    ]);
   });
 
-  it('maps supported values, preserves API totals, and links rows to existing teacher pages', async () => {
+  it('opens the grading page of each assignment with only the work that waits', async () => {
+    resolveDashboardData();
+    renderDashboard();
+
+    const row = await screen.findByRole('link', { name: /Label the robot/ });
+    const panel = within(screen.getByRole('region', { name: 'To grade' }));
+    expect(row).toHaveTextContent('Grade 7 · Electronics Lab');
+    expect(row).toHaveTextContent('12 to grade oldest 7 days ago');
+    const gradingPath = `${PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'assignment-1')}?state=SUBMITTED`;
+    expect(row).toHaveAttribute('href', gradingPath);
+    expect(panel.getByRole('link', { name: 'Start grading' })).toHaveAttribute('href', gradingPath);
+    expect(panel.getByText('15 submissions')).toBeInTheDocument();
+    expect(panel.getByRole('link', { name: 'All work to grade' })).toHaveAttribute(
+      'href',
+      `${PATHS.teacher.assignments}?view=TO_GRADE`,
+    );
+  });
+
+  it('shows every reason why a student needs attention', async () => {
+    resolveDashboardData();
+    renderDashboard();
+
+    const both = await screen.findByRole('link', { name: /Diya Sharma/ });
+    expect(both).toHaveTextContent('2 overdue No lesson completed for 16 days');
+    const idle = screen.getByRole('link', { name: /Nikhil Das/ });
+    expect(idle).toHaveTextContent('No lesson completed for 20 days');
+    expect(idle).not.toHaveTextContent('overdue');
+  });
+
+  it('lists five students first and says when the list is cut short', async () => {
+    const user = userEvent.setup();
+    resolveDashboardData();
+    vi.mocked(fetchTeacherDashboardStudentsAttention).mockResolvedValue({
+      total: 9,
+      items: Array.from({ length: 7 }, (_, i) =>
+        attentionItem(`s${String(i)}`, `Student ${String(i)}`),
+      ),
+    });
+    renderDashboard();
+
+    expect(await screen.findAllByRole('link', { name: /^Student \d/ })).toHaveLength(5);
+    expect(screen.getByText(/7 of 9 are listed/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show first 7' }));
+    expect(screen.getAllByRole('link', { name: /^Student \d/ })).toHaveLength(7);
+  });
+
+  it('opens each kind of assignment where the teacher acts on it', async () => {
     const user = userEvent.setup();
     resolveDashboardData();
     renderDashboard();
 
-    expect(
-      await screen.findByRole('link', { name: 'Active deliveries: 1. My deliveries' }),
-    ).toHaveAttribute('href', PATHS.teacher.deliveries);
-    expect(
-      screen.getByRole('link', { name: 'Active enrollments: 12. My deliveries' }),
-    ).toHaveAttribute('href', PATHS.teacher.deliveries);
-    expect(
-      screen.getByRole('link', { name: 'Submissions to grade: 3. Assignments' }),
-    ).toHaveAttribute('href', PATHS.teacher.assignments);
-    expect(
-      screen.getByRole('link', { name: 'Students needing attention: 15. See the list' }),
-    ).toHaveAttribute('href', '#teacher-dashboard-attention-title');
-
-    expect(screen.getByText('Average lesson progress')).toBeInTheDocument();
-    expect(
-      screen.getByRole('progressbar', { name: 'Average lesson progress for Electronics Lab' }),
-    ).toHaveAttribute('aria-valuenow', '86');
-    expect(screen.getByText(/Subscription ending soon/)).toBeInTheDocument();
-    expect(screen.getByText(/Most released lesson work is complete/)).toBeInTheDocument();
-    expect(screen.getByText('Showing 1 of 3 submissions')).toBeInTheDocument();
-    expect(screen.getByText('Showing 2 of 15 students')).toBeInTheDocument();
-    expect(screen.getByText(/Last activity/)).toBeInTheDocument();
-
-    const submission = screen.getByRole('link', { name: /Aarav Mehta.*Label the robot/ });
-    expect(submission).toHaveAttribute(
-      'href',
-      PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'),
-    );
-    expect(screen.getByRole('link', { name: /Start grading/ })).toHaveAttribute(
-      'href',
-      PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'),
-    );
-    expect(screen.getByRole('link', { name: /Review assignments/ })).toHaveAttribute(
-      'href',
-      PATHS.teacher.deliveryAssignments('delivery-1'),
-    );
-    expect(screen.getByText('Late')).toBeInTheDocument();
-
-    const dueSoon = screen.getByRole('tab', { name: 'Due soon: 12 assignments' });
-    const assignmentLink = screen.getByRole('link', { name: /Build a circuit/ });
-    expect(assignmentLink).toHaveAttribute(
+    const soonTab = await screen.findByRole('tab', { name: 'Due in 7 days 12' });
+    expect(screen.getByRole('link', { name: /Build a circuit/ })).toHaveAttribute(
       'href',
       PATHS.teacher.deliveryAssignment('delivery-1', 'due-assignment'),
     );
     expect(screen.getByText('7 of 12 submitted')).toBeInTheDocument();
 
-    await user.click(dueSoon);
+    await user.click(soonTab);
     await user.keyboard('{ArrowRight}');
-    const overdue = screen.getByRole('tab', { name: 'Overdue: 0 assignments' });
-    expect(overdue).toHaveFocus();
-    expect(overdue).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('No overdue assignments')).toBeInTheDocument();
+    const pastTab = screen.getByRole('tab', { name: 'Past due 1' });
+    expect(pastTab).toHaveFocus();
+    expect(pastTab).toHaveAttribute('aria-selected', 'true');
+    const past = screen.getByRole('link', { name: /Name the parts/ });
+    expect(past).toHaveTextContent('Due 3 days ago');
+    expect(past).toHaveAttribute(
+      'href',
+      `${PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'past-assignment')}?state=NOT_SUBMITTED`,
+    );
+  });
 
-    await user.click(screen.getByRole('tab', { name: 'Drafts: 1 assignment' }));
-    expect(screen.getByRole('link', { name: /Circuit notes/ })).toHaveAttribute(
+  it('opens the tab from the address', async () => {
+    resolveDashboardData();
+    renderDashboard('?work=drafts');
+
+    expect(await screen.findByRole('link', { name: /Circuit notes/ })).toHaveAttribute(
       'href',
       PATHS.teacher.deliveryAssignment('delivery-1', 'draft-assignment'),
     );
-  });
-
-  it('marks an active delivery that has no current subscription', async () => {
-    resolveDashboardData();
-    vi.mocked(fetchTeacherDashboardDeliveries).mockResolvedValue([
-      { ...delivery, subscriptionActive: false, subscriptionEndsOn: null },
-    ]);
-    renderDashboard();
-
-    expect(await screen.findByText('No current subscription')).toBeInTheDocument();
-  });
-
-  it('describes zero ungraded work without claiming every submission was graded', async () => {
-    resolveDashboardData();
-    vi.mocked(fetchTeacherDashboardDeliveries).mockResolvedValue([
-      { ...delivery, ungradedSubmissions: 0 },
-    ]);
-    vi.mocked(fetchTeacherDashboardToGrade).mockResolvedValue({ total: 0, items: [] });
-
-    renderDashboard();
-
-    expect(await screen.findByText('No submissions awaiting grading')).toBeInTheDocument();
-    expect(screen.getByText('No ungraded work reported')).toBeInTheDocument();
-    expect(screen.queryByText('All submissions graded')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /View delivery/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'All: drafts' })).toHaveAttribute(
       'href',
-      PATHS.teacher.delivery(delivery.deliveryId),
+      `${PATHS.teacher.assignments}?view=DRAFT`,
     );
   });
 
-  it('shows a real zero and all-clear states for empty dashboard responses', async () => {
-    vi.mocked(fetchTeacherDashboardDeliveries).mockResolvedValue([]);
-    vi.mocked(fetchTeacherDashboardToGrade).mockResolvedValue({ total: 0, items: [] });
-    vi.mocked(fetchTeacherDashboardAssignments).mockResolvedValue({
-      dueSoon: { total: 0, items: [] },
-      overdue: { total: 0, items: [] },
-      drafts: { total: 0, items: [] },
-    });
-    vi.mocked(fetchTeacherDashboardStudentsAttention).mockResolvedValue({ total: 0, items: [] });
-
+  it.each([
+    {
+      name: 'no subscription',
+      overrides: { subscriptionActive: false, enrolledStudents: 0 },
+      note: /You can't grade or release.*3 submissions waiting/,
+      action: null,
+    },
+    {
+      name: 'no students',
+      overrides: { enrolledStudents: 0, releaseNudge: null },
+      note: 'No students yet.',
+      action: ['Add students', PATHS.teacher.deliveryStudents('delivery-1')],
+    },
+    {
+      name: 'nothing released',
+      overrides: { releaseNudge: 'NOTHING_RELEASED' as const },
+      note: /Students see no lessons/,
+      action: ['Release lessons', PATHS.teacher.delivery('delivery-1')],
+    },
+    {
+      name: 'almost finished',
+      overrides: {},
+      note: /Release the next lesson/,
+      action: ['Release lessons', PATHS.teacher.delivery('delivery-1')],
+    },
+  ])('shows the next step of a delivery: $name', async ({ overrides, note, action }) => {
+    resolveDashboardData();
+    vi.mocked(fetchTeacherDashboardDeliveries).mockResolvedValue([{ ...delivery, ...overrides }]);
     renderDashboard();
 
-    expect(
-      await screen.findByRole('link', { name: 'Active deliveries: 0. My deliveries' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Active enrollments: 0. My deliveries' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Submissions to grade: 0. Assignments' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Students needing attention: 0. See the list' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('No active deliveries yet')).toBeInTheDocument();
-    expect(screen.getByText('Nothing to grade')).toBeInTheDocument();
-    expect(screen.getByText('No students currently need attention')).toBeInTheDocument();
-    expect(screen.queryByText('Aarav Mehta')).not.toBeInTheDocument();
+    expect(await screen.findByText(note)).toBeInTheDocument();
+    const panel = within(screen.getByRole('region', { name: 'My deliveries' }));
+    if (action) {
+      expect(screen.getByRole('link', { name: new RegExp(action[0]) })).toHaveAttribute(
+        'href',
+        action[1],
+      );
+    } else {
+      expect(panel.queryByRole('link', { name: /Add students|Release lessons/ })).toBeNull();
+    }
+  });
+
+  it('puts deliveries with something to do first and blocked ones last', async () => {
+    resolveDashboardData();
+    const row = (label: string, overrides: Partial<TeacherDashboardDelivery>) => ({
+      ...delivery,
+      deliveryId: label,
+      label,
+      ...overrides,
+    });
+    vi.mocked(fetchTeacherDashboardDeliveries).mockResolvedValue([
+      row('Blocked class', { subscriptionActive: false }),
+      row('Quiet class', { releaseNudge: null }),
+      row('Busy class', {}),
+    ]);
+    renderDashboard();
+
+    const links = await screen.findAllByRole('link', { name: /^\w+ class$/ });
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Busy class',
+      'Quiet class',
+      'Blocked class',
+    ]);
+  });
+
+  it('shows one message to a teacher without active deliveries', async () => {
+    resolveDashboardData();
+    vi.mocked(fetchTeacherDashboardDeliveries).mockResolvedValue([]);
+    renderDashboard();
+
+    expect(await screen.findByText('You have no active deliveries')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: 'To grade' })).not.toBeInTheDocument();
+  });
+
+  it('says so when nothing waits', async () => {
+    resolveDashboardData();
+    vi.mocked(fetchTeacherDashboardToGrade).mockResolvedValue({ total: 0, assignments: [] });
+    vi.mocked(fetchTeacherDashboardStudentsAttention).mockResolvedValue({ total: 0, items: [] });
+    renderDashboard();
+
+    expect(await screen.findByText('Nothing to grade')).toBeInTheDocument();
+    expect(screen.getByText('No students need attention')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Start grading' })).not.toBeInTheDocument();
   });
 
   it('offers retry for a temporary failure without hiding other panels', async () => {
@@ -322,11 +388,9 @@ describe('TeacherDashboardPage', () => {
     renderDashboard();
 
     expect(await screen.findByText(/We couldn't load assignments/)).toBeInTheDocument();
-    expect(screen.getByText('Aarav Mehta')).toBeInTheDocument();
+    expect(screen.getByText('Label the robot')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(
-      await screen.findByRole('tab', { name: 'Due soon: 12 assignments' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Due in 7 days 12' })).toBeInTheDocument();
     expect(fetchTeacherDashboardAssignments).toHaveBeenCalledTimes(2);
   });
 
@@ -346,29 +410,5 @@ describe('TeacherDashboardPage', () => {
     const attentionPanel = screen.getByRole('region', { name: 'Students needing attention' });
     expect(within(attentionPanel).getByText(/don't have access/)).toBeInTheDocument();
     expect(within(attentionPanel).queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-  });
-
-  it('does not claim an empty list when the API reports a total but returns no items', async () => {
-    resolveDashboardData();
-    vi.mocked(fetchTeacherDashboardToGrade).mockResolvedValue({ total: 4, items: [] });
-
-    renderDashboard();
-
-    expect(
-      await screen.findByText('No submission details were returned for 4 reported items.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Nothing to grade')).not.toBeInTheDocument();
-  });
-
-  it('keeps focusable dashboard links and uses responsive card and panel grids', async () => {
-    resolveDashboardData();
-    const { container } = renderDashboard();
-
-    const deliveryLink = await screen.findByRole('link', { name: 'Electronics Lab' });
-    expect(deliveryLink).toHaveClass('focus-visible:ring-4');
-    expect(container.querySelector('.sm\\:grid-cols-2.xl\\:grid-cols-4')).toBeInTheDocument();
-    expect(container.querySelector('.xl\\:grid-cols-2.xl\\:items-start')).toBeInTheDocument();
-    await userEvent.setup().tab();
-    expect(document.activeElement).not.toBe(document.body);
   });
 });

@@ -15,8 +15,6 @@ interface SearchBoxProps {
   maxLength?: number;
   className?: string;
   iconPosition?: 'start' | 'end';
-  /** Shows the Ctrl K hint. Only for a box that the shortcut focuses. */
-  shortcut?: boolean;
 }
 
 export function SearchBox({
@@ -27,7 +25,6 @@ export function SearchBox({
   maxLength,
   className,
   iconPosition = 'end',
-  shortcut = false,
 }: SearchBoxProps) {
   return (
     <label
@@ -55,11 +52,6 @@ export function SearchBox({
       />
       {iconPosition === 'end' && (
         <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-      )}
-      {shortcut && (
-        <kbd className="shrink-0 rounded-sm border border-border bg-neutral-50 px-1.5 py-0.5 font-sans text-xs text-neutral-600 max-sm:hidden">
-          Ctrl K
-        </kbd>
       )}
     </label>
   );

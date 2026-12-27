@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, X } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { Logo } from '@/components/Logo';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
 import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
+import { keepFocusInside } from '@/lib/use-portal-drawer';
 import { cn } from '@/lib/utils';
 import { ADMIN_NAV, isNavItemActive, matchesPath, type NavChild, type NavItem } from '../nav';
 import { PortalIcon } from '@/components/PortalIcon';
@@ -167,35 +168,6 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
     if (isOpen) closeButtonRef.current?.focus();
   }, [isOpen]);
 
-  function keepFocusInDrawer(event: ReactKeyboardEvent<HTMLElement>) {
-    if (!isOpen || event.key !== 'Tab') return;
-    const isVisible = (element: HTMLElement) => {
-      for (
-        let ancestor: HTMLElement | null = element;
-        ancestor;
-        ancestor = ancestor.parentElement
-      ) {
-        const style = window.getComputedStyle(ancestor);
-        if (style.display === 'none' || style.visibility === 'hidden') return false;
-        if (ancestor === event.currentTarget) break;
-      }
-      return true;
-    };
-    const focusable = Array.from(
-      event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
-    ).filter((element) => !element.closest('[hidden]') && isVisible(element));
-    if (focusable.length === 0) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
   const toggle = (id: string) => {
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -217,7 +189,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
         />
       )}
       <aside
-        onKeyDown={keepFocusInDrawer}
+        onKeyDown={isOpen ? keepFocusInside : undefined}
         id="admin-navigation"
         role={isOpen ? 'dialog' : undefined}
         aria-modal={isOpen ? true : undefined}

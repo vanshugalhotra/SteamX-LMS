@@ -1,7 +1,6 @@
 import { Link } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { ButtonLink } from '@/components/ui/button-link';
-import { daysBetween, todayInIndia } from '@/features/admin/subscriptions/model/dates';
 import { DeliveryCardArtwork } from '@/features/deliveries/components/DeliveryCardArtwork';
 import { DeliveryStatusBadge } from '@/features/deliveries/components/DeliveryStatusBadge';
 import { DeliveryStudentLessonProgress } from '@/features/deliveries/components/DeliveryStudentLessonProgress';
@@ -9,12 +8,7 @@ import type { Delivery } from '@/features/deliveries/model/types';
 import { PATHS } from '@/lib/paths';
 import { plural } from '@/lib/plural';
 import type { TeacherDashboardDelivery } from '../../dashboard/model/types';
-
-function describeSubscriptionEnd(endsOn: string) {
-  const daysLeft = daysBetween(todayInIndia(), endsOn);
-  const when = daysLeft <= 0 ? 'today' : `in ${plural(daysLeft, 'day')}`;
-  return `Subscription ends ${when}. Finish grading before then.`;
-}
+import { describeSubscriptionEnd } from '../subscription-end';
 
 interface TeacherDeliveryCardProps {
   delivery: Delivery;

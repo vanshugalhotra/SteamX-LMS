@@ -9,6 +9,7 @@ import { getReturnPath } from '@/features/auth/model/redirects';
 import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
 import type { Delivery } from '@/features/deliveries/model/types';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
+import { isTeacherDashboard } from '@/features/teacher/dashboard/return-path';
 import { formatDateTime } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
 import { AssignmentActions } from '../components/AssignmentActions';
@@ -94,6 +95,7 @@ export function TeacherAssignmentDetailPage() {
   const backTo =
     getReturnPath(location.state) ??
     (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);
+  const fromDashboard = isTeacherDashboard(backTo);
   const status = assignment.data && ASSIGNMENT_STATUS[assignment.data.status];
 
   let content;
@@ -105,7 +107,7 @@ export function TeacherAssignmentDetailPage() {
         resource="Assignment"
         error={assignment.error ?? delivery.error}
         backTo={backTo}
-        backLabel="Back to assignments"
+        backLabel={fromDashboard ? 'Back to dashboard' : 'Back to assignments'}
         onRetry={() => void Promise.all([assignment.refetch(), delivery.refetch()])}
       />
     );
@@ -126,7 +128,7 @@ export function TeacherAssignmentDetailPage() {
       title={assignment.data?.title ?? 'Assignment details'}
       subtitle="Assignment details"
       backTo={backTo}
-      backLabel="Assignments"
+      backLabel={fromDashboard ? 'Dashboard' : 'Assignments'}
       tag={status?.label}
       tagVariant={status?.variant}
       className="max-w-5xl"

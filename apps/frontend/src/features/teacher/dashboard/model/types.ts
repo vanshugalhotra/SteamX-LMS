@@ -16,22 +16,22 @@ export interface TeacherDashboardDelivery {
   subscriptionEndsOn: string | null;
 }
 
-export interface TeacherToGradeItem {
-  submissionId: string;
+/** The submissions of one assignment that wait for a grade. */
+export interface TeacherToGradeAssignment {
   assignmentId: string;
   assignmentTitle: string;
   deliveryId: string;
   deliveryLabel: string;
   courseTitle: string;
-  studentId: string;
-  studentName: string;
-  submittedAt: string;
-  isLate: boolean;
+  waitingCount: number;
+  oldestSubmittedAt: string;
 }
 
 export interface TeacherToGradeResponse {
+  /** Submissions, not assignments. */
   total: number;
-  items: TeacherToGradeItem[];
+  /** Longest waiting first, at most 10. */
+  assignments: TeacherToGradeAssignment[];
 }
 
 export interface TeacherAssignmentItem {
@@ -77,6 +77,7 @@ export interface TeacherStudentAttentionItem {
   deliveryLabel: string;
   courseTitle: string;
   reason: 'INACTIVE' | 'OVERDUE_NOT_SUBMITTED';
+  /** Set when the student is inactive: the last completed lesson, or the enrollment date. */
   lastActivityAt: string | null;
   overdueCount: number | null;
 }

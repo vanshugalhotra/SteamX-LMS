@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button-link';
 import { RecordError } from '@/components/ui/record-error';
 import { getReturnPath } from '@/features/auth/model/redirects';
+import { isTeacherDashboard } from '@/features/teacher/dashboard/return-path';
 import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { useDelivery } from '@/features/deliveries/queries';
@@ -94,7 +95,12 @@ export function TeacherSubmissionRosterPage() {
   const roster = useTeacherSubmissions(id, assignmentId);
 
   const from = getReturnPath(location.state) ?? PATHS.teacher.deliveryAssignments(id);
-  const fromStudentPage = from.startsWith(`${PATHS.teacher.deliveryStudents(id)}/`);
+  // These pages open grading directly, so Back skips the assignment page.
+  let directBackLabel: string | null = null;
+  if (isTeacherDashboard(from)) directBackLabel = 'Back to dashboard';
+  else if (from.startsWith(`${PATHS.teacher.deliveryStudents(id)}/`)) {
+    directBackLabel = 'Back to student page';
+  }
   const { search } = location;
   const submissionPath = (openId: string) => ({
     pathname: PATHS.teacher.teacherSubmissionDetail(id, assignmentId, openId),
@@ -133,7 +139,7 @@ export function TeacherSubmissionRosterPage() {
         resource="Assignment"
         error={roster.error}
         backTo={from}
-        backLabel="Back to assignments"
+        backLabel={directBackLabel ?? 'Back to assignments'}
         onRetry={() => void roster.refetch()}
       />
     );
@@ -211,12 +217,12 @@ export function TeacherSubmissionRosterPage() {
             )}
           </div>
           <ButtonLink
-            to={fromStudentPage ? from : PATHS.teacher.deliveryAssignment(id, assignmentId)}
-            state={fromStudentPage ? undefined : { from }}
+            to={directBackLabel ? from : PATHS.teacher.deliveryAssignment(id, assignmentId)}
+            state={directBackLabel ? undefined : { from }}
             variant="secondary"
             size="sm"
           >
-            {fromStudentPage ? 'Back to student page' : 'Back to assignment'}
+            {directBackLabel ?? 'Back to assignment'}
           </ButtonLink>
         </header>
 

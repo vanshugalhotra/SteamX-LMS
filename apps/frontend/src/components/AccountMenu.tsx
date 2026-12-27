@@ -14,7 +14,7 @@ export function AccountMenu() {
   const navigate = useNavigate();
   const returnState = useReturnState();
   const { signOut, isPending, dialog } = useSignOut();
-  const name = profile?.name ?? 'Admin';
+  const name = profile?.name ?? 'Account';
 
   return (
     <>
@@ -33,7 +33,7 @@ export function AccountMenu() {
           <span className="min-w-0 leading-tight max-sm:hidden">
             <span className="block truncate text-xs font-semibold">{name}</span>
             <span className="block text-[10px] text-brand-navy/70 capitalize">
-              {profile?.roleKey ?? 'admin'}
+              {profile?.roleKey}
             </span>
           </span>
           <ChevronDown className="size-3.5 shrink-0 max-sm:hidden" aria-hidden="true" />
