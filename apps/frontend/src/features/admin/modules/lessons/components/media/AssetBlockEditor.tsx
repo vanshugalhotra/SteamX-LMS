@@ -1,12 +1,12 @@
 // Editor for image, video and PDF blocks: live preview, size, file card and text fields.
-import { lazy, Suspense, useId, useState } from 'react';
+import { lazy, Suspense, useId, useState, type CSSProperties } from 'react';
 import { Spinner } from '@/components/ui/spinner';
 import { useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
 import { formatAssetSize } from '@/features/admin/assets/config/assets.config';
 import { LessonIcon } from '@/components/lesson-content/lesson-icons';
 import { LessonImage } from '@/components/lesson-content/LessonMedia';
-import { frameStyle } from '@/components/lesson-content/media';
+import { frameStyle, MEDIA_SIZE_WIDTH } from '@/components/lesson-content/media';
 import { getErrorMessage } from '@/lib/api-errors';
 import { BLOCK_TEXT_MAX_LENGTH } from '../../config/lessons.config';
 import {
@@ -19,6 +19,12 @@ import {
 import type { LessonContentAsset, LessonContentBlock } from '../../model/types';
 import { ControlRow, Segmented } from '../editor-ui';
 import { AssetPickerDialog } from './AssetPickerDialog';
+
+const LazyProtectedVideoPlayer = lazy(() =>
+  import('@/components/lesson-content/ProtectedVideoPlayer').then(({ ProtectedVideoPlayer }) => ({
+    default: ProtectedVideoPlayer,
+  })),
+);
 
 const LazyProtectedPdfViewer = lazy(() =>
   import('@/components/lesson-content/ProtectedPdfViewer').then(({ ProtectedPdfViewer }) => ({
@@ -93,9 +99,7 @@ export function AssetBlockEditor({
   const meta = BLOCK_META[block.type];
   // Archived assets stay in lessons, so they preview like any other with a READY file.
   const viewable = asset?.file?.status === 'READY';
-  const previewAssetId =
-    (block.type === 'IMAGE' || block.type === 'VIDEO') && viewable ? asset.id : '';
-  const access = useAssetAccess(previewAssetId);
+  const access = useAssetAccess(block.type === 'IMAGE' && viewable ? asset.id : '');
   if (
     !meta?.assetType ||
     (block.type !== 'IMAGE' && block.type !== 'VIDEO' && block.type !== 'PDF')
@@ -177,33 +181,35 @@ export function AssetBlockEditor({
         />
       );
     }
+    if (block.type === 'VIDEO' && viewable) {
+      return (
+        <figure className="lx-figure">
+          <div
+            className="lx-sized"
+            style={{ '--sz': MEDIA_SIZE_WIDTH[size] } as CSSProperties}
+            // The player keeps its <video> to itself; the file card needs the video's shape.
+            onLoadedMetadataCapture={(event) => {
+              const { videoWidth, videoHeight } = event.target as HTMLVideoElement;
+              if (videoWidth && videoHeight)
+                setVideoSize({ width: videoWidth, height: videoHeight });
+            }}
+          >
+            <Suspense fallback={<Spinner />}>
+              <LazyProtectedVideoPlayer
+                key={asset.id}
+                reference={{ kind: 'asset', assetId: asset.id }}
+                title={asset.title}
+              />
+            </Suspense>
+          </div>
+          <figcaption>{caption}</figcaption>
+        </figure>
+      );
+    }
     return (
       <figure className="lx-figure">
-        {/* Until the first frame loads, a soft teal frame stands in; then the frame takes the
-            video's own shape, so nothing shows around it. */}
-        <div
-          className="lx-mf le-vf"
-          style={frameStyle(size, videoSize)}
-          data-loaded={videoSize ? '' : undefined}
-        >
-          {block.type === 'VIDEO' && url && (
-            <video
-              // #t asks the browser to paint a real frame instead of a blank poster.
-              src={`${url}#t=0.1`}
-              aria-label={`${asset.title} thumbnail`}
-              preload="metadata"
-              muted
-              playsInline
-              onLoadedMetadata={(event) => {
-                const { videoWidth, videoHeight } = event.currentTarget;
-                if (videoWidth && videoHeight)
-                  setVideoSize({ width: videoWidth, height: videoHeight });
-              }}
-              onError={() => {
-                setFailedUrl(url);
-              }}
-            />
-          )}
+        {/* A soft teal frame stands in while there is nothing to show. */}
+        <div className="lx-mf le-vf" style={frameStyle(size, null)}>
           {block.type === 'VIDEO' ? (
             <span className="lx-play" aria-hidden="true" />
           ) : (

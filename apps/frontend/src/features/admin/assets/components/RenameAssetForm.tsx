@@ -50,7 +50,8 @@ export function RenameAssetForm({
   }, [setFocus]);
 
   const submit = handleSubmit(async ({ title }) => {
-    if (title === initialTitle) {
+    // An untouched form must not overwrite a title that changed while it was open.
+    if (!isDirty || title === initialTitle) {
       onCancel();
       return;
     }

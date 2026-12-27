@@ -4,6 +4,9 @@ import type { LessonContentAsset, LessonContentBlock } from '../../model/types';
 
 const { useAssetAccessMock } = vi.hoisted(() => ({ useAssetAccessMock: vi.fn() }));
 
+vi.mock('@/components/lesson-content/ProtectedVideoPlayer', () => ({
+  ProtectedVideoPlayer: () => <video data-testid="protected-video-player" />,
+}));
 vi.mock('@/features/admin/assets/queries', () => ({
   useAssetAccess: useAssetAccessMock,
 }));
@@ -82,21 +85,15 @@ it('frames the image at its real shape and offers a retry when it fails to load'
   expect(screen.getByRole('button', { name: 'Retry preview' })).toBeInTheDocument();
 });
 
-it('shows the video frame with its file card and detected shape', () => {
-  const { container } = renderAsset('VIDEO');
-  const video = container.querySelector('video');
-  if (!video) throw new Error('Expected a video preview');
-  expect(video).toHaveAttribute('preload', 'metadata');
-  expect(video).toHaveProperty('muted', true);
+it('plays a video in the protected player and reads its shape', async () => {
+  renderAsset('VIDEO');
+  const video = await screen.findByTestId('protected-video-player');
   Object.defineProperty(video, 'videoWidth', { value: 1280 });
   Object.defineProperty(video, 'videoHeight', { value: 720 });
 
   fireEvent.loadedMetadata(video);
 
   expect(screen.getByText('Video · 1 KB · 16:9')).toBeInTheDocument();
-  fireEvent.error(video);
-  expect(container.querySelector('video')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Retry preview' })).toBeInTheDocument();
 });
 
 it('asks for a file with the type-specific message when the block is invalid', () => {

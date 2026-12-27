@@ -27,14 +27,14 @@ it('renders backend identity and a formatted timestamp', () => {
   expect(watermark).toHaveAttribute('aria-hidden', 'true');
 });
 
-it('does not show the watermark or fullscreen control without viewer identity', () => {
+it('shows the fullscreen control but no watermark without viewer identity', () => {
   const { container } = render(
     <Watermark>
       <div>Admin preview content</div>
     </Watermark>,
   );
 
-  expect(screen.queryByRole('button', { name: 'Expand media' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Expand media' })).toBeInTheDocument();
   expect(container.querySelector('.watermark-overlay')).not.toBeInTheDocument();
 });
 

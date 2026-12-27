@@ -8,6 +8,12 @@ import { canPreview, previewUnavailableMessage } from '../model/asset-rules';
 import type { AssetDetail } from '../model/types';
 import { useAssetAccess } from '../queries';
 
+const LazyProtectedVideoPlayer = lazy(() =>
+  import('@/components/lesson-content/ProtectedVideoPlayer').then(({ ProtectedVideoPlayer }) => ({
+    default: ProtectedVideoPlayer,
+  })),
+);
+
 const LazyProtectedPdfViewer = lazy(() =>
   import('@/components/lesson-content/ProtectedPdfViewer').then(({ ProtectedPdfViewer }) => ({
     default: ProtectedPdfViewer,
@@ -18,7 +24,7 @@ type PreviewAsset = Pick<AssetDetail, 'id' | 'type' | 'title' | 'file'>;
 
 export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; uploading: boolean }) {
   const ready = canPreview(asset.file?.status, asset.type);
-  const access = useAssetAccess(ready && asset.type !== 'PDF' ? asset.id : '');
+  const access = useAssetAccess(ready && asset.type === 'IMAGE' ? asset.id : '', asset.file?.id);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const { refetch } = access;
   const expiresAt = access.data?.expiresAt;
@@ -72,10 +78,32 @@ export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; upload
     );
   }
 
+  if (asset.type === 'VIDEO') {
+    return (
+      <Suspense
+        fallback={
+          <div
+            className="h-56 animate-pulse rounded-3xl bg-gray-100"
+            role="status"
+            aria-label="Loading preview"
+          />
+        }
+      >
+        <LazyProtectedVideoPlayer
+          // The player asks for access once per file, so a replaced file needs a new one.
+          key={asset.file?.id}
+          reference={{ kind: 'asset', assetId: asset.id }}
+          title={asset.title}
+        />
+      </Suspense>
+    );
+  }
+
   const url = access.data?.url;
   const mediaFailed = url !== undefined && failedUrl === url;
 
-  if (access.isError || mediaFailed) {
+  // A failed renewal keeps the preview: the link on screen still works.
+  if ((access.isError && !access.data) || mediaFailed) {
     return (
       <div className="space-y-3 rounded-3xl bg-gray-50 p-5">
         <Alert>
@@ -98,31 +126,17 @@ export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; upload
     );
   }
 
-  const onError = () => {
-    setFailedUrl(url);
-  };
-
   return (
     <div className="overflow-hidden rounded-3xl bg-gray-50 p-3">
-      {asset.type === 'IMAGE' && (
-        <img
-          key={url}
-          src={url}
-          alt={asset.title}
-          onError={onError}
-          className="mx-auto max-h-96 w-auto max-w-full rounded-2xl object-contain"
-        />
-      )}
-      {asset.type === 'VIDEO' && (
-        <video
-          key={url}
-          src={url}
-          controls
-          preload="metadata"
-          onError={onError}
-          className="w-full rounded-2xl bg-ink"
-        />
-      )}
+      <img
+        key={url}
+        src={url}
+        alt={asset.title}
+        onError={() => {
+          setFailedUrl(url);
+        }}
+        className="mx-auto max-h-96 w-auto max-w-full rounded-2xl object-contain"
+      />
     </div>
   );
 }
