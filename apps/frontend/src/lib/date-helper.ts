@@ -33,14 +33,3 @@ export function formatDayMonthTime(date: string): string {
     minute: '2-digit',
   });
 }
-
-/** For example "Fri, Dec 25, 3:05 PM" (en-US, no year). */
-export function formatWeekdayDateTime(date: string): string {
-  return formatDate(date, 'en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}

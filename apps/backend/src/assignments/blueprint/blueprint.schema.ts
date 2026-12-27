@@ -4,18 +4,16 @@ import {
   ASSIGNMENT_ITEM_TYPE,
   ASSIGNMENT_LIMITS,
   FILE_UPLOAD_TYPE,
-  HTML_TAG_PATTERN,
   RUBRIC_SIZE,
 } from './constants.js';
 
-// Zod still runs the HTML check after max() fails, so it must stay linear on oversized input.
+// Tags are allowed: questions can contain code such as #include <Servo.h>. Clients show it as text.
 const plainText = (maxLength: number, label: string) =>
   z
     .string()
     .trim()
     .min(1, `${label} cannot be empty`)
-    .max(maxLength, `${label} cannot be longer than ${maxLength} characters`)
-    .refine((value) => !HTML_TAG_PATTERN.test(value), `${label} must be plain text, not HTML`);
+    .max(maxLength, `${label} cannot be longer than ${maxLength} characters`);
 
 export const AssignmentBlueprintOptionSchema = z
   .object({

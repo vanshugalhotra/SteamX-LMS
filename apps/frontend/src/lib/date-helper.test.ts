@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formatDate,
-  formatDateTime,
-  formatDayMonthTime,
-  formatDayMonthYear,
-  formatWeekdayDateTime,
-} from './date-helper';
+import { formatDate, formatDateTime, formatDayMonthTime, formatDayMonthYear } from './date-helper';
 
 describe('formatDate', () => {
   it('formats dates with the provided locale and options', () => {
@@ -48,11 +42,5 @@ describe('formatDayMonthYear', () => {
 describe('formatDayMonthTime', () => {
   it('formats in en-IN without the year', () => {
     expect(formatDayMonthTime(LOCAL_TIME)).toBe('25 Dec, 3:05 pm');
-  });
-});
-
-describe('formatWeekdayDateTime', () => {
-  it('formats in en-US with the weekday', () => {
-    expect(formatWeekdayDateTime(LOCAL_TIME)).toBe('Fri, Dec 25, 3:05 PM');
   });
 });

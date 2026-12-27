@@ -15,7 +15,8 @@ blueprint edit.
 Blueprints support `SINGLE_CHOICE`, `TEXT`, and `FILE_UPLOAD` items. Multiple-choice assignments
 contain only multiple-choice items and cannot have a rubric. A rubric has four categories. Drafts
 may be incomplete; activation and assignment publishing require a complete blueprint. A file-upload
-item lists each allowed file type at most once.
+item lists each allowed file type at most once. Questions and options may contain code or tags; clients show
+them as text, never as HTML.
 
 ## Delivery assignment lifecycle
 
@@ -52,6 +53,9 @@ full answer and file set, clears any teacher grade, and auto-grades multiple-cho
 Late work is accepted. At submission time, the due date is saved with the submission. Work is late
 when its `submittedAt` is later than that saved due date. A missing due date is not late. For work
 not yet submitted, `isLate` predicts whether submitting now would be late.
+
+Written answers are stored as typed, apart from spaces at the start and end, so students can hand in code such
+as `#include <Servo.h>`. Show them as text, never as HTML.
 
 ## Grading
 

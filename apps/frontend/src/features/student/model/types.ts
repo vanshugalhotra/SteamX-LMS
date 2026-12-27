@@ -78,8 +78,6 @@ export interface StudentLearningLessonCompletion {
 
 export type StudentAssignmentSubmissionState = 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
 
-export type StudentAssignmentStatusFilter = 'ALL' | 'TO_DO' | 'SUBMITTED' | 'GRADED';
-
 export interface StudentAssignmentListParams {
   page: number;
   limit: number;
@@ -209,7 +207,7 @@ export interface StudentAssignmentDetail {
   rubric: { name: string; description: string | null }[] | null;
   items: StudentAssignmentItem[];
   submission:
-    | (StudentAssignmentSubmission & {
+    | (Omit<StudentAssignmentSubmission, 'answers'> & {
         answers: (StudentAssignmentSubmission['answers'][number] & {
           isCorrect: boolean | null;
         })[];

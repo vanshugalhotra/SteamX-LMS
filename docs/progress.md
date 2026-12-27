@@ -21,7 +21,8 @@ it reuses are in [Entitlements](./entitlements.md).
 - **Assignments**: those that pass `studentAssignmentVisibilityWhere`, the same rule the student
   views use: PUBLISHED, and either unanchored, anchored to a servable released lesson, or anchored to a
   module that holds one.
-  Each one is not submitted, submitted or graded.
+  Each one is not submitted, submitted or graded. The detail route adds `submissionId` to submitted
+  work, so staff can open that student's answers directly.
 - **Average grade**: graded work only, each assignment weighted equally, rounded to two decimals.
   The level comes from the shared grade scale.
 

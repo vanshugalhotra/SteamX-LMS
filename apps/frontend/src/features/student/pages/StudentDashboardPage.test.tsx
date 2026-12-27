@@ -224,14 +224,14 @@ describe('StudentDashboardPage', () => {
     expect(
       screen.getByText(/Showing 10 of 14 total; the dashboard list is limited to 10 items/),
     ).toBeVisible();
-    expect(screen.getByText('Returned overdue')).toBeVisible();
-    expect(screen.getByText('Returned due soon')).toBeVisible();
-    expect(screen.getByText('Returned pending')).toBeVisible();
-    expect(screen.getByText('Returned overdue').parentElement?.textContent).toContain('2');
-    expect(screen.getByText('Returned due soon').parentElement?.textContent).toContain('3');
-    expect(screen.getByText('Returned pending').parentElement?.textContent).toContain('5');
+    expect(screen.getByText('Overdue')).toBeVisible();
+    expect(screen.getByText('Due soon')).toBeVisible();
+    expect(screen.getByText('To do')).toBeVisible();
+    expect(screen.getByText('Overdue').parentElement?.textContent).toContain('2');
+    expect(screen.getByText('Due soon').parentElement?.textContent).toContain('3');
+    expect(screen.getByText('To do').parentElement?.textContent).toContain('5');
     const assignmentStatusChart = screen.getByRole('img', {
-      name: 'Status mix among 10 returned assignments: 2 overdue, 3 due soon, 5 pending',
+      name: 'Status mix among 10 returned assignments: 2 overdue, 3 due soon, 5 to do',
     });
     expect(
       Array.from(assignmentStatusChart.children).map(

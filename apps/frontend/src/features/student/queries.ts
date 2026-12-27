@@ -1,5 +1,11 @@
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   completeStudentLesson,
   fetchStudentDeliveryOutline,
@@ -15,12 +21,11 @@ import {
   fetchStudentDashboardRecentGrades,
 } from './api/api';
 import { isStatus404 } from '@/lib/api-errors';
+import { findAssignmentAnchor } from './model/assignment-anchor';
 import { getCourseProblem } from './model/course-problem';
 import type {
-  StudentAssignmentStatusFilter,
   StudentAssignmentGrades,
   StudentAssignmentSummary,
-  StudentLearningCourse,
   StudentLearningOutline,
   StudentSubmissionPayload,
 } from './model/types';
@@ -49,8 +54,6 @@ export const studentDeliveryKeys = {
 
 export const studentAssignmentKeys = {
   all: ['student-assignments'] as const,
-  list: (status: StudentAssignmentStatusFilter) =>
-    [...studentAssignmentKeys.all, 'list', status] as const,
   delivery: (deliveryId: string) => [...studentAssignmentKeys.all, 'delivery', deliveryId] as const,
   detail: (deliveryId: string, assignmentId: string) =>
     [...studentAssignmentKeys.all, 'detail', deliveryId, assignmentId] as const,
@@ -119,32 +122,30 @@ export function useStudentGradeHistory(deliveryId: string, enabled = true) {
   });
 }
 
-export interface StudentAssignmentListContext {
+export interface StudentAssignmentListItem extends StudentAssignmentSummary {
   deliveryId: string;
   courseTitle: string;
   sectionLabel: string;
-  academicYear: string;
-  moduleTitle: string | null;
-  lessonTitle: string | null;
+  moduleTitle: string | undefined;
+  lessonTitle: string | undefined;
 }
 
-export type StudentAssignmentListItem = StudentAssignmentSummary & StudentAssignmentListContext;
+const deliveryOutlineQueryOptions = (deliveryId: string) =>
+  queryOptions({
+    queryKey: studentDeliveryKeys.outline(deliveryId),
+    queryFn: () => fetchStudentDeliveryOutline(deliveryId),
+  });
 
-export interface StudentAssignmentListResult {
-  items: StudentAssignmentListItem[];
-  counts: {
-    all: number;
-    todo: number;
-    submitted: number;
-    graded: number;
-  };
-  inactive: StudentLearningCourse[];
-}
+/** Every visible assignment of one course, earliest due date first. */
+const deliveryAssignmentsQueryOptions = (deliveryId: string) =>
+  queryOptions({
+    queryKey: studentAssignmentKeys.delivery(deliveryId),
+    queryFn: () => fetchAllStudentAssignments(deliveryId),
+  });
 
 export function useStudentDeliveryOutline(deliveryId: string) {
   return useQuery({
-    queryKey: studentDeliveryKeys.outline(deliveryId),
-    queryFn: () => fetchStudentDeliveryOutline(deliveryId),
+    ...deliveryOutlineQueryOptions(deliveryId),
     enabled: Boolean(deliveryId),
   });
 }
@@ -199,91 +200,53 @@ export function useStudentLessonAssetAccess(deliveryId: string, lessonId: string
   });
 }
 
-export function useStudentAssignmentList(status: StudentAssignmentStatusFilter) {
-  return useQuery({
-    queryKey: studentAssignmentKeys.list(status),
-    queryFn: async (): Promise<StudentAssignmentListResult> => {
-      const courses = await fetchAllStudentCourses();
-      const activeCourses = courses.filter((course) => course.subscriptionActive);
-      const inactive = courses.filter((course) => !course.subscriptionActive);
-
-      const [allByCourse, visibleByCourse] = await Promise.all([
-        Promise.all(
-          activeCourses.map(async (course) => ({
-            course,
-            outline: await fetchStudentDeliveryOutline(course.deliveryId),
-            items: await fetchAllStudentAssignments(course.deliveryId),
-          })),
-        ),
-        status === 'ALL'
-          ? Promise.resolve(null)
-          : Promise.all(
-              activeCourses.map(async (course) => ({
-                course,
-                outline: await fetchStudentDeliveryOutline(course.deliveryId),
-                items: await fetchAllStudentAssignments(
-                  course.deliveryId,
-                  status === 'TO_DO' ? 'NOT_SUBMITTED' : status,
-                ),
-              })),
-            ),
-      ]);
-
-      const contextsByCourse = visibleByCourse ?? allByCourse;
-      const visibleContexts = contextsByCourse.flatMap(({ course, outline, items }) => {
-        const moduleTitles = new Map(outline.modules.map((module) => [module.id, module.title]));
-        const lessonTitles = new Map(
-          outline.modules.flatMap((module) =>
-            module.lessons.map((lesson) => [lesson.id, lesson.title]),
-          ),
-        );
-        return items.map((item) => ({
-          ...item,
-          deliveryId: course.deliveryId,
-          courseTitle: course.course.title,
-          sectionLabel: course.label,
-          academicYear: course.academicYear,
-          moduleTitle: item.moduleId ? (moduleTitles.get(item.moduleId) ?? null) : null,
-          lessonTitle: item.lessonId ? (lessonTitles.get(item.lessonId) ?? null) : null,
-        }));
-      });
-
-      const allItems = allByCourse.flatMap(({ course, outline, items }) => {
-        const moduleTitles = new Map(outline.modules.map((module) => [module.id, module.title]));
-        const lessonTitles = new Map(
-          outline.modules.flatMap((module) =>
-            module.lessons.map((lesson) => [lesson.id, lesson.title]),
-          ),
-        );
-        return items.map((item) => ({
-          ...item,
-          deliveryId: course.deliveryId,
-          courseTitle: course.course.title,
-          sectionLabel: course.label,
-          academicYear: course.academicYear,
-          moduleTitle: item.moduleId ? (moduleTitles.get(item.moduleId) ?? null) : null,
-          lessonTitle: item.lessonId ? (lessonTitles.get(item.lessonId) ?? null) : null,
-        }));
-      });
-      return {
-        items: visibleContexts,
-        counts: {
-          all: allItems.length,
-          todo: allItems.filter((item) => item.submissionState === 'NOT_SUBMITTED').length,
-          submitted: allItems.filter((item) => item.submissionState === 'SUBMITTED').length,
-          graded: allItems.filter((item) => item.submissionState === 'GRADED').length,
-        },
-        inactive,
-      };
-    },
+/**
+ * The assignments of all open courses. Each course loads on its own, so one that fails is listed in
+ * `failed` and does not hide the others. Module and lesson names are extra and may come later.
+ */
+export function useStudentAssignmentList() {
+  const courses = useAllStudentCourses();
+  const activeCourses = (courses.data ?? []).filter((course) => course.subscriptionActive);
+  const assignments = useQueries({
+    queries: activeCourses.map(({ deliveryId }) => deliveryAssignmentsQueryOptions(deliveryId)),
   });
+  const outlines = useQueries({
+    queries: activeCourses.map(({ deliveryId }) => deliveryOutlineQueryOptions(deliveryId)),
+  });
+
+  const items = activeCourses.flatMap((course, index): StudentAssignmentListItem[] =>
+    (assignments[index].data ?? []).map((assignment) => {
+      const { module, lesson } = findAssignmentAnchor(
+        outlines[index].data?.modules ?? [],
+        assignment,
+      );
+      return {
+        ...assignment,
+        deliveryId: course.deliveryId,
+        courseTitle: course.course.title,
+        sectionLabel: course.label,
+        moduleTitle: module?.title,
+        lessonTitle: lesson?.title,
+      };
+    }),
+  );
+  const failed = activeCourses.flatMap((course, index) => {
+    const { data, error, refetch } = assignments[index];
+    // A failed background reload keeps the list that is already there.
+    return error && !data ? [{ course, error, refetch }] : [];
+  });
+
+  return {
+    courses,
+    items,
+    failed,
+    isPending: courses.isPending || assignments.some((query) => query.isPending),
+  };
 }
 
-/** Every visible assignment of one course, earliest due date first. */
 export function useStudentDeliveryAssignments(deliveryId: string) {
   return useQuery({
-    queryKey: studentAssignmentKeys.delivery(deliveryId),
-    queryFn: () => fetchAllStudentAssignments(deliveryId),
+    ...deliveryAssignmentsQueryOptions(deliveryId),
     enabled: Boolean(deliveryId),
   });
 }
@@ -300,6 +263,8 @@ export function useStudentAssignmentDetail(deliveryId: string, assignmentId: str
 export function useSubmitStudentAssignment() {
   const queryClient = useQueryClient();
   return useMutation({
+    // By default a mutation waits silently while offline; the student needs to see that it failed.
+    networkMode: 'always',
     mutationFn: ({
       deliveryId,
       assignmentId,
@@ -309,20 +274,13 @@ export function useSubmitStudentAssignment() {
       assignmentId: string;
       payload: StudentSubmissionPayload;
     }) => submitStudentAssignment(deliveryId, assignmentId, payload),
-    onSuccess: async (_submission, { deliveryId, assignmentId }) => {
+    onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: studentAssignmentKeys.detail(deliveryId, assignmentId),
-        }),
         queryClient.invalidateQueries({ queryKey: studentAssignmentKeys.all }),
+        queryClient.invalidateQueries({ queryKey: studentGradeKeys.all }),
         queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
         queryClient.invalidateQueries({ queryKey: studentDashboardKeys.all }),
       ]);
     },
   });
-}
-
-export function useInvalidateStudentAssignments() {
-  const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: studentAssignmentKeys.all });
 }

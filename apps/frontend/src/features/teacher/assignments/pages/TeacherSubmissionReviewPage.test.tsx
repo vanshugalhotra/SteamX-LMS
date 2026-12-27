@@ -188,10 +188,11 @@ const assignmentDefaults: AssignmentDefaults = {
   },
 };
 
-function renderAt(path: string) {
+function renderAt(path: string, state?: { from: string }) {
+  const { pathname, search } = new URL(path, 'http://localhost');
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <TestRouter initialEntries={[path]}>
+    <TestRouter initialEntries={[{ pathname, search, state }]}>
       <QueryClientProvider client={queryClient}>
         <Routes>
           <Route
@@ -280,6 +281,27 @@ describe('Teacher submission review', () => {
       expect.stringContaining('submissions/submission-2?state=SUBMITTED'),
     );
     expect(mockedFetchRoster).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back to the student page it was opened from, else to the assignment', async () => {
+    const path = PATHS.teacher.teacherSubmissionDetail(
+      'delivery-1',
+      'assignment-1',
+      'submission-1',
+    );
+    const studentPage = PATHS.teacher.deliveryStudent('delivery-1', 'student-1');
+    const { unmount } = renderAt(path, { from: studentPage });
+    expect(await screen.findByRole('link', { name: 'Back to student page' })).toHaveAttribute(
+      'href',
+      studentPage,
+    );
+    unmount();
+
+    renderAt(path);
+    expect(await screen.findByRole('link', { name: 'Back to assignment' })).toHaveAttribute(
+      'href',
+      PATHS.teacher.deliveryAssignment('delivery-1', 'assignment-1'),
+    );
   });
 
   it('starts with the first student to grade when opened from "Grade 2"', async () => {

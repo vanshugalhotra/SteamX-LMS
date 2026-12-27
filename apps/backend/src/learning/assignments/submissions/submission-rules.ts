@@ -2,7 +2,6 @@
 import {
   ASSIGNMENT_ITEM_TYPE,
   ASSIGNMENT_LIMITS,
-  HTML_TAG_PATTERN,
 } from '../../../assignments/blueprint/constants.js';
 import { gradeFromPercent, mcqPercent } from '../../../grading/grade-scale.js';
 import type { StudentAssignmentDetailRecord } from '../student-assignments/student-assignments.repository.js';
@@ -82,9 +81,6 @@ export function validateSubmissionPayload(
           const maxLength = textMaxLength(item.config);
           if (answerText.length > maxLength) {
             problems.push({ itemId: item.id, rule: 'answerTextTooLong' });
-          }
-          if (HTML_TAG_PATTERN.test(answerText)) {
-            problems.push({ itemId: item.id, rule: 'answerTextMustBePlainText' });
           }
         }
         if (answer.selectedOptionId !== undefined) {

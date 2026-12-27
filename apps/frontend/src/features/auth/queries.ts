@@ -47,6 +47,13 @@ export function useLogout() {
 
   const finishLogout = () => {
     clearSession(queryClient);
+    // Drafts of assignment answers must not stay on a shared computer. Only here, not in
+    // clearSession: after a session that ended by itself the student gets the draft back.
+    try {
+      sessionStorage.clear();
+    } catch {
+      // Blocked storage holds nothing to clear.
+    }
     void navigate(PATHS.login, { replace: true });
   };
 

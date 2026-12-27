@@ -79,6 +79,13 @@ export class ProgressAssignmentDto {
   @ApiProperty({ format: 'date-time', nullable: true })
   dueAt!: string | null;
 
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    description: 'Opens the work in the submission review routes. Null when nothing was submitted.',
+  })
+  submissionId!: string | null;
+
   @ApiProperty({ enum: ['NOT_SUBMITTED', 'SUBMITTED', 'GRADED'] })
   status!: 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
 

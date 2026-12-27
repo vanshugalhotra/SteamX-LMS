@@ -52,6 +52,7 @@ describe('Teacher delivery progress (e2e)', () => {
   let moduleId: string;
   let unreleasedLessonId: string;
   let subscriptionId: string;
+  let gradedSubmissionId: string;
   let origin: string;
   let teacherCookie: string;
   let studentCookie: string;
@@ -271,6 +272,7 @@ describe('Teacher delivery progress (e2e)', () => {
       },
       select: { id: true },
     });
+    gradedSubmissionId = gradedSubmission.id;
     await prisma.submission.update({
       where: { id: gradedSubmission.id },
       data: { submittedAt: new Date() },
@@ -411,6 +413,7 @@ describe('Teacher delivery progress (e2e)', () => {
       expect.arrayContaining([
         expect.objectContaining({
           title: 'Graded late assignment',
+          submissionId: gradedSubmissionId,
           status: 'GRADED',
           isLate: true,
           isOverdue: false,
@@ -419,6 +422,7 @@ describe('Teacher delivery progress (e2e)', () => {
         }),
         expect.objectContaining({
           title: 'Overdue assignment',
+          submissionId: null,
           status: 'NOT_SUBMITTED',
           isLate: true,
           isOverdue: true,

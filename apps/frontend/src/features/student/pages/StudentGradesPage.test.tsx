@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,7 +37,7 @@ const mockedGrades = vi.mocked(fetchStudentAssignmentGrades);
 const mockedOutline = vi.mocked(fetchStudentDeliveryOutline);
 
 const robotics: StudentLearningCourse = {
-  deliveryId: 'delivery-1',
+  deliveryId: '11111111-1111-1111-1111-111111111111',
   course: { id: 'course-1', title: 'Robotics', description: null },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
@@ -48,14 +48,14 @@ const robotics: StudentLearningCourse = {
 
 const creativeCoding: StudentLearningCourse = {
   ...robotics,
-  deliveryId: 'delivery-2',
+  deliveryId: '22222222-2222-2222-2222-222222222222',
   course: { id: 'course-2', title: 'Creative Coding', description: null },
   label: 'Grade 6 Green',
 };
 
 const inactiveCourse: StudentLearningCourse = {
   ...robotics,
-  deliveryId: 'delivery-inactive',
+  deliveryId: '33333333-3333-3333-3333-333333333333',
   course: { id: 'course-3', title: 'Digital Art', description: null },
   subscriptionActive: false,
 };
@@ -67,7 +67,7 @@ const gradedAssignment: StudentAssignmentSummary = {
   moduleId: 'module-sensors',
   lessonId: null,
   allowResubmission: true,
-  canSubmit: false,
+  canSubmit: true,
   submissionState: 'GRADED',
   submittedAt: '2026-12-09T12:00:00.000Z',
   isLate: false,
@@ -78,7 +78,8 @@ const submittedAssignment: StudentAssignmentSummary = {
   ...gradedAssignment,
   id: 'assignment-submitted',
   title: 'Line follower reflection',
-  moduleId: 'module-sensors',
+  moduleId: null,
+  lessonId: 'lesson-1',
   submissionState: 'SUBMITTED',
   submittedAt: '2026-12-11T12:00:00.000Z',
   grade: null,
@@ -88,7 +89,9 @@ const unsubmittedAssignment: StudentAssignmentSummary = {
   ...submittedAssignment,
   id: 'assignment-unsubmitted',
   title: 'Obstacle challenge',
-  moduleId: 'module-unknown',
+  moduleId: null,
+  lessonId: null,
+  dueAt: null,
   submissionState: 'NOT_SUBMITTED',
   submittedAt: null,
   grade: null,
@@ -130,30 +133,24 @@ const outline: StudentLearningOutline = {
       id: 'module-sensors',
       title: 'Sensors',
       position: 1,
-      lessons: [],
+      lessons: [{ id: 'lesson-1', title: 'Sensor basics', position: 1, completed: false }],
     },
   ],
 };
 
 const emptyGrades: StudentAssignmentGrades = { average: null, items: [] };
 
-function renderPage() {
+function renderPage(entry = '/') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const view = render(
-    <MemoryRouter>
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
       <QueryClientProvider client={queryClient}>
         <StudentGradesPage />
       </QueryClientProvider>
     </MemoryRouter>,
   );
-  return {
-    ...view,
-    clear: () => {
-      queryClient.clear();
-    },
-  };
 }
 
 beforeEach(() => {
@@ -168,159 +165,116 @@ beforeEach(() => {
 });
 
 describe('Student grades page', () => {
-  it('loads the selected delivery only and supports keyboard course search and switching', async () => {
+  it('loads the chosen course only, and switches with the dropdown', async () => {
     const user = userEvent.setup();
-    const view = renderPage();
-    expect(await screen.findByRole('combobox', { name: 'Search courses' })).toHaveValue('Robotics');
-    expect(mockedGrades).toHaveBeenCalledWith(robotics.deliveryId);
-    expect(mockedGrades).not.toHaveBeenCalledWith(creativeCoding.deliveryId);
-
-    const selector = screen.getByRole('combobox', { name: 'Search courses' });
-    await user.click(selector);
-    expect(selector).toHaveAttribute('aria-expanded', 'true');
-    await user.type(selector, 'Creative');
-    await user.keyboard('{ArrowDown}{Enter}');
-
-    expect(await screen.findByRole('combobox', { name: 'Search courses' })).toHaveValue(
-      'Creative Coding',
-    );
-    await waitFor(() => {
-      expect(mockedGrades).toHaveBeenCalledWith(creativeCoding.deliveryId);
-      expect(mockedAssignments).toHaveBeenCalledWith(creativeCoding.deliveryId);
-      expect(mockedOutline).toHaveBeenCalledWith(creativeCoding.deliveryId);
-    });
-    expect(mockedGrades.mock.calls.map(([deliveryId]) => deliveryId)).toEqual([
-      robotics.deliveryId,
-      creativeCoding.deliveryId,
-    ]);
-    view.unmount();
-    view.clear();
-  });
-
-  it('shows the server average and grade fields without inventing score thresholds', async () => {
-    mockedAssignments.mockResolvedValueOnce([gradedAssignment, submittedAssignment]);
-    mockedGrades.mockResolvedValueOnce(grades);
     renderPage();
+    const select = await screen.findByRole('combobox', { name: 'Course' });
+    expect(select).toHaveValue(robotics.deliveryId);
+    expect(mockedGrades.mock.calls).toEqual([[robotics.deliveryId]]);
 
-    expect(await screen.findAllByText('82.25%')).toHaveLength(2);
-    expect(screen.getAllByText('Server average level')).toHaveLength(2);
-    expect(screen.getByText('61.50%')).toBeInTheDocument();
-    expect(screen.getByText('Returned item level')).toBeInTheDocument();
-    expect(screen.getByText('Z', { selector: 'strong' })).toBeInTheDocument();
-    expect(screen.getByText('Line follower reflection')).toBeInTheDocument();
-    expect(screen.getByText('Submitted · awaiting grade')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Sensor quiz percentage' })).toHaveAttribute(
-      'aria-valuenow',
-      '61.5',
-    );
-    expect(screen.queryByText(/Weight|Range|Raw score/)).not.toBeInTheDocument();
+    await user.selectOptions(select, creativeCoding.deliveryId);
+    expect(mockedGrades.mock.calls).toEqual([[robotics.deliveryId], [creativeCoding.deliveryId]]);
   });
 
-  it('groups by outline module, leaves unknown module names unspecified, and discloses feedback', async () => {
-    const user = userEvent.setup();
-    mockedAssignments.mockResolvedValue([gradedAssignment, unsubmittedAssignment]);
+  it('restores the course from the URL and hides the dropdown with one course', async () => {
+    const view = renderPage(`/?course=${creativeCoding.deliveryId}`);
+    expect(await screen.findByRole('combobox', { name: 'Course' })).toHaveValue(
+      creativeCoding.deliveryId,
+    );
+    view.unmount();
+
+    mockedCourses.mockResolvedValue([robotics]);
+    renderPage();
+    expect(await screen.findByText('No assignments in this course yet')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  });
+
+  it('shows the average once, and links graded work to its assignment', async () => {
+    mockedAssignments.mockResolvedValue([gradedAssignment, submittedAssignment]);
     mockedGrades.mockResolvedValue(grades);
     renderPage();
 
-    expect(await screen.findByRole('button', { name: /Sensors/ })).toHaveTextContent(
-      '1 of 1 graded',
-    );
-    expect(
-      screen.getByRole('button', { name: /Module information unavailable/ }),
-    ).toBeInTheDocument();
-    const feedbackSummary = screen
-      .getByText('Specific feedback from the teacher.')
-      .closest('summary');
-    if (!feedbackSummary) throw new Error('Feedback disclosure summary was not rendered');
-    await user.click(feedbackSummary);
-    expect(feedbackSummary.parentElement).toHaveAttribute('open');
-
-    const moduleToggle = screen.getByRole('button', { name: /Sensors/ });
-    moduleToggle.focus();
-    await user.keyboard('{Enter}');
-    expect(moduleToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('Sensor quiz')).not.toBeInTheDocument();
-    await user.keyboard(' ');
-    expect(await screen.findByText('Sensor quiz')).toBeInTheDocument();
+    expect(await screen.findAllByText('Q · 82%')).toHaveLength(1);
+    expect(screen.getAllByText('1 of 2 graded')).toHaveLength(2);
+    expect(screen.getByText('Z · 61%')).toBeInTheDocument();
+    expect(screen.getByText(/Graded Dec 12, 2026/)).toBeInTheDocument();
+    expect(screen.getByText('Specific feedback from the teacher.')).toBeInTheDocument();
+    const href = PATHS.student.assignment(robotics.deliveryId, gradedAssignment.id);
+    for (const name of [
+      'Sensor quiz',
+      'Read more about Sensor quiz',
+      'Improve and resubmit Sensor quiz',
+    ]) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+    }
   });
 
-  it('shows loading, no-enrollment, no-grade, and ungraded assignment states', async () => {
+  it('finds the module of lesson work and puts the rest last', async () => {
+    mockedCourses.mockResolvedValue([robotics]);
+    mockedAssignments.mockResolvedValue([unsubmittedAssignment, submittedAssignment]);
+    renderPage();
+
+    await screen.findByText('Other assignments');
+    const [sensors, other] = screen.getAllByRole('group');
+    expect(within(sensors).getByText('Sensors')).toBeInTheDocument();
+    expect(within(sensors).getByText('Line follower reflection')).toBeInTheDocument();
+    expect(within(sensors).getByText(/^Submitted Dec 11, 2026/)).toBeInTheDocument();
+    expect(within(other).getByText('Obstacle challenge')).toBeInTheDocument();
+    expect(within(other).getByText('No due date')).toBeInTheDocument();
+    expect(screen.getByText('No grades yet')).toBeInTheDocument();
+  });
+
+  it('does not count a hidden quiz score as graded', async () => {
+    mockedAssignments.mockResolvedValue([
+      { ...gradedAssignment, dueAt: '2099-12-10T12:00:00.000Z', grade: null },
+    ]);
+    renderPage();
+    expect(await screen.findByText(/Score shows after Dec 10, 2099/)).toBeInTheDocument();
+    expect(screen.getAllByText('0 of 1 graded')).toHaveLength(2);
+  });
+
+  it('explains ended access without asking for its grades', async () => {
+    const user = userEvent.setup();
+    mockedCourses.mockResolvedValue([robotics, inactiveCourse]);
+    renderPage();
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Course' }),
+      inactiveCourse.deliveryId,
+    );
+    expect(await screen.findByText(/Access to this course has ended/)).toBeInTheDocument();
+    expect(mockedGrades).not.toHaveBeenCalledWith(inactiveCourse.deliveryId);
+  });
+
+  it('shows loading and no-course states', async () => {
     mockedCourses.mockReturnValueOnce(new Promise(() => undefined));
     const pending = renderPage();
     expect(await screen.findByRole('status', { name: 'Loading courses' })).toBeInTheDocument();
     pending.unmount();
-    pending.clear();
-
-    mockedGrades.mockReturnValueOnce(new Promise(() => undefined));
-    const pendingGrades = renderPage();
-    expect(await screen.findByRole('status', { name: 'Loading grades' })).toBeInTheDocument();
-    pendingGrades.unmount();
-    pendingGrades.clear();
-    mockedGrades.mockClear();
 
     mockedCourses.mockResolvedValueOnce([]);
-    const none = renderPage();
-    expect(await screen.findByText('No enrolled courses')).toBeInTheDocument();
-    expect(mockedGrades).not.toHaveBeenCalled();
-    none.unmount();
-    none.clear();
-
-    mockedAssignments.mockResolvedValueOnce([submittedAssignment, unsubmittedAssignment]);
-    const ungraded = renderPage();
-    expect(await screen.findByText('No grades yet', { selector: 'strong' })).toBeInTheDocument();
-    expect(screen.getByText('Submitted · awaiting grade')).toBeInTheDocument();
-    expect(screen.getByText('Not submitted')).toBeInTheDocument();
-    expect(screen.getByText('0 graded')).toBeInTheDocument();
-    ungraded.unmount();
-    ungraded.clear();
-  });
-
-  it('keeps the selector available for an expired course and does not request its delivery', async () => {
-    const user = userEvent.setup();
-    mockedCourses.mockResolvedValue([robotics, inactiveCourse]);
     renderPage();
-    const selector = await screen.findByRole('combobox', { name: 'Search courses' });
-    expect(selector).toHaveValue('Robotics');
-    await user.click(selector);
-    await user.click(screen.getByRole('option', { name: /Digital Art/ }));
-
-    expect(await screen.findByText(/Course access has expired/)).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Search courses' })).toBeInTheDocument();
-    expect(mockedGrades).not.toHaveBeenCalledWith(inactiveCourse.deliveryId);
+    expect(await screen.findByText("You're not in any course yet")).toBeInTheDocument();
+    expect(mockedGrades).not.toHaveBeenCalled();
   });
 
-  it('handles unauthorized, forbidden, and missing delivery responses with recovery options', async () => {
+  it('handles an ended session, lost access and a server error', async () => {
     mockedGrades.mockRejectedValueOnce(new ApiError(401, 'Unauthorized'));
     const unauthorized = renderPage();
-    expect(await screen.findByText(/Your session has expired/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', PATHS.login);
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      PATHS.login,
+    );
     unauthorized.unmount();
-    unauthorized.clear();
 
     mockedGrades.mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
     const forbidden = renderPage();
-    expect(await screen.findByText(/You don't have access/)).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Search courses' })).toBeInTheDocument();
+    expect(await screen.findByText(/Access to this course has ended/)).toBeInTheDocument();
     forbidden.unmount();
-    forbidden.clear();
 
-    mockedGrades.mockRejectedValueOnce(new ApiError(404, 'Missing'));
-    const missing = renderPage();
-    expect(await screen.findByText(/couldn't find what you were looking for/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-    missing.unmount();
-    missing.clear();
-  });
-
-  it('offers retry for transient grade errors', async () => {
-    const user = userEvent.setup();
     mockedGrades.mockRejectedValueOnce(new ApiError(500, 'Server error'));
-    const view = renderPage();
-
+    const user = userEvent.setup();
+    renderPage();
     await user.click(await screen.findByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('No assignments to show')).toBeInTheDocument();
-    expect(mockedGrades).toHaveBeenCalledTimes(2);
-    view.unmount();
-    view.clear();
+    expect(await screen.findByText('No assignments in this course yet')).toBeInTheDocument();
   });
 });

@@ -1,321 +1,195 @@
-import { ArrowLeft, LockKeyhole } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
-import { Button } from '@/components/ui/button';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage, isStatus404 } from '@/lib/api-errors';
+import { getErrorMessage } from '@/lib/api-errors';
+import { formatDateTime } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
+import { plural } from '@/lib/plural';
+import { StudentPageNotice } from '../components/StudentPageNotice';
+import { AssignmentResult } from '../components/submission/AssignmentResult';
+import { SubmissionForm } from '../components/submission/SubmissionForm';
+import { SubmittedAnswers } from '../components/submission/SubmittedAnswers';
+import { TextWithLinks } from '../components/TextWithLinks';
+import { findAssignmentAnchor } from '../model/assignment-anchor';
+import { getAssignmentDetailStatus } from '../model/assignment-status';
+import { ACCESS_ENDED_MESSAGE, getCourseProblem } from '../model/course-problem';
+import type { StudentAssignmentDetail } from '../model/types';
 import {
   useAllStudentCourses,
   useStudentAssignmentDetail,
   useStudentDeliveryOutline,
 } from '../queries';
-import { StudentAssignmentSubmissionForm } from '../components/StudentAssignmentSubmissionForm';
-import { formatWeekdayDateTime } from '@/lib/date-helper';
 
-function isApiStatus(error: unknown, status: number) {
-  return error instanceof ApiError && error.status === status;
+const BACK_TO_ASSIGNMENTS = { label: 'Back to assignments', to: PATHS.student.assignments };
+const linkClass =
+  'font-medium text-brand-navy underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/40';
+
+/** Takes the focus: the Submit button the student pressed is gone or far below. */
+function SubmitNotice({ message }: { message: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <div ref={ref} tabIndex={-1} className="scroll-mt-24 outline-none">
+      <Alert
+        variant="success"
+        action={
+          <Link to={PATHS.student.assignments} className={linkClass}>
+            Back to assignments
+          </Link>
+        }
+      >
+        {message}
+      </Alert>
+    </div>
+  );
 }
 
-function formatDueDate(value: string | null) {
-  if (!value) return 'No due date';
-  return formatWeekdayDateTime(value);
-}
-
-function submissionLabel(detail: {
-  submission: { state: 'SUBMITTED' | 'GRADED' } | null;
-  dueAt: string | null;
-  isLate: boolean;
-  canSubmit: boolean;
-}) {
-  if (detail.submission?.state === 'GRADED') return 'Graded';
-  if (detail.submission?.state === 'SUBMITTED')
-    return detail.isLate ? 'Submitted late' : 'Submitted';
-  return 'Not started';
+function Instructions({ description, rubric }: StudentAssignmentDetail) {
+  if (!description && !rubric?.length) return null;
+  return (
+    <section
+      aria-labelledby="assignment-instructions-title"
+      className="rounded-3xl border border-gray-200 bg-gray-50 p-5 sm:p-6"
+    >
+      <h2 id="assignment-instructions-title" className="text-lg font-semibold">
+        Instructions
+      </h2>
+      {description && (
+        <p className="mt-2 text-sm leading-6 whitespace-pre-wrap wrap-break-word text-gray-700">
+          <TextWithLinks text={description} />
+        </p>
+      )}
+      {rubric && rubric.length > 0 && (
+        <>
+          <h3 className="mt-5 text-sm font-semibold">Rubric</h3>
+          <ul className="mt-2 grid gap-2">
+            {rubric.map(({ name, description: details }) => (
+              <li key={name} className="text-sm">
+                <span className="font-medium">{name}</span>
+                {details && <span className="block text-xs text-gray-600">{details}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
 }
 
 export function StudentAssignmentDetailPage() {
   const { deliveryId = '', assignmentId = '' } = useParams();
   const detailQuery = useStudentAssignmentDetail(deliveryId, assignmentId);
-  const outlineQuery = useStudentDeliveryOutline(deliveryId);
-  const coursesQuery = useAllStudentCourses();
-  const detail = detailQuery.data;
-  const course = coursesQuery.data?.find((item) => item.deliveryId === deliveryId);
+  // Course and lesson names are extra: the assignment works without them.
+  const modules = useStudentDeliveryOutline(deliveryId).data?.modules ?? [];
+  const course = useAllStudentCourses().data?.find((item) => item.deliveryId === deliveryId);
+  const [notice, setNotice] = useState('');
+  const { data: detail, error } = detailQuery;
 
-  const retry = () => {
-    void Promise.all([detailQuery.refetch(), outlineQuery.refetch(), coursesQuery.refetch()]);
-  };
-
-  if (!deliveryId || !assignmentId) {
-    return (
-      <section className="space-y-4" aria-labelledby="assignment-detail-title">
-        <h1 id="assignment-detail-title" tabIndex={-1} className="text-[22px] font-semibold">
-          Assignment unavailable
-        </h1>
-        <Alert>This assignment link is missing required route information.</Alert>
-        <Link
-          to={PATHS.student.assignments}
-          className="inline-flex items-center gap-2 rounded-xl text-sm font-semibold text-brand-navy outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Back to assignments
-        </Link>
-      </section>
-    );
-  }
-
-  if (detailQuery.isPending || outlineQuery.isPending || coursesQuery.isPending) {
-    return (
-      <section aria-labelledby="assignment-detail-loading" className="space-y-4">
-        <div
-          id="assignment-detail-loading"
-          role="status"
-          aria-label="Loading assignment"
-          className="h-72 animate-pulse rounded-3xl bg-gray-100"
+  // A failed background reload keeps the page; lost access does not.
+  if (error && (!detail || getCourseProblem(error) !== 'failed')) {
+    const problem = getCourseProblem(error);
+    if (problem === 'ended') {
+      return (
+        <StudentPageNotice
+          title={course?.course.title ?? 'Access ended'}
+          message={ACCESS_ENDED_MESSAGE}
+          back={BACK_TO_ASSIGNMENTS}
         />
-      </section>
-    );
-  }
-
-  if (isApiStatus(detailQuery.error, 403) || isApiStatus(outlineQuery.error, 403)) {
+      );
+    }
+    if (problem === 'missing') {
+      return (
+        <StudentPageNotice
+          title="We can't find this assignment"
+          message="Check the link, or open it from your assignments."
+          back={BACK_TO_ASSIGNMENTS}
+        />
+      );
+    }
     return (
-      <section className="space-y-4" aria-labelledby="assignment-detail-title">
-        <h1 id="assignment-detail-title" tabIndex={-1} className="text-[22px] font-semibold">
-          Assignment access unavailable
-        </h1>
-        <Alert>
-          <span className="inline-flex items-center gap-2">
-            <LockKeyhole className="size-4 shrink-0" aria-hidden="true" />
-            This course subscription is inactive or expired.
-          </span>
-        </Alert>
-        <Button variant="secondary" onClick={retry}>
-          Try again
-        </Button>
-      </section>
+      <StudentPageNotice
+        title="We couldn't load this assignment"
+        message={getErrorMessage(error)}
+        back={BACK_TO_ASSIGNMENTS}
+        onRetry={() => void detailQuery.refetch()}
+      />
     );
   }
 
-  if (course?.subscriptionActive === false) {
+  if (!detail) {
     return (
-      <section className="space-y-4" aria-labelledby="assignment-detail-title">
-        <h1 id="assignment-detail-title" tabIndex={-1} className="text-[22px] font-semibold">
-          Assignment access unavailable
-        </h1>
-        <Alert>
-          <span className="inline-flex items-center gap-2">
-            <LockKeyhole className="size-4 shrink-0" aria-hidden="true" />
-            This course subscription is inactive or expired.
-          </span>
-        </Alert>
-        <Button variant="secondary" onClick={retry}>
-          Try again
-        </Button>
-      </section>
+      <div
+        role="status"
+        aria-label="Loading assignment"
+        className="h-72 animate-pulse rounded-3xl bg-gray-100"
+      />
     );
   }
 
-  if (isStatus404(detailQuery.error) || isStatus404(outlineQuery.error)) {
-    return (
-      <section className="space-y-4" aria-labelledby="assignment-detail-title">
-        <h1 id="assignment-detail-title" tabIndex={-1} className="text-[22px] font-semibold">
-          Assignment unavailable
-        </h1>
-        <Alert>This assignment or delivery could not be found.</Alert>
-        <Link
-          to={PATHS.student.assignments}
-          className="inline-flex items-center gap-2 rounded-xl text-sm font-semibold text-brand-navy outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Back to assignments
-        </Link>
-      </section>
-    );
-  }
-
-  if (detailQuery.error || outlineQuery.error || !detail) {
-    const error = detailQuery.error ?? outlineQuery.error;
-    return (
-      <section className="space-y-4" aria-labelledby="assignment-detail-title">
-        <h1 id="assignment-detail-title" tabIndex={-1} className="text-[22px] font-semibold">
-          Assignment unavailable
-        </h1>
-        <Alert>
-          {error
-            ? `We couldn't load this assignment. ${getErrorMessage(error)}`
-            : 'The assignment could not be loaded.'}
-        </Alert>
-        <Button variant="secondary" onClick={retry}>
-          Try again
-        </Button>
-      </section>
-    );
-  }
-
-  const outline = outlineQuery.data;
-  const module = outline.modules.find((item) => item.id === detail.moduleId);
-  const lesson = module?.lessons.find((item) => item.id === detail.lessonId);
-  const answeredItemIds = new Set([
-    ...(detail.submission?.answers
-      .filter((answer) => answer.answerText !== null || answer.selectedOptionId !== null)
-      .map((answer) => answer.itemId) ?? []),
-    ...(detail.submission?.files.map((file) => file.itemId) ?? []),
-  ]);
-  const answeredCount = detail.items.filter((item) => answeredItemIds.has(item.id)).length;
-  const totalCount = detail.items.length;
-  const progress = totalCount > 0 ? Math.round((answeredCount / totalCount) * 100) : 0;
-  const stateLabel = submissionLabel(detail);
-  const itemTypes = [...new Set(detail.items.map((item) => item.type))];
+  const { submission } = detail;
+  const status = getAssignmentDetailStatus(detail);
+  const { module, lesson } = findAssignmentAnchor(modules, detail);
+  const context = [course?.course.title, course?.label, module?.title].filter(Boolean).join(' · ');
+  const facts = [
+    detail.dueAt ? `Due ${formatDateTime(detail.dueAt)}` : 'No due date',
+    plural(detail.items.length, 'question'),
+    detail.allowResubmission ? 'You can resubmit' : 'You can submit once',
+  ];
 
   return (
     <section className="space-y-5" aria-labelledby="assignment-detail-title">
       <Breadcrumb
         items={[{ label: 'Assignments', to: PATHS.student.assignments }, { label: detail.title }]}
       />
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 id="assignment-detail-title" tabIndex={-1} className="text-2xl font-bold">
-            {detail.title}
-          </h1>
-          <p className="mt-1 text-sm text-gray-600">
-            {[course?.course.title, course?.label, module?.title].filter(Boolean).join(' · ') ||
-              'Course assignment'}
+      {notice && <SubmitNotice key={notice} message={notice} />}
+      <header className="space-y-2">
+        <h1
+          id="assignment-detail-title"
+          tabIndex={-1}
+          className="wrap-break-word text-2xl font-bold"
+        >
+          {detail.title}
+        </h1>
+        {(context || lesson) && (
+          <p className="text-sm text-gray-600">
+            {context}
+            {context && lesson && ' · '}
             {lesson && (
-              <>
-                {' · '}
-                <Link
-                  to={PATHS.student.lesson(deliveryId, lesson.id)}
-                  className="font-medium text-brand-navy underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
-                >
-                  {lesson.title}
-                </Link>
-              </>
+              <Link to={PATHS.student.lesson(deliveryId, lesson.id)} className={linkClass}>
+                {lesson.title}
+              </Link>
             )}
           </p>
-        </div>
-        <Badge
-          variant={
-            detail.submission?.state === 'GRADED'
-              ? 'success'
-              : detail.submission?.state === 'SUBMITTED'
-                ? 'success'
-                : detail.isLate
-                  ? 'danger'
-                  : 'warning'
-          }
-        >
-          {stateLabel}
-        </Badge>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <article className="rounded-2xl border border-gray-200 bg-gray-50 p-5">
-          <p className="text-xs font-semibold text-gray-500">Due</p>
-          <p className="mt-2 text-sm font-semibold">
-            {detail.dueAt ? formatDueDate(detail.dueAt) : 'No due date'}
-          </p>
-        </article>
-        <article className="rounded-2xl border border-gray-200 bg-gray-50 p-5">
-          <p className="text-xs font-semibold text-gray-500">Status</p>
-          <p className="mt-2 text-sm font-semibold">{stateLabel}</p>
-        </article>
-        <article className="rounded-2xl border border-gray-200 bg-gray-50 p-5">
-          <p className="text-xs font-semibold text-gray-500">You can submit</p>
-          {itemTypes.length > 0 ? (
-            <ul className="mt-2 grid gap-1 text-sm text-gray-700">
-              {itemTypes.map((itemType) => (
-                <li key={itemType}>
-                  {itemType === 'SINGLE_CHOICE'
-                    ? 'Single choice'
-                    : itemType === 'TEXT'
-                      ? 'Written answer'
-                      : 'File upload'}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-sm text-gray-700">No submission items</p>
-          )}
-        </article>
-        <article className="rounded-2xl border border-gray-200 bg-gray-50 p-5">
-          <p className="text-xs font-semibold text-gray-500">Questions</p>
-          <p className="mt-2 text-sm font-semibold">{totalCount}</p>
-          {detail.submission ? (
-            <p className="mt-1 text-xs text-gray-600">
-              {answeredCount} of {totalCount} answered
-            </p>
-          ) : null}
-        </article>
-      </div>
-
-      {detail.submission && totalCount > 0 ? (
-        <div
-          role="progressbar"
-          aria-label="Assignment progress"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress}
-          className="h-2 overflow-hidden rounded-full bg-gray-200"
-        >
-          <span
-            className="block h-full rounded-full bg-brand-teal"
-            style={{ width: `${String(progress)}%` }}
-          />
-        </div>
-      ) : null}
-
-      <article className="rounded-3xl border border-gray-200 bg-gray-50 p-5 sm:p-6">
-        <h2 className="text-lg font-semibold">Instructions</h2>
-        <p className="mt-2 text-sm leading-6 text-gray-700">
-          {detail.description ?? 'No additional instructions were provided.'}
+        )}
+        <p className="text-sm text-gray-700">{facts.join(' · ')}</p>
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+          <Badge variant={status.variant}>{status.label}</Badge>
+          {status.line}
         </p>
-        {detail.rubric?.length ? (
-          <div className="mt-5">
-            <h3 className="text-sm font-semibold">Rubric</h3>
-            <ul className="mt-2 grid gap-2">
-              {detail.rubric.map((rubric) => (
-                <li key={rubric.name} className="rounded-xl bg-gray-50 px-3 py-2 text-sm">
-                  <span className="font-medium">{rubric.name}</span>
-                  {rubric.description ? (
-                    <span className="block text-xs text-gray-600">{rubric.description}</span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </article>
+      </header>
 
-      {detail.isLate || detail.allowResubmission ? (
-        <article className="rounded-3xl border border-gray-200 bg-gray-50 p-5 sm:p-6">
-          <h2 className="text-lg font-semibold">Late work and resubmission</h2>
-          {detail.isLate ? (
-            <p className="mt-2 text-sm text-gray-700">
-              <span className="font-semibold">Late work</span>
-              <span className="block text-gray-600">
-                This assignment is overdue. The submission status shown is based on real submission
-                data.
-              </span>
-            </p>
-          ) : null}
-          {detail.allowResubmission ? (
-            <p className="mt-3 text-sm text-gray-700">
-              <span className="font-semibold">Resubmission</span>
-              <span className="block text-gray-600">
-                Resubmission is allowed while this assignment remains available.
-              </span>
-            </p>
-          ) : null}
-        </article>
-      ) : null}
-
-      <StudentAssignmentSubmissionForm
-        key={detail.submission?.submittedAt ?? 'draft'}
-        deliveryId={deliveryId}
-        detail={detail}
-      />
+      {submission?.grade && <AssignmentResult grade={submission.grade} rubric={detail.rubric} />}
+      <Instructions {...detail} />
+      {submission && !detail.canSubmit ? (
+        <SubmittedAnswers deliveryId={deliveryId} detail={detail} submission={submission} />
+      ) : (
+        <SubmissionForm
+          key={submission?.submittedAt ?? 'first'}
+          deliveryId={deliveryId}
+          detail={detail}
+          onSubmitted={(submittedAt) => {
+            setNotice(`Submitted ${formatDateTime(submittedAt)}`);
+          }}
+          onAlreadySubmitted={() => {
+            setNotice('You already submitted this work.');
+            void detailQuery.refetch();
+          }}
+        />
+      )}
     </section>
   );
 }

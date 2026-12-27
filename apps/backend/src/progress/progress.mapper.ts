@@ -70,6 +70,7 @@ export function toProgressStudentDetail(
         id: assignment.id,
         title: assignment.title,
         dueAt: assignment.dueAt?.toISOString() ?? null,
+        submissionId: assignment.submissionId,
         status: submissionState(submission),
         isLate: isLate(submission, assignment.dueAt, now),
         isOverdue: submission === null && assignment.dueAt !== null && now > assignment.dueAt,

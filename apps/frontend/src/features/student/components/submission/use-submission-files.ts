@@ -1,0 +1,156 @@
+/** Files chosen for the upload questions, and their upload to storage. */
+import { useEffect, useRef, useState } from 'react';
+import { getErrorMessageWithRef } from '@/lib/api-errors';
+import { initializeStudentSubmissionUpload } from '../../api/api';
+import { putSubmissionFile, SubmissionFilePutError } from '../../api/put-submission-file';
+import type { StudentAssignmentItem } from '../../model/types';
+import {
+  fileUploadConfig,
+  tooManyFilesMessage,
+  validateStudentFile,
+} from '../../submission-validation';
+
+export interface SelectedFile {
+  id: string;
+  file: File;
+  status: 'selected' | 'uploading' | 'succeeded' | 'failed';
+  progress: number;
+  pendingKey?: string;
+  error?: string;
+}
+
+function uploadErrorMessage(error: unknown) {
+  if (!(error instanceof SubmissionFilePutError)) return getErrorMessageWithRef(error);
+  return error.status
+    ? 'The upload failed. Try again.'
+    : 'The upload could not be completed. Check your connection and try again.';
+}
+
+export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
+  const [files, setFiles] = useState<Record<string, SelectedFile[]>>({});
+  const nextId = useRef(0);
+  const currentUpload = useRef<{ abort: () => void } | null>(null);
+
+  // Leaving the page stops the running upload.
+  useEffect(
+    () => () => {
+      currentUpload.current?.abort();
+    },
+    [],
+  );
+
+  const patch = (id: string, changes: Partial<SelectedFile>) => {
+    setFiles((current) =>
+      Object.fromEntries(
+        Object.entries(current).map(([itemId, list]) => [
+          itemId,
+          list.map((entry) => (entry.id === id ? { ...entry, ...changes } : entry)),
+        ]),
+      ),
+    );
+  };
+
+  /** Adds the valid files. Returns the message for the ones it refused, or an empty string. */
+  const add = (item: StudentAssignmentItem, incoming: File[]): string => {
+    const config = fileUploadConfig(item.config);
+    if (!config || incoming.length === 0) return '';
+    // With room for one file, choosing another one replaces it.
+    const kept = config.maxFiles === 1 ? [] : (files[item.id] ?? []);
+    if (kept.length + incoming.length > config.maxFiles) return tooManyFilesMessage(config);
+
+    const errors: string[] = [];
+    const accepted: SelectedFile[] = [];
+    for (const file of incoming) {
+      const error = validateStudentFile(file, config);
+      if (error) errors.push(`${file.name}: ${error}`);
+      else {
+        nextId.current += 1;
+        accepted.push({
+          id: `file-${String(nextId.current)}`,
+          file,
+          status: 'selected',
+          progress: 0,
+        });
+      }
+    }
+    if (accepted.length > 0) {
+      setFiles((current) => ({ ...current, [item.id]: [...kept, ...accepted] }));
+    }
+    return errors.join(' ');
+  };
+
+  const remove = (itemId: string, id: string) => {
+    setFiles((current) => ({
+      ...current,
+      [itemId]: (current[itemId] ?? []).filter((entry) => entry.id !== id),
+    }));
+  };
+
+  /** Uploads one file and returns its pending key. */
+  const upload = async (itemId: string, { id, file }: SelectedFile) => {
+    patch(id, { status: 'uploading', progress: 0, error: undefined });
+    try {
+      const instructions = await initializeStudentSubmissionUpload(
+        deliveryId,
+        assignmentId,
+        itemId,
+        { filename: file.name, mimeType: file.type.trim().toLowerCase(), sizeBytes: file.size },
+      );
+      const task = putSubmissionFile(instructions, file, (progress) => {
+        patch(id, { progress });
+      });
+      currentUpload.current = task;
+      await task.promise;
+      const { pendingKey } = instructions;
+      patch(id, { status: 'succeeded', progress: 100, pendingKey });
+      return pendingKey;
+    } catch (error) {
+      patch(id, { status: 'failed', progress: 0, error: uploadErrorMessage(error) });
+      throw error;
+    } finally {
+      currentUpload.current = null;
+    }
+  };
+
+  /**
+   * Uploads what is not uploaded yet, one file at a time, and returns the payload's file groups.
+   * Stops at the first failure and throws it; `shouldStop` also ends the run between two files.
+   */
+  const uploadAll = async (shouldStop: () => boolean) => {
+    const groups: { itemId: string; files: { pendingKey: string; filename: string }[] }[] = [];
+    for (const [itemId, list] of Object.entries(files)) {
+      const uploaded: { pendingKey: string; filename: string }[] = [];
+      for (const entry of list) {
+        if (shouldStop()) return [];
+        const pendingKey = entry.pendingKey ?? (await upload(itemId, entry));
+        uploaded.push({ pendingKey, filename: entry.file.name });
+      }
+      if (uploaded.length > 0) groups.push({ itemId, files: uploaded });
+    }
+    return groups;
+  };
+
+  /** After the storage dropped expired uploads, the next submit sends every file again. */
+  const forgetUploads = () => {
+    setFiles((current) =>
+      Object.fromEntries(
+        Object.entries(current).map(([itemId, list]) => [
+          itemId,
+          list.map(({ id, file }): SelectedFile => ({ id, file, status: 'selected', progress: 0 })),
+        ]),
+      ),
+    );
+  };
+
+  return {
+    files,
+    hasFiles: Object.values(files).some((list) => list.length > 0),
+    isUploading: Object.values(files).some((list) =>
+      list.some(({ status }) => status === 'uploading'),
+    ),
+    add,
+    remove,
+    uploadAll,
+    forgetUploads,
+  };
+}

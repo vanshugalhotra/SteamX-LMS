@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fileUploadConfig, validateStudentFile } from './submission-validation';
+import { fileUploadConfig, validateStudentFile, validateSubmission } from './submission-validation';
 
 describe('student submission file validation', () => {
   const pdfConfig = { maxFiles: 2, maxSizeMb: 5, allowedTypes: ['PDF'] };
@@ -24,6 +24,10 @@ describe('student submission file validation', () => {
     ).toContain('allowed file type');
   });
 
+  it('explains iPhone photos, whatever type the browser reports', () => {
+    expect(validateStudentFile(new File(['x'], 'IMG_2034.HEIC'), imageConfig)).toContain('HEIC');
+  });
+
   it('rejects empty and oversized files', () => {
     expect(
       validateStudentFile(new File([], 'empty.pdf', { type: 'application/pdf' }), pdfConfig),
@@ -45,4 +49,17 @@ describe('student submission file validation', () => {
       ),
     ).toBeNull();
   });
+});
+
+it('measures a written answer without the spaces around it, as the API does, and accepts code', () => {
+  const item = {
+    id: 'text',
+    position: 1,
+    type: 'TEXT' as const,
+    prompt: 'Write.',
+    config: { maxLength: 18 },
+    options: [],
+  };
+  expect(validateSubmission([item], { text: '  #include <Servo.h>  ' }, {})).toEqual({});
+  expect(validateSubmission([item], { text: '   ' }, {})).toEqual({ text: 'Write an answer.' });
 });
