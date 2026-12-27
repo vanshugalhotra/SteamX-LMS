@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { EditorContent, useEditor } from '@tiptap/react';
@@ -78,6 +79,9 @@ const EMPTY_DOC: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] }
 /** The student contents list appears once a lesson has this many headings. */
 export const MIN_CONTENTS_HEADINGS = 3;
 const NARROW_QUERY = '(max-width: 1000px)';
+/** Narrower than this, the contents go above the lesson and columns stack. */
+const MIN_CONTENTS_BESIDE_PX = 680;
+const MIN_COLUMNS_PX = 440;
 const COPIED_RESET_MS = 1600;
 
 interface TocHeading {
@@ -154,6 +158,25 @@ function useNarrowViewport() {
       query.removeEventListener('change', update);
     };
   }, []);
+  return narrow;
+}
+
+/** True while the element is narrower than `minWidth`, however wide the screen is. */
+function useNarrowBox(ref: RefObject<HTMLElement | null>, minWidth: number) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width } = entry.contentRect;
+      // Zero means hidden, not narrow.
+      if (width > 0) setNarrow(width < minWidth);
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [ref, minWidth]);
   return narrow;
 }
 
@@ -693,7 +716,11 @@ export function LessonContentView({
     [blocks, contentsId],
   );
   const hasContents = headingCollection.headings.length >= MIN_CONTENTS_HEADINGS;
-  const narrow = useNarrowViewport();
+  const narrowViewport = useNarrowViewport();
+  const narrowBox = useNarrowBox(rootRef, MIN_CONTENTS_BESIDE_PX);
+  const narrow = narrowViewport || narrowBox;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const stackColumns = useNarrowBox(bodyRef, MIN_COLUMNS_PX);
   const [activeHeading, setActiveHeading] = useState(headingCollection.headings[0]?.id ?? '');
   // On phones the contents sit above the lesson, so they start collapsed to keep the text in view.
   const [contentsOpen, setContentsOpen] = useState(() => !matchesNarrow());
@@ -758,7 +785,11 @@ export function LessonContentView({
       )}
     >
       {contents}
-      <div className="min-w-0 max-w-full">
+      <div
+        ref={bodyRef}
+        data-stack-columns={stackColumns ? '' : undefined}
+        className="min-w-0 max-w-full"
+      >
         {blocks.length === 0 ? (
           <p className="rounded-lg bg-neutral-50 p-6 text-center text-sm text-neutral-600">
             This lesson is empty.

@@ -23,7 +23,7 @@ export function DeliveryTabs({
           state={state}
           className={({ isActive }) =>
             cn(
-              '-mb-px rounded-t-lg border-b-2 px-4 py-2 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-ring',
+              '-mb-px rounded-t-lg border-b-2 px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring',
               isActive
                 ? 'border-primary text-neutral-900'
                 : 'border-transparent text-neutral-600 hover:text-neutral-900',

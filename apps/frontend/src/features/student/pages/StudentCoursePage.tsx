@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { useParams } from 'react-router';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
@@ -15,6 +16,11 @@ export function StudentCoursePage() {
   const outlineQuery = useStudentDeliveryOutline(deliveryId);
   const details = useAllStudentCourses().data?.find((item) => item.deliveryId === deliveryId);
   const { data: outline, error } = outlineQuery;
+  const courseTitle = outline?.course.title;
+  // No dependencies: the layout resets the title on every navigation.
+  useEffect(() => {
+    if (courseTitle) document.title = `${courseTitle} · SteamX LMS`;
+  });
 
   // A failed background reload keeps the page; lost access does not.
   if (error && (!outline || getCourseProblem(error) !== 'failed')) {

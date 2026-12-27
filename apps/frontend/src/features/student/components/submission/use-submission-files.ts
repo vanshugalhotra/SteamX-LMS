@@ -86,6 +86,27 @@ export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
     }));
   };
 
+  /** Moves chosen files to the new ids of their questions. They are uploaded again. */
+  const move = (itemIds: Record<string, string>) => {
+    setFiles((current) =>
+      Object.fromEntries(
+        Object.entries(current).map(([itemId, list]) =>
+          itemId in itemIds
+            ? [
+                itemIds[itemId],
+                list.map(({ id, file }): SelectedFile => ({
+                  id,
+                  file,
+                  status: 'selected',
+                  progress: 0,
+                })),
+              ]
+            : [itemId, list],
+        ),
+      ),
+    );
+  };
+
   /** Uploads one file and returns its pending key. */
   const upload = async (itemId: string, { id, file }: SelectedFile) => {
     patch(id, { status: 'uploading', progress: 0, error: undefined });
@@ -115,10 +136,12 @@ export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
   /**
    * Uploads what is not uploaded yet, one file at a time, and returns the payload's file groups.
    * Stops at the first failure and throws it; `shouldStop` also ends the run between two files.
+   * Files of a question that is not in `itemIds` any more are kept, but not sent.
    */
-  const uploadAll = async (shouldStop: () => boolean) => {
+  const uploadAll = async (itemIds: string[], shouldStop: () => boolean) => {
     const groups: { itemId: string; files: { pendingKey: string; filename: string }[] }[] = [];
-    for (const [itemId, list] of Object.entries(files)) {
+    for (const itemId of itemIds) {
+      const list = files[itemId] ?? [];
       const uploaded: { pendingKey: string; filename: string }[] = [];
       for (const entry of list) {
         if (shouldStop()) return [];
@@ -150,6 +173,7 @@ export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
     ),
     add,
     remove,
+    move,
     uploadAll,
     forgetUploads,
   };

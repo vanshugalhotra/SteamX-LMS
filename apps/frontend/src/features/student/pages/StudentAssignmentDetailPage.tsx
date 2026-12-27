@@ -82,16 +82,35 @@ function Instructions({ description, rubric }: StudentAssignmentDetail) {
 
 export function StudentAssignmentDetailPage() {
   const { deliveryId = '', assignmentId = '' } = useParams();
+  // Keyed, so the banner, answers and files of one assignment never carry into the next.
+  return (
+    <AssignmentDetail
+      key={`${deliveryId}/${assignmentId}`}
+      deliveryId={deliveryId}
+      assignmentId={assignmentId}
+    />
+  );
+}
+
+function AssignmentDetail({
+  deliveryId,
+  assignmentId,
+}: {
+  deliveryId: string;
+  assignmentId: string;
+}) {
   const detailQuery = useStudentAssignmentDetail(deliveryId, assignmentId);
   // Course and lesson names are extra: the assignment works without them.
   const modules = useStudentDeliveryOutline(deliveryId).data?.modules ?? [];
   const course = useAllStudentCourses().data?.find((item) => item.deliveryId === deliveryId);
   const [notice, setNotice] = useState('');
+  const [formKey, setFormKey] = useState(0);
+  const [hasUnsent, setHasUnsent] = useState(false);
   const { data: detail, error } = detailQuery;
 
-  // A failed background reload keeps the page; lost access does not.
-  if (error && (!detail || getCourseProblem(error) !== 'failed')) {
-    const problem = getCourseProblem(error);
+  const problem = error ? getCourseProblem(error) : null;
+  // A failed background reload keeps the page. Lost access does not, unless work would be lost.
+  if (error && (!detail || (problem !== 'failed' && !hasUnsent))) {
     if (problem === 'ended') {
       return (
         <StudentPageNotice
@@ -146,6 +165,12 @@ export function StudentAssignmentDetailPage() {
         items={[{ label: 'Assignments', to: PATHS.student.assignments }, { label: detail.title }]}
       />
       {notice && <SubmitNotice key={notice} message={notice} />}
+      {problem && problem !== 'failed' && (
+        <Alert variant="warning">
+          {problem === 'ended' ? ACCESS_ENDED_MESSAGE : 'This assignment is no longer available.'}{' '}
+          What you added is still here.
+        </Alert>
+      )}
       <header className="space-y-2">
         <h1
           id="assignment-detail-title"
@@ -174,20 +199,27 @@ export function StudentAssignmentDetailPage() {
 
       {submission?.grade && <AssignmentResult grade={submission.grade} rubric={detail.rubric} />}
       <Instructions {...detail} />
-      {submission && !detail.canSubmit ? (
+      {submission && !detail.canSubmit && !hasUnsent ? (
         <SubmittedAnswers deliveryId={deliveryId} detail={detail} submission={submission} />
       ) : (
         <SubmissionForm
-          key={submission?.submittedAt ?? 'first'}
+          key={formKey}
           deliveryId={deliveryId}
           detail={detail}
           onSubmitted={(submittedAt) => {
             setNotice(`Submitted ${formatDateTime(submittedAt)}`);
+            setHasUnsent(false);
+            setFormKey((key) => key + 1);
           }}
           onAlreadySubmitted={() => {
             setNotice('You already submitted this work.');
-            void detailQuery.refetch();
+            // The work can't be sent again, so show what was.
+            void detailQuery.refetch().then(() => {
+              setHasUnsent(false);
+            });
           }}
+          onRefresh={async () => (await detailQuery.refetch()).data}
+          onUnsentChange={setHasUnsent}
         />
       )}
     </section>

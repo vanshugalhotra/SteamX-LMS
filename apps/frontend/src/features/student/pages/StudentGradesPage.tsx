@@ -91,7 +91,7 @@ export function StudentGradesPage() {
           aria-label="Loading courses"
           className="h-32 animate-pulse rounded-3xl bg-gray-100 motion-reduce:animate-none"
         />
-      ) : coursesQuery.isError ? (
+      ) : coursesQuery.isError && !coursesQuery.data ? (
         <ErrorState error={coursesQuery.error} onRetry={() => void coursesQuery.refetch()} />
       ) : !selected ? (
         <EmptyState

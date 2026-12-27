@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -33,6 +33,14 @@ export function StudentLessonPage() {
     item.lessons.some((moduleLesson) => moduleLesson.id === lessonId),
   );
   const contentQuery = useStudentLessonContent(deliveryId, lessonId, moduleIndex !== -1);
+  const lessonTitle = modules[moduleIndex]?.lessons.find((item) => item.id === lessonId)?.title;
+  const courseTitle = outline?.course.title;
+  // No dependencies: the layout resets the title on every navigation.
+  useEffect(() => {
+    if (lessonTitle && courseTitle) {
+      document.title = `${lessonTitle} · ${courseTitle} · SteamX LMS`;
+    }
+  });
 
   const toggleOutline = () => {
     const open = !outlineOpen;
@@ -117,7 +125,8 @@ export function StudentLessonPage() {
             onToggleOutline={toggleOutline}
           >
             {content && contentMatches ? (
-              <div className="min-w-0 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+              // The offset is the sticky header's height. Jumps and contents stay below it.
+              <div className="min-w-0 rounded-3xl bg-white p-5 shadow-sm [--lx-sticky-offset:60px] sm:p-8">
                 <StudentLessonContent
                   deliveryId={deliveryId}
                   lessonId={lessonId}

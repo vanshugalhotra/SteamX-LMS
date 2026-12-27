@@ -41,7 +41,9 @@ describe('toastError', () => {
     lastOptions().action?.onClick();
 
     await vi.waitFor(() => {
-      expect(mocks.error).toHaveBeenLastCalledWith(expect.stringContaining('Note it down: req-1'));
+      expect(mocks.error).toHaveBeenLastCalledWith(expect.stringContaining('Note it down: req-1'), {
+        duration: 15_000,
+      });
     });
     vi.unstubAllGlobals();
   });

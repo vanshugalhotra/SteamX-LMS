@@ -63,7 +63,7 @@ export function FileQuestion({
   const config = fileUploadConfig(item.config);
   return (
     <QuestionCard>
-      <label htmlFor={id} className="text-sm font-semibold whitespace-pre-wrap wrap-break-word">
+      <label htmlFor={id} className="text-sm font-semibold whitespace-pre-wrap wrap-anywhere">
         {item.position}. {item.prompt}
       </label>
       {config ? (
@@ -108,6 +108,14 @@ export function FileQuestion({
                 <p className="text-xs text-gray-600">
                   {formatFileSize(entry.file.size)} · {statusText(entry)}
                 </p>
+                {entry.status === 'uploading' && (
+                  <progress
+                    className="mt-1 h-1.5 w-full accent-brand-teal"
+                    max={100}
+                    value={entry.progress}
+                    aria-label={`Uploading ${entry.file.name}`}
+                  />
+                )}
                 {entry.error && <p className="mt-1 text-xs text-danger">{entry.error}</p>}
               </div>
               {!disabled && (

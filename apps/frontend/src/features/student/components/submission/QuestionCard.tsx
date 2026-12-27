@@ -8,7 +8,7 @@ export function AnswerMark({ isCorrect }: { isCorrect: boolean | null | undefine
 }
 
 export function QuestionCard({ children }: { children: ReactNode }) {
-  return <li className="rounded-2xl border border-gray-200 p-4 sm:p-5">{children}</li>;
+  return <li className="min-w-0 rounded-2xl border border-gray-200 p-4 sm:p-5">{children}</li>;
 }
 
 export function QuestionError({ id, children }: { id: string; children: string | undefined }) {

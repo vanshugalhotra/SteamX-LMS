@@ -96,7 +96,7 @@ export function ListToolbar<T extends string>({
             onFilterChange(f.value);
           }}
           className={cn(
-            'inline-flex h-9 items-center text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            'inline-flex h-9 items-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             segmented
               ? cn(
                   'rounded-md px-3',

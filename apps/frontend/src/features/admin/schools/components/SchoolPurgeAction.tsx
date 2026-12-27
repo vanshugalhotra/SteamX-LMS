@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { ERROR_TOAST_DURATION_MS } from '@/lib/toast-error';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Button } from '@/components/ui/button';
@@ -50,7 +51,7 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
       if (isStatus404(error)) {
         setDialogOpen(false);
         await queryClient.invalidateQueries({ queryKey: schoolKeys.lists() });
-        toast.error('School no longer exists');
+        toast.error('School no longer exists', { duration: ERROR_TOAST_DURATION_MS });
         onPurged();
         return;
       }

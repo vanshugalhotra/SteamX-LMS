@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router';
 import { fetchSession, login, logout } from './api/api';
 import { PATHS } from '@/lib/paths';
 import { toast } from 'sonner';
+import { ERROR_TOAST_DURATION_MS } from '@/lib/toast-error';
 import { ApiError } from '@/lib/api-client';
 
 export const sessionQueryOptions = queryOptions({
@@ -68,7 +69,10 @@ export function useLogout() {
         return;
       }
       // Offline / 5xx: the cookie may still be valid, so stay here and let the user retry.
-      toast.error("Couldn't log out. Please try again.", { id: 'logout-failed' });
+      toast.error("Couldn't log out. Please try again.", {
+        id: 'logout-failed',
+        duration: ERROR_TOAST_DURATION_MS,
+      });
     },
   });
 }
