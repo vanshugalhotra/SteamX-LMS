@@ -207,6 +207,23 @@ describe('SubscriptionForm', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['2027-07-01', /Already renewed until 30 Jun 2028/],
+    ['2027-07-15', /no access in between/],
+  ])('explains a next term that starts on %s', (startDate, notice) => {
+    render(
+      <SubscriptionForm
+        mode="renew"
+        subscription={{ ...subscription, nextTerm: { startDate, endDate: '2028-06-30' } }}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: TestRouter },
+    );
+
+    expect(screen.getByText(notice)).toBeInTheDocument();
+  });
+
   it('updates only the editable end date and delivery limit', async () => {
     const user = userEvent.setup();
     const onDone = vi.fn();

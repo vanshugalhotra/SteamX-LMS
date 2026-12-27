@@ -1,10 +1,52 @@
 import type { RefObject } from 'react';
-import { Bell, Menu } from 'lucide-react';
-import { useSession } from '@/features/auth/queries';
-import { PortalSearch } from '@/components/PortalSearch';
-import { PortalIcon, type IconName } from '@/components/PortalIcon';
+import { Menu } from 'lucide-react';
 import { CalendarDate } from '@/components/CalendarDate';
-import { ADMIN_NAV } from '../nav';
+import { PortalIcon } from '@/components/PortalIcon';
+import { PortalSearch, type ListSearch, type PortalSearchItem } from '@/components/PortalSearch';
+import { PATHS } from '@/lib/paths';
+import { ADMIN_EXTRA_ACTIONS, ADMIN_NAV } from '../nav';
+import { AccountMenu } from './AccountMenu';
+
+const NAV_ITEMS = ADMIN_NAV.flatMap((group) =>
+  group.items.map((item) => ({ ...item, group: group.label ?? 'Admin' })),
+);
+
+const QUICK_ACTIONS: PortalSearchItem[] = [
+  ...NAV_ITEMS.flatMap(({ label, icon, children = [] }) =>
+    children
+      .filter((child) => child.action === 'create')
+      .map((child) => ({ label: child.label, to: child.to, group: label, icon })),
+  ),
+  ...ADMIN_EXTRA_ACTIONS,
+].map(({ icon, ...action }) => ({
+  ...action,
+  icon: <PortalIcon name={icon} />,
+  keywords: 'new create add',
+}));
+
+const PAGES: PortalSearchItem[] = [
+  ...NAV_ITEMS.map(({ label, to, group, icon, keywords }) => ({
+    label,
+    to,
+    group,
+    keywords,
+    icon: <PortalIcon name={icon} />,
+  })),
+  ...QUICK_ACTIONS,
+  {
+    label: 'Change password',
+    to: PATHS.changePassword,
+    group: 'Account',
+    icon: <PortalIcon name="resets" />,
+  },
+];
+
+const LIST_SEARCHES: ListSearch[] = [
+  { name: 'students', to: PATHS.admin.students, icon: <PortalIcon name="students" /> },
+  { name: 'teachers', to: PATHS.admin.teachers, icon: <PortalIcon name="teachers" /> },
+  { name: 'schools', to: PATHS.admin.schools, icon: <PortalIcon name="schools" /> },
+  { name: 'courses', to: PATHS.admin.courses, icon: <PortalIcon name="courses" /> },
+];
 
 interface AdminHeaderProps {
   menuOpen: boolean;
@@ -13,59 +55,6 @@ interface AdminHeaderProps {
 }
 
 export function AdminHeader({ menuOpen, menuButtonRef, onMenuOpen }: AdminHeaderProps) {
-  const profile = useSession();
-  const avatarInitial = profile?.name.trim().charAt(0).toUpperCase();
-
-  const searchItems = ADMIN_NAV.flatMap((group) =>
-    group.items.flatMap((item) => {
-      const iconName: Partial<Record<string, IconName>> = {
-        Dashboard: 'dashboard',
-        Schools: 'schools',
-        Teachers: 'teachers',
-        Students: 'students',
-        Admins: 'admins',
-        'Credential Resets': 'resets',
-        'Courses & Lessons': 'courses',
-        'Asset Library': 'assets',
-        Deliveries: 'deliveries',
-        Assignments: 'assignments',
-        Subscriptions: 'subscriptions',
-      };
-      const itemIconName = iconName[item.label];
-      const icon = itemIconName ? <PortalIcon name={itemIconName} /> : undefined;
-      const parent = item.to
-        ? [{ label: item.label, to: item.to, group: group.label ?? 'Admin', icon }]
-        : [];
-      const children =
-        item.children?.map((child) => ({
-          label: child.label,
-          to: child.to,
-          group: item.label,
-          icon: itemIconName ? <PortalIcon name={itemIconName} /> : undefined,
-        })) ?? [];
-      return [...parent, ...children];
-    }),
-  );
-
-  const adminQuickIcon: Partial<Record<string, IconName>> = {
-    Schools: 'schools',
-    Teachers: 'teachers',
-    Students: 'students',
-    Admins: 'admins',
-  };
-  const quickActions = ADMIN_NAV.flatMap((group) =>
-    group.items.flatMap((item) =>
-      (item.children ?? [])
-        .filter((child) => child.action === 'create')
-        .map((child) => ({
-          label: child.label,
-          to: child.to,
-          group: item.label,
-          icon: <PortalIcon name={adminQuickIcon[item.label] ?? 'dashboard'} />,
-        })),
-    ),
-  );
-
   return (
     <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/95 shadow-sm backdrop-blur">
       <div className="grid min-h-19 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 sm:px-5 lg:gap-4 lg:px-8 2xl:grid-cols-[minmax(0,1fr)_minmax(280px,520px)_minmax(0,1fr)]">
@@ -87,41 +76,16 @@ export function AdminHeader({ menuOpen, menuButtonRef, onMenuOpen }: AdminHeader
           </div>
         </div>
         <PortalSearch
-          items={searchItems}
-          quickActions={quickActions}
+          items={PAGES}
+          quickActions={QUICK_ACTIONS}
+          listSearches={LIST_SEARCHES}
           placeholder="Search or jump to a page"
           ariaLabel="Search or jump to a page"
           currentPageLabel="Current page"
           className="min-w-0 max-w-130 justify-self-center"
         />
-        <div className="flex shrink-0 items-center justify-self-end gap-2.5 2xl:gap-3">
-          <button
-            type="button"
-            aria-label="Notifications"
-            className="grid size-10 shrink-0 place-items-center rounded-full border border-gray-200 bg-white text-brand-navy outline-none hover:border-coral-500 hover:text-coral-700 focus-visible:ring-4 focus-visible:ring-ring/40"
-          >
-            <Bell className="size-4.5" aria-hidden="true" />
-          </button>
-          <div
-            role="group"
-            aria-label={`${profile?.name ?? 'Admin'}, ${profile?.roleKey ?? 'admin'}`}
-            className="flex min-w-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 pr-3 text-brand-navy shadow-sm"
-          >
-            <span
-              aria-hidden="true"
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-coral-500 text-xs font-semibold text-brand-navy"
-            >
-              {avatarInitial ?? 'A'}
-            </span>
-            <div className="min-w-0 leading-tight max-sm:sr-only">
-              <p className="truncate text-xs font-semibold text-brand-navy">
-                {profile?.name ?? 'Admin'}
-              </p>
-              <p className="text-[10px] text-brand-navy/70 capitalize">
-                {profile?.roleKey ?? 'admin'}
-              </p>
-            </div>
-          </div>
+        <div className="flex shrink-0 items-center justify-self-end">
+          <AccountMenu />
         </div>
       </div>
     </header>

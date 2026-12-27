@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 export type IconName =
   | 'dashboard'
   | 'schools'
+  | 'classes'
   | 'teachers'
   | 'students'
   | 'admins'
@@ -45,6 +46,16 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
         <path d="M3 10l9-6.5 9 6.5" />
         {box(5, 10, 14, 10, 1)}
         {box(10, 14, 4, 6, 1)}
+      </>
+    ),
+  },
+  classes: {
+    fill: 'fill-logo-yellow',
+    accent: box(3, 4, 18, 12, 2),
+    lines: (
+      <>
+        {box(3, 4, 18, 12, 2)}
+        <path d="M7 8.5h6M7 12h4M9 20l3-4 3 4" />
       </>
     ),
   },

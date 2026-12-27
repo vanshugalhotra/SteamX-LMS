@@ -1,38 +1,22 @@
-import {
-  BookOpen,
-  ClipboardList,
-  CreditCard,
-  FileImage,
-  GraduationCap,
-  LayoutGrid,
-  Lock,
-  Plus,
-  School,
-  ShieldCheck,
-  User,
-  UsersRound,
-  type LucideIcon,
-} from 'lucide-react';
+/** Admin pages and shortcuts, shared by the sidebar, the page search and the browser tab title. */
+import type { IconName } from '@/components/PortalIcon';
 import { PATHS } from '@/lib/paths';
-
-export type NavTone = 'yellow' | 'teal' | 'coral' | 'magenta' | 'gray' | 'purple' | 'pink';
 
 export interface NavChild {
   label: string;
   to: string;
-  icon: LucideIcon;
-  tone: NavTone;
   action?: 'create';
 }
 
 export interface NavItem {
   label: string;
-  icon: LucideIcon;
-  tone: NavTone;
-  to?: string;
+  icon: IconName;
+  to: string;
   /** Other paths that belong to this item but do not start with `to`. */
   activePaths?: string[];
   children?: NavChild[];
+  /** Other words people search for to find this page. */
+  keywords?: string;
 }
 
 export interface NavGroup {
@@ -44,7 +28,7 @@ export interface NavGroup {
 export const ADMIN_NAV: NavGroup[] = [
   {
     id: 'main',
-    items: [{ label: 'Dashboard', icon: LayoutGrid, tone: 'yellow', to: PATHS.admin.dashboard }],
+    items: [{ label: 'Dashboard', icon: 'dashboard', to: PATHS.admin.dashboard, keywords: 'home' }],
   },
   {
     id: 'people',
@@ -52,82 +36,56 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       {
         label: 'Schools',
-        icon: School,
-        tone: 'teal',
+        icon: 'schools',
         to: PATHS.admin.schools,
         children: [
-          { label: 'View schools', to: PATHS.admin.schools, icon: School, tone: 'teal' },
-          {
-            label: 'Add school',
-            to: PATHS.admin.schoolNew,
-            icon: Plus,
-            tone: 'coral',
-            action: 'create',
-          },
-          { label: 'Classes', to: PATHS.admin.classSections, icon: LayoutGrid, tone: 'magenta' },
-          {
-            label: 'Add class',
-            to: PATHS.admin.classSectionNew,
-            icon: Plus,
-            tone: 'coral',
-            action: 'create',
-          },
+          { label: 'View schools', to: PATHS.admin.schools },
+          { label: 'Add school', to: PATHS.admin.schoolNew, action: 'create' },
+        ],
+      },
+      {
+        label: 'Classes',
+        icon: 'classes',
+        to: PATHS.admin.classSections,
+        keywords: 'section grade',
+        children: [
+          { label: 'View classes', to: PATHS.admin.classSections },
+          { label: 'Add class', to: PATHS.admin.classSectionNew, action: 'create' },
         ],
       },
       {
         label: 'Teachers',
-        icon: GraduationCap,
-        tone: 'magenta',
+        icon: 'teachers',
         to: PATHS.admin.teachers,
         children: [
-          {
-            label: 'View teachers',
-            to: PATHS.admin.teachers,
-            icon: GraduationCap,
-            tone: 'magenta',
-          },
-          {
-            label: 'Add teacher',
-            to: PATHS.admin.teacherNew,
-            icon: Plus,
-            tone: 'coral',
-            action: 'create',
-          },
+          { label: 'View teachers', to: PATHS.admin.teachers },
+          { label: 'Add teacher', to: PATHS.admin.teacherNew, action: 'create' },
         ],
       },
       {
         label: 'Students',
-        icon: User,
-        tone: 'yellow',
+        icon: 'students',
         to: PATHS.admin.students,
         children: [
-          { label: 'View students', to: PATHS.admin.students, icon: User, tone: 'yellow' },
-          {
-            label: 'Add student',
-            to: PATHS.admin.studentNew,
-            icon: Plus,
-            tone: 'coral',
-            action: 'create',
-          },
+          { label: 'View students', to: PATHS.admin.students },
+          { label: 'Add student', to: PATHS.admin.studentNew, action: 'create' },
         ],
       },
       {
         label: 'Admins',
-        icon: ShieldCheck,
-        tone: 'magenta',
+        icon: 'admins',
         to: PATHS.admin.admins,
         children: [
-          { label: 'View admins', to: PATHS.admin.admins, icon: ShieldCheck, tone: 'magenta' },
-          {
-            label: 'Add admin',
-            to: PATHS.admin.adminNew,
-            icon: Plus,
-            tone: 'coral',
-            action: 'create',
-          },
+          { label: 'View admins', to: PATHS.admin.admins },
+          { label: 'Add admin', to: PATHS.admin.adminNew, action: 'create' },
         ],
       },
-      { label: 'Credential Resets', icon: Lock, tone: 'gray', to: PATHS.admin.credentialResets },
+      {
+        label: 'Credential Resets',
+        icon: 'resets',
+        to: PATHS.admin.credentialResets,
+        keywords: 'reset password forgot',
+      },
     ],
   },
   {
@@ -136,27 +94,75 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       {
         label: 'Courses & Lessons',
-        icon: BookOpen,
-        tone: 'teal',
+        icon: 'courses',
         to: PATHS.admin.courses,
         // The lesson editor is opened from a course curriculum.
         activePaths: [`${PATHS.admin.base}/lessons`],
+        keywords: 'curriculum module',
       },
-      { label: 'Asset Library', icon: FileImage, tone: 'yellow', to: PATHS.admin.assets },
-      { label: 'Deliveries', icon: UsersRound, tone: 'coral', to: PATHS.admin.deliveries },
       {
-        label: 'Assignments',
-        icon: ClipboardList,
-        tone: 'pink',
+        label: 'Asset Library',
+        icon: 'assets',
+        to: PATHS.admin.assets,
+        keywords: 'file video image upload',
+      },
+      {
+        label: 'Assignment templates',
+        icon: 'assignments',
         to: PATHS.admin.assignmentTemplates,
+        keywords: 'quiz',
       },
     ],
   },
   {
-    id: 'billing',
-    label: 'Billing',
+    id: 'access',
+    label: 'School access',
     items: [
-      { label: 'Subscriptions', icon: CreditCard, tone: 'magenta', to: PATHS.admin.subscriptions },
+      {
+        label: 'Subscriptions',
+        icon: 'subscriptions',
+        to: PATHS.admin.subscriptions,
+        keywords: 'renew billing expired',
+      },
+      {
+        label: 'Deliveries',
+        icon: 'deliveries',
+        to: PATHS.admin.deliveries,
+        keywords: 'enroll release',
+      },
     ],
   },
 ];
+
+/** Create pages without a link in the sidebar. The page search offers them as quick actions. */
+export const ADMIN_EXTRA_ACTIONS: { label: string; group: string; icon: IconName; to: string }[] = [
+  {
+    label: 'Add subscription',
+    group: 'Subscriptions',
+    icon: 'subscriptions',
+    to: PATHS.admin.subscriptionNew,
+  },
+  { label: 'Add delivery', group: 'Deliveries', icon: 'deliveries', to: PATHS.admin.deliveryNew },
+  { label: 'Add course', group: 'Courses & Lessons', icon: 'courses', to: PATHS.admin.courseNew },
+  { label: 'Upload asset', group: 'Asset Library', icon: 'assets', to: PATHS.admin.assetUpload },
+  {
+    label: 'Add assignment template',
+    group: 'Assignment templates',
+    icon: 'assignments',
+    to: PATHS.admin.assignmentTemplateNew,
+  },
+];
+
+export function matchesPath(pathname: string, to: string) {
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
+
+/** An item is active on its own path, its other paths and their sub-paths. */
+export function isNavItemActive(pathname: string, item: NavItem) {
+  return [item.to, ...(item.activePaths ?? [])].some((path) => matchesPath(pathname, path));
+}
+
+/** The sidebar item the page belongs to. */
+export function findNavItem(pathname: string) {
+  return ADMIN_NAV.flatMap((group) => group.items).find((item) => isNavItemActive(pathname, item));
+}

@@ -5,42 +5,33 @@ import { Logo } from '@/components/Logo';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
 import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
 import { cn } from '@/lib/utils';
-import { ADMIN_NAV, type NavChild, type NavItem } from '../nav';
-import { PortalIcon, type IconName } from '@/components/PortalIcon';
+import { ADMIN_NAV, isNavItemActive, matchesPath, type NavChild, type NavItem } from '../nav';
+import { PortalIcon } from '@/components/PortalIcon';
 import { navActiveClass, navIdleClass, navItemClass } from '@/components/portalNavStyles';
 
-const ADMIN_ICONS: Partial<Record<string, IconName>> = {
-  Dashboard: 'dashboard',
-  Schools: 'schools',
-  Teachers: 'teachers',
-  Students: 'students',
-  Admins: 'admins',
-  'Credential Resets': 'resets',
-  'Courses & Lessons': 'courses',
-  'Asset Library': 'assets',
-  'Curriculum Access': 'curriculum',
-  Deliveries: 'deliveries',
-  Assignments: 'assignments',
-  Subscriptions: 'subscriptions',
-};
+const COMPACT_KEY = 'steamx:admin-sidebar-compact';
 
-function matches(pathname: string, to?: string) {
-  return to !== undefined && (pathname === to || pathname.startsWith(`${to}/`));
+/** Blocked storage only means that the choice is not remembered. */
+function readCompact() {
+  try {
+    return localStorage.getItem(COMPACT_KEY) === 'true';
+  } catch {
+    return false;
+  }
 }
 
-/** An item is active on its own path, its children's paths and their sub-paths. */
-function isItemActive(pathname: string, item: NavItem) {
-  return (
-    matches(pathname, item.to) ||
-    (item.activePaths?.some((path) => matches(pathname, path)) ?? false) ||
-    (item.children?.some((c) => matches(pathname, c.to)) ?? false)
-  );
+function saveCompact(compact: boolean) {
+  try {
+    localStorage.setItem(COMPACT_KEY, String(compact));
+  } catch {
+    // See readCompact.
+  }
 }
 
 /** The most specific child wins, so /schools/new highlights "Add school", not "All schools". */
 function activeChild(pathname: string, children: NavChild[]) {
   return children
-    .filter((c) => matches(pathname, c.to))
+    .filter((c) => matchesPath(pathname, c.to))
     .sort((a, b) => b.to.length - a.to.length)[0];
 }
 
@@ -53,32 +44,9 @@ function SidebarItem({
   pathname: string;
   compact: boolean;
 }) {
-  const active = isItemActive(pathname, item);
+  const active = isNavItemActive(pathname, item);
   const [open, setOpen] = useState(false);
   const expanded = active || open;
-  const iconName = ADMIN_ICONS[item.label];
-  const icon = iconName && (
-    <PortalIcon name={iconName} className={compact ? 'lg:size-12 lg:[&>svg]:size-6' : undefined} />
-  );
-
-  if (!item.to) {
-    return (
-      <span
-        aria-disabled="true"
-        title={compact ? item.label : undefined}
-        className={cn(
-          navItemClass,
-          'cursor-default opacity-50',
-          compact &&
-            'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0',
-        )}
-      >
-        {icon}
-        <span className={cn(compact && 'lg:sr-only')}>{item.label}</span>
-      </span>
-    );
-  }
-
   const current = item.children ? activeChild(pathname, item.children) : undefined;
   const panelId = `admin-nav-sub-${item.label.toLowerCase().replaceAll(' ', '-')}`;
 
@@ -97,7 +65,10 @@ function SidebarItem({
           )}
           aria-current={active && !current ? 'page' : undefined}
         >
-          {icon}
+          <PortalIcon
+            name={item.icon}
+            className={compact ? 'lg:size-12 lg:[&>svg]:size-6' : undefined}
+          />
           <span className={cn(compact && 'lg:sr-only')}>{item.label}</span>
         </Link>
         {item.children && (
@@ -189,7 +160,7 @@ interface AdminSidebarProps {
 export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const [compact, setCompact] = useState(false);
+  const [compact, setCompact] = useState(readCompact);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -288,7 +259,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
             className={cn('flex flex-col gap-1.5 pb-1 lg:mt-1', compact && 'lg:gap-1')}
           >
             {ADMIN_NAV.map((group) => {
-              const hasCurrent = group.items.some((item) => isItemActive(pathname, item));
+              const hasCurrent = group.items.some((item) => isNavItemActive(pathname, item));
               // Keep the current section visible on desktop, and every icon in the compact rail.
               const isCollapsed = !compact && !hasCurrent && collapsed.has(group.id);
               const panelId = `admin-nav-${group.id}`;
@@ -369,7 +340,8 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
           aria-controls="admin-navigation-list"
           title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
           onClick={() => {
-            setCompact((value) => !value);
+            setCompact(!compact);
+            saveCompact(!compact);
           }}
           className="absolute top-9 -right-3.5 z-50 hidden size-7 place-items-center rounded-full border border-gray-200 bg-white text-brand-navy shadow-md outline-none transition-colors hover:border-brand-coral hover:text-brand-coral focus-visible:ring-4 focus-visible:ring-ring/40 lg:grid"
         >

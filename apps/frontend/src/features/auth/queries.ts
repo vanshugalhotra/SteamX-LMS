@@ -54,7 +54,8 @@ export function useLogout() {
     } catch {
       // Blocked storage holds nothing to clear.
     }
-    void navigate(PATHS.login, { replace: true });
+    // Nothing can be saved without a session, so a form must not hold the user back.
+    void navigate(PATHS.login, { replace: true, state: { discardChanges: true } });
   };
 
   return useMutation({

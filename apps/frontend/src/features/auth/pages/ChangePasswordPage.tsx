@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, UserRound } from 'lucide-react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
@@ -14,7 +15,8 @@ import { queryClient } from '@/lib/query-client';
 import { changePassword } from '../api/api';
 import { AuthLayout } from '../components/AuthLayout';
 import { newPasswordSchema } from '@/lib/password-policy';
-import { getHomePath } from '../model/redirects';
+import { PATHS } from '@/lib/paths';
+import { getHomePath, getReturnPath } from '../model/redirects';
 import { sessionQueryOptions, useLogout, useSession } from '../queries';
 
 const changePasswordSchema = z
@@ -39,6 +41,9 @@ const ROLE_LABELS: Partial<Record<string, string>> = {
 export function ChangePasswordPage() {
   const session = useSession();
   const navigate = useNavigate();
+  const returnPath = getReturnPath(useLocation().state);
+  // Kept from when the page opened: saving clears the flag just before the page closes.
+  const [isRequired] = useState(session?.mustChangePassword ?? true);
   const logout = useLogout();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
 
@@ -64,7 +69,10 @@ export function ChangePasswordPage() {
     try {
       const profile = await changePassword({ currentPassword, newPassword });
       queryClient.setQueryData(sessionQueryOptions.queryKey, profile);
-      await navigate(getHomePath(profile), { replace: true });
+      if (!isRequired) toast.success('Password changed');
+      await navigate(isRequired ? getHomePath(profile) : (returnPath ?? getHomePath(profile)), {
+        replace: true,
+      });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return;
       setFormError({ error });
@@ -84,8 +92,8 @@ export function ChangePasswordPage() {
       )}
       <h1 className="auth-title">Change your password</h1>
       <p className="auth-lead auth-why">
-        You’re using a temporary password. Choose a new one to continue. Saving will sign out any
-        other active sessions.
+        {isRequired && 'You’re using a temporary password. Choose a new one to continue. '}
+        Saving will sign out any other active sessions.
       </p>
 
       <form
@@ -191,10 +199,14 @@ export function ChangePasswordPage() {
           className="auth-secondary"
           disabled={isSubmitting || logout.isPending}
           onClick={() => {
-            logout.mutate();
+            if (isRequired) logout.mutate();
+            else
+              void navigate(returnPath ?? (session ? getHomePath(session) : PATHS.home), {
+                replace: true,
+              });
           }}
         >
-          {logout.isPending ? 'Signing out…' : 'Sign out'}
+          {!isRequired ? 'Cancel' : logout.isPending ? 'Signing out…' : 'Sign out'}
         </Button>
       </form>
     </AuthLayout>

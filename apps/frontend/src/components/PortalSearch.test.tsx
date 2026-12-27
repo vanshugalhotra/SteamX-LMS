@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { PortalSearch } from './PortalSearch';
 
@@ -113,4 +113,44 @@ describe('PortalSearch', () => {
 
     expect(screen.getByRole('option', { name: /Dashboard/ })).toHaveFocus();
   });
+
+  it('offers to search the lists when no page matches', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/home']}>
+        <Routes>
+          <Route
+            path="/home"
+            element={
+              <PortalSearch
+                items={[{ label: 'Dashboard', to: '/home' }]}
+                listSearches={[{ name: 'students', to: '/students' }]}
+              />
+            }
+          />
+          <Route path="/students" element={<SearchParams />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByRole('combobox'), 'Alex M');
+    expect(screen.getByRole('option', { name: /Search students for "Alex M"/ })).toBeVisible();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('?q=Alex+M')).toBeInTheDocument();
+  });
+
+  it('says once that nothing matches when there are no lists to search', async () => {
+    const user = userEvent.setup();
+    renderSearch();
+
+    await user.type(screen.getByRole('combobox'), 'zzz');
+
+    expect(screen.getAllByText(/No pages/)).toHaveLength(1);
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+  });
 });
+
+function SearchParams() {
+  return <p>{useLocation().search}</p>;
+}

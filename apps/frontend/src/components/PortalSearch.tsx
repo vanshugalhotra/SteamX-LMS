@@ -2,12 +2,25 @@ import { Search } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate, useLocation } from 'react-router';
+import { withParams } from '@/lib/paths';
 import { cn } from '@/lib/utils';
+
+const MAX_RESULTS = 10;
 
 export interface PortalSearchItem {
   label: string;
   to: string;
   group?: string;
+  icon?: ReactNode;
+  /** Other words that find this item. */
+  keywords?: string;
+}
+
+/** A list page that can be searched with `?q=`. */
+export interface ListSearch {
+  /** Plural, lower case, e.g. "students". */
+  name: string;
+  to: string;
   icon?: ReactNode;
 }
 
@@ -17,6 +30,8 @@ interface PortalSearchProps {
   ariaLabel?: string;
   className?: string;
   quickActions?: PortalSearchItem[];
+  /** Offered below the matching pages, to look for the typed text in a list. */
+  listSearches?: ListSearch[];
   /** Hint beside the page the user is already on. */
   currentPageLabel?: string;
 }
@@ -27,6 +42,7 @@ export function PortalSearch({
   ariaLabel = 'Search pages',
   className,
   quickActions,
+  listSearches = [],
   currentPageLabel = 'Current page',
 }: PortalSearchProps) {
   const navigate = useNavigate();
@@ -37,13 +53,26 @@ export function PortalSearch({
   const [selected, setSelected] = useState(-1);
 
   const normalized = query.trim().toLowerCase();
-  const results = (
+  const pages = (
     normalized
       ? items.filter((item) =>
-          `${item.label} ${item.group ?? ''}`.toLowerCase().includes(normalized),
+          `${item.label} ${item.group ?? ''} ${item.keywords ?? ''}`
+            .toLowerCase()
+            .includes(normalized),
         )
       : (quickActions ?? items)
-  ).slice(0, 7);
+  ).slice(0, MAX_RESULTS);
+  const results: PortalSearchItem[] = normalized
+    ? [
+        ...pages,
+        ...listSearches.map(({ name, to, icon }) => ({
+          label: `Search ${name} for "${query.trim()}"`,
+          to: withParams(to, { q: query.trim() }),
+          group: 'List',
+          icon,
+        })),
+      ]
+    : pages;
 
   useEffect(() => {
     const handleShortcut = (event: globalThis.KeyboardEvent) => {
@@ -106,7 +135,7 @@ export function PortalSearch({
 
   return (
     <div
-      className={cn('relative w-full max-w-130', className)}
+      className={cn('w-full max-w-130 sm:relative', className)}
       onBlur={(event) => {
         // Moving between the input and its results is not leaving the search.
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -153,11 +182,12 @@ export function PortalSearch({
           onMouseDown={(event) => {
             event.preventDefault();
           }}
-          className="absolute top-[calc(100%+8px)] left-0 z-50 w-full rounded-lg border border-border bg-white p-1 shadow-overlay"
+          // On a phone it spans the sticky header, because the search box itself is too narrow.
+          className="absolute top-[calc(100%+8px)] inset-x-0 z-50 max-h-[70svh] overflow-y-auto max-sm:inset-x-3 rounded-lg border border-border bg-white p-1 shadow-overlay"
         >
           <p className="px-3 py-1.5 text-xs font-medium text-neutral-600">
             {normalized
-              ? results.length
+              ? pages.length
                 ? 'Pages'
                 : `No pages match "${query.trim()}"`
               : 'Quick actions'}
@@ -195,9 +225,6 @@ export function PortalSearch({
               </button>
             ))}
           </div>
-          {!results.length && (
-            <p className="px-3 py-4 text-center text-sm text-neutral-600">No pages found</p>
-          )}
         </div>
       )}
     </div>

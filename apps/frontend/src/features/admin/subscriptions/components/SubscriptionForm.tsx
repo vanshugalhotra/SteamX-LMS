@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
+import { Link, useLocation } from 'react-router';
 import { toast } from 'sonner';
 import { FormSection } from '@/components/form/FormSection';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
@@ -12,11 +13,12 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { formatDayMonthYear } from '@/lib/date-helper';
+import { PATHS } from '@/lib/paths';
 import { plural } from '@/lib/plural';
 import { useCourses } from '@/features/admin/courses/queries';
 import { findOverlappingTerm } from '../api/api';
 import { oneYearTermEnd, todayInIndia } from '../model/dates';
-import { getRenewalStart } from '../model/rules';
+import { getRenewalStart, isRenewedWithoutGap } from '../model/rules';
 import type {
   CreateSubscriptionPayload,
   RenewSubscriptionPayload,
@@ -230,12 +232,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
             : `Adds a new term after the one ending ${formatDayMonthYear(subscription.endDate)}. Existing deliveries, students and grades continue. You don't need a new delivery.`}
         </p>
       )}
-      {mode === 'renew' && subscription?.nextTerm && (
-        <Alert variant="info">
-          Already renewed until {formatDayMonthYear(subscription.nextTerm.endDate)}. This adds
-          another term after it.
-        </Alert>
-      )}
+      {mode === 'renew' && subscription && <NextTermNotice subscription={subscription} />}
 
       {subscription ? (
         <FormSection title="Access">
@@ -301,5 +298,29 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
         }}
       />
     </form>
+  );
+}
+
+/** Renewing adds a term after the last one, so it can't close a gap before the next term. */
+function NextTermNotice({ subscription }: { subscription: Subscription }) {
+  const { state } = useLocation() as { state: unknown };
+  const { id, status, endDate, nextTerm } = subscription;
+  if (!nextTerm) return null;
+  if (status === 'ACTIVE' && !isRenewedWithoutGap(subscription)) {
+    return (
+      <Alert variant="warning">
+        This term ends on {formatDayMonthYear(endDate)} and the next one starts on{' '}
+        {formatDayMonthYear(nextTerm.startDate)}. The school has no access in between.{' '}
+        <Link to={PATHS.admin.subscriptionEdit(id)} state={state} className="font-medium underline">
+          Extend this term
+        </Link>{' '}
+        to close the gap. The dates below add another term after the next one.
+      </Alert>
+    );
+  }
+  return (
+    <Alert variant="info">
+      Already renewed until {formatDayMonthYear(nextTerm.endDate)}. This adds another term after it.
+    </Alert>
   );
 }

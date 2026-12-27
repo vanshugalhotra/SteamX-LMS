@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -60,6 +60,8 @@ const attention: AdminDashboardAttention = {
         courseTitle: 'Art',
         subscriptionId: 'subscription-setup',
         deliveryId: 'delivery-setup',
+        deliveryLabel: 'Grade 5 Green',
+        hasActiveStudents: true,
         reason: 'NO_TEACHER',
       },
     ],
@@ -72,6 +74,7 @@ const attention: AdminDashboardAttention = {
         title: 'Lesson video',
         type: 'VIDEO',
         reason: 'FAILED',
+        hasLiveFile: true,
         since: '2026-12-17T10:00:00.000Z',
       },
     ],
@@ -80,6 +83,14 @@ const attention: AdminDashboardAttention = {
     pending: 2,
     oldestQueuedAt: '2026-12-17T10:00:00.000Z',
   },
+};
+
+const nothingToDo: AdminDashboardAttention = {
+  expiringSubscriptions: { total: 0, items: [] },
+  recentlyExpired: { total: 0, items: [] },
+  setupIncomplete: { total: 0, items: [] },
+  problemAssets: { total: 0, items: [] },
+  storageCleanup: { pending: 0, oldestQueuedAt: null },
 };
 
 let queryClient: QueryClient;
@@ -129,7 +140,7 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('status', { name: 'Loading attention items' })).toBeInTheDocument();
     expect(
       await screen.findByRole('link', {
-        name: 'Schools with valid subscriptions: 5. View schools',
+        name: 'Schools with active subscriptions: 5. View schools',
       }),
     ).toBeInTheDocument();
   });
@@ -138,26 +149,26 @@ describe('DashboardPage', () => {
     renderDashboard();
 
     const schoolsCard = await screen.findByRole('link', {
-      name: 'Schools with valid subscriptions: 5. View schools',
+      name: 'Schools with active subscriptions: 5. View schools',
     });
-    expect(schoolsCard).toHaveAttribute('href', PATHS.admin.schools);
+    expect(schoolsCard).toHaveAttribute('href', `${PATHS.admin.schools}?status=ACTIVE`);
     expect(
-      screen.getByRole('link', { name: 'Valid subscriptions: 30. View subscriptions' }),
+      screen.getByRole('link', { name: 'Active subscriptions: 30. View subscriptions' }),
     ).toHaveAttribute('href', PATHS.admin.subscriptions);
     const teachersCard = screen.getByRole('link', { name: 'Active teachers: 10. View teachers' });
-    expect(teachersCard).toHaveAttribute('href', PATHS.admin.teachers);
+    expect(teachersCard).toHaveAttribute('href', `${PATHS.admin.teachers}?status=ACTIVE`);
     const studentsCard = screen.getByRole('link', { name: 'Active students: 100. View students' });
-    expect(studentsCard).toHaveAttribute('href', PATHS.admin.students);
+    expect(studentsCard).toHaveAttribute('href', `${PATHS.admin.students}?status=ACTIVE`);
     expect(schoolsCard.querySelector('svg g')).toHaveClass('fill-logo-blue');
     expect(schoolsCard.querySelector('svg')?.parentElement).toHaveClass('bg-coral-200');
     expect(
       screen
-        .getByRole('link', { name: 'Valid subscriptions: 30. View subscriptions' })
+        .getByRole('link', { name: 'Active subscriptions: 30. View subscriptions' })
         .querySelector('svg g'),
     ).toHaveClass('fill-logo-magenta');
     expect(
       screen
-        .getByRole('link', { name: 'Valid subscriptions: 30. View subscriptions' })
+        .getByRole('link', { name: 'Active subscriptions: 30. View subscriptions' })
         .querySelector('svg')?.parentElement,
     ).toHaveClass('bg-teal-200');
     expect(teachersCard.querySelector('svg g')).toHaveClass('fill-logo-red');
@@ -165,125 +176,141 @@ describe('DashboardPage', () => {
     expect(studentsCard.querySelector('svg g')).toHaveClass('fill-logo-cyan');
     expect(studentsCard.querySelector('svg')?.parentElement).toHaveClass('bg-magenta-200');
 
-    expect(screen.getByText('Showing 1 of 25 reported')).toBeInTheDocument();
-    expect(screen.getByText('Valid, not expiring soon')).toBeInTheDocument();
-    expect(screen.getByText('5', { selector: 'p' })).toBeInTheDocument();
-    expect(screen.getByText('31 tracked')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Expired School.*Science.*Ended/ })).toHaveAttribute(
-      'href',
-      PATHS.admin.subscriptionEdit('subscription-expired'),
-    );
-    expect(screen.getByRole('link', { name: /Expiring School.*Math.*Ends/ })).toHaveAttribute(
-      'href',
-      PATHS.admin.subscriptionEdit('subscription-expiring'),
-    );
-    expect(screen.getByRole('link', { name: /Setup School.*No active teacher/ })).toHaveAttribute(
-      'href',
-      PATHS.admin.deliveryTeachers('delivery-setup'),
-    );
+    expect(
+      screen.getByText('1 of 25 are listed. The rest appear as you fix these.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Expired School.*Science.*Ended.*Renew/ }),
+    ).toHaveAttribute('href', PATHS.admin.subscriptionRenew('subscription-expired'));
+    expect(
+      screen.getByRole('link', { name: /Expiring School.*Math.*Ends.*Renew/ }),
+    ).toHaveAttribute('href', PATHS.admin.subscriptionRenew('subscription-expiring'));
+    expect(
+      screen.getByRole('link', { name: /Setup School.*Art · Grade 5 Green · No active teacher/ }),
+    ).toHaveAttribute('href', PATHS.admin.deliveryTeachers('delivery-setup'));
     expect(screen.getByRole('link', { name: /Lesson video/ })).toHaveAttribute(
       'href',
       PATHS.admin.assetView('asset-problem'),
     );
-    expect(screen.getByText(/Oldest queued/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open storage cleanup' })).toHaveAttribute(
-      'href',
-      PATHS.admin.assets,
-    );
-    expect(screen.queryByText(/cleanup entry #/i)).not.toBeInTheDocument();
-
     const user = userEvent.setup();
     await user.tab();
     expect(document.activeElement).toBe(schoolsCard);
   });
 
-  it('uses the sidebar icon system and keeps category rows neutral beneath colored priority headers', async () => {
+  it('counts what is left to fix and says what is not included', async () => {
     renderDashboard();
 
-    const attentionPanel = await screen.findByRole('region', { name: 'Needs attention' });
-    const laneHeader = within(attentionPanel).getByRole('heading', {
-      name: 'Act now',
-    }).parentElement;
-    expect(laneHeader).toHaveClass('bg-coral-100');
-
-    for (const [title, iconBackground, countBackground] of [
-      ['Recently expired', 'bg-coral-200', 'bg-brand-coral'],
-      ['Expiring subscriptions', 'bg-yellow-200', 'bg-brand-accent'],
-      ['Incomplete setup', 'bg-magenta-200', 'bg-brand-tertiary'],
-      ['Problem assets', 'bg-yellow-200', 'bg-brand-accent'],
-      ['Storage cleanup', 'bg-teal-200', 'bg-brand-secondary'],
-    ]) {
-      const heading = within(attentionPanel).getByRole('heading', { name: title });
-      const categoryHeader = heading.parentElement;
-      expect(categoryHeader).not.toHaveClass('bg-coral-100', 'bg-yellow-100', 'bg-teal-100');
-      expect(categoryHeader?.querySelector('svg')?.parentElement).toHaveClass(iconBackground);
-      expect(categoryHeader?.querySelector('[aria-label$="total"]')).toHaveClass(countBackground);
-      expect(heading.closest('section')).not.toHaveClass('border-t-4');
-    }
+    // 25 expiring, 1 expired, 1 setup, 1 asset and one stuck cleanup, however many files it has.
+    expect(
+      await screen.findByText('29 things to fix. Inactive schools are not included.'),
+    ).toBeInTheDocument();
   });
 
-  it('shows partial counts without fabricating list entries and treats zero values as real data', async () => {
-    vi.mocked(fetchAdminDashboardSummary).mockResolvedValue({
-      schoolsWithValidSubscription: 0,
-      validSubscriptions: 2,
-      activeTeachers: 0,
-      activeStudents: 0,
-    });
+  it('says when a delivery has neither a teacher nor students', async () => {
+    const [item] = attention.setupIncomplete.items;
     vi.mocked(fetchAdminDashboardAttention).mockResolvedValue({
       ...attention,
-      expiringSubscriptions: { total: 3, items: [] },
-      recentlyExpired: { total: 2, items: [] },
-      setupIncomplete: { total: 0, items: [] },
-      problemAssets: { total: 0, items: [] },
-      storageCleanup: { pending: 0, oldestQueuedAt: null },
+      setupIncomplete: { total: 1, items: [{ ...item, hasActiveStudents: false }] },
     });
-
     renderDashboard();
 
     expect(
-      await screen.findByRole('link', {
-        name: 'Schools with valid subscriptions: 0. View schools',
-      }),
-    ).toHaveAttribute('href', PATHS.admin.schools);
-    expect(screen.getByText('Showing 0 of 3 reported')).toBeInTheDocument();
-    expect(
-      screen.getByText('No detail rows were returned for the 3 reported items.'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Valid, not expiring soon')).toBeInTheDocument();
-    expect(screen.getByText('Not available')).toBeInTheDocument();
-    expect(screen.queryByText(/pending cleanup entries/)).not.toBeInTheDocument();
-    expect(
-      screen.getByText('No end-date details were returned for 5 reported subscriptions.'),
-    ).toBeInTheDocument();
+      await screen.findByRole('link', { name: /No active teacher or students/ }),
+    ).toHaveAttribute('href', PATHS.admin.deliveryTeachers('delivery-setup'));
   });
 
-  it('shows an all-clear state for zero totals and empty item lists', async () => {
-    vi.mocked(fetchAdminDashboardSummary).mockResolvedValue({
-      schoolsWithValidSubscription: 0,
-      validSubscriptions: 0,
-      activeTeachers: 0,
-      activeStudents: 0,
-    });
+  it.each([
+    ['FAILED', true, 'Replacement failed. The old file is still live.'],
+    ['FAILED', false, 'Upload failed. There is no file to show.'],
+    ['STUCK_PROCESSING', true, 'Replacement is taking too long. The old file is still live.'],
+    ['STUCK_PROCESSING', false, 'Processing is taking too long.'],
+  ] as const)('explains a %s asset (live file: %s)', async (reason, hasLiveFile, text) => {
+    const [item] = attention.problemAssets.items;
     vi.mocked(fetchAdminDashboardAttention).mockResolvedValue({
-      expiringSubscriptions: { total: 0, items: [] },
-      recentlyExpired: { total: 0, items: [] },
-      setupIncomplete: { total: 0, items: [] },
-      problemAssets: { total: 0, items: [] },
-      storageCleanup: { pending: 0, oldestQueuedAt: null },
+      ...attention,
+      problemAssets: { total: 1, items: [{ ...item, reason, hasLiveFile }] },
     });
-
     renderDashboard();
 
-    expect(
-      await screen.findByText('All clear across subscriptions, setup, and assets.'),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText('All clear')).toHaveLength(5);
-    expect(screen.getAllByLabelText('0 total')).toHaveLength(5);
-    expect(screen.getByText('0 tracked')).toBeInTheDocument();
-    const zeroCount = screen
-      .getByRole('heading', { name: 'Recently expired' })
-      .parentElement?.querySelector('[aria-label$="total"]');
-    expect(zeroCount).toHaveClass('bg-gray-100');
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('shows 5 rows of a long list until asked for the rest', async () => {
+    const [item] = attention.recentlyExpired.items;
+    vi.mocked(fetchAdminDashboardAttention).mockResolvedValue({
+      ...attention,
+      recentlyExpired: {
+        total: 7,
+        items: Array.from({ length: 7 }, (_, index) => ({
+          ...item,
+          subscriptionId: `expired-${String(index)}`,
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    renderDashboard();
+
+    expect(await screen.findAllByRole('link', { name: /Expired School/ })).toHaveLength(5);
+    await user.click(screen.getByRole('button', { name: 'Show all 7' }));
+    expect(screen.getAllByRole('link', { name: /Expired School/ })).toHaveLength(7);
+    await user.click(screen.getByRole('button', { name: 'Show fewer' }));
+    expect(screen.getAllByRole('link', { name: /Expired School/ })).toHaveLength(5);
+  });
+
+  it('reports storage cleanup only once the oldest item has waited for a day', async () => {
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    vi.mocked(fetchAdminDashboardAttention).mockResolvedValue({
+      ...attention,
+      storageCleanup: { pending: 2, oldestQueuedAt: hoursAgo(23) },
+    });
+    const { unmount } = renderDashboard();
+    expect(await screen.findByRole('heading', { name: 'Problem assets' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Storage cleanup' })).not.toBeInTheDocument();
+    unmount();
+    queryClient.clear();
+
+    vi.mocked(fetchAdminDashboardAttention).mockResolvedValue({
+      ...attention,
+      storageCleanup: { pending: 2, oldestQueuedAt: hoursAgo(25) },
+    });
+    renderDashboard();
+    expect(await screen.findByRole('heading', { name: 'Storage cleanup' })).toBeInTheDocument();
+    expect(screen.getByText(/2 deleted files or folders still in storage/)).toBeInTheDocument();
+  });
+
+  it('hides empty boxes and groups', async () => {
+    vi.mocked(fetchAdminDashboardAttention).mockResolvedValue({
+      ...nothingToDo,
+      recentlyExpired: attention.recentlyExpired,
+    });
+    renderDashboard();
+
+    expect(await screen.findByRole('region', { name: 'Act now' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Plan this week' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Problem assets' })).not.toBeInTheDocument();
+    expect(screen.queryByText('All clear')).not.toBeInTheDocument();
+  });
+
+  it('shows one all-clear line when nothing is left', async () => {
+    vi.mocked(fetchAdminDashboardAttention).mockResolvedValue(nothingToDo);
+    renderDashboard();
+
+    expect(await screen.findAllByText('All clear')).toHaveLength(1);
+    expect(screen.queryByText(/to fix/)).not.toBeInTheDocument();
+  });
+
+  it('loads again when the admin comes back, even right after a fix', async () => {
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+    });
+    const { unmount } = renderDashboard();
+    await screen.findByRole('heading', { name: 'Recently expired' });
+    unmount();
+
+    vi.mocked(fetchAdminDashboardAttention).mockResolvedValue(nothingToDo);
+    renderDashboard();
+
+    expect(await screen.findByText('All clear')).toBeInTheDocument();
   });
 
   it('offers retry for retryable failures and recovers when the request succeeds', async () => {
@@ -293,14 +320,12 @@ describe('DashboardPage', () => {
     renderDashboard();
 
     const retry = (await screen.findAllByRole('button', { name: 'Retry' }))[0];
-    expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
-      "We couldn't load this dashboard data.",
-    );
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent("We couldn't load the totals.");
     await userEvent.setup().click(retry);
 
     await waitFor(() => {
       expect(
-        screen.getByRole('link', { name: 'Schools with valid subscriptions: 5. View schools' }),
+        screen.getByRole('link', { name: 'Schools with active subscriptions: 5. View schools' }),
       ).toBeInTheDocument();
     });
     expect(fetchAdminDashboardSummary).toHaveBeenCalledTimes(2);

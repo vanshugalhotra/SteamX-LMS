@@ -114,7 +114,7 @@ export function StudentLayout() {
         inert={menuOpen}
         className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-7"
       >
-        <header className="sticky top-0 z-10 -mx-4 mb-1.5 grid min-h-14 grid-cols-[auto_minmax(0,1fr)_2.75rem] items-center gap-1.5 bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur sm:-mx-6 sm:min-h-11 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-3 sm:px-6 lg:-mx-8 2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,32.5rem)_minmax(0,1fr)] lg:gap-6 lg:px-8">
+        <header className="sticky top-0 z-15 -mx-4 mb-1.5 grid min-h-14 grid-cols-[auto_minmax(0,1fr)_2.75rem] items-center gap-1.5 bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur sm:-mx-6 sm:min-h-11 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-3 sm:px-6 lg:-mx-8 2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,32.5rem)_minmax(0,1fr)] lg:gap-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <button
               ref={menuButtonRef}
