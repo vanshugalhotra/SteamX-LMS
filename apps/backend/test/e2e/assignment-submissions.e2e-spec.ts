@@ -732,6 +732,11 @@ describe('Assignment submissions and grading (e2e)', () => {
         teacherCookie,
       );
     await teacherDownload(deliveryId).expect(200);
+    expect(storage.downloadRequests.at(-1)).toMatchObject({
+      key: file.storageKey,
+      contentType: 'application/pdf',
+      disposition: 'inline',
+    });
     expectError(await teacherDownload(otherDeliveryId), 404, 'NOT_FOUND');
   });
 

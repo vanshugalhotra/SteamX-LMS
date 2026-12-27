@@ -89,8 +89,9 @@ the pending/final tag lifecycle and cleanup timing are in [Storage](./storage.md
 
 ## Answer privacy
 
-Template blueprints and option answer keys are never returned to students. Teachers see them only on
-`GET /assignment-templates/:id` for templates they can see (deliberate, client decision). Student-facing
+Template blueprints and option answer keys are never returned to students. Teachers see them on
+`GET /assignment-templates/:id` for templates they can see, and on every assignment of their deliveries,
+including template copies (deliberate, client decision). Student-facing
 option objects never include `isCorrect`, and no response reveals another student's answers, files, or grades.
 
 Teacher grades show as soon as they are saved. Multiple-choice results (score and right/wrong marks) open
@@ -108,7 +109,12 @@ results; that is the teacher's choice, and the new submission is marked late.
   do not, because it covers all schools.
 - `GET /deliveries/:id/assignments`: `q` matches the title; filters `status`, `moduleId`, `lessonId`,
   `needsGrading=true` (a SUBMITTED submission from an active student); sort `updated` (default), `due` (no due
-  date last), `title` or `created`.
+  date last), `title` or `created`. Items and the detail also return:
+  - `submittedCount` and `gradedCount`: actively enrolled students only, like the grading list. To grade is
+    the difference. `submissionCount` also has removed students, because any submission locks content.
+  - `anchorReleased`: students can open the linked lesson, or at least one lesson of the linked module.
+    True without a link, and independent of the status.
+  - `sourceTemplateId`: the copied template, or null.
 - `GET /deliveries/:id/assignments/:assignmentId/submissions`: `q` matches student name or SteamX ID;
   filters `state`, `classSectionId`; sort `name` (default), `submitted` or `grade` (missing values last).
 - `GET /learning/deliveries/:id/assignments`: `q` matches the assignment title only, never item text;

@@ -75,7 +75,7 @@ export class DeliveryAssignmentsService {
     return toDeliveryAssignmentDetailResponse(this.assignments, assignment);
   }
 
-  /** Lists paginated summaries and resolves all page counts in two grouped queries. */
+  /** Lists paginated summaries; counts and anchor visibility are read once for the whole page. */
   async findMany(
     actor: AuthContext,
     deliveryId: string,
@@ -83,10 +83,18 @@ export class DeliveryAssignmentsService {
   ): Promise<PaginationResponseDto<DeliveryAssignmentSummaryDto>> {
     await this.access.loadForRead(actor, deliveryId);
     const page = await this.assignments.findMany(deliveryId, query);
-    const counts = await this.assignments.findCounts(page.items.map(({ id }) => id));
+    const assignmentIds = page.items.map(({ id }) => id);
+    const [counts, releasedAnchors] = await Promise.all([
+      this.assignments.findCounts(assignmentIds),
+      this.assignments.findReleasedAnchorIds(assignmentIds),
+    ]);
     return paginate(
       page.items.map((assignment) =>
-        toDeliveryAssignmentSummary(assignment, counts.get(assignment.id)!),
+        toDeliveryAssignmentSummary(
+          assignment,
+          counts.get(assignment.id)!,
+          releasedAnchors.has(assignment.id),
+        ),
       ),
       query.page,
       query.limit,
