@@ -68,7 +68,10 @@ export function LessonFormDialog({
   return (
     <dialog
       ref={dialogRef}
-      onClose={onClose}
+      onClose={(event) => {
+        // React bubbles `close` from the audience confirmation inside this dialog.
+        if (event.target === event.currentTarget) onClose();
+      }}
       onCancel={(event) => {
         if (pending) event.preventDefault();
       }}

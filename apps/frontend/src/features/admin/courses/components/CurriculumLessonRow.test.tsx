@@ -21,6 +21,7 @@ function renderRow(lesson: CourseOutlineLesson) {
       <ul>
         <CurriculumLessonRow
           lesson={lesson}
+          moduleStatus="ACTIVE"
           index={0}
           count={1}
           reordering={false}
