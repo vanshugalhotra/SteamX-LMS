@@ -119,7 +119,7 @@ export function Watermark({
           {watermarkText}
         </div>
       )}
-      {showFullscreenButton && identity && (
+      {showFullscreenButton && (
         <button
           type="button"
           className="watermark-fullscreen-button"

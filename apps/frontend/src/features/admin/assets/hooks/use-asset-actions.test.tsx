@@ -4,26 +4,28 @@ import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 
-const { updateAsset, updateAssetStatus, deleteAsset, toastSuccess, toastError } = vi.hoisted(
-  () => ({
+const { fetchAsset, updateAsset, updateAssetStatus, deleteAsset, toastSuccess, toastError } =
+  vi.hoisted(() => ({
+    fetchAsset: vi.fn(),
     updateAsset: vi.fn(),
     updateAssetStatus: vi.fn(),
     deleteAsset: vi.fn(),
     toastSuccess: vi.fn(),
     toastError: vi.fn(),
-  }),
-);
+  }));
 
 vi.mock('sonner', () => ({
   toast: { success: toastSuccess, error: toastError },
 }));
 
 vi.mock('../api/api', () => ({
+  fetchAsset,
   updateAsset,
   updateAssetStatus,
   deleteAsset,
 }));
 
+import { useAsset } from '../queries';
 import { useDeleteAssetAction, useRenameAsset, useToggleAssetStatus } from './use-asset-actions';
 
 function createWrapper() {
@@ -95,5 +97,28 @@ describe('asset action hooks', () => {
       'This asset is used in lessons. Remove it from them first.',
       { id: 'asset-delete-failed' },
     );
+  });
+
+  it('reloads the asset when a delete is refused', async () => {
+    const asset = { file: null, replacement: null };
+    fetchAsset
+      .mockResolvedValueOnce({ ...asset, usedIn: { total: 0 } })
+      .mockResolvedValue({ ...asset, usedIn: { total: 1 } });
+    deleteAsset.mockRejectedValue(new ApiError(409, 'In use', { code: 'RESOURCE_IN_USE' }));
+    const { result } = renderHook(
+      () => ({ detail: useAsset('asset-1'), action: useDeleteAssetAction() }),
+      { wrapper: createWrapper() },
+    );
+    await waitFor(() => {
+      expect(result.current.detail.data?.usedIn.total).toBe(0);
+    });
+
+    await act(async () => {
+      await result.current.action.removeAsset('asset-1');
+    });
+
+    await waitFor(() => {
+      expect(result.current.detail.data?.usedIn.total).toBe(1);
+    });
   });
 });

@@ -79,9 +79,10 @@ export function useAsset(id: string) {
   });
 }
 
-export function useAssetAccess(id: string) {
+/** Pass the live file id where it is known, so a replaced file gets a new link. */
+export function useAssetAccess(id: string, fileId?: string) {
   return useQuery({
-    queryKey: assetKeys.access(id),
+    queryKey: [...assetKeys.access(id), fileId],
     queryFn: () => fetchAssetAccess(id),
     enabled: id !== '',
     staleTime: 0,
@@ -141,5 +142,6 @@ export function useUpdateAssetStatus() {
 
 export function useDeleteAsset() {
   const invalidate = useInvalidateAssets();
-  return useMutation({ mutationFn: deleteAsset, onSuccess: invalidate });
+  // A refused delete means the page is out of date, e.g. a lesson started using the asset.
+  return useMutation({ mutationFn: deleteAsset, onSettled: invalidate });
 }

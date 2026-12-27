@@ -568,13 +568,10 @@
   width: 20px;
   height: 20px;
 }
-/* Editor video frame: teal stand-in until the first frame paints. */
+/* Editor media frame: teal stand-in while there is nothing to show. */
 .le-vf {
   border-radius: 12px;
   background: linear-gradient(135deg, var(--lx-t5), color-mix(in srgb, var(--lx-t5) 70%, #fff));
-}
-.le-vf[data-loaded] {
-  background: none;
 }
 .le-pg {
   display: grid;
