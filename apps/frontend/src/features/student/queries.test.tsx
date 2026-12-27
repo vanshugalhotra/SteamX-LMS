@@ -11,7 +11,9 @@ import {
   fetchStudentDeliveryOutline,
 } from './api/api';
 import {
+  studentAssignmentKeys,
   studentDashboardKeys,
+  studentGradeKeys,
   useCompleteStudentLesson,
   useSubmitStudentAssignment,
   useStudentDashboardAssignments,
@@ -149,7 +151,7 @@ describe('student dashboard queries', () => {
     queryClient.clear();
   });
 
-  it('invalidates dashboard data after submitting an assignment', async () => {
+  it('reloads the dashboard, assignments and grades after submitting an assignment', async () => {
     const { Wrapper, queryClient } = createWrapper();
     const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
     const { result } = renderHook(() => useSubmitStudentAssignment(), { wrapper: Wrapper });
@@ -160,9 +162,13 @@ describe('student dashboard queries', () => {
       payload: { answers: [] },
     });
 
-    expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: studentDashboardKeys.all,
-    });
+    for (const queryKey of [
+      studentDashboardKeys.all,
+      studentAssignmentKeys.all,
+      studentGradeKeys.all,
+    ]) {
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey });
+    }
     queryClient.clear();
   });
 });

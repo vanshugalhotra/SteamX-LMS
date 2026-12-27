@@ -264,7 +264,7 @@ export function StudentDashboardCourses({
 function assignmentStatusLabel(assignment: StudentDashboardAssignment) {
   if (assignment.status === 'OVERDUE') return 'Overdue';
   if (assignment.status === 'DUE_SOON') return 'Due soon';
-  return 'Pending';
+  return 'To do';
 }
 
 function assignmentStatusColor(status: StudentDashboardAssignment['status']) {
@@ -305,7 +305,7 @@ function AssignmentOverview({ data }: { data: StudentDashboardAssignments }) {
           </p>
           <div
             role="img"
-            aria-label={`Status mix among ${String(data.items.length)} returned assignments: ${String(statusCounts.OVERDUE)} overdue, ${String(statusCounts.DUE_SOON)} due soon, ${String(statusCounts.PENDING)} pending`}
+            aria-label={`Status mix among ${String(data.items.length)} returned assignments: ${String(statusCounts.OVERDUE)} overdue, ${String(statusCounts.DUE_SOON)} due soon, ${String(statusCounts.PENDING)} to do`}
             className="mt-4 flex h-4 gap-1 overflow-hidden rounded-full bg-gray-100"
           >
             {(['OVERDUE', 'DUE_SOON', 'PENDING'] as const).map((status) =>
@@ -324,7 +324,7 @@ function AssignmentOverview({ data }: { data: StudentDashboardAssignments }) {
               [
                 ['OVERDUE', 'Overdue'],
                 ['DUE_SOON', 'Due soon'],
-                ['PENDING', 'Pending'],
+                ['PENDING', 'To do'],
               ] as const
             ).map(([status, label]) => (
               <div
@@ -341,7 +341,7 @@ function AssignmentOverview({ data }: { data: StudentDashboardAssignments }) {
                   {statusCounts[status]}
                 </strong>
                 <span className="mt-1 block wrap-break-word text-[11px] leading-snug text-gray-600">
-                  Returned {label.toLowerCase()}
+                  {label}
                 </span>
               </div>
             ))}

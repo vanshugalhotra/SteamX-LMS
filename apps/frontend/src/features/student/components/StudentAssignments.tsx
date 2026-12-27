@@ -3,16 +3,10 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/ui/error-state';
-import { describeDueDate } from '@/lib/due-date';
 import { PATHS } from '@/lib/paths';
+import { getAssignmentStatus } from '../model/assignment-status';
 import type { StudentAssignmentSummary, StudentLearningModule } from '../model/types';
 import { useStudentDeliveryAssignments } from '../queries';
-
-const STATE_BADGE = {
-  NOT_SUBMITTED: { label: 'To do', variant: 'warning' },
-  SUBMITTED: { label: 'Submitted', variant: 'success' },
-  GRADED: { label: 'Graded', variant: 'success' },
-} as const;
 
 function AssignmentLinks({
   deliveryId,
@@ -27,7 +21,7 @@ function AssignmentLinks({
   return (
     <ul className="grid gap-2">
       {assignments.map((assignment) => {
-        const { label, variant } = STATE_BADGE[assignment.submissionState];
+        const { label, variant, line } = getAssignmentStatus(assignment);
         const anchor = anchorTitles?.get(assignment.lessonId ?? assignment.moduleId ?? '');
         return (
           <li key={assignment.id}>
@@ -40,7 +34,7 @@ function AssignmentLinks({
                   {assignment.title}
                 </span>
                 <span className="mt-0.5 block wrap-break-word text-xs text-gray-600">
-                  {[anchor, describeDueDate(assignment.dueAt)].filter(Boolean).join(' · ')}
+                  {[anchor, line].filter(Boolean).join(' · ')}
                 </span>
               </span>
               <Badge variant={variant}>{label}</Badge>

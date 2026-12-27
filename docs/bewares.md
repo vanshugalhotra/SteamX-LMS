@@ -275,10 +275,10 @@ PowerPoint is not supported. Save it as PDF.
 
 > ⚠️ **Can't undo:** submitting. You usually get one try.
 
-- **Answers are not saved until you submit.** Write long answers somewhere else first.
+- **Your answers are kept only in this browser tab, and files are not.** Submit before you close the tab or log out.
 - **Answer every question.** You can't submit with one empty.
 - **Files:** PDF, JPG, PNG or WebP only. Save Word and PowerPoint as PDF.
-- **Wait for "Assignment submitted"** before you close the page.
+- **Wait for "Submitted" with the date and time** at the top before you close the page.
 - **After the due date,** your work is marked Late.
 - **Resubmitting replaces everything** and removes your grade. Add all files again.
 - **Changed a file?** Give it a new name.

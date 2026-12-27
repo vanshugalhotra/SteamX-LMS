@@ -8,8 +8,6 @@ import type {
 
 export type BlueprintErrors = Record<string, string>;
 
-const HTML_TAG = /<\/?[a-z][^<>]*>/i;
-
 /**
  * Checks questions and rubric against the API limits. Keys match the editor fields,
  * e.g. `item-0-prompt`. `complete` adds what activating needs: a question, and every correct answer.
@@ -24,7 +22,6 @@ export function validateBlueprint(
   const checkText = (key: string, text: string, maxLength: number, emptyMessage: string) => {
     if (!text.trim()) errors[key] = emptyMessage;
     else if (text.length > maxLength) errors[key] = `Use at most ${String(maxLength)} characters`;
-    else if (HTML_TAG.test(text)) errors[key] = 'Use plain text, not HTML';
   };
   const checkNumber = (key: string, value: number, min: number, max: number, unit: string) => {
     if (!Number.isInteger(value) || value < min || value > max) {

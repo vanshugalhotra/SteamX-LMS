@@ -1,17 +1,17 @@
-import type { StudentAssignmentDetail } from './model/types';
+/** Checks of a submission before it is sent. The API repeats all of them. */
+import { plural } from '@/lib/plural';
+import type { StudentAssignmentItem, StudentSubmissionAnswerPayload } from './model/types';
 
 const DEFAULT_TEXT_MAX_LENGTH = 20_000;
 
-export function textMaxLength(detail: StudentAssignmentDetail, itemId: string) {
-  const item = detail.items.find((candidate) => candidate.id === itemId);
+export function textMaxLength({ config }: StudentAssignmentItem) {
   if (
-    item?.config &&
-    typeof item.config === 'object' &&
-    !Array.isArray(item.config) &&
-    'maxLength' in item.config &&
-    typeof item.config.maxLength === 'number'
+    config &&
+    typeof config === 'object' &&
+    'maxLength' in config &&
+    typeof config.maxLength === 'number'
   ) {
-    return item.config.maxLength;
+    return config.maxLength;
   }
   return DEFAULT_TEXT_MAX_LENGTH;
 }
@@ -47,6 +47,69 @@ export function fileUploadConfig(itemConfig: unknown): StudentFileUploadConfig |
   };
 }
 
+export function fileSizeLimit({ maxSizeMb }: StudentFileUploadConfig) {
+  return Math.min(maxSizeMb * MEBIBYTE, MAX_SUBMISSION_FILE_BYTES);
+}
+
+export function tooManyFilesMessage({ maxFiles }: StudentFileUploadConfig) {
+  return `Choose no more than ${plural(maxFiles, 'file')} for this question.`;
+}
+
+/** The input that takes the focus when the answer of this question is missing. */
+export const answerControlId = ({ id }: { id: string }) => `answer-${id}`;
+
+function validateItem(
+  item: StudentAssignmentItem,
+  answer: string,
+  fileCount: number,
+): string | undefined {
+  if (item.type === 'TEXT') {
+    const text = answer.trim();
+    const maxLength = textMaxLength(item);
+    if (!text) return 'Write an answer.';
+    if (text.length > maxLength) return `Use at most ${maxLength.toLocaleString()} characters.`;
+    return undefined;
+  }
+  if (item.type === 'SINGLE_CHOICE') {
+    return item.options.some(({ id }) => id === answer) ? undefined : 'Select one option.';
+  }
+  const config = fileUploadConfig(item.config);
+  if (!config) return "This question isn't set up correctly. Tell your teacher.";
+  if (fileCount === 0) return 'Add at least one file.';
+  return fileCount > config.maxFiles ? tooManyFilesMessage(config) : undefined;
+}
+
+/** One message per question that is not ready to submit. */
+export function validateSubmission(
+  items: StudentAssignmentItem[],
+  answers: Record<string, string>,
+  files: Partial<Record<string, unknown[]>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    items.flatMap((item) => {
+      const error = validateItem(item, answers[item.id] ?? '', files[item.id]?.length ?? 0);
+      return error ? [[item.id, error]] : [];
+    }),
+  );
+}
+
+export function toAnswerPayload(
+  items: StudentAssignmentItem[],
+  answers: Record<string, string>,
+): StudentSubmissionAnswerPayload[] {
+  return items.flatMap(({ id, type }) => {
+    if (type === 'FILE_UPLOAD') return [];
+    const answer = (answers[id] ?? '').trim();
+    return [
+      type === 'TEXT'
+        ? { itemId: id, answerText: answer }
+        : { itemId: id, selectedOptionId: answer },
+    ];
+  });
+}
+
+const HEIC_EXTENSIONS = new Set(['heic', 'heif']);
+
 const MIME_BY_CATEGORY: Record<string, Set<string>> = {
   PDF: new Set(['application/pdf']),
   IMAGE: new Set(['image/jpeg', 'image/png', 'image/webp']),
@@ -65,6 +128,9 @@ export function validateStudentFile(file: File, config: StudentFileUploadConfig)
     return 'The file is empty. Choose a non-empty file.';
   }
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+  if (HEIC_EXTENSIONS.has(extension)) {
+    return "iPhone photo format (HEIC) isn't supported. Save it as JPG first, or take a screenshot of it.";
+  }
   const mimeType = file.type.trim().toLowerCase();
   const allowedMimeTypes = config.allowedTypes.flatMap((category) =>
     Array.from(MIME_BY_CATEGORY[category] ?? []),
@@ -75,7 +141,7 @@ export function validateStudentFile(file: File, config: StudentFileUploadConfig)
   if (!mimeType || !allowedMimeTypes.includes(mimeType) || !allowedExtensions.includes(extension)) {
     return `Choose an allowed file type: ${allowedTypesLabel(config.allowedTypes)}.`;
   }
-  const sizeLimit = Math.min(config.maxSizeMb * MEBIBYTE, MAX_SUBMISSION_FILE_BYTES);
+  const sizeLimit = fileSizeLimit(config);
   if (file.size > sizeLimit) {
     return `This file exceeds the ${formatFileSize(sizeLimit)} limit.`;
   }
