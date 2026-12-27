@@ -134,6 +134,33 @@ describe('Student dashboard (e2e)', () => {
       ]);
     });
 
+    it("puts the course with the caller's latest lesson completion first", async () => {
+      const notStarted = await enrolledDelivery({ title: 'A course' });
+      const older = await enrolledDelivery({ title: 'B course' });
+      const latest = await enrolledDelivery({ title: 'C course' });
+      const peerId = await createPeer(notStarted);
+      const now = Date.now();
+      const completeOne = async (delivery: DeliveryRef, byStudentId: string, completedAt: Date) => {
+        const { courseId } = delivery;
+        const moduleId = await createModuleRow(prisma, courseId, 1);
+        const lessonId = await createLessonRow(prisma, { courseId, moduleId, position: 1 });
+        await releaseLesson(prisma, delivery, lessonId);
+        await completeLesson(prisma, delivery, byStudentId, lessonId, completedAt);
+      };
+      await completeOne(latest, studentId, new Date(now - HOUR_MS));
+      await completeOne(older, studentId, new Date(now - DAY_MS));
+      // Newest of all, but another student's.
+      await completeOne(notStarted, peerId, new Date(now));
+
+      const cards = await getDashboard<StudentCourseResponseDto[]>('courses');
+
+      expect(cards.map(({ deliveryId }) => deliveryId)).toEqual([
+        latest.deliveryId,
+        older.deliveryId,
+        notStarted.deliveryId,
+      ]);
+    });
+
     it("counts only released student-visible lessons and the caller's own completions", async () => {
       const delivery = await enrolledDelivery();
       const peerId = await createPeer(delivery);
@@ -430,6 +457,7 @@ describe('Student dashboard (e2e)', () => {
         false,
         false,
       ]);
+      expect(items[0]).toMatchObject({ gradePercent: 87.5, level: '4', letter: 'A' });
       // No rubric levels, answers or answer keys.
       expect(Object.keys(items[0] ?? {}).sort()).toEqual([
         'assignmentId',
@@ -440,6 +468,7 @@ describe('Student dashboard (e2e)', () => {
         'gradePercent',
         'gradedAt',
         'isAutoGraded',
+        'letter',
         'level',
         'submissionId',
       ]);

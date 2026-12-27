@@ -53,6 +53,9 @@ folder with a raw-SQL repository. List shapes and caps are in Swagger.
 - **Student courses carry open work.** `assignmentsToDo` and `nextDueAt` use the same rule as the
   student's assignment list (visible, not submitted) but are not capped at 10. `nextDueAt` can be in
   the past, because late work is accepted. Ended access gives 0 and `null`.
+- **Student courses are ordered by last use:** the latest completion of a lesson that is still released,
+  newest first. Courses without one come last, by title. The dashboard's "Continue" relies on this
+  order. Opening a lesson is not stored, so it does not count.
 - **All cutoffs use one request timestamp** computed in the service. An assignment due exactly at
   request time counts as overdue.
 - **Nudges:** `NOTHING_RELEASED` fires when students are enrolled but can open no lesson. A released

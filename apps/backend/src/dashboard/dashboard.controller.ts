@@ -81,7 +81,8 @@ export class DashboardController {
   @Get('student/courses')
   @ApiOperation({ summary: "Get the authenticated student's courses" })
   @ApiOkResponse({
-    description: 'Active delivery enrollments and their released lesson progress.',
+    description:
+      'Active delivery enrollments and their released lesson progress. The course with the latest lesson completion comes first; courses without one come last, by title.',
     type: StudentCourseResponseDto,
     isArray: true,
   })

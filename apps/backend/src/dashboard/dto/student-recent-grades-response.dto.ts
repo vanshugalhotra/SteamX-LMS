@@ -23,6 +23,9 @@ export class StudentRecentGradeItemDto {
   @ApiProperty({ enum: GRADE_LEVELS.map(({ code }) => code) })
   level!: LevelCode;
 
+  @ApiProperty({ example: 'A-' })
+  letter!: string;
+
   @ApiProperty({ nullable: true })
   feedbackPreview!: string | null;
 
