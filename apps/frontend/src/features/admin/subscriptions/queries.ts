@@ -90,6 +90,7 @@ export function useRevokeSubscription() {
   const invalidate = useInvalidateSubscriptions();
   return useMutation({
     mutationFn: revokeSubscription,
-    onSuccess: invalidate,
+    // Also after a refusal: the card is then out of date.
+    onSettled: invalidate,
   });
 }
