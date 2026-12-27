@@ -255,7 +255,9 @@ export function StudentForm({
         createAttempt.renew();
         delivery?.onChanged();
         toast.message(
-          'Student was already created. The list has been refreshed. If you did not see the temporary password, reset the student’s password from the directory.',
+          delivery
+            ? 'Student was already created, but may not be enrolled. Find them under “Add students” and enroll them. If you did not see the temporary password, reset it after enrolling.'
+            : 'Student was already created. The list has been refreshed. If you did not see the temporary password, reset the student’s password from the directory.',
         );
         onDone?.();
         return;

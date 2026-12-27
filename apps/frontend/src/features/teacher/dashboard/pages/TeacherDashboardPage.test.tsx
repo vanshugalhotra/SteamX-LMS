@@ -228,7 +228,7 @@ describe('TeacherDashboardPage', () => {
     );
     expect(screen.getByRole('link', { name: /Review assignments/ })).toHaveAttribute(
       'href',
-      PATHS.teacher.assignments,
+      PATHS.teacher.deliveryAssignments('delivery-1'),
     );
     expect(screen.getByText('Late')).toBeInTheDocument();
 

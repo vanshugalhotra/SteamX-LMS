@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
 import { createDelivery, enrollDeliveryStudents, fetchDelivery } from './api/api';
 import {
   fetchDeliveryReleaseOutline,
@@ -267,6 +268,21 @@ describe('delivery mutations', () => {
       await enroll.result.current.mutateAsync({ deliveryId: 'd', body: { studentIds: ['s'] } });
     });
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
+  it('refetches the delivery after a refused write', async () => {
+    mockedReleaseDeliveryLesson.mockRejectedValue(new ApiError(409, 'Delivery not active'));
+    const { queryClient, Wrapper } = createWrapper();
+    queryClient.setQueryData(deliveryKeys.detail('delivery-id'), deliveryResponse);
+    const { result } = renderHook(() => useReleaseDeliveryLesson(), { wrapper: Wrapper });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ deliveryId: 'delivery-id', lessonId: 'lesson-id' }),
+      ).rejects.toThrow();
+    });
+
+    expect(queryClient.getQueryState(deliveryKeys.detail('delivery-id'))?.isInvalidated).toBe(true);
   });
 
   it('invalidates deliveries and subscription usage after creating a delivery', async () => {
