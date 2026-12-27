@@ -37,6 +37,9 @@ folder with a raw-SQL repository. List shapes and caps are in Swagger.
   grades, the same as in learning ([Assignments](./assignments.md#answer-privacy)).
 - **Teacher lists need no current subscription.** Deliveries carry `subscriptionActive` instead. Student
   lists drop deliveries without access today.
+- **Student courses carry open work.** `assignmentsToDo` and `nextDueAt` use the same rule as the
+  student's assignment list (visible, not submitted) but are not capped at 10. `nextDueAt` can be in
+  the past, because late work is accepted. Ended access gives 0 and `null`.
 - **All cutoffs use one request timestamp** computed in the service. An assignment due exactly at
   request time counts as overdue.
 - **Nudges:** `NOTHING_RELEASED` fires when students are enrolled but can open no lesson. A released

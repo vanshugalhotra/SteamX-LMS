@@ -48,4 +48,18 @@ export class StudentCourseResponseDto {
 
   @ApiProperty({ type: StudentCourseNextLessonDto, nullable: true })
   nextLesson!: StudentCourseNextLessonDto | null;
+
+  @ApiProperty({
+    minimum: 0,
+    description: 'Visible assignments the student has not submitted. 0 once access has ended.',
+  })
+  assignmentsToDo!: number;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Earliest due date of that work. Can be in the past: late work is accepted.',
+  })
+  nextDueAt!: string | null;
 }
