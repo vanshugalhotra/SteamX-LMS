@@ -4,10 +4,17 @@ import { Link, NavLink } from 'react-router';
 import { Logo } from '@/components/Logo';
 import { StudentSidebarFooter } from './StudentSidebarFooter';
 import { cn } from '@/lib/utils';
-import { PortalIcon } from '@/components/PortalIcon';
+import { PortalIcon, type IconName } from '@/components/PortalIcon';
 import { navActiveClass, navIdleClass, navItemClass } from '@/components/portalNavStyles';
 import { PATHS } from '@/lib/paths';
 import { keepFocusInside } from '@/lib/use-portal-drawer';
+
+const NAV_ITEMS: { label: string; to: string; icon: IconName }[] = [
+  { label: 'Dashboard', to: PATHS.student.dashboard, icon: 'dashboard' },
+  { label: 'Courses', to: PATHS.student.courses, icon: 'courses' },
+  { label: 'Assignments', to: PATHS.student.assignments, icon: 'assignments' },
+  { label: 'Grades', to: PATHS.student.grades, icon: 'grades' },
+];
 
 interface StudentSidebarProps {
   isOpen: boolean;
@@ -72,22 +79,18 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
           </button>
         </div>
         <nav aria-label="Student" className="flex flex-col gap-1">
-          <NavLink to={PATHS.student.dashboard} end className={navClass} onClick={onClose}>
-            <PortalIcon name="dashboard" />
-            <span className={cn(compact && 'lg:sr-only')}>Dashboard</span>
-          </NavLink>
-          <NavLink to={PATHS.student.courses} className={navClass} onClick={onClose}>
-            <PortalIcon name="courses" />
-            <span className={cn(compact && 'lg:sr-only')}>Courses</span>
-          </NavLink>
-          <NavLink to={PATHS.student.assignments} className={navClass} onClick={onClose}>
-            <PortalIcon name="assignments" />
-            <span className={cn(compact && 'lg:sr-only')}>Assignments</span>
-          </NavLink>
-          <NavLink to={PATHS.student.grades} className={navClass} onClick={onClose}>
-            <PortalIcon name="grades" />
-            <span className={cn(compact && 'lg:sr-only')}>Grades</span>
-          </NavLink>
+          {NAV_ITEMS.map(({ label, to, icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              title={compact ? label : undefined}
+              className={navClass}
+              onClick={onClose}
+            >
+              <PortalIcon name={icon} />
+              <span className={cn(compact && 'lg:sr-only')}>{label}</span>
+            </NavLink>
+          ))}
         </nav>
 
         <StudentSidebarFooter compact={compact} />

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchAllStudentAssignments,
@@ -135,6 +135,29 @@ describe('student dashboard queries', () => {
     expect(result.current.courses.data).toEqual([]);
     expect(result.current.assignments.data).toEqual({ total: 0, items: [] });
     expect(result.current.grades.data).toEqual({ items: [] });
+    queryClient.clear();
+  });
+
+  it('reloads new grades when the student returns to the tab', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    // The app turns this off by default.
+    queryClient.setDefaultOptions({
+      queries: { retry: false, staleTime: 30_000, refetchOnWindowFocus: false },
+    });
+    const { result } = renderHook(() => useStudentDashboardRecentGrades(), { wrapper: Wrapper });
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    await waitFor(() => {
+      expect(mockedDashboardGrades).toHaveBeenCalledTimes(2);
+    });
+    focusManager.setFocused(undefined);
     queryClient.clear();
   });
 

@@ -24,6 +24,14 @@ const OPEN_STATES = ['IN_PROGRESS', 'NOTHING_RELEASED', 'UP_TO_DATE'] as const;
 const actionClass =
   'relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-coral px-4 py-2 text-sm font-semibold text-brand-navy outline-none hover:brightness-95 focus-visible:ring-4 focus-visible:ring-ring/50';
 
+/** `nextDueAt` is the earliest date only, so late work must not read as if all of it is late. */
+function describeWork({ assignmentsToDo, nextDueAt }: StudentDashboardCourse) {
+  const due = describeDueDate(nextDueAt);
+  const isPast = nextDueAt !== null && new Date(nextDueAt) < new Date();
+  const detail = assignmentsToDo > 1 && isPast ? `oldest was ${due.replace('Due', 'due')}` : due;
+  return `${plural(assignmentsToDo, 'assignment')} to do · ${detail}`;
+}
+
 function CourseCard({
   course,
   details,
@@ -136,10 +144,7 @@ function CourseCard({
             </div>
           )}
           {course.assignmentsToDo > 0 && (
-            <p className="text-sm font-medium">
-              {plural(course.assignmentsToDo, 'assignment')} to do ·{' '}
-              {describeDueDate(course.nextDueAt)}
-            </p>
+            <p className="text-sm font-medium">{describeWork(course)}</p>
           )}
           {ended && <p className="text-sm text-gray-600">Ask your teacher.</p>}
         </div>
@@ -169,7 +174,7 @@ export function StudentCourseCards({
   details,
 }: {
   courses: StudentDashboardCourse[];
-  details: StudentLearningCourse[] | undefined;
+  details?: StudentLearningCourse[];
 }) {
   const endedHeadingId = useId();
   const detailsByDelivery = new Map(details?.map((item) => [item.deliveryId, item]));

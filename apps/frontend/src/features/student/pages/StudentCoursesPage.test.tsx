@@ -138,6 +138,21 @@ describe('StudentCoursesPage', () => {
     expect(screen.getAllByText(/to do/)).toHaveLength(1);
   });
 
+  it('says that only the oldest work is that late', async () => {
+    const dueAt = new Date();
+    dueAt.setDate(dueAt.getDate() - 10);
+    mockedFetchCourses.mockResolvedValue([
+      course('Drones', { assignmentsToDo: 5, nextDueAt: dueAt.toISOString() }),
+      course('Robotics', { assignmentsToDo: 1, nextDueAt: dueAt.toISOString() }),
+    ]);
+    renderCourses();
+
+    expect(
+      await screen.findByText('5 assignments to do · oldest was due 10 days ago'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('1 assignment to do · Due 10 days ago')).toBeInTheDocument();
+  });
+
   it('still shows the cards when the extra details fail to load', async () => {
     mockedFetchCourses.mockResolvedValue([course('Drones')]);
     mockedFetchDetails.mockRejectedValue(new Error('Unavailable'));

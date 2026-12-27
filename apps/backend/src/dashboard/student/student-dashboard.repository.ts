@@ -57,7 +57,10 @@ export class StudentDashboardRepository {
         GROUP BY delivery_id
       ),
       completed_counts AS (
-        SELECT released.delivery_id, COUNT(*)::bigint AS completed_lessons
+        SELECT
+          released.delivery_id,
+          COUNT(*)::bigint AS completed_lessons,
+          MAX(completion.completed_at) AS last_completed_at
         FROM released_lessons released
         JOIN lesson_completions completion
           ON completion.delivery_id = released.delivery_id
@@ -117,7 +120,12 @@ export class StudentDashboardRepository {
         ON next_lesson.delivery_id = delivery.delivery_id
        AND next_lesson.position = 1
       LEFT JOIN open_assignments ON open_assignments.delivery_id = delivery.delivery_id
-      ORDER BY delivery.course_title ASC, delivery.delivery_label ASC, delivery.delivery_id ASC
+      -- Last used course first: the dashboard's "Continue" opens the first course in progress.
+      ORDER BY
+        completed_counts.last_completed_at DESC NULLS LAST,
+        delivery.course_title ASC,
+        delivery.delivery_label ASC,
+        delivery.delivery_id ASC
     `);
   }
 

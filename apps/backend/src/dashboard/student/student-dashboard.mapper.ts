@@ -82,18 +82,22 @@ export function toStudentRecentGradesResponse(
   rows: StudentRecentGradeRow[],
 ): StudentRecentGradesResponseDto {
   return {
-    items: rows.map((row) => ({
-      submissionId: row.submissionId,
-      assignmentId: row.assignmentId,
-      assignmentTitle: row.assignmentTitle,
-      deliveryId: row.deliveryId,
-      courseTitle: row.courseTitle,
-      gradePercent: row.gradePercent,
-      level: gradeFromPercent(row.gradePercent).level,
-      feedbackPreview: feedbackPreview(row.overallFeedback),
-      gradedAt: row.gradedAt.toISOString(),
-      isAutoGraded: row.isAutoGraded,
-    })),
+    items: rows.map((row) => {
+      const { level, letter } = gradeFromPercent(row.gradePercent);
+      return {
+        submissionId: row.submissionId,
+        assignmentId: row.assignmentId,
+        assignmentTitle: row.assignmentTitle,
+        deliveryId: row.deliveryId,
+        courseTitle: row.courseTitle,
+        gradePercent: row.gradePercent,
+        level,
+        letter,
+        feedbackPreview: feedbackPreview(row.overallFeedback),
+        gradedAt: row.gradedAt.toISOString(),
+        isAutoGraded: row.isAutoGraded,
+      };
+    }),
   };
 }
 

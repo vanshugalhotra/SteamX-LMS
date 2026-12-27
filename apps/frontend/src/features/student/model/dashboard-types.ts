@@ -46,7 +46,7 @@ export interface StudentDashboardRecentGrade {
   deliveryId: string;
   courseTitle: string;
   gradePercent: number;
-  level: string;
+  letter: string;
   feedbackPreview: string | null;
   gradedAt: string;
   isAutoGraded: boolean;
