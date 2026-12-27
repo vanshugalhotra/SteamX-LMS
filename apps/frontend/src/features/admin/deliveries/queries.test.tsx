@@ -3,7 +3,14 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
-import { createDelivery, enrollDeliveryStudents, fetchDelivery } from './api/api';
+import {
+  assignDeliveryTeacher,
+  createDelivery,
+  enrollDeliveryStudents,
+  fetchDelivery,
+  removeDeliveryTeacher,
+  updateDeliveryStatus,
+} from './api/api';
 import {
   fetchDeliveryReleaseOutline,
   releaseDeliveryLesson,
@@ -16,18 +23,23 @@ import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import type { Delivery, ReleaseOutlineResponse } from './model/types';
 import {
   deliveryKeys,
+  useAssignDeliveryTeacher,
   useCreateDelivery,
   useDelivery,
   useDeliveryReleaseOutline,
   useEnrollDeliveryStudents,
   useReleaseDeliveryLesson,
   useReleaseDeliveryModule,
+  useRemoveDeliveryTeacher,
   useUnreleaseDeliveryModule,
   useUnreleaseDeliveryLesson,
+  useUpdateDeliveryStatus,
 } from './queries';
 
 vi.mock('./api/api', () => ({
+  assignDeliveryTeacher: vi.fn(),
   createDelivery: vi.fn(),
+  removeDeliveryTeacher: vi.fn(),
   enrollDeliveryStudents: vi.fn(),
   fetchDeliveries: vi.fn(),
   fetchDelivery: vi.fn(),
@@ -172,14 +184,20 @@ describe('delivery mutations', () => {
     });
 
     const { queryClient, Wrapper } = createWrapper();
-    queryClient.setQueryData(deliveryKeys.releaseOutline('delivery-id'), releaseOutlineResponse);
-    queryClient.setQueryData(deliveryKeys.releaseOutline('other-delivery'), releaseOutlineResponse);
+    queryClient.setQueryData(
+      deliveryReadKeys.releaseOutline('delivery-id'),
+      releaseOutlineResponse,
+    );
+    queryClient.setQueryData(
+      deliveryReadKeys.releaseOutline('other-delivery'),
+      releaseOutlineResponse,
+    );
     const expectReleaseOutlineInvalidation = () => {
       expect(
-        queryClient.getQueryState(deliveryKeys.releaseOutline('delivery-id'))?.isInvalidated,
+        queryClient.getQueryState(deliveryReadKeys.releaseOutline('delivery-id'))?.isInvalidated,
       ).toBe(true);
       expect(
-        queryClient.getQueryState(deliveryKeys.releaseOutline('other-delivery'))?.isInvalidated,
+        queryClient.getQueryState(deliveryReadKeys.releaseOutline('other-delivery'))?.isInvalidated,
       ).toBe(false);
     };
 
@@ -192,8 +210,14 @@ describe('delivery mutations', () => {
     });
     expectReleaseOutlineInvalidation();
 
-    queryClient.setQueryData(deliveryKeys.releaseOutline('delivery-id'), releaseOutlineResponse);
-    queryClient.setQueryData(deliveryKeys.releaseOutline('other-delivery'), releaseOutlineResponse);
+    queryClient.setQueryData(
+      deliveryReadKeys.releaseOutline('delivery-id'),
+      releaseOutlineResponse,
+    );
+    queryClient.setQueryData(
+      deliveryReadKeys.releaseOutline('other-delivery'),
+      releaseOutlineResponse,
+    );
     const unreleaseLesson = renderHook(() => useUnreleaseDeliveryLesson(), { wrapper: Wrapper });
     await act(async () => {
       await unreleaseLesson.result.current.mutateAsync({
@@ -203,8 +227,14 @@ describe('delivery mutations', () => {
     });
     expectReleaseOutlineInvalidation();
 
-    queryClient.setQueryData(deliveryKeys.releaseOutline('delivery-id'), releaseOutlineResponse);
-    queryClient.setQueryData(deliveryKeys.releaseOutline('other-delivery'), releaseOutlineResponse);
+    queryClient.setQueryData(
+      deliveryReadKeys.releaseOutline('delivery-id'),
+      releaseOutlineResponse,
+    );
+    queryClient.setQueryData(
+      deliveryReadKeys.releaseOutline('other-delivery'),
+      releaseOutlineResponse,
+    );
     const releaseModule = renderHook(() => useReleaseDeliveryModule(), { wrapper: Wrapper });
     await act(async () => {
       await releaseModule.result.current.mutateAsync({
@@ -217,8 +247,14 @@ describe('delivery mutations', () => {
     mockedUnreleaseDeliveryLesson.mockImplementation((_deliveryId, lessonId) =>
       lessonId === 'failed-lesson' ? Promise.reject(new Error('failed')) : Promise.resolve(),
     );
-    queryClient.setQueryData(deliveryKeys.releaseOutline('delivery-id'), releaseOutlineResponse);
-    queryClient.setQueryData(deliveryKeys.releaseOutline('other-delivery'), releaseOutlineResponse);
+    queryClient.setQueryData(
+      deliveryReadKeys.releaseOutline('delivery-id'),
+      releaseOutlineResponse,
+    );
+    queryClient.setQueryData(
+      deliveryReadKeys.releaseOutline('other-delivery'),
+      releaseOutlineResponse,
+    );
     const unreleaseModule = renderHook(() => useUnreleaseDeliveryModule(), { wrapper: Wrapper });
 
     let result: Awaited<ReturnType<typeof unreleaseModule.result.current.mutateAsync>> | undefined;
@@ -234,10 +270,10 @@ describe('delivery mutations', () => {
     expect(result?.failures).toHaveLength(1);
     expect(result?.failures[0]).toEqual(new Error('failed'));
     expect(
-      queryClient.getQueryState(deliveryKeys.releaseOutline('delivery-id'))?.isInvalidated,
+      queryClient.getQueryState(deliveryReadKeys.releaseOutline('delivery-id'))?.isInvalidated,
     ).toBe(true);
     expect(
-      queryClient.getQueryState(deliveryKeys.releaseOutline('other-delivery'))?.isInvalidated,
+      queryClient.getQueryState(deliveryReadKeys.releaseOutline('other-delivery'))?.isInvalidated,
     ).toBe(false);
   });
 
@@ -283,6 +319,50 @@ describe('delivery mutations', () => {
     });
 
     expect(queryClient.getQueryState(deliveryKeys.detail('delivery-id'))?.isInvalidated).toBe(true);
+  });
+
+  it('refetches deliveries after a teacher, status or create change is refused', async () => {
+    const refusal = new ApiError(409, 'Refused');
+    vi.mocked(assignDeliveryTeacher).mockRejectedValue(refusal);
+    vi.mocked(removeDeliveryTeacher).mockRejectedValue(new ApiError(404, 'Not assigned'));
+    vi.mocked(updateDeliveryStatus).mockRejectedValue(refusal);
+    mockedCreateDelivery.mockRejectedValue(refusal);
+    const { queryClient, Wrapper } = createWrapper();
+    const usageKey = subscriptionKeys.detail('subscription-id');
+    const { result } = renderHook(
+      () => ({
+        assign: useAssignDeliveryTeacher(),
+        remove: useRemoveDeliveryTeacher(),
+        status: useUpdateDeliveryStatus(),
+        create: useCreateDelivery(),
+      }),
+      { wrapper: Wrapper },
+    );
+    const expectRefetchAfter = async (write: () => Promise<unknown>) => {
+      seedDeliveryQueries(queryClient);
+      queryClient.setQueryData(usageKey, {});
+      await act(async () => {
+        await expect(write()).rejects.toThrow();
+      });
+      expectDeliveryQueriesInvalidated(queryClient);
+    };
+    const teacher = { deliveryId: 'delivery-id', teacherId: 'teacher-1' };
+
+    await expectRefetchAfter(() => result.current.assign.mutateAsync(teacher));
+    await expectRefetchAfter(() => result.current.remove.mutateAsync(teacher));
+    await expectRefetchAfter(() =>
+      result.current.status.mutateAsync({ id: 'delivery-id', status: 'ACTIVE' }),
+    );
+    expect(queryClient.getQueryState(usageKey)?.isInvalidated).toBe(true);
+    await expectRefetchAfter(() =>
+      result.current.create.mutateAsync({
+        schoolId: 'school-id',
+        courseId: 'course-id',
+        academicYear: '2026-27',
+        label: 'Grade 5 Blue',
+      }),
+    );
+    expect(queryClient.getQueryState(usageKey)?.isInvalidated).toBe(true);
   });
 
   it('invalidates deliveries and subscription usage after creating a delivery', async () => {

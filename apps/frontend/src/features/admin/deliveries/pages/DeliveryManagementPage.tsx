@@ -4,6 +4,7 @@ import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { useSchool } from '@/features/admin/schools/queries';
 import { getReturnPath } from '@/features/auth/model/redirects';
 import { getDeliveryStatus } from '@/features/deliveries/model/status';
+import { isNotFoundError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { DeliveryStudentsPanel } from '../components/DeliveryStudentsPanel';
 import { DeliveryTabs } from '../components/DeliveryTabs';
@@ -21,7 +22,14 @@ export function DeliveryManagementPage() {
   const status = delivery && getDeliveryStatus(delivery);
 
   let content;
-  if (!validKind || error) {
+  if (validKind && isPending) {
+    content = (
+      <p role="status" className="p-8 text-center text-sm text-neutral-600">
+        Loading delivery…
+      </p>
+    );
+  } else if (!validKind || !delivery || isNotFoundError(error)) {
+    // A failed background refetch keeps the panel, so picked students are not lost.
     content = (
       <RecordError
         resource={validKind ? 'Delivery' : 'Page'}
@@ -30,12 +38,6 @@ export function DeliveryManagementPage() {
         backLabel="Back to deliveries"
         onRetry={() => void refetch()}
       />
-    );
-  } else if (isPending) {
-    content = (
-      <p role="status" className="p-8 text-center text-sm text-neutral-600">
-        Loading delivery…
-      </p>
     );
   } else {
     content = isTeacherPage ? (

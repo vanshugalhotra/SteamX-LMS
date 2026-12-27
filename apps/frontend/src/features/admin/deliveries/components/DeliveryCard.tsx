@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { ActivateDeliveryDialog } from './ActivateDeliveryDialog';
 import { DeliveryFormDialog } from './DeliveryFormDialog';
 import { useDeleteDelivery, useUpdateDeliveryStatus } from '../queries';
-import type { Delivery } from '../model/types';
+import type { Delivery, DeliveryStatus } from '../model/types';
 
 /** Says how much the delivery holds, when the API sent the counts. */
 function inUseMessage(error: unknown) {
@@ -35,8 +35,11 @@ function inUseMessage(error: unknown) {
 }
 
 function describeDeactivation(studentCount: number) {
-  if (studentCount === 0) return 'It has no active students. Nothing is deleted.';
-  return `${plural(studentCount, 'student')} ${studentCount === 1 ? 'loses' : 'lose'} access until you activate it again. Their work and grades are kept.`;
+  const students =
+    studentCount === 0
+      ? 'It has no active students. Nothing is deleted.'
+      : `${plural(studentCount, 'student')} ${studentCount === 1 ? 'loses' : 'lose'} access until you activate it again. Their work and grades are kept.`;
+  return `${students} Teachers can't release lessons, enroll or grade while it is inactive. Activating it again needs a current subscription with room.`;
 }
 
 interface DeliveryCardProps {
@@ -48,21 +51,22 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
   const updateStatus = useUpdateDeliveryStatus();
   const remove = useDeleteDelivery();
   const [renaming, setRenaming] = useState(false);
-  const [confirmStatus, setConfirmStatus] = useState(false);
+  /** The status asked for. Kept, because the delivery's own status changes while saving. */
+  const [confirmStatus, setConfirmStatus] = useState<DeliveryStatus | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [statusError, setStatusError] = useState<ActionFailure | null>(null);
   const returnState = useReturnState();
   const { activeTeachers, activeStudentCount } = delivery;
   const nextStatus = delivery.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
-  const changeStatus = async () => {
+  const changeStatus = async (status: DeliveryStatus) => {
     setStatusError(null);
     try {
-      await updateStatus.mutateAsync({ id: delivery.id, status: nextStatus });
-      setConfirmStatus(false);
-      toast.success(`Delivery ${nextStatus === 'ACTIVE' ? 'activated' : 'deactivated'}`);
+      await updateStatus.mutateAsync({ id: delivery.id, status });
+      setConfirmStatus(null);
+      toast.success(`Delivery ${status === 'ACTIVE' ? 'activated' : 'deactivated'}`);
     } catch (error) {
-      setConfirmStatus(false);
+      setConfirmStatus(null);
       setStatusError({ error });
     }
   };
@@ -87,7 +91,7 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
                 disabled: updateStatus.isPending,
                 onSelect: () => {
                   setStatusError(null);
-                  setConfirmStatus(true);
+                  setConfirmStatus(nextStatus);
                 },
               },
               {
@@ -176,20 +180,20 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
           }}
         />
       )}
-      {confirmStatus && nextStatus === 'ACTIVE' && (
+      {confirmStatus === 'ACTIVE' && (
         <ActivateDeliveryDialog
           delivery={delivery}
           pending={updateStatus.isPending}
           onConfirm={() => {
-            void changeStatus();
+            void changeStatus('ACTIVE');
           }}
           onClose={() => {
-            setConfirmStatus(false);
+            setConfirmStatus(null);
           }}
         />
       )}
       <ConfirmDialog
-        open={confirmStatus && nextStatus === 'INACTIVE'}
+        open={confirmStatus === 'INACTIVE'}
         tone="danger"
         title={`Deactivate ${delivery.displayName}?`}
         description={describeDeactivation(activeStudentCount)}
@@ -197,10 +201,10 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
         pending={updateStatus.isPending}
         pendingLabel="Deactivating…"
         onConfirm={() => {
-          void changeStatus();
+          void changeStatus('INACTIVE');
         }}
         onCancel={() => {
-          if (!updateStatus.isPending) setConfirmStatus(false);
+          if (!updateStatus.isPending) setConfirmStatus(null);
         }}
       />
       <DeleteDialog

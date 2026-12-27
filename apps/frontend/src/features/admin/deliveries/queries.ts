@@ -41,9 +41,6 @@ export const deliveryKeys = {
     [...deliveryKeys.all, 'teachers', params] as const,
   enrollments: (params: DeliveryEnrollmentListParams) =>
     [...deliveryKeys.all, 'enrollments', params] as const,
-  releaseOutline: deliveryReadKeys.releaseOutline,
-  lessonMutations: ['deliveries', 'lesson-mutations'] as const,
-  moduleMutations: ['deliveries', 'module-mutations'] as const,
 };
 
 export function deliveriesQueryOptions(params: DeliveryListParams) {
@@ -92,6 +89,19 @@ function useInvalidateDeliveries() {
     ]);
 }
 
+/** Creating and activating also depend on subscription usage, which may be out of date. */
+function useRefreshUsageAfterRefusal() {
+  const queryClient = useQueryClient();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
+  return (error: unknown) => {
+    const refresh = refreshAfterRefusal(error);
+    return (
+      refresh &&
+      Promise.all([refresh, queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })])
+    );
+  };
+}
+
 /** Lists and the delivery itself carry its teachers and student count. */
 function useInvalidateDeliverySummary() {
   const queryClient = useQueryClient();
@@ -133,19 +143,23 @@ function useInvalidateDeliveryEnrollments() {
 
 export function useAssignDeliveryTeacher() {
   const invalidate = useInvalidateDeliveryTeachers();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
   return useMutation({
     mutationFn: ({ deliveryId, teacherId }: { deliveryId: string; teacherId: string }) =>
       assignDeliveryTeacher(deliveryId, teacherId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: refreshAfterRefusal,
   });
 }
 
 export function useRemoveDeliveryTeacher() {
   const invalidate = useInvalidateDeliveryTeachers();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
   return useMutation({
     mutationFn: ({ deliveryId, teacherId }: { deliveryId: string; teacherId: string }) =>
       removeDeliveryTeacher(deliveryId, teacherId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: refreshAfterRefusal,
   });
 }
 
@@ -187,9 +201,11 @@ export {
 
 export function useCreateDelivery() {
   const invalidate = useInvalidateDeliveries();
+  const refreshAfterRefusal = useRefreshUsageAfterRefusal();
   return useMutation({
     mutationFn: (payload: CreateDeliveryPayload) => createDelivery(payload),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal,
   });
 }
 
@@ -209,9 +225,11 @@ export function useDeleteDelivery() {
 
 export function useUpdateDeliveryStatus() {
   const invalidate = useInvalidateDeliveries();
+  const refreshAfterRefusal = useRefreshUsageAfterRefusal();
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: DeliveryStatus }) =>
       updateDeliveryStatus(id, status),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal,
   });
 }

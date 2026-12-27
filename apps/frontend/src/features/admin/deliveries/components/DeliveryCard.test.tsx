@@ -88,7 +88,7 @@ describe('DeliveryCard', () => {
     expect(
       screen.getByRole('dialog', { name: 'Deactivate Robotics - Grade 5 Blue - 2026-27?' }),
     ).toHaveTextContent(
-      '24 students lose access until you activate it again. Their work and grades are kept.',
+      "24 students lose access until you activate it again. Their work and grades are kept. Teachers can't release lessons, enroll or grade while it is inactive. Activating it again needs a current subscription with room.",
     );
 
     await user.click(screen.getByRole('button', { name: 'Deactivate delivery' }));

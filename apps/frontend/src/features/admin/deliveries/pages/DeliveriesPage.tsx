@@ -29,7 +29,7 @@ export function DeliveriesPage() {
   const [courseId, setCourseId] = list.id('courseId');
   const [sort, setSort] = list.option('sort', DELIVERY_SORT_OPTIONS);
   const courses = useCourses({ page: 1, limit: 100, q: '' });
-  const { data, isPending, isError, error, isPlaceholderData, refetch } = useDeliveries({
+  const { data, isPending, error, isPlaceholderData, refetch } = useDeliveries({
     page: list.page,
     limit: DELIVERIES_PAGE_SIZE,
     q: list.q,
@@ -147,7 +147,7 @@ export function DeliveriesPage() {
           <p role="status" aria-label="Loading deliveries" className="p-8 text-center text-sm">
             Loading deliveries…
           </p>
-        ) : isError ? (
+        ) : !data ? (
           <ListError error={error} onRetry={() => void refetch()} />
         ) : data.items.length ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
