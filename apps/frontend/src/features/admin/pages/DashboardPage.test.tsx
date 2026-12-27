@@ -59,7 +59,7 @@ const attention: AdminDashboardAttention = {
         courseId: 'course-art',
         courseTitle: 'Art',
         subscriptionId: 'subscription-setup',
-        deliveryId: null,
+        deliveryId: 'delivery-setup',
         reason: 'NO_TEACHER',
       },
     ],
@@ -196,7 +196,7 @@ describe('DashboardPage', () => {
     ).toHaveAttribute('href', PATHS.admin.subscriptionEdit('subscription-cap'));
     expect(screen.getByRole('link', { name: /Setup School.*No active teacher/ })).toHaveAttribute(
       'href',
-      PATHS.admin.schoolView('school-setup'),
+      PATHS.admin.deliveryTeachers('delivery-setup'),
     );
     expect(screen.getByRole('link', { name: /Lesson video/ })).toHaveAttribute(
       'href',

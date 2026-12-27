@@ -31,7 +31,9 @@ function matches(pathname: string, to?: string) {
 /** An item is active on its own path, its children's paths and their sub-paths. */
 function isItemActive(pathname: string, item: NavItem) {
   return (
-    matches(pathname, item.to) || (item.children?.some((c) => matches(pathname, c.to)) ?? false)
+    matches(pathname, item.to) ||
+    (item.activePaths?.some((path) => matches(pathname, path)) ?? false) ||
+    (item.children?.some((c) => matches(pathname, c.to)) ?? false)
   );
 }
 
@@ -287,8 +289,8 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
           >
             {ADMIN_NAV.map((group) => {
               const hasCurrent = group.items.some((item) => isItemActive(pathname, item));
-              // Keep the current section visible on desktop.
-              const isCollapsed = !hasCurrent && collapsed.has(group.id);
+              // Keep the current section visible on desktop, and every icon in the compact rail.
+              const isCollapsed = !compact && !hasCurrent && collapsed.has(group.id);
               const panelId = `admin-nav-${group.id}`;
 
               return (
@@ -314,7 +316,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
                         }}
                         className={cn(
                           'hidden w-full items-center justify-between rounded-lg px-3 pt-2.5 pb-1 text-[15px] font-bold text-brand-navy outline-none focus-visible:ring-4 focus-visible:ring-ring/40 lg:flex',
-                          compact && 'lg:justify-center lg:px-1',
+                          compact && 'lg:hidden',
                         )}
                       >
                         <span className={cn(compact && 'lg:sr-only')}>{group.label}</span>

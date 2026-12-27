@@ -65,22 +65,21 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
     control,
     handleSubmit,
     reset,
-    resetField,
     setError,
     setFocus,
     setValue,
-    formState: { errors, isDirty, isSubmitting },
+    formState: { errors, dirtyFields, isDirty, isSubmitting },
   } = useForm<AdminFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(admin ? editAdminSchema : createAdminSchema),
     defaultValues: toDefaults(admin),
   });
 
-  // Read-only on edit; a rename changes it from outside the form.
-  const steamxId = admin?.steamxId ?? '';
+  // Newer server data (refetch, rename) updates only the untouched fields.
+  // Not the `resetOptions` option: that would also keep edits through every other reset().
   useEffect(() => {
-    resetField('steamxId', { defaultValue: steamxId });
-  }, [steamxId, resetField]);
+    if (admin) reset(toDefaults(admin), { keepDirtyValues: true });
+  }, [admin, reset]);
 
   const busy = isSubmitting || create.isPending || update.isPending || updateStatus.isPending;
   const values = useWatch({ control, defaultValue: toDefaults(admin) });
@@ -125,7 +124,7 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
           id: admin.id,
           body: { name: values.name, email: toNull(values.email) },
         });
-        if (values.status !== admin.status) {
+        if (dirtyFields.status && values.status !== admin.status) {
           try {
             await updateStatus.mutateAsync({ id: admin.id, status: values.status });
           } catch (error) {

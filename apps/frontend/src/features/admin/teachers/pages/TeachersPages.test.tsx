@@ -86,16 +86,20 @@ const teacher: User = {
   profile: { primaryAssignment: 'Science' },
 };
 
-function renderPage(path: string) {
-  return render(
+function teacherRoutes(path: string) {
+  return (
     <TestRouter initialEntries={[path]}>
       <Routes>
         <Route path={PATHS.admin.teachers} element={<TeachersPage />} />
         <Route path={PATHS.admin.teacherNew} element={<TeacherCreatePage />} />
         <Route path={PATHS.admin.teacherEdit(':id')} element={<TeacherEditPage />} />
       </Routes>
-    </TestRouter>,
+    </TestRouter>
   );
+}
+
+function renderPage(path: string) {
+  return render(teacherRoutes(path));
 }
 
 beforeEach(() => {
@@ -276,6 +280,35 @@ describe('Teachers pages', () => {
     expect(statusMock).not.toHaveBeenCalled();
     expect(name).toBeInTheDocument();
     expect(name).toHaveValue('Alex Rao');
+  });
+
+  it('keeps edited fields and leaves status alone when newer data arrives', async () => {
+    const user = userEvent.setup();
+    const path = PATHS.admin.teacherEdit(teacher.id);
+    const view = renderPage(path);
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), ' edited');
+
+    // Another admin deactivated this teacher and changed the email.
+    useUserMock.mockReturnValue({
+      data: { ...teacher, status: 'INACTIVE', email: 'new@school.edu' },
+      isPending: false,
+      error: null,
+      refetch: refetchMock,
+    });
+    view.rerender(teacherRoutes(path));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updateMock).toHaveBeenCalledWith({
+        id: teacher.id,
+        body: {
+          name: 'Alex Teacher edited',
+          email: 'new@school.edu',
+          primaryAssignment: 'Science',
+        },
+      });
+    });
+    expect(statusMock).not.toHaveBeenCalled();
   });
 
   it('asks before saving a deactivation', async () => {
