@@ -49,7 +49,6 @@ export function ClassSectionForm({
     control,
     handleSubmit,
     reset,
-    resetField,
     setError,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<ClassSectionFormValues>({
@@ -63,10 +62,12 @@ export function ClassSectionForm({
     },
   });
 
-  // Read-only field; the school name can load after the section.
+  // Newer server data (refetch, rename, late school name) updates only the untouched fields.
   useEffect(() => {
-    resetField('schoolName', { defaultValue: schoolName });
-  }, [schoolName, resetField]);
+    if (!section) return;
+    const { schoolId, className, sectionName } = section;
+    reset({ schoolId, className, sectionName, schoolName }, { keepDirtyValues: true });
+  }, [section, schoolName, reset]);
 
   const busy = isSubmitting || create.isPending || update.isPending;
   const values = useWatch({ control });

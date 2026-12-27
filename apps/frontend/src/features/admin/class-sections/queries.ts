@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AsyncSearchResult } from '@/components/ui/async-select';
+import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   fetchClassSection,
@@ -43,7 +44,14 @@ export function useDeleteClassSection() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteClassSection,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: classSectionKeys.all }),
+    // Not the deleted record's own query: refetching it would show "not found" before the redirect.
+    ...refreshAfterDelete(() =>
+      Promise.all(
+        ['list', 'search'].map((kind) =>
+          queryClient.invalidateQueries({ queryKey: [...classSectionKeys.all, kind] }),
+        ),
+      ),
+    ),
   });
 }
 

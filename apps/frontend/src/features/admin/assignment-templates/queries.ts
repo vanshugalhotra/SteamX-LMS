@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { LIST_SEARCH_MAX_LENGTH } from '@/lib/use-url-list-params';
-import { refreshAfterDelete } from '@/lib/refresh-after-delete';
+import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
 import {
   createAssignmentTemplate,
   deleteAssignmentTemplate,
@@ -86,6 +86,7 @@ export function useUpdateAssignmentTemplate() {
     mutationFn: ({ id, body }: { id: string; body: UpdateAssignmentTemplatePayload }) =>
       updateAssignmentTemplate(id, body),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 
@@ -93,7 +94,8 @@ export function useDeleteAssignmentTemplate() {
   const invalidate = useInvalidateAssignmentTemplates();
   return useMutation({
     mutationFn: deleteAssignmentTemplate,
-    ...refreshAfterDelete(invalidate),
+    onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 
@@ -103,5 +105,6 @@ export function useUpdateAssignmentTemplateStatus() {
     mutationFn: ({ id, status }: { id: string; status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED' }) =>
       updateAssignmentTemplateStatus(id, status),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }

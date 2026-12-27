@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { Button } from '@/components/ui/button';
+import { ButtonLink } from '@/components/ui/button-link';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -28,6 +29,7 @@ import {
 } from '@/features/assignments/model/blueprint-form';
 import { getFieldErrors } from '@/lib/api-errors';
 import { CONTENT_STATUS_PRESENTATION, type ContentStatus } from '@/lib/content-status';
+import { PATHS } from '@/lib/paths';
 import { toastError } from '@/lib/toast-error';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
@@ -134,6 +136,7 @@ export function AssignmentTemplateForm({
     setError,
     setValue,
     reset,
+    getFieldState,
     formState: { errors, isDirty },
   } = useForm<AssignmentTemplateFormValues>({
     mode: 'onTouched',
@@ -146,7 +149,8 @@ export function AssignmentTemplateForm({
   const values = useWatch({ control }) as AssignmentTemplateFormValues;
   const { courseId, title, items, rubric } = values;
   const attachedTo = values.lessonId || values.moduleId;
-  const outline = useCourseOutline(isEdit ? '' : courseId);
+  // An existing template needs the outline only to check its lesson.
+  const outline = useCourseOutline(isEdit && !template?.lessonId ? '' : courseId);
   const sameTitle = useSameTitleTemplate(useDebouncedValue(title.trim()), courseId);
   const busy = create.isPending || update.isPending || updateStatus.isPending;
   const hasChoice = items.some((item) => item.type === 'SINGLE_CHOICE');
@@ -168,10 +172,39 @@ export function AssignmentTemplateForm({
   const courseName =
     courseOptions.find((option) => option.value === courseId)?.label ??
     (source?.courseId === courseId ? source.courseTitle : '');
+  const unfinishedArchive = archived && defaults.data !== undefined && !questionsComplete;
 
+  // Newer server data replaces only the untouched fields. An edited field is kept whole:
+  // `keepDirtyValues` would merge the questions one by one and bring removed ones back.
   useEffect(() => {
-    if (template) reset(toFormValues(template));
-  }, [reset, template]);
+    if (!template) return;
+    const current = getValues();
+    const edited = (Object.keys(current) as (keyof AssignmentTemplateFormValues)[]).filter(
+      (field) => getFieldState(field).isDirty,
+    );
+    const next = toFormValues(template);
+    // The same ids, so the question cards are not remounted and keep the focus.
+    next.items = next.items.map((item, index) => ({
+      ...item,
+      clientId: current.items[index]?.clientId ?? item.clientId,
+    }));
+    reset(next);
+    for (const field of edited) setValue(field, current[field], { shouldDirty: true });
+  }, [getFieldState, getValues, reset, setValue, template]);
+
+  // Teachers can't publish a copy attached to a teacher-only lesson, so it isn't carried over.
+  const sourceLessonId = source?.lessonId;
+  const lessonUnavailable = Boolean(
+    sourceLessonId &&
+    outline.data &&
+    courseId === source.courseId &&
+    !attachToOptions.some((option) => option.value === sourceLessonId),
+  );
+  useEffect(() => {
+    if (!isEdit && lessonUnavailable && values.lessonId === sourceLessonId) {
+      setValue('lessonId', '');
+    }
+  }, [isEdit, lessonUnavailable, sourceLessonId, setValue, values.lessonId]);
 
   const showFieldErrors = () => {
     setFormError('Fix the highlighted fields.');
@@ -297,12 +330,41 @@ export function AssignmentTemplateForm({
     if (!archived) runOnce(onSave);
   };
 
-  const formUnavailable = busy || !defaults.data || (!isEdit && !courses.data);
+  const formUnavailable =
+    busy ||
+    !defaults.data ||
+    (!isEdit && !courses.data) ||
+    // Until the copied lesson has been checked.
+    Boolean(copyFrom && values.lessonId && outline.isPending);
 
   return (
     <>
       <form noValidate onSubmit={submitForm} className="space-y-5">
         {archived && <Alert variant="info">This archived template is read-only.</Alert>}
+        {unfinishedArchive && (
+          <Alert
+            variant="warning"
+            action={
+              <ButtonLink
+                to={`${PATHS.admin.assignmentTemplateNew}?copyFrom=${template?.id ?? ''}`}
+                variant="secondary"
+                size="sm"
+              >
+                Duplicate
+              </ButtonLink>
+            }
+          >
+            This template isn&apos;t finished, so it can&apos;t be reactivated. Duplicate it to
+            finish it.
+          </Alert>
+        )}
+        {lessonUnavailable && (isEdit || !attachedTo) && (
+          <Alert variant="warning">
+            {isEdit
+              ? 'The attached lesson is teacher only or no longer in the course, so teachers can’t publish copies of this template. Duplicate it to attach it elsewhere.'
+              : 'The original lesson is teacher only or no longer in the course, so this copy is attached to the whole course.'}
+          </Alert>
+        )}
         {activeView === 'preview' && (
           <AssignmentStudentPreview
             title={title}
@@ -492,6 +554,13 @@ export function AssignmentTemplateForm({
                 <AssignmentBlueprintEditor
                   items={items}
                   onChange={(next) => {
+                    // Errors are keyed by position, so they can't follow a moved or removed question.
+                    if (
+                      next.length !== items.length ||
+                      next.some((item, index) => item.clientId !== items[index].clientId)
+                    ) {
+                      setBlueprintErrors({});
+                    }
                     setValue('items', next, { shouldDirty: true });
                     if (next.some((item) => item.type === 'SINGLE_CHOICE')) {
                       setValue('rubric', null, { shouldDirty: true });
@@ -604,6 +673,7 @@ export function AssignmentTemplateForm({
       <TemplateStatusDialog
         nextStatus={nextStatus}
         template={template}
+        incomplete={!questionsComplete}
         hasUnsavedChanges={isDirty}
         pending={busy}
         onConfirm={() => {

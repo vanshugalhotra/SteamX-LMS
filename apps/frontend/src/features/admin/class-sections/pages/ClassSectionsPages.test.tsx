@@ -57,16 +57,20 @@ const section = {
   updatedAt: '2026-01-01',
 };
 
-function renderPage(path: string) {
-  return render(
+function classSectionRoutes(path: string) {
+  return (
     <TestRouter initialEntries={[path]}>
       <Routes>
         <Route path={PATHS.admin.classSections} element={<ClassSectionsPage />} />
         <Route path={PATHS.admin.classSectionNew} element={<ClassSectionCreatePage />} />
         <Route path={PATHS.admin.classSectionEdit(':id')} element={<ClassSectionEditPage />} />
       </Routes>
-    </TestRouter>,
+    </TestRouter>
   );
+}
+
+function renderPage(path: string) {
+  return render(classSectionRoutes(path));
 }
 
 beforeEach(() => {
@@ -224,6 +228,47 @@ describe('Class section pages', () => {
       expect(updateMock).toHaveBeenCalledWith({
         id: section.id,
         body: { className: 'Grade 8', sectionName: 'B' },
+      });
+    });
+  });
+
+  it('keeps typed text when a background refetch fails', async () => {
+    const user = userEvent.setup();
+    const path = PATHS.admin.classSectionEdit(section.id);
+    const view = renderPage(path);
+    const name = screen.getByRole('textbox', { name: /Section \(required\)/ });
+    await user.type(name, 'B');
+    detailMock.mockReturnValue({
+      data: section,
+      isPending: false,
+      error: new ApiError(500, 'Error'),
+      refetch: refetchMock,
+    });
+    view.rerender(classSectionRoutes(path));
+    await user.type(name, 'C');
+    expect(name).toBeInTheDocument();
+    expect(name).toHaveValue('ABC');
+  });
+
+  it('keeps a rename made elsewhere when only the other name is edited', async () => {
+    const user = userEvent.setup();
+    const path = PATHS.admin.classSectionEdit(section.id);
+    const view = renderPage(path);
+    const name = screen.getByRole('textbox', { name: /^Class/ });
+    await user.type(name, 'A');
+    detailMock.mockReturnValue({
+      data: { ...section, sectionName: 'B' },
+      isPending: false,
+      error: null,
+      refetch: refetchMock,
+    });
+    view.rerender(classSectionRoutes(path));
+    await user.type(name, '1');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(updateMock).toHaveBeenCalledWith({
+        id: section.id,
+        body: { className: 'Grade 8A1', sectionName: 'B' },
       });
     });
   });
