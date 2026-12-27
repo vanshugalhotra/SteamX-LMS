@@ -157,6 +157,7 @@ function useAssignmentMutationInvalidation() {
       queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.progress(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
+      queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
     ]);
 }
 

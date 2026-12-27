@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AsyncSearchResult } from '@/components/ui/async-select';
 import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
+import { ApiError } from '@/lib/api-client';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   fetchEnrollableClass,
@@ -96,6 +97,15 @@ export function useDeliveryReleaseOutline(deliveryId: string) {
   return useQuery(deliveryReleaseOutlineQueryOptions(deliveryId));
 }
 
+/** A refused write means the delivery changed after the page loaded, so fetch it again. */
+export function useRefreshAfterRefusal() {
+  const queryClient = useQueryClient();
+  return (error: unknown) =>
+    error instanceof ApiError && [403, 404, 409].includes(error.status)
+      ? queryClient.invalidateQueries({ queryKey: deliveryReadKeys.all })
+      : undefined;
+}
+
 /** Student progress, the teacher dashboard and My deliveries count released lessons. */
 function useInvalidateDeliveryReleaseOutline() {
   const queryClient = useQueryClient();
@@ -109,24 +119,29 @@ function useInvalidateDeliveryReleaseOutline() {
 
 export function useReleaseDeliveryLesson() {
   const invalidate = useInvalidateDeliveryReleaseOutline();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
   return useMutation({
     mutationFn: ({ deliveryId, lessonId }: { deliveryId: string; lessonId: string }) =>
       releaseDeliveryLesson(deliveryId, lessonId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: refreshAfterRefusal,
   });
 }
 
 export function useUnreleaseDeliveryLesson() {
   const invalidate = useInvalidateDeliveryReleaseOutline();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
   return useMutation({
     mutationFn: ({ deliveryId, lessonId }: { deliveryId: string; lessonId: string }) =>
       unreleaseDeliveryLesson(deliveryId, lessonId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: refreshAfterRefusal,
   });
 }
 
 export function useUnreleaseDeliveryModule() {
   const invalidate = useInvalidateDeliveryReleaseOutline();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
   return useMutation({
     mutationFn: async ({ deliveryId, lessonIds }: { deliveryId: string; lessonIds: string[] }) => {
       const results = await Promise.allSettled(
@@ -141,15 +156,18 @@ export function useUnreleaseDeliveryModule() {
         failures,
       };
     },
-    onSettled: (_data, _error, variables) => invalidate(variables.deliveryId),
+    onSettled: (data, _error, variables) =>
+      Promise.all([invalidate(variables.deliveryId), refreshAfterRefusal(data?.failures[0])]),
   });
 }
 
 export function useReleaseDeliveryModule() {
   const invalidate = useInvalidateDeliveryReleaseOutline();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
   return useMutation({
     mutationFn: ({ deliveryId, moduleId }: { deliveryId: string; moduleId: string }) =>
       releaseDeliveryModule(deliveryId, moduleId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: refreshAfterRefusal,
   });
 }

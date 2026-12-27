@@ -331,7 +331,7 @@ export function TeacherDashboardAttention({ data }: { data: TeacherStudentsAtten
               return (
                 <li key={`${item.studentId}-${item.deliveryId}`}>
                   <Link
-                    to={PATHS.teacher.delivery(item.deliveryId)}
+                    to={PATHS.teacher.deliveryStudent(item.deliveryId, item.studentId)}
                     className="flex min-w-0 items-center gap-3 px-5 py-3 outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring/40 sm:px-6"
                   >
                     <span

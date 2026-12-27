@@ -21,7 +21,7 @@ import {
   updateDeliveryStatus,
 } from './api/api';
 import { subscriptionKeys } from '@/features/admin/subscriptions/queries';
-import { deliveryReadKeys } from '@/features/deliveries/queries';
+import { deliveryReadKeys, useRefreshAfterRefusal } from '@/features/deliveries/queries';
 import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import type {
   CreateDeliveryPayload,
@@ -151,6 +151,7 @@ export function useRemoveDeliveryTeacher() {
 
 export function useEnrollDeliveryStudents() {
   const invalidate = useInvalidateDeliveryEnrollments();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
   return useMutation({
     mutationFn: ({
       deliveryId,
@@ -160,15 +161,18 @@ export function useEnrollDeliveryStudents() {
       body: EnrollDeliveryStudentsPayload;
     }) => enrollDeliveryStudents(deliveryId, body),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: refreshAfterRefusal,
   });
 }
 
 export function useRemoveDeliveryStudent() {
   const invalidate = useInvalidateDeliveryEnrollments();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
   return useMutation({
     mutationFn: ({ deliveryId, studentId }: { deliveryId: string; studentId: string }) =>
       removeDeliveryStudent(deliveryId, studentId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: refreshAfterRefusal,
   });
 }
 

@@ -29,7 +29,8 @@ export function TeacherStudentCreatePage() {
         Loading delivery details…
       </p>
     );
-  } else if (deliveryQuery.error) {
+  } else if (deliveryQuery.error && !delivery) {
+    // A failed refetch keeps the form, which may be showing a one-time password.
     content = (
       <ErrorState error={deliveryQuery.error} onRetry={() => void deliveryQuery.refetch()} />
     );
