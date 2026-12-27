@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
+import { ListResults } from '@/components/list/ListResults';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { Alert } from '@/components/ui/alert';
@@ -10,7 +11,6 @@ import type { AsyncOption } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
-import { Pagination } from '@/components/ui/pagination';
 import { AddClassDialog } from '@/features/admin/deliveries/components/AddClassDialog';
 import {
   DELIVERY_ASSIGNMENTS_PAGE_SIZE,
@@ -53,6 +53,8 @@ import { RecordError } from '@/components/ui/record-error';
 function StudentsRoster({ delivery }: { delivery: Delivery }) {
   const deliveryId = delivery.id;
   const locked = isDeliveryBlocked(delivery);
+  // The backend only lets a teacher reset passwords through an active delivery.
+  const canResetPassword = delivery.status === 'ACTIVE';
   const [resetTarget, setResetTarget] = useState<{
     id: string;
     name: string;
@@ -120,7 +122,8 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
     setActionError(null);
     try {
       await removeStudent.mutateAsync({ deliveryId, studentId: removeTarget.id });
-      if (total !== undefined) {
+      // On "All" the removed student stays in the list, so the page does not shrink.
+      if (total !== undefined && statusFilter !== 'ALL') {
         list.setPage(getPageAfterRemoval(page, total, DELIVERY_ASSIGNMENTS_PAGE_SIZE), {
           replace: true,
         });
@@ -144,10 +147,12 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
     removingId,
     enrollStudents.isPending ? enrollStudents.variables.body.studentIds[0] : null,
     locked,
-    (studentId) => {
-      const row = enrollments.data?.items.find((item) => item.studentId === studentId);
-      if (row) setResetTarget({ id: studentId, name: row.name, steamxId: row.steamxId });
-    },
+    canResetPassword
+      ? (studentId) => {
+          const row = enrollments.data?.items.find((item) => item.studentId === studentId);
+          if (row) setResetTarget({ id: studentId, name: row.name, steamxId: row.steamxId });
+        }
+      : undefined,
   );
 
   const progressColumns = getStudentProgressColumns({
@@ -155,7 +160,7 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
     pending,
     removingId,
     onRemove: setRemoveTarget,
-    onResetPassword: setResetTarget,
+    onResetPassword: canResetPassword ? setResetTarget : undefined,
   });
   const tableState = {
     isPending: shown.isPending,
@@ -257,29 +262,23 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
             <SortSelect options={STUDENT_PROGRESS_SORT_OPTIONS} value={sort} onChange={setSort} />
           )}
         </div>
-        {showProgress ? (
-          <DataTable
-            {...tableState}
-            columns={progressColumns}
-            rows={progress.data?.items}
-            getRowId={(student) => student.id}
-          />
-        ) : (
-          <DataTable
-            {...tableState}
-            columns={enrollmentColumns}
-            rows={enrollments.data?.items}
-            getRowId={(enrollment) => enrollment.id}
-          />
-        )}
-        {shown.data && shown.data.total > 0 && (
-          <Pagination
-            page={shown.data.page}
-            limit={shown.data.limit}
-            total={shown.data.total}
-            onPageChange={list.setPage}
-          />
-        )}
+        <ListResults data={shown.data} isRefreshing={false} onPageChange={list.setPage}>
+          {showProgress ? (
+            <DataTable
+              {...tableState}
+              columns={progressColumns}
+              rows={progress.data?.items}
+              getRowId={(student) => student.id}
+            />
+          ) : (
+            <DataTable
+              {...tableState}
+              columns={enrollmentColumns}
+              rows={enrollments.data?.items}
+              getRowId={(enrollment) => enrollment.id}
+            />
+          )}
+        </ListResults>
       </section>
 
       {addingClass && (

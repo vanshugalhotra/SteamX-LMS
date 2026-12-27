@@ -106,7 +106,7 @@ function DeliveryCard({ delivery }: { delivery: TeacherDashboardDelivery }) {
         <Link
           to={
             delivery.ungradedSubmissions > 0
-              ? PATHS.teacher.assignments
+              ? PATHS.teacher.deliveryAssignments(delivery.deliveryId)
               : PATHS.teacher.delivery(delivery.deliveryId)
           }
           className="inline-flex min-h-9 items-center rounded-lg bg-coral-500 px-4 text-sm font-semibold text-brand-navy outline-none hover:bg-coral-600 focus-visible:ring-4 focus-visible:ring-ring/40"

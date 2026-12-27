@@ -21,7 +21,8 @@ interface StudentProgressColumnOptions {
   pending: boolean;
   removingId: string | null;
   onRemove: (student: StudentProgress) => void;
-  onResetPassword: (student: StudentProgress) => void;
+  /** Left out when the password can't be reset from this delivery. */
+  onResetPassword?: (student: StudentProgress) => void;
 }
 
 export function getStudentProgressColumns({
@@ -88,18 +89,20 @@ export function getStudentProgressColumns({
       className: 'md:justify-self-end',
       cell: (student) => (
         <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={pending}
-            aria-label={`Reset password for ${student.name}`}
-            onClick={() => {
-              onResetPassword(student);
-            }}
-          >
-            Reset password
-          </Button>
+          {onResetPassword && (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={pending}
+              aria-label={`Reset password for ${student.name}`}
+              onClick={() => {
+                onResetPassword(student);
+              }}
+            >
+              Reset password
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"
