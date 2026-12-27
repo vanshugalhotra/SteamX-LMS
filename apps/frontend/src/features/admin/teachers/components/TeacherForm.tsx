@@ -82,24 +82,22 @@ export function TeacherForm({
     control,
     handleSubmit,
     reset,
-    resetField,
     setError,
     setFocus,
     setValue,
     getValues,
-    formState: { errors, isDirty, isSubmitting },
+    formState: { errors, dirtyFields, isDirty, isSubmitting },
   } = useForm<TeacherFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(teacher ? editTeacherSchema : createTeacherSchema),
     defaultValues: toDefaults(teacher, schoolName, presetSchool?.id),
   });
 
-  // Read-only fields: the school name loads later, and a rename changes the SteamX ID.
-  const steamxId = teacher?.steamxId ?? '';
+  // Newer server data (refetch, rename, late school name) updates only the untouched fields.
+  // Not the `resetOptions` option: that would also keep edits through every other reset().
   useEffect(() => {
-    resetField('schoolName', { defaultValue: schoolName ?? '' });
-    resetField('steamxId', { defaultValue: steamxId });
-  }, [schoolName, steamxId, resetField]);
+    if (teacher) reset(toDefaults(teacher, schoolName), { keepDirtyValues: true });
+  }, [teacher, schoolName, reset]);
 
   const busy = isSubmitting || create.isPending || update.isPending || updateStatus.isPending;
   const values = useWatch({
@@ -158,7 +156,7 @@ export function TeacherForm({
             primaryAssignment: toNull(values.primaryAssignment),
           },
         });
-        if (values.status !== teacher.status) {
+        if (dirtyFields.status && values.status !== teacher.status) {
           try {
             await updateStatus.mutateAsync({ id: teacher.id, status: values.status });
           } catch (error) {

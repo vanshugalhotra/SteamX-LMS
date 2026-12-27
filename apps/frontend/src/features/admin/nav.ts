@@ -30,6 +30,8 @@ export interface NavItem {
   icon: LucideIcon;
   tone: NavTone;
   to?: string;
+  /** Other paths that belong to this item but do not start with `to`. */
+  activePaths?: string[];
   children?: NavChild[];
 }
 
@@ -137,6 +139,8 @@ export const ADMIN_NAV: NavGroup[] = [
         icon: BookOpen,
         tone: 'teal',
         to: PATHS.admin.courses,
+        // The lesson editor is opened from a course curriculum.
+        activePaths: [`${PATHS.admin.base}/lessons`],
       },
       { label: 'Asset Library', icon: FileImage, tone: 'yellow', to: PATHS.admin.assets },
       { label: 'Deliveries', icon: UsersRound, tone: 'coral', to: PATHS.admin.deliveries },

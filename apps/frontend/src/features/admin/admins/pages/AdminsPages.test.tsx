@@ -64,9 +64,9 @@ const admin: User = {
   profile: null,
 };
 
-function renderPage(path: string) {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
+function adminRoutes(path: string, client: QueryClient) {
+  return (
+    <QueryClientProvider client={client}>
       <TestRouter initialEntries={[path]}>
         <Routes>
           <Route path={PATHS.admin.admins} element={<AdminsPage />} />
@@ -74,8 +74,12 @@ function renderPage(path: string) {
           <Route path={PATHS.admin.adminEdit(':id')} element={<AdminEditPage />} />
         </Routes>
       </TestRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+}
+
+function renderPage(path: string) {
+  return render(adminRoutes(path, new QueryClient()));
 }
 
 async function fillCreateForm(user: ReturnType<typeof userEvent.setup>) {
@@ -174,6 +178,32 @@ describe('Admins pages', () => {
       expect(mocks.update).toHaveBeenCalledWith({
         id: admin.id,
         body: { name: 'Priya Rao', email: admin.email },
+      });
+    });
+    expect(mocks.status).not.toHaveBeenCalled();
+  });
+
+  it('keeps edited fields and leaves status alone when newer data arrives', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient();
+    const path = PATHS.admin.adminEdit(admin.id);
+    const view = render(adminRoutes(path, client));
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), ' edited');
+
+    // Another admin deactivated this one and changed the email.
+    mocks.useUser.mockReturnValue({
+      data: { ...admin, status: 'INACTIVE', email: 'new@steamx.test' },
+      isPending: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    view.rerender(adminRoutes(path, client));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(mocks.update).toHaveBeenCalledWith({
+        id: admin.id,
+        body: { name: 'Priya Admin edited', email: 'new@steamx.test' },
       });
     });
     expect(mocks.status).not.toHaveBeenCalled();

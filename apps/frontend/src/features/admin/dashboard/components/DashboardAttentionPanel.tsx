@@ -1,7 +1,7 @@
 import { CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { PortalIcon, type IconName } from '@/components/PortalIcon';
-import { PATHS } from '@/lib/paths';
+import { PATHS, withParams } from '@/lib/paths';
 import type {
   AdminDashboardAttention,
   DeliveryCapReachedItem,
@@ -13,6 +13,8 @@ import type {
 import { formatDateTime, formatDayMonthYear } from '@/lib/date-helper';
 
 interface AttentionItem {
+  /** Only needed where label, description and link can be the same for two rows. */
+  id?: string;
   label: string;
   description: string;
   to: string;
@@ -22,7 +24,8 @@ interface CategoryProps {
   title: string;
   total: number;
   items: AttentionItem[];
-  listPath: string;
+  listPath?: string;
+  listLabel?: string;
   icon: IconName;
   tone: 'coral' | 'sun' | 'teal' | 'pink';
   summary?: string;
@@ -87,9 +90,10 @@ function categoryItems(data: AdminDashboardAttention): {
       }),
     ),
     setupIncomplete: data.setupIncomplete.items.map((item: SetupIncompleteItem) => ({
+      id: `${item.subscriptionId}:${item.deliveryId ?? ''}`,
       label: item.schoolName,
       description: `${item.courseTitle} · ${setupReason(item.reason)}`,
-      to: PATHS.admin.schoolView(item.schoolId),
+      to: setupPath(item),
     })),
     problemAssets: data.problemAssets.items.map((item: ProblemAssetItem) => ({
       label: item.title,
@@ -100,6 +104,16 @@ function categoryItems(data: AdminDashboardAttention): {
       to: PATHS.admin.assetView(item.assetId),
     })),
   };
+}
+
+/** Where the missing piece is added. */
+function setupPath({ reason, deliveryId, schoolId, courseId }: SetupIncompleteItem) {
+  if (reason === 'NO_DELIVERY' || deliveryId === null) {
+    return withParams(PATHS.admin.deliveryNew, { schoolId, courseId });
+  }
+  return reason === 'NO_TEACHER'
+    ? PATHS.admin.deliveryTeachers(deliveryId)
+    : PATHS.admin.deliveryStudents(deliveryId);
 }
 
 function setupReason(reason: SetupIncompleteItem['reason']) {
@@ -118,6 +132,7 @@ function AttentionCategory({
   total,
   items,
   listPath,
+  listLabel = `Open ${title.toLowerCase()}`,
   icon,
   tone,
   summary,
@@ -146,7 +161,7 @@ function AttentionCategory({
           {items.length > 0 ? (
             <ul className="divide-y divide-gray-200">
               {items.map((item) => (
-                <li key={`${item.to}:${item.label}:${item.description}`}>
+                <li key={item.id ?? `${item.to}:${item.label}:${item.description}`}>
                   <Link
                     to={item.to}
                     className="group flex min-w-0 items-center gap-3 rounded-lg px-2 py-3 text-left outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40"
@@ -183,12 +198,14 @@ function AttentionCategory({
                 Showing {items.length.toLocaleString()} of {total.toLocaleString()} reported
               </span>
             )}
-            <Link
-              to={listPath}
-              className="rounded-md font-semibold text-brand-navy outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
-            >
-              Open {title.toLowerCase()}
-            </Link>
+            {listPath && (
+              <Link
+                to={listPath}
+                className="rounded-md font-semibold text-brand-navy outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
+              >
+                {listLabel}
+              </Link>
+            )}
           </div>
         </>
       )}
@@ -198,6 +215,11 @@ function AttentionCategory({
 
 export function DashboardAttentionPanel({ data }: { data: AdminDashboardAttention }) {
   const details = categoryItems(data);
+  // The asset list can filter failed files only, not stuck ones. Rows beyond the returned ones may
+  // have failed, so the link also stays when the list is cut short.
+  const { items: problemItems, total: problemTotal } = data.problemAssets;
+  const mayHaveFailedAssets =
+    problemItems.some((item) => item.reason === 'FAILED') || problemTotal > problemItems.length;
   const storageSummary = data.storageCleanup.oldestQueuedAt
     ? `Oldest queued ${formatDateTime(data.storageCleanup.oldestQueuedAt)}`
     : 'Oldest queued timestamp unavailable';
@@ -254,7 +276,8 @@ export function DashboardAttentionPanel({ data }: { data: AdminDashboardAttentio
           title: 'Problem assets',
           ...data.problemAssets,
           items: details.problemAssets,
-          listPath: `${PATHS.admin.assets}?fileStatus=FAILED`,
+          listPath: mayHaveFailedAssets ? `${PATHS.admin.assets}?fileStatus=FAILED` : undefined,
+          listLabel: 'Open failed assets',
           icon: 'assets',
           tone: 'sun',
         },
