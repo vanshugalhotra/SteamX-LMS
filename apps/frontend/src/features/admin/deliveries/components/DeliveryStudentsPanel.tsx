@@ -18,7 +18,7 @@ import { useEnrollableStudentSearch } from '@/features/deliveries/queries';
 import { useListParams } from '@/lib/use-list-params';
 import { LIST_SEARCH_MAX_LENGTH } from '@/lib/use-url-list-params';
 import type { Delivery } from '../model/types';
-import { getDeliveryEnrollmentBlockReason, getPageAfterRemoval } from '../model/rules';
+import { getDeliveryEnrollmentBlockReason } from '../model/rules';
 import {
   DELIVERY_ASSIGNMENTS_PAGE_SIZE,
   MAX_DELIVERY_ENROLLMENT_BATCH_SIZE,
@@ -57,6 +57,11 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
     q,
     status: statusFilter === 'ALL' ? undefined : statusFilter,
   });
+  // Removing or reactivating the last row of a page leaves the page past the end.
+  const lastPage = enrollments.data
+    ? Math.max(1, Math.ceil(enrollments.data.total / enrollments.data.limit))
+    : undefined;
+  if (lastPage !== undefined && page > lastPage) setPage(lastPage);
   const enrollStudents = useEnrollDeliveryStudents();
   const removeStudent = useRemoveDeliveryStudent();
   const pending = enrollStudents.isPending || removeStudent.isPending;
@@ -87,12 +92,8 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
 
   const remove = async (id: string) => {
     setActionError(null);
-    const total = enrollments.data?.total;
     try {
       await removeStudent.mutateAsync({ deliveryId: delivery.id, studentId: id });
-      if (total !== undefined) {
-        setPage(getPageAfterRemoval(page, total, DELIVERY_ASSIGNMENTS_PAGE_SIZE));
-      }
       toast.success('Student removed');
     } catch (error) {
       setActionError({ error });

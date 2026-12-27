@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
 import { fetchDeliveries } from '../api/api';
 import type { Delivery } from '../model/types';
 import { PATHS } from '@/lib/paths';
@@ -55,13 +56,14 @@ function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  render(
     <TestRouter>
       <QueryClientProvider client={queryClient}>
         <DeliveriesPage />
       </QueryClientProvider>
     </TestRouter>,
   );
+  return queryClient;
 }
 
 beforeEach(() => {
@@ -133,5 +135,21 @@ describe('DeliveriesPage', () => {
 
     expect(await screen.findByText('No deliveries match your filters')).toBeInTheDocument();
     expect(mockedFetchDeliveries).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'blue' }));
+  });
+
+  it('keeps the list and an open dialog when a background refetch fails', async () => {
+    const user = userEvent.setup();
+    const queryClient = renderPage();
+    await screen.findByText('Grade 5 Blue · 2026-27');
+    await user.click(screen.getByRole('button', { name: `Actions for ${delivery.displayName}` }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+    mockedFetchDeliveries.mockRejectedValue(new ApiError(500, 'Server error'));
+
+    await act(() => queryClient.refetchQueries());
+    // Query results reach the screen a tick later.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(screen.getByRole('textbox', { name: 'Name *' })).toBeInTheDocument();
+    expect(screen.getByText('Grade 5 Blue · 2026-27')).toBeInTheDocument();
   });
 });

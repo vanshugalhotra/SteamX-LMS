@@ -164,8 +164,9 @@ export function DeliveryForm(props: DeliveryFormProps) {
                     {...aria}
                     value={field.value}
                     onChange={(value) => {
+                      // The first choice keeps a course preset from the URL.
+                      if (field.value) setValue('courseId', '');
                       field.onChange(value);
-                      setValue('courseId', '');
                     }}
                     useSearch={useSchoolSearch}
                     initialLabel={presetSchool?.name}
