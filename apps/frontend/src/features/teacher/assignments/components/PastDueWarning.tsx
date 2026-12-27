@@ -1,6 +1,6 @@
 import { Alert } from '@/components/ui/alert';
 
-/** Shown under a due date field. `dueAt` is the field's local date and time. */
+/** Shown near a due date. Takes an ISO date or the local value of a date field. */
 export function PastDueWarning({ dueAt }: { dueAt: string }) {
   if (!dueAt || new Date(dueAt) >= new Date()) return null;
   return (

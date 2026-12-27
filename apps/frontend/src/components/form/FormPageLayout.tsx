@@ -9,6 +9,8 @@ interface FormPageLayoutProps {
   subtitle: string;
   /** Where the breadcrumb's parent link goes. */
   backTo: string;
+  /** Router state for that link. */
+  backState?: unknown;
   backLabel: string;
   tag?: string;
   tagVariant?: 'success' | 'warning' | 'neutral';
@@ -28,6 +30,7 @@ export function FormPageLayout({
   title,
   subtitle,
   backTo,
+  backState,
   backLabel,
   tag,
   tagVariant = 'success',
@@ -40,7 +43,9 @@ export function FormPageLayout({
   return (
     <div className={cn('max-w-4xl space-y-6', className)}>
       <header>
-        <Breadcrumb items={[{ label: backLabel, to: backTo }, { label: title }]} />
+        <Breadcrumb
+          items={[{ label: backLabel, to: backTo, state: backState }, { label: title }]}
+        />
         <h1 className="mt-3 flex flex-wrap items-center gap-3 text-xl font-semibold">
           {title}
           {tag && <Badge variant={tagVariant}>{tag}</Badge>}

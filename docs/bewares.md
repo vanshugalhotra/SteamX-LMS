@@ -173,16 +173,16 @@ PowerPoint is not supported. Save it as PDF.
 
 ## General
 
-| Item               | 🔒 Can't change later                      | If it is wrong           |
-| ------------------ | ------------------------------------------ | ------------------------ |
-| Assignment         | Questions, rubric, linked module or lesson | Delete and create again  |
-| ... once submitted | Same, and it can't be deleted              | Unpublish and create new |
-| Student account    | Name, class, SteamX ID                     | Ask the SteamX admin     |
+| Item               | 🔒 Can't change later                             | If it is wrong           |
+| ------------------ | ------------------------------------------------- | ------------------------ |
+| Assignment         | Linked module or lesson                           | Delete and create again  |
+| ... once submitted | Same, plus questions and rubric. Can't be deleted | Unpublish and create new |
+| Student account    | Name, class, SteamX ID                            | Ask the SteamX admin     |
 
 - **Delivery missing?** Ask the SteamX admin to add you.
 - **Finish grading before the subscription ends.** After it you can't grade, edit or open files.
 - **Two teachers on one delivery:** the last save wins. Agree who grades what.
-- **Assignment and grading pages don't save drafts.**
+- **Nothing is saved automatically.** Use "Save as draft" for unfinished assignments. Grades have no draft.
 - **No emails are sent.** Tell students about new work and date changes.
 - **Forgot your password?** Ask the SteamX admin.
 
@@ -204,11 +204,12 @@ PowerPoint is not supported. Save it as PDF.
 
 ## Creating an assignment
 
-> 🔒 **Can't change later:** questions, rubric, and linked module or lesson, even in Draft.
+> 🔒 **Can't change later:** linked module or lesson. Questions and rubric lock once a student submits.
 
-- **Check the correct answers.** None is marked until you choose one, and you can't change it later.
+- **Check the correct answers.** None is marked until you choose one.
 - **Multiple-choice** can't be mixed with other question types or have a rubric.
 - **Check the file limit.** It starts at 1 file of 10 MB (max 5 files, 25 MB each).
+- **Questions or rubric wrong after publishing?** Unpublish, edit, then publish again. Only works before the first submission.
 - **Don't link to a teacher-only lesson.** You won't be able to publish.
 
 | Linked to | Students see it when                  |
@@ -221,7 +222,7 @@ PowerPoint is not supported. Save it as PDF.
 
 > 🔒 **Can't change later:** questions and rubric.
 
-- **Questions show only after copying.** Read them before you publish.
+- **Read the questions before copying.** They show when you pick the template.
 - **One copy per delivery.**
 - **Set the due date** and check the resubmission setting.
 

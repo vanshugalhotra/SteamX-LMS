@@ -3,7 +3,7 @@
  * restore it. One per page only: directories, panels and dialogs use useListParams instead.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import type { PageChangeOptions } from './pagination';
 
 /** Mirrors MAX_SEARCH_LENGTH in apps/backend/src/common/query/list-query.decorators.ts. */
@@ -17,6 +17,8 @@ type Changes = Record<string, string>;
 
 export function useUrlListParams() {
   const [params, setParams] = useSearchParams();
+  // Passed on with every change, or the page would forget which list it was opened from.
+  const state: unknown = useLocation().state;
   const q = normalizeSearch(params.get('q') ?? '');
   const pageParam = params.get('page') ?? '';
   const page = PAGE.test(pageParam) ? Number(pageParam) : 1;
@@ -53,7 +55,7 @@ export function useUrlListParams() {
       else next.delete(name);
     }
     setWrittenQ(nextQ);
-    setParams(next, { replace });
+    setParams(next, { replace, state });
   };
 
   return {
@@ -105,7 +107,7 @@ export function useUrlListParams() {
       setSearchText('');
       setWrittenQ('');
       const sort = params.get('sort');
-      setParams(sort ? { sort } : {});
+      setParams(sort ? { sort } : {}, { state });
     },
   };
 }

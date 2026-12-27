@@ -17,6 +17,7 @@ import {
   AssignmentStatus,
   ContentStatus,
   DeliveryStatus,
+  EnrollmentStatus,
   LessonAudience,
   Prisma,
   PrismaClient,
@@ -304,16 +305,21 @@ describe('Delivery assignment endpoints (e2e)', () => {
       .set('Cookie', teacherCookie);
   }
 
-  function containsKey(value: unknown, key: string): boolean {
-    if (Array.isArray(value)) {
-      return value.some((entry) => containsKey(entry, key));
-    }
-    if (typeof value !== 'object' || value === null) {
-      return false;
-    }
-    return (
-      Object.hasOwn(value, key) || Object.values(value).some((entry) => containsKey(entry, key))
-    );
+  async function listedAssignment(id: string) {
+    const list = await request(app.getHttpServer())
+      .get(`/api/v1/deliveries/${deliveryId}/assignments`)
+      .query({ limit: 100 })
+      .set('Cookie', teacherCookie)
+      .expect(200);
+    return list.body.items.find((item: { id: string }) => item.id === id);
+  }
+
+  async function assignmentDetail(id: string) {
+    const detail = await request(app.getHttpServer())
+      .get(`/api/v1/deliveries/${deliveryId}/assignments/${id}`)
+      .set('Cookie', teacherCookie)
+      .expect(200);
+    return detail.body;
   }
 
   async function createTemplate(
@@ -477,7 +483,7 @@ describe('Delivery assignment endpoints (e2e)', () => {
       .expect(204);
   });
 
-  it('copies templates with text-only rubric overrides and suppresses answer keys', async () => {
+  it('copies templates with text-only rubric overrides and shows teachers their source and answer keys', async () => {
     const templateId = await createTemplate(rubricBlueprint);
     const copy = await postTemplateCopy({
       templateId,
@@ -501,9 +507,10 @@ describe('Delivery assignment endpoints (e2e)', () => {
         { name: 'Communication', description: null },
       ],
       items: [{ position: 1, options: [] }],
+      sourceTemplateId: templateId,
       contentEditable: false,
     });
-    expect(containsKey(copy.body, 'isCorrect')).toBe(false);
+    expect((await listedAssignment(copy.body.id)).sourceTemplateId).toBe(templateId);
     expectError(
       await postTemplateCopy({ templateId }),
       409,
@@ -525,10 +532,10 @@ describe('Delivery assignment endpoints (e2e)', () => {
     const choiceTemplate = await createTemplate(choiceBlueprint);
     const choiceCopy = await postTemplateCopy({ templateId: choiceTemplate }).expect(201);
     assignmentIds.push(choiceCopy.body.id);
-    expect(
-      choiceCopy.body.items[0].options.map((option: { position: number }) => option.position),
-    ).toEqual([1, 2]);
-    expect(containsKey(choiceCopy.body, 'isCorrect')).toBe(false);
+    expect(choiceCopy.body.items[0].options).toMatchObject([
+      { position: 1, text: 'Correct', isCorrect: true },
+      { position: 2, text: 'Incorrect', isCorrect: false },
+    ]);
     const noRubricTemplate = await createTemplate(textBlueprint);
     expectError(
       await postTemplateCopy({
@@ -701,7 +708,8 @@ describe('Delivery assignment endpoints (e2e)', () => {
       blueprint: choiceBlueprint,
     }).expect(201);
     assignmentIds.push(own.body.id);
-    expect(containsKey(own.body, 'isCorrect')).toBe(true);
+    expect(own.body.sourceTemplateId).toBeNull();
+    expect(own.body.items[0].options[0].isCorrect).toBe(true);
     const published = await publishAssignment(own.body.id).expect(200);
     expect(published.body.status).toBe(AssignmentStatus.PUBLISHED);
     expect(published.body.publishedAt).toBeTruthy();
@@ -774,13 +782,79 @@ describe('Delivery assignment endpoints (e2e)', () => {
 
   it('counts items, submissions, and graded work in the assignment list', async () => {
     const assignmentId = await publishedWithGradedSubmission();
-    const list = await request(app.getHttpServer())
-      .get(`/api/v1/deliveries/${deliveryId}/assignments`)
-      .query({ limit: 100 })
-      .set('Cookie', teacherCookie)
-      .expect(200);
-    const summary = list.body.items.find((item: { id: string }) => item.id === assignmentId);
-    expect(summary).toMatchObject({ itemCount: 1, submissionCount: 1, gradedCount: 1 });
+    const counts = { itemCount: 1, submissionCount: 1, submittedCount: 1, gradedCount: 1 };
+    expect(await listedAssignment(assignmentId)).toMatchObject(counts);
+    expect(await assignmentDetail(assignmentId)).toMatchObject(counts);
+
+    await prisma.submission.updateMany({
+      where: { assignmentId },
+      data: {
+        status: SubmissionStatus.SUBMITTED,
+        gradePercent: null,
+        gradedAt: null,
+        gradedById: null,
+      },
+    });
+    expect(await listedAssignment(assignmentId)).toMatchObject({ ...counts, gradedCount: 0 });
+  });
+
+  it('counts a removed student only in submissionCount, which locks content', async () => {
+    const assignmentId = await publishedWithGradedSubmission();
+    const enrollment = { deliveryId, studentId: fixture.schoolA.student.id };
+    await prisma.deliveryEnrollment.updateMany({
+      where: enrollment,
+      data: { status: EnrollmentStatus.REMOVED, endedAt: new Date() },
+    });
+    try {
+      const counts = { submissionCount: 1, submittedCount: 0, gradedCount: 0 };
+      expect(await listedAssignment(assignmentId)).toMatchObject(counts);
+      expect(await assignmentDetail(assignmentId)).toMatchObject(counts);
+    } finally {
+      await prisma.deliveryEnrollment.updateMany({
+        where: enrollment,
+        data: { status: EnrollmentStatus.ACTIVE, endedAt: null },
+      });
+    }
+  });
+
+  it('reports whether the linked lesson or module is open to students, whatever the status', async () => {
+    const create = async (anchor: object): Promise<string> => {
+      const created = await postAssignment({ title: `Anchor ${randomUUID()}`, ...anchor }).expect(
+        201,
+      );
+      assignmentIds.push(created.body.id);
+      return created.body.id as string;
+    };
+    const unanchored = await create({});
+    const onLesson = await create({ lessonId });
+    const onModule = await create({ moduleId });
+    const onTeacherLesson = await create({ lessonId: teacherOnlyLessonId });
+    const released = async (id: string): Promise<boolean> => {
+      const { anchorReleased } = await assignmentDetail(id);
+      expect((await listedAssignment(id)).anchorReleased).toBe(anchorReleased);
+      return anchorReleased as boolean;
+    };
+
+    expect(await released(unanchored)).toBe(true);
+    expect(await released(onLesson)).toBe(false);
+    expect(await released(onModule)).toBe(false);
+
+    const release = { schoolId: fixture.schoolA.school.id, courseId, lessonId };
+    // A release in another delivery must not count here.
+    await prisma.deliveryLessonRelease.create({
+      data: { ...release, deliveryId: secondDeliveryId, releasedById: fixture.schoolA.teacher.id },
+    });
+    try {
+      expect(await released(onLesson)).toBe(false);
+      await prisma.deliveryLessonRelease.create({
+        data: { ...release, deliveryId, releasedById: fixture.schoolA.teacher.id },
+      });
+      expect(await released(onLesson)).toBe(true);
+      expect(await released(onModule)).toBe(true);
+      expect(await released(onTeacherLesson)).toBe(false);
+    } finally {
+      await prisma.deliveryLessonRelease.deleteMany({ where: { lessonId } });
+    }
   });
 
   it('locks content and blocks deletion once a submission exists, even after unpublishing', async () => {

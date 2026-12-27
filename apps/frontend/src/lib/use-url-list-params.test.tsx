@@ -7,7 +7,7 @@ import { useUrlListParams } from './use-url-list-params';
 const SCHOOL_ID = '11111111-1111-4111-8111-111111111111';
 const STATUSES = [{ value: 'ALL' }, { value: 'ACTIVE' }] as const;
 
-function renderList(url: string) {
+function renderList(url: string | { pathname: string; state: unknown }) {
   let children: ReactNode = null;
   const Page = () => children;
   const router = createMemoryRouter([{ path: '*', element: <Page /> }], { initialEntries: [url] });
@@ -52,6 +52,19 @@ describe('useUrlListParams', () => {
     const { result } = renderList('/?status=WRONG&schoolId=abc&page=-2');
 
     expect(result.current).toMatchObject({ status: 'ALL', schoolId: '', page: 1 });
+  });
+
+  it('keeps the way back when a filter changes', () => {
+    const { result, router } = renderList({ pathname: '/', state: { from: '/list?page=2' } });
+
+    act(() => {
+      result.current.setStatus('ACTIVE');
+    });
+
+    expect(router.state.location).toMatchObject({
+      search: '?status=ACTIVE',
+      state: { from: '/list?page=2' },
+    });
   });
 
   it('writes the search once typing pauses, without adding history entries', () => {

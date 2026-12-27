@@ -28,8 +28,8 @@ they stay in the database and only appear in `Content-Disposition`. Responses ne
   `If-None-Match: *` are signed, so a client cannot change size/type or overwrite an object; every
   retry needs a new key.
 - Download URLs are presigned `GET`s, issued only after the caller's auth, role, school and
-  subscription checks. TTL is set per caller (5–30 minutes; hard cap 12 hours). Submission files use
-  `attachment`.
+  subscription checks. TTL is set per caller (5–30 minutes; hard cap 12 hours). Students download
+  their submission files (`attachment`); teachers open them in the browser (`inline`).
 - Each S3 call gets at most 2 attempts (one SDK retry), which limits how long a request can wait
   on a slow S3.
 - Temporary S3 failures (throttling, timeouts with 5 s connect / 15 s socket limits, dropped

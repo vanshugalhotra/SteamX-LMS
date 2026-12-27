@@ -1,74 +1,36 @@
-import { useEffect } from 'react';
-import { Link, useParams } from 'react-router';
-import { CalendarDays, ClipboardList, Eye, EyeOff, Pencil } from 'lucide-react';
+import { useParams } from 'react-router';
+import { ListResults } from '@/components/list/ListResults';
+import { ListEmptyState } from '@/components/list/ListStates';
+import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
+import { SortSelect } from '@/components/list/SortSelect';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
-import { Pagination } from '@/components/ui/pagination';
 import { RecordError } from '@/components/ui/record-error';
-import { ListToolbar } from '@/components/list/ListToolbar';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
-import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { TeacherDeliveryLayout } from '@/features/teacher/components/TeacherDeliveryLayout';
 import { PATHS } from '@/lib/paths';
-import { useListParams } from '@/lib/use-list-params';
-import { TEACHER_ASSIGNMENT_PAGE_SIZE, TEACHER_ASSIGNMENT_STATUS_FILTERS } from '../config';
-import type {
-  DeliveryAssignmentStatus,
-  DeliveryAssignmentStatusFilter,
-  DeliveryAssignmentSummary,
-} from '../model/types';
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
+import { useReturnState } from '@/lib/use-return-state';
+import { AssignmentRow } from '../components/AssignmentRow';
+import { ASSIGNMENT_SORTS, ASSIGNMENT_VIEWS, TEACHER_ASSIGNMENT_PAGE_SIZE } from '../config';
+import { anchorLabel } from '../model/assignment';
 import { useDeliveryAssignments } from '../queries';
-import { AssignmentLifecycleActions } from '../components/AssignmentLifecycleActions';
-import { formatDate } from '@/lib/date-helper';
-
-function formatDueDate(value: string | null) {
-  return value ? formatDate(value, 'en') : 'No due date';
-}
-
-function statusBadge(status: DeliveryAssignmentStatus) {
-  if (status === 'PUBLISHED') return <Badge variant="success">Open</Badge>;
-  if (status === 'DRAFT') return <Badge variant="warning">Draft</Badge>;
-  return <Badge variant="neutral">Closed</Badge>;
-}
-
-function relativeDueDate(value: string | null) {
-  if (!value) return null;
-  const due = new Date(value);
-  const now = new Date();
-  // Whole calendar days between the two local dates; round absorbs DST shifts.
-  const days = Math.round(
-    (new Date(due).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000,
-  );
-  if (due < now) {
-    if (days === 0) return 'Overdue';
-    return days === -1 ? '1 day overdue' : `${String(-days)} days overdue`;
-  }
-  if (days === 0) return 'Due today';
-  return days === 1 ? 'In 1 day' : `In ${String(days)} days`;
-}
 
 export function TeacherAssignmentsPage() {
   const { id = '' } = useParams();
-  const { filter, setFilter, page, setPage } = useListParams<DeliveryAssignmentStatusFilter>('ALL');
+  const list = useUrlListParams();
+  const returnState = useReturnState();
+  const [view, setView] = list.option('view', ASSIGNMENT_VIEWS);
+  const [sort, setSort] = list.option('sort', ASSIGNMENT_SORTS);
   const delivery = useDelivery(id);
-  const releaseOutline = useDeliveryReleaseOutline(id);
+  const outline = useDeliveryReleaseOutline(id);
   const assignments = useDeliveryAssignments(id, {
-    page,
+    page: list.page,
     limit: TEACHER_ASSIGNMENT_PAGE_SIZE,
-    ...(filter === 'ALL' ? {} : { status: filter }),
+    q: list.q,
+    sort,
+    ...(view === 'TO_GRADE' ? { needsGrading: true } : view === 'ALL' ? {} : { status: view }),
   });
-
-  useEffect(() => {
-    if (!assignments.data) return;
-    const maxPage = Math.max(1, Math.ceil(assignments.data.total / assignments.data.limit));
-    if (page > maxPage) setPage(maxPage);
-  }, [assignments.data, page, setPage]);
-
-  const onRetry = () => {
-    void Promise.all([delivery.refetch(), assignments.refetch(), releaseOutline.refetch()]);
-  };
 
   let content;
   if (!id) {
@@ -86,213 +48,37 @@ export function TeacherAssignmentsPage() {
         error={assignments.error ?? delivery.error}
         backTo={PATHS.teacher.deliveries}
         backLabel="Back to deliveries"
-        onRetry={onRetry}
+        onRetry={() => void Promise.all([delivery.refetch(), assignments.refetch()])}
       />
     );
   } else {
-    const data = assignments.data;
-    const hasFilter = filter !== 'ALL';
-    const releasedLessons =
-      releaseOutline.data?.modules.flatMap((module) =>
-        module.lessons
-          .filter((lesson) => lesson.released)
-          .map((lesson) => ({
-            id: lesson.id,
-            title: lesson.title,
-            releasedAt: lesson.releasedAt,
-          })),
-      ) ?? [];
     content = (
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <section
-          aria-label="Assignment results"
-          className="overflow-hidden rounded-2xl border border-gray-200 bg-white"
-        >
-          {data.items.length ? (
-            <div className="divide-y divide-gray-200">
-              {data.items.map((assignment: DeliveryAssignmentSummary) => (
-                <article key={assignment.id} className="p-5">
-                  <div className="flex items-start gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-teal-100 text-brand-navy">
-                      <ClipboardList className="size-5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <Link
-                            to={PATHS.teacher.deliveryAssignment(id, assignment.id)}
-                            state={{ from: PATHS.teacher.deliveryAssignments(id) }}
-                            className="text-sm font-semibold text-brand-navy underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
-                          >
-                            {assignment.title}
-                          </Link>
-                          <p className="mt-1 text-xs text-gray-600">
-                            {delivery.data.course.title} - {delivery.data.academicYear}
-                          </p>
-                        </div>
-                        {statusBadge(assignment.status)}
-                      </div>
-                      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-gray-600">
-                        {assignment.dueAt ? (
-                          <>
-                            <span className="inline-flex items-center gap-1.5">
-                              <CalendarDays className="size-3.5" aria-hidden="true" />
-                              Due {formatDueDate(assignment.dueAt)}
-                            </span>
-                            {relativeDueDate(assignment.dueAt) && (
-                              <span className="font-medium text-brand-navy">
-                                {relativeDueDate(assignment.dueAt)}
-                              </span>
-                            )}
-                          </>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5">
-                            <CalendarDays className="size-3.5" aria-hidden="true" />
-                            No due date
-                          </span>
-                        )}
-                        {assignment.status === 'PUBLISHED' ? (
-                          <span className="inline-flex items-center gap-1.5 font-medium text-teal-700">
-                            <Eye className="size-3.5" aria-hidden="true" />
-                            Visible to students
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5">
-                            <EyeOff className="size-3.5" aria-hidden="true" />
-                            {assignment.status === 'DRAFT'
-                              ? 'Hidden from students until published'
-                              : 'Hidden from students'}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {assignment.submissionCount > 0 && (
-                          <ButtonLink
-                            to={PATHS.teacher.deliveryAssignmentSubmissions(id, assignment.id)}
-                            variant="brand"
-                            size="sm"
-                            className="rounded-lg"
-                          >
-                            <Pencil className="size-3.5" aria-hidden="true" />
-                            Grade submissions
-                          </ButtonLink>
-                        )}
-                        <ButtonLink
-                          to={PATHS.teacher.deliveryAssignmentEdit(id, assignment.id)}
-                          variant="secondary"
-                          size="sm"
-                          className="rounded-lg"
-                          aria-label={`Edit ${assignment.title}`}
-                        >
-                          Edit
-                        </ButtonLink>
-                        <AssignmentLifecycleActions
-                          deliveryId={id}
-                          assignmentId={assignment.id}
-                          title={assignment.title}
-                          status={assignment.status}
-                          submissionCount={assignment.submissionCount}
-                          className="contents"
-                          disabled={isDeliveryBlocked(delivery.data)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="px-6 py-14 text-center">
-              <div className="mx-auto grid size-16 place-items-center rounded-full bg-teal-100">
-                <span className="relative grid size-9 place-items-center rounded-full bg-teal-400 text-brand-navy">
-                  <span aria-hidden="true" className="text-lg font-bold">
-                    +
-                  </span>
-                </span>
-              </div>
-              <p className="mt-5 text-sm font-semibold">
-                {hasFilter
-                  ? 'No assignments match this status.'
-                  : 'No assignments for this class yet'}
-              </p>
-              {!hasFilter && (
-                <p className="mx-auto mt-1 max-w-md text-sm text-gray-600">
-                  Create one from scratch, or start from an active template for this delivery.
-                </p>
-              )}
-              {!hasFilter && (
-                <div className="mt-5 flex flex-wrap justify-center gap-3">
-                  <ButtonLink
-                    to={PATHS.teacher.deliveryAssignmentNew(id)}
-                    variant="brand"
-                    size="sm"
-                    className="rounded-xl"
-                  >
-                    Create assignment
-                  </ButtonLink>
-                  <ButtonLink
-                    to={PATHS.teacher.deliveryAssignmentTemplate(id)}
-                    variant="secondary"
-                    size="sm"
-                    className="rounded-xl"
-                  >
-                    Use template
-                  </ButtonLink>
-                </div>
-              )}
-            </div>
-          )}
-          {data.total > 0 && (
-            <div className="border-t border-gray-200 p-3">
-              <Pagination
-                page={data.page}
-                limit={data.limit}
-                total={data.total}
-                onPageChange={setPage}
+      <ListResults
+        label="Assignment results"
+        data={assignments.data}
+        isRefreshing={assignments.isPlaceholderData}
+        onPageChange={list.setPage}
+      >
+        {assignments.data.items.length > 0 ? (
+          <div className="space-y-3">
+            {assignments.data.items.map((assignment) => (
+              <AssignmentRow
+                key={assignment.id}
+                delivery={delivery.data}
+                assignment={assignment}
+                context={anchorLabel(assignment, outline.data)}
               />
-            </div>
-          )}
-        </section>
-        <aside
-          aria-label="Lesson release"
-          className="h-fit rounded-2xl border border-gray-200 bg-white p-5"
-        >
-          <h2 className="text-sm font-semibold">Lesson release</h2>
-          <p className="mt-1 text-xs text-gray-600">
-            {String(releasedLessons.length)} lessons released
-          </p>
-          {releaseOutline.isPending ? (
-            <p role="status" className="mt-4 text-xs text-gray-600">
-              Loading released lessons…
-            </p>
-          ) : releaseOutline.isError ? (
-            <div className="mt-4 space-y-2">
-              <Alert>We couldn&apos;t load lesson release.</Alert>
-              <Button variant="secondary" size="sm" onClick={() => void releaseOutline.refetch()}>
-                Retry
-              </Button>
-            </div>
-          ) : releasedLessons.length ? (
-            <ul className="mt-4 space-y-4">
-              {releasedLessons.slice(0, 6).map((lesson) => (
-                <li key={lesson.id} className="flex gap-3">
-                  <span className="mt-1 size-2 shrink-0 rounded-full bg-teal-400" />
-                  <div>
-                    <p className="text-xs font-semibold">{lesson.title}</p>
-                    {lesson.releasedAt && (
-                      <p className="mt-1 text-[11px] text-gray-600">
-                        Released {formatDate(lesson.releasedAt, 'en')}
-                      </p>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-4 text-xs text-gray-600">No lessons have been released.</p>
-          )}
-        </aside>
-      </div>
+            ))}
+          </div>
+        ) : (
+          <ListEmptyState
+            plural="assignments"
+            description="Create one from scratch, or start from a template."
+            hasFilters={view !== 'ALL' || list.q !== ''}
+            onClearFilters={list.clear}
+          />
+        )}
+      </ListResults>
     );
   }
 
@@ -302,35 +88,44 @@ export function TeacherAssignmentsPage() {
       delivery={delivery.data}
       subtitle="Set work for this delivery and grade it."
     >
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-gray-600">Status</span>
-        <ListToolbar
-          variant="segmented"
-          filters={TEACHER_ASSIGNMENT_STATUS_FILTERS}
-          filter={filter}
-          onFilterChange={(value) => {
-            setFilter(value);
-            setPage(1);
-          }}
-          filterLabel="Filter by assignment status"
-        />
-        <div className="ml-auto flex flex-wrap gap-2">
-          <ButtonLink
-            to={PATHS.teacher.deliveryAssignmentTemplate(id)}
-            variant="secondary"
-            size="sm"
-            className="rounded-full"
-          >
-            Use template
-          </ButtonLink>
-          <ButtonLink
-            to={PATHS.teacher.deliveryAssignmentNew(id)}
-            variant="brand"
-            size="sm"
-            className="rounded-full"
-          >
-            Create assignment
-          </ButtonLink>
+      <div className="mb-5 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchBox
+            value={list.search}
+            onChange={list.setSearch}
+            label="Search assignments"
+            placeholder="Search by title"
+            maxLength={LIST_SEARCH_MAX_LENGTH}
+          />
+          <div className="ml-auto flex flex-wrap gap-2">
+            <ButtonLink
+              to={PATHS.teacher.deliveryAssignmentTemplate(id)}
+              state={returnState}
+              variant="secondary"
+              size="sm"
+            >
+              Use template
+            </ButtonLink>
+            <ButtonLink
+              to={PATHS.teacher.deliveryAssignmentNew(id)}
+              state={returnState}
+              variant="brand"
+              size="sm"
+            >
+              Create assignment
+            </ButtonLink>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ListToolbar
+            variant="segmented"
+            className="flex-wrap"
+            filters={ASSIGNMENT_VIEWS}
+            filter={view}
+            onFilterChange={setView}
+            filterLabel="Filter assignments"
+          />
+          <SortSelect options={ASSIGNMENT_SORTS} value={sort} onChange={setSort} />
         </div>
       </div>
       {content}

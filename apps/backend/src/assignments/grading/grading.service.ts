@@ -104,7 +104,8 @@ export class GradingService {
       expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS,
       contentType: file.mimeType,
       filename: file.filename,
-      disposition: 'attachment',
+      // PDF or image, checked on upload, so the teacher can read it in a browser tab.
+      disposition: 'inline',
     });
   }
 

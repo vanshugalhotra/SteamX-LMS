@@ -23,6 +23,8 @@ export const deliveryReadKeys = {
   enrollableStudents: (deliveryId: string) =>
     ['deliveries', 'enrollable-students', deliveryId] as const,
   studentProgress: (deliveryId: string) => ['deliveries', 'student-progress', deliveryId] as const,
+  /** Here and not in the assignments feature, because releasing lessons changes assignments too. */
+  assignments: ['teacher-delivery-assignments'] as const,
   releaseOutline: (deliveryId: string) => ['deliveries', 'release-outline', deliveryId] as const,
 };
 
@@ -106,7 +108,7 @@ export function useRefreshAfterRefusal() {
       : undefined;
 }
 
-/** Student progress, the teacher dashboard and My deliveries count released lessons. */
+/** Student progress, the teacher dashboard, My deliveries and assignments depend on releases. */
 function useInvalidateDeliveryReleaseOutline() {
   const queryClient = useQueryClient();
   return (deliveryId: string) =>
@@ -114,6 +116,7 @@ function useInvalidateDeliveryReleaseOutline() {
       queryClient.invalidateQueries({ queryKey: deliveryReadKeys.releaseOutline(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: deliveryReadKeys.studentProgress(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
+      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.assignments }),
     ]);
 }
 
