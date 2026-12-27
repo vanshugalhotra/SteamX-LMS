@@ -21,9 +21,7 @@ import { StudentGradesPage } from './StudentGradesPage';
 
 vi.mock('../api/api', () => ({
   completeStudentLesson: vi.fn(),
-  fetchStudentCourses: vi.fn(),
   fetchStudentDeliveryOutline: vi.fn(),
-  fetchStudentDeliveryProgress: vi.fn(),
   fetchStudentLessonAssetAccess: vi.fn(),
   fetchStudentLessonContent: vi.fn(),
   fetchAllStudentAssignments: vi.fn(),

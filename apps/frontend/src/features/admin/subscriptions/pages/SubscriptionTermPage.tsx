@@ -1,6 +1,7 @@
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
 import { getReturnPath } from '@/features/auth/model/redirects';
+import { isNotFoundError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { SubscriptionForm } from '../components/SubscriptionForm';
 import { SubscriptionFormLayout } from '../components/SubscriptionFormLayout';
@@ -35,7 +36,8 @@ export function SubscriptionTermPage({ mode }: { mode: 'edit' | 'renew' }) {
         aria-label="Loading subscription"
       />
     );
-  } else if (error) {
+  } else if (!subscription || isNotFoundError(error)) {
+    // A failed background refetch keeps the form, so typed changes are not lost.
     content = (
       <RecordError
         resource="Subscription"

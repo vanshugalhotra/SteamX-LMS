@@ -22,14 +22,12 @@ import {
 
 vi.mock('./api/api', () => ({
   completeStudentLesson: vi.fn(),
-  fetchStudentCourses: vi.fn(),
   fetchAllStudentAssignments: vi.fn(),
   fetchStudentDashboardCourses: vi.fn(),
   fetchStudentDashboardAssignments: vi.fn(),
   fetchStudentDashboardRecentGrades: vi.fn(),
   fetchStudentAssignmentGrades: vi.fn(),
   fetchStudentDeliveryOutline: vi.fn(),
-  fetchStudentDeliveryProgress: vi.fn(),
   fetchStudentLessonAssetAccess: vi.fn(),
   fetchStudentLessonContent: vi.fn(),
   fetchAllStudentCourses: vi.fn(),

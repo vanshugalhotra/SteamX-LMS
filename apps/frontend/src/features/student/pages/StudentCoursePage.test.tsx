@@ -5,20 +5,27 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
-import { fetchStudentDeliveryOutline, fetchStudentDeliveryProgress } from '../api/api';
-import type { StudentLearningOutline, StudentLearningProgress } from '../model/types';
+import {
+  fetchAllStudentAssignments,
+  fetchAllStudentCourses,
+  fetchStudentDeliveryOutline,
+} from '../api/api';
+import type {
+  StudentAssignmentSummary,
+  StudentLearningCourse,
+  StudentLearningOutline,
+} from '../model/types';
 import { StudentCoursePage } from './StudentCoursePage';
 
 vi.mock('../api/api', () => ({
-  completeStudentLesson: vi.fn(),
+  fetchAllStudentAssignments: vi.fn(),
+  fetchAllStudentCourses: vi.fn(),
   fetchStudentDeliveryOutline: vi.fn(),
-  fetchStudentDeliveryProgress: vi.fn(),
-  fetchStudentLessonAssetAccess: vi.fn(),
-  fetchStudentLessonContent: vi.fn(),
 }));
 
 const mockedFetchOutline = vi.mocked(fetchStudentDeliveryOutline);
-const mockedFetchProgress = vi.mocked(fetchStudentDeliveryProgress);
+const mockedFetchCourses = vi.mocked(fetchAllStudentCourses);
+const mockedFetchAssignments = vi.mocked(fetchAllStudentAssignments);
 const deliveryId = 'delivery-1';
 const outline: StudentLearningOutline = {
   deliveryId,
@@ -41,38 +48,32 @@ const outline: StudentLearningOutline = {
     },
   ],
 };
-const progress: StudentLearningProgress = {
+const courseDetails: StudentLearningCourse = {
   deliveryId,
+  course: { id: 'course-1', title: 'Robotics', description: 'Build and program robots.' },
+  label: 'Grade 5 Blue',
+  academicYear: '2026-27',
   totalLessons: 3,
   completedLessons: 1,
-  modules: [
-    {
-      moduleId: 'module-1',
-      title: 'Getting started',
-      position: 1,
-      totalLessons: 2,
-      completedLessons: 1,
-    },
-    {
-      moduleId: 'module-2',
-      title: 'First build',
-      position: 2,
-      totalLessons: 1,
-      completedLessons: 0,
-    },
-  ],
-  assignments: { total: 0, pending: 0, submitted: 0, graded: 0 },
+  subscriptionActive: true,
 };
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {
-    throw new Error('Deferred promise resolver was not initialized.');
-  };
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise;
-  });
-  return { promise, resolve };
-}
+const assignment = (
+  title: string,
+  overrides: Partial<StudentAssignmentSummary> = {},
+): StudentAssignmentSummary => ({
+  id: `assignment-${title}`,
+  title,
+  dueAt: null,
+  moduleId: null,
+  lessonId: null,
+  allowResubmission: false,
+  canSubmit: true,
+  submissionState: 'NOT_SUBMITTED',
+  submittedAt: null,
+  isLate: false,
+  grade: null,
+  ...overrides,
+});
 
 function renderCourse() {
   const queryClient = new QueryClient({
@@ -91,29 +92,26 @@ function renderCourse() {
 
 beforeEach(() => {
   mockedFetchOutline.mockReset();
-  mockedFetchProgress.mockReset();
+  mockedFetchCourses.mockReset();
+  mockedFetchAssignments.mockReset();
   mockedFetchOutline.mockResolvedValue(outline);
-  mockedFetchProgress.mockResolvedValue(progress);
+  mockedFetchCourses.mockResolvedValue([courseDetails]);
+  mockedFetchAssignments.mockResolvedValue([]);
 });
 
 describe('StudentCoursePage', () => {
-  it('shows the student outline grouped by module and marks completed lessons', async () => {
+  it('shows the course details, its lessons by module and the next lesson', async () => {
     const user = userEvent.setup();
     renderCourse();
 
-    expect(await screen.findByRole('heading', { name: 'Robotics', level: 2 })).toBeInTheDocument();
-    expect(screen.getByText('Robotics', { selector: '[aria-current="page"]' })).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Robotics progress' })).toHaveAttribute(
-      'aria-valuenow',
-      '33',
+    expect(await screen.findByRole('heading', { name: 'Robotics', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByText('Grade 5 Blue · 2026-27')).toBeInTheDocument();
+    expect(screen.getByText('Build and program robots.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 3 released lessons done')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continue: Safety basics' })).toHaveAttribute(
+      'href',
+      PATHS.student.lesson(deliveryId, 'lesson-2'),
     );
-    expect(screen.getByText('Getting started')).toBeInTheDocument();
-    expect(screen.getByText('First build')).toBeInTheDocument();
-    expect(screen.getByText('Meet your robot')).toBeInTheDocument();
-    expect(screen.getByText('Safety basics')).toBeInTheDocument();
-    expect(screen.getByText('Build a rover')).toBeInTheDocument();
-    expect(screen.getByText('Complete')).toBeInTheDocument();
-    expect(screen.getAllByText('Incomplete')).toHaveLength(2);
     expect(screen.getByRole('link', { name: /Meet your robot/ })).toHaveAttribute(
       'href',
       PATHS.student.lesson(deliveryId, 'lesson-1'),
@@ -122,82 +120,91 @@ describe('StudentCoursePage', () => {
     expect(screen.getByText('First build').closest('details')).not.toHaveAttribute('open');
     await user.click(screen.getByText('First build'));
     expect(screen.getByText('First build').closest('details')).toHaveAttribute('open');
-    expect(mockedFetchOutline).toHaveBeenCalledWith(deliveryId);
-    expect(mockedFetchProgress).toHaveBeenCalledWith(deliveryId);
   });
 
-  it('shows an empty state when progress confirms that no lessons are released', async () => {
-    mockedFetchOutline.mockRejectedValue(new ApiError(404, 'Not found'));
-    mockedFetchProgress.mockResolvedValue({
-      ...progress,
-      totalLessons: 0,
-      completedLessons: 0,
-      modules: [],
+  it('says that more lessons may come when all are done', async () => {
+    mockedFetchOutline.mockResolvedValue({
+      ...outline,
+      modules: outline.modules.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) => ({ ...lesson, completed: true })),
+      })),
     });
-
     renderCourse();
 
-    expect(await screen.findByText('No lessons released yet')).toBeInTheDocument();
-    expect(screen.getByText(/Check back when your teacher releases/)).toBeInTheDocument();
+    expect(
+      await screen.findByText('All released lessons done. Your teacher may release more.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^(Start|Continue):/ })).not.toBeInTheDocument();
   });
 
-  it('keeps the loading section labelled while the course data is pending', async () => {
-    const outlineRequest = deferred<StudentLearningOutline>();
-    const progressRequest = deferred<StudentLearningProgress>();
-    mockedFetchOutline.mockReturnValue(outlineRequest.promise);
-    mockedFetchProgress.mockReturnValue(progressRequest.promise);
-
+  it('keeps the course title when no lessons are released', async () => {
+    mockedFetchOutline.mockResolvedValue({ ...outline, modules: [] });
     renderCourse();
 
-    const loadingStatus = screen.getByRole('status', { name: 'Loading course outline' });
-    expect(loadingStatus).toHaveAttribute('id', 'student-course-loading');
-    expect(loadingStatus.closest('section')).toHaveAttribute(
-      'aria-labelledby',
-      'student-course-loading',
+    expect(await screen.findByRole('heading', { name: 'Robotics', level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("Your teacher hasn't released any lessons yet.")).toBeInTheDocument();
+  });
+
+  it('lists work to do first and folds away finished work', async () => {
+    mockedFetchAssignments.mockResolvedValue([
+      assignment('Old quiz', { submissionState: 'GRADED' }),
+      assignment('Sensor report', { lessonId: 'lesson-2' }),
+    ]);
+    renderCourse();
+
+    const toDo = await screen.findByRole('link', { name: /Sensor report/ });
+    expect(toDo).toHaveAttribute(
+      'href',
+      PATHS.student.assignment(deliveryId, 'assignment-Sensor report'),
     );
-
-    outlineRequest.resolve(outline);
-    progressRequest.resolve(progress);
-    expect(await screen.findByRole('heading', { name: 'Robotics', level: 2 })).toBeInTheDocument();
+    expect(toDo).toHaveTextContent('Safety basics · No due date');
+    expect(toDo.closest('details')).toBeNull();
+    expect(screen.getByText('1 submitted or graded').closest('details')).toContainElement(
+      screen.getByText('Old quiz'),
+    );
   });
 
-  it('keeps an outline lookup error retryable when progress could not be checked', async () => {
-    mockedFetchOutline.mockRejectedValue(new ApiError(404, 'Not found'));
-    mockedFetchProgress.mockRejectedValue(new ApiError(0, 'Network error'));
-
+  it('still shows the lessons when assignments fail to load', async () => {
+    mockedFetchAssignments.mockRejectedValue(new ApiError(500, 'Server error'));
     renderCourse();
 
-    expect(
-      await screen.findByRole('heading', { name: 'Course outline unavailable' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    expect(screen.queryByText('No lessons released yet')).not.toBeInTheDocument();
+    expect(await screen.findByText(/We couldn't load your assignments/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Meet your robot/ })).toBeInTheDocument();
   });
 
-  it('explains expired access when the student-scoped APIs deny access', async () => {
+  it('names the course and offers no retry once access has ended', async () => {
     mockedFetchOutline.mockRejectedValue(new ApiError(403, 'Forbidden'));
-    mockedFetchProgress.mockRejectedValue(new ApiError(403, 'Forbidden'));
-
     renderCourse();
 
-    expect(
-      await screen.findByRole('heading', { name: 'Course access unavailable' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/subscription is inactive or expired/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Courses' })).toHaveAttribute(
+    expect(await screen.findByRole('heading', { name: 'Robotics' })).toBeInTheDocument();
+    expect(screen.getByText(/Access to this course has ended/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to courses' })).toHaveAttribute(
       'href',
       PATHS.student.courses,
     );
   });
 
-  it('does not expose whether a delivery exists outside the student scope', async () => {
-    mockedFetchOutline.mockRejectedValue(new ApiError(404, 'Not found'));
-    mockedFetchProgress.mockRejectedValue(new ApiError(404, 'Not found'));
+  it.each([400, 404])(
+    'does not reveal whether a course outside the student scope exists (%i)',
+    async (status) => {
+      mockedFetchOutline.mockRejectedValue(new ApiError(status, 'Not found'));
+      renderCourse();
 
+      expect(
+        await screen.findByRole('heading', { name: "We can't find this course" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('retries after a network error', async () => {
+    const user = userEvent.setup();
+    mockedFetchOutline.mockRejectedValueOnce(new ApiError(0, 'Network error'));
     renderCourse();
 
-    expect(await screen.findByRole('heading', { name: 'Course unavailable' })).toBeInTheDocument();
-    expect(screen.getByText('This course is not available to your account.')).toBeInTheDocument();
-    expect(screen.queryByText('No lessons released yet')).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Robotics', level: 1 })).toBeInTheDocument();
   });
 });

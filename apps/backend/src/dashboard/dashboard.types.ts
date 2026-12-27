@@ -46,6 +46,8 @@ export type StudentCourseRow = {
   nextModuleId: string | null;
   nextLessonTitle: string | null;
   nextModuleTitle: string | null;
+  assignmentsToDo: bigint;
+  nextDueAt: Date | null;
 };
 
 export type StudentAssignmentRow = {

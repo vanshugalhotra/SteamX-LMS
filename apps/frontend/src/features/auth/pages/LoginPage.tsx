@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { useNavigate, useLocation } from 'react-router';
+import { useNavigate, useLocation, useSearchParams } from 'react-router';
 import { RequestId } from '@/components/ui/error-state';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
@@ -46,6 +46,7 @@ export function LoginPage() {
   });
 
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const sessionExpired = isSessionExpired(location.state);
 
   useEffect(() => {
@@ -64,7 +65,10 @@ export function LoginPage() {
   const onSubmit = handleSubmit((values) => {
     login.mutate(values, {
       onSuccess: (profile) => {
-        const returnTo = profile.mustChangePassword ? undefined : getReturnPath(location.state);
+        // State: the session ended on an open page. URL: a protected page was opened signed out.
+        const returnTo = profile.mustChangePassword
+          ? undefined
+          : (getReturnPath(location.state) ?? getReturnPath({ from: searchParams.get('from') }));
         void navigate(returnTo ?? getPostLoginPath(profile), { replace: true });
       },
       onError: (error) => {

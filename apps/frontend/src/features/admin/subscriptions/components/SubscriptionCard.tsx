@@ -1,4 +1,5 @@
 import { CreditCard, Pencil } from 'lucide-react';
+import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import { toastError } from '@/lib/toast-error';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
@@ -20,7 +21,13 @@ import { useRevokeSubscription } from '../queries';
 import { getCourseAccent } from '@/lib/course-accent';
 
 /** Revoking a term that has not started deletes it, so nobody loses access. */
-function getRevokeCopy({ status, courseTitle, schoolName, activeDeliveries }: Subscription) {
+function getRevokeCopy({
+  status,
+  courseTitle,
+  schoolName,
+  activeDeliveries,
+  nextTerm,
+}: Subscription) {
   if (status === 'UPCOMING') {
     return {
       action: 'Cancel term',
@@ -34,10 +41,13 @@ function getRevokeCopy({ status, courseTitle, schoolName, activeDeliveries }: Su
   const affected = activeDeliveries
     ? `${plural(activeDeliveries, 'active delivery', 'active deliveries')} ${activeDeliveries === 1 ? 'loses' : 'lose'} access right away.`
     : 'The school loses access to this course right away.';
+  const later = nextTerm
+    ? ` The term starting ${formatDayMonthYear(nextTerm.startDate)} is not cancelled. Cancel it too if access should not return.`
+    : '';
   return {
     action: 'Revoke',
     title: `Revoke ${courseTitle} for ${schoolName}?`,
-    description: `${affected} This can't be undone.`,
+    description: `${affected} This can't be undone.${later}`,
     confirmLabel: 'Revoke subscription',
     pendingLabel: 'Revoking…',
     done: 'Subscription revoked',
@@ -78,6 +88,13 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
       toast.success(revokeCopy.done);
     } catch (error) {
       toastError(error);
+      // The term is already over or gone, so trying again cannot work.
+      if (
+        hasErrorCode(error, API_ERROR_CODE.SUBSCRIPTION_ALREADY_ENDED) ||
+        hasErrorCode(error, API_ERROR_CODE.SUBSCRIPTION_NOT_FOUND)
+      ) {
+        setRevokeOpen(false);
+      }
     }
   };
 

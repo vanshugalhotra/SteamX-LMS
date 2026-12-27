@@ -18,15 +18,16 @@ vi.mock('../api/api', () => ({
 
 import { LoginPage } from './LoginPage';
 
-function renderLogin(state?: unknown) {
+function renderLogin(state?: unknown, search = '') {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[{ pathname: PATHS.login, state }]}>
+      <MemoryRouter initialEntries={[{ pathname: PATHS.login, search, state }]}>
         <Routes>
           <Route path={PATHS.login} element={<LoginPage />} />
           <Route path={PATHS.admin.dashboard} element={<div>Dashboard home</div>} />
           <Route path={PATHS.teacher.dashboard} element={<div>Teacher dashboard</div>} />
+          <Route path={PATHS.admin.schools} element={<div>Schools list</div>} />
           <Route path={PATHS.changePassword} element={<div>Change password screen</div>} />
         </Routes>
       </MemoryRouter>
@@ -69,6 +70,18 @@ describe('LoginPage', () => {
       { steamxId: 'SCH-001', password: 'secret-pass' },
       expect.anything(),
     );
+  });
+
+  it.each([
+    ['an app page', `${PATHS.admin.schools}?page=2`, 'Schools list'],
+    ['another site', 'https://evil.example/steamx/admin', 'Dashboard home'],
+  ])('after sign in, handles a link to %s in the URL', async (_name, from, screenText) => {
+    loginApi.mockResolvedValue({ mustChangePassword: false, roleKey: 'admin' });
+    renderLogin(undefined, `?${new URLSearchParams({ from }).toString()}`);
+
+    await fillAndSubmit('SCH-001', 'secret-pass');
+
+    expect(await screen.findByText(screenText)).toBeInTheDocument();
   });
 
   it('sends a teacher to the dashboard after sign in', async () => {

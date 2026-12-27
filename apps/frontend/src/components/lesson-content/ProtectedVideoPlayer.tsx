@@ -7,7 +7,6 @@ import { Spinner } from '@/components/ui/spinner';
 import type { AssetAccess } from '@/features/admin/assets/model/types';
 import type { StudentLearningLessonAssetAccess } from '@/features/student/model/types';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
 import {
   requestAssetAccess,
   useStableReference,
@@ -61,6 +60,8 @@ const DEFAULT_RENDITIONS: readonly VideoRendition[] = [
   { height: 480, label: '480p' },
 ];
 
+const VIDEO_FAILED_MESSAGE = "This video couldn't load. Check your connection and try again.";
+
 function toPlaybackAccess(access: StudentLearningLessonAssetAccess | AssetAccess): PlaybackAccess {
   return {
     url: access.url,
@@ -77,7 +78,7 @@ function getAccessFailure(error: unknown): Exclude<PlaybackState, { status: 'loa
   ) {
     return {
       status: 'access-ended',
-      message: 'Your access to this course has ended. Contact your school to restore access.',
+      message: 'Access to this course has ended.',
     };
   }
   if (
@@ -89,7 +90,7 @@ function getAccessFailure(error: unknown): Exclude<PlaybackState, { status: 'loa
       message: 'This video is no longer available.',
     };
   }
-  return { status: 'error', message: getErrorMessage(error) };
+  return { status: 'error', message: VIDEO_FAILED_MESSAGE };
 }
 
 function formatTime(seconds: number) {
@@ -339,7 +340,7 @@ export function ProtectedVideoPlayer({
     if (!video) return;
     if (video.paused) {
       void video.play().catch(() => {
-        setPlayback({ status: 'error', message: 'The video could not be played.' });
+        setPlayback({ status: 'error', message: VIDEO_FAILED_MESSAGE });
       });
     } else {
       video.pause();
@@ -355,7 +356,7 @@ export function ProtectedVideoPlayer({
         if (!controller.signal.aborted) {
           setPlayback({
             status: 'error',
-            message: 'Video playback failed. Check your connection and try again.',
+            message: VIDEO_FAILED_MESSAGE,
           });
         }
       })
@@ -395,7 +396,7 @@ export function ProtectedVideoPlayer({
               setAccessRequestId((current) => current + 1);
             }}
           >
-            Retry
+            Try again
           </Button>
         )}
       </div>

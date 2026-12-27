@@ -7,7 +7,6 @@ import {
   fetchStudentDashboardRecentGrades,
   fetchStudentAssignmentGrades,
   fetchStudentDeliveryOutline,
-  fetchStudentDeliveryProgress,
   fetchStudentLessonAssetAccess,
   fetchStudentLessonContent,
   initializeStudentSubmissionUpload,
@@ -102,12 +101,6 @@ describe('student delivery learning APIs', () => {
     await fetchStudentDeliveryOutline('delivery-1');
 
     expect(mockedApiFetch).toHaveBeenCalledWith('/learning/deliveries/delivery-1/outline');
-  });
-
-  it('fetches the student-scoped delivery progress', async () => {
-    await fetchStudentDeliveryProgress('delivery-1');
-
-    expect(mockedApiFetch).toHaveBeenCalledWith('/learning/deliveries/delivery-1/progress');
   });
 
   it('completes a lesson through the student delivery endpoint', async () => {

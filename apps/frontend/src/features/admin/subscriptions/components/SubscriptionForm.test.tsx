@@ -15,7 +15,9 @@ const {
   renewMutateAsyncMock,
   updateMutateAsyncMock,
   findOverlappingTermMock,
+  toastMock,
 } = vi.hoisted(() => ({
+  toastMock: { success: vi.fn(), info: vi.fn() },
   useCoursesMock: vi.fn(),
   useSchoolSearchMock: vi.fn(),
   useCreateSubscriptionMock: vi.fn(),
@@ -27,6 +29,7 @@ const {
   findOverlappingTermMock: vi.fn(),
 }));
 
+vi.mock('sonner', () => ({ toast: toastMock }));
 vi.mock('@/features/admin/courses/queries', () => ({
   useCourses: useCoursesMock,
 }));
@@ -62,6 +65,7 @@ describe('SubscriptionForm', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime('2026-12-26T12:00:00Z');
     findOverlappingTermMock.mockReset();
+    toastMock.info.mockClear();
     useCoursesMock.mockClear();
     useCoursesMock.mockReturnValue({
       data: { items: [{ id: 'course-1', title: 'Robotics', status: 'ACTIVE' }] },
@@ -261,7 +265,75 @@ describe('SubscriptionForm', () => {
     await waitFor(() => {
       expect(updateMutateAsyncMock).toHaveBeenCalledWith({
         id: 'subscription-1',
-        body: { endDate: '2026-12-25', maxDeliveries: 4 },
+        body: { endDate: '2026-12-25' },
+      });
+    });
+  });
+
+  it('sends only the changed field', async () => {
+    const user = userEvent.setup();
+    render(
+      <SubscriptionForm
+        mode="edit"
+        subscription={subscription}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: TestRouter },
+    );
+    await user.clear(screen.getByLabelText('Max deliveries *'));
+    await user.type(screen.getByLabelText('Max deliveries *'), '5');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updateMutateAsyncMock).toHaveBeenCalledWith({
+        id: 'subscription-1',
+        body: { maxDeliveries: 5 },
+      });
+    });
+  });
+
+  it('sends nothing when nothing changed', async () => {
+    const user = userEvent.setup();
+    render(
+      <SubscriptionForm
+        mode="edit"
+        subscription={subscription}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: TestRouter },
+    );
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(toastMock.info).toHaveBeenCalledWith('No changes to save');
+    });
+    expect(updateMutateAsyncMock).not.toHaveBeenCalled();
+  });
+
+  it('follows newer server data in untouched fields only', async () => {
+    const user = userEvent.setup();
+    const form = (current: Subscription) => (
+      <TestRouter>
+        <SubscriptionForm mode="edit" subscription={current} onDone={vi.fn()} onCancel={vi.fn()} />
+      </TestRouter>
+    );
+    const { rerender } = render(form(subscription));
+    await user.clear(screen.getByLabelText('Max deliveries *'));
+    await user.type(screen.getByLabelText('Max deliveries *'), '5');
+
+    rerender(form({ ...subscription, endDate: '2027-01-31', maxDeliveries: 8 }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('End date *')).toHaveValue('2027-01-31');
+    });
+    expect(screen.getByLabelText('Max deliveries *')).toHaveValue(5);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(updateMutateAsyncMock).toHaveBeenCalledWith({
+        id: 'subscription-1',
+        body: { maxDeliveries: 5 },
       });
     });
   });

@@ -8,8 +8,8 @@ import { ApiError } from '@/lib/api-client';
 import { getErrorMessage, isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import {
+  useAllStudentCourses,
   useStudentAssignmentDetail,
-  useStudentCourses,
   useStudentDeliveryOutline,
 } from '../queries';
 import { StudentAssignmentSubmissionForm } from '../components/StudentAssignmentSubmissionForm';
@@ -40,9 +40,9 @@ export function StudentAssignmentDetailPage() {
   const { deliveryId = '', assignmentId = '' } = useParams();
   const detailQuery = useStudentAssignmentDetail(deliveryId, assignmentId);
   const outlineQuery = useStudentDeliveryOutline(deliveryId);
-  const coursesQuery = useStudentCourses(1);
+  const coursesQuery = useAllStudentCourses();
   const detail = detailQuery.data;
-  const course = coursesQuery.data?.items.find((item) => item.deliveryId === deliveryId);
+  const course = coursesQuery.data?.find((item) => item.deliveryId === deliveryId);
 
   const retry = () => {
     void Promise.all([detailQuery.refetch(), outlineQuery.refetch(), coursesQuery.refetch()]);
@@ -180,9 +180,19 @@ export function StudentAssignmentDetailPage() {
             {detail.title}
           </h1>
           <p className="mt-1 text-sm text-gray-600">
-            {[course?.course.title, course?.label, module?.title, lesson?.title]
-              .filter(Boolean)
-              .join(' · ') || 'Course assignment'}
+            {[course?.course.title, course?.label, module?.title].filter(Boolean).join(' · ') ||
+              'Course assignment'}
+            {lesson && (
+              <>
+                {' · '}
+                <Link
+                  to={PATHS.student.lesson(deliveryId, lesson.id)}
+                  className="font-medium text-brand-navy underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
+                >
+                  {lesson.title}
+                </Link>
+              </>
+            )}
           </p>
         </div>
         <Badge

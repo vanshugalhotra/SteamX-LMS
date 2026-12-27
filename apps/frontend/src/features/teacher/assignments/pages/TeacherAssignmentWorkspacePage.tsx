@@ -18,7 +18,7 @@ import { AssignmentRow } from '../components/AssignmentRow';
 import { NewAssignmentButtons } from '../components/NewAssignmentButtons';
 import { ASSIGNMENT_VIEWS, TEACHER_ASSIGNMENT_PAGE_SIZE, type AssignmentView } from '../config';
 import { countToGrade } from '../model/assignment';
-import { isDueWithinWeek } from '../model/due-date';
+import { isDueWithinWeek } from '@/lib/due-date';
 import type { DeliveryAssignmentSummary } from '../model/types';
 import { allDeliveryAssignmentsQueryOptions } from '../queries';
 

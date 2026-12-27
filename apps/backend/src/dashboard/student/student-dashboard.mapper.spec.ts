@@ -16,6 +16,8 @@ function courseRow(overrides: Partial<StudentCourseRow> = {}): StudentCourseRow 
     nextModuleId: 'module-id',
     nextLessonTitle: 'Next lesson',
     nextModuleTitle: 'Module',
+    assignmentsToDo: 0n,
+    nextDueAt: null,
     ...overrides,
   };
 }

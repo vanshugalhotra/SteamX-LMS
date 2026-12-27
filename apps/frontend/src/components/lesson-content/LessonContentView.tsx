@@ -16,7 +16,7 @@ import { FileText, Image as ImageIcon } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { getErrorMessage } from '@/lib/api-errors';
+import { getErrorMessage, isRetryable } from '@/lib/api-errors';
 import { scrollToElement } from '@/lib/scroll';
 import { cn } from '@/lib/utils';
 import type { WatermarkIdentity } from './Watermark';
@@ -458,22 +458,27 @@ function AssetBlockView({
   }
 
   if (access.isError || (url !== undefined && failedUrl === url)) {
+    const canRetry = !access.isError || isRetryable(access.error);
     return (
       <div className="space-y-3">
         <Alert>
-          {access.isError ? getErrorMessage(access.error) : "The preview couldn't be loaded."}
+          {canRetry
+            ? "This picture couldn't load. Check your connection and try again."
+            : getErrorMessage(access.error)}
         </Alert>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={access.isFetching}
-          onClick={() => {
-            setFailedUrl(null);
-            void access.refetch();
-          }}
-        >
-          Retry preview
-        </Button>
+        {canRetry && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={access.isFetching}
+            onClick={() => {
+              setFailedUrl(null);
+              void access.refetch();
+            }}
+          >
+            Try again
+          </Button>
+        )}
       </div>
     );
   }

@@ -547,7 +547,7 @@ it('shows access ended when the protected video access expires', async () => {
       lessonReference={{ deliveryId: 'delivery-1', lessonId: 'lesson-1' }}
     />,
   );
-  expect(await screen.findByText(/Your access to this course has ended/)).toBeInTheDocument();
+  expect(await screen.findByText(/Access to this course has ended/)).toBeInTheDocument();
 });
 
 it('shows no longer available when the protected video is not found', async () => {
@@ -692,8 +692,8 @@ it('shows loading and retries asset access errors', async () => {
       useAssetUrl={() => access}
     />,
   );
-  expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.');
-  await user.click(screen.getByRole('button', { name: 'Retry preview' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent("This picture couldn't load.");
+  await user.click(screen.getByRole('button', { name: 'Try again' }));
   expect(readyAccess.refetch).toHaveBeenCalledOnce();
 });
 
@@ -820,5 +820,5 @@ it('asks for a fresh image link once when an image fails, then shows the alert',
   rerender(view('https://example.test/asset-new'));
   fireEvent.error(screen.getByAltText('Sensor'));
   expect(refetch).toHaveBeenCalledOnce();
-  expect(await screen.findByRole('alert')).toHaveTextContent("The preview couldn't be loaded.");
+  expect(await screen.findByRole('alert')).toHaveTextContent("This picture couldn't load.");
 });

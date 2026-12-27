@@ -2,37 +2,40 @@ import { useState } from 'react';
 import { Check, ChevronDown, Circle } from 'lucide-react';
 import { Link } from 'react-router';
 import { PATHS } from '@/lib/paths';
-import { getProgressPercentage } from '../model/course-progress';
+import { getOutlineProgress, getProgressPercentage } from '../model/course-progress';
 import type { StudentLearningModule } from '../model/types';
 
 export function StudentLearningOutline({
+  heading,
   courseTitle,
-  completedLessons,
-  totalLessons,
   modules,
   deliveryId,
   currentLessonId,
 }: {
+  heading: string;
   courseTitle: string;
-  completedLessons: number;
-  totalLessons: number;
   modules: StudentLearningModule[];
   deliveryId: string;
   currentLessonId?: string;
 }) {
-  const firstIncompleteModule = modules.findIndex((module) =>
-    module.lessons.some((lesson) => !lesson.completed),
-  );
-  const selectedModule = modules.findIndex((module) =>
+  const { lessons, completed } = getOutlineProgress(modules);
+  const allDone = completed === lessons.length;
+  const progress = getProgressPercentage(completed, lessons.length);
+  const currentModule = modules.find((module) =>
     module.lessons.some((lesson) => lesson.id === currentLessonId),
   );
-  const moduleToOpen = selectedModule !== -1 ? selectedModule : firstIncompleteModule;
-  const openModule = moduleToOpen === -1 ? 0 : moduleToOpen;
-  const progress = getProgressPercentage(completedLessons, totalLessons);
   const [openModules, setOpenModules] = useState(() => {
-    const moduleId = modules[openModule]?.id;
-    return new Set(moduleId ? [moduleId] : []);
+    const firstIncomplete = modules.find((module) =>
+      module.lessons.some((lesson) => !lesson.completed),
+    );
+    return new Set([(currentModule ?? firstIncomplete ?? modules[0]).id]);
   });
+  // Moving into another module opens it; modules the student opened stay open.
+  const [shownLessonId, setShownLessonId] = useState(currentLessonId);
+  if (currentLessonId !== shownLessonId) {
+    setShownLessonId(currentLessonId);
+    if (currentModule) setOpenModules((current) => new Set(current).add(currentModule.id));
+  }
 
   return (
     <aside
@@ -40,8 +43,7 @@ export function StudentLearningOutline({
       className="overflow-hidden rounded-[22px] border border-gray-200 bg-white"
     >
       <header className="bg-brand-teal px-5 py-4 text-brand-navy">
-        <p className="text-xs font-medium">Course</p>
-        <h2 className="text-lg leading-tight font-semibold">{courseTitle}</h2>
+        <h2 className="text-lg leading-tight font-semibold">{heading}</h2>
         <div
           role="progressbar"
           aria-label={`${courseTitle} progress`}
@@ -56,7 +58,9 @@ export function StudentLearningOutline({
           />
         </div>
         <p className="mt-2 text-xs font-medium">
-          {completedLessons} of {totalLessons} lessons · {progress}% complete
+          {allDone
+            ? 'All released lessons done. Your teacher may release more.'
+            : `${String(completed)} of ${String(lessons.length)} released lessons done`}
         </p>
       </header>
       <div className="p-2">
