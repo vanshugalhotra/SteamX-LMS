@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,12 +51,30 @@ const assignment: DeliveryAssignmentSummary = {
   dueAt: '2026-12-18T00:00:00.000Z',
   moduleId: 'module-1',
   lessonId: 'lesson-1',
+  anchorReleased: true,
+  sourceTemplateId: null,
   allowResubmission: true,
   hasRubric: false,
   itemCount: 4,
   submissionCount: 3,
+  submittedCount: 3,
   gradedCount: 2,
   publishedAt: '2026-12-10T00:00:00.000Z',
+  createdAt: '2026-12-10T00:00:00.000Z',
+  updatedAt: '2026-12-10T00:00:00.000Z',
+};
+
+const pastDelivery = {
+  id: 'delivery-old',
+  schoolId: 'school-1',
+  course: { id: 'course-1', title: 'Robotics' },
+  label: 'Robotics',
+  academicYear: '2025-26',
+  status: 'ACTIVE',
+  displayName: 'Robotics - 2025-26',
+  subscriptionActive: false,
+  activeTeachers: [],
+  activeStudentCount: 5,
   createdAt: '2026-12-10T00:00:00.000Z',
   updatedAt: '2026-12-10T00:00:00.000Z',
 };
@@ -82,17 +100,12 @@ beforeEach(() => {
   mockedUseTeacherDeliverySearch.mockReturnValue({
     data: [
       {
+        ...pastDelivery,
         id: 'delivery-1',
-        schoolId: 'school-1',
-        course: { id: 'course-1', title: 'Robotics' },
-        label: 'Robotics basics',
-        academicYear: '2026-27',
-        status: 'ACTIVE',
         displayName: 'Robotics basics - 2026-27',
         subscriptionActive: true,
-        createdAt: '2026-12-10T00:00:00.000Z',
-        updatedAt: '2026-12-10T00:00:00.000Z',
       },
+      pastDelivery,
     ],
     isPending: false,
     isError: false,
@@ -103,25 +116,63 @@ beforeEach(() => {
 });
 
 describe('TeacherAssignmentWorkspacePage', () => {
-  it('renders the teacher workspace assignment list from real API data', async () => {
+  it('shows what waits for a grade and links to it', async () => {
     renderPage();
 
     expect(await screen.findByText('Label the parts of a robot')).toBeInTheDocument();
-    expect(screen.getByText('Robotics basics - 2026-27')).toBeInTheDocument();
+    expect(screen.getByText('3 of 5 submitted')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Grade 1 for/ })).toHaveAttribute(
+      'href',
+      '/steamx/teacher/deliveries/delivery-1/assignments/assignment-1/submissions?state=SUBMITTED',
+    );
+    expect(screen.getByRole('button', { name: /^1\s*To grade/ })).toBeInTheDocument();
   });
 
-  it('filters assignments and searches across class and title context', async () => {
+  it('filters by the header numbers and offers to clear', async () => {
     const user = userEvent.setup();
     renderPage();
-
     await screen.findByText('Label the parts of a robot');
-    await user.click(screen.getByRole('button', { name: 'Open' }));
-    expect(mockedFetchAssignments).toHaveBeenLastCalledWith('delivery-1', 'PUBLISHED');
 
-    await user.type(
-      screen.getByRole('searchbox', { name: 'Search classes and assignments' }),
-      'robot',
+    await user.click(screen.getByRole('button', { name: /^0\s*Drafts/ }));
+    expect(await screen.findByText('No assignments match your filters')).toBeInTheDocument();
+    // The numbers cover all work, whatever the filter.
+    expect(screen.getByRole('button', { name: /^1\s*To grade/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('Label the parts of a robot')).toBeInTheDocument();
+  });
+
+  it('loads past deliveries only when asked, without grading', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Label the parts of a robot');
+    expect(mockedFetchAssignments).toHaveBeenCalledTimes(1);
+
+    mockedFetchAssignments.mockResolvedValue([{ ...assignment, id: 'old', title: 'Old work' }]);
+    await user.click(screen.getByRole('checkbox', { name: 'Include past deliveries' }));
+    await screen.findByText('Old work');
+    const row = screen.getAllByRole('article')[1];
+    expect(within(row).getByRole('link', { name: 'View submissions' })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Edit' })).toBeDisabled();
+    expect(within(row).getByText(/no current subscription/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^1\s*To grade/ })).toBeInTheDocument();
+  });
+
+  it('keeps the other rows when one delivery fails to load', async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    mockedFetchAssignments.mockImplementation((id) =>
+      id === 'delivery-old' && failing
+        ? Promise.reject(new Error('network'))
+        : Promise.resolve([{ ...assignment, id, title: `Work of ${id}` }]),
     );
-    expect(screen.getByText('Label the parts of a robot')).toBeInTheDocument();
+    renderPage();
+    await user.click(await screen.findByRole('checkbox', { name: 'Include past deliveries' }));
+
+    expect(await screen.findByText(/Couldn't load Robotics - 2025-26/)).toBeInTheDocument();
+    expect(screen.getByText('Work of delivery-1')).toBeInTheDocument();
+    failing = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Work of delivery-old')).toBeInTheDocument();
   });
 });

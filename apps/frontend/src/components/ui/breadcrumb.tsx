@@ -7,6 +7,8 @@ export interface BreadcrumbItem {
   label: string;
   /** Leave out on the last item: it is the current page. */
   to?: string;
+  /** Router state for the link, e.g. the list that page goes back to. */
+  state?: unknown;
 }
 
 /** A Back arrow, then the trail. After a direct link the arrow opens the nearest linked parent. */
@@ -26,6 +28,7 @@ export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
               {item.to ? (
                 <Link
                   to={item.to}
+                  state={item.state}
                   className="rounded-sm hover:text-primary-dark hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {item.label}

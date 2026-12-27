@@ -17,6 +17,7 @@ import { useCourseOutline, useCourses } from '@/features/admin/courses/queries';
 import type { CourseOutlineModule } from '@/features/admin/courses/model/types';
 import { AssignmentBlueprintEditor } from '@/features/assignments/components/AssignmentBlueprintEditor';
 import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
+import { AssignmentStudentPreview } from '@/features/assignments/components/AssignmentStudentPreview';
 import { normalizeBlueprintItems, normalizeRubric } from '@/features/assignments/model/blueprint';
 import {
   mapServerBlueprintErrors,
@@ -27,9 +28,9 @@ import {
 } from '@/features/assignments/model/blueprint-form';
 import { getFieldErrors } from '@/lib/api-errors';
 import { CONTENT_STATUS_PRESENTATION, type ContentStatus } from '@/lib/content-status';
-import { scrollToElement } from '@/lib/scroll';
 import { toastError } from '@/lib/toast-error';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { assignmentTemplateFormSchema, type AssignmentTemplateFormValues } from '../model/schemas';
 import { attachedToLabel } from '../model/template-display';
 import type { AssignmentTemplate } from '../model/types';
@@ -40,7 +41,6 @@ import {
   useUpdateAssignmentTemplate,
   useUpdateAssignmentTemplateStatus,
 } from '../queries';
-import { AssignmentTemplateStudentPreview } from './AssignmentTemplateStudentPreview';
 import { TemplateStatusDialog } from './TemplateStatusDialog';
 
 const ACTIVE_EDIT_NOTE = "New copies use your changes. Copies teachers already made don't change.";
@@ -124,9 +124,8 @@ export function AssignmentTemplateForm({
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   const [blueprintErrors, setBlueprintErrors] = useState<BlueprintErrors>({});
   const [nextStatus, setNextStatus] = useState<'ACTIVE' | 'ARCHIVED' | null>(null);
-  const [failedChecks, setFailedChecks] = useState(0);
   const submissionLock = useRef(false);
-  const buildView = useRef<HTMLDivElement>(null);
+  const [buildView, focusFirstError] = useFocusFirstError<HTMLDivElement>();
   const {
     control,
     register,
@@ -174,21 +173,10 @@ export function AssignmentTemplateForm({
     if (template) reset(toFormValues(template));
   }, [reset, template]);
 
-  // Runs after the errors are on screen, and after a switch back from Student preview.
-  useEffect(() => {
-    if (failedChecks === 0) return;
-    const field = buildView.current?.querySelector<HTMLElement>(
-      '[aria-invalid="true"], [data-invalid]',
-    );
-    if (!field) return;
-    scrollToElement(field);
-    field.focus({ preventScroll: true });
-  }, [failedChecks]);
-
   const showFieldErrors = () => {
     setFormError('Fix the highlighted fields.');
     onViewChange?.('build');
-    setFailedChecks((count) => count + 1);
+    focusFirstError();
   };
 
   const showError = (error: unknown) => {
@@ -316,7 +304,7 @@ export function AssignmentTemplateForm({
       <form noValidate onSubmit={submitForm} className="space-y-5">
         {archived && <Alert variant="info">This archived template is read-only.</Alert>}
         {activeView === 'preview' && (
-          <AssignmentTemplateStudentPreview
+          <AssignmentStudentPreview
             title={title}
             description={values.description}
             courseName={courseName}

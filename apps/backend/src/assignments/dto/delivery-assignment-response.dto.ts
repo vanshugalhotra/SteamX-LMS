@@ -32,6 +32,20 @@ export class DeliveryAssignmentSummaryDto {
   @ApiProperty({ format: 'uuid', nullable: true })
   lessonId!: string | null;
 
+  @ApiProperty({
+    description:
+      'Whether students can open the linked lesson, or at least one lesson of the linked module. ' +
+      'True without a link. Does not depend on the assignment status.',
+  })
+  anchorReleased!: boolean;
+
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    description: "The template this was copied from. Null for the teacher's own assignment.",
+  })
+  sourceTemplateId!: string | null;
+
   @ApiProperty()
   allowResubmission!: boolean;
 
@@ -41,10 +55,19 @@ export class DeliveryAssignmentSummaryDto {
   @ApiProperty({ minimum: 0 })
   itemCount!: number;
 
-  @ApiProperty({ minimum: 0 })
+  @ApiProperty({
+    minimum: 0,
+    description: 'All submissions, also from removed students. Above 0, content is locked.',
+  })
   submissionCount!: number;
 
-  @ApiProperty({ minimum: 0 })
+  @ApiProperty({
+    minimum: 0,
+    description: 'Submissions of actively enrolled students, graded or not.',
+  })
+  submittedCount!: number;
+
+  @ApiProperty({ minimum: 0, description: 'Graded submissions among `submittedCount`.' })
   gradedCount!: number;
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
@@ -67,8 +90,8 @@ export class DeliveryAssignmentOptionResponseDto {
   @ApiProperty()
   text!: string;
 
-  @ApiPropertyOptional()
-  isCorrect?: boolean;
+  @ApiProperty()
+  isCorrect!: boolean;
 }
 
 export class DeliveryAssignmentItemResponseDto {

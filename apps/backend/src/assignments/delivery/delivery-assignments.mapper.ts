@@ -5,22 +5,18 @@ import type {
   DeliveryAssignmentSummaryDto,
 } from '../dto/delivery-assignment-response.dto.js';
 import type {
+  AssignmentCounts,
   AssignmentDetailRecord,
   AssignmentListRecord,
 } from './delivery-assignments.repository.js';
 import { toAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
 import { isAssignmentContentEditable } from './assignment-editability.js';
 
-export type AssignmentCounts = {
-  itemCount: number;
-  submissionCount: number;
-  gradedCount: number;
-};
-
 /** Maps one list record with page-level grouped counts. */
 export function toDeliveryAssignmentSummary(
   assignment: AssignmentListRecord,
   counts: AssignmentCounts,
+  anchorReleased: boolean,
 ): DeliveryAssignmentSummaryDto {
   return {
     id: assignment.id,
@@ -29,6 +25,8 @@ export function toDeliveryAssignmentSummary(
     dueAt: assignment.dueAt,
     moduleId: assignment.moduleId,
     lessonId: assignment.lessonId,
+    anchorReleased,
+    sourceTemplateId: assignment.sourceTemplateId,
     allowResubmission: assignment.allowResubmission,
     hasRubric: assignment.rubric !== null,
     ...counts,
@@ -38,10 +36,11 @@ export function toDeliveryAssignmentSummary(
   };
 }
 
-/** Maps a full record while omitting answer keys from template-derived copies. */
+/** Maps a full record with its answer keys; teachers only, students have their own mapper. */
 export function toDeliveryAssignmentResponse(
   assignment: AssignmentDetailRecord,
   counts: AssignmentCounts,
+  anchorReleased: boolean,
 ): DeliveryAssignmentResponseDto {
   const blueprint = toAssignmentBlueprint(assignment);
   return {
@@ -51,6 +50,8 @@ export function toDeliveryAssignmentResponse(
     dueAt: assignment.dueAt,
     moduleId: assignment.moduleId,
     lessonId: assignment.lessonId,
+    anchorReleased,
+    sourceTemplateId: assignment.sourceTemplateId,
     allowResubmission: assignment.allowResubmission,
     hasRubric: assignment.rubric !== null,
     ...counts,
@@ -59,9 +60,7 @@ export function toDeliveryAssignmentResponse(
     updatedAt: assignment.updatedAt,
     description: assignment.description,
     rubric: blueprint.rubric,
-    items: assignment.items.map((item) =>
-      toItemResponse(item, assignment.sourceTemplateId === null),
-    ),
+    items: assignment.items.map(toItemResponse),
     contentEditable: isAssignmentContentEditable(
       assignment.status,
       counts.submissionCount > 0,
@@ -70,10 +69,9 @@ export function toDeliveryAssignmentResponse(
   };
 }
 
-/** Maps item rows and includes correctness only for assignments authored directly by teachers. */
+/** Maps one question with its options and correct answers. */
 function toItemResponse(
   item: AssignmentDetailRecord['items'][number],
-  includeCorrectness: boolean,
 ): DeliveryAssignmentItemResponseDto {
   return {
     id: item.id,
@@ -85,7 +83,7 @@ function toItemResponse(
       id: option.id,
       position: option.position,
       text: option.text,
-      ...(includeCorrectness ? { isCorrect: option.isCorrect } : {}),
+      isCorrect: option.isCorrect,
     })),
   };
 }

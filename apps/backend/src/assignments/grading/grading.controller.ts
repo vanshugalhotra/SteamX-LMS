@@ -106,11 +106,11 @@ export class GradingController {
   // GET /deliveries/:id/assignments/:assignmentId/submissions/:submissionId/files/:fileId/download — Download file
   // ─────────────────────────────────────────
 
-  /** Returns a short-lived attachment URL for a file in a teacher-visible submission. */
+  /** Returns a short-lived URL that opens a file in the browser, for a file in a teacher-visible submission. */
   @Get(':submissionId/files/:fileId/download')
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
-    summary: 'Download a submission file for teacher review',
+    summary: 'Get a link that opens a submission file in the browser',
     description:
       'Requires active teacher assignment to this delivery and current course subscription. Submission and file must both belong to the requested assignment and delivery.',
   })

@@ -22,40 +22,50 @@ export function releasedStudentLessonFilter() {
 
 /**
  * The assignments row at `alias` is visible to students of its own delivery: PUBLISHED, and its anchor is
- * open to them there. A lesson anchor must be a released student lesson; a module anchor must hold at least
- * one. Unanchored work is always visible. Delivery scoping is the caller's job.
+ * open to them there. Delivery scoping is the caller's job.
  * @throws Error when the alias is not a plain lower-case identifier.
  */
 export function studentVisibleAssignmentSql(alias: string) {
   const a = sqlAlias(alias);
   return Prisma.sql`
     ${a}.status = ${AssignmentStatus.PUBLISHED}::assignment_status
-    AND (
-      (${a}.lesson_id IS NULL AND ${a}.module_id IS NULL)
-      OR EXISTS (
-        SELECT 1
-        FROM delivery_lesson_releases r
-        JOIN lessons l
-          ON l.id = r.lesson_id
-         AND l.course_id = r.course_id
-        WHERE r.delivery_id = ${a}.delivery_id
-          AND r.lesson_id = ${a}.lesson_id
-          AND r.course_id = ${a}.course_id
-          AND ${releasedStudentLessonFilter()}
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM delivery_lesson_releases r
-        JOIN lessons l
-          ON l.id = r.lesson_id
-         AND l.course_id = r.course_id
-        WHERE r.delivery_id = ${a}.delivery_id
-          AND l.module_id = ${a}.module_id
-          AND r.course_id = ${a}.course_id
-          AND ${releasedStudentLessonFilter()}
-      )
-    )
+    AND ${assignmentAnchorReleasedSql(alias)}
   `;
+}
+
+/**
+ * The anchor of the assignments row at `alias` is open to students of its delivery, whatever the
+ * assignment's status. A lesson anchor must be a released student lesson; a module anchor must hold at
+ * least one. Unanchored work is always open.
+ * @throws Error when the alias is not a plain lower-case identifier.
+ */
+export function assignmentAnchorReleasedSql(alias: string) {
+  const a = sqlAlias(alias);
+  return Prisma.sql`(
+    (${a}.lesson_id IS NULL AND ${a}.module_id IS NULL)
+    OR EXISTS (
+      SELECT 1
+      FROM delivery_lesson_releases r
+      JOIN lessons l
+        ON l.id = r.lesson_id
+       AND l.course_id = r.course_id
+      WHERE r.delivery_id = ${a}.delivery_id
+        AND r.lesson_id = ${a}.lesson_id
+        AND r.course_id = ${a}.course_id
+        AND ${releasedStudentLessonFilter()}
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM delivery_lesson_releases r
+      JOIN lessons l
+        ON l.id = r.lesson_id
+       AND l.course_id = r.course_id
+      WHERE r.delivery_id = ${a}.delivery_id
+        AND l.module_id = ${a}.module_id
+        AND r.course_id = ${a}.course_id
+        AND ${releasedStudentLessonFilter()}
+    )
+  )`;
 }
 
 /** Returns the shared SQL predicate for student-visible assignments of one delivery. */

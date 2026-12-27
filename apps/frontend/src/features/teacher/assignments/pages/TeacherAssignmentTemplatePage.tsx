@@ -1,137 +1,267 @@
-import { useState, type SubmitEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Checkbox } from '@/components/ui/choice';
 import { ActionError, ErrorState, type ActionFailure } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
+import { AssignmentContent } from '@/features/assignments/components/AssignmentContent';
 import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
 import { toRubricPayload, validateRubric } from '@/features/assignments/model/blueprint-form';
-import type { AssignmentRubricCategory } from '@/features/assignments/model/types';
+import type {
+  AssignmentDefaults,
+  AssignmentRubricCategory,
+  AssignmentTemplate,
+} from '@/features/assignments/model/types';
 import {
   useActiveAssignmentTemplates,
   useAssignmentDefaults,
   useVisibleAssignmentTemplate,
 } from '@/features/assignments/queries';
+import { getReturnPath } from '@/features/auth/model/redirects';
+import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
+import { isDeliveryBlocked } from '@/features/deliveries/model/status';
+import type { Delivery } from '@/features/deliveries/model/types';
 import { useDelivery } from '@/features/deliveries/queries';
-import { getFieldErrors } from '@/lib/api-errors';
+import { getFieldErrors, type ErrorOverrides } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
-import { plural } from '@/lib/plural';
-import { FormPageLayout } from '@/components/form/FormPageLayout';
-import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { PastDueWarning } from '../components/PastDueWarning';
-import { useCreateDeliveryAssignmentFromTemplate } from '../queries';
+import { useFocusFirstError } from '@/lib/use-focus-first-error';
+import { AssignmentDetailsFields } from '../components/AssignmentDetailsFields';
+import { CreateAssignmentButtons } from '../components/CreateAssignmentButtons';
+import { TemplatePicker } from '../components/TemplatePicker';
+import { hasSingleChoice } from '../model/assignment';
+import {
+  toDetailsPayload,
+  validateDetails,
+  type AssignmentDetailsValues,
+} from '../model/details-form';
+import {
+  allDeliveryAssignmentsQueryOptions,
+  useCreateDeliveryAssignmentFromTemplate,
+} from '../queries';
+import { useFinishCreate } from '../use-finish-create';
 
-function mapTemplateOverrideErrors(fields: Record<string, string>) {
-  const mapped: Record<string, string> = {};
-  for (const [field, message] of Object.entries(fields)) {
-    if (field === 'title' || field === 'description' || field === 'dueAt') {
-      mapped[field] = message;
-      continue;
+const COPY_ERRORS: ErrorOverrides = {
+  NOT_FOUND: 'This template is no longer available for this delivery.',
+  CONFLICT: 'The delivery changed while you were copying. Refresh and try again.',
+};
+
+/** The API names rubric fields `rubric.0.name`; the editor uses `rubric-0-name`. */
+function mapCopyErrors(fields: Record<string, string>) {
+  return Object.fromEntries(
+    Object.entries(fields).map(([field, message]) => [field.replaceAll('.', '-'), message]),
+  );
+}
+
+function CopyForm({
+  deliveryId,
+  template,
+  defaults,
+  from,
+  saving,
+  onSavingChange,
+}: {
+  deliveryId: string;
+  template: AssignmentTemplate;
+  defaults: AssignmentDefaults;
+  from: string;
+  /** Kept by the page, because the template must not change while its copy is being saved. */
+  saving: boolean;
+  onSavingChange: (saving: boolean) => void;
+}) {
+  const navigate = useNavigate();
+  const copy = useCreateDeliveryAssignmentFromTemplate();
+  const finish = useFinishCreate(deliveryId, from);
+  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>();
+  const [initialDetails] = useState<AssignmentDetailsValues>(() => ({
+    title: template.title,
+    description: template.description ?? '',
+    dueAt: '',
+    allowResubmission: template.blueprint.allowResubmission,
+  }));
+  const [details, setDetails] = useState(initialDetails);
+  /** Null keeps the template's own rubric. */
+  const [customRubric, setCustomRubric] = useState<AssignmentRubricCategory[] | null>(null);
+  const [failedCheck, setFailedCheck] = useState<'draft' | 'publish' | null>(null);
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<ActionFailure | null>(null);
+  const { items, rubric } = template.blueprint;
+
+  const check = (level: 'draft' | 'publish') => ({
+    ...validateDetails(
+      details,
+      defaults,
+      level === 'publish' ? 'Enter a due date to publish' : null,
+    ),
+    ...validateRubric(customRubric, defaults.limits.rubric),
+  });
+  // Checked again on every change, so an error goes away as soon as it is fixed.
+  const errors = { ...serverErrors, ...(failedCheck && check(failedCheck)) };
+
+  const save = async (publish: boolean) => {
+    const level = publish ? 'publish' : 'draft';
+    setFormError(null);
+    setServerErrors({});
+    if (Object.keys(check(level)).length > 0) {
+      setFailedCheck(level);
+      focusFirstError();
+      return;
     }
-    const rubricMatch = /^rubric\.(\d+)\.(name|description)$/.exec(field);
-    if (rubricMatch) mapped[`rubric-${rubricMatch[1]}-${rubricMatch[2]}`] = message;
+    setFailedCheck(null);
+    onSavingChange(true);
+    try {
+      const created = await copy.mutateAsync({
+        deliveryId,
+        payload: {
+          templateId: template.id,
+          ...toDetailsPayload(details),
+          allowResubmission: details.allowResubmission,
+          ...(customRubric && { rubric: toRubricPayload(customRubric) ?? undefined }),
+        },
+      });
+      await finish(created, publish);
+    } catch (error) {
+      setServerErrors(mapCopyErrors(getFieldErrors(error)));
+      setFormError({ error, overrides: COPY_ERRORS });
+      focusFirstError();
+    } finally {
+      onSavingChange(false);
+    }
+  };
+
+  return (
+    <form
+      ref={formRef}
+      noValidate
+      className="space-y-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(false);
+      }}
+    >
+      <UnsavedChangesGuard
+        when={customRubric !== null || JSON.stringify(details) !== JSON.stringify(initialDetails)}
+      />
+      <AssignmentDetailsFields
+        values={details}
+        onChange={(change) => {
+          setDetails({ ...details, ...change });
+          setServerErrors({});
+        }}
+        errors={errors}
+        limits={defaults.limits}
+        isQuiz={hasSingleChoice(items)}
+        dueAtHelp="Needed before you can publish."
+        disabled={saving}
+      />
+      <p className="text-sm text-muted-foreground">
+        The questions are copied as they are and can&apos;t be changed.
+      </p>
+      <AssignmentContent items={items} rubric={customRubric ? null : rubric} />
+      {rubric && (
+        <AssignmentRubricEditor
+          rubric={customRubric}
+          initialCategories={rubric}
+          onChange={(next) => {
+            setCustomRubric(next);
+            setServerErrors({});
+          }}
+          defaults={defaults}
+          disabled={saving}
+          blockedByChoice={false}
+          errors={errors}
+          toggleLabel="Customize rubric"
+          description="Change the rubric for this assignment only."
+        />
+      )}
+      {formError && <ActionError failure={formError} />}
+      <CreateAssignmentButtons
+        saving={saving}
+        onCancel={() => void navigate(from, { replace: true })}
+        onPublish={() => void save(true)}
+      />
+    </form>
+  );
+}
+
+function UseTemplate({ delivery, from }: { delivery: Delivery; from: string }) {
+  const [templateId, setTemplateId] = useState('');
+  const [saving, setSaving] = useState(false);
+  const templates = useActiveAssignmentTemplates(delivery.course.id);
+  // Only marks used templates. Without it the API still refuses a second copy.
+  const existing = useQuery(allDeliveryAssignmentsQueryOptions(delivery.id));
+  const template = useVisibleAssignmentTemplate(templateId);
+  const defaults = useAssignmentDefaults();
+
+  if (templates.isPending) {
+    return (
+      <p role="status" className="p-8 text-center text-sm">
+        Loading templates…
+      </p>
+    );
   }
-  return mapped;
+  if (templates.isError) {
+    return <ErrorState error={templates.error} onRetry={() => void templates.refetch()} />;
+  }
+  if (templates.data.length === 0) {
+    return <Alert variant="info">No active templates are available for this course.</Alert>;
+  }
+
+  const usedPaths = new Map(
+    (existing.data ?? []).flatMap(({ id, sourceTemplateId }) =>
+      sourceTemplateId
+        ? [[sourceTemplateId, PATHS.teacher.deliveryAssignment(delivery.id, id)] as const]
+        : [],
+    ),
+  );
+
+  let selected = null;
+  if (template.isError) {
+    selected = <ErrorState error={template.error} onRetry={() => void template.refetch()} />;
+  } else if (defaults.isError) {
+    selected = <ErrorState error={defaults.error} onRetry={() => void defaults.refetch()} />;
+  } else if (template.data && defaults.data) {
+    selected = (
+      <CopyForm
+        key={template.data.id}
+        deliveryId={delivery.id}
+        template={template.data}
+        defaults={defaults.data}
+        from={from}
+        saving={saving}
+        onSavingChange={setSaving}
+      />
+    );
+  } else if (templateId) {
+    selected = (
+      <p role="status" className="text-sm text-gray-600">
+        Loading template…
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <TemplatePicker
+        templates={templates.data}
+        selectedId={templateId}
+        usedPaths={usedPaths}
+        disabled={saving}
+        onSelect={setTemplateId}
+      />
+      {selected}
+    </div>
+  );
 }
 
 export function TeacherAssignmentTemplatePage() {
   const { id = '' } = useParams();
-  const navigate = useNavigate();
+  const location = useLocation();
   const delivery = useDelivery(id);
-  const canLoadTemplates =
-    Boolean(delivery.data) &&
-    delivery.data?.status === 'ACTIVE' &&
-    delivery.data.subscriptionActive;
-  const templates = useActiveAssignmentTemplates(delivery.data?.course.id ?? '', canLoadTemplates);
-  const defaults = useAssignmentDefaults();
-  const copy = useCreateDeliveryAssignmentFromTemplate();
-  const [templateId, setTemplateId] = useState('');
-  const template = useVisibleAssignmentTemplate(templateId);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [clearDescription, setClearDescription] = useState(false);
-  const [dueAt, setDueAt] = useState('');
-  const [resubmissionOverride, setResubmissionOverride] = useState<boolean | null>(null);
-  const [rubricOverride, setRubricOverride] = useState<AssignmentRubricCategory[] | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<ActionFailure | null>(null);
-  const backTo = id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries;
-
-  const chooseTemplate = (value: string) => {
-    setTemplateId(value);
-    setTitle('');
-    setDescription('');
-    setClearDescription(false);
-    setDueAt('');
-    setResubmissionOverride(null);
-    setRubricOverride(null);
-    setFieldErrors({});
-    setFormError(null);
-  };
-
-  const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFormError(null);
-    setFieldErrors({});
-    if (!id || !template.data || !defaults.data) return;
-
-    const errors: Record<string, string> = {};
-    const normalizedTitle = title.trim();
-    const normalizedDescription = description.trim();
-    if (title && !normalizedTitle) errors.title = 'Enter a title or leave the override blank';
-    else if (normalizedTitle.length > defaults.data.limits.titleMaxLength) {
-      errors.title = `Use at most ${String(defaults.data.limits.titleMaxLength)} characters`;
-    }
-    if (description.length > defaults.data.limits.descriptionMaxLength) {
-      errors.description = `Use at most ${String(defaults.data.limits.descriptionMaxLength)} characters`;
-    }
-    if (dueAt && Number.isNaN(new Date(dueAt).getTime())) errors.dueAt = 'Enter a valid due date';
-    Object.assign(errors, validateRubric(rubricOverride, defaults.data.limits.rubric));
-    if (Object.keys(errors).length) {
-      setFieldErrors(errors);
-      return;
-    }
-
-    try {
-      const created = await copy.mutateAsync({
-        deliveryId: id,
-        payload: {
-          templateId: template.data.id,
-          ...(normalizedTitle ? { title: normalizedTitle } : {}),
-          ...(clearDescription
-            ? { description: null }
-            : normalizedDescription
-              ? { description: normalizedDescription }
-              : {}),
-          ...(dueAt ? { dueAt: new Date(dueAt).toISOString() } : {}),
-          ...(resubmissionOverride !== null ? { allowResubmission: resubmissionOverride } : {}),
-          ...(rubricOverride ? { rubric: toRubricPayload(rubricOverride) ?? undefined } : {}),
-        },
-      });
-      void navigate(PATHS.teacher.deliveryAssignment(id, created.id), {
-        replace: true,
-        state: { from: PATHS.teacher.deliveryAssignments(id), discardChanges: true },
-      });
-    } catch (error) {
-      const serverFields = mapTemplateOverrideErrors(getFieldErrors(error));
-      setFieldErrors(serverFields);
-      const codeOverrides = {
-        FORBIDDEN: 'Your access or the course subscription has expired.',
-        NOT_FOUND: 'This active template is no longer available for this delivery.',
-        DELIVERY_NOT_ACTIVE: 'This delivery is no longer active. Return to its assignment list.',
-        SUBSCRIPTION_EXPIRED: 'The course subscription has expired. Contact your administrator.',
-        TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY:
-          'This template has already been copied to this delivery.',
-        DUPLICATE_REQUEST: 'This request was already processed. Check the assignment list.',
-        CONFLICT: 'The delivery changed while you were copying. Refresh and try again.',
-      } as const;
-      setFormError({ error, overrides: codeOverrides });
-    }
-  };
+  const backTo =
+    getReturnPath(location.state) ??
+    (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);
 
   let content;
   if (!id) {
@@ -152,218 +282,16 @@ export function TeacherAssignmentTemplatePage() {
         onRetry={() => void delivery.refetch()}
       />
     );
-  } else if (delivery.data.status !== 'ACTIVE' || !delivery.data.subscriptionActive) {
-    content = (
-      <Alert>
-        {delivery.data.status !== 'ACTIVE'
-          ? 'Templates can only be used with an active delivery.'
-          : 'Templates require an active course subscription.'}
-      </Alert>
-    );
-  } else if (templates.isPending) {
-    content = (
-      <p role="status" className="p-8 text-center text-sm">
-        Loading active templates…
-      </p>
-    );
-  } else if (templates.isError) {
-    content = <ErrorState error={templates.error} onRetry={() => void templates.refetch()} />;
-  } else if (!templates.data.length) {
-    content = <Alert>No active templates are available for this course.</Alert>;
+  } else if (isDeliveryBlocked(delivery.data)) {
+    content = <DeliveryBlockedNotice delivery={delivery.data} />;
   } else {
-    const selectedTemplate =
-      template.data?.status === 'ACTIVE' && template.data.courseId === delivery.data.course.id
-        ? template.data
-        : undefined;
-    const selectedTemplateError = template.isError ? template.error : undefined;
-
-    content = (
-      <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
-        {formError && <ActionError failure={formError} />}
-        <UnsavedChangesGuard
-          when={Boolean(
-            title ||
-            description ||
-            clearDescription ||
-            dueAt ||
-            resubmissionOverride !== null ||
-            rubricOverride,
-          )}
-        />
-        <fieldset disabled={copy.isPending} className="space-y-3">
-          <legend className="mb-2 text-sm font-semibold text-brand-navy">
-            Choose an active template
-          </legend>
-          <p className="text-sm text-gray-600">
-            The questions can&apos;t be changed. Each template can be used once per delivery.
-          </p>
-          {templates.data.map((candidate) => (
-            <label
-              key={candidate.id}
-              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 outline-none transition-colors focus-within:ring-4 focus-within:ring-ring/40 ${
-                templateId === candidate.id
-                  ? 'border-coral-500 bg-coral-50'
-                  : 'border-gray-200 hover:border-gray-300'
-              }`}
-            >
-              <input
-                type="radio"
-                name="assignment-template"
-                value={candidate.id}
-                checked={templateId === candidate.id}
-                onChange={() => {
-                  chooseTemplate(candidate.id);
-                }}
-                className="mt-1 size-4 accent-coral-600"
-                aria-label={`Use ${candidate.title}`}
-              />
-              <span>
-                <span className="block font-semibold text-brand-navy">{candidate.title}</span>
-                <span className="mt-1 block text-sm text-gray-600">
-                  {plural(candidate.itemCount, 'question')}
-                  {candidate.hasRubric ? ' · Includes rubric' : ''}
-                </span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-
-        {templateId && template.isPending && (
-          <p role="status" className="text-sm text-gray-600">
-            Loading selected template…
-          </p>
-        )}
-        {selectedTemplateError && (
-          <ErrorState error={selectedTemplateError} onRetry={() => void template.refetch()} />
-        )}
-        {templateId && !template.isPending && !selectedTemplate && !selectedTemplateError && (
-          <Alert>This template is not available for the current delivery.</Alert>
-        )}
-        {selectedTemplate && defaults.isPending && (
-          <p role="status" className="text-sm text-gray-600">
-            Loading assignment defaults…
-          </p>
-        )}
-        {selectedTemplate && defaults.isError && (
-          <ErrorState error={defaults.error} onRetry={() => void defaults.refetch()} />
-        )}
-        {selectedTemplate && defaults.data && (
-          <>
-            <section className="space-y-4 rounded-[20px] border border-gray-200 bg-white p-5">
-              <h2 className="text-[17px] font-bold text-brand-navy">Copy details</h2>
-              <p className="text-sm text-gray-600">
-                Leave an override blank to keep the value from “{selectedTemplate.title}”.
-              </p>
-              <FormField label="Title override" error={fieldErrors.title}>
-                {(aria) => (
-                  <Input
-                    {...aria}
-                    value={title}
-                    maxLength={defaults.data.limits.titleMaxLength}
-                    disabled={copy.isPending}
-                    onChange={(event) => {
-                      setTitle(event.currentTarget.value);
-                    }}
-                    placeholder={selectedTemplate.title}
-                  />
-                )}
-              </FormField>
-              <FormField label="Description override" error={fieldErrors.description}>
-                {(aria) => (
-                  <Textarea
-                    {...aria}
-                    value={description}
-                    maxLength={defaults.data.limits.descriptionMaxLength}
-                    rows={4}
-                    disabled={copy.isPending}
-                    onChange={(event) => {
-                      setDescription(event.currentTarget.value);
-                      setClearDescription(false);
-                    }}
-                    placeholder={selectedTemplate.description ?? 'No description'}
-                  />
-                )}
-              </FormField>
-              <Checkbox
-                label="Clear copied description"
-                checked={clearDescription}
-                disabled={copy.isPending}
-                onChange={(event) => {
-                  setClearDescription(event.currentTarget.checked);
-                  if (event.currentTarget.checked) setDescription('');
-                }}
-              />
-              <FormField label="Due date" error={fieldErrors.dueAt}>
-                {(aria) => (
-                  <Input
-                    {...aria}
-                    type="datetime-local"
-                    value={dueAt}
-                    disabled={copy.isPending}
-                    onChange={(event) => {
-                      setDueAt(event.currentTarget.value);
-                    }}
-                  />
-                )}
-              </FormField>
-              <PastDueWarning dueAt={dueAt} />
-              <Checkbox
-                label="Allow resubmission"
-                checked={resubmissionOverride ?? selectedTemplate.blueprint.allowResubmission}
-                disabled={copy.isPending}
-                onChange={(event) => {
-                  setResubmissionOverride(event.currentTarget.checked);
-                }}
-              />
-            </section>
-            {selectedTemplate.blueprint.rubric && (
-              <AssignmentRubricEditor
-                key={selectedTemplate.id}
-                rubric={rubricOverride}
-                initialCategories={selectedTemplate.blueprint.rubric}
-                onChange={setRubricOverride}
-                defaults={defaults.data}
-                disabled={copy.isPending}
-                blockedByChoice={false}
-                errors={fieldErrors}
-                toggleLabel="Customize rubric"
-                description="Optionally override the rubric copied from this template."
-              />
-            )}
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => void navigate(backTo, { replace: true })}
-                disabled={copy.isPending}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" variant="brand" disabled={copy.isPending}>
-                {copy.isPending ? 'Copying…' : 'Create assignment'}
-              </Button>
-            </div>
-          </>
-        )}
-        {!selectedTemplate && (
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => void navigate(backTo, { replace: true })}
-            >
-              Back to assignments
-            </Button>
-          </div>
-        )}
-      </form>
-    );
+    content = <UseTemplate delivery={delivery.data} from={backTo} />;
   }
 
   return (
     <FormPageLayout
-      title="Use assignment template"
-      subtitle="Create a delivery assignment from an active template"
+      title="Use template"
+      subtitle={delivery.data ? `For ${delivery.data.displayName}` : 'Copy a ready-made assignment'}
       backTo={backTo}
       backLabel={id ? 'Assignments' : 'Deliveries'}
       className="max-w-4xl"

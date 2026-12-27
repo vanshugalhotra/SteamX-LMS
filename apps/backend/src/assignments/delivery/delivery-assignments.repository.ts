@@ -10,6 +10,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { paginatedSearch } from '../../common/repositories/paginated-search.js';
 import { searchAny } from '../../common/query/text-search.js';
 import { toOrderBy, type SortOption } from '../../common/query/sort.js';
+import { assignmentAnchorReleasedSql } from '../../entitlement/learning-visibility.js';
 import type { AssignmentBlueprint } from '../blueprint/blueprint.schema.js';
 import type {
   DeliveryAssignmentListQueryDto,
@@ -37,6 +38,7 @@ const ASSIGNMENT_LIST_SELECT = {
   lessonId: true,
   allowResubmission: true,
   rubric: true,
+  sourceTemplateId: true,
   publishedAt: true,
   createdAt: true,
   updatedAt: true,
@@ -48,6 +50,15 @@ const ASSIGNMENT_DETAIL_INCLUDE = {
     include: { options: { orderBy: { position: 'asc' } } },
   },
 } satisfies Prisma.AssignmentInclude;
+
+export type AssignmentCounts = {
+  itemCount: number;
+  /** Every submission, also from removed students: any of them locks content and blocks deletion. */
+  submissionCount: number;
+  /** Actively enrolled students only, like the grading list; includes graded work. */
+  submittedCount: number;
+  gradedCount: number;
+};
 
 export type AssignmentListRecord = Prisma.AssignmentGetPayload<{
   select: typeof ASSIGNMENT_LIST_SELECT;
@@ -135,29 +146,32 @@ export class DeliveryAssignmentsRepository {
     });
   }
 
-  /** Reads item and submission counts using two grouped queries for the requested page. */
-  async findCounts(
-    assignmentIds: string[],
-  ): Promise<Map<string, { itemCount: number; submissionCount: number; gradedCount: number }>> {
-    const counts = new Map<
-      string,
-      { itemCount: number; submissionCount: number; gradedCount: number }
-    >();
+  /** Reads item and submission counts using three grouped queries for the requested page. */
+  async findCounts(assignmentIds: string[]): Promise<Map<string, AssignmentCounts>> {
+    const counts = new Map<string, AssignmentCounts>();
     for (const id of assignmentIds) {
-      counts.set(id, { itemCount: 0, submissionCount: 0, gradedCount: 0 });
+      counts.set(id, { itemCount: 0, submissionCount: 0, submittedCount: 0, gradedCount: 0 });
     }
     if (assignmentIds.length === 0) {
       return counts;
     }
-    const [itemGroups, submissionGroups] = await Promise.all([
+    const [itemGroups, submissionGroups, activeGroups] = await Promise.all([
       this.prisma.assignmentItem.groupBy({
         by: ['assignmentId'],
         where: { assignmentId: { in: assignmentIds } },
         _count: { _all: true },
       }),
       this.prisma.submission.groupBy({
-        by: ['assignmentId', 'status'],
+        by: ['assignmentId'],
         where: { assignmentId: { in: assignmentIds } },
+        _count: { _all: true },
+      }),
+      this.prisma.submission.groupBy({
+        by: ['assignmentId', 'status'],
+        where: {
+          assignmentId: { in: assignmentIds },
+          enrollment: { status: EnrollmentStatus.ACTIVE },
+        },
         _count: { _all: true },
       }),
     ]);
@@ -170,13 +184,33 @@ export class DeliveryAssignmentsRepository {
     for (const group of submissionGroups) {
       const count = counts.get(group.assignmentId);
       if (count) {
-        count.submissionCount += group._count._all;
+        count.submissionCount = group._count._all;
+      }
+    }
+    for (const group of activeGroups) {
+      const count = counts.get(group.assignmentId);
+      if (count) {
+        count.submittedCount += group._count._all;
         if (group.status === SubmissionStatus.GRADED) {
           count.gradedCount = group._count._all;
         }
       }
     }
     return counts;
+  }
+
+  /** Returns which of the assignments have an anchor open to students, whatever their status. */
+  async findReleasedAnchorIds(assignmentIds: string[]): Promise<Set<string>> {
+    if (assignmentIds.length === 0) {
+      return new Set();
+    }
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT a.id::text AS id
+      FROM assignments a
+      WHERE a.id = ANY(${assignmentIds}::uuid[])
+        AND ${assignmentAnchorReleasedSql('a')}
+    `);
+    return new Set(rows.map(({ id }) => id));
   }
 
   /** Finds an assignment only when it belongs to the already-visible delivery. */

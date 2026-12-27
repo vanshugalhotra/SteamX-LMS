@@ -11,13 +11,18 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn<
     (variables: { deliveryId: string; payload: CreateDeliveryAssignmentPayload }) => Promise<{
       id: string;
+      title: string;
     }>
   >(),
+  publish: vi.fn(),
+  modules: [] as unknown[],
   toastMessage: vi.fn(),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({
-  toast: { message: mocks.toastMessage },
+  toast: { message: mocks.toastMessage, success: mocks.toastSuccess, error: mocks.toastError },
 }));
 vi.mock('@/features/deliveries/queries', () => ({
   useDelivery: () => ({
@@ -32,7 +37,7 @@ vi.mock('@/features/deliveries/queries', () => ({
     refetch: vi.fn(),
   }),
   useDeliveryReleaseOutline: () => ({
-    data: { modules: [] },
+    data: { modules: mocks.modules },
     isPending: false,
     isError: false,
     refetch: vi.fn(),
@@ -78,6 +83,7 @@ vi.mock('@/features/assignments/queries', () => ({
 
 vi.mock('../queries', () => ({
   useCreateDeliveryAssignment: () => ({ mutateAsync: mocks.create, isPending: false }),
+  usePublishDeliveryAssignment: () => ({ mutateAsync: mocks.publish, isPending: false }),
 }));
 
 import { TeacherAssignmentCreatePage } from './TeacherAssignmentCreatePage';
@@ -104,31 +110,89 @@ describe('TeacherAssignmentCreatePage', () => {
   beforeEach(() => {
     mocks.create.mockReset();
     mocks.toastMessage.mockReset();
-    mocks.create.mockResolvedValue({ id: 'assignment-1' });
+    mocks.create.mockResolvedValue({ id: 'assignment-1', title: 'Reflection' });
+    mocks.publish.mockReset();
+    mocks.publish.mockResolvedValue({});
+    mocks.toastSuccess.mockReset();
+    mocks.toastError.mockReset();
+    mocks.modules = [];
   });
 
-  it('requires a blueprint item and a prompt rather than silently sending an empty blueprint', async () => {
+  it('saves an unfinished draft, but asks for everything before publishing', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Reflection');
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Create and publish' }));
 
-    expect(await screen.findByText('Add at least one question')).toBeInTheDocument();
+    expect(await screen.findByText('Enter a title')).toBeInTheDocument();
+    expect(screen.getByText('Enter a due date to publish')).toBeInTheDocument();
+    expect(screen.getByText('Add at least one question')).toBeInTheDocument();
     expect(mocks.create).not.toHaveBeenCalled();
+    const title = screen.getByRole('textbox', { name: /^Title/ });
+    expect(title).toHaveFocus();
 
+    await user.type(title, 'Reflection');
+    expect(screen.queryByText('Enter a title')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
+    expect(await screen.findByText('Created assignment detail')).toBeInTheDocument();
+    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Reflection saved as draft');
+  });
+
+  async function fillAndPublish() {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Reflection');
+    await user.type(screen.getByLabelText('Due date'), '2099-12-24T10:00');
     await user.click(screen.getByRole('button', { name: 'Text' }));
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
-    expect(await screen.findByText('Enter a question')).toBeInTheDocument();
-    expect(mocks.create).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Remove question 1' }));
-    expect(screen.getByText('Add your first question')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Remove question 1' })).not.toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Question (required)' }), 'Explain');
+    await user.click(screen.getByRole('button', { name: 'Create and publish' }));
+  }
+
+  it('creates and publishes in one step', async () => {
+    await fillAndPublish();
+    expect(await screen.findByText('Created assignment detail')).toBeInTheDocument();
+    expect(mocks.publish).toHaveBeenCalledWith({
+      deliveryId: 'delivery-1',
+      assignmentId: 'assignment-1',
+    });
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Reflection published');
+  });
+
+  it('opens the saved draft when publishing fails, so it cannot be created twice', async () => {
+    mocks.publish.mockRejectedValueOnce(new ApiError(409, 'Conflict', { code: 'CONFLICT' }));
+    await fillAndPublish();
+    expect(await screen.findByText('Created assignment detail')).toBeInTheDocument();
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.toastError.mock.calls[0][0]).toMatch(/^Saved as draft, but not published\./);
+  });
+
+  it('attaches to a lesson, marks unreleased ones and leaves out teacher-only ones', async () => {
+    const lesson = { id: 'lesson-1', title: 'Sensors', audience: 'STUDENT', released: false };
+    mocks.modules = [
+      {
+        id: 'module-1',
+        title: 'Basics',
+        lessons: [lesson, { ...lesson, id: 'lesson-2', title: 'Key', audience: 'TEACHER_ONLY' }],
+      },
+    ];
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Reflection');
+    await user.click(screen.getByRole('combobox', { name: 'Attach to' }));
+    expect(screen.queryByRole('option', { name: /Key/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'Basics › Sensors (not released)' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
+    await waitFor(() => {
+      expect(mocks.create.mock.calls[0][0].payload).toMatchObject({ lessonId: 'lesson-1' });
+    });
+    expect(mocks.create.mock.calls[0][0].payload).not.toHaveProperty('moduleId');
   });
 
   it('creates a configured text blueprint using the selected response limit', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Reflection');
+    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Reflection');
     await user.click(screen.getByRole('button', { name: 'Text' }));
     await user.type(
       screen.getByRole('textbox', { name: 'Question (required)' }),
@@ -136,7 +200,7 @@ describe('TeacherAssignmentCreatePage', () => {
     );
     await user.click(screen.getByRole('combobox', { name: 'Response size' }));
     await user.click(await screen.findByRole('option', { name: 'Short answer' }));
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith({
@@ -169,7 +233,7 @@ describe('TeacherAssignmentCreatePage', () => {
   it('serializes single-choice options, answer key, and item order', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Quiz');
+    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Quiz');
     await user.click(screen.getByRole('button', { name: 'Single choice' }));
     await user.type(
       screen.getByRole('textbox', { name: 'Question (required)' }),
@@ -178,7 +242,7 @@ describe('TeacherAssignmentCreatePage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Option 1 text' }), 'First');
     await user.type(screen.getByRole('textbox', { name: 'Option 2 text' }), 'Second');
     await user.click(screen.getByRole('radio', { name: 'Set option 2 as correct' }));
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith({
@@ -210,7 +274,7 @@ describe('TeacherAssignmentCreatePage', () => {
   it('creates a file-upload item with server-supported file and size settings', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Upload');
+    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Upload');
     await user.click(screen.getByRole('button', { name: 'File upload' }));
     await user.type(
       screen.getByRole('textbox', { name: 'Question (required)' }),
@@ -221,7 +285,7 @@ describe('TeacherAssignmentCreatePage', () => {
     await user.type(maxFiles, '2');
     await user.click(screen.getByRole('combobox', { name: 'Accepted files' }));
     await user.click(await screen.findByRole('option', { name: 'PDF only' }));
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith({
@@ -254,13 +318,13 @@ describe('TeacherAssignmentCreatePage', () => {
   it('lets teachers include and configure the default rubric', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Reflection');
+    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Reflection');
     await user.click(screen.getByRole('button', { name: 'Text' }));
     await user.type(screen.getByRole('textbox', { name: 'Question (required)' }), 'Explain');
     await user.click(screen.getByRole('switch', { name: 'Include rubric' }));
     await user.clear(screen.getByRole('textbox', { name: 'Category 1' }));
     await user.type(screen.getByRole('textbox', { name: 'Category 1' }), 'Reasoning');
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith({
@@ -294,20 +358,20 @@ describe('TeacherAssignmentCreatePage', () => {
       }),
     );
     renderPage();
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Keep my title');
+    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Keep my title');
     await user.click(screen.getByRole('button', { name: 'Text' }));
     const prompt = screen.getByRole('textbox', { name: 'Question (required)' });
     await user.type(prompt, 'Keep my prompt');
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     expect(await screen.findByText('Prompt is invalid')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Title *' })).toHaveValue('Keep my title');
+    expect(screen.getByRole('textbox', { name: /^Title/ })).toHaveValue('Keep my title');
     expect(prompt).toHaveValue('Keep my prompt');
 
     const firstId = mocks.create.mock.calls[0][0].payload.id;
     await user.clear(prompt);
     await user.type(prompt, 'Corrected prompt');
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledTimes(2);
     });
@@ -320,10 +384,10 @@ describe('TeacherAssignmentCreatePage', () => {
       new ApiError(409, 'Duplicate request', { code: 'DUPLICATE_REQUEST' }),
     );
     renderPage();
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Reflection');
+    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Reflection');
     await user.click(screen.getByRole('button', { name: 'Text' }));
     await user.type(screen.getByRole('textbox', { name: 'Question (required)' }), 'Explain');
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     expect(await screen.findByText('Assignment list')).toBeInTheDocument();
     expect(mocks.toastMessage).toHaveBeenCalledWith(
@@ -334,7 +398,7 @@ describe('TeacherAssignmentCreatePage', () => {
   it('exposes keyboard-operable item ordering controls', async () => {
     const user = userEvent.setup();
     const { container } = renderPage();
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Ordered');
+    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Ordered');
     await user.click(screen.getByRole('button', { name: 'Text' }));
     await user.type(
       screen.getAllByRole('textbox', { name: 'Question (required)' })[0],
@@ -351,7 +415,7 @@ describe('TeacherAssignmentCreatePage', () => {
     await user.keyboard('{Enter}');
     expect(screen.getByRole('button', { name: 'Move question 1 up' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Move question 2 down' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith({
         deliveryId: 'delivery-1',
