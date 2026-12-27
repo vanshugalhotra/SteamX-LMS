@@ -277,7 +277,8 @@ describe('storage cleanup queue (database)', () => {
       data: {
         objectKey,
         isPrefix: options.isPrefix ?? true,
-        queuedAt: options.queuedAt ?? new Date(),
+        // The caller reads doneAt first; a later queuedAt would break the done_at >= queued_at check.
+        queuedAt: options.queuedAt ?? options.doneAt ?? new Date(),
         doneAt: options.doneAt,
       },
     });
