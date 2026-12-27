@@ -1,17 +1,6 @@
 import { Eye, Upload } from 'lucide-react';
-import { plural } from '@/lib/plural';
 import type { AssignmentBlueprintItem, AssignmentRubricCategory } from '../model/types';
-
-type FileRules = Extract<AssignmentBlueprintItem, { type: 'FILE_UPLOAD' }>['config'];
-
-/** "PDF or image, up to 2 files, 10 MiB each". */
-function fileRules({ allowedTypes, maxFiles, maxSizeMb }: FileRules) {
-  const types = [
-    ...(allowedTypes.includes('PDF') ? ['PDF'] : []),
-    ...(allowedTypes.includes('IMAGE') ? ['image'] : []),
-  ].join(' or ');
-  return `${types || 'No file type chosen'}, up to ${plural(maxFiles, 'file')}, ${String(maxSizeMb)} MiB each`;
-}
+import { fileRulesLabel } from '../model/labels';
 
 interface Props {
   title: string;
@@ -21,13 +10,7 @@ interface Props {
   courseName?: string;
 }
 
-export function AssignmentTemplateStudentPreview({
-  title,
-  description,
-  items,
-  rubric,
-  courseName,
-}: Props) {
+export function AssignmentStudentPreview({ title, description, items, rubric, courseName }: Props) {
   return (
     <article
       aria-label="Student preview"
@@ -36,15 +19,17 @@ export function AssignmentTemplateStudentPreview({
       <div className="flex items-start gap-2.5 rounded-[14px] bg-[#D9F2EE] px-3.5 py-3 text-[13px] leading-normal text-[#0E5B51]">
         <Eye className="mt-0.5 size-4.5 shrink-0" aria-hidden="true" />
         <span>
-          <b>Read-only student preview.</b> This is how students would see a copy of this template.
-          Correct answers are never shown here.
+          <b>Read-only student preview.</b> This is what students will see. Correct answers are
+          never shown here.
         </span>
       </div>
       <header>
         <p className="m-0 text-[13px] font-semibold text-gray-500">
           {courseName?.trim() ? courseName : 'No course selected'}
         </p>
-        <h2 className="mt-1 text-2xl font-bold text-brand-navy">{title || 'Untitled template'}</h2>
+        <h2 className="mt-1 text-2xl font-bold text-brand-navy">
+          {title || 'Untitled assignment'}
+        </h2>
         {description && (
           <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-gray-600">
             {description}
@@ -87,7 +72,7 @@ export function AssignmentTemplateStudentPreview({
               {item.type === 'FILE_UPLOAD' && (
                 <div className="grid place-items-center rounded-[14px] border-[1.5px] border-dashed border-gray-300 bg-brand-tint px-4 py-5 text-center text-[13.5px] text-gray-500">
                   <Upload className="mb-2 size-5 text-brand-navy" aria-hidden="true" />
-                  <span>{fileRules(item.config)}. Students choose a file to upload here.</span>
+                  <span>{fileRulesLabel(item.config)}. Students choose a file to upload here.</span>
                 </div>
               )}
             </li>

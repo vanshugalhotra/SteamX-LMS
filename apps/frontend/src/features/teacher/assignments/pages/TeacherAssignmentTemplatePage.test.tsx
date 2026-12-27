@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
@@ -12,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   useAssignmentDefaults: vi.fn(),
   useVisibleAssignmentTemplate: vi.fn(),
   copy: vi.fn(),
+  publish: vi.fn(),
+  fetchExisting: vi.fn(),
   listRefetch: vi.fn(),
   templateRefetch: vi.fn(),
   defaultsRefetch: vi.fn(),
@@ -25,7 +28,13 @@ vi.mock('@/features/assignments/queries', () => ({
   useAssignmentDefaults: mocks.useAssignmentDefaults,
   useVisibleAssignmentTemplate: mocks.useVisibleAssignmentTemplate,
 }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../queries', () => ({
+  allDeliveryAssignmentsQueryOptions: () => ({
+    queryKey: ['existing'],
+    queryFn: mocks.fetchExisting,
+  }),
+  usePublishDeliveryAssignment: () => ({ mutateAsync: mocks.publish }),
   useCreateDeliveryAssignmentFromTemplate: () => ({
     mutateAsync: mocks.copy,
     isPending: false,
@@ -37,6 +46,7 @@ import { TeacherAssignmentTemplatePage } from './TeacherAssignmentTemplatePage';
 const delivery = {
   id: 'delivery-1',
   course: { id: 'course-1', title: 'Robotics' },
+  displayName: 'Robotics - Grade 5',
   status: 'ACTIVE',
   subscriptionActive: true,
 };
@@ -53,6 +63,8 @@ const summaries = [
     itemTypes: ['TEXT'],
     hasRubric: true,
     allowResubmission: true,
+    moduleTitle: null,
+    lessonTitle: null,
     createdAt: '',
     updatedAt: '',
   },
@@ -100,24 +112,26 @@ const defaults = {
 
 function renderPage(path = PATHS.teacher.deliveryAssignmentTemplate('delivery-1')) {
   return render(
-    <TestRouter initialEntries={[path]}>
-      <Routes>
-        <Route
-          path="/steamx/teacher/deliveries/:id/assignments/use-template"
-          element={<TeacherAssignmentTemplatePage />}
-        />
-        <Route
-          path="/steamx/teacher/deliveries/:id/assignments/:assignmentId"
-          element={<p>Copied assignment detail</p>}
-        />
-        <Route
-          path="/steamx/teacher/deliveries/:id/assignments"
-          element={<p>Assignments list</p>}
-        />
-        <Route path={PATHS.teacher.deliveries} element={<p>Deliveries index</p>} />
-        <Route path="*" element={<TeacherAssignmentTemplatePage />} />
-      </Routes>
-    </TestRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <TestRouter initialEntries={[path]}>
+        <Routes>
+          <Route
+            path="/steamx/teacher/deliveries/:id/assignments/use-template"
+            element={<TeacherAssignmentTemplatePage />}
+          />
+          <Route
+            path="/steamx/teacher/deliveries/:id/assignments/:assignmentId"
+            element={<p>Copied assignment detail</p>}
+          />
+          <Route
+            path="/steamx/teacher/deliveries/:id/assignments"
+            element={<p>Assignments list</p>}
+          />
+          <Route path={PATHS.teacher.deliveries} element={<p>Deliveries index</p>} />
+          <Route path="*" element={<TeacherAssignmentTemplatePage />} />
+        </Routes>
+      </TestRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -161,7 +175,10 @@ describe('TeacherAssignmentTemplatePage', () => {
         : { data: undefined, isPending: false, isError: false },
     );
     mocks.copy.mockReset();
-    mocks.copy.mockResolvedValue({ id: 'assignment-2' });
+    mocks.copy.mockResolvedValue({ id: 'assignment-2', title: 'My reflection' });
+    mocks.publish.mockReset();
+    mocks.fetchExisting.mockReset();
+    mocks.fetchExisting.mockResolvedValue([]);
     mocks.listRefetch.mockReset();
     mocks.templateRefetch.mockReset();
     mocks.defaultsRefetch.mockReset();
@@ -170,14 +187,14 @@ describe('TeacherAssignmentTemplatePage', () => {
   it('requests only ACTIVE templates for the loaded delivery course', async () => {
     renderPage();
     expect(await screen.findByText('Design reflection')).toBeInTheDocument();
-    expect(mocks.useActiveAssignmentTemplates).toHaveBeenCalledWith('course-1', true);
+    expect(mocks.useActiveAssignmentTemplates).toHaveBeenCalledWith('course-1');
     expect(screen.getAllByRole('radio')).toHaveLength(1);
   });
 
   it('shows loading and empty template states', async () => {
     setListState({ data: undefined, isPending: true });
     const loading = renderPage();
-    expect(screen.getByRole('status')).toHaveTextContent('Loading active templates');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading templates');
     loading.unmount();
 
     setListState({ data: [] });
@@ -249,13 +266,11 @@ describe('TeacherAssignmentTemplatePage', () => {
       refetch: vi.fn(),
     });
     renderPage();
-    expect(
-      screen.getByText('Templates can only be used with an active delivery.'),
-    ).toBeInTheDocument();
-    expect(mocks.useActiveAssignmentTemplates).toHaveBeenCalledWith('course-1', false);
+    expect(screen.getByText(/This delivery is inactive\./)).toBeInTheDocument();
+    expect(mocks.useActiveAssignmentTemplates).not.toHaveBeenCalled();
   });
 
-  it('sends only supported copy overrides, navigates on success, and exposes back navigation', async () => {
+  it('shows the questions, starts from the template text and sends what was changed', async () => {
     const user = userEvent.setup();
     renderPage();
     expect(
@@ -264,16 +279,21 @@ describe('TeacherAssignmentTemplatePage', () => {
       }),
     ).toHaveAttribute('href', PATHS.teacher.deliveryAssignments('delivery-1'));
     await user.click(await screen.findByRole('radio', { name: 'Use Design reflection' }));
-    expect(await screen.findByText('Copy details')).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Title override' }), 'My reflection');
-    await user.type(screen.getByRole('textbox', { name: 'Description override' }), 'My notes');
+    expect(await screen.findByText('1. Explain your approach')).toBeInTheDocument();
+    const title = screen.getByRole('textbox', { name: /^Title/ });
+    expect(title).toHaveValue('Design reflection');
+    await user.clear(title);
+    await user.type(title, 'My reflection');
+    const description = screen.getByRole('textbox', { name: 'Description' });
+    expect(description).toHaveValue('Explain your process.');
+    await user.clear(description);
     const due = screen.getByLabelText('Due date');
     await user.type(due, '2026-12-24T10:00');
-    await user.click(screen.getByRole('checkbox', { name: 'Allow resubmission' }));
+    await user.click(screen.getByRole('checkbox', { name: /^Allow resubmission/ }));
     await user.click(screen.getByRole('switch', { name: 'Customize rubric' }));
     await user.clear(screen.getByRole('textbox', { name: 'Category 1' }));
     await user.type(screen.getByRole('textbox', { name: 'Category 1' }), 'Reasoning');
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     await waitFor(() => {
       expect(mocks.copy).toHaveBeenCalledWith({
@@ -281,7 +301,7 @@ describe('TeacherAssignmentTemplatePage', () => {
         payload: {
           templateId: 'template-1',
           title: 'My reflection',
-          description: 'My notes',
+          description: null,
           dueAt: new Date('2026-12-24T10:00').toISOString(),
           allowResubmission: false,
           rubric: [
@@ -305,9 +325,10 @@ describe('TeacherAssignmentTemplatePage', () => {
     );
     renderPage();
     await user.click(await screen.findByRole('radio', { name: 'Use Design reflection' }));
-    const titleInput = await screen.findByRole('textbox', { name: 'Title override' });
+    const titleInput = await screen.findByRole('textbox', { name: /^Title/ });
+    await user.clear(titleInput);
     await user.type(titleInput, 'Keep this override');
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
     expect(
       await screen.findByText('This template has already been copied to this delivery.'),
     ).toBeInTheDocument();
@@ -316,18 +337,38 @@ describe('TeacherAssignmentTemplatePage', () => {
     mocks.copy.mockRejectedValueOnce(
       new ApiError(409, 'Inactive', { code: 'DELIVERY_NOT_ACTIVE' }),
     );
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
-    expect(
-      await screen.findByText('This delivery is no longer active. Return to its assignment list.'),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
+    expect(await screen.findByText('This delivery is inactive.')).toBeInTheDocument();
 
     mocks.copy.mockRejectedValueOnce(
       new ApiError(403, 'Expired', { code: 'SUBSCRIPTION_EXPIRED' }),
     );
-    await user.click(screen.getByRole('button', { name: 'Create assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
     expect(
-      await screen.findByText('The course subscription has expired. Contact your administrator.'),
+      await screen.findByText("This school's subscription for this course is no longer active."),
     ).toBeInTheDocument();
+  });
+
+  it('groups templates by module, searches them and links to a copy made earlier', async () => {
+    mocks.fetchExisting.mockResolvedValue([{ id: 'assignment-9', sourceTemplateId: 'template-1' }]);
+    setListState({
+      data: [
+        ...summaries,
+        { ...summaries[0], id: 'template-2', title: 'Sensor quiz', moduleTitle: 'Module 1' },
+      ],
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(
+      await screen.findByRole('link', { name: 'Already used in this delivery' }),
+    ).toHaveAttribute('href', PATHS.teacher.deliveryAssignment('delivery-1', 'assignment-9'));
+    expect(screen.queryByRole('radio', { name: 'Use Design reflection' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Module 1' })).toBeInTheDocument();
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search templates' }), 'sensor');
+    expect(screen.getByRole('radio', { name: 'Use Sensor quiz' })).toBeInTheDocument();
+    expect(screen.queryByText('Design reflection')).not.toBeInTheDocument();
   });
 
   it('handles a missing delivery route parameter and links back to deliveries', async () => {

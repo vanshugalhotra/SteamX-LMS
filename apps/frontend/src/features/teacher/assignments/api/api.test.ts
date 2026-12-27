@@ -8,7 +8,6 @@ import {
   fetchAllDeliveryAssignments,
   fetchDeliveryAssignment,
   fetchDeliveryAssignments,
-  buildTeacherSubmissionListSearchParams,
   fetchTeacherSubmission,
   fetchTeacherSubmissionFileDownload,
   fetchTeacherSubmissions,
@@ -158,24 +157,13 @@ describe('delivery assignment API', () => {
     });
   });
 
-  it('builds server-side submission filters and pagination', () => {
-    expect(
-      buildTeacherSubmissionListSearchParams({
-        page: 2,
-        limit: 20,
-        state: 'GRADED',
-      }).toString(),
-    ).toBe('page=2&limit=20&state=GRADED');
-  });
-
   it('fetches submission roster detail and authorized download URL', async () => {
     await fetchTeacherSubmissions('delivery-1', 'assignment-1', {
       page: 1,
       limit: 20,
-      state: 'SUBMITTED',
     });
     expect(mockedApiFetch).toHaveBeenCalledWith(
-      '/deliveries/delivery-1/assignments/assignment-1/submissions?page=1&limit=20&state=SUBMITTED',
+      '/deliveries/delivery-1/assignments/assignment-1/submissions?page=1&limit=20',
     );
 
     await fetchTeacherSubmission('delivery-1', 'assignment-1', 'submission-1');
@@ -194,7 +182,7 @@ describe('delivery assignment API', () => {
     );
   });
 
-  it('loads all pages of graded submissions for a complete class average', async () => {
+  it('loads the whole class across pages', async () => {
     mockedApiFetch
       .mockResolvedValueOnce({
         items: [
@@ -231,9 +219,7 @@ describe('delivery assignment API', () => {
         total: 101,
       });
 
-    await expect(
-      fetchAllTeacherSubmissions('delivery-1', 'assignment-1', 'GRADED'),
-    ).resolves.toEqual(
+    await expect(fetchAllTeacherSubmissions('delivery-1', 'assignment-1')).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ studentId: 'student-1' }),
         expect.objectContaining({ studentId: 'student-2' }),
@@ -241,11 +227,11 @@ describe('delivery assignment API', () => {
     );
     expect(mockedApiFetch).toHaveBeenNthCalledWith(
       1,
-      '/deliveries/delivery-1/assignments/assignment-1/submissions?page=1&limit=100&state=GRADED',
+      '/deliveries/delivery-1/assignments/assignment-1/submissions?page=1&limit=100',
     );
     expect(mockedApiFetch).toHaveBeenNthCalledWith(
       2,
-      '/deliveries/delivery-1/assignments/assignment-1/submissions?page=2&limit=100&state=GRADED',
+      '/deliveries/delivery-1/assignments/assignment-1/submissions?page=2&limit=100',
     );
   });
 

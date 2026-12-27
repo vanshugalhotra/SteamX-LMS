@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { deliveryReadKeys } from '@/features/deliveries/queries';
 import { studentCourseKeys, studentDeliveryKeys } from '@/features/student/queries';
 import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
@@ -7,11 +13,11 @@ import {
   createDeliveryAssignment,
   createDeliveryAssignmentFromTemplate,
   deleteDeliveryAssignment,
+  fetchAllDeliveryAssignments,
   fetchAllTeacherSubmissions,
   fetchDeliveryAssignment,
   fetchDeliveryAssignments,
   fetchTeacherSubmission,
-  fetchTeacherSubmissions,
   gradeTeacherSubmission,
   publishDeliveryAssignment,
   unpublishDeliveryAssignment,
@@ -22,18 +28,19 @@ import type {
   CreateDeliveryAssignmentFromTemplatePayload,
   DeliveryAssignmentListParams,
   GradeTeacherSubmissionPayload,
-  TeacherSubmissionListParams,
   UpdateDeliveryAssignmentPayload,
 } from './model/types';
 
 export const teacherAssignmentKeys = {
-  all: ['teacher-delivery-assignments'] as const,
+  all: deliveryReadKeys.assignments,
   list: (deliveryId: string, params: DeliveryAssignmentListParams) =>
     [...teacherAssignmentKeys.all, 'list', deliveryId, params] as const,
+  listAll: (deliveryId: string) =>
+    [...teacherAssignmentKeys.all, 'list', deliveryId, 'all'] as const,
   detail: (deliveryId: string, assignmentId: string) =>
     [...teacherAssignmentKeys.all, 'detail', deliveryId, assignmentId] as const,
-  submissions: (deliveryId: string, assignmentId: string, params: TeacherSubmissionListParams) =>
-    [...teacherAssignmentKeys.all, 'submissions', deliveryId, assignmentId, params] as const,
+  submissions: (deliveryId: string, assignmentId: string) =>
+    [...teacherAssignmentKeys.all, 'submissions', deliveryId, assignmentId] as const,
   submissionDetail: (deliveryId: string, assignmentId: string, submissionId: string) =>
     [
       ...teacherAssignmentKeys.all,
@@ -53,6 +60,15 @@ export function useDeliveryAssignments(deliveryId: string, params: DeliveryAssig
   });
 }
 
+/** Every assignment of a delivery, for pages that filter in the browser. */
+export function allDeliveryAssignmentsQueryOptions(deliveryId: string) {
+  return queryOptions({
+    queryKey: teacherAssignmentKeys.listAll(deliveryId),
+    queryFn: () => fetchAllDeliveryAssignments(deliveryId),
+    enabled: deliveryId !== '',
+  });
+}
+
 export function useDeliveryAssignment(deliveryId: string, assignmentId: string) {
   return useQuery({
     queryKey: teacherAssignmentKeys.detail(deliveryId, assignmentId),
@@ -61,30 +77,11 @@ export function useDeliveryAssignment(deliveryId: string, assignmentId: string) 
   });
 }
 
-export function useTeacherSubmissions(
-  deliveryId: string,
-  assignmentId: string,
-  params: TeacherSubmissionListParams,
-) {
+/** Every student of the delivery, with or without a submission. */
+export function useTeacherSubmissions(deliveryId: string, assignmentId: string) {
   return useQuery({
-    queryKey: teacherAssignmentKeys.submissions(deliveryId, assignmentId, params),
-    queryFn: () => fetchTeacherSubmissions(deliveryId, assignmentId, params),
-    enabled: deliveryId !== '' && assignmentId !== '',
-  });
-}
-
-export function useAllTeacherSubmissions(
-  deliveryId: string,
-  assignmentId: string,
-  state: 'GRADED',
-) {
-  return useQuery({
-    queryKey: teacherAssignmentKeys.submissions(deliveryId, assignmentId, {
-      page: 0,
-      limit: 0,
-      state,
-    }),
-    queryFn: () => fetchAllTeacherSubmissions(deliveryId, assignmentId, state),
+    queryKey: teacherAssignmentKeys.submissions(deliveryId, assignmentId),
+    queryFn: () => fetchAllTeacherSubmissions(deliveryId, assignmentId),
     enabled: deliveryId !== '' && assignmentId !== '',
   });
 }
@@ -125,12 +122,7 @@ export function useGradeTeacherSubmission() {
           ),
         }),
         queryClient.invalidateQueries({
-          queryKey: [
-            ...teacherAssignmentKeys.all,
-            'submissions',
-            variables.deliveryId,
-            variables.assignmentId,
-          ],
+          queryKey: teacherAssignmentKeys.submissions(variables.deliveryId, variables.assignmentId),
         }),
         // Graded counts live on the assignment, its lists and the dashboard.
         queryClient.invalidateQueries({

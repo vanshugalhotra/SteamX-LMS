@@ -1,43 +1,62 @@
 import { useQueries } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useOutletContext } from 'react-router';
-import { ClipboardList } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { ErrorState } from '@/components/ui/error-state';
-import { ListToolbar } from '@/components/list/ListToolbar';
-import { Pagination } from '@/components/ui/pagination';
-import { SearchBox } from '@/components/list/ListToolbar';
+import { useOutletContext } from 'react-router';
+import { ListResults } from '@/components/list/ListResults';
+import { ListEmptyState, ListError } from '@/components/list/ListStates';
+import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/choice';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
+import { getDeliveryStatus, isDeliveryBlocked } from '@/features/deliveries/model/status';
+import type { Delivery } from '@/features/deliveries/model/types';
 import { useTeacherDeliverySearch } from '@/features/teacher/deliveries/queries';
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import type { TeacherOutletContext } from '../../components/TeacherLayout';
-import { fetchAllDeliveryAssignments } from '../api/api';
-import { PATHS } from '@/lib/paths';
-import { useListParams } from '@/lib/use-list-params';
-import {
-  getDeliveryWriteBlocker,
-  TEACHER_ASSIGNMENT_PAGE_SIZE,
-  TEACHER_ASSIGNMENT_STATUS_FILTERS,
-} from '../config';
-import type { DeliveryAssignmentStatusFilter, DeliveryAssignmentSummary } from '../model/types';
-import { AssignmentLifecycleActions } from '../components/AssignmentLifecycleActions';
-import { formatDate } from '@/lib/date-helper';
+import { AssignmentRow } from '../components/AssignmentRow';
+import { NewAssignmentButtons } from '../components/NewAssignmentButtons';
+import { ASSIGNMENT_VIEWS, TEACHER_ASSIGNMENT_PAGE_SIZE, type AssignmentView } from '../config';
+import { countToGrade } from '../model/assignment';
+import { isDueWithinWeek } from '../model/due-date';
+import type { DeliveryAssignmentSummary } from '../model/types';
+import { allDeliveryAssignmentsQueryOptions } from '../queries';
 
-interface WorkspaceAssignment {
-  deliveryId: string;
-  deliveryName: string;
-  blockedReason: string | null;
+type WorkspaceView = AssignmentView | 'DUE_THIS_WEEK';
+
+/** "Due this week" is opened from its number in the header, not from the toolbar. */
+const VIEWS: { value: WorkspaceView }[] = [...ASSIGNMENT_VIEWS, { value: 'DUE_THIS_WEEK' }];
+const PAST_OPTIONS = [{ value: 'hide' }, { value: 'show' }] as const;
+
+interface WorkspaceRow {
+  delivery: Delivery;
   assignment: DeliveryAssignmentSummary;
 }
 
-function formatDueDate(value: string | null) {
-  if (!value) return 'No due date';
-  return `Due ${formatDate(value, 'en')}`;
+function isInView({ delivery, assignment }: WorkspaceRow, view: WorkspaceView) {
+  if (view === 'ALL') return true;
+  // Nothing can be graded or handed in for a past delivery.
+  if (view === 'TO_GRADE') return !isDeliveryBlocked(delivery) && countToGrade(assignment) > 0;
+  if (view === 'DUE_THIS_WEEK') {
+    return (
+      !isDeliveryBlocked(delivery) &&
+      assignment.status === 'PUBLISHED' &&
+      isDueWithinWeek(assignment.dueAt)
+    );
+  }
+  return assignment.status === view;
+}
+
+function deliveryContext(delivery: Delivery) {
+  return isDeliveryBlocked(delivery)
+    ? `${delivery.displayName} · ${getDeliveryStatus(delivery).label}`
+    : delivery.displayName;
 }
 
 export function TeacherAssignmentWorkspacePage() {
-  const { search, setSearch, q, filter, setFilter, page, setPage } =
-    useListParams<DeliveryAssignmentStatusFilter>('ALL');
+  const list = useUrlListParams();
+  const [view, setView] = list.option('view', VIEWS);
+  const [past, setPast] = list.option('past', PAST_OPTIONS);
   const outletContext = useOutletContext<TeacherOutletContext | null>();
   const headerSlot = outletContext?.headerSlot ?? null;
   const setHeaderSlotActive = outletContext?.setHeaderSlotActive;
@@ -51,53 +70,87 @@ export function TeacherAssignmentWorkspacePage() {
   }, [setHeaderSlotActive]);
 
   const deliveries = useTeacherDeliverySearch(undefined, true);
-  const deliveryItems = deliveries.data ?? [];
-  const assignmentQueries = useQueries({
-    queries: deliveryItems.map((delivery) => ({
-      queryKey: ['teacher-delivery-assignments', 'workspace', delivery.id, filter],
-      queryFn: () =>
-        fetchAllDeliveryAssignments(delivery.id, filter === 'ALL' ? undefined : filter),
-    })),
+  const currentDeliveries = (deliveries.data ?? []).filter((item) => !isDeliveryBlocked(item));
+  const shownDeliveries = past === 'show' ? (deliveries.data ?? []) : currentDeliveries;
+  const queries = useQueries({
+    queries: shownDeliveries.map((delivery) => allDeliveryAssignmentsQueryOptions(delivery.id)),
   });
+  const loaded = shownDeliveries.map((delivery, index) => ({ delivery, query: queries[index] }));
 
-  const isPending = deliveries.isPending || assignmentQueries.some((query) => query.isPending);
-  const error = deliveries.error ?? assignmentQueries.find((query) => query.error)?.error;
-  const rows: WorkspaceAssignment[] = deliveryItems.flatMap((delivery, index) =>
-    (assignmentQueries[index]?.data ?? []).map((assignment) => ({
-      deliveryId: delivery.id,
-      deliveryName: delivery.displayName,
-      blockedReason: getDeliveryWriteBlocker(delivery),
-      assignment,
-    })),
+  const isPending = deliveries.isPending || queries.some((query) => query.isPending);
+  const failed = loaded.filter(({ query }) => query.isError);
+  const rows: WorkspaceRow[] = loaded.flatMap(({ delivery, query }) =>
+    (query.data ?? []).map((assignment) => ({ delivery, assignment })),
   );
-  const normalizedSearch = q.toLowerCase();
-  const visibleRows = normalizedSearch
-    ? rows.filter((row) =>
-        `${row.assignment.title} ${row.deliveryName}`.toLowerCase().includes(normalizedSearch),
-      )
-    : rows;
+  const search = list.q.toLowerCase();
+  const visibleRows = rows.filter(
+    (row) =>
+      isInView(row, view) &&
+      `${row.assignment.title} ${row.delivery.displayName}`.toLowerCase().includes(search),
+  );
   const pageRows = visibleRows.slice(
-    (page - 1) * TEACHER_ASSIGNMENT_PAGE_SIZE,
-    page * TEACHER_ASSIGNMENT_PAGE_SIZE,
+    (list.page - 1) * TEACHER_ASSIGNMENT_PAGE_SIZE,
+    list.page * TEACHER_ASSIGNMENT_PAGE_SIZE,
   );
 
-  useEffect(() => {
-    const maxPage = Math.max(1, Math.ceil(visibleRows.length / TEACHER_ASSIGNMENT_PAGE_SIZE));
-    if (page > maxPage) setPage(maxPage);
-  }, [visibleRows.length, page, setPage]);
-  const retry = () => {
-    void Promise.all([deliveries.refetch(), ...assignmentQueries.map((query) => query.refetch())]);
-  };
+  const rowsIn = (counted: WorkspaceView) => rows.filter((row) => isInView(row, counted));
+  const numbers: { view: WorkspaceView; label: string; count: number }[] = [
+    {
+      view: 'TO_GRADE',
+      label: 'To grade',
+      count: rowsIn('TO_GRADE').reduce((sum, row) => sum + countToGrade(row.assignment), 0),
+    },
+    { view: 'DUE_THIS_WEEK', label: 'Due this week', count: rowsIn('DUE_THIS_WEEK').length },
+    { view: 'DRAFT', label: 'Drafts', count: rowsIn('DRAFT').length },
+  ];
+
+  let content;
+  if (isPending) {
+    content = (
+      <p role="status" aria-label="Loading assignments" className="p-8 text-center text-sm">
+        Loading assignments…
+      </p>
+    );
+  } else if (deliveries.isError) {
+    content = <ListError error={deliveries.error} onRetry={() => void deliveries.refetch()} />;
+  } else if (pageRows.length > 0) {
+    content = (
+      <div className="space-y-3">
+        {pageRows.map(({ delivery, assignment }) => (
+          <AssignmentRow
+            key={assignment.id}
+            delivery={delivery}
+            assignment={assignment}
+            context={deliveryContext(delivery)}
+          />
+        ))}
+      </div>
+    );
+  } else if (failed.length === 0 || rows.length > 0) {
+    content = (
+      <ListEmptyState
+        plural="assignments"
+        description={
+          currentDeliveries.length > 0
+            ? 'Create one from scratch, or start from a template.'
+            : 'You have no active deliveries. Ask your SteamX admin to add you to one.'
+        }
+        hasFilters={view !== 'ALL' || list.q !== ''}
+        onClearFilters={list.clear}
+      />
+    );
+  }
 
   return (
     <section className="space-y-6" aria-labelledby="teacher-assignment-workspace-title">
       {headerSlot &&
         createPortal(
           <SearchBox
-            value={search}
-            onChange={setSearch}
+            value={list.search}
+            onChange={list.setSearch}
             placeholder="Search classes and assignments"
             label="Search classes and assignments"
+            maxLength={LIST_SEARCH_MAX_LENGTH}
             shortcut
             iconPosition="start"
           />,
@@ -109,124 +162,82 @@ export function TeacherAssignmentWorkspacePage() {
           <h1 id="teacher-assignment-workspace-title" className="text-2xl font-semibold">
             Assignments
           </h1>
-          <p className="mt-1 text-sm">Set work for your classes and track what is open.</p>
-          <div className="mt-6">
-            <p className="text-2xl font-semibold">{isPending ? '—' : visibleRows.length}</p>
-            <p className="mt-1 text-xs">
-              {filter === 'ALL' ? 'Open now' : `${filter.toLowerCase()} assignments`}
-            </p>
+          <p className="mt-1 text-sm">Set work for your classes and grade it.</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {numbers.map((number) => (
+              <button
+                key={number.view}
+                type="button"
+                aria-pressed={view === number.view}
+                onClick={() => {
+                  setView(view === number.view ? 'ALL' : number.view);
+                }}
+                className="min-w-28 rounded-xl bg-white/60 px-4 py-3 text-left outline-none hover:bg-white/80 focus-visible:ring-4 focus-visible:ring-ring/40 aria-pressed:bg-white"
+              >
+                <span className="block text-2xl font-semibold">
+                  {isPending ? '—' : number.count}
+                </span>
+                <span className="text-xs">{number.label}</span>
+              </button>
+            ))}
           </div>
         </div>
       </BrandBackdrop>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <ListToolbar
           variant="segmented"
-          filters={TEACHER_ASSIGNMENT_STATUS_FILTERS}
-          filter={filter}
-          onFilterChange={(value) => {
-            setFilter(value);
-            setPage(1);
-          }}
-          filterLabel="Filter by assignment status"
+          className="flex-wrap"
+          filters={ASSIGNMENT_VIEWS}
+          filter={view}
+          onFilterChange={setView}
+          filterLabel="Filter assignments"
         />
+        <Checkbox
+          label="Include past deliveries"
+          checked={past === 'show'}
+          onChange={(event) => {
+            setPast(event.target.checked ? 'show' : 'hide');
+          }}
+        />
+        <div className="ml-auto">
+          <NewAssignmentButtons deliveries={currentDeliveries} />
+        </div>
       </div>
 
-      {isPending ? (
-        <p role="status" aria-label="Loading assignments" className="p-8 text-center text-sm">
-          Loading assignments…
-        </p>
-      ) : error ? (
-        <ErrorState error={error} onRetry={retry} />
-      ) : pageRows.length ? (
-        <section aria-label="Assignment results" className="space-y-3">
-          {pageRows.map(({ deliveryId, deliveryName, blockedReason, assignment }) => (
-            <article
-              key={assignment.id}
-              className="rounded-2xl border border-gray-200 bg-white p-5"
+      {failed.map(({ delivery, query }) => (
+        <Alert
+          key={delivery.id}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={query.isFetching}
+              onClick={() => void query.refetch()}
             >
-              <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-teal-100 text-brand-navy">
-                  <ClipboardList className="size-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <Link
-                        to={PATHS.teacher.deliveryAssignment(deliveryId, assignment.id)}
-                        state={{ from: PATHS.teacher.assignments }}
-                        className="text-sm font-semibold text-brand-navy underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
-                      >
-                        {assignment.title}
-                      </Link>
-                      <p className="mt-1 text-xs text-gray-600">{deliveryName}</p>
-                      <p className="mt-1 text-xs text-gray-600">
-                        {formatDueDate(assignment.dueAt)}
-                      </p>
-                    </div>
-                    <Badge
-                      variant={
-                        assignment.status === 'PUBLISHED'
-                          ? 'success'
-                          : assignment.status === 'DRAFT'
-                            ? 'warning'
-                            : 'neutral'
-                      }
-                    >
-                      {assignment.status === 'PUBLISHED'
-                        ? 'Open'
-                        : assignment.status === 'DRAFT'
-                          ? 'Draft'
-                          : 'Closed'}
-                    </Badge>
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {assignment.submissionCount > 0 && (
-                      <Link
-                        to={PATHS.teacher.deliveryAssignmentSubmissions(deliveryId, assignment.id)}
-                        className="inline-flex h-9 items-center rounded-lg bg-brand-navy px-4 text-sm font-medium text-white outline-none hover:bg-brand-navy/90 focus-visible:ring-4 focus-visible:ring-ring/40"
-                      >
-                        Grade submissions
-                      </Link>
-                    )}
-                    <Link
-                      to={PATHS.teacher.deliveryAssignmentEdit(deliveryId, assignment.id)}
-                      className="inline-flex h-9 items-center rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-foreground outline-none hover:bg-gray-100 focus-visible:ring-4 focus-visible:ring-ring/40"
-                    >
-                      Edit
-                    </Link>
-                    <AssignmentLifecycleActions
-                      deliveryId={deliveryId}
-                      assignmentId={assignment.id}
-                      title={assignment.title}
-                      status={assignment.status}
-                      submissionCount={assignment.submissionCount}
-                      className="contents"
-                      blockedReason={blockedReason}
-                    />
-                  </div>
-                </div>
-              </div>
-            </article>
-          ))}
-          {visibleRows.length > TEACHER_ASSIGNMENT_PAGE_SIZE && (
-            <Pagination
-              page={page}
-              limit={TEACHER_ASSIGNMENT_PAGE_SIZE}
-              total={visibleRows.length}
-              onPageChange={setPage}
-            />
-          )}
-        </section>
-      ) : (
-        <div className="rounded-2xl bg-gray-50 px-6 py-12 text-center">
-          <p className="text-sm font-semibold">
-            {filter === 'ALL'
-              ? 'No assignments exist for your deliveries.'
-              : 'No assignments match this status.'}
-          </p>
-        </div>
-      )}
+              Retry
+            </Button>
+          }
+        >
+          Couldn&apos;t load {delivery.displayName}.
+        </Alert>
+      ))}
+      <ListResults
+        label="Assignment results"
+        data={
+          isPending
+            ? undefined
+            : {
+                page: list.page,
+                limit: TEACHER_ASSIGNMENT_PAGE_SIZE,
+                total: visibleRows.length,
+              }
+        }
+        isRefreshing={false}
+        onPageChange={list.setPage}
+      >
+        {content}
+      </ListResults>
     </section>
   );
 }

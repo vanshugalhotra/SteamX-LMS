@@ -17,7 +17,12 @@ import type {
 } from '../model/types';
 
 export function buildDeliveryAssignmentListSearchParams(params: DeliveryAssignmentListParams) {
-  return buildListSearchParams(params.page, params.limit, { status: params.status });
+  return buildListSearchParams(params.page, params.limit, {
+    status: params.status,
+    needsGrading: params.needsGrading ? 'true' : undefined,
+    q: params.q,
+    sort: params.sort,
+  });
 }
 
 export function fetchDeliveryAssignments(deliveryId: string, params: DeliveryAssignmentListParams) {
@@ -33,15 +38,11 @@ export function fetchDeliveryAssignment(deliveryId: string, assignmentId: string
   );
 }
 
-export async function fetchAllDeliveryAssignments(
-  deliveryId: string,
-  status?: import('../model/types').DeliveryAssignmentStatus,
-) {
+export async function fetchAllDeliveryAssignments(deliveryId: string) {
   const pageSize = 100;
   const firstPage = await fetchDeliveryAssignments(deliveryId, {
     page: 1,
     limit: pageSize,
-    ...(status ? { status } : {}),
   });
   const assignments = [...firstPage.items];
   const pageCount = Math.ceil(firstPage.total / firstPage.limit);
@@ -50,7 +51,6 @@ export async function fetchAllDeliveryAssignments(
     const nextPage = await fetchDeliveryAssignments(deliveryId, {
       page,
       limit: pageSize,
-      ...(status ? { status } : {}),
     });
     assignments.push(...nextPage.items);
   }
@@ -114,31 +114,23 @@ export function deleteDeliveryAssignment(deliveryId: string, assignmentId: strin
   });
 }
 
-export function buildTeacherSubmissionListSearchParams(params: TeacherSubmissionListParams) {
-  return buildListSearchParams(params.page, params.limit, { state: params.state, q: params.q });
-}
-
 export function fetchTeacherSubmissions(
   deliveryId: string,
   assignmentId: string,
   params: TeacherSubmissionListParams,
 ) {
-  const search = buildTeacherSubmissionListSearchParams(params);
+  const search = buildListSearchParams(params.page, params.limit);
   return apiFetch<Paginated<TeacherSubmissionListItem>>(
     `${TEACHER_SUBMISSION_ENDPOINTS.list(deliveryId, assignmentId)}?${search.toString()}`,
   );
 }
 
-export async function fetchAllTeacherSubmissions(
-  deliveryId: string,
-  assignmentId: string,
-  state: NonNullable<TeacherSubmissionListParams['state']>,
-) {
+/** The whole class: the grading page filters, sorts and counts in the browser. */
+export async function fetchAllTeacherSubmissions(deliveryId: string, assignmentId: string) {
   const limit = 100;
   const firstPage = await fetchTeacherSubmissions(deliveryId, assignmentId, {
     page: 1,
     limit,
-    state,
   });
   const submissions = [...firstPage.items];
   const pageCount = Math.ceil(firstPage.total / firstPage.limit);
@@ -147,7 +139,6 @@ export async function fetchAllTeacherSubmissions(
     const nextPage = await fetchTeacherSubmissions(deliveryId, assignmentId, {
       page,
       limit,
-      state,
     });
     submissions.push(...nextPage.items);
   }

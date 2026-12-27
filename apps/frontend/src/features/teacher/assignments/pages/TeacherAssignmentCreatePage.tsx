@@ -1,153 +1,281 @@
-import { useCallback, useMemo, useState, type SubmitEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useMemo, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import { toast } from 'sonner';
+import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { FormSection } from '@/components/form/FormSection';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
+import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
+import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { Button } from '@/components/ui/button';
-import { AssignmentBlueprintEditor } from '@/features/assignments/components/AssignmentBlueprintEditor';
-import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
-import { useAssignmentDefaults } from '@/features/assignments/queries';
-import type {
-  AssignmentDefaults,
-  AssignmentRubricCategory,
-} from '@/features/assignments/model/types';
+import { ActionError, ErrorState, type ActionFailure } from '@/components/ui/error-state';
+import { FormField } from '@/components/ui/form-field';
+import { RecordError } from '@/components/ui/record-error';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { AssignmentStudentPreview } from '@/features/assignments/components/AssignmentStudentPreview';
 import {
   mapServerBlueprintErrors,
   toBlueprintItemsPayload,
   toRubricPayload,
   validateBlueprint,
 } from '@/features/assignments/model/blueprint-form';
-import type { ClientBlueprintItem } from '@/features/assignments/model/blueprint';
-import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
-import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
-import { staticOptionSearch } from '@/components/ui/async-select-utils';
-import { toast } from 'sonner';
-import { Textarea } from '@/components/ui/textarea';
-import { Checkbox } from '@/components/ui/choice';
-import { ActionError, ErrorState, type ActionFailure } from '@/components/ui/error-state';
-import { RecordError } from '@/components/ui/record-error';
-import { FormSection } from '@/components/form/FormSection';
-import { FormPageLayout } from '@/components/form/FormPageLayout';
-import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
+import type { AssignmentDefaults } from '@/features/assignments/model/types';
+import { useAssignmentDefaults } from '@/features/assignments/queries';
+import { getReturnPath } from '@/features/auth/model/redirects';
+import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
+import { isDeliveryBlocked } from '@/features/deliveries/model/status';
+import type { Delivery, ReleaseModule } from '@/features/deliveries/model/types';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 import { API_ERROR_CODE, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
-import { PastDueWarning } from '../components/PastDueWarning';
+import { useFocusFirstError } from '@/lib/use-focus-first-error';
+import {
+  AssignmentContentFields,
+  type AssignmentContentValues,
+} from '../components/AssignmentContentFields';
+import { AssignmentDetailsFields } from '../components/AssignmentDetailsFields';
+import { CreateAssignmentButtons } from '../components/CreateAssignmentButtons';
+import { hasSingleChoice } from '../model/assignment';
+import {
+  toDetailsPayload,
+  validateDetails,
+  type AssignmentDetailsValues,
+} from '../model/details-form';
 import { useCreateDeliveryAssignment } from '../queries';
+import { useFinishCreate } from '../use-finish-create';
 
-export function TeacherAssignmentCreatePage() {
-  const { id = '' } = useParams();
+const EMPTY_DETAILS: AssignmentDetailsValues = {
+  title: '',
+  description: '',
+  dueAt: '',
+  allowResubmission: false,
+};
+const EMPTY_CONTENT: AssignmentContentValues = { items: [], rubric: null };
+
+/** Each module, then its lessons. Work on a teacher-only lesson could never be published. */
+function attachOptions(modules: ReleaseModule[]): AsyncOption[] {
+  return [
+    { value: '', label: 'Whole course' },
+    ...modules.flatMap((module) => [
+      { value: module.id, label: module.title },
+      ...module.lessons
+        .filter((lesson) => lesson.audience === 'STUDENT')
+        .map((lesson) => ({
+          value: lesson.id,
+          label: `${module.title} › ${lesson.title}${lesson.released ? '' : ' (not released)'}`,
+        })),
+    ]),
+  ];
+}
+
+function CreateForm({
+  delivery,
+  defaults,
+  from,
+}: {
+  delivery: Delivery;
+  defaults: AssignmentDefaults;
+  from: string;
+}) {
   const navigate = useNavigate();
-  const delivery = useDelivery(id);
-  const outline = useDeliveryReleaseOutline(id);
-  const defaults = useAssignmentDefaults();
+  const outline = useDeliveryReleaseOutline(delivery.id);
   const create = useCreateDeliveryAssignment();
   const createAttempt = useCreateAttemptId();
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [dueAt, setDueAt] = useState('');
-  const [allowResubmission, setAllowResubmission] = useState(false);
-  const [blueprintItems, setBlueprintItems] = useState<ClientBlueprintItem[]>([]);
-  const [rubric, setRubric] = useState<AssignmentRubricCategory[] | null>(null);
-  const [moduleId, setModuleId] = useState('');
-  const [lessonId, setLessonId] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [blueprintErrors, setBlueprintErrors] = useState<Record<string, string>>({});
+  const finish = useFinishCreate(delivery.id, from);
+  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>();
+  const [view, setView] = useState<'build' | 'preview'>('build');
+  const [details, setDetails] = useState(EMPTY_DETAILS);
+  const [content, setContent] = useState(EMPTY_CONTENT);
+  const [attachedTo, setAttachedTo] = useState('');
+  const [failedCheck, setFailedCheck] = useState<'draft' | 'publish' | null>(null);
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<ActionFailure | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const validate = (assignmentDefaults: AssignmentDefaults) => {
-    const next: Record<string, string> = {};
-    if (!title.trim()) next.title = 'Enter a title';
-    else if (title.trim().length > assignmentDefaults.limits.titleMaxLength) {
-      next.title = `Use at most ${String(assignmentDefaults.limits.titleMaxLength)} characters`;
-    }
-    if (description.length > assignmentDefaults.limits.descriptionMaxLength) {
-      next.description = `Use at most ${String(assignmentDefaults.limits.descriptionMaxLength)} characters`;
-    }
-    if (dueAt && Number.isNaN(new Date(dueAt).getTime())) next.dueAt = 'Enter a valid due date';
-    if (moduleId && lessonId) next.lessonId = 'Choose a module or a lesson, not both';
-    const nextBlueprintErrors = validateBlueprint(blueprintItems, rubric, assignmentDefaults, true);
-    setFieldErrors(next);
-    setBlueprintErrors(nextBlueprintErrors);
-    return Object.keys(next).length === 0 && Object.keys(nextBlueprintErrors).length === 0;
-  };
+  const modules = outline.data?.modules;
+  const options = useMemo(() => attachOptions(modules ?? []), [modules]);
 
-  const onSubmit = async (event: SubmitEvent) => {
-    event.preventDefault();
+  const check = (level: 'draft' | 'publish') => ({
+    ...validateDetails(
+      details,
+      defaults,
+      level === 'publish' ? 'Enter a due date to publish' : null,
+    ),
+    ...validateBlueprint(content.items, content.rubric, defaults, level === 'publish'),
+  });
+  // Checked again on every change, so an error goes away as soon as it is fixed.
+  const errors = { ...serverErrors, ...(failedCheck && check(failedCheck)) };
+
+  const save = async (publish: boolean) => {
+    const level = publish ? 'publish' : 'draft';
     setFormError(null);
-    if (!id || !defaults.data || !validate(defaults.data)) return;
+    setServerErrors({});
+    if (Object.keys(check(level)).length > 0) {
+      setFailedCheck(level);
+      setView('build');
+      focusFirstError();
+      return;
+    }
+    setFailedCheck(null);
+    setSaving(true);
+    const isModule = modules?.some((module) => module.id === attachedTo);
     try {
       const created = await create.mutateAsync({
-        deliveryId: id,
+        deliveryId: delivery.id,
         payload: {
           id: createAttempt.id,
-          title: title.trim(),
-          description: description.trim() ? description.trim() : null,
-          dueAt: dueAt ? new Date(dueAt).toISOString() : null,
-          ...(moduleId ? { moduleId } : {}),
-          ...(lessonId ? { lessonId } : {}),
+          ...toDetailsPayload(details),
+          ...(attachedTo && (isModule ? { moduleId: attachedTo } : { lessonId: attachedTo })),
           blueprint: {
-            items: toBlueprintItemsPayload(blueprintItems),
-            rubric: toRubricPayload(rubric),
-            allowResubmission,
+            items: toBlueprintItemsPayload(content.items),
+            rubric: toRubricPayload(content.rubric),
+            allowResubmission: details.allowResubmission,
           },
         },
       });
       createAttempt.renew();
-      void navigate(PATHS.teacher.deliveryAssignment(id, created.id), {
-        replace: true,
-        state: { from: PATHS.teacher.deliveryAssignments(id), discardChanges: true },
-      });
+      await finish(created, publish);
     } catch (error) {
       if (hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
         createAttempt.renew();
         toast.message('Assignment was already created. The assignments list has been refreshed.');
-        void navigate(backTo, { replace: true, state: { discardChanges: true } });
+        void navigate(from, { replace: true, state: { discardChanges: true } });
         return;
       }
-      const mapped = mapServerBlueprintErrors(getFieldErrors(error));
-      setFieldErrors(mapped.metadata);
-      setBlueprintErrors(mapped.blueprint);
+      const { metadata, blueprint } = mapServerBlueprintErrors(getFieldErrors(error));
+      setServerErrors({ ...metadata, ...blueprint });
       setFormError({ error });
+      setView('build');
+      focusFirstError();
+    } finally {
+      setSaving(false);
     }
   };
 
-  const unavailable =
-    delivery.data && (delivery.data.status !== 'ACTIVE' || !delivery.data.subscriptionActive);
-  const modules = useMemo(() => outline.data?.modules ?? [], [outline.data?.modules]);
-  // A teacher-only anchor can never be published, and the anchor cannot be changed later.
-  const lessons = useMemo(
-    () =>
-      modules.flatMap((module) => module.lessons).filter((lesson) => lesson.audience === 'STUDENT'),
-    [modules],
+  return (
+    <form
+      ref={formRef}
+      noValidate
+      className="space-y-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(false);
+      }}
+    >
+      <UnsavedChangesGuard
+        when={
+          details.title !== '' ||
+          details.description !== '' ||
+          details.dueAt !== '' ||
+          details.allowResubmission ||
+          content.items.length > 0 ||
+          content.rubric !== null ||
+          attachedTo !== ''
+        }
+      />
+      <SegmentedControl
+        label="View"
+        hideLabel
+        inline
+        options={[
+          { value: 'build', label: 'Build' },
+          { value: 'preview', label: 'Student preview' },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+      {view === 'preview' && (
+        <AssignmentStudentPreview
+          title={details.title}
+          description={details.description}
+          courseName={delivery.course.title}
+          items={content.items}
+          rubric={content.rubric}
+        />
+      )}
+      {/* Hidden, not removed, so switched-off rubric text survives a look at the preview. */}
+      <div hidden={view === 'preview'} className="space-y-5">
+        <AssignmentDetailsFields
+          values={details}
+          onChange={(change) => {
+            setDetails({ ...details, ...change });
+            setServerErrors({});
+          }}
+          errors={errors}
+          limits={defaults.limits}
+          isQuiz={hasSingleChoice(content.items)}
+          dueAtHelp="Needed before you can publish."
+          disabled={saving}
+        />
+        <AssignmentContentFields
+          values={content}
+          onChange={(next) => {
+            setContent(next);
+            setServerErrors({});
+          }}
+          defaults={defaults}
+          errors={errors}
+          disabled={saving}
+        />
+        <FormSection title="Attached to">
+          <FormField
+            label="Attach to"
+            help="Can't be changed after you save."
+            error={errors.moduleId || errors.lessonId}
+          >
+            {(aria) => (
+              <AsyncSelect
+                {...aria}
+                value={attachedTo}
+                initialLabel={options.find((option) => option.value === attachedTo)?.label}
+                onChange={setAttachedTo}
+                useSearch={(search) => staticOptionSearch(options, search)}
+                placeholder={outline.isPending ? 'Loading lessons…' : 'Whole course'}
+                disabled={saving || !outline.data}
+              />
+            )}
+          </FormField>
+          {outline.isError && (
+            <Alert
+              action={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void outline.refetch()}
+                >
+                  Retry
+                </Button>
+              }
+            >
+              We couldn&apos;t load the modules and lessons.
+            </Alert>
+          )}
+        </FormSection>
+      </div>
+      {formError && <ActionError failure={formError} />}
+      <CreateAssignmentButtons
+        saving={saving}
+        onCancel={() => void navigate(from, { replace: true })}
+        onPublish={() => void save(true)}
+      />
+    </form>
   );
-  const moduleOptions = useMemo<AsyncOption[]>(
-    () => modules.map((module) => ({ value: module.id, label: module.title })),
-    [modules],
-  );
-  const lessonOptions = useMemo<AsyncOption[]>(
-    () => lessons.map((lesson) => ({ value: lesson.id, label: lesson.title })),
-    [lessons],
-  );
-  const moduleSearch = useCallback(
-    (search: string) => staticOptionSearch(moduleOptions, search),
-    [moduleOptions],
-  );
-  const lessonSearch = useCallback(
-    (search: string) => staticOptionSearch(lessonOptions, search),
-    [lessonOptions],
-  );
-  const backTo = id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries;
+}
+
+export function TeacherAssignmentCreatePage() {
+  const { id = '' } = useParams();
+  const location = useLocation();
+  const delivery = useDelivery(id);
+  const defaults = useAssignmentDefaults();
+  const backTo =
+    getReturnPath(location.state) ??
+    (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);
 
   let content;
   if (!id) {
     content = <Alert>Delivery not found.</Alert>;
-  } else if (delivery.isPending) {
-    content = (
-      <p role="status" className="p-8 text-center text-sm">
-        Loading delivery…
-      </p>
-    );
   } else if (delivery.isError) {
     content = (
       <RecordError
@@ -158,186 +286,24 @@ export function TeacherAssignmentCreatePage() {
         onRetry={() => void delivery.refetch()}
       />
     );
-  } else if (unavailable) {
-    content = (
-      <Alert>
-        {delivery.data.status !== 'ACTIVE'
-          ? 'Assignments can only be created for an active delivery.'
-          : 'Assignments require an active subscription.'}
-      </Alert>
-    );
-  } else if (defaults.isPending) {
-    content = (
-      <p role="status" className="p-8 text-center text-sm">
-        Loading assignment defaults…
-      </p>
-    );
   } else if (defaults.isError) {
     content = <ErrorState error={defaults.error} onRetry={() => void defaults.refetch()} />;
-  } else {
+  } else if (delivery.isPending || defaults.isPending) {
     content = (
-      <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
-        {formError && <ActionError failure={formError} />}
-        <UnsavedChangesGuard
-          when={[
-            title,
-            description,
-            dueAt,
-            allowResubmission,
-            blueprintItems.length,
-            rubric,
-            moduleId,
-            lessonId,
-          ].some(Boolean)}
-        />
-        <FormSection title="Assignment details">
-          <FormField label="Title *" error={fieldErrors.title}>
-            {(aria) => (
-              <Input
-                {...aria}
-                value={title}
-                onChange={(event) => {
-                  setTitle(event.currentTarget.value);
-                }}
-                maxLength={defaults.data.limits.titleMaxLength}
-                disabled={create.isPending}
-                autoFocus
-              />
-            )}
-          </FormField>
-          <FormField label="Description" error={fieldErrors.description}>
-            {(aria) => (
-              <Textarea
-                {...aria}
-                value={description}
-                onChange={(event) => {
-                  setDescription(event.currentTarget.value);
-                }}
-                maxLength={defaults.data.limits.descriptionMaxLength}
-                rows={5}
-                disabled={create.isPending}
-              />
-            )}
-          </FormField>
-          <FormField label="Due date" error={fieldErrors.dueAt}>
-            {(aria) => (
-              <Input
-                {...aria}
-                type="datetime-local"
-                value={dueAt}
-                onChange={(event) => {
-                  setDueAt(event.currentTarget.value);
-                }}
-                disabled={create.isPending}
-              />
-            )}
-          </FormField>
-          <PastDueWarning dueAt={dueAt} />
-          <Checkbox
-            label="Allow resubmission"
-            checked={allowResubmission}
-            onChange={(event) => {
-              setAllowResubmission(event.currentTarget.checked);
-            }}
-            disabled={create.isPending}
-          />
-        </FormSection>
-        <AssignmentBlueprintEditor
-          items={blueprintItems}
-          onChange={(items) => {
-            setBlueprintItems(items);
-            if (items.some((item) => item.type === 'SINGLE_CHOICE')) setRubric(null);
-          }}
-          defaults={defaults.data}
-          busy={create.isPending}
-          archived={false}
-          errors={blueprintErrors}
-        />
-        <AssignmentRubricEditor
-          rubric={rubric}
-          initialCategories={defaults.data.rubric.categories}
-          onChange={setRubric}
-          defaults={defaults.data}
-          disabled={create.isPending}
-          blockedByChoice={blueprintItems.some((item) => item.type === 'SINGLE_CHOICE')}
-          errors={blueprintErrors}
-        />
-        <FormSection title="Attached to">
-          {outline.isPending ? (
-            <p role="status" className="text-sm text-gray-600">
-              Loading modules and lessons…
-            </p>
-          ) : outline.isError ? (
-            <div className="space-y-2">
-              <Alert>We couldn&apos;t load the modules and lessons.</Alert>
-              <Button variant="secondary" type="button" onClick={() => void outline.refetch()}>
-                Retry
-              </Button>
-            </div>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FormField label="Module (optional)" error={fieldErrors.moduleId}>
-                {(aria) => (
-                  <AsyncSelect
-                    {...aria}
-                    value={moduleId}
-                    onChange={(value) => {
-                      setModuleId(value);
-                      if (value) setLessonId('');
-                    }}
-                    useSearch={moduleSearch}
-                    initialLabel={moduleOptions.find((option) => option.value === moduleId)?.label}
-                    placeholder="Whole course"
-                    disabled={create.isPending}
-                  />
-                )}
-              </FormField>
-              <FormField label="Lesson (optional)" error={fieldErrors.lessonId}>
-                {(aria) => (
-                  <AsyncSelect
-                    {...aria}
-                    value={lessonId}
-                    onChange={(value) => {
-                      setLessonId(value);
-                      if (value) setModuleId('');
-                    }}
-                    useSearch={lessonSearch}
-                    initialLabel={lessonOptions.find((option) => option.value === lessonId)?.label}
-                    placeholder="No lesson"
-                    disabled={create.isPending}
-                  />
-                )}
-              </FormField>
-            </div>
-          )}
-        </FormSection>
-        <Alert variant="warning">
-          Check everything. Questions, rubric and the linked lesson can&apos;t be changed after
-          this, even in Draft.
-        </Alert>
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => {
-              void navigate(backTo, { replace: true });
-            }}
-            disabled={create.isPending}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" variant="brand" disabled={create.isPending}>
-            {create.isPending ? 'Creating…' : 'Create assignment'}
-          </Button>
-        </div>
-      </form>
+      <p role="status" className="p-8 text-center text-sm">
+        Loading…
+      </p>
     );
+  } else if (isDeliveryBlocked(delivery.data)) {
+    content = <DeliveryBlockedNotice delivery={delivery.data} />;
+  } else {
+    content = <CreateForm delivery={delivery.data} defaults={defaults.data} from={backTo} />;
   }
 
   return (
     <FormPageLayout
       title="Create assignment"
-      subtitle="Add a direct assignment to this delivery"
+      subtitle={delivery.data ? `For ${delivery.data.displayName}` : 'Set new work for a delivery'}
       backTo={backTo}
       backLabel="Assignments"
       className="max-w-4xl"
