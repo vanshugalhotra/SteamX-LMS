@@ -15,7 +15,7 @@ import { PATHS } from '@/lib/paths';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { cn } from '@/lib/utils';
 import { SubmissionReview } from '../components/SubmissionReview';
-import { describeDueDate } from '../model/due-date';
+import { describeDueDate } from '@/lib/due-date';
 import {
   filterRoster,
   findNeighbours,

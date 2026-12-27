@@ -54,6 +54,8 @@ export function toStudentCourseResponse(row: StudentCourseRow): StudentCourseRes
     releasedLessons: canShowProgress ? releasedLessons : 0,
     progressPercent,
     nextLesson,
+    assignmentsToDo: Number(row.assignmentsToDo),
+    nextDueAt: row.nextDueAt?.toISOString() ?? null,
   };
 }
 

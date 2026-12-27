@@ -195,8 +195,49 @@ describe('Student dashboard (e2e)', () => {
       expect(card?.nextLesson).toMatchObject({ lessonId: second, moduleId: firstModule });
     });
 
-    it('hides progress once the course subscription has ended', async () => {
+    it('counts visible work the caller has not submitted, per course, with its earliest due date', async () => {
+      const overdue = new Date(Date.now() - DAY_MS);
+      const upcoming = new Date(Date.now() + DAY_MS);
+      const longOverdue = new Date(Date.now() - 5 * DAY_MS);
+      const delivery = await enrolledDelivery({ title: 'A course' });
+      const peerId = await createPeer(delivery);
+      const moduleId = await createModuleRow(prisma, delivery.courseId, 1);
+      const unreleasedLesson = await createLessonRow(prisma, {
+        courseId: delivery.courseId,
+        moduleId,
+        position: 1,
+      });
+      await createAssignmentRow(prisma, delivery, { dueAt: upcoming });
+      const peerSubmitted = await createAssignmentRow(prisma, delivery, { dueAt: overdue });
+      await createSubmissionRow(prisma, delivery, peerSubmitted, peerId);
+      // None of these count. They are due first, so counting one would also change nextDueAt.
+      const submitted = await createAssignmentRow(prisma, delivery, { dueAt: longOverdue });
+      await createSubmissionRow(prisma, delivery, submitted, studentId);
+      await createAssignmentRow(prisma, delivery, {
+        dueAt: longOverdue,
+        status: AssignmentStatus.UNPUBLISHED,
+      });
+      await createAssignmentRow(prisma, delivery, {
+        dueAt: longOverdue,
+        lessonId: unreleasedLesson,
+      });
+      const noWork = await enrolledDelivery({ title: 'B course' });
+
+      const cards = await getDashboard<StudentCourseResponseDto[]>('courses');
+
+      expect(cards).toMatchObject([
+        {
+          deliveryId: delivery.deliveryId,
+          assignmentsToDo: 2,
+          nextDueAt: overdue.toISOString(),
+        },
+        { deliveryId: noWork.deliveryId, assignmentsToDo: 0, nextDueAt: null },
+      ]);
+    });
+
+    it('hides progress and open work once the course subscription has ended', async () => {
       const delivery = await enrolledDelivery();
+      await createAssignmentRow(prisma, delivery, { dueAt: new Date(Date.now() + DAY_MS) });
       const moduleId = await createModuleRow(prisma, delivery.courseId, 1);
       const lessons = await Promise.all(
         [1, 2].map((position) =>
@@ -218,6 +259,8 @@ describe('Student dashboard (e2e)', () => {
         releasedLessons: 0,
         progressPercent: 0,
         nextLesson: null,
+        assignmentsToDo: 0,
+        nextDueAt: null,
       });
     });
   });

@@ -1,14 +1,10 @@
-import { useState } from 'react';
-import { Pagination } from '@/components/ui/pagination';
-import { useStudentCourses } from '../queries';
-import { InactiveCourseNotice } from '../components/InactiveCourseNotice';
-import { StudentCourseList } from '../components/StudentCourseList';
+import { ErrorState } from '@/components/ui/error-state';
+import { StudentCourseCards } from '../components/StudentCourseCards';
+import { useAllStudentCourses, useStudentDashboardCourses } from '../queries';
 
 export function StudentCoursesPage() {
-  const [page, setPage] = useState(1);
-  const coursesQuery = useStudentCourses(page);
-  const courses = coursesQuery.data;
-  const hasInactiveCourses = courses?.items.some((course) => !course.subscriptionActive) ?? false;
+  const coursesQuery = useStudentDashboardCourses();
+  const detailsQuery = useAllStudentCourses();
 
   return (
     <section className="space-y-5" aria-labelledby="student-courses-title">
@@ -16,27 +12,31 @@ export function StudentCoursesPage() {
         <h1 id="student-courses-title" tabIndex={-1} className="text-[22px] font-semibold">
           Courses
         </h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Browse your enrolled courses and track progress.
-        </p>
+        <p className="mt-1 text-sm text-gray-600">Open a course or carry on where you stopped.</p>
       </header>
-      {hasInactiveCourses && <InactiveCourseNotice />}
-      <StudentCourseList
-        courses={courses?.items}
-        isPending={coursesQuery.isPending}
-        isError={coursesQuery.isError}
-        onRetry={() => void coursesQuery.refetch()}
-        loadingLabel="Loading your courses"
-      />
-      {courses && courses.total > 0 && (
-        <nav aria-label="Course pagination">
-          <Pagination
-            page={courses.page}
-            limit={courses.limit}
-            total={courses.total}
-            onPageChange={setPage}
-          />
-        </nav>
+      {coursesQuery.data ? (
+        <StudentCourseCards courses={coursesQuery.data} details={detailsQuery.data} />
+      ) : coursesQuery.isError ? (
+        <ErrorState
+          error={coursesQuery.error}
+          context="We couldn't load your courses."
+          onRetry={() => void coursesQuery.refetch()}
+        />
+      ) : (
+        <div
+          role="status"
+          aria-label="Loading your courses"
+          aria-busy="true"
+          className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
+        >
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              aria-hidden="true"
+              className="min-h-80 animate-pulse rounded-3xl bg-gray-100"
+            />
+          ))}
+        </div>
       )}
     </section>
   );

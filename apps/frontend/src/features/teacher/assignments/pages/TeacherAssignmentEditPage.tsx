@@ -42,7 +42,7 @@ import {
   validateDetails,
   type AssignmentDetailsValues,
 } from '../model/details-form';
-import { toDateTimeLocal } from '../model/due-date';
+import { toDateTimeLocal } from '@/lib/due-date';
 import type { DeliveryAssignmentDetail } from '../model/types';
 import { useDeliveryAssignment, useUpdateDeliveryAssignment } from '../queries';
 

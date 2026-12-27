@@ -15,7 +15,7 @@ import { AssignmentActions } from '../components/AssignmentActions';
 import { AssignmentVisibility } from '../components/AssignmentVisibility';
 import { ASSIGNMENT_STATUS } from '../config';
 import { anchorLabel, contentLockReason, toBlueprintItems } from '../model/assignment';
-import { describeDueDate } from '../model/due-date';
+import { describeDueDate } from '@/lib/due-date';
 import type { DeliveryAssignmentDetail } from '../model/types';
 import { useDeliveryAssignment } from '../queries';
 

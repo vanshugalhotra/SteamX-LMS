@@ -1,179 +1,99 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useParams } from 'react-router';
+import { Alert } from '@/components/ui/alert';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
-import { ApiError } from '@/lib/api-client';
-import { getErrorMessage, isStatus404 } from '@/lib/api-errors';
+import { ErrorState } from '@/components/ui/error-state';
+import { Spinner } from '@/components/ui/spinner';
 import { PATHS } from '@/lib/paths';
-import { StudentLessonState } from '../components/StudentLessonChrome';
-import { StudentLessonCompletionAction } from '../components/StudentLessonCompletionAction';
+import { scrollToElement } from '@/lib/scroll';
+import { StudentLessonAssignments } from '../components/StudentAssignments';
+import { StudentCourseProblem } from '../components/StudentCourseProblem';
 import { StudentLearningOutline } from '../components/StudentLearningOutline';
-import { StudentLessonNavigation } from '../components/StudentLessonNavigation';
-import {
-  StudentLessonViewer,
-  type StudentLessonContentState,
-} from '../components/StudentLessonViewer';
-import {
-  useCompleteStudentLesson,
-  useStudentDeliveryOutline,
-  useStudentDeliveryProgress,
-  useStudentLessonContent,
-} from '../queries';
+import { StudentLessonActions } from '../components/StudentLessonActions';
+import { StudentLessonContent } from '../components/StudentLessonContent';
+import { StudentLessonViewer } from '../components/StudentLessonViewer';
+import { StudentPageNotice } from '../components/StudentPageNotice';
+import { getCourseProblem, LESSON_HIDDEN_MESSAGE } from '../model/course-problem';
+import { useStudentDeliveryOutline, useStudentLessonContent } from '../queries';
 
-function isApiStatus(error: unknown, status: number) {
-  return error instanceof ApiError && error.status === status;
+/** True where the outline fits beside the lesson (Tailwind `lg`). */
+function hasRoomForOutline() {
+  return typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 64rem)').matches;
 }
 
 export function StudentLessonPage() {
   const { deliveryId = '', lessonId = '' } = useParams();
-  const [outlineOpen, setOutlineOpen] = useState(true);
+  const [outlineOpen, setOutlineOpen] = useState(hasRoomForOutline);
+  const outlineRef = useRef<HTMLDivElement>(null);
   const outlineQuery = useStudentDeliveryOutline(deliveryId);
-  const progressQuery = useStudentDeliveryProgress(deliveryId);
-  const completionMutation = useCompleteStudentLesson();
-  const lesson = outlineQuery.data?.modules
-    .flatMap((module) => module.lessons)
-    .find((outlineLesson) => outlineLesson.id === lessonId);
-  const module = outlineQuery.data?.modules.find((outlineModule) =>
-    outlineModule.lessons.some((outlineLesson) => outlineLesson.id === lessonId),
+  const { data: outline, error: outlineError } = outlineQuery;
+  const modules = outline?.modules ?? [];
+  const moduleIndex = modules.findIndex((item) =>
+    item.lessons.some((moduleLesson) => moduleLesson.id === lessonId),
   );
-  const contentQuery = useStudentLessonContent(
-    deliveryId,
-    lessonId,
-    Boolean(outlineQuery.isSuccess && progressQuery.isSuccess && lesson),
-  );
-  const retryOutline = () => {
-    void Promise.all([outlineQuery.refetch(), progressQuery.refetch()]);
-  };
-  const retryContent = () => {
-    void contentQuery.refetch();
-  };
-  const completeLesson = () => {
-    completionMutation.mutate({ deliveryId, lessonId });
+  const contentQuery = useStudentLessonContent(deliveryId, lessonId, moduleIndex !== -1);
+
+  const toggleOutline = () => {
+    const open = !outlineOpen;
+    flushSync(() => {
+      setOutlineOpen(open);
+    });
+    // On small screens the outline opens below the lesson, out of sight.
+    if (open && outlineRef.current && !hasRoomForOutline()) scrollToElement(outlineRef.current);
   };
 
-  if (!deliveryId || !lessonId) {
+  // A failed background reload keeps the lesson; lost access does not.
+  if (outlineError && (!outline || getCourseProblem(outlineError) !== 'failed')) {
     return (
-      <StudentLessonState
+      <StudentCourseProblem
+        deliveryId={deliveryId}
+        error={outlineError}
+        onRetry={() => void outlineQuery.refetch()}
+      />
+    );
+  }
+
+  if (!outline) {
+    return (
+      <div
+        role="status"
+        aria-label="Loading lesson"
+        className="h-64 animate-pulse rounded-3xl bg-gray-100"
+      />
+    );
+  }
+
+  const contentProblem = contentQuery.error ? getCourseProblem(contentQuery.error) : undefined;
+  if (contentProblem === 'ended') {
+    return (
+      <StudentCourseProblem
+        deliveryId={deliveryId}
+        error={contentQuery.error}
+        onRetry={() => void contentQuery.refetch()}
+      />
+    );
+  }
+
+  if (moduleIndex === -1 || contentProblem === 'missing') {
+    return (
+      <StudentPageNotice
         title="Lesson unavailable"
-        message="This lesson is not available to your account."
-        retryable={false}
+        message={LESSON_HIDDEN_MESSAGE}
+        back={{ label: 'Back to course', to: PATHS.student.course(deliveryId) }}
       />
     );
   }
 
-  if (outlineQuery.isPending || progressQuery.isPending) {
-    return (
-      <section className="space-y-4" aria-labelledby="student-lesson-loading">
-        <Breadcrumb
-          items={[{ label: 'Courses', to: PATHS.student.courses }, { label: 'Lesson' }]}
-        />
-        <div
-          id="student-lesson-loading"
-          role="status"
-          aria-label="Loading lesson"
-          className="h-64 animate-pulse rounded-3xl bg-gray-100"
-        />
-      </section>
-    );
-  }
-
-  const accessDenied =
-    isApiStatus(outlineQuery.error, 403) || isApiStatus(progressQuery.error, 403);
-  if (accessDenied) {
-    return (
-      <StudentLessonState
-        title="Course access unavailable"
-        message="This course subscription is inactive or expired. Ask your school to renew access."
-        onRetry={retryOutline}
-        accessDenied
-      />
-    );
-  }
-
-  const emptyOutline =
-    isStatus404(outlineQuery.error) &&
-    progressQuery.isSuccess &&
-    progressQuery.data.totalLessons === 0;
-  if (emptyOutline) {
-    return (
-      <StudentLessonState
-        title="No lessons released yet"
-        message="There are no lessons available in this course right now. Check back when your teacher releases the course content."
-        retryable={false}
-      />
-    );
-  }
-
-  const unavailableDelivery =
-    (isStatus404(outlineQuery.error) && isStatus404(progressQuery.error)) ||
-    (isStatus404(outlineQuery.error) &&
-      progressQuery.isSuccess &&
-      progressQuery.data.totalLessons > 0) ||
-    (outlineQuery.isSuccess && isStatus404(progressQuery.error));
-  if (unavailableDelivery) {
-    return (
-      <StudentLessonState
-        title="Lesson unavailable"
-        message="This lesson is not available to your account."
-        retryable={false}
-      />
-    );
-  }
-
-  const outlineError =
-    [outlineQuery.error, progressQuery.error].find((error) => !isStatus404(error)) ??
-    outlineQuery.error ??
-    progressQuery.error;
-  if (outlineError || !outlineQuery.data || !progressQuery.data) {
-    return (
-      <StudentLessonState
-        title="Lesson unavailable"
-        message={
-          outlineError
-            ? `We couldn't load this lesson right now. ${getErrorMessage(outlineError)}`
-            : 'We could not load your course outline.'
-        }
-        onRetry={retryOutline}
-      />
-    );
-  }
-
-  if (!lesson || !module) {
-    return (
-      <StudentLessonState
-        title="Lesson unavailable"
-        message="This lesson is not available to your account."
-        retryable={false}
-      />
-    );
-  }
-
-  const { course, modules } = outlineQuery.data;
-  const { totalLessons, completedLessons } = progressQuery.data;
-  const lessons = modules.flatMap((courseModule) => courseModule.lessons);
-  const completionMatchesLesson =
-    completionMutation.variables?.deliveryId === deliveryId &&
-    completionMutation.variables.lessonId === lessonId;
-  const lessonContent = contentQuery.data?.lessonId === lessonId ? contentQuery.data : undefined;
-  const title = lessonContent?.title ?? lesson.title;
-  const contentForbidden = isApiStatus(contentQuery.error, 403);
-  const contentNotFound = isStatus404(contentQuery.error);
-  const contentState: StudentLessonContentState = contentQuery.isPending
-    ? { status: 'loading' }
-    : contentForbidden
-      ? { status: 'access-denied' }
-      : contentNotFound
-        ? {
-            status: 'unavailable',
-            message: 'This released lesson or its content is no longer available.',
-          }
-        : contentQuery.error
-          ? {
-              status: 'error',
-              message: `We couldn't load this lesson right now. ${getErrorMessage(contentQuery.error)}`,
-            }
-          : lessonContent
-            ? { status: 'ready', content: lessonContent }
-            : { status: 'unavailable', message: 'The lesson content did not match this lesson.' };
+  const { course } = outline;
+  const module = modules[moduleIndex];
+  const lessonNumber = module.lessons.findIndex((item) => item.id === lessonId) + 1;
+  const lesson = module.lessons[lessonNumber - 1];
+  const lessons = modules.flatMap((item) => item.lessons);
+  const position = lessons.indexOf(lesson);
+  const content = contentQuery.data;
+  // Completing a lesson other than the one on screen can't be undone, so check they match.
+  const contentMatches = content?.lessonId === lessonId;
 
   return (
     <section className="space-y-4" aria-labelledby="student-lesson-title">
@@ -189,45 +109,64 @@ export function StudentLessonPage() {
           outlineOpen ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : 'grid-cols-1'
         }`}
       >
-        <StudentLessonViewer
-          title={title}
-          modulePosition={module.position}
-          lessonPosition={lesson.position}
-          deliveryId={deliveryId}
-          lessonId={lessonId}
-          state={contentState}
-          onRetry={retryContent}
-          outlineOpen={outlineOpen}
-          onToggleOutline={() => {
-            setOutlineOpen((open) => !open);
-          }}
-        />
-        <div id="student-course-outline" hidden={!outlineOpen} className="min-w-0">
+        <div className="min-w-0 space-y-5">
+          <StudentLessonViewer
+            title={lesson.title}
+            place={`Module ${String(moduleIndex + 1)} · Lesson ${String(lessonNumber)} of ${String(module.lessons.length)}`}
+            outlineOpen={outlineOpen}
+            onToggleOutline={toggleOutline}
+          >
+            {content && contentMatches ? (
+              <div className="min-w-0 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+                <StudentLessonContent
+                  deliveryId={deliveryId}
+                  lessonId={lessonId}
+                  content={content}
+                />
+              </div>
+            ) : content ? (
+              <Alert>The lesson content did not match this lesson.</Alert>
+            ) : contentQuery.isError ? (
+              <ErrorState
+                error={contentQuery.error}
+                context="We couldn't load this lesson."
+                onRetry={() => void contentQuery.refetch()}
+              />
+            ) : (
+              <div
+                role="status"
+                aria-label="Loading lesson content"
+                className="grid min-h-64 place-items-center rounded-3xl bg-white p-8 shadow-sm"
+              >
+                <Spinner className="size-8 border-4 text-brand-teal" />
+              </div>
+            )}
+          </StudentLessonViewer>
+          <StudentLessonAssignments deliveryId={deliveryId} lessonId={lessonId} />
+          <StudentLessonActions
+            key={lessonId}
+            deliveryId={deliveryId}
+            lesson={lesson}
+            previous={lessons[position - 1]}
+            next={lessons[position + 1]}
+            canComplete={contentMatches}
+          />
+        </div>
+        <div
+          id="student-course-outline"
+          ref={outlineRef}
+          hidden={!outlineOpen}
+          className="min-w-0 scroll-mt-20"
+        >
           <StudentLearningOutline
+            heading={course.title}
             courseTitle={course.title}
-            completedLessons={completedLessons}
-            totalLessons={totalLessons}
             modules={modules}
             deliveryId={deliveryId}
             currentLessonId={lessonId}
           />
         </div>
       </div>
-      <StudentLessonNavigation
-        deliveryId={deliveryId}
-        lessonId={lessonId}
-        lessons={lessons}
-        completionAction={
-          contentState.status === 'ready' ? (
-            <StudentLessonCompletionAction
-              completed={lesson.completed}
-              pending={completionMatchesLesson && completionMutation.isPending}
-              error={completionMatchesLesson ? completionMutation.error : null}
-              onComplete={completeLesson}
-            />
-          ) : null
-        }
-      />
     </section>
   );
 }

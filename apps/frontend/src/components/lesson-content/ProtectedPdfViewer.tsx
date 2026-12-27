@@ -11,7 +11,6 @@ import type { AssetAccess } from '@/features/admin/assets/model/types';
 import { fetchSession } from '@/features/auth/api/api';
 import type { StudentLearningLessonAssetAccess } from '@/features/student/model/types';
 import { ApiError } from '@/lib/api-client';
-import { getErrorMessage } from '@/lib/api-errors';
 import { ProtectedPdfPage } from './ProtectedPdfPage';
 import {
   requestAssetAccess,
@@ -85,7 +84,7 @@ function getViewerFailure(
   if (error instanceof ApiError && error.code === 'SUBSCRIPTION_EXPIRED') {
     return {
       status: 'access-ended',
-      message: 'Your access to this course has ended. Contact your school to restore access.',
+      message: 'Access to this course has ended.',
     };
   }
 
@@ -99,7 +98,10 @@ function getViewerFailure(
   if (status === 404) {
     return { status: 'unavailable', message: 'This PDF is no longer available.' };
   }
-  return { status: 'error', message: getErrorMessage(error) };
+  return {
+    status: 'error',
+    message: "This PDF couldn't load. Check your connection and try again.",
+  };
 }
 
 export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps) {
@@ -370,7 +372,7 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
               setAttempt((value) => value + 1);
             }}
           >
-            Retry
+            Try again
           </Button>
         )}
       </div>

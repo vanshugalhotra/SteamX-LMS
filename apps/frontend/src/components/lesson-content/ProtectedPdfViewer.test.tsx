@@ -122,7 +122,7 @@ it('shows access-ended and unavailable states for revoked or missing PDFs', asyn
   const { rerender } = render(
     <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-1' }} title="Course handout" />,
   );
-  expect(await screen.findByText(/Your access to this course has ended/)).toBeInTheDocument();
+  expect(await screen.findByText(/Access to this course has ended/)).toBeInTheDocument();
 
   vi.mocked(fetchAssetAccess).mockRejectedValueOnce(
     new ApiError(404, 'PDF unavailable', { code: 'NOT_FOUND' }),

@@ -83,6 +83,18 @@ export class StudentDashboardRepository {
          AND completion.student_id = ${studentId}::uuid
          AND completion.lesson_id = released.lesson_id
         WHERE completion.lesson_id IS NULL
+      ),
+      open_assignments AS (
+        SELECT
+          assignment.delivery_id,
+          COUNT(*)::bigint AS assignments_to_do,
+          MIN(assignment.due_at) AS next_due_at
+        FROM assignments assignment
+        JOIN student_deliveries delivery
+          ON delivery.delivery_id = assignment.delivery_id
+         AND delivery.has_access IS TRUE
+        WHERE ${openAssignmentSql(studentId)}
+        GROUP BY assignment.delivery_id
       )
       SELECT
         delivery.delivery_id::text AS "deliveryId",
@@ -95,13 +107,16 @@ export class StudentDashboardRepository {
         next_lesson.lesson_id::text AS "nextLessonId",
         next_lesson.module_id::text AS "nextModuleId",
         next_lesson.lesson_title AS "nextLessonTitle",
-        next_lesson.module_title AS "nextModuleTitle"
+        next_lesson.module_title AS "nextModuleTitle",
+        COALESCE(open_assignments.assignments_to_do, 0)::bigint AS "assignmentsToDo",
+        open_assignments.next_due_at AS "nextDueAt"
       FROM student_deliveries delivery
       LEFT JOIN released_counts ON released_counts.delivery_id = delivery.delivery_id
       LEFT JOIN completed_counts ON completed_counts.delivery_id = delivery.delivery_id
       LEFT JOIN next_lessons next_lesson
         ON next_lesson.delivery_id = delivery.delivery_id
        AND next_lesson.position = 1
+      LEFT JOIN open_assignments ON open_assignments.delivery_id = delivery.delivery_id
       ORDER BY delivery.course_title ASC, delivery.delivery_label ASC, delivery.delivery_id ASC
     `);
   }
@@ -162,12 +177,7 @@ export class StudentDashboardRepository {
           ON released_module.delivery_id = delivery.delivery_id
          AND released_module.course_id = assignment.course_id
          AND released_module.module_id = assignment.module_id
-        LEFT JOIN submissions submission
-          ON submission.assignment_id = assignment.id
-         AND submission.delivery_id = assignment.delivery_id
-         AND submission.student_id = ${studentId}::uuid
-        WHERE ${studentVisibleAssignmentSql('assignment')}
-          AND submission.id IS NULL
+        WHERE ${openAssignmentSql(studentId)}
       )
       SELECT
         COUNT(*) OVER ()::bigint AS total,
@@ -222,6 +232,20 @@ export class StudentDashboardRepository {
       LIMIT ${RECENT_GRADES_LIMIT}
     `);
   }
+}
+
+/** The `assignment` row is visible to students and this student has not submitted it yet. */
+function openAssignmentSql(studentId: string): Prisma.Sql {
+  return Prisma.sql`
+    ${studentVisibleAssignmentSql('assignment')}
+    AND NOT EXISTS (
+      SELECT 1
+      FROM submissions submission
+      WHERE submission.assignment_id = assignment.id
+        AND submission.delivery_id = assignment.delivery_id
+        AND submission.student_id = ${studentId}::uuid
+    )
+  `;
 }
 
 function studentDeliveriesCte(studentId: string, schoolId: string): Prisma.Sql {

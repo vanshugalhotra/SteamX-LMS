@@ -1,45 +1,27 @@
-import { Spinner } from '@/components/ui/spinner';
-import { Button } from '@/components/ui/button';
-import { StudentLessonContent } from './StudentLessonContent';
-import { StudentLessonState } from './StudentLessonChrome';
-import type { StudentLearningLessonContent } from '../model/types';
+import type { ReactNode } from 'react';
 import { PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
-export type StudentLessonContentState =
-  | { status: 'loading' }
-  | { status: 'access-denied' }
-  | { status: 'unavailable'; message: string }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; content: StudentLearningLessonContent };
-
+/** Lesson heading with the course content toggle, above whatever state the content is in. */
 export function StudentLessonViewer({
   title,
-  modulePosition,
-  lessonPosition,
-  deliveryId,
-  lessonId,
-  state,
-  onRetry,
+  place,
   outlineOpen,
   onToggleOutline,
+  children,
 }: {
   title: string;
-  modulePosition: number;
-  lessonPosition: number;
-  deliveryId: string;
-  lessonId: string;
-  state: StudentLessonContentState;
-  onRetry: () => void;
+  /** Where the lesson sits, e.g. "Module 2 · Lesson 1 of 3". */
+  place: string;
   outlineOpen: boolean;
   onToggleOutline: () => void;
+  children: ReactNode;
 }) {
   return (
     <div className="min-w-0 space-y-4">
       <header className="space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-semibold tracking-wide text-gray-600">
-            MODULE {modulePosition} <span aria-hidden="true">·</span> LESSON {lessonPosition}
-          </p>
+          <p className="text-xs font-semibold text-gray-600">{place}</p>
           <Button
             type="button"
             variant="secondary"
@@ -65,38 +47,7 @@ export function StudentLessonViewer({
           {title}
         </h1>
       </header>
-      {state.status === 'loading' ? (
-        <div
-          role="status"
-          aria-label="Loading lesson content"
-          className="grid min-h-64 place-items-center rounded-3xl bg-white p-8 shadow-sm"
-        >
-          <Spinner className="size-8 border-4 text-brand-teal" />
-        </div>
-      ) : state.status === 'access-denied' ? (
-        <StudentLessonState
-          title="Lesson access denied"
-          message="Your access to this lesson is inactive or expired. Ask your school to renew access."
-          onRetry={onRetry}
-          accessDenied
-        />
-      ) : state.status === 'unavailable' ? (
-        <StudentLessonState title="Lesson unavailable" message={state.message} retryable={false} />
-      ) : state.status === 'error' ? (
-        <StudentLessonState
-          title="Lesson content couldn't be loaded"
-          message={state.message}
-          onRetry={onRetry}
-        />
-      ) : (
-        <div className="min-w-0 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
-          <StudentLessonContent
-            deliveryId={deliveryId}
-            lessonId={lessonId}
-            content={state.content}
-          />
-        </div>
-      )}
+      {children}
     </div>
   );
 }
