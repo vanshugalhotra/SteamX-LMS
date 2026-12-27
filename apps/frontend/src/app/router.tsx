@@ -1,4 +1,4 @@
-import { createBrowserRouter, redirect } from 'react-router';
+import { createBrowserRouter, redirect, type RouteObject } from 'react-router';
 import {
   homeLoader,
   guestOnlyLoader,
@@ -7,6 +7,16 @@ import {
 } from '@/features/auth/loaders';
 import { PATHS } from '@/lib/paths';
 import { RootFallback, RootError, NotFoundScreen } from './route-fallbacks';
+
+/** Keeps the menu and header around a page that crashed, failed to load or doesn't exist. */
+function insideLayout(base: string, pages: RouteObject[]): RouteObject[] {
+  return [
+    {
+      errorElement: <RootError />,
+      children: [...pages, { path: `${base}/*`, element: <NotFoundScreen /> }],
+    },
+  ];
+}
 
 export const router = createBrowserRouter([
   {
@@ -36,7 +46,7 @@ export const router = createBrowserRouter([
           const { AdminLayout } = await import('@/features/admin/components/AdminLayout');
           return { Component: AdminLayout };
         },
-        children: [
+        children: insideLayout(PATHS.admin.base, [
           {
             path: PATHS.admin.dashboard,
             lazy: async () => {
@@ -317,7 +327,7 @@ export const router = createBrowserRouter([
             },
           },
           { path: PATHS.admin.base, loader: () => redirect(PATHS.admin.dashboard) },
-        ],
+        ]),
       },
       {
         loader: roleProtectedLoader('teacher'),

@@ -1,7 +1,6 @@
 import { ErrorState } from '@/components/ui/error-state';
 import { DashboardAttentionPanel } from '../dashboard/components/DashboardAttentionPanel';
 import { DashboardSummaryCards } from '../dashboard/components/DashboardSummaryCards';
-import { SubscriptionHealthPanel } from '../dashboard/components/SubscriptionHealthPanel';
 import { useAdminDashboardAttention, useAdminDashboardSummary } from '../dashboard/queries';
 
 function LoadingPanel({ label }: { label: string }) {
@@ -41,7 +40,7 @@ export function DashboardPage() {
         <LoadingPanel label="dashboard summary" />
       ) : (
         <ErrorState
-          context="We couldn't load this dashboard data."
+          context="We couldn't load the totals."
           error={summaryQuery.error}
           onRetry={() => {
             void summaryQuery.refetch();
@@ -55,35 +54,12 @@ export function DashboardPage() {
         <LoadingPanel label="attention items" />
       ) : (
         <ErrorState
-          context="We couldn't load this dashboard data."
+          context="We couldn't load the attention list."
           error={attentionQuery.error}
           onRetry={() => {
             void attentionQuery.refetch();
           }}
         />
-      )}
-
-      {summaryQuery.data && attentionQuery.data ? (
-        <SubscriptionHealthPanel summary={summaryQuery.data} attention={attentionQuery.data} />
-      ) : summaryQuery.isPending || attentionQuery.isPending ? (
-        <LoadingPanel label="subscription health" />
-      ) : (
-        <section
-          aria-labelledby="admin-dashboard-health-title"
-          className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
-        >
-          <header className="border-b border-gray-200 px-5 py-4 sm:px-6">
-            <h2
-              id="admin-dashboard-health-title"
-              className="text-[17px] font-semibold text-brand-navy"
-            >
-              Subscription health
-            </h2>
-          </header>
-          <div role="status" className="p-5 text-sm text-gray-600 sm:p-6">
-            Subscription health is unavailable until both dashboard data sources are available.
-          </div>
-        </section>
       )}
     </section>
   );

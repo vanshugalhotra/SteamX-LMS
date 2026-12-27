@@ -35,13 +35,8 @@ describe('auth route guards', () => {
       expect(redirectTarget(await changePasswordLoader())).toBe(PATHS.login);
     });
 
-    it('redirects users who do not need to change password to home', async () => {
-      query.mockResolvedValue(profile(false));
-      expect(redirectTarget(await changePasswordLoader())).toBe(getHomePath(profile(false)));
-    });
-
-    it('lets users who must change their password through', async () => {
-      const session = profile(true);
+    it.each([true, false])('lets signed-in users through (must change: %s)', async (mustChange) => {
+      const session = profile(mustChange);
       query.mockResolvedValue(session);
       expect(await changePasswordLoader()).toBe(session);
     });

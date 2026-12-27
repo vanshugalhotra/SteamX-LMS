@@ -25,7 +25,7 @@ export function registerSessionHandlers() {
     },
     onForbidden: (error) => {
       if (hasErrorCode(error, API_ERROR_CODE.PASSWORD_CHANGE_REQUIRED)) {
-        // The cached profile is stale; update it so changePasswordLoader doesn't bounce back to "/".
+        // The cached profile is stale; update it so the page says that the change is required.
         queryClient.setQueryData<AuthProfile | null>(sessionQueryOptions.queryKey, (old) =>
           old ? { ...old, mustChangePassword: true } : old,
         );

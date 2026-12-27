@@ -14,10 +14,10 @@ export function homeLoader() {
   return redirect(PATHS.login);
 }
 
+/** Open to everyone signed in: some must change their password, others choose to. */
 export async function changePasswordLoader() {
   const session = await queryClient.query(sessionQueryOptions);
   if (!session) return redirect(PATHS.login);
-  if (!session.mustChangePassword) return redirect(getHomePath(session));
   return session;
 }
 

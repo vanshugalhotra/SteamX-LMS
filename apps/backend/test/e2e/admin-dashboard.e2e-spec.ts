@@ -8,7 +8,6 @@ import { VIDEO_PROCESSING_TIMEOUT_MINUTES } from '../../src/config/app-constants
 import {
   AssetFileStatus,
   ContentStatus,
-  DeliveryStatus,
   SchoolStatus,
   UserStatus,
 } from '../../src/generated/prisma/client.js';
@@ -188,7 +187,15 @@ describe('Admin dashboard (e2e)', () => {
     const noTeacherDelivery = await createDeliveryRow(prisma, {
       schoolId,
       courseId: noTeacher.courseId,
+      label: 'Empty group',
     });
+    // Same course: each delivery is its own item with its own name.
+    const onlyTeacherMissing = await createDeliveryRef(prisma, schoolId, noTeacher.courseId);
+    await prisma.delivery.update({
+      where: { id: onlyTeacherMissing.deliveryId },
+      data: { label: 'Group with students' },
+    });
+    await enrollStudent(prisma, onlyTeacherMissing, fixture.schoolA.student.id);
     await assignTeacherRow(prisma, {
       schoolId,
       deliveryId: noTeacherDelivery,
@@ -199,6 +206,7 @@ describe('Admin dashboard (e2e)', () => {
     const noStudentsDelivery = await createDeliveryRow(prisma, {
       schoolId,
       courseId: noStudents.courseId,
+      label: 'Group with a teacher',
     });
     await assignTeacherRow(prisma, { schoolId, deliveryId: noStudentsDelivery, teacherId });
     const healthy = await createSubscribedCourse(prisma, schoolId, { from: -8 });
@@ -209,73 +217,57 @@ describe('Admin dashboard (e2e)', () => {
 
     const { setupIncomplete } = await getAttention();
 
-    expect(setupIncomplete.items).toHaveLength(3);
+    expect(setupIncomplete.total).toBe(4);
+    expect(setupIncomplete.items).toHaveLength(4);
     expect(setupIncomplete.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           subscriptionId: noDelivery.subscriptionId,
           deliveryId: null,
+          deliveryLabel: null,
+          hasActiveStudents: false,
           reason: 'NO_DELIVERY',
         }),
         expect.objectContaining({
           subscriptionId: noTeacher.subscriptionId,
           deliveryId: noTeacherDelivery,
+          deliveryLabel: 'Empty group',
+          hasActiveStudents: false,
+          reason: 'NO_TEACHER',
+        }),
+        expect.objectContaining({
+          subscriptionId: noTeacher.subscriptionId,
+          deliveryId: onlyTeacherMissing.deliveryId,
+          deliveryLabel: 'Group with students',
+          hasActiveStudents: true,
           reason: 'NO_TEACHER',
         }),
         expect.objectContaining({
           subscriptionId: noStudents.subscriptionId,
           deliveryId: noStudentsDelivery,
+          deliveryLabel: 'Group with a teacher',
+          hasActiveStudents: false,
           reason: 'NO_STUDENTS',
         }),
       ]),
     );
   });
 
-  it('flags current terms whose active deliveries reached the cap', async () => {
-    const atCap = await createSubscribedCourse(prisma, schoolId, { maxDeliveries: 2 });
-    const belowCap = await createSubscribedCourse(prisma, schoolId, { maxDeliveries: 3 });
-    for (const courseId of [atCap.courseId, atCap.courseId, belowCap.courseId, belowCap.courseId]) {
-      await createDeliveryRow(prisma, { schoolId, courseId });
-    }
-    const inactive = await createDeliveryRow(prisma, { schoolId, courseId: belowCap.courseId });
-    await prisma.delivery.update({
-      where: { id: inactive },
-      data: { status: DeliveryStatus.INACTIVE },
-    });
-
-    const { deliveryCapReached } = await getAttention();
-
-    expect(deliveryCapReached.items).toEqual([
-      expect.objectContaining({
-        subscriptionId: atCap.subscriptionId,
-        activeDeliveries: 2,
-        maxDeliveries: 2,
-      }),
-    ]);
-  });
-
   it('leaves inactive schools out of every school-scoped list', async () => {
     const inactiveSchoolId = await createInactiveSchool();
-    const expiring = await createSubscribedCourse(prisma, inactiveSchoolId, {
-      from: -10,
-      to: 5,
-      maxDeliveries: 1,
-    });
+    const expiring = await createSubscribedCourse(prisma, inactiveSchoolId, { from: -10, to: 5 });
     await createDeliveryRow(prisma, { schoolId: inactiveSchoolId, courseId: expiring.courseId });
     await createSubscribedCourse(prisma, inactiveSchoolId, { from: -10, to: -1 });
     const lists = (body: AdminAttentionResponseDto) =>
-      [
-        body.expiringSubscriptions,
-        body.recentlyExpired,
-        body.setupIncomplete,
-        body.deliveryCapReached,
-      ].map(({ total }) => total);
+      [body.expiringSubscriptions, body.recentlyExpired, body.setupIncomplete].map(
+        ({ total }) => total,
+      );
     // The same rows show up while the school is active, so the final check is not vacuous.
-    expect(lists(await getAttention())).toEqual([1, 1, 1, 1]);
+    expect(lists(await getAttention())).toEqual([1, 1, 1]);
 
     await deactivateSchool(inactiveSchoolId);
 
-    expect(lists(await getAttention())).toEqual([0, 0, 0, 0]);
+    expect(lists(await getAttention())).toEqual([0, 0, 0]);
   });
 
   it('lists non-archived assets whose latest file failed or is stuck processing', async () => {
@@ -299,6 +291,18 @@ describe('Admin dashboard (e2e)', () => {
       AssetFileStatus.PROCESSING,
       'video/mp4',
     );
+    const failedFirstUpload = await createTestAsset(prisma);
+    await createTestAssetFile(prisma, failedFirstUpload, AssetFileStatus.FAILED);
+    const stuckReplacement = await createTestAsset(prisma);
+    await createTestAssetFile(prisma, stuckReplacement, AssetFileStatus.READY, 'video/mp4', {
+      createdAt: tenSecondsAgo,
+    });
+    const stuckReplacementFile = await createTestAssetFile(
+      prisma,
+      stuckReplacement,
+      AssetFileStatus.PROCESSING,
+      'video/mp4',
+    );
     const processing = await createTestAsset(prisma);
     const processingFile = await createTestAssetFile(
       prisma,
@@ -307,15 +311,30 @@ describe('Admin dashboard (e2e)', () => {
       'video/mp4',
     );
     await ageAssetFile(stuckFile.id, VIDEO_PROCESSING_TIMEOUT_MINUTES + 1);
+    await ageAssetFile(stuckReplacementFile.id, VIDEO_PROCESSING_TIMEOUT_MINUTES + 1);
     await ageAssetFile(processingFile.id, VIDEO_PROCESSING_TIMEOUT_MINUTES - 1);
 
     const { problemAssets } = await getAttention();
 
-    expect(problemAssets.items).toHaveLength(2);
+    expect(problemAssets.items).toHaveLength(4);
     expect(problemAssets.items).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ assetId: stuck, reason: 'STUCK_PROCESSING' }),
-        expect.objectContaining({ assetId: failed, reason: 'FAILED' }),
+        expect.objectContaining({
+          assetId: stuck,
+          reason: 'STUCK_PROCESSING',
+          hasLiveFile: false,
+        }),
+        expect.objectContaining({
+          assetId: stuckReplacement,
+          reason: 'STUCK_PROCESSING',
+          hasLiveFile: true,
+        }),
+        expect.objectContaining({ assetId: failed, reason: 'FAILED', hasLiveFile: true }),
+        expect.objectContaining({
+          assetId: failedFirstUpload,
+          reason: 'FAILED',
+          hasLiveFile: false,
+        }),
       ]),
     );
   });

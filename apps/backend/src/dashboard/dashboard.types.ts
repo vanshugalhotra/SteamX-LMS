@@ -150,17 +150,9 @@ export type SetupIncompleteRow = {
   courseTitle: string;
   subscriptionId: string;
   deliveryId: string | null;
+  deliveryLabel: string | null;
+  hasActiveStudents: boolean;
   reason: SetupIncompleteReason;
-};
-
-export type DeliveryCapReachedRow = {
-  schoolId: string;
-  schoolName: string;
-  courseId: string;
-  courseTitle: string;
-  subscriptionId: string;
-  activeDeliveries: number;
-  maxDeliveries: number;
 };
 
 export type ProblemAssetRow = {
@@ -168,6 +160,7 @@ export type ProblemAssetRow = {
   title: string;
   type: AssetType;
   reason: ProblemAssetReason;
+  hasLiveFile: boolean;
   since: string;
 };
 

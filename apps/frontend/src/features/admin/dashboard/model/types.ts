@@ -34,17 +34,11 @@ export interface SetupIncompleteItem {
   courseTitle: string;
   subscriptionId: string;
   deliveryId: string | null;
+  /** Null when there is no delivery. */
+  deliveryLabel: string | null;
+  /** False with NO_TEACHER: both are missing. */
+  hasActiveStudents: boolean;
   reason: 'NO_DELIVERY' | 'NO_TEACHER' | 'NO_STUDENTS';
-}
-
-export interface DeliveryCapReachedItem {
-  schoolId: string;
-  schoolName: string;
-  courseId: string;
-  courseTitle: string;
-  subscriptionId: string;
-  activeDeliveries: number;
-  maxDeliveries: number;
 }
 
 export interface ProblemAssetItem {
@@ -52,17 +46,20 @@ export interface ProblemAssetItem {
   title: string;
   type: string;
   reason: 'FAILED' | 'STUCK_PROCESSING';
+  /** An earlier file is still served. */
+  hasLiveFile: boolean;
   since: string;
+}
+
+export interface StorageCleanup {
+  pending: number;
+  oldestQueuedAt: string | null;
 }
 
 export interface AdminDashboardAttention {
   expiringSubscriptions: AttentionList<ExpiringSubscriptionItem>;
   recentlyExpired: AttentionList<RecentlyExpiredSubscriptionItem>;
   setupIncomplete: AttentionList<SetupIncompleteItem>;
-  deliveryCapReached: AttentionList<DeliveryCapReachedItem>;
   problemAssets: AttentionList<ProblemAssetItem>;
-  storageCleanup: {
-    pending: number;
-    oldestQueuedAt: string | null;
-  };
+  storageCleanup: StorageCleanup;
 }

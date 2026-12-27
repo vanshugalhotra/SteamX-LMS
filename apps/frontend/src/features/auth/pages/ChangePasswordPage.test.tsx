@@ -19,13 +19,17 @@ vi.mock('../api/api', () => ({
 
 import { ChangePasswordPage } from './ChangePasswordPage';
 
-function renderPage() {
+function renderPage(session?: object) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  if (session) client.setQueryData(['auth', 'session'], session);
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[PATHS.changePassword]}>
+      <MemoryRouter
+        initialEntries={[{ pathname: PATHS.changePassword, state: { from: PATHS.admin.schools } }]}
+      >
         <Routes>
           <Route path={PATHS.changePassword} element={<ChangePasswordPage />} />
+          <Route path={PATHS.admin.schools} element={<div>Schools page</div>} />
           <Route path={PATHS.admin.dashboard} element={<div>Dashboard home</div>} />
           <Route path={PATHS.login} element={<div>Login</div>} />
         </Routes>
@@ -177,5 +181,23 @@ describe('ChangePasswordPage', () => {
     await user.click(signOutButton);
 
     expect(logoutApi).toHaveBeenCalled();
+  });
+
+  it('lets a user who chose to change it go back, before or after saving', async () => {
+    const profile = { mustChangePassword: false, roleKey: 'admin', name: 'Alex', steamxId: 'A1' };
+    changePasswordApi.mockResolvedValue(profile);
+    const user = userEvent.setup();
+
+    const { unmount } = renderPage(profile);
+    expect(screen.queryByText(/temporary password/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText('Schools page')).toBeInTheDocument();
+    expect(logoutApi).not.toHaveBeenCalled();
+    unmount();
+
+    renderPage(profile);
+    await fill('old-pass', 'New-pass-1', 'New-pass-1');
+    expect(await screen.findByText('Schools page')).toBeInTheDocument();
   });
 });

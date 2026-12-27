@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
+import { findNavItem } from '../nav';
 import { AdminHeader } from './AdminHeader';
 import { AdminSidebar } from './AdminSidebar';
+
+const APP_TITLE = 'SteamX LMS';
 
 export function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -11,6 +14,14 @@ export function AdminLayout() {
   const focusRouteAfterClose = useRef(false);
   const location = useLocation();
   const previousPathname = useRef(location.pathname);
+  const section = findNavItem(location.pathname)?.label;
+
+  useEffect(() => {
+    document.title = section ? `${section} · ${APP_TITLE}` : APP_TITLE;
+    return () => {
+      document.title = APP_TITLE;
+    };
+  }, [section]);
 
   useEffect(() => {
     if (previousPathname.current === location.pathname) return;

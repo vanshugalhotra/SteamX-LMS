@@ -6,7 +6,8 @@ import { PATHS } from '@/lib/paths';
 import { AdminLayout } from './AdminLayout';
 
 vi.mock('@/features/auth/queries', () => ({
-  useSession: () => ({ name: 'Alex Admin', roleKey: 'admin' }),
+  useSession: () => ({ name: 'Alex Admin', roleKey: 'admin', steamxId: 'ALEX-ADMIN' }),
+  useLogout: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 
 vi.mock('@/features/auth/components/LogoutButton', () => ({
@@ -23,9 +24,10 @@ vi.mock('@/components/PortalSidebarAccount', () => ({
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
-function renderLayout(initialPath = PATHS.admin.schools) {
+function renderLayout(initialPath: string = PATHS.admin.schools) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
@@ -44,6 +46,7 @@ function renderLayout(initialPath = PATHS.admin.schools) {
           <Route path="teachers/new" element={<h1>Add teacher page</h1>} />
           <Route path="dashboard" element={<h1>Dashboard page</h1>} />
         </Route>
+        <Route path={PATHS.changePassword} element={<h1>Password page</h1>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -170,7 +173,7 @@ describe('AdminLayout navigation', () => {
     const weekday = now.toLocaleDateString('en-GB', { weekday: 'long' });
     const date = screen.getByText(weekday).closest('time');
     const search = screen.getByRole('combobox', { name: 'Search or jump to a page' });
-    const profile = screen.getByRole('group', { name: 'Alex Admin, admin' });
+    const profile = screen.getByRole('button', { name: 'Account: Alex Admin' });
     const topRow = screen.getByRole('banner').firstElementChild;
 
     expect(date).toHaveAttribute(
@@ -194,6 +197,51 @@ describe('AdminLayout navigation', () => {
     await user.keyboard('{Control>}k{/Control}');
 
     expect(screen.getByRole('combobox', { name: 'Search or jump to a page' })).toHaveFocus();
+  });
+
+  it('remembers the collapsed sidebar', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderLayout();
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    unmount();
+
+    renderLayout();
+
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
+  });
+
+  it('names the section in the browser tab and resets it when leaving', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderLayout(PATHS.admin.schoolNew);
+    expect(document.title).toBe('Schools · SteamX LMS');
+
+    await user.click(screen.getByRole('link', { name: 'Dashboard' }));
+    expect(document.title).toBe('Dashboard · SteamX LMS');
+
+    unmount();
+    expect(document.title).toBe('SteamX LMS');
+  });
+
+  it('shows the account and a way to change the password', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+
+    await user.click(screen.getByRole('button', { name: 'Account: Alex Admin' }));
+
+    expect(await screen.findByText('ALEX-ADMIN')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Change password' }));
+    expect(await screen.findByRole('heading', { name: 'Password page' })).toBeInTheDocument();
+  });
+
+  it('finds create pages by other words', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+
+    await user.type(screen.getByRole('combobox'), 'create');
+
+    expect(screen.getByRole('option', { name: /Add delivery/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Add student/ })).toBeInTheDocument();
   });
 
   it('closes the drawer after selecting a route and focuses the new page landmark', async () => {

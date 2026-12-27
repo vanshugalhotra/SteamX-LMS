@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { NavigationType, useBlocker } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { markUnsavedChanges } from '@/lib/unsaved-changes';
 
 /**
  * Asks before unsaved input is lost: Cancel, links and Back get our dialog, refresh and closing
- * the tab get the browser's. Pass `isDirty && !isSubmitting` so a save that navigates is not
+ * the tab get the browser's, and sign out asks by itself (useSignOut). Pass `isDirty && !isSubmitting` so a save that navigates is not
  * blocked. A page that just saved or deleted its record navigates with
  * `state: { discardChanges: true }`, since there is nothing left to save. Needs a data router (createBrowserRouter or createMemoryRouter).
  */
@@ -44,7 +45,9 @@ export function UnsavedChangesGuard({
       event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
+    const unmark = markUnsavedChanges();
     return () => {
+      unmark();
       window.removeEventListener('beforeunload', warn);
     };
   }, [when]);
