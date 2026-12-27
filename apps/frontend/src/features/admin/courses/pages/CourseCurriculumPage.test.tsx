@@ -508,6 +508,41 @@ describe('CourseCurriculumPage', () => {
     expect(toastSuccess).toHaveBeenCalledWith('Lesson updated');
   });
 
+  it('sends only the lesson fields that were changed', async () => {
+    const user = userEvent.setup();
+    mockOutline();
+    updateLessonMutateAsync.mockResolvedValue({});
+
+    renderPage();
+    await user.click(
+      screen.getByRole('button', { name: 'Actions for lesson How plants make food' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit lesson' }));
+    await user.clear(screen.getByRole('textbox', { name: 'Title' }));
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Plant energy');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(updateLessonMutateAsync).toHaveBeenCalledWith({
+      id: 'lesson-1',
+      body: { title: 'Plant energy' },
+    });
+  });
+
+  it('sends no request when a lesson is saved unchanged', async () => {
+    const user = userEvent.setup();
+    mockOutline();
+
+    renderPage();
+    await user.click(
+      screen.getByRole('button', { name: 'Actions for lesson How plants make food' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit lesson' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(updateLessonMutateAsync).not.toHaveBeenCalled();
+    expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
+  });
+
   it('warns that a lesson with old releases becomes visible to students at once', async () => {
     const user = userEvent.setup();
     mockOutline({

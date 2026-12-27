@@ -84,10 +84,14 @@ export function CurriculumModulesSection({
   const saveLesson = async (title: string, audience: CourseOutlineLesson['audience']) => {
     if (!lessonDialog) return;
     if (lessonDialog.lesson) {
-      await updateLesson.mutateAsync({
-        id: lessonDialog.lesson.id,
-        body: { title, audience },
-      });
+      const { lesson } = lessonDialog;
+      // Only what changed here, so a newer change made elsewhere is not overwritten.
+      const body = {
+        ...(title !== lesson.title && { title }),
+        ...(audience !== lesson.audience && { audience }),
+      };
+      if (Object.keys(body).length === 0) return;
+      await updateLesson.mutateAsync({ id: lesson.id, body });
       toast.success('Lesson updated');
     } else {
       await createLesson.mutateAsync({
@@ -172,6 +176,7 @@ export function CurriculumModulesSection({
             <CurriculumModuleSection
               key={module.id}
               module={module}
+              courseStatus={outline.course.status}
               index={index}
               count={outline.modules.length}
               expanded={!collapsedModules.has(module.id)}

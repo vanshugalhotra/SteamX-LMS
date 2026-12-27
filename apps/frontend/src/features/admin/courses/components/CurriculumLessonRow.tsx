@@ -8,6 +8,7 @@ import { isReleasedToStudents } from '@/features/admin/modules/lessons/model/les
 import { PATHS } from '@/lib/paths';
 import { plural } from '@/lib/plural';
 import type { DragHandleProps } from '@/lib/use-drag-reorder';
+import type { ContentStatus } from '@/lib/content-status';
 import { cn } from '@/lib/utils';
 import type { CourseOutlineLesson } from '../model/types';
 import { DragHandle } from './DragHandle';
@@ -21,6 +22,7 @@ function lessonInfo(lesson: CourseOutlineLesson): string {
 
 interface CurriculumLessonRowProps {
   lesson: CourseOutlineLesson;
+  moduleStatus: ContentStatus;
   index: number;
   count: number;
   reordering: boolean;
@@ -35,6 +37,7 @@ interface CurriculumLessonRowProps {
 
 export function CurriculumLessonRow({
   lesson,
+  moduleStatus,
   index,
   count,
   reordering,
@@ -96,8 +99,14 @@ export function CurriculumLessonRow({
           ...(lesson.status !== 'ACTIVE'
             ? [
                 {
-                  label: lesson.status === 'ARCHIVED' ? 'Publish lesson again' : 'Publish lesson',
+                  label: [
+                    lesson.status === 'ARCHIVED' ? 'Publish lesson again' : 'Publish lesson',
+                    moduleStatus !== 'ACTIVE' && 'publish the module first',
+                  ]
+                    .filter(Boolean)
+                    .join(' — '),
                   icon: Check,
+                  disabled: moduleStatus !== 'ACTIVE',
                   onSelect: () => {
                     onRequestStatus('ACTIVE');
                   },
