@@ -314,6 +314,26 @@ describe('Assignment submissions and grading (e2e)', () => {
     expect(await prisma.submission.count({ where: { assignmentId: assignment.id } })).toBe(1);
   });
 
+  it('keeps code and tags in questions and answers unchanged for the student and the teacher', async () => {
+    const code = '#include <Servo.h>\n<script>alert(1)</script>';
+    const assignment = await publishAssignment({
+      items: [{ type: 'TEXT', prompt: code }],
+      rubric: null,
+    });
+    const itemId = assignment.items[0]!.id;
+
+    await submit(assignment.id, [{ itemId, answerText: code }]).expect(200);
+
+    const { id } = await storedSubmission(assignment.id);
+    const [student, teacher] = await Promise.all([
+      send('get', `/learning/deliveries/${deliveryId}/assignments/${assignment.id}`, studentCookie),
+      send('get', reviewPath(assignment.id, id), teacherCookie),
+    ]);
+    expect(student.body.items[0].prompt).toBe(code);
+    expect(student.body.submission.answers[0].answerText).toBe(code);
+    expect(teacher.body.submission.answers[0].answerText).toBe(code);
+  });
+
   it('auto-grades an all-MCQ submission as system-graded', async () => {
     const assignment = await publishAssignment(choiceBlueprint(3));
 

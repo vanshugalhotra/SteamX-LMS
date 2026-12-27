@@ -71,38 +71,16 @@ describe('validateSubmissionPayload', () => {
     });
   });
 
-  it.each(['<p>x</p>', '</div>', 'a<br/>b', '<a href="x">link</a>', 'x <IMG src=y>'])(
-    'rejects the HTML tag in %s',
+  it.each(['#include <Servo.h>', 'if (x<b && y>c)', '<script>alert(1)</script>'])(
+    'accepts %s as written',
     (answerText) => {
       const longTextItem = { ...textItem, config: { maxLength: 50 } } as SubmissionItem;
-      expect(
-        validateSubmissionPayload([longTextItem], [{ itemId: 'text', answerText }]).problems,
-      ).toContainEqual({ itemId: 'text', rule: 'answerTextMustBePlainText' });
+      expect(validateSubmissionPayload([longTextItem], [{ itemId: 'text', answerText }])).toEqual({
+        answers: [{ itemId: 'text', selectedOptionId: null, answerText }],
+        problems: [],
+      });
     },
   );
-
-  it('accepts comparison signs that are not tags', () => {
-    const longTextItem = { ...textItem, config: { maxLength: 50 } } as SubmissionItem;
-    expect(
-      validateSubmissionPayload([longTextItem], [{ itemId: 'text', answerText: 'a < b and c > d' }])
-        .problems,
-    ).toEqual([]);
-  });
-
-  // One student must not be able to block the event loop: the old pattern backtracked O(n^2) on
-  // unclosed "<a" runs, ~4.6 s for this payload.
-  it('checks 50 maximum-length unclosed-tag answers in linear time', () => {
-    const maxItem = { ...textItem, config: { maxLength: 20_000 } } as SubmissionItem;
-    const answers = Array.from({ length: 50 }, () => ({
-      itemId: 'text',
-      answerText: '<a'.repeat(10_000),
-    }));
-
-    const startedAt = performance.now();
-    validateSubmissionPayload([maxItem], answers);
-
-    expect(performance.now() - startedAt).toBeLessThan(500);
-  });
 
   it('collects several invalid item problems together with their item IDs', () => {
     const result = validateSubmissionPayload(

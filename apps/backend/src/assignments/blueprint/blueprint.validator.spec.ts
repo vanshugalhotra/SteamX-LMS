@@ -203,16 +203,6 @@ describe('assignment blueprint shape validation', () => {
         },
       ]),
     ],
-    ['HTML in prompt', blueprint([textItem({ prompt: '<p>not plain text</p>' })])],
-    [
-      'HTML in option text',
-      blueprint([
-        choiceItem([
-          { text: '<em>Correct</em>', isCorrect: true },
-          { text: 'Other', isCorrect: false },
-        ]),
-      ]),
-    ],
     ['unknown root field', { ...blueprint(), unknown: true }],
     ['unknown item field', blueprint([textItem({ extra: true })])],
     [
@@ -276,18 +266,19 @@ describe('assignment blueprint shape validation', () => {
     ).toEqual([]);
   });
 
-  it('accepts comparison signs that are not tags', () => {
-    expect(shapeErrors(blueprint([textItem({ prompt: 'Is 3 < 5 and 7 > 2?' })]))).toEqual([]);
-  });
-
-  // One teacher request must not block the event loop: zod still runs the HTML check on an
-  // oversized prompt, and the old backtracking pattern took ~6 s on this input.
-  it('checks an oversized unclosed-tag prompt in linear time', () => {
-    const startedAt = performance.now();
-    const errors = shapeErrors(blueprint([textItem({ prompt: '<a'.repeat(80_000) })]));
-
-    expect(performance.now() - startedAt).toBeLessThan(500);
-    expect(errors).toContain('items.0.prompt:too_big');
+  it('accepts code and tags in prompts and option text', () => {
+    const include = '#include <Servo.h>';
+    expect(
+      shapeErrors(
+        blueprint([
+          textItem({ prompt: `What does ${include} do?` }),
+          choiceItem([
+            { text: include, isCorrect: true },
+            { text: '<em>Other</em>', isCorrect: false },
+          ]),
+        ]),
+      ),
+    ).toEqual([]);
   });
 
   it('trims prompts, option text, rubric names, and rubric descriptions', () => {
