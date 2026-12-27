@@ -26,6 +26,9 @@ it reuses are in [Entitlements](./entitlements.md).
 - **Average grade**: graded work only, each assignment weighted equally, rounded to two decimals.
   The level comes from the shared grade scale.
 
+- **Temporary password** (list only): `mustChangePassword` is true until the student sets their own
+  password, also after a reset. The password itself is never returned.
+
 ## Queries
 
 The list takes `q` (student name or SteamX ID), `status`, `classSectionId` and `sort`: `name`

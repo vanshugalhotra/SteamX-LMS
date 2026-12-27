@@ -89,6 +89,16 @@ export type TeacherToGradeRow = {
   dueAtAtSubmission: Date | null;
 };
 
+export type TeacherToGradeAssignmentRow = {
+  assignmentId: string;
+  assignmentTitle: string;
+  deliveryId: string;
+  deliveryLabel: string;
+  courseTitle: string;
+  waitingCount: bigint;
+  oldestSubmittedAt: Date;
+};
+
 export type TeacherAssignmentRow = {
   total: bigint;
   assignmentId: string;

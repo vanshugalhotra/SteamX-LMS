@@ -5,6 +5,7 @@ import type {
   ProgressAssignmentRecord,
   ProgressLessonCountRecord,
   ProgressLessonRecord,
+  ProgressStudentPageRecord,
   ProgressStudentRecord,
 } from './progress.repository.js';
 import type {
@@ -15,7 +16,7 @@ import type {
 
 /** Maps explicitly selected progress rows to the teacher-safe response fields. */
 export function toProgressStudentSummary(
-  student: ProgressStudentRecord,
+  student: ProgressStudentPageRecord,
   lessons: ProgressLessonCountRecord | undefined,
   assignments: ProgressAssignmentCountRecord | undefined,
 ): ProgressStudentSummaryDto {
@@ -25,6 +26,7 @@ export function toProgressStudentSummary(
     name: student.name,
     steamxId: student.steamxId,
     classSection: { className: student.className, sectionName: student.sectionName },
+    mustChangePassword: student.mustChangePassword,
     lessonsCompleted: lessons?.lessonsCompleted ?? 0,
     lessonsTotal: lessons?.lessonsTotal ?? 0,
     assignments: {

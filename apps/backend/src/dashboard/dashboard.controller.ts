@@ -131,7 +131,8 @@ export class DashboardController {
   @Get('teacher/to-grade')
   @ApiOperation({ summary: "Get the authenticated teacher's submissions awaiting grading" })
   @ApiOkResponse({
-    description: "Submitted work from active students in the authenticated teacher's deliveries.",
+    description:
+      "Submitted work from enrolled students in the authenticated teacher's deliveries with current course access.",
     type: TeacherToGradeResponseDto,
   })
   getTeacherToGrade(@CurrentAuth() auth: AuthContext): Promise<TeacherToGradeResponseDto> {
@@ -147,7 +148,7 @@ export class DashboardController {
   @ApiOperation({ summary: "Get the authenticated teacher's assignment overview" })
   @ApiOkResponse({
     description:
-      "Due soon, overdue, and draft assignments in the authenticated teacher's deliveries.",
+      "Due soon, overdue, and draft assignments in the authenticated teacher's deliveries with current course access.",
     type: TeacherAssignmentsResponseDto,
   })
   getTeacherAssignments(@CurrentAuth() auth: AuthContext): Promise<TeacherAssignmentsResponseDto> {
@@ -162,7 +163,8 @@ export class DashboardController {
   @Get('teacher/students-attention')
   @ApiOperation({ summary: "Get the authenticated teacher's students needing attention" })
   @ApiOkResponse({
-    description: 'Inactive students and students with overdue assignments in active deliveries.',
+    description:
+      'Inactive students and students with overdue assignments in active deliveries with current course access. At most 50.',
     type: TeacherStudentsAttentionResponseDto,
   })
   getTeacherStudentsAttention(

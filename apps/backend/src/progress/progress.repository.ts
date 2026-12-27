@@ -18,6 +18,8 @@ export type ProgressStudentRecord = {
   sectionName: string;
 };
 
+export type ProgressStudentPageRecord = ProgressStudentRecord & { mustChangePassword: boolean };
+
 export type ProgressLessonCountRecord = {
   studentId: string;
   lessonsCompleted: number;
@@ -69,6 +71,7 @@ type ProgressStudentPageRow = { total: number } & (
       steamxId: string;
       className: string;
       sectionName: string;
+      mustChangePassword: boolean;
     }
 );
 
@@ -101,7 +104,7 @@ export class ProgressRepository {
     schoolId: string,
     status: EnrollmentStatus,
     query: ProgressQueryDto,
-  ): Promise<{ items: ProgressStudentRecord[]; total: number }> {
+  ): Promise<{ items: ProgressStudentPageRecord[]; total: number }> {
     const sort = PROGRESS_SORTS[query.sort];
     const order = query.order ?? sort.defaultOrder;
     const orderBy = Prisma.sql`${sort.orderBy(order)}, student_id ${sqlOrder(order)}`;
@@ -131,6 +134,7 @@ export class ProgressRepository {
           e.student_id,
           u.name,
           u.steamx_id,
+          u.must_change_password,
           cs.class_name,
           cs.section_name,
           COALESCE(completed.lessons_completed, 0) AS lessons_completed
@@ -158,6 +162,7 @@ export class ProgressRepository {
           steamx_id,
           class_name,
           section_name,
+          must_change_password,
           ROW_NUMBER() OVER (ORDER BY ${orderBy}) AS position
         FROM filtered
         ORDER BY ${orderBy}
@@ -173,6 +178,7 @@ export class ProgressRepository {
         page_rows.steamx_id AS "steamxId",
         page_rows.class_name AS "className",
         page_rows.section_name AS "sectionName",
+        page_rows.must_change_password AS "mustChangePassword",
         totals.total AS "total"
       FROM totals
       LEFT JOIN page_rows ON TRUE
@@ -190,6 +196,7 @@ export class ProgressRepository {
               steamxId: row.steamxId,
               className: row.className,
               sectionName: row.sectionName,
+              mustChangePassword: row.mustChangePassword,
             },
           ],
     );

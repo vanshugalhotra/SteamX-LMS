@@ -6,7 +6,6 @@ import {
   LessonAudience,
   Prisma,
   SubmissionStatus,
-  UserType,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -39,6 +38,7 @@ import type {
   TeacherDeliveryRow,
   TeacherDraftRow,
   TeacherStudentAttentionRow,
+  TeacherToGradeAssignmentRow,
   TeacherToGradeRow,
 } from '../dashboard.types.js';
 
@@ -199,9 +199,13 @@ export class TeacherDashboardRepository {
   }
 
   /** No visibility filter: a submission proves the student could open the work, and it must be graded even if the lesson is unreleased later. */
-  getTeacherToGrade(teacherId: string, schoolId: string): Promise<TeacherToGradeRow[]> {
+  getTeacherToGrade(
+    teacherId: string,
+    schoolId: string,
+    today: string,
+  ): Promise<TeacherToGradeRow[]> {
     return this.prisma.$queryRaw<TeacherToGradeRow[]>(Prisma.sql`
-      WITH ${teacherDeliveriesCte(teacherId, schoolId)},
+      WITH ${workableDeliveriesCte(teacherId, schoolId, today)},
       ${activeEnrollmentsCte()}
       SELECT
         count(*) OVER ()::bigint AS total,
@@ -230,14 +234,47 @@ export class TeacherDashboardRepository {
     `);
   }
 
+  /** The same work as getTeacherToGrade, one row per assignment. */
+  getTeacherToGradeAssignments(
+    teacherId: string,
+    schoolId: string,
+    today: string,
+  ): Promise<TeacherToGradeAssignmentRow[]> {
+    return this.prisma.$queryRaw<TeacherToGradeAssignmentRow[]>(Prisma.sql`
+      WITH ${workableDeliveriesCte(teacherId, schoolId, today)},
+      ${activeEnrollmentsCte()}
+      SELECT
+        assignment.id::text AS "assignmentId",
+        assignment.title AS "assignmentTitle",
+        td.delivery_id::text AS "deliveryId",
+        td.label AS "deliveryLabel",
+        td.course_title AS "courseTitle",
+        count(*)::bigint AS "waitingCount",
+        MIN(submission.submitted_at) AS "oldestSubmittedAt"
+      FROM submissions submission
+      JOIN active_enrollments enrollment
+        ON enrollment.delivery_id = submission.delivery_id
+       AND enrollment.student_id = submission.student_id
+      JOIN teacher_deliveries td ON td.delivery_id = submission.delivery_id
+      JOIN assignments assignment
+        ON assignment.id = submission.assignment_id
+       AND assignment.delivery_id = submission.delivery_id
+      WHERE submission.status = ${SubmissionStatus.SUBMITTED}::submission_status
+      GROUP BY assignment.id, assignment.title, td.delivery_id, td.label, td.course_title
+      ORDER BY MIN(submission.submitted_at) ASC, assignment.id ASC
+      LIMIT ${TO_GRADE_LIMIT}
+    `);
+  }
+
   getTeacherDueSoon(
     teacherId: string,
     schoolId: string,
+    today: string,
     now: Date,
     dueSoonEnd: Date,
   ): Promise<TeacherAssignmentRow[]> {
     return this.prisma.$queryRaw<TeacherAssignmentRow[]>(Prisma.sql`
-      WITH ${teacherDeliveriesCte(teacherId, schoolId)},
+      WITH ${workableDeliveriesCte(teacherId, schoolId, today)},
       ${teacherAssignmentCandidatesCte(Prisma.sql`
         assignment.due_at > ${now}::timestamptz
         AND assignment.due_at <= ${dueSoonEnd}::timestamptz
@@ -264,11 +301,12 @@ export class TeacherDashboardRepository {
   getTeacherOverdue(
     teacherId: string,
     schoolId: string,
+    today: string,
     now: Date,
     overdueStart: Date,
   ): Promise<TeacherAssignmentRow[]> {
     return this.prisma.$queryRaw<TeacherAssignmentRow[]>(Prisma.sql`
-      WITH ${teacherDeliveriesCte(teacherId, schoolId)},
+      WITH ${workableDeliveriesCte(teacherId, schoolId, today)},
       ${teacherAssignmentCandidatesCte(Prisma.sql`
         assignment.due_at <= ${now}::timestamptz
         AND assignment.due_at >= ${overdueStart}::timestamptz
@@ -294,9 +332,9 @@ export class TeacherDashboardRepository {
     `);
   }
 
-  getTeacherDrafts(teacherId: string, schoolId: string): Promise<TeacherDraftRow[]> {
+  getTeacherDrafts(teacherId: string, schoolId: string, today: string): Promise<TeacherDraftRow[]> {
     return this.prisma.$queryRaw<TeacherDraftRow[]>(Prisma.sql`
-      WITH ${teacherDeliveriesCte(teacherId, schoolId)}
+      WITH ${workableDeliveriesCte(teacherId, schoolId, today)}
       SELECT
         count(*) OVER ()::bigint AS total,
         assignment.id::text AS "assignmentId",
@@ -316,12 +354,13 @@ export class TeacherDashboardRepository {
   getTeacherStudentsAttention(
     teacherId: string,
     schoolId: string,
+    today: string,
     now: Date,
     inactivityCutoff: Date,
   ): Promise<TeacherStudentAttentionRow[]> {
     const lessonFilter = releasedStudentLessonFilter();
     return this.prisma.$queryRaw<TeacherStudentAttentionRow[]>(Prisma.sql`
-      WITH ${teacherDeliveriesCte(teacherId, schoolId)},
+      WITH ${workableDeliveriesCte(teacherId, schoolId, today)},
       ${activeEnrollmentsCte()},
       released_lessons AS (
         SELECT td.delivery_id, l.id AS lesson_id
@@ -403,34 +442,40 @@ export class TeacherDashboardRepository {
           metrics.delivery_id,
           GREATEST(metrics.enrolled_at, COALESCE(metrics.last_completion_at, metrics.enrolled_at))
             AS last_activity_at,
-          COALESCE(released_count.released_count, 0) AS released_count,
-          metrics.completed_count,
+          COALESCE(released_count.released_count, 0) > metrics.completed_count AS has_lessons_left,
           metrics.overdue_count
         FROM enrollment_metrics metrics
         LEFT JOIN released_lesson_counts released_count
           ON released_count.delivery_id = metrics.delivery_id
       ),
+      enrollment_flags AS (
+        SELECT
+          activity.*,
+          activity.has_lessons_left
+            AND activity.last_activity_at < ${inactivityCutoff}::timestamptz AS is_inactive
+        FROM enrollment_activity activity
+      ),
       candidates AS (
         SELECT
-          activity.student_id,
+          flags.student_id,
           student.name AS student_name,
           td.delivery_id,
           td.label AS delivery_label,
           td.course_title,
           CASE
-            WHEN activity.overdue_count >= 1 THEN 'OVERDUE_NOT_SUBMITTED'
+            WHEN flags.overdue_count >= 1 THEN 'OVERDUE_NOT_SUBMITTED'
             ELSE 'INACTIVE'
           END AS reason,
-          activity.last_activity_at,
-          activity.overdue_count
-        FROM enrollment_activity activity
-        JOIN users student ON student.id = activity.student_id
-        JOIN teacher_deliveries td ON td.delivery_id = activity.delivery_id
-        WHERE activity.overdue_count >= 1
-           OR (
-             activity.released_count > activity.completed_count
-             AND activity.last_activity_at < ${inactivityCutoff}::timestamptz
-           )
+          flags.last_activity_at,
+          flags.is_inactive,
+          flags.overdue_count
+        FROM enrollment_flags flags
+        -- Unlike the counts, this list skips inactive accounts: they can't sign in to catch up.
+        JOIN users student
+          ON student.id = flags.student_id
+         AND ${activeUserSql('student')}
+        JOIN teacher_deliveries td ON td.delivery_id = flags.delivery_id
+        WHERE flags.overdue_count >= 1 OR flags.is_inactive
       )
       SELECT
         COUNT(*) OVER ()::bigint AS total,
@@ -440,7 +485,7 @@ export class TeacherDashboardRepository {
         candidate.delivery_label AS "deliveryLabel",
         candidate.course_title AS "courseTitle",
         candidate.reason AS reason,
-        CASE WHEN candidate.reason = 'INACTIVE' THEN candidate.last_activity_at ELSE NULL END
+        CASE WHEN candidate.is_inactive THEN candidate.last_activity_at ELSE NULL END
           AS "lastActivityAt",
         CASE WHEN candidate.reason = 'OVERDUE_NOT_SUBMITTED' THEN candidate.overdue_count ELSE NULL END
           AS "overdueCount"
@@ -471,7 +516,20 @@ function releasableLessonSql(): Prisma.Sql {
   `;
 }
 
-function teacherDeliveriesCte(teacherId: string, schoolId: string): Prisma.Sql {
+/** Deliveries with course access today. Without it, grading, publishing and editing are refused. */
+function workableDeliveriesCte(teacherId: string, schoolId: string, today: string): Prisma.Sql {
+  return teacherDeliveriesCte(
+    teacherId,
+    schoolId,
+    Prisma.sql`AND ${courseAccessSql('d', businessDateSql(today))}`,
+  );
+}
+
+function teacherDeliveriesCte(
+  teacherId: string,
+  schoolId: string,
+  extraFilter: Prisma.Sql = Prisma.empty,
+): Prisma.Sql {
   return Prisma.sql`
     teacher_deliveries AS (
       SELECT
@@ -495,21 +553,21 @@ function teacherDeliveriesCte(teacherId: string, schoolId: string): Prisma.Sql {
       JOIN courses course ON course.id = d.course_id
       WHERE d.school_id = ${schoolId}::uuid
         AND ${activeDeliverySql('d')}
+        ${extraFilter}
     )
   `;
 }
 
-/** Active enrollments of active student accounts in the teacher's deliveries; needs teacher_deliveries. */
+/**
+ * Active enrollments in the teacher's deliveries, whatever the account status, so counts match the
+ * grading, assignment and progress pages; needs teacher_deliveries.
+ */
 function activeEnrollmentsCte(): Prisma.Sql {
   return Prisma.sql`
     active_enrollments AS (
       SELECT e.id AS enrollment_id, e.delivery_id, e.student_id, e.enrolled_at
       FROM delivery_enrollments e
       JOIN teacher_deliveries td ON td.delivery_id = e.delivery_id
-      JOIN users student
-        ON student.id = e.student_id
-       AND ${activeUserSql('student')}
-       AND student.user_type = ${UserType.STUDENT}::user_type
       WHERE ${activeEnrollmentSql('e')}
     )
   `;

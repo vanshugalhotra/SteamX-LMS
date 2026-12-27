@@ -39,8 +39,17 @@ folder with a raw-SQL repository. List shapes and caps are in Swagger.
   incomplete course read 100%. Expired access shows zero progress and no next lesson.
 - **Hidden auto-graded scores** (before the due date) are left out of recent
   grades, the same as in learning ([Assignments](./assignments.md#answer-privacy)).
-- **Teacher lists need no current subscription.** Deliveries carry `subscriptionActive` instead. Student
-  lists drop deliveries without access today.
+- **Teacher work lists need course access today.** To-grade, assignments and students-attention leave
+  out deliveries without a current subscription, because grading and publishing are refused there. The
+  deliveries list keeps them, with `subscriptionActive: false` and their `ungradedSubmissions`. Student
+  lists drop them too.
+- **Teacher counts follow the enrollment, not the account.** A student with an inactive account still
+  counts, as on the grading, assignment and progress pages. Only students-attention skips them: they
+  can't sign in to catch up.
+- **To-grade has two shapes.** `assignments` has one item per assignment. `items` (one per submission)
+  is deprecated: remove it once the frontend no longer reads it. `total` counts submissions.
+- **Students-attention can carry both reasons.** `lastActivityAt` is also set on an overdue row when the
+  student is inactive. It is the last lesson completion or the enrollment date, not a sign-in.
 - **Student courses carry open work.** `assignmentsToDo` and `nextDueAt` use the same rule as the
   student's assignment list (visible, not submitted) but are not capped at 10. `nextDueAt` can be in
   the past, because late work is accepted. Ended access gives 0 and `null`.

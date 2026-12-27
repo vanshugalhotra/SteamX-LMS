@@ -4,6 +4,7 @@ import type {
   TeacherDeliveryRow,
   TeacherDraftRow,
   TeacherStudentAttentionRow,
+  TeacherToGradeAssignmentRow,
   TeacherToGradeRow,
 } from '../dashboard.types.js';
 import type {
@@ -37,6 +38,7 @@ export function toTeacherDeliveryResponse(row: TeacherDeliveryRow): TeacherDeliv
 /** Lateness uses the due-date snapshot saved on the submission, not the assignment's current due date. */
 export function toTeacherToGradeResponse(
   rows: TeacherToGradeRow[],
+  assignmentRows: TeacherToGradeAssignmentRow[],
   now: Date,
 ): TeacherToGradeResponseDto {
   return {
@@ -56,6 +58,15 @@ export function toTeacherToGradeResponse(
         null,
         now,
       ),
+    })),
+    assignments: assignmentRows.map((row) => ({
+      assignmentId: row.assignmentId,
+      assignmentTitle: row.assignmentTitle,
+      deliveryId: row.deliveryId,
+      deliveryLabel: row.deliveryLabel,
+      courseTitle: row.courseTitle,
+      waitingCount: Number(row.waitingCount),
+      oldestSubmittedAt: row.oldestSubmittedAt.toISOString(),
     })),
   };
 }
