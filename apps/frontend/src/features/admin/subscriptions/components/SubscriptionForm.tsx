@@ -90,6 +90,17 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
       ...getDefaultDates(subscription, mode),
       maxDeliveries: subscription?.maxDeliveries,
     },
+    // An edit follows newer server data, except in the fields the admin has changed.
+    values:
+      mode === 'edit' && subscription
+        ? {
+            schoolId: subscription.schoolId,
+            courseId: subscription.courseId,
+            ...getDefaultDates(subscription, mode),
+            maxDeliveries: subscription.maxDeliveries,
+          }
+        : undefined,
+    resetOptions: { keepDirtyValues: true },
   });
   const busy = isSubmitting || create.isPending || renew.isPending || update.isPending;
   const [startDate, endDate, maxDeliveries] = useWatch({
@@ -157,12 +168,17 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
     setFormError(null);
     try {
       if (mode === 'edit' && subscription) {
+        // Only changed fields, so an old value never overwrites a newer one.
         const body: UpdateSubscriptionPayload = {
-          endDate: values.endDate,
-          maxDeliveries: values.maxDeliveries,
+          ...(dirtyFields.endDate && { endDate: values.endDate }),
+          ...(dirtyFields.maxDeliveries && { maxDeliveries: values.maxDeliveries }),
         };
+        if (Object.keys(body).length === 0) {
+          toast.info('No changes to save');
+          return;
+        }
         await update.mutateAsync({ id: subscription.id, body });
-        reset(values);
+        reset(values, { keepDirtyValues: false });
         toast.success('Subscription updated');
         return;
       }
