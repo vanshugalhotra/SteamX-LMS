@@ -32,7 +32,6 @@ import {
 import type {
   AdminSummary,
   AttentionList,
-  DeliveryCapReachedRow,
   ExpiringSubscriptionRow,
   ProblemAssetRow,
   RecentlyExpiredSubscriptionRow,
@@ -169,6 +168,7 @@ export class AdminDashboardRepository {
         SELECT
           eligible.*,
           delivery.id AS delivery_id,
+          delivery.label AS delivery_label,
           EXISTS (
             SELECT 1
             FROM delivery_teachers dt
@@ -198,6 +198,8 @@ export class AdminDashboardRepository {
           eligible.course_title AS "courseTitle",
           eligible.subscription_id AS "subscriptionId",
           NULL::uuid AS "deliveryId",
+          NULL::text AS "deliveryLabel",
+          false AS "hasActiveStudents",
           'NO_DELIVERY'::text AS reason,
           eligible.start_date
         FROM eligible_subscriptions eligible
@@ -218,6 +220,8 @@ export class AdminDashboardRepository {
           active.course_title AS "courseTitle",
           active.subscription_id AS "subscriptionId",
           active.delivery_id AS "deliveryId",
+          active.delivery_label AS "deliveryLabel",
+          active.has_active_students AS "hasActiveStudents",
           CASE
             WHEN NOT active.has_active_teacher THEN 'NO_TEACHER'
             ELSE 'NO_STUDENTS'
@@ -227,37 +231,8 @@ export class AdminDashboardRepository {
         WHERE NOT active.has_active_teacher OR NOT active.has_active_students
         )
       `,
-      Prisma.sql`"schoolId", "schoolName", "courseId", "courseTitle", "subscriptionId", "deliveryId", reason`,
+      Prisma.sql`"schoolId", "schoolName", "courseId", "courseTitle", "subscriptionId", "deliveryId", "deliveryLabel", "hasActiveStudents", reason`,
       Prisma.sql`start_date ASC, "schoolName" ASC`,
-    );
-  }
-
-  getDeliveryCapReached(today: string): Promise<AttentionList<DeliveryCapReachedRow>> {
-    return this.queryAttentionList<DeliveryCapReachedRow>(
-      Prisma.sql`
-        candidates AS (
-        SELECT
-          s.school_id AS "schoolId",
-          school.name AS "schoolName",
-          s.course_id AS "courseId",
-          course.title AS "courseTitle",
-          s.id AS "subscriptionId",
-          count(delivery.id)::int AS "activeDeliveries",
-          s.max_deliveries AS "maxDeliveries"
-        FROM subscriptions s
-        JOIN schools school ON school.id = s.school_id AND ${activeSchoolSql('school')}
-        JOIN courses course ON course.id = s.course_id
-        LEFT JOIN deliveries delivery
-          ON delivery.school_id = s.school_id
-          AND delivery.course_id = s.course_id
-          AND ${activeDeliverySql('delivery')}
-        WHERE ${subscriptionStatusSql('s', SubscriptionStatus.ACTIVE, businessDateSql(today))}
-        GROUP BY s.id, school.name, course.title
-        HAVING count(delivery.id) >= s.max_deliveries
-        )
-      `,
-      Prisma.sql`*`,
-      Prisma.sql`"schoolName" ASC`,
     );
   }
 
@@ -281,6 +256,13 @@ export class AdminDashboardRepository {
             WHEN latest.status = ${AssetFileStatus.FAILED}::asset_file_status THEN 'FAILED'
             ELSE 'STUCK_PROCESSING'
           END AS reason,
+          -- Same rule as pickCurrentFile (assets.mapper.ts): a READY file stays live while a newer one fails.
+          EXISTS (
+            SELECT 1
+            FROM asset_files live
+            WHERE live.asset_id = asset.id
+              AND live.status = ${AssetFileStatus.READY}::asset_file_status
+          ) AS "hasLiveFile",
           latest.updated_at AS since
         FROM latest_files latest
         JOIN assets asset

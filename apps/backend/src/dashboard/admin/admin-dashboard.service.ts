@@ -20,27 +20,19 @@ export class AdminDashboardService {
 
   async getAttention(): Promise<AdminAttentionResponseDto> {
     const today = await this.courseEntitlement.businessToday();
-    const [
-      expiringSubscriptions,
-      recentlyExpired,
-      setupIncomplete,
-      deliveryCapReached,
-      problemAssets,
-      storageCleanup,
-    ] = await Promise.all([
-      this.dashboard.getExpiringSubscriptions(today),
-      this.dashboard.getRecentlyExpired(today),
-      this.dashboard.getSetupIncomplete(today),
-      this.dashboard.getDeliveryCapReached(today),
-      this.dashboard.getProblemAssets(VIDEO_PROCESSING_TIMEOUT_MINUTES),
-      this.dashboard.getStorageCleanup(),
-    ]);
+    const [expiringSubscriptions, recentlyExpired, setupIncomplete, problemAssets, storageCleanup] =
+      await Promise.all([
+        this.dashboard.getExpiringSubscriptions(today),
+        this.dashboard.getRecentlyExpired(today),
+        this.dashboard.getSetupIncomplete(today),
+        this.dashboard.getProblemAssets(VIDEO_PROCESSING_TIMEOUT_MINUTES),
+        this.dashboard.getStorageCleanup(),
+      ]);
 
     return {
       expiringSubscriptions,
       recentlyExpired,
       setupIncomplete,
-      deliveryCapReached,
       problemAssets,
       storageCleanup: toStorageCleanup(storageCleanup),
     };

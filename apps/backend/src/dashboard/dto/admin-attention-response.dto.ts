@@ -72,31 +72,17 @@ export class SetupIncompleteItemDto {
   @ApiProperty({ format: 'uuid', nullable: true })
   deliveryId!: string | null;
 
+  @ApiProperty({ type: String, nullable: true, description: 'Null when there is no delivery' })
+  deliveryLabel!: string | null;
+
+  @ApiProperty({
+    description:
+      'False with reason NO_TEACHER means both are missing. Always false for NO_DELIVERY.',
+  })
+  hasActiveStudents!: boolean;
+
   @ApiProperty({ enum: SETUP_INCOMPLETE_REASONS })
   reason!: SetupIncompleteReason;
-}
-
-export class DeliveryCapReachedItemDto {
-  @ApiProperty({ format: 'uuid' })
-  schoolId!: string;
-
-  @ApiProperty()
-  schoolName!: string;
-
-  @ApiProperty({ format: 'uuid' })
-  courseId!: string;
-
-  @ApiProperty()
-  courseTitle!: string;
-
-  @ApiProperty({ format: 'uuid' })
-  subscriptionId!: string;
-
-  @ApiProperty({ minimum: 0 })
-  activeDeliveries!: number;
-
-  @ApiProperty({ minimum: 1 })
-  maxDeliveries!: number;
 }
 
 export class ProblemAssetItemDto {
@@ -111,6 +97,11 @@ export class ProblemAssetItemDto {
 
   @ApiProperty({ enum: PROBLEM_ASSET_REASONS })
   reason!: ProblemAssetReason;
+
+  @ApiProperty({
+    description: 'An earlier file is still served while the latest one has a problem',
+  })
+  hasLiveFile!: boolean;
 
   @ApiProperty({ format: 'date-time' })
   since!: string;
@@ -140,14 +131,6 @@ export class SetupIncompleteDto {
   items!: SetupIncompleteItemDto[];
 }
 
-export class DeliveryCapReachedDto {
-  @ApiProperty({ minimum: 0 })
-  total!: number;
-
-  @ApiProperty({ type: [DeliveryCapReachedItemDto] })
-  items!: DeliveryCapReachedItemDto[];
-}
-
 export class ProblemAssetsDto {
   @ApiProperty({ minimum: 0 })
   total!: number;
@@ -173,9 +156,6 @@ export class AdminAttentionResponseDto {
 
   @ApiProperty({ type: SetupIncompleteDto })
   setupIncomplete!: SetupIncompleteDto;
-
-  @ApiProperty({ type: DeliveryCapReachedDto })
-  deliveryCapReached!: DeliveryCapReachedDto;
 
   @ApiProperty({ type: ProblemAssetsDto })
   problemAssets!: ProblemAssetsDto;

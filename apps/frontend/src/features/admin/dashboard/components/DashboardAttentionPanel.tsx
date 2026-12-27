@@ -4,7 +4,6 @@ import { PortalIcon, type IconName } from '@/components/PortalIcon';
 import { PATHS, withParams } from '@/lib/paths';
 import type {
   AdminDashboardAttention,
-  DeliveryCapReachedItem,
   ExpiringSubscriptionItem,
   ProblemAssetItem,
   RecentlyExpiredSubscriptionItem,
@@ -62,7 +61,6 @@ const categoryStyles = {
 
 function categoryItems(data: AdminDashboardAttention): {
   recentlyExpired: AttentionItem[];
-  deliveryCapReached: AttentionItem[];
   expiringSubscriptions: AttentionItem[];
   setupIncomplete: AttentionItem[];
   problemAssets: AttentionItem[];
@@ -71,11 +69,6 @@ function categoryItems(data: AdminDashboardAttention): {
     recentlyExpired: data.recentlyExpired.items.map((item: RecentlyExpiredSubscriptionItem) => ({
       label: item.schoolName,
       description: `${item.courseTitle} · Ended ${formatDayMonthYear(item.endDate)} · ${String(item.daysSinceExpiry)} ${item.daysSinceExpiry === 1 ? 'day' : 'days'} ago`,
-      to: PATHS.admin.subscriptionEdit(item.subscriptionId),
-    })),
-    deliveryCapReached: data.deliveryCapReached.items.map((item: DeliveryCapReachedItem) => ({
-      label: item.schoolName,
-      description: `${item.courseTitle} · ${String(item.activeDeliveries)} of ${String(item.maxDeliveries)} active deliveries`,
       to: PATHS.admin.subscriptionEdit(item.subscriptionId),
     })),
     expiringSubscriptions: data.expiringSubscriptions.items.map(
@@ -234,14 +227,6 @@ export function DashboardAttentionPanel({ data }: { data: AdminDashboardAttentio
           items: details.recentlyExpired,
           listPath: `${PATHS.admin.subscriptions}?status=EXPIRED&sort=start`,
           icon: 'subscriptions',
-          tone: 'coral',
-        },
-        {
-          title: 'Delivery cap reached',
-          ...data.deliveryCapReached,
-          items: details.deliveryCapReached,
-          listPath: PATHS.admin.subscriptions,
-          icon: 'deliveries',
           tone: 'coral',
         },
       ],

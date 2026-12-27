@@ -64,20 +64,6 @@ const attention: AdminDashboardAttention = {
       },
     ],
   },
-  deliveryCapReached: {
-    total: 1,
-    items: [
-      {
-        schoolId: 'school-cap',
-        schoolName: 'Cap School',
-        courseId: 'course-coding',
-        courseTitle: 'Coding',
-        subscriptionId: 'subscription-cap',
-        activeDeliveries: 3,
-        maxDeliveries: 3,
-      },
-    ],
-  },
   problemAssets: {
     total: 1,
     items: [
@@ -191,9 +177,6 @@ describe('DashboardPage', () => {
       'href',
       PATHS.admin.subscriptionEdit('subscription-expiring'),
     );
-    expect(
-      screen.getByRole('link', { name: /Cap School.*3 of 3 active deliveries/ }),
-    ).toHaveAttribute('href', PATHS.admin.subscriptionEdit('subscription-cap'));
     expect(screen.getByRole('link', { name: /Setup School.*No active teacher/ })).toHaveAttribute(
       'href',
       PATHS.admin.deliveryTeachers('delivery-setup'),
@@ -225,7 +208,6 @@ describe('DashboardPage', () => {
 
     for (const [title, iconBackground, countBackground] of [
       ['Recently expired', 'bg-coral-200', 'bg-brand-coral'],
-      ['Delivery cap reached', 'bg-coral-200', 'bg-brand-coral'],
       ['Expiring subscriptions', 'bg-yellow-200', 'bg-brand-accent'],
       ['Incomplete setup', 'bg-magenta-200', 'bg-brand-tertiary'],
       ['Problem assets', 'bg-yellow-200', 'bg-brand-accent'],
@@ -252,7 +234,6 @@ describe('DashboardPage', () => {
       expiringSubscriptions: { total: 3, items: [] },
       recentlyExpired: { total: 2, items: [] },
       setupIncomplete: { total: 0, items: [] },
-      deliveryCapReached: { total: 0, items: [] },
       problemAssets: { total: 0, items: [] },
       storageCleanup: { pending: 0, oldestQueuedAt: null },
     });
@@ -287,7 +268,6 @@ describe('DashboardPage', () => {
       expiringSubscriptions: { total: 0, items: [] },
       recentlyExpired: { total: 0, items: [] },
       setupIncomplete: { total: 0, items: [] },
-      deliveryCapReached: { total: 0, items: [] },
       problemAssets: { total: 0, items: [] },
       storageCleanup: { pending: 0, oldestQueuedAt: null },
     });
@@ -297,8 +277,8 @@ describe('DashboardPage', () => {
     expect(
       await screen.findByText('All clear across subscriptions, setup, and assets.'),
     ).toBeInTheDocument();
-    expect(screen.getAllByText('All clear')).toHaveLength(6);
-    expect(screen.getAllByLabelText('0 total')).toHaveLength(6);
+    expect(screen.getAllByText('All clear')).toHaveLength(5);
+    expect(screen.getAllByLabelText('0 total')).toHaveLength(5);
     expect(screen.getByText('0 tracked')).toBeInTheDocument();
     const zeroCount = screen
       .getByRole('heading', { name: 'Recently expired' })

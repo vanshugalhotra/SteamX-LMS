@@ -24,6 +24,10 @@ folder with a raw-SQL repository. List shapes and caps are in Swagger.
   alerts are platform-wide.
 - **Expiring alerts skip gapless renewals.** A term is not "expiring" when the next term starts the
   day after it ends (`renewedWithoutGapSql`). A renewal after a gap still alerts.
+- **Incomplete setup has one item per delivery** with one `reason`. `NO_TEACHER` with
+  `hasActiveStudents: false` means both are missing.
+- **A problem asset may still be served.** `hasLiveFile` is true when an earlier READY file stays live
+  while the latest upload failed or is stuck.
 - **To-grade ignores assignment visibility.** Submitted work stays in the teacher's to-grade list
   even after the assignment is unpublished or its lesson is un-released, because it still needs a
   grade. Auto-graded multiple-choice work is never listed.

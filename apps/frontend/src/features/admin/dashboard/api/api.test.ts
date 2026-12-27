@@ -27,7 +27,6 @@ describe('admin dashboard API', () => {
       expiringSubscriptions: { total: 25, items: [] },
       recentlyExpired: { total: 2, items: [{ subscriptionId: 'sub-1' }] },
       setupIncomplete: { total: 0, items: [] },
-      deliveryCapReached: { total: 0, items: [] },
       problemAssets: { total: 0, items: [] },
       storageCleanup: { pending: 3, oldestQueuedAt: '2026-12-17T10:00:00.000Z' },
     };

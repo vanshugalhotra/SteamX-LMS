@@ -37,16 +37,6 @@ export interface SetupIncompleteItem {
   reason: 'NO_DELIVERY' | 'NO_TEACHER' | 'NO_STUDENTS';
 }
 
-export interface DeliveryCapReachedItem {
-  schoolId: string;
-  schoolName: string;
-  courseId: string;
-  courseTitle: string;
-  subscriptionId: string;
-  activeDeliveries: number;
-  maxDeliveries: number;
-}
-
 export interface ProblemAssetItem {
   assetId: string;
   title: string;
@@ -59,7 +49,6 @@ export interface AdminDashboardAttention {
   expiringSubscriptions: AttentionList<ExpiringSubscriptionItem>;
   recentlyExpired: AttentionList<RecentlyExpiredSubscriptionItem>;
   setupIncomplete: AttentionList<SetupIncompleteItem>;
-  deliveryCapReached: AttentionList<DeliveryCapReachedItem>;
   problemAssets: AttentionList<ProblemAssetItem>;
   storageCleanup: {
     pending: number;
