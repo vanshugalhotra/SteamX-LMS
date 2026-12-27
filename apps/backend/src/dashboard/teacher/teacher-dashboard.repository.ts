@@ -2,6 +2,8 @@
 import { Injectable } from '@nestjs/common';
 import {
   AssignmentStatus,
+  ContentStatus,
+  LessonAudience,
   Prisma,
   SubmissionStatus,
   UserType,
@@ -10,6 +12,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   renewedWithoutGapSql,
   businessDateSql,
+  courseAccessSql,
   subscriptionStatusSql,
   SubscriptionStatus,
 } from '../../entitlement/subscription-term.js';
@@ -95,11 +98,15 @@ export class TeacherDashboardRepository {
         FROM teacher_deliveries td
         LEFT JOIN lessons l
           ON l.course_id = td.course_id
-         AND ${progressLessonFilter}
+         AND ${releasableLessonSql()}
         GROUP BY td.delivery_id
       ),
       released_lesson_counts AS (
-        SELECT td.delivery_id, COUNT(l.id) AS released_lessons
+        SELECT
+          td.delivery_id,
+          COUNT(l.id) FILTER (WHERE ${releasableLessonSql()}) AS released_lessons,
+          -- Includes archived lessons: students can still open the ones released to them.
+          COUNT(l.id) AS visible_lessons
         FROM teacher_deliveries td
         LEFT JOIN delivery_lesson_releases release
           ON release.delivery_id = td.delivery_id
@@ -163,18 +170,19 @@ export class TeacherDashboardRepository {
         COALESCE(total_lesson_counts.total_lessons, 0)::bigint AS "totalLessons",
         CASE
           WHEN COALESCE(enrollment_counts.enrolled_students, 0) > 0
-            AND COALESCE(released_lesson_counts.released_lessons, 0) = 0
+            AND COALESCE(released_lesson_counts.visible_lessons, 0) = 0
             THEN 'NOTHING_RELEASED'
           WHEN COALESCE(enrollment_counts.enrolled_students, 0) > 0
-            AND COALESCE(released_lesson_counts.released_lessons, 0) > 0
+            AND COALESCE(released_lesson_counts.visible_lessons, 0) > 0
             AND released_lesson_counts.released_lessons < total_lesson_counts.total_lessons
             AND COALESCE(completed_released_lesson_counts.completed_released_lessons, 0)::numeric
               >= enrollment_counts.enrolled_students
-                * released_lesson_counts.released_lessons
+                * released_lesson_counts.visible_lessons
                 * ${RELEASE_NUDGE_THRESHOLD}::numeric
             THEN 'RUNNING_OUT'
           ELSE NULL
         END AS "releaseNudge",
+        ${courseAccessSql('td', businessDateSql(today))} AS "subscriptionActive",
         subscription_notice_dates.ends_on AS "subscriptionEndsOn"
       FROM teacher_deliveries td
       LEFT JOIN enrollment_counts ON enrollment_counts.delivery_id = td.delivery_id
@@ -447,6 +455,20 @@ export class TeacherDashboardRepository {
       LIMIT ${STUDENTS_ATTENTION_LIMIT}
     `);
   }
+}
+
+/** Lesson `l` can be released now. SQL twin of getLessonReleaseIneligibilityReason; change both together. */
+function releasableLessonSql(): Prisma.Sql {
+  return Prisma.sql`
+    l.status = ${ContentStatus.ACTIVE}::content_status
+    AND l.audience = ${LessonAudience.STUDENT}::lesson_audience
+    AND EXISTS (
+      SELECT 1
+      FROM modules active_module
+      WHERE active_module.id = l.module_id
+        AND active_module.status = ${ContentStatus.ACTIVE}::content_status
+    )
+  `;
 }
 
 function teacherDeliveriesCte(teacherId: string, schoolId: string): Prisma.Sql {

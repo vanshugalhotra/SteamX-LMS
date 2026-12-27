@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { deliveryReadKeys } from '@/features/deliveries/queries';
 import { studentCourseKeys, studentDeliveryKeys } from '@/features/student/queries';
 import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
@@ -139,6 +140,9 @@ export function useGradeTeacherSubmission() {
           queryKey: [...teacherAssignmentKeys.all, 'list', variables.deliveryId],
         }),
         queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
+        queryClient.invalidateQueries({
+          queryKey: deliveryReadKeys.studentProgress(variables.deliveryId),
+        }),
       ]),
   });
 }
@@ -149,6 +153,7 @@ function useAssignmentMutationInvalidation() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: teacherAssignmentKeys.all }),
       queryClient.invalidateQueries({ queryKey: ['deliveries', 'detail', deliveryId] }),
+      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.studentProgress(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.progress(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),

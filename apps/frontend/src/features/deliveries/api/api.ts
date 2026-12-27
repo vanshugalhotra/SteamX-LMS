@@ -11,6 +11,9 @@ import type {
   LessonReleaseResponse,
   ModuleReleaseResponse,
   ReleaseOutlineResponse,
+  StudentProgress,
+  StudentProgressDetail,
+  StudentProgressListParams,
 } from '../model/types';
 
 /** The largest page the API returns. */
@@ -67,6 +70,25 @@ export async function fetchEnrollableClass(deliveryId: string, classSectionId: s
     if (items.length === 0 || students.length >= total) break;
   }
   return students;
+}
+
+/** GET /deliveries/:id/progress/students; active students only, the API default. */
+export function fetchStudentProgressList({
+  deliveryId,
+  page,
+  limit,
+  q,
+  sort,
+}: StudentProgressListParams) {
+  const search = buildListSearchParams(page, limit, { q, sort });
+  return apiFetch<Paginated<StudentProgress>>(
+    `${DELIVERY_ENDPOINTS.studentProgressList(deliveryId)}?${search.toString()}`,
+  );
+}
+
+/** GET /deliveries/:id/progress/students/:studentId */
+export function fetchStudentProgress(deliveryId: string, studentId: string) {
+  return apiFetch<StudentProgressDetail>(DELIVERY_ENDPOINTS.studentProgress(deliveryId, studentId));
 }
 
 /** GET /deliveries/:id/releases; server-side delivery visibility is enforced. */

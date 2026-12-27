@@ -28,7 +28,7 @@ describe('TeacherSidebar', () => {
       'href',
       '/steamx/teacher/dashboard',
     );
-    expect(screen.getByRole('link', { name: 'My Deliveries' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'My deliveries' })).not.toHaveAttribute('aria-current');
   });
 
   it('routes My Assignments to the teacher workspace on the deliveries list', () => {
@@ -38,7 +38,7 @@ describe('TeacherSidebar', () => {
       'href',
       '/steamx/teacher/assignments',
     );
-    expect(screen.getByRole('link', { name: 'My Deliveries' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'My deliveries' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -50,13 +50,13 @@ describe('TeacherSidebar', () => {
     const assignments = screen.getByRole('link', { name: 'My Assignments' });
     expect(assignments).toHaveAttribute('href', '/steamx/teacher/assignments');
     expect(assignments).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'My Deliveries' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'My deliveries' })).not.toHaveAttribute('aria-current');
   });
 
-  it('keeps My Deliveries active on a particular delivery page', () => {
+  it('keeps My deliveries active on a particular delivery page', () => {
     renderSidebar('/steamx/teacher/deliveries/delivery-1');
 
-    expect(screen.getByRole('link', { name: 'My Deliveries' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'My deliveries' })).toHaveAttribute(
       'aria-current',
       'page',
     );

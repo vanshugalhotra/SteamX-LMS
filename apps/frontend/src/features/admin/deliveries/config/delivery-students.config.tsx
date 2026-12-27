@@ -2,6 +2,7 @@ import type { FilterOption } from '@/components/list/ListToolbar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { SteamxIdCell } from '../../users/components/SteamxIdCell';
 import type { DeliveryEnrollment, DeliveryEnrollmentStatus } from '../model/types';
 
 export type DeliveryEnrollmentStatusFilter = DeliveryEnrollmentStatus | 'ALL';
@@ -49,7 +50,7 @@ export function getDeliveryEnrollmentColumns(
       cell: (enrollment) => (
         <div>
           <p className="truncate text-sm font-semibold">{enrollment.name}</p>
-          <p className="text-xs text-gray-600">{enrollment.steamxId}</p>
+          <SteamxIdCell steamxId={enrollment.steamxId} />
         </div>
       ),
     },
@@ -76,7 +77,8 @@ export function getDeliveryEnrollmentColumns(
     {
       key: 'actions',
       header: '',
-      width: 'auto',
+      // A fixed width keeps the columns in line, since each row has different buttons.
+      width: '15rem',
       className: 'md:justify-self-end',
       cell: (enrollment) =>
         enrollment.status === 'ACTIVE' ? (

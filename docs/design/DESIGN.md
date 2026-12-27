@@ -111,7 +111,7 @@ Use the shared components; don't restyle them per page. If a page needs somethin
 
 - **List pages:**
   - Search beside the filters, relevant filters and a sensible default sort. The header always keeps the portal-wide search.
-  - Search, filters, sort and page live in the URL (`useUrlListParams`), so refresh, Back and shared links restore them. Done for admin; teacher lists still use `useListParams`.
+  - Search, filters, sort and page live in the URL (`useUrlListParams`), so refresh, Back and shared links restore them. Done for admin and My deliveries; the other teacher lists still use `useListParams`.
   - Result count and pagination.
   - Loading skeleton.
   - Two empty states: "No X yet" with the add button, and "No X match your filters" with Clear filters.

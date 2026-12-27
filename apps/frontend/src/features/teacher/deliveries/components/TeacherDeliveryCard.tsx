@@ -1,19 +1,32 @@
 import { Link } from 'react-router';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
-import { DeliveryStudentLessonProgress } from '@/features/deliveries/components/DeliveryStudentLessonProgress';
+import { daysBetween, todayInIndia } from '@/features/admin/subscriptions/model/dates';
 import { DeliveryCardArtwork } from '@/features/deliveries/components/DeliveryCardArtwork';
 import { DeliveryStatusBadge } from '@/features/deliveries/components/DeliveryStatusBadge';
-import { useDeliveryReleaseOutline } from '@/features/deliveries/queries';
+import { DeliveryStudentLessonProgress } from '@/features/deliveries/components/DeliveryStudentLessonProgress';
+import type { Delivery } from '@/features/deliveries/model/types';
 import { PATHS } from '@/lib/paths';
-import type { TeacherDelivery } from '../model/types';
+import { plural } from '@/lib/plural';
+import type { TeacherDashboardDelivery } from '../../dashboard/model/types';
 
-export function TeacherDeliveryCard({ delivery }: { delivery: TeacherDelivery }) {
-  const outline = useDeliveryReleaseOutline(delivery.id);
+function describeSubscriptionEnd(endsOn: string) {
+  const daysLeft = daysBetween(todayInIndia(), endsOn);
+  const when = daysLeft <= 0 ? 'today' : `in ${plural(daysLeft, 'day')}`;
+  return `Subscription ends ${when}. Finish grading before then.`;
+}
+
+interface TeacherDeliveryCardProps {
+  delivery: Delivery;
+  /** Grading and lesson numbers. Missing for inactive deliveries, or when they failed to load. */
+  summary: TeacherDashboardDelivery | undefined;
+}
+
+export function TeacherDeliveryCard({ delivery, summary }: TeacherDeliveryCardProps) {
+  const toGrade = summary?.ungradedSubmissions ?? 0;
 
   return (
-    <article className="overflow-hidden rounded-3xl bg-white shadow-md transition-shadow hover:shadow-lg">
+    <article className="flex flex-col overflow-hidden rounded-3xl bg-white shadow-md transition-shadow hover:shadow-lg">
       <Link
         to={PATHS.teacher.delivery(delivery.id)}
         aria-label={`Open ${delivery.displayName}`}
@@ -21,49 +34,70 @@ export function TeacherDeliveryCard({ delivery }: { delivery: TeacherDelivery })
       >
         <DeliveryCardArtwork delivery={delivery} />
         <div className="space-y-3 p-4">
-          {/* TODO: Show school and enrolled-student details when the teacher delivery API provides them. */}
-          <h3 className="truncate text-[13px] font-semibold">{delivery.course.title}</h3>
+          <h2 className="truncate text-sm font-semibold">{delivery.course.title}</h2>
           <DeliveryStatusBadge
             status={delivery.status}
             subscriptionActive={delivery.subscriptionActive}
           />
         </div>
       </Link>
-      <div className="space-y-3 px-4 pb-4">
-        {outline.isPending ? (
-          <p role="status" className="text-[11px] text-gray-600">
-            Loading lesson progress…
+      <div className="flex flex-1 flex-col gap-3 px-4 pb-4">
+        <p className="text-xs text-neutral-600">
+          {plural(delivery.activeStudentCount, 'student')}
+          {toGrade > 0 && (
+            <>
+              {' · '}
+              <Link
+                to={PATHS.teacher.deliveryAssignments(delivery.id)}
+                aria-label={`${String(toGrade)} to grade in ${delivery.displayName}`}
+                className="font-medium text-primary-dark underline"
+              >
+                {toGrade.toLocaleString()} to grade
+              </Link>
+            </>
+          )}
+        </p>
+        {/* Not releasedLessons === 0: students can still open a released lesson that was archived. */}
+        {summary?.releaseNudge === 'NOTHING_RELEASED' ? (
+          <p className="text-xs font-medium text-warning-ink">
+            Nothing released yet. Students see no lessons.
           </p>
-        ) : outline.isError ? (
-          <div className="space-y-2">
-            <Alert>Lesson progress couldn&apos;t be loaded.</Alert>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => void outline.refetch()}
-            >
-              Retry progress
-            </Button>
-          </div>
         ) : (
-          <DeliveryStudentLessonProgress outline={outline.data} compact />
+          summary && (
+            <DeliveryStudentLessonProgress
+              released={summary.releasedLessons}
+              total={summary.totalLessons}
+              compact
+            />
+          )
         )}
-        <div className="grid grid-cols-2 gap-2">
+        {summary?.subscriptionEndsOn && (
+          <Alert variant="warning">{describeSubscriptionEnd(summary.subscriptionEndsOn)}</Alert>
+        )}
+        <div className="mt-auto flex flex-wrap gap-2">
           <ButtonLink
             to={PATHS.teacher.delivery(delivery.id)}
-            variant="default"
             size="sm"
-            className="rounded-full bg-brand-coral text-sm font-semibold text-brand-navy hover:bg-brand-coral hover:brightness-95"
+            className="flex-1"
+            aria-label={`Lessons in ${delivery.displayName}`}
           >
             Lessons
+          </ButtonLink>
+          <ButtonLink
+            to={PATHS.teacher.deliveryStudents(delivery.id)}
+            variant="secondary"
+            size="sm"
+            className="flex-1"
+            aria-label={`Students in ${delivery.displayName}`}
+          >
+            Students
           </ButtonLink>
           <ButtonLink
             to={PATHS.teacher.deliveryAssignments(delivery.id)}
             variant="secondary"
             size="sm"
-            className="rounded-full"
-            aria-label={`View assignments for ${delivery.displayName}`}
+            className="flex-1"
+            aria-label={`Assignments in ${delivery.displayName}`}
           >
             Assignments
           </ButtonLink>

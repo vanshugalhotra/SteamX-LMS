@@ -11,3 +11,11 @@ export function getDeliveryStatus({
   }
   return { label: 'Active', variant: 'success' } as const;
 }
+
+/** The API refuses releases, assignment changes, enrolling and grading for a blocked delivery. */
+export function isDeliveryBlocked({
+  status,
+  subscriptionActive,
+}: Pick<Delivery, 'status' | 'subscriptionActive'>) {
+  return status !== 'ACTIVE' || !subscriptionActive;
+}

@@ -1,19 +1,13 @@
 import { fetchDeliveries } from '@/features/deliveries/api/api';
 import type { DeliveryStatus } from '@/features/deliveries/model/types';
-import type { TeacherDeliveryListParams } from '../model/types';
 
 const SEARCH_PAGE_SIZE = 100;
 const SEARCH_PAGE_CONCURRENCY = 5;
 
-/** GET /deliveries; the server scopes results to this teacher's school and assignments. */
-export function fetchTeacherDeliveries(params: TeacherDeliveryListParams) {
-  return fetchDeliveries(params);
-}
-
-/** Loads every server-scoped page only when the page needs client-side text search. */
+/** Every delivery of this teacher, for the Assignments page, which searches in the browser. */
 export async function fetchAllTeacherDeliveries(status?: DeliveryStatus) {
   const filters = status ? { status } : {};
-  const firstPage = await fetchTeacherDeliveries({
+  const firstPage = await fetchDeliveries({
     page: 1,
     limit: SEARCH_PAGE_SIZE,
     ...filters,
@@ -31,9 +25,7 @@ export async function fetchAllTeacherDeliveries(status?: DeliveryStatus) {
       (_, index) => firstPageNumber + index,
     );
     const pages = await Promise.all(
-      pageNumbers.map((page) =>
-        fetchTeacherDeliveries({ page, limit: firstPage.limit, ...filters }),
-      ),
+      pageNumbers.map((page) => fetchDeliveries({ page, limit: firstPage.limit, ...filters })),
     );
     items.push(...pages.flatMap((page) => page.items));
   }

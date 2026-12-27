@@ -180,22 +180,37 @@ describe('TeacherStudentCreatePage', () => {
     expect(box).toBeDisabled();
     expect(box).not.toBeChecked();
     expect(screen.getByText(/delivery is inactive/)).toBeInTheDocument();
+    expect(
+      screen.getByText('You can create the account now, but not enroll the student yet.'),
+    ).toBeInTheDocument();
     await fillAndSubmit(user);
     await screen.findByRole('dialog', { name: 'Login details' });
     expect(mocks.enroll).not.toHaveBeenCalled();
   });
 
-  it('tells the teacher the student exists when enrollment fails', async () => {
+  it('keeps the account and offers to enroll again when enrollment fails', async () => {
     const user = userEvent.setup();
     mocks.enroll.mockRejectedValue(new ApiError(409, 'x', { code: 'DELIVERY_NOT_ACTIVE' }));
     renderPage();
     await fillAndSubmit(user);
-    await screen.findByRole('dialog', { name: 'Login details' });
-    expect(mocks.toastError).toHaveBeenCalledWith(
-      expect.stringContaining('Student created, but not enrolled in this delivery.'),
-      expect.anything(),
-    );
-    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    const slip = await screen.findByRole('dialog', { name: 'Login details' });
+    const notice = 'Account created, but not enrolled in this delivery.';
+    expect(within(slip).getByText(notice)).toBeInTheDocument();
+    expect(within(slip).getByText(/delivery is inactive/)).toBeInTheDocument();
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Student created');
+
+    // A second failure keeps the notice; success removes it. The account is never created again.
+    await user.click(within(slip).getByRole('button', { name: 'Try again' }));
+    expect(within(slip).getByText(notice)).toBeInTheDocument();
+    mocks.enroll.mockResolvedValue({ enrolled: 1, reactivated: 0, alreadyEnrolled: 0 });
+    await user.click(within(slip).getByRole('button', { name: 'Try again' }));
+    expect(within(slip).queryByText(notice)).not.toBeInTheDocument();
+    expect(mocks.toastSuccess).toHaveBeenLastCalledWith('Student enrolled');
+    expect(mocks.enroll).toHaveBeenLastCalledWith({
+      deliveryId: 'd1',
+      body: { studentIds: ['u1'] },
+    });
+    expect(mocks.create).toHaveBeenCalledOnce();
   });
 
   it('shows the API error and does not enroll when creation fails', async () => {

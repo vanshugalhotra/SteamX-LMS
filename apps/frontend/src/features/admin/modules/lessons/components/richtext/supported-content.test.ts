@@ -16,11 +16,9 @@ const createEditor = (content: string | JSONContent = '') => {
   return editor;
 };
 
-// A live editor keeps timers that would fire after the test environment is gone.
+// A live editor's timers can fire after jsdom is gone, which fails the whole run.
 afterEach(() => {
-  editors.splice(0).forEach((editor) => {
-    editor.destroy();
-  });
+  for (const editor of editors.splice(0)) editor.destroy();
 });
 
 /** Everything the server allows directly inside a quote or a list item. */

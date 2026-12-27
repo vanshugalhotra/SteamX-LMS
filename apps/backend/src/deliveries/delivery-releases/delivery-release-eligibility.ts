@@ -5,7 +5,10 @@ type ReleaseEligibility = {
   audience: LessonAudience;
 };
 
-/** Returns the reason a lesson cannot be released, or undefined when it is eligible. */
+/**
+ * Returns the reason a lesson cannot be released, or undefined when it is eligible.
+ * SQL twin: `releasableLessonSql` in the teacher dashboard repository; change both together.
+ */
 export function getLessonReleaseIneligibilityReason(
   lesson: ReleaseEligibility,
   moduleStatus: ContentStatus,

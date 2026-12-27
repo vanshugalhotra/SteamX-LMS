@@ -1,34 +1,22 @@
-import { getStudentLessonReleaseProgress } from '../model/release-progress';
-import { DeliveryStatusBadge } from './DeliveryStatusBadge';
-import type { DeliveryStatus, ReleaseOutlineResponse } from '../model/types';
-
+/** How many of the lessons that can be released to students are released. */
 export function DeliveryStudentLessonProgress({
-  outline,
+  released,
+  total,
   compact = false,
-  delivery,
 }: {
-  outline: ReleaseOutlineResponse;
+  released: number;
+  total: number;
   compact?: boolean;
-  delivery?: { status: DeliveryStatus; subscriptionActive: boolean };
 }) {
-  const { released, total } = getStudentLessonReleaseProgress(outline);
   const progress = total === 0 ? 0 : Math.round((released / total) * 100);
 
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className={compact ? 'text-[11px] text-gray-600' : 'text-sm font-medium'}>
-          {total === 0
-            ? 'No releasable student lessons'
-            : `${String(released)} of ${String(total)} ${compact ? 'lessons' : 'student lessons'} released`}
-        </p>
-        {delivery && (
-          <DeliveryStatusBadge
-            status={delivery.status}
-            subscriptionActive={delivery.subscriptionActive}
-          />
-        )}
-      </div>
+      <p className={compact ? 'text-xs text-neutral-600' : 'text-sm font-medium'}>
+        {total === 0
+          ? 'No lessons to release yet'
+          : `${String(released)} of ${String(total)} ${compact ? 'lessons' : 'student lessons'} released`}
+      </p>
       {total > 0 && (
         <div
           role="progressbar"
@@ -36,10 +24,10 @@ export function DeliveryStudentLessonProgress({
           aria-valuemin={0}
           aria-valuemax={total}
           aria-valuenow={released}
-          className="h-2 overflow-hidden rounded-full bg-gray-100"
+          className="h-2 overflow-hidden rounded-full bg-neutral-100"
         >
           <div
-            className="h-full rounded-full bg-brand-teal transition-[width]"
+            className="h-full rounded-full bg-teal-500 transition-[width]"
             style={{ width: `${String(progress)}%` }}
           />
         </div>

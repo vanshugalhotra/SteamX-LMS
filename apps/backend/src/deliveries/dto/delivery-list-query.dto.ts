@@ -41,7 +41,7 @@ export class DeliveryListQueryDto extends PaginationQueryDto {
   @IsUUID()
   teacherId?: string;
 
-  @SearchQuery('label, course title, school name or school code')
+  @SearchQuery('label, academic year, course title, school name or school code')
   q?: string;
 
   @SortQuery(DELIVERY_SORT_KEYS, 'created')

@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { Badge } from '@/components/ui/badge';
 import { PATHS } from '@/lib/paths';
 import type { TeacherDashboardDelivery } from '../model/types';
 import { DashboardEmptyState, DashboardPanel } from './DashboardPanel';
@@ -25,6 +26,11 @@ function DeliveryCard({ delivery }: { delivery: TeacherDashboardDelivery }) {
           <p className="mt-1 text-xs text-gray-600">
             {delivery.label} · {delivery.academicYear}
           </p>
+          {!delivery.subscriptionActive && (
+            <p className="mt-2">
+              <Badge variant="warning">No current subscription</Badge>
+            </p>
+          )}
           {delivery.subscriptionEndsOn && (
             <p className="mt-2 inline-flex rounded-full bg-yellow-100 px-3 py-1 text-xs font-medium text-brand-navy">
               Subscription ending soon · {formatDayMonthYear(delivery.subscriptionEndsOn)}

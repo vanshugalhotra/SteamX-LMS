@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchDeliveries } from '@/features/deliveries/api/api';
-import type { TeacherDelivery } from '../model/types';
-import { fetchAllTeacherDeliveries, fetchTeacherDeliveries } from './api';
+import type { Delivery } from '@/features/deliveries/model/types';
+import { fetchAllTeacherDeliveries } from './api';
 
 vi.mock('@/features/deliveries/api/api', () => ({ fetchDeliveries: vi.fn() }));
 const mockedFetchDeliveries = vi.mocked(fetchDeliveries);
 
-const delivery: TeacherDelivery = {
+const delivery: Delivery = {
   id: 'delivery-1',
   schoolId: 'school-1',
   course: { id: 'course-1', title: 'Robotics' },
@@ -24,12 +24,6 @@ const delivery: TeacherDelivery = {
 beforeEach(() => mockedFetchDeliveries.mockReset());
 
 describe('teacher deliveries API', () => {
-  it('uses the shared delivery API without sending school or course filters', async () => {
-    await fetchTeacherDeliveries({ page: 2, limit: 20 });
-
-    expect(mockedFetchDeliveries).toHaveBeenCalledWith({ page: 2, limit: 20 });
-  });
-
   it('loads every server-scoped page used by search', async () => {
     mockedFetchDeliveries
       .mockResolvedValueOnce({

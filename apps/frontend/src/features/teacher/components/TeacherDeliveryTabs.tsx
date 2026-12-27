@@ -4,8 +4,9 @@ import { cn } from '@/lib/utils';
 
 export function TeacherDeliveryTabs({ deliveryId }: { deliveryId: string }) {
   const tabs = [
-    { label: 'Overview', to: PATHS.teacher.delivery(deliveryId), end: true },
+    { label: 'Lessons', to: PATHS.teacher.delivery(deliveryId), end: true },
     { label: 'Students', to: PATHS.teacher.deliveryStudents(deliveryId), end: true },
+    { label: 'Assignments', to: PATHS.teacher.deliveryAssignments(deliveryId), end: true },
   ];
   return (
     <nav aria-label="Delivery sections" className="flex gap-1 border-b border-gray-200">

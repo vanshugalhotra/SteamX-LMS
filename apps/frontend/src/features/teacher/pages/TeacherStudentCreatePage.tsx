@@ -3,8 +3,9 @@ import { ErrorState } from '@/components/ui/error-state';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { Alert } from '@/components/ui/alert';
 import { useEnrollDeliveryStudents } from '@/features/admin/deliveries/queries';
-import { getDeliveryEnrollmentBlockReason } from '@/features/admin/deliveries/model/rules';
 import { StudentForm } from '@/features/admin/students/components/StudentForm';
+import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
+import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { useDelivery, useInvalidateEnrollableStudents } from '@/features/deliveries/queries';
 import { PATHS } from '@/lib/paths';
 
@@ -36,17 +37,23 @@ export function TeacherStudentCreatePage() {
     content = <Alert>Delivery details could not be loaded.</Alert>;
   } else {
     content = (
-      <StudentForm
-        delivery={{
-          enrollStudent: (studentId) =>
-            enrollStudents.mutateAsync({ deliveryId: id, body: { studentIds: [studentId] } }),
-          schoolId: delivery.schoolId,
-          enrollBlockReason: getDeliveryEnrollmentBlockReason(delivery),
-          onChanged: () => void refreshPicker(),
-        }}
-        onDone={backToRoster}
-        onCancel={backToRoster}
-      />
+      <div className="space-y-4">
+        <p className="text-sm text-neutral-600">
+          Search for the student under “Add students” first. Duplicate accounts can’t be merged, and
+          only your SteamX admin can delete an unused one.
+        </p>
+        <StudentForm
+          delivery={{
+            enrollStudent: (studentId) =>
+              enrollStudents.mutateAsync({ deliveryId: id, body: { studentIds: [studentId] } }),
+            schoolId: delivery.schoolId,
+            canEnroll: !isDeliveryBlocked(delivery),
+            onChanged: () => void refreshPicker(),
+          }}
+          onDone={backToRoster}
+          onCancel={backToRoster}
+        />
+      </div>
     );
   }
 
@@ -62,6 +69,14 @@ export function TeacherStudentCreatePage() {
       backLabel="Students"
       className="max-w-7xl space-y-3"
       contentClassName="border-0 bg-transparent p-0"
+      tabs={
+        delivery && (
+          <DeliveryBlockedNotice
+            delivery={delivery}
+            note="You can create the account now, but not enroll the student yet."
+          />
+        )
+      }
     >
       {content}
     </FormPageLayout>
