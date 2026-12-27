@@ -2,6 +2,7 @@
 import { Link, useParams } from 'react-router';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { Badge } from '@/components/ui/badge';
+import { ButtonLink } from '@/components/ui/button-link';
 import { RecordError } from '@/components/ui/record-error';
 import { SteamxIdCell } from '@/features/admin/users/components/SteamxIdCell';
 import type {
@@ -12,6 +13,7 @@ import type {
 import { useStudentProgress } from '@/features/deliveries/queries';
 import { formatDate } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
+import { useReturnState } from '@/lib/use-return-state';
 
 /** Lessons arrive in module order, so a new title starts a new module. */
 function groupByModule(lessons: StudentLessonProgress[]) {
@@ -93,6 +95,7 @@ function AssignmentsSection({
   deliveryId: string;
   assignments: StudentAssignmentProgress[];
 }) {
+  const returnState = useReturnState();
   return (
     <section aria-labelledby="student-assignments-title" className="space-y-3">
       <h2 id="student-assignments-title" className="text-base font-semibold">
@@ -124,6 +127,21 @@ function AssignmentsSection({
                   <span className="font-semibold">
                     {assignment.gradePercent}% · {assignment.level}
                   </span>
+                )}
+                {assignment.submissionId && (
+                  <ButtonLink
+                    to={PATHS.teacher.teacherSubmissionDetail(
+                      deliveryId,
+                      assignment.id,
+                      assignment.submissionId,
+                    )}
+                    state={returnState}
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`View answers for ${assignment.title}`}
+                  >
+                    View answers
+                  </ButtonLink>
                 )}
               </div>
             </li>

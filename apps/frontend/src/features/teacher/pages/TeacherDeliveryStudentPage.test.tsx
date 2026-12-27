@@ -22,6 +22,7 @@ function assignment(over: Partial<StudentAssignmentProgress>): StudentAssignment
     id: 'a1',
     title: 'Task',
     dueAt: DAY,
+    submissionId: null,
     status: 'NOT_SUBMITTED',
     isLate: false,
     isOverdue: false,
@@ -50,6 +51,7 @@ const student: StudentProgressDetail = {
       id: 'graded',
       title: 'Graded task',
       dueAt: '2026-11-01T12:00:00.000Z',
+      submissionId: 'sub1',
       status: 'GRADED',
       isLate: true,
       submittedAt: DAY,
@@ -107,8 +109,8 @@ describe('TeacherDeliveryStudentPage', () => {
     const section = screen.getByRole('region', { name: 'Assignments' });
     expect(
       within(section)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
+        .getAllByRole('listitem')
+        .map((item) => within(item).getAllByRole('link')[0].textContent),
     ).toEqual(['Graded task', 'Overdue task', 'Anytime task']);
     expect(row('Graded task')).toHaveTextContent('Submitted late');
     expect(row('Graded task')).toHaveTextContent('82.5% · 4-');
@@ -119,6 +121,15 @@ describe('TeacherDeliveryStudentPage', () => {
       'href',
       PATHS.teacher.deliveryAssignment('d1', 'graded'),
     );
+  });
+
+  it('links to the answers of submitted work only', () => {
+    renderPage();
+    expect(
+      screen
+        .getAllByRole('link', { name: /^View answers/ })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([PATHS.teacher.teacherSubmissionDetail('d1', 'graded', 'sub1')]);
   });
 
   it('says so when nothing is released or published', () => {

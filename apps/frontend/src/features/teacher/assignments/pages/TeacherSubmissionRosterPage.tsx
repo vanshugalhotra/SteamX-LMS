@@ -94,6 +94,7 @@ export function TeacherSubmissionRosterPage() {
   const roster = useTeacherSubmissions(id, assignmentId);
 
   const from = getReturnPath(location.state) ?? PATHS.teacher.deliveryAssignments(id);
+  const fromStudentPage = from.startsWith(`${PATHS.teacher.deliveryStudents(id)}/`);
   const { search } = location;
   const submissionPath = (openId: string) => ({
     pathname: PATHS.teacher.teacherSubmissionDetail(id, assignmentId, openId),
@@ -210,12 +211,12 @@ export function TeacherSubmissionRosterPage() {
             )}
           </div>
           <ButtonLink
-            to={PATHS.teacher.deliveryAssignment(id, assignmentId)}
-            state={{ from }}
+            to={fromStudentPage ? from : PATHS.teacher.deliveryAssignment(id, assignmentId)}
+            state={fromStudentPage ? undefined : { from }}
             variant="secondary"
             size="sm"
           >
-            Back to assignment
+            {fromStudentPage ? 'Back to student page' : 'Back to assignment'}
           </ButtonLink>
         </header>
 

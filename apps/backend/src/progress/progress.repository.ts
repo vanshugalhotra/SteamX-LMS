@@ -44,8 +44,15 @@ export type ProgressAssignmentRecord = {
   title: string;
   dueAt: Date | null;
 } & (
-  | { status: null; submittedAt: null; dueAtAtSubmission: null; gradePercent: null }
   | {
+      submissionId: null;
+      status: null;
+      submittedAt: null;
+      dueAtAtSubmission: null;
+      gradePercent: null;
+    }
+  | {
+      submissionId: string;
       status: SubmissionStatus;
       submittedAt: Date;
       dueAtAtSubmission: Date | null;
@@ -336,6 +343,7 @@ export class ProgressRepository {
         a.id::text AS id,
         a.title AS title,
         a.due_at AS "dueAt",
+        s.id::text AS "submissionId",
         s.status AS "status",
         s.submitted_at AS "submittedAt",
         s.due_at_at_submission AS "dueAtAtSubmission",

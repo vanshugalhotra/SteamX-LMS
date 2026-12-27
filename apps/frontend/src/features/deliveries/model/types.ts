@@ -113,6 +113,8 @@ export interface StudentAssignmentProgress {
   id: string;
   title: string;
   dueAt: string | null;
+  /** Null when nothing was submitted. */
+  submissionId: string | null;
   status: 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
   /** Also true for work that was not submitted and is past its due date. */
   isLate: boolean;
