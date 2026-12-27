@@ -1,22 +1,71 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Menu } from 'lucide-react';
-import { Outlet } from 'react-router';
-import { useSession } from '@/features/auth/queries';
+import { Outlet, useLocation } from 'react-router';
+import { AccountMenu } from '@/components/AccountMenu';
 import { StudentSidebar } from './StudentSidebar';
-import { PortalSearch } from '@/components/PortalSearch';
+import { PortalSearch, type PortalSearchItem } from '@/components/PortalSearch';
 import { CalendarDate } from '@/components/CalendarDate';
+import { describeDueDate } from '@/lib/due-date';
 import { PATHS } from '@/lib/paths';
 import { usePortalDrawer } from '@/lib/use-portal-drawer';
 import { PortalIcon } from '@/components/PortalIcon';
+import { useStudentDashboardAssignments, useStudentDashboardCourses } from '../queries';
 
-function initials(name: string | undefined) {
-  if (!name?.trim()) return 'S';
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join('');
+const APP_TITLE = 'SteamX LMS';
+
+const PAGES: PortalSearchItem[] = [
+  {
+    label: 'Dashboard',
+    to: PATHS.student.dashboard,
+    group: 'Student',
+    icon: <PortalIcon name="dashboard" />,
+  },
+  {
+    label: 'Courses',
+    to: PATHS.student.courses,
+    group: 'Student',
+    icon: <PortalIcon name="courses" />,
+  },
+  {
+    label: 'Assignments',
+    to: PATHS.student.assignments,
+    group: 'Student',
+    icon: <PortalIcon name="assignments" />,
+  },
+  {
+    label: 'Grades',
+    to: PATHS.student.grades,
+    group: 'Student',
+    icon: <PortalIcon name="grades" />,
+  },
+  {
+    label: 'Change password',
+    to: PATHS.changePassword,
+    group: 'Account',
+    icon: <PortalIcon name="resets" />,
+  },
+];
+
+/** Open courses and work to do. Empty while they load or when that failed. */
+function useSearchableWork(): PortalSearchItem[] {
+  const courses = useStudentDashboardCourses().data ?? [];
+  const assignments = useStudentDashboardAssignments().data?.items ?? [];
+  return [
+    ...courses
+      .filter(({ state }) => state !== 'ACCESS_ENDED')
+      .map(({ deliveryId, deliveryLabel, courseTitle }) => ({
+        label: courseTitle,
+        to: PATHS.student.course(deliveryId),
+        group: deliveryLabel,
+        icon: <PortalIcon name="courses" />,
+      })),
+    ...assignments.map(({ deliveryId, assignmentId, title, dueAt }) => ({
+      label: title,
+      to: PATHS.student.assignment(deliveryId, assignmentId),
+      group: describeDueDate(dueAt),
+      icon: <PortalIcon name="assignments" />,
+    })),
+  ];
 }
 
 export function StudentLayout() {
@@ -24,7 +73,16 @@ export function StudentLayout() {
     focusHeading: true,
   });
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const profile = useSession();
+  const { pathname } = useLocation();
+  const searchableWork = useSearchableWork();
+
+  const section = PAGES.find(({ to }) => pathname === to || pathname.startsWith(`${to}/`))?.label;
+  useEffect(() => {
+    document.title = section ? `${section} · ${APP_TITLE}` : APP_TITLE;
+    return () => {
+      document.title = APP_TITLE;
+    };
+  }, [section]);
 
   return (
     <div className="flex min-h-svh bg-white">
@@ -44,7 +102,7 @@ export function StudentLayout() {
         inert={menuOpen}
         className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-7"
       >
-        <header className="sticky top-0 z-15 -mx-4 mb-1.5 grid min-h-14 grid-cols-[auto_minmax(0,1fr)_2.75rem] items-center gap-1.5 bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur sm:-mx-6 sm:min-h-11 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-3 sm:px-6 lg:-mx-8 2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,32.5rem)_minmax(0,1fr)] lg:gap-6 lg:px-8">
+        <header className="sticky top-0 z-15 -mx-4 mb-1.5 grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur sm:-mx-6 sm:min-h-11 sm:gap-3 sm:px-6 lg:-mx-8 2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,32.5rem)_minmax(0,1fr)] lg:gap-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <button
               ref={menuButtonRef}
@@ -57,50 +115,20 @@ export function StudentLayout() {
             >
               <Menu className="size-5" aria-hidden="true" />
             </button>
-            <CalendarDate />
+            {/* No room for it next to search on a phone. */}
+            <div className="max-sm:hidden">
+              <CalendarDate />
+            </div>
           </div>
           <PortalSearch
-            items={[
-              {
-                label: 'Dashboard',
-                to: PATHS.student.dashboard,
-                group: 'Student',
-                icon: <PortalIcon name="dashboard" />,
-              },
-              {
-                label: 'Courses',
-                to: PATHS.student.courses,
-                group: 'Student',
-                icon: <PortalIcon name="courses" />,
-              },
-              {
-                label: 'Assignments',
-                to: PATHS.student.assignments,
-                group: 'Student',
-                icon: <PortalIcon name="assignments" />,
-              },
-              {
-                label: 'Grades',
-                to: PATHS.student.grades,
-                group: 'Student',
-                icon: <PortalIcon name="grades" />,
-              },
-            ]}
+            items={[...PAGES, ...searchableWork]}
+            quickActions={PAGES}
             placeholder="Search or jump to a page"
             ariaLabel="Search or jump to a page"
             className="mx-0 min-w-0 max-sm:w-full max-sm:max-w-none lg:mx-auto lg:w-full"
           />
-          <div className="flex min-w-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 shadow-md sm:pr-3 lg:justify-self-end">
-            <span
-              aria-hidden="true"
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-coral-500 text-sm font-semibold text-brand-navy"
-            >
-              {initials(profile?.name)}
-            </span>
-            <span className="min-w-0 max-sm:sr-only">
-              <span className="block truncate text-xs font-semibold">{profile?.name}</span>
-              <span className="block text-[11px] text-gray-600">Student</span>
-            </span>
+          <div className="min-w-0 lg:justify-self-end">
+            <AccountMenu />
           </div>
         </header>
         <div className="space-y-6">

@@ -23,7 +23,10 @@ interface AssignmentStatus {
 }
 
 /** "A- · 85%". Rounded down: rounding up could show a percent that belongs to the next letter. */
-export function formatStudentGrade({ letter, percent }: StudentAssignmentGrade) {
+export function formatStudentGrade({
+  letter,
+  percent,
+}: Pick<StudentAssignmentGrade, 'letter' | 'percent'>) {
   return `${letter} · ${String(Math.floor(percent))}%`;
 }
 

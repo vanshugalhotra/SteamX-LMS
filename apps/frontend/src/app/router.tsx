@@ -465,7 +465,7 @@ export const router = createBrowserRouter([
           const { StudentLayout } = await import('@/features/student/components/StudentLayout');
           return { Component: StudentLayout };
         },
-        children: [
+        children: insideLayout(PATHS.student.base, [
           {
             path: PATHS.student.dashboard,
             lazy: async () => {
@@ -523,7 +523,7 @@ export const router = createBrowserRouter([
             },
           },
           { path: PATHS.student.base, loader: () => redirect(PATHS.student.dashboard) },
-        ],
+        ]),
       },
       { path: '*', element: <NotFoundScreen /> },
     ],

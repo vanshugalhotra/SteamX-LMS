@@ -259,6 +259,7 @@ PowerPoint is not supported. Save it as PDF.
 ## General
 
 - **Forgot your password or SteamX ID?** Ask your teacher.
+- **Change your password** from the menu at the top right. Your SteamX ID is there too.
 - **Never share your password.**
 - **Log out on shared computers.**
 - **"Too many requests"?** Wait one minute.

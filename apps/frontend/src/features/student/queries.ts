@@ -71,10 +71,14 @@ export const studentDashboardKeys = {
   recentGrades: () => [...studentDashboardKeys.all, 'recent-grades'] as const,
 };
 
+/** Teachers grade and release while the page is open, so these reload when shown or focused. */
+const ALWAYS_FRESH = { staleTime: 0, refetchOnWindowFocus: true } as const;
+
 export function useStudentDashboardCourses() {
   return useQuery({
     queryKey: studentDashboardKeys.courses(),
     queryFn: fetchStudentDashboardCourses,
+    ...ALWAYS_FRESH,
   });
 }
 
@@ -82,6 +86,7 @@ export function useStudentDashboardAssignments() {
   return useQuery({
     queryKey: studentDashboardKeys.assignments(),
     queryFn: fetchStudentDashboardAssignments,
+    ...ALWAYS_FRESH,
   });
 }
 
@@ -89,6 +94,7 @@ export function useStudentDashboardRecentGrades() {
   return useQuery({
     queryKey: studentDashboardKeys.recentGrades(),
     queryFn: fetchStudentDashboardRecentGrades,
+    ...ALWAYS_FRESH,
   });
 }
 

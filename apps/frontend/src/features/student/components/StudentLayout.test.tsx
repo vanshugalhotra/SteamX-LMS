@@ -1,14 +1,49 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PATHS } from '@/lib/paths';
+import { useStudentDashboardAssignments, useStudentDashboardCourses } from '../queries';
 import { StudentLayout } from './StudentLayout';
 
 vi.mock('@/features/auth/queries', () => ({
-  useSession: () => ({ name: 'Alex Student' }),
+  useSession: () => ({ name: 'Alex Student', steamxId: 'SCH-ALEX', roleKey: 'student' }),
   useLogout: () => ({ isPending: false, mutate: vi.fn() }),
 }));
+
+vi.mock('../queries', () => ({
+  useStudentDashboardAssignments: vi.fn(),
+  useStudentDashboardCourses: vi.fn(),
+}));
+
+function mockWork(courses: unknown, assignments: unknown) {
+  vi.mocked(useStudentDashboardCourses).mockReturnValue({ data: courses } as ReturnType<
+    typeof useStudentDashboardCourses
+  >);
+  vi.mocked(useStudentDashboardAssignments).mockReturnValue({ data: assignments } as ReturnType<
+    typeof useStudentDashboardAssignments
+  >);
+}
+
+beforeEach(() => {
+  mockWork(
+    [
+      { deliveryId: 'd1', deliveryLabel: 'Grade 5', courseTitle: 'Drones', state: 'IN_PROGRESS' },
+      { deliveryId: 'd2', deliveryLabel: 'Grade 4', courseTitle: 'Drama', state: 'ACCESS_ENDED' },
+    ],
+    {
+      total: 1,
+      items: [
+        {
+          deliveryId: 'd1',
+          assignmentId: 'a1',
+          title: 'Design Journal',
+          dueAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+        },
+      ],
+    },
+  );
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -38,8 +73,7 @@ describe('StudentLayout navigation', () => {
     const header = screen
       .getByRole('combobox', { name: 'Search or jump to a page' })
       .closest('header');
-    expect(header).toHaveClass('grid-cols-[auto_minmax(0,1fr)_2.75rem]');
-    expect(header).toHaveClass('sm:grid-cols-[auto_minmax(0,1fr)_auto]');
+    expect(header).toHaveClass('grid-cols-[auto_minmax(0,1fr)_auto]');
   });
 
   it('shows a colorful calendar badge while keeping the full date available to assistive tech', () => {
@@ -161,5 +195,60 @@ describe('StudentLayout navigation', () => {
     );
     expect(document.getElementById('student-main')).not.toHaveAttribute('inert');
     expect(document.body).not.toHaveStyle({ overflow: 'hidden' });
+  });
+
+  it('offers the SteamX ID, Change password and Sign out in the profile menu', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+
+    await user.click(screen.getByRole('button', { name: 'Account: Alex Student' }));
+
+    expect(await screen.findByText('SCH-ALEX')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Change password' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it('finds open courses and work to do, but no ended course', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+    const search = screen.getByRole('combobox', { name: 'Search or jump to a page' });
+
+    await user.type(search, 'dr');
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'DronesGrade 5',
+    ]);
+
+    await user.clear(search);
+    await user.type(search, 'journal');
+    expect(screen.getByRole('option')).toHaveTextContent('Design JournalDue 3 days ago');
+  });
+
+  it('still finds pages when courses and work fail to load', async () => {
+    mockWork(undefined, undefined);
+    const user = userEvent.setup();
+    renderLayout();
+
+    await user.type(screen.getByRole('combobox', { name: 'Search or jump to a page' }), 'pass');
+    expect(screen.getByRole('option')).toHaveTextContent('Change password');
+  });
+
+  it('names the browser tab after the page', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderLayout();
+    expect(document.title).toBe('Courses · SteamX LMS');
+
+    await user.click(screen.getByRole('link', { name: 'Grades' }));
+    expect(document.title).toBe('Grades · SteamX LMS');
+    unmount();
+    expect(document.title).toBe('SteamX LMS');
+  });
+
+  it('shows the names on hover when the menu is collapsed', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+
+    expect(screen.getByRole('link', { name: 'Grades' })).not.toHaveAttribute('title');
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect(screen.getByRole('link', { name: 'Grades' })).toHaveAttribute('title', 'Grades');
   });
 });
