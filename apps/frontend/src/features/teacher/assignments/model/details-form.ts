@@ -1,5 +1,5 @@
 import type { AssignmentDefaults } from '@/features/assignments/model/types';
-import { fromDateTimeLocal } from './due-date';
+import { fromDateTimeLocal } from '@/lib/due-date';
 
 /** The fields every assignment form has. `dueAt` is the local value of the date field. */
 export interface AssignmentDetailsValues {

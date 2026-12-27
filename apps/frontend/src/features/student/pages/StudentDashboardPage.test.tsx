@@ -26,12 +26,10 @@ vi.mock('../api/api', () => ({
   fetchAllStudentCourses: vi.fn(),
   fetchStudentAssignment: vi.fn(),
   fetchStudentAssignmentGrades: vi.fn(),
-  fetchStudentCourses: vi.fn(),
   fetchStudentDashboardAssignments: vi.fn(),
   fetchStudentDashboardCourses: vi.fn(),
   fetchStudentDashboardRecentGrades: vi.fn(),
   fetchStudentDeliveryOutline: vi.fn(),
-  fetchStudentDeliveryProgress: vi.fn(),
   fetchStudentLessonAssetAccess: vi.fn(),
   fetchStudentLessonContent: vi.fn(),
   completeStudentLesson: vi.fn(),
@@ -63,6 +61,8 @@ const activeCourse: StudentDashboardCourse = {
   releasedLessons: 5,
   progressPercent: 40,
   nextLesson,
+  assignmentsToDo: 0,
+  nextDueAt: null,
 };
 
 const completedCourse: StudentDashboardCourse = {
@@ -75,6 +75,8 @@ const completedCourse: StudentDashboardCourse = {
   releasedLessons: 3,
   progressPercent: 100,
   nextLesson: null,
+  assignmentsToDo: 0,
+  nextDueAt: null,
 };
 
 const learningCourseDetails: StudentLearningCourse[] = [
@@ -201,16 +203,16 @@ describe('StudentDashboardPage', () => {
     const user = userEvent.setup();
     const { container, queryClient, unmount } = renderDashboard();
 
-    expect(await screen.findByText('2 / 5 released lessons completed')).toBeVisible();
+    expect(await screen.findByText('2 of 5 released lessons done')).toBeVisible();
     expect(screen.getByText('5 of 8 released lessons completed')).toBeVisible();
     expect(screen.getByRole('progressbar', { name: 'Released lesson progress' })).toHaveAttribute(
       'aria-valuenow',
       '63',
     );
-    const courseProgressBars = screen.getAllByRole('progressbar', {
-      name: 'Robotics released lesson progress',
-    });
-    expect(courseProgressBars).toHaveLength(2);
+    const courseProgressBars = [
+      screen.getByRole('progressbar', { name: 'Robotics progress' }),
+      screen.getByRole('progressbar', { name: 'Robotics released lesson progress' }),
+    ];
     expect(courseProgressBars.every((bar) => bar.getAttribute('aria-valuenow') === '40')).toBe(
       true,
     );
@@ -297,12 +299,9 @@ describe('StudentDashboardPage', () => {
     await user.tab();
     expect(document.activeElement).toBe(continueLink);
     expect(continueLink.className).toContain('focus-visible:ring-4');
-    const courseCardLink = screen.getByRole('link', { name: 'Continue learning in Robotics' });
-    expect(courseCardLink.className).toContain('min-w-0');
-    expect(courseCardLink.querySelector('div')?.className).toContain('bg-brand-coral');
+    expect(screen.getByRole('link', { name: 'Continue Robotics: Build a circuit' })).toBeVisible();
     expect(screen.getByText('Up next')).toBeVisible();
-    expect(courseCardLink.parentElement?.className).toContain('sm:grid-cols-2');
-    expect(courseCardLink.parentElement?.className).toContain('xl:grid-cols-3');
+    expect(screen.getByText('Up to date')).toBeVisible();
     unmount();
     queryClient.clear();
   });
@@ -314,7 +313,7 @@ describe('StudentDashboardPage', () => {
     mockedFetchDashboardGrades.mockResolvedValue({ items: [] });
     const { queryClient, unmount } = renderDashboard();
 
-    expect(await screen.findByText('No courses available')).toBeVisible();
+    expect(await screen.findByText("You're not in any course yet")).toBeVisible();
     expect(screen.getByText('You’re all caught up')).toBeVisible();
     expect(screen.getByText(/No unsubmitted assignments/)).toBeVisible();
     expect(screen.getByText('No recent graded work is available.')).toBeVisible();
@@ -407,7 +406,7 @@ describe('StudentDashboardPage', () => {
       await screen.findByText(/We couldn't load course descriptions and academic year details/),
     ).toBeVisible();
     expect(screen.queryByText('Build and test simple circuits.')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Continue learning in Robotics' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Robotics' })).toHaveAttribute(
       'href',
       PATHS.student.course(activeCourse.deliveryId),
     );

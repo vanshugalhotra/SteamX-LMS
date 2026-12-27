@@ -1,9 +1,8 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   completeStudentLesson,
-  fetchStudentCourses,
   fetchStudentDeliveryOutline,
-  fetchStudentDeliveryProgress,
   fetchStudentAssignmentGrades,
   fetchStudentLessonAssetAccess,
   fetchStudentLessonContent,
@@ -15,6 +14,8 @@ import {
   fetchStudentDashboardAssignments,
   fetchStudentDashboardRecentGrades,
 } from './api/api';
+import { isStatus404 } from '@/lib/api-errors';
+import { getCourseProblem } from './model/course-problem';
 import type {
   StudentAssignmentStatusFilter,
   StudentAssignmentGrades,
@@ -26,14 +27,12 @@ import type {
 
 export const studentCourseKeys = {
   all: ['student-learning-courses'] as const,
-  page: (page: number) => [...studentCourseKeys.all, page] as const,
   allCourses: () => [...studentCourseKeys.all, 'all'] as const,
 };
 
 export const studentDeliveryKeys = {
   all: ['student-learning-deliveries'] as const,
   outline: (deliveryId: string) => [...studentDeliveryKeys.all, deliveryId, 'outline'] as const,
-  progress: (deliveryId: string) => [...studentDeliveryKeys.all, deliveryId, 'progress'] as const,
   lessonContent: (deliveryId: string, lessonId: string) =>
     [...studentDeliveryKeys.all, deliveryId, 'lessons', lessonId, 'content'] as const,
   lessonAssetAccess: (deliveryId: string, lessonId: string, assetId: string) =>
@@ -52,6 +51,7 @@ export const studentAssignmentKeys = {
   all: ['student-assignments'] as const,
   list: (status: StudentAssignmentStatusFilter) =>
     [...studentAssignmentKeys.all, 'list', status] as const,
+  delivery: (deliveryId: string) => [...studentAssignmentKeys.all, 'delivery', deliveryId] as const,
   detail: (deliveryId: string, assignmentId: string) =>
     [...studentAssignmentKeys.all, 'detail', deliveryId, assignmentId] as const,
 };
@@ -141,14 +141,6 @@ export interface StudentAssignmentListResult {
   inactive: StudentLearningCourse[];
 }
 
-export function useStudentCourses(page = 1) {
-  return useQuery({
-    queryKey: studentCourseKeys.page(page),
-    queryFn: () => fetchStudentCourses(page),
-    placeholderData: keepPreviousData,
-  });
-}
-
 export function useStudentDeliveryOutline(deliveryId: string) {
   return useQuery({
     queryKey: studentDeliveryKeys.outline(deliveryId),
@@ -157,21 +149,21 @@ export function useStudentDeliveryOutline(deliveryId: string) {
   });
 }
 
-export function useStudentDeliveryProgress(deliveryId: string) {
-  return useQuery({
-    queryKey: studentDeliveryKeys.progress(deliveryId),
-    queryFn: () => fetchStudentDeliveryProgress(deliveryId),
-    enabled: Boolean(deliveryId),
-  });
-}
-
 export function useStudentLessonContent(deliveryId: string, lessonId: string, enabled: boolean) {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const query = useQuery({
     queryKey: studentDeliveryKeys.lessonContent(deliveryId, lessonId),
     queryFn: () => fetchStudentLessonContent(deliveryId, lessonId),
     enabled: Boolean(deliveryId && lessonId && enabled),
     retry: false,
   });
+  // The teacher hid the lesson after the outline was loaded, so the outline is out of date too.
+  const hidden = isStatus404(query.error);
+  useEffect(() => {
+    if (!hidden) return;
+    void queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) });
+  }, [hidden, deliveryId, queryClient]);
+  return query;
 }
 
 export function useCompleteStudentLesson() {
@@ -182,10 +174,14 @@ export function useCompleteStudentLesson() {
     onSuccess: async (_completion, { deliveryId }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) }),
-        queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.progress(deliveryId) }),
         queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
         queryClient.invalidateQueries({ queryKey: studentDashboardKeys.all }),
       ]);
+    },
+    onError: (error, { deliveryId }) => {
+      // Access ended or the lesson was hidden: reload, so the page shows what is still open.
+      if (getCourseProblem(error) === 'failed') return;
+      void queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) });
     },
   });
 }
@@ -283,6 +279,15 @@ export function useStudentAssignmentList(status: StudentAssignmentStatusFilter) 
   });
 }
 
+/** Every visible assignment of one course, earliest due date first. */
+export function useStudentDeliveryAssignments(deliveryId: string) {
+  return useQuery({
+    queryKey: studentAssignmentKeys.delivery(deliveryId),
+    queryFn: () => fetchAllStudentAssignments(deliveryId),
+    enabled: Boolean(deliveryId),
+  });
+}
+
 export function useStudentAssignmentDetail(deliveryId: string, assignmentId: string) {
   return useQuery({
     queryKey: studentAssignmentKeys.detail(deliveryId, assignmentId),
@@ -310,7 +315,6 @@ export function useSubmitStudentAssignment() {
           queryKey: studentAssignmentKeys.detail(deliveryId, assignmentId),
         }),
         queryClient.invalidateQueries({ queryKey: studentAssignmentKeys.all }),
-        queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.progress(deliveryId) }),
         queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
         queryClient.invalidateQueries({ queryKey: studentDashboardKeys.all }),
       ]);

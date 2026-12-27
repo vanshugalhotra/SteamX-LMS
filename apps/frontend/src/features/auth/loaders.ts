@@ -1,8 +1,8 @@
-import { redirect } from 'react-router';
+import { redirect, type LoaderFunctionArgs } from 'react-router';
 import { queryClient } from '@/lib/query-client';
 import { getHomePath, getPostLoginPath } from './model/redirects';
 import { sessionQueryOptions } from './queries';
-import { PATHS } from '@/lib/paths';
+import { PATHS, withParams } from '@/lib/paths';
 import type { AuthProfile } from './api/api';
 
 export async function guestOnlyLoader() {
@@ -21,16 +21,20 @@ export async function changePasswordLoader() {
   return session;
 }
 
-async function loadProtectedSession(): Promise<AuthProfile | Response> {
+async function loadProtectedSession(request: Request): Promise<AuthProfile | Response> {
   const session = await queryClient.query(sessionQueryOptions);
-  if (!session) return redirect(PATHS.login);
+  if (!session) {
+    // A loader redirect can't carry router state, so the page to return to goes in the URL.
+    const { pathname, search } = new URL(request.url);
+    return redirect(withParams(PATHS.login, { from: `${pathname}${search}` }));
+  }
   if (session.mustChangePassword) return redirect(PATHS.changePassword);
   return session;
 }
 
 export function roleProtectedLoader(roleKey: 'admin' | 'teacher' | 'student') {
-  return async () => {
-    const session = await loadProtectedSession();
+  return async ({ request }: Pick<LoaderFunctionArgs, 'request'>) => {
+    const session = await loadProtectedSession(request);
     if (session instanceof Response) return session;
     if (session.roleKey !== roleKey) return redirect(getHomePath(session));
     return session;

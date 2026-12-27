@@ -269,7 +269,7 @@ PowerPoint is not supported. Save it as PDF.
 - You see only lessons your teacher has released.
 - Checklist ticks are not saved.
 - Your name and SteamX ID appear on PDFs and videos. Don't share them.
-- If the course disappears, ask your school. Your work is kept.
+- If a course says "Access ended", ask your teacher. Your work is kept.
 
 ## Assignments
 

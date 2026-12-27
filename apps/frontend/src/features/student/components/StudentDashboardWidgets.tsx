@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, Award, BookOpen, ClipboardList } from 'lucide-react';
+import { ArrowRight, Award, ClipboardList } from 'lucide-react';
 import { Link } from 'react-router';
 import studentHero from '@/assets/student-hero.webp';
 import { ErrorState } from '@/components/ui/error-state';
@@ -13,6 +13,7 @@ import type {
   StudentDashboardRecentGrades,
 } from '../model/dashboard-types';
 import { formatDate } from '@/lib/date-helper';
+import { StudentCourseCards } from './StudentCourseCards';
 
 export function StudentDashboardQueryError({
   error,
@@ -169,7 +170,7 @@ export function StudentDashboardHero({
         ) : courses?.length ? (
           <p className="mt-3 max-w-lg text-sm font-medium">
             {courses.every((item) => item.state === 'ACCESS_ENDED')
-              ? 'Course access has ended. Ask your school about restoring access.'
+              ? 'Access to your courses has ended. Ask your teacher.'
               : 'You’re all caught up. Explore your courses and choose what to learn next.'}
           </p>
         ) : (
@@ -198,147 +199,12 @@ export function StudentDashboardHero({
   );
 }
 
-function courseStateLabel(state: StudentDashboardCourse['state']) {
-  if (state === 'ACCESS_ENDED') return 'Access ended';
-  if (state === 'NOTHING_RELEASED') return 'Nothing released';
-  if (state === 'UP_TO_DATE') return 'Completed';
-  return 'In progress';
-}
-
 const DASHBOARD_COURSE_ACCENTS = [
   'bg-brand-coral',
   'bg-brand-sun',
   'bg-brand-teal',
   'bg-brand-tertiary',
 ] as const;
-
-function DashboardCourseCard({
-  course,
-  details,
-  accent,
-  isNext,
-}: {
-  course: StudentDashboardCourse;
-  details: StudentLearningCourse | undefined;
-  accent: (typeof DASHBOARD_COURSE_ACCENTS)[number];
-  isNext: boolean;
-}) {
-  const unavailable = course.state === 'ACCESS_ENDED';
-  const cardClass =
-    'flex min-h-80 min-w-0 flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white text-left text-gray-900 shadow-sm outline-none transition-[box-shadow,transform] hover:-translate-y-1 hover:shadow-xl focus-visible:ring-4 focus-visible:ring-ring/50 motion-reduce:transition-none';
-  const contents = (
-    <>
-      <div
-        className={`relative grid h-32 shrink-0 place-items-center overflow-hidden ${accent} text-brand-navy ${unavailable ? 'grayscale' : ''}`}
-      >
-        <span
-          aria-hidden="true"
-          className="absolute -bottom-8 -left-7 size-28 rounded-full bg-white/30"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute -right-6 -top-8 size-24 rounded-full bg-white/25"
-        />
-        <BookOpen className="relative size-11" aria-hidden="true" />
-        {isNext && !unavailable && (
-          <span className="absolute left-4 top-4 rounded-full bg-brand-navy px-3 py-1 text-xs font-semibold text-white shadow-sm">
-            Up next
-          </span>
-        )}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-5">
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <h3 className="min-w-0 wrap-break-word text-base leading-snug font-semibold">
-            {course.courseTitle}
-          </h3>
-          <span
-            className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-              unavailable ? 'bg-gray-200 text-gray-700' : 'bg-teal-100 text-teal-900'
-            }`}
-          >
-            {courseStateLabel(course.state)}
-          </span>
-        </div>
-        {details?.course.description && (
-          <p className="line-clamp-2 min-h-10 wrap-break-word text-[13px] text-gray-600">
-            {details.course.description}
-          </p>
-        )}
-        <p className="wrap-break-word text-xs font-medium text-gray-600">
-          {course.deliveryLabel}
-          {details?.academicYear ? ` · ${details.academicYear}` : ''}
-        </p>
-        <div className="mt-auto pt-2">
-          {unavailable ? (
-            <p className="text-sm text-gray-600">
-              Progress is hidden while course access is unavailable.
-            </p>
-          ) : course.state === 'NOTHING_RELEASED' ? (
-            <p className="text-sm text-gray-600">No lessons have been released yet.</p>
-          ) : (
-            <>
-              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
-                <span>
-                  {course.completedLessons} / {course.releasedLessons} released lessons completed
-                </span>
-                <strong className="text-sm text-gray-900">{course.progressPercent}%</strong>
-              </div>
-              <div
-                role="progressbar"
-                aria-label={`${course.courseTitle} released lesson progress`}
-                aria-valuenow={course.progressPercent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                className="h-2 overflow-hidden rounded-full bg-gray-100"
-              >
-                <span
-                  className="block h-full rounded-full bg-brand-teal"
-                  style={{ width: `${String(course.progressPercent)}%` }}
-                />
-              </div>
-            </>
-          )}
-        </div>
-        <div className="mt-1 flex min-w-0 items-center justify-between gap-2 border-t border-gray-200 pt-3 text-xs">
-          <span className="min-w-0 wrap-break-word text-gray-600">
-            {unavailable
-              ? 'Ask your school about access.'
-              : course.nextLesson
-                ? `Next: ${course.nextLesson.title}`
-                : course.releasedLessons === 1
-                  ? '1 released lesson'
-                  : `${String(course.releasedLessons)} released lessons`}
-          </span>
-          <strong className="inline-flex shrink-0 items-center gap-1.5 text-gray-900">
-            {unavailable
-              ? 'Unavailable'
-              : course.state === 'UP_TO_DATE'
-                ? 'View course'
-                : 'Continue learning'}
-            {!unavailable && <ArrowRight className="size-4" aria-hidden="true" />}
-          </strong>
-        </div>
-      </div>
-    </>
-  );
-
-  return unavailable ? (
-    <article
-      aria-disabled="true"
-      className={`${cardClass} cursor-not-allowed border-dashed bg-gray-50`}
-    >
-      {contents}
-    </article>
-  ) : (
-    <Link
-      to={PATHS.student.course(course.deliveryId)}
-      aria-label={`${course.state === 'UP_TO_DATE' ? 'View' : 'Continue learning in'} ${course.courseTitle}`}
-      className={cardClass}
-    >
-      {contents}
-    </Link>
-  );
-}
 
 export function StudentDashboardCourses({
   courses,
@@ -347,7 +213,6 @@ export function StudentDashboardCourses({
   error,
   onRetry,
   details,
-  detailsPending,
   detailsError,
   onRetryDetails,
 }: {
@@ -357,13 +222,9 @@ export function StudentDashboardCourses({
   error: unknown;
   onRetry: () => void;
   details: StudentLearningCourse[] | undefined;
-  detailsPending: boolean;
   detailsError: unknown;
   onRetryDetails: () => void;
 }) {
-  const detailsByDelivery = new Map(details?.map((course) => [course.deliveryId, course]));
-  const nextCourseId = courses?.find((course) => course.state === 'IN_PROGRESS')?.deliveryId;
-
   return (
     <section aria-labelledby="student-courses-heading" className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -386,44 +247,14 @@ export function StudentDashboardCourses({
           {isError && (
             <StudentDashboardQueryError error={error} label="your courses" onRetry={onRetry} />
           )}
-          {courses?.length ? (
-            <>
-              {detailsError && (
-                <StudentDashboardQueryError
-                  error={detailsError}
-                  label="course descriptions and academic year details"
-                  onRetry={onRetryDetails}
-                />
-              )}
-              {detailsPending && (
-                <p role="status" className="text-sm text-gray-600">
-                  Loading course descriptions and academic year details…
-                </p>
-              )}
-              <div className="grid min-w-0 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                {courses.map((course, index) => (
-                  <DashboardCourseCard
-                    key={course.deliveryId}
-                    course={course}
-                    details={detailsByDelivery.get(course.deliveryId)}
-                    accent={DASHBOARD_COURSE_ACCENTS[index % DASHBOARD_COURSE_ACCENTS.length]}
-                    isNext={course.deliveryId === nextCourseId}
-                  />
-                ))}
-              </div>
-            </>
-          ) : (
-            <div className="grid justify-items-center gap-3 rounded-3xl border border-dashed border-gray-200 px-6 py-12 text-center">
-              <span className="grid size-14 place-items-center rounded-full bg-yellow-100 text-gray-900">
-                <BookOpen className="size-7" aria-hidden="true" />
-              </span>
-              <h3 className="text-lg font-semibold">No courses available</h3>
-              <p className="max-w-md text-sm text-gray-600">
-                You are not currently enrolled in any courses. If you expected one, ask your
-                teacher.
-              </p>
-            </div>
+          {detailsError && (
+            <StudentDashboardQueryError
+              error={detailsError}
+              label="course descriptions and academic year details"
+              onRetry={onRetryDetails}
+            />
           )}
+          {courses && <StudentCourseCards courses={courses} details={details} />}
         </>
       )}
     </section>

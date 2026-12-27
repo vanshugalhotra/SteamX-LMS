@@ -1,36 +1,51 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PATHS } from '@/lib/paths';
-import { fetchStudentCourses } from '../api/api';
-import type { StudentLearningCourse } from '../model/types';
+import { fetchAllStudentCourses, fetchStudentDashboardCourses } from '../api/api';
+import type { StudentDashboardCourse } from '../model/dashboard-types';
 import { StudentCoursesPage } from './StudentCoursesPage';
 
-vi.mock('../api/api', () => ({ fetchStudentCourses: vi.fn() }));
-const mockedFetchStudentCourses = vi.mocked(fetchStudentCourses);
+vi.mock('../api/api', () => ({
+  fetchAllStudentCourses: vi.fn(),
+  fetchStudentDashboardCourses: vi.fn(),
+}));
+const mockedFetchCourses = vi.mocked(fetchStudentDashboardCourses);
+const mockedFetchDetails = vi.mocked(fetchAllStudentCourses);
 
-const course: StudentLearningCourse = {
-  deliveryId: 'delivery-1',
-  course: { id: 'course-1', title: 'Robotics', description: null },
-  label: 'Grade 5 Blue',
-  academicYear: '2026-27',
-  totalLessons: 5,
-  completedLessons: 5,
-  subscriptionActive: true,
-};
-const page = (items: StudentLearningCourse[], pageNumber = 1, total = items.length) => ({
-  items,
-  page: pageNumber,
-  limit: 20,
-  total,
+const course = (
+  title: string,
+  overrides: Partial<StudentDashboardCourse> = {},
+): StudentDashboardCourse => ({
+  deliveryId: `delivery-${title}`,
+  deliveryLabel: 'Grade 5 Blue',
+  courseId: `course-${title}`,
+  courseTitle: title,
+  state: 'IN_PROGRESS',
+  completedLessons: 2,
+  releasedLessons: 5,
+  progressPercent: 40,
+  nextLesson: {
+    lessonId: 'lesson-next',
+    moduleId: 'module-1',
+    title: 'Build a circuit',
+    moduleTitle: 'Circuits',
+  },
+  assignmentsToDo: 0,
+  nextDueAt: null,
+  ...overrides,
+});
+const ended = course('Archery', {
+  state: 'ACCESS_ENDED',
+  completedLessons: 0,
+  releasedLessons: 0,
+  progressPercent: 0,
+  nextLesson: null,
 });
 
 function renderCourses() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
@@ -41,32 +56,92 @@ function renderCourses() {
 }
 
 beforeEach(() => {
-  mockedFetchStudentCourses.mockReset();
-  mockedFetchStudentCourses.mockResolvedValue(page([course]));
+  mockedFetchCourses.mockReset();
+  mockedFetchDetails.mockReset();
+  mockedFetchDetails.mockResolvedValue([]);
 });
 
 describe('StudentCoursesPage', () => {
-  it('renders empty state when the API returns no enrolled courses', async () => {
-    mockedFetchStudentCourses.mockResolvedValue(page([]));
+  it('tells a student without courses who to ask', async () => {
+    mockedFetchCourses.mockResolvedValue([]);
     renderCourses();
-    expect(await screen.findByText('No courses available')).toBeInTheDocument();
+    expect(await screen.findByText("You're not in any course yet")).toBeInTheDocument();
+    expect(screen.getByText('Ask your teacher to add you.')).toBeInTheDocument();
   });
 
-  it('loads the next server page and preserves returned course values', async () => {
-    const user = userEvent.setup();
-    mockedFetchStudentCourses
-      .mockResolvedValueOnce(page([course], 1, 21))
-      .mockResolvedValueOnce(page([{ ...course, deliveryId: 'delivery-2' }], 2, 21));
+  it('puts courses to work on first and ended courses last', async () => {
+    mockedFetchCourses.mockResolvedValue([
+      ended,
+      course('Biology', { state: 'UP_TO_DATE', nextLesson: null }),
+      course('Coding', { state: 'NOTHING_RELEASED', releasedLessons: 0, nextLesson: null }),
+      course('Drones'),
+    ]);
     renderCourses();
 
-    expect(await screen.findByText('Showing 1-20 of 21')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Course pagination' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View Robotics' })).toHaveAttribute(
+    await screen.findByText('Drones');
+    expect(screen.getAllByRole('heading', { level: 3 }).map((item) => item.textContent)).toEqual([
+      'Drones',
+      'Coding',
+      'Biology',
+      'Access ended',
+      'Archery',
+    ]);
+  });
+
+  it('opens the next lesson from the button and the course page from the title', async () => {
+    mockedFetchCourses.mockResolvedValue([
+      course('Drones'),
+      course('Robotics', { completedLessons: 0, progressPercent: 0 }),
+    ]);
+    renderCourses();
+
+    expect(
+      await screen.findByRole('link', { name: 'Continue Drones: Build a circuit' }),
+    ).toHaveAttribute('href', PATHS.student.lesson('delivery-Drones', 'lesson-next'));
+    expect(screen.getByRole('link', { name: 'Drones' })).toHaveAttribute(
       'href',
-      PATHS.student.course(course.deliveryId),
+      PATHS.student.course('delivery-Drones'),
     );
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByText('Showing 21-21 of 21')).toBeInTheDocument();
-    expect(mockedFetchStudentCourses).toHaveBeenLastCalledWith(2);
+    expect(screen.getByRole('link', { name: 'Start Robotics: Build a circuit' })).toBeVisible();
+  });
+
+  it('shows the progress of an ended course without letting the student open it', async () => {
+    mockedFetchCourses.mockResolvedValue([ended]);
+    mockedFetchDetails.mockResolvedValue([
+      {
+        deliveryId: ended.deliveryId,
+        course: { id: ended.courseId, title: 'Archery', description: null },
+        label: 'Grade 5 Blue',
+        academicYear: '2025-26',
+        totalLessons: 4,
+        completedLessons: 3,
+        subscriptionActive: false,
+      },
+    ]);
+    renderCourses();
+
+    expect(await screen.findByText('3 of 4 released lessons done')).toBeInTheDocument();
+    expect(screen.getByText('No open courses right now. Ask your teacher.')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('shows work to do only when there is some', async () => {
+    const dueAt = new Date();
+    dueAt.setDate(dueAt.getDate() + 5);
+    mockedFetchCourses.mockResolvedValue([
+      course('Drones', { assignmentsToDo: 1, nextDueAt: dueAt.toISOString() }),
+      course('Robotics'),
+    ]);
+    renderCourses();
+
+    expect(await screen.findByText('1 assignment to do · Due in 5 days')).toBeInTheDocument();
+    expect(screen.getAllByText(/to do/)).toHaveLength(1);
+  });
+
+  it('still shows the cards when the extra details fail to load', async () => {
+    mockedFetchCourses.mockResolvedValue([course('Drones')]);
+    mockedFetchDetails.mockRejectedValue(new Error('Unavailable'));
+    renderCourses();
+    expect(await screen.findByRole('link', { name: 'Drones' })).toBeInTheDocument();
   });
 });

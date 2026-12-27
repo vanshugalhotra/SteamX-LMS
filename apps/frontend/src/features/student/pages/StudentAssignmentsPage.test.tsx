@@ -10,7 +10,6 @@ import {
   fetchAllStudentAssignments,
   fetchAllStudentCourses,
   fetchStudentAssignment,
-  fetchStudentCourses,
   fetchStudentDeliveryOutline,
   initializeStudentSubmissionUpload,
   submitStudentAssignment,
@@ -28,9 +27,7 @@ import { StudentAssignmentDetailPage } from './StudentAssignmentDetailPage';
 
 vi.mock('../api/api', () => ({
   completeStudentLesson: vi.fn(),
-  fetchStudentCourses: vi.fn(),
   fetchStudentDeliveryOutline: vi.fn(),
-  fetchStudentDeliveryProgress: vi.fn(),
   fetchStudentLessonAssetAccess: vi.fn(),
   fetchStudentLessonContent: vi.fn(),
   fetchAllStudentAssignments: vi.fn(),
@@ -47,7 +44,6 @@ vi.mock('../api/put-submission-file', async (importOriginal) => ({
 const mockedFetchAllCourses = vi.mocked(fetchAllStudentCourses);
 const mockedFetchAllAssignments = vi.mocked(fetchAllStudentAssignments);
 const mockedFetchDetail = vi.mocked(fetchStudentAssignment);
-const mockedFetchCourses = vi.mocked(fetchStudentCourses);
 const mockedFetchOutline = vi.mocked(fetchStudentDeliveryOutline);
 const mockedSubmit = vi.mocked(submitStudentAssignment);
 
@@ -144,19 +140,12 @@ beforeEach(() => {
   mockedFetchAllCourses.mockReset();
   mockedFetchAllAssignments.mockReset();
   mockedFetchDetail.mockReset();
-  mockedFetchCourses.mockReset();
   mockedFetchOutline.mockReset();
   mockedSubmit.mockReset();
   mockedFetchAllCourses.mockResolvedValue([course]);
   mockedFetchAllAssignments.mockResolvedValue([assignment]);
   mockedFetchOutline.mockResolvedValue(outline);
   mockedFetchDetail.mockResolvedValue(detail);
-  mockedFetchCourses.mockResolvedValue({
-    items: [course],
-    page: 1,
-    limit: 20,
-    total: 1,
-  });
   mockedSubmit.mockResolvedValue({
     state: 'SUBMITTED',
     submittedAt: '2026-12-15T10:00:00.000Z',
@@ -316,12 +305,7 @@ describe('Student assignments', () => {
   });
 
   it('handles inactive subscriptions on the assignment detail', async () => {
-    mockedFetchCourses.mockResolvedValueOnce({
-      items: [{ ...course, subscriptionActive: false }],
-      page: 1,
-      limit: 20,
-      total: 1,
-    });
+    mockedFetchAllCourses.mockResolvedValueOnce([{ ...course, subscriptionActive: false }]);
     renderDetail(PATHS.student.assignment(course.deliveryId, assignment.id));
     expect(
       await screen.findByText(/This course subscription is inactive or expired/),

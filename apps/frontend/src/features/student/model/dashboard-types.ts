@@ -16,6 +16,8 @@ export interface StudentDashboardCourse {
     title: string;
     moduleTitle: string;
   } | null;
+  assignmentsToDo: number;
+  nextDueAt: string | null;
 }
 
 export type StudentDashboardAssignmentStatus = 'OVERDUE' | 'DUE_SOON' | 'PENDING';

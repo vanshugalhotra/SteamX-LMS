@@ -12,6 +12,9 @@ const profile = (mustChangePassword: boolean, roleKey = 'admin') =>
   ({ mustChangePassword, roleKey }) as AuthProfile;
 const redirectTarget = (result: unknown) => (result as Response).headers.get('Location');
 
+const openPage = (role: 'admin' | 'teacher' | 'student', path = '/') =>
+  roleProtectedLoader(role)({ request: new Request(`https://lms.example${path}`) });
+
 describe('auth route guards', () => {
   beforeEach(() => {
     query.mockReset();
@@ -62,32 +65,40 @@ describe('auth route guards', () => {
   });
 
   describe('roleProtectedLoader', () => {
+    it('sends guests to login with the page to return to', async () => {
+      query.mockResolvedValue(null);
+      const path = `${PATHS.student.courses}?page=2`;
+      const target = new URL(redirectTarget(await openPage('student', path)) ?? '', 'https://x.y');
+      expect(target.pathname).toBe(PATHS.login);
+      expect(target.searchParams.get('from')).toBe(path);
+    });
+
     it('sends teachers away from admin routes to their dashboard', async () => {
       query.mockResolvedValue(profile(false, 'teacher'));
-      expect(redirectTarget(await roleProtectedLoader('admin')())).toBe(PATHS.teacher.dashboard);
+      expect(redirectTarget(await openPage('admin'))).toBe(PATHS.teacher.dashboard);
     });
 
     it('sends admins away from teacher routes to the admin dashboard', async () => {
       query.mockResolvedValue(profile(false, 'admin'));
-      expect(redirectTarget(await roleProtectedLoader('teacher')())).toBe(PATHS.admin.dashboard);
+      expect(redirectTarget(await openPage('teacher'))).toBe(PATHS.admin.dashboard);
     });
 
     it('sends non-students away from student routes to their own home', async () => {
       query.mockResolvedValue(profile(false, 'teacher'));
-      expect(redirectTarget(await roleProtectedLoader('student')())).toBe(PATHS.teacher.dashboard);
+      expect(redirectTarget(await openPage('student'))).toBe(PATHS.teacher.dashboard);
     });
 
     it('allows a student through and sends students home to the dashboard', async () => {
       const session = profile(false, 'student');
       query.mockResolvedValue(session);
-      expect(await roleProtectedLoader('student')()).toBe(session);
+      expect(await openPage('student')).toBe(session);
       expect(getHomePath(session)).toBe(PATHS.student.dashboard);
     });
 
     it('allows a user with the required role through', async () => {
       const session = profile(false, 'teacher');
       query.mockResolvedValue(session);
-      expect(await roleProtectedLoader('teacher')()).toBe(session);
+      expect(await openPage('teacher')).toBe(session);
     });
   });
 });

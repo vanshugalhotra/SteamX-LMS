@@ -52,7 +52,6 @@ export function StudentDashboardPage() {
         error={coursesQuery.error}
         onRetry={() => void coursesQuery.refetch()}
         details={courseDetailsQuery.data}
-        detailsPending={courseDetailsQuery.isPending}
         detailsError={courseDetailsQuery.isError ? courseDetailsQuery.error : undefined}
         onRetryDetails={() => void courseDetailsQuery.refetch()}
       />

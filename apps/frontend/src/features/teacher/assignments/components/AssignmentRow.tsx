@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import type { Delivery } from '@/features/deliveries/model/types';
 import { PATHS } from '@/lib/paths';
 import { useReturnState } from '@/lib/use-return-state';
-import { describeDueDate } from '../model/due-date';
+import { describeDueDate } from '@/lib/due-date';
 import type { DeliveryAssignmentSummary } from '../model/types';
 import { AssignmentActions } from './AssignmentActions';
 import { AssignmentStatusBadge } from './AssignmentStatusBadge';

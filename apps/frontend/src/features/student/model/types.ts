@@ -35,25 +35,6 @@ export interface StudentLearningOutline {
   modules: StudentLearningModule[];
 }
 
-export interface StudentLearningProgress {
-  deliveryId: string;
-  totalLessons: number;
-  completedLessons: number;
-  modules: {
-    moduleId: string;
-    title: string;
-    position: number;
-    totalLessons: number;
-    completedLessons: number;
-  }[];
-  assignments: {
-    total: number;
-    pending: number;
-    submitted: number;
-    graded: number;
-  };
-}
-
 export interface StudentLearningLessonContentBlock {
   id: string;
   type: string;

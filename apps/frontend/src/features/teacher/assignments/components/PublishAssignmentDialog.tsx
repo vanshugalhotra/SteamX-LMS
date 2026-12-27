@@ -11,7 +11,7 @@ import { PATHS } from '@/lib/paths';
 import { plural } from '@/lib/plural';
 import { toastError } from '@/lib/toast-error';
 import { ASSIGNMENT_ERRORS } from '../config';
-import { fromDateTimeLocal } from '../model/due-date';
+import { fromDateTimeLocal } from '@/lib/due-date';
 import type { DeliveryAssignmentSummary } from '../model/types';
 import { usePublishDeliveryAssignment, useUpdateDeliveryAssignment } from '../queries';
 import { PastDueWarning } from './PastDueWarning';
