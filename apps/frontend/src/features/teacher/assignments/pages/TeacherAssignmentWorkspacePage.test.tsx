@@ -1,14 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTeacherDeliverySearch } from '@/features/teacher/deliveries/queries';
 import { fetchAllDeliveryAssignments } from '../api/api';
 import type { DeliveryAssignmentSummary } from '../model/types';
 import { TeacherAssignmentWorkspacePage } from './TeacherAssignmentWorkspacePage';
-import type { TeacherOutletContext } from '../../components/TeacherLayout';
 
 vi.mock('@/features/teacher/deliveries/api/api', () => ({
   fetchTeacherDeliveries: vi.fn(),
@@ -26,23 +24,6 @@ vi.mock('@/features/teacher/deliveries/queries', () => ({
 
 const mockedFetchAssignments = vi.mocked(fetchAllDeliveryAssignments);
 const mockedUseTeacherDeliverySearch = vi.mocked(useTeacherDeliverySearch);
-
-function TeacherTestLayout() {
-  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
-  return (
-    <>
-      <div ref={setHeaderSlot} />
-      <Outlet
-        context={
-          {
-            headerSlot,
-            setHeaderSlotActive: vi.fn(),
-          } satisfies TeacherOutletContext
-        }
-      />
-    </>
-  );
-}
 
 const assignment: DeliveryAssignmentSummary = {
   id: 'assignment-1',
@@ -84,11 +65,7 @@ function renderPage() {
   return render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
-        <Routes>
-          <Route element={<TeacherTestLayout />}>
-            <Route path="*" element={<TeacherAssignmentWorkspacePage />} />
-          </Route>
-        </Routes>
+        <TeacherAssignmentWorkspacePage />
       </QueryClientProvider>
     </MemoryRouter>,
   );

@@ -34,6 +34,12 @@ export class ProgressStudentSummaryDto {
   @ApiProperty({ type: ProgressClassSectionDto })
   classSection!: ProgressClassSectionDto;
 
+  @ApiProperty({
+    description:
+      'The student still has a temporary password: a first one, or one from a password reset.',
+  })
+  mustChangePassword!: boolean;
+
   @ApiProperty({ minimum: 0 })
   lessonsCompleted!: number;
 

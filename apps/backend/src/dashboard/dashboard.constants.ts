@@ -13,4 +13,4 @@ export const STUDENT_ASSIGNMENTS_LIMIT = 10;
 export const RECENT_GRADES_LIMIT = 5;
 export const FEEDBACK_PREVIEW_CHARS = 120;
 export const INACTIVITY_DAYS = 14;
-export const STUDENTS_ATTENTION_LIMIT = 10;
+export const STUDENTS_ATTENTION_LIMIT = 50;

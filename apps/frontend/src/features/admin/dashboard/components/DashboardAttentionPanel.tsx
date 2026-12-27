@@ -6,7 +6,7 @@ import { useId, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { PortalIcon, type IconName } from '@/components/PortalIcon';
-import { formatDate, formatDayMonthYear } from '@/lib/date-helper';
+import { formatDate, formatDateTime, formatDayMonthYear } from '@/lib/date-helper';
 import { PATHS, withParams } from '@/lib/paths';
 import { plural } from '@/lib/plural';
 import { useReturnState } from '@/lib/use-return-state';
@@ -187,11 +187,13 @@ function assetProblem({ reason, hasLiveFile }: ProblemAssetItem) {
     : 'Processing is taking too long.';
 }
 
+function isCleanupStuck(oldestQueuedAt: string) {
+  return Date.now() - new Date(oldestQueuedAt).getTime() > STORAGE_CLEANUP_STUCK_MS;
+}
+
 /** One problem however many files wait: an admin can only report it. */
 function storageCleanupBox({ pending, oldestQueuedAt }: StorageCleanup): AttentionBox {
-  const isStuck =
-    oldestQueuedAt !== null &&
-    Date.now() - new Date(oldestQueuedAt).getTime() > STORAGE_CLEANUP_STUCK_MS;
+  const isStuck = oldestQueuedAt !== null && isCleanupStuck(oldestQueuedAt);
   return {
     title: 'Storage cleanup',
     hint: isStuck
@@ -297,6 +299,19 @@ function AttentionBoxSection({ title, hint, total, rows, listLink, icon, tone }:
   );
 }
 
+/** Always shown, so an admin can see that the cleanup runs. Once it is stuck, its box takes over. */
+function StorageCleanupStatus({ pending, oldestQueuedAt }: StorageCleanup) {
+  if (oldestQueuedAt !== null && isCleanupStuck(oldestQueuedAt)) return null;
+  return (
+    <p className="border-t border-gray-200 px-5 py-3 text-xs text-gray-600 sm:px-6">
+      <span className="font-semibold text-brand-navy">Storage cleanup:</span>{' '}
+      {oldestQueuedAt === null
+        ? 'no deleted files waiting.'
+        : `${plural(pending, 'deleted file or folder', 'deleted files or folders')} waiting to be removed, the oldest since ${formatDateTime(oldestQueuedAt)}. This is normal.`}
+    </p>
+  );
+}
+
 export function DashboardAttentionPanel({ data }: { data: AdminDashboardAttention }) {
   const groups = attentionGroups(data);
   const total = groups.flatMap((group) => group.boxes).reduce((sum, box) => sum + box.total, 0);
@@ -349,6 +364,7 @@ export function DashboardAttentionPanel({ data }: { data: AdminDashboardAttentio
           ))}
         </div>
       )}
+      <StorageCleanupStatus {...data.storageCleanup} />
     </section>
   );
 }

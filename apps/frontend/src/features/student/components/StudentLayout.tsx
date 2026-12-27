@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Menu } from 'lucide-react';
-import { Outlet, useLocation } from 'react-router';
+import { Outlet } from 'react-router';
 import { useSession } from '@/features/auth/queries';
 import { StudentSidebar } from './StudentSidebar';
 import { PortalSearch } from '@/components/PortalSearch';
 import { CalendarDate } from '@/components/CalendarDate';
 import { PATHS } from '@/lib/paths';
+import { usePortalDrawer } from '@/lib/use-portal-drawer';
 import { PortalIcon } from '@/components/PortalIcon';
 
 function initials(name: string | undefined) {
@@ -19,76 +20,11 @@ function initials(name: string | undefined) {
 }
 
 export function StudentLayout() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const { menuOpen, openMenu, closeMenu, menuButtonRef, mainRef } = usePortalDrawer({
+    focusHeading: true,
+  });
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const mainRef = useRef<HTMLElement>(null);
-  const wasMenuOpen = useRef(false);
-  const focusRouteAfterClose = useRef(false);
-  const location = useLocation();
-  const previousPathname = useRef(location.pathname);
   const profile = useSession();
-
-  function focusRouteContent() {
-    const heading = mainRef.current?.querySelector<HTMLElement>('h1[tabindex="-1"]');
-    (heading ?? mainRef.current)?.focus();
-  }
-
-  useEffect(() => {
-    if (previousPathname.current === location.pathname) return;
-    previousPathname.current = location.pathname;
-    const drawerWasOpen = wasMenuOpen.current;
-    focusRouteAfterClose.current = drawerWasOpen;
-    setMenuOpen(false);
-    if (!drawerWasOpen) focusRouteContent();
-  }, [location.pathname]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [menuOpen]);
-
-  useEffect(() => {
-    if (menuOpen) {
-      wasMenuOpen.current = true;
-    } else if (wasMenuOpen.current) {
-      if (focusRouteAfterClose.current) focusRouteContent();
-      else menuButtonRef.current?.focus();
-      focusRouteAfterClose.current = false;
-      wasMenuOpen.current = false;
-    }
-  }, [menuOpen]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [menuOpen]);
-
-  useEffect(() => {
-    if (!menuOpen || typeof window.matchMedia !== 'function') return;
-    const desktopBreakpoint = window.matchMedia('(min-width: 64rem)');
-    const closeOnDesktop = (event: MediaQueryListEvent) => {
-      if (!event.matches) return;
-      focusRouteAfterClose.current = true;
-      setMenuOpen(false);
-    };
-    desktopBreakpoint.addEventListener('change', closeOnDesktop);
-    return () => {
-      desktopBreakpoint.removeEventListener('change', closeOnDesktop);
-    };
-  }, [menuOpen]);
 
   return (
     <div className="flex min-h-svh bg-white">
@@ -99,13 +35,7 @@ export function StudentLayout() {
       >
         Skip to main content
       </a>
-      <StudentSidebar
-        isOpen={menuOpen}
-        onClose={() => {
-          setMenuOpen(false);
-        }}
-        closeButtonRef={closeButtonRef}
-      />
+      <StudentSidebar isOpen={menuOpen} onClose={closeMenu} closeButtonRef={closeButtonRef} />
       <main
         ref={mainRef}
         id="student-main"
@@ -122,9 +52,7 @@ export function StudentLayout() {
               aria-label="Open navigation menu"
               aria-expanded={menuOpen}
               aria-controls="student-navigation"
-              onClick={() => {
-                setMenuOpen(true);
-              }}
+              onClick={openMenu}
               className="grid size-11 shrink-0 place-items-center rounded-xl border border-gray-200 bg-white outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 lg:hidden"
             >
               <Menu className="size-5" aria-hidden="true" />

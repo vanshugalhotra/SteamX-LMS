@@ -21,6 +21,8 @@ export interface ListSearch {
   /** Plural, lower case, e.g. "students". */
   name: string;
   to: string;
+  /** Text on the right, to tell lists with the same name apart. */
+  group?: string;
   icon?: ReactNode;
 }
 
@@ -65,10 +67,10 @@ export function PortalSearch({
   const results: PortalSearchItem[] = normalized
     ? [
         ...pages,
-        ...listSearches.map(({ name, to, icon }) => ({
+        ...listSearches.map(({ name, to, group, icon }) => ({
           label: `Search ${name} for "${query.trim()}"`,
           to: withParams(to, { q: query.trim() }),
-          group: 'List',
+          group: group ?? 'List',
           icon,
         })),
       ]
@@ -207,7 +209,7 @@ export function PortalSearch({
                   selectItem(item);
                 }}
                 className={cn(
-                  'flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium text-neutral-800',
+                  'flex w-full items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium text-neutral-800',
                   selected === index ? 'bg-neutral-100 text-neutral-900' : 'hover:bg-neutral-50',
                 )}
               >

@@ -1,11 +1,11 @@
 import type { RefObject } from 'react';
 import { Menu } from 'lucide-react';
+import { AccountMenu } from '@/components/AccountMenu';
 import { CalendarDate } from '@/components/CalendarDate';
 import { PortalIcon } from '@/components/PortalIcon';
 import { PortalSearch, type ListSearch, type PortalSearchItem } from '@/components/PortalSearch';
 import { PATHS } from '@/lib/paths';
 import { ADMIN_EXTRA_ACTIONS, ADMIN_NAV } from '../nav';
-import { AccountMenu } from './AccountMenu';
 
 const NAV_ITEMS = ADMIN_NAV.flatMap((group) =>
   group.items.map((item) => ({ ...item, group: group.label ?? 'Admin' })),

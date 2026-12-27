@@ -107,10 +107,10 @@ export const ADMIN_NAV: NavGroup[] = [
         keywords: 'file video image upload',
       },
       {
-        label: 'Assignment templates',
+        label: 'Assignments',
         icon: 'assignments',
         to: PATHS.admin.assignmentTemplates,
-        keywords: 'quiz',
+        keywords: 'template quiz',
       },
     ],
   },
@@ -147,7 +147,7 @@ export const ADMIN_EXTRA_ACTIONS: { label: string; group: string; icon: IconName
   { label: 'Upload asset', group: 'Asset Library', icon: 'assets', to: PATHS.admin.assetUpload },
   {
     label: 'Add assignment template',
-    group: 'Assignment templates',
+    group: 'Assignments',
     icon: 'assignments',
     to: PATHS.admin.assignmentTemplateNew,
   },

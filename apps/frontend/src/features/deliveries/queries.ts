@@ -72,6 +72,13 @@ export function useInvalidateEnrollableStudents(deliveryId: string) {
     queryClient.invalidateQueries({ queryKey: deliveryReadKeys.enrollableStudents(deliveryId) });
 }
 
+/** For changes to a student's account, e.g. a password reset. */
+export function useInvalidateStudentProgress(deliveryId: string) {
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.invalidateQueries({ queryKey: deliveryReadKeys.studentProgress(deliveryId) });
+}
+
 export function useStudentProgressList(params: StudentProgressListParams, enabled: boolean) {
   return useQuery({
     queryKey: [...deliveryReadKeys.studentProgress(params.deliveryId), 'list', params],

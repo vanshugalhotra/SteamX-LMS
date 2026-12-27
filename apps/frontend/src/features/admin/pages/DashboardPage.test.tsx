@@ -257,7 +257,7 @@ describe('DashboardPage', () => {
     expect(screen.getAllByRole('link', { name: /Expired School/ })).toHaveLength(5);
   });
 
-  it('reports storage cleanup only once the oldest item has waited for a day', async () => {
+  it('always shows storage cleanup, as a problem once the oldest item has waited for a day', async () => {
     const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
     vi.mocked(fetchAdminDashboardAttention).mockResolvedValue({
       ...attention,
@@ -266,6 +266,9 @@ describe('DashboardPage', () => {
     const { unmount } = renderDashboard();
     expect(await screen.findByRole('heading', { name: 'Problem assets' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Storage cleanup' })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/2 deleted files or folders waiting to be removed/),
+    ).toBeInTheDocument();
     unmount();
     queryClient.clear();
 
@@ -276,6 +279,7 @@ describe('DashboardPage', () => {
     renderDashboard();
     expect(await screen.findByRole('heading', { name: 'Storage cleanup' })).toBeInTheDocument();
     expect(screen.getByText(/2 deleted files or folders still in storage/)).toBeInTheDocument();
+    expect(screen.queryByText(/This is normal/)).not.toBeInTheDocument();
   });
 
   it('hides empty boxes and groups', async () => {
@@ -296,6 +300,7 @@ describe('DashboardPage', () => {
     renderDashboard();
 
     expect(await screen.findAllByText('All clear')).toHaveLength(1);
+    expect(screen.getByText(/no deleted files waiting/)).toBeInTheDocument();
     expect(screen.queryByText(/to fix/)).not.toBeInTheDocument();
   });
 

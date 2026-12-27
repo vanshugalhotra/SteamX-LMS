@@ -20,6 +20,7 @@ import {
   useVisibleAssignmentTemplate,
 } from '@/features/assignments/queries';
 import { getReturnPath } from '@/features/auth/model/redirects';
+import { isTeacherDashboard } from '@/features/teacher/dashboard/return-path';
 import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import type { Delivery } from '@/features/deliveries/model/types';
@@ -263,6 +264,10 @@ export function TeacherAssignmentTemplatePage() {
     getReturnPath(location.state) ??
     (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);
 
+  let backLabel = 'Assignments';
+  if (!id) backLabel = 'Deliveries';
+  else if (isTeacherDashboard(backTo)) backLabel = 'Dashboard';
+
   let content;
   if (!id) {
     content = <Alert>Delivery not found.</Alert>;
@@ -293,7 +298,7 @@ export function TeacherAssignmentTemplatePage() {
       title="Use template"
       subtitle={delivery.data ? `For ${delivery.data.displayName}` : 'Copy a ready-made assignment'}
       backTo={backTo}
-      backLabel={id ? 'Assignments' : 'Deliveries'}
+      backLabel={backLabel}
       className="max-w-4xl"
     >
       {content}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, X } from 'lucide-react';
 import { Link, NavLink } from 'react-router';
 import { Logo } from '@/components/Logo';
@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { PortalIcon } from '@/components/PortalIcon';
 import { navActiveClass, navIdleClass, navItemClass } from '@/components/portalNavStyles';
 import { PATHS } from '@/lib/paths';
+import { keepFocusInside } from '@/lib/use-portal-drawer';
 
 interface StudentSidebarProps {
   isOpen: boolean;
@@ -16,25 +17,6 @@ interface StudentSidebarProps {
 
 export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSidebarProps) {
   const [compact, setCompact] = useState(false);
-  function keepFocusInDrawer(event: ReactKeyboardEvent<HTMLElement>) {
-    if (!isOpen || event.key !== 'Tab') return;
-    const focusable = Array.from(
-      event.currentTarget.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]):not([data-desktop-only="true"])',
-      ),
-    );
-    if (focusable.length === 0) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
   useEffect(() => {
     if (isOpen) closeButtonRef.current?.focus();
   }, [closeButtonRef, isOpen]);
@@ -59,7 +41,7 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
         />
       )}
       <aside
-        onKeyDown={keepFocusInDrawer}
+        onKeyDown={isOpen ? keepFocusInside : undefined}
         id="student-navigation"
         role={isOpen ? 'dialog' : undefined}
         aria-modal={isOpen ? true : undefined}

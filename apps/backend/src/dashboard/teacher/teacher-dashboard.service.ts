@@ -30,24 +30,36 @@ export class TeacherDashboardService {
   }
 
   async getToGrade(teacherId: string, schoolId: string): Promise<TeacherToGradeResponseDto> {
-    const rows = await this.dashboard.getTeacherToGrade(teacherId, schoolId);
-    return toTeacherToGradeResponse(rows, new Date());
+    const today = await this.courseEntitlement.businessToday();
+    const [rows, assignmentRows] = await Promise.all([
+      this.dashboard.getTeacherToGrade(teacherId, schoolId, today),
+      this.dashboard.getTeacherToGradeAssignments(teacherId, schoolId, today),
+    ]);
+    return toTeacherToGradeResponse(rows, assignmentRows, new Date());
   }
 
   async getAssignments(
     teacherId: string,
     schoolId: string,
   ): Promise<TeacherAssignmentsResponseDto> {
+    const today = await this.courseEntitlement.businessToday();
     const now = new Date();
     const [dueSoonRows, overdueRows, draftRows] = await Promise.all([
-      this.dashboard.getTeacherDueSoon(teacherId, schoolId, now, addDays(now, DUE_SOON_DAYS)),
+      this.dashboard.getTeacherDueSoon(
+        teacherId,
+        schoolId,
+        today,
+        now,
+        addDays(now, DUE_SOON_DAYS),
+      ),
       this.dashboard.getTeacherOverdue(
         teacherId,
         schoolId,
+        today,
         now,
         addDays(now, -OVERDUE_LOOKBACK_DAYS),
       ),
-      this.dashboard.getTeacherDrafts(teacherId, schoolId),
+      this.dashboard.getTeacherDrafts(teacherId, schoolId, today),
     ]);
     return {
       dueSoon: toTeacherAssignmentList(dueSoonRows),
@@ -60,10 +72,12 @@ export class TeacherDashboardService {
     teacherId: string,
     schoolId: string,
   ): Promise<TeacherStudentsAttentionResponseDto> {
+    const today = await this.courseEntitlement.businessToday();
     const now = new Date();
     const rows = await this.dashboard.getTeacherStudentsAttention(
       teacherId,
       schoolId,
+      today,
       now,
       addDays(now, -INACTIVITY_DAYS),
     );

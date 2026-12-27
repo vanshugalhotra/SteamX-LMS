@@ -19,7 +19,12 @@ export class TeacherStudentAttentionItemDto {
   @ApiProperty({ enum: ['INACTIVE', 'OVERDUE_NOT_SUBMITTED'] })
   reason!: 'INACTIVE' | 'OVERDUE_NOT_SUBMITTED';
 
-  @ApiProperty({ format: 'date-time', nullable: true })
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Last lesson completion, or the enrollment date. Set when the student is inactive, also next to overdue work; null otherwise.',
+  })
   lastActivityAt!: string | null;
 
   @ApiProperty({ minimum: 0, nullable: true })

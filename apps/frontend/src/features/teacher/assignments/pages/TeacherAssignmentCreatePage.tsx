@@ -22,6 +22,7 @@ import {
 import type { AssignmentDefaults } from '@/features/assignments/model/types';
 import { useAssignmentDefaults } from '@/features/assignments/queries';
 import { getReturnPath } from '@/features/auth/model/redirects';
+import { isTeacherDashboard } from '@/features/teacher/dashboard/return-path';
 import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import type { Delivery, ReleaseModule } from '@/features/deliveries/model/types';
@@ -305,7 +306,7 @@ export function TeacherAssignmentCreatePage() {
       title="Create assignment"
       subtitle={delivery.data ? `For ${delivery.data.displayName}` : 'Set new work for a delivery'}
       backTo={backTo}
-      backLabel="Assignments"
+      backLabel={isTeacherDashboard(backTo) ? 'Dashboard' : 'Assignments'}
       className="max-w-4xl"
     >
       {content}

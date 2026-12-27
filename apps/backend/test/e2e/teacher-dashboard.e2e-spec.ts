@@ -226,7 +226,7 @@ describe('Teacher dashboard (e2e)', () => {
       ]);
     });
 
-    it('counts active students and averages their progress over released student-visible lessons', async () => {
+    it('counts enrolled students, also with an inactive account, and averages their progress over released student-visible lessons', async () => {
       const delivery = await teachingDelivery();
       const [first, second, teacherOnly] = await lessons(delivery, 4);
       for (const lessonId of [first!, second!, teacherOnly!]) {
@@ -250,8 +250,8 @@ describe('Teacher dashboard (e2e)', () => {
       const [card] = await getDashboard<TeacherDeliveryResponseDto[]>('deliveries');
 
       expect(card).toMatchObject({
-        enrolledStudents: 2,
-        averageProgressPercent: 50,
+        enrolledStudents: 3,
+        averageProgressPercent: 67,
         releasedLessons: 2,
         totalLessons: 3,
       });
@@ -312,7 +312,7 @@ describe('Teacher dashboard (e2e)', () => {
       expect(card).toMatchObject({ releasedLessons: 0, totalLessons: 1, releaseNudge: null });
     });
 
-    it('counts submitted, ungraded work from active students only', async () => {
+    it('counts submitted, ungraded work from enrolled students, also with an inactive account', async () => {
       const delivery = await teachingDelivery();
       const dueAt = new Date(Date.now() + DAY_MS);
       const [assignment, gradedAssignment] = [
@@ -334,7 +334,7 @@ describe('Teacher dashboard (e2e)', () => {
 
       const [card] = await getDashboard<TeacherDeliveryResponseDto[]>('deliveries');
 
-      expect(card?.ungradedSubmissions).toBe(1);
+      expect(card?.ungradedSubmissions).toBe(2);
     });
 
     it.each([
@@ -420,10 +420,71 @@ describe('Teacher dashboard (e2e)', () => {
   });
 
   // ─────────────────────────────────────────
+  // Course access across the work lists
+  // ─────────────────────────────────────────
+  it('hides work in a delivery without a subscription until it is renewed', async () => {
+    const delivery = await teachingDelivery();
+    const [lessonId] = await lessons(delivery, 1);
+    await releaseLesson(prisma, delivery, lessonId!);
+    const longAgo = new Date(Date.now() - 30 * DAY_MS);
+    const student = await enrolledStudent(delivery, longAgo);
+    await enrolledStudent(delivery, longAgo);
+    const past = await createAssignmentRow(prisma, delivery, {
+      dueAt: new Date(Date.now() - DAY_MS),
+    });
+    const dueAt = new Date(Date.now() + DAY_MS);
+    await createAssignmentRow(prisma, delivery, { dueAt });
+    await createAssignmentRow(prisma, delivery, { dueAt, status: AssignmentStatus.DRAFT });
+    await createSubmissionRow(prisma, delivery, past, student);
+
+    const totals = async () => {
+      const toGrade = await getDashboard<TeacherToGradeResponseDto>('to-grade');
+      const work = await getDashboard<TeacherAssignmentsResponseDto>('assignments');
+      const attention =
+        await getDashboard<TeacherStudentsAttentionResponseDto>('students-attention');
+      return {
+        toGrade: toGrade.total,
+        toGradeAssignments: toGrade.assignments.length,
+        dueSoon: work.dueSoon.total,
+        overdue: work.overdue.total,
+        drafts: work.drafts.total,
+        attention: attention.total,
+      };
+    };
+    const allWork = {
+      toGrade: 1,
+      toGradeAssignments: 1,
+      dueSoon: 1,
+      overdue: 1,
+      drafts: 1,
+      attention: 2,
+    };
+    expect(await totals()).toEqual(allWork);
+
+    await endSubscription(prisma, delivery.subscriptionId);
+
+    expect(await totals()).toEqual({
+      toGrade: 0,
+      toGradeAssignments: 0,
+      dueSoon: 0,
+      overdue: 0,
+      drafts: 0,
+      attention: 0,
+    });
+    // The delivery card still says how much work waits.
+    const [card] = await getDashboard<TeacherDeliveryResponseDto[]>('deliveries');
+    expect(card).toMatchObject({ subscriptionActive: false, ungradedSubmissions: 1 });
+
+    await addSubscription(prisma, delivery.schoolId, delivery.courseId, { from: 0 });
+
+    expect(await totals()).toEqual(allWork);
+  });
+
+  // ─────────────────────────────────────────
   // GET /dashboard/teacher/to-grade
   // ─────────────────────────────────────────
   describe('to-grade', () => {
-    it('lists submitted work from active students oldest first, at most 10 with the full total', async () => {
+    it('lists submitted work from enrolled students oldest first, at most 10 with the full total', async () => {
       const delivery = await teachingDelivery();
       const dueAt = new Date(Date.now() + DAY_MS);
       const student = await enrolledStudent(delivery);
@@ -451,8 +512,66 @@ describe('Teacher dashboard (e2e)', () => {
 
       const { total, items } = await getDashboard<TeacherToGradeResponseDto>('to-grade');
 
-      expect(total).toBe(11);
+      expect(total).toBe(12);
       expect(items.map(({ submissionId }) => submissionId)).toEqual(submitted.slice(0, 10));
+    });
+
+    it('groups waiting work by assignment, longest waiting first', async () => {
+      const delivery = await teachingDelivery({ title: 'A course', label: 'Blue' });
+      const dueAt = new Date(Date.now() + DAY_MS);
+      const students = [await enrolledStudent(delivery), await enrolledStudent(delivery)];
+      const older = await createAssignmentRow(prisma, delivery, { dueAt });
+      const newer = await createAssignmentRow(prisma, delivery, { dueAt });
+      const oldest = await createSubmissionRow(prisma, delivery, older, students[0]!);
+      await createSubmissionRow(prisma, delivery, newer, students[0]!);
+      await createSubmissionRow(prisma, delivery, older, students[1]!);
+      await createSubmissionRow(prisma, delivery, newer, students[1]!, {
+        percent: 80,
+        gradedById: teacherId,
+      });
+
+      const { total, assignments } = await getDashboard<TeacherToGradeResponseDto>('to-grade');
+      const { submittedAt } = await prisma.submission.findUniqueOrThrow({ where: { id: oldest } });
+
+      expect(total).toBe(3);
+      expect(assignments).toEqual([
+        {
+          assignmentId: older,
+          assignmentTitle: expect.any(String) as string,
+          deliveryId: delivery.deliveryId,
+          deliveryLabel: 'Blue',
+          courseTitle: 'A course',
+          waitingCount: 2,
+          oldestSubmittedAt: submittedAt.toISOString(),
+        },
+        expect.objectContaining({ assignmentId: newer, waitingCount: 1 }),
+      ]);
+    });
+
+    it('agrees with the assignment list on how much work waits', async () => {
+      const delivery = await teachingDelivery();
+      const assignmentId = await createAssignmentRow(prisma, delivery, {
+        dueAt: new Date(Date.now() + DAY_MS),
+      });
+      const inactiveAccount = await enrolledStudent(delivery);
+      const ended = await enrolledStudent(delivery);
+      for (const studentId of [await enrolledStudent(delivery), inactiveAccount, ended]) {
+        await createSubmissionRow(prisma, delivery, assignmentId, studentId);
+      }
+      await deactivateUser(inactiveAccount);
+      await endEnrollment(prisma, delivery, ended, teacherId);
+
+      const { total } = await getDashboard<TeacherToGradeResponseDto>('to-grade');
+      const response = await request(app.getHttpServer())
+        .get(`/api/v1/deliveries/${delivery.deliveryId}/assignments`)
+        .set('Cookie', teacherCookie)
+        .expect(200);
+      const [listed] = (
+        response.body as { items: { submittedCount: number; gradedCount: number }[] }
+      ).items;
+
+      expect(total).toBe(2);
+      expect(listed!.submittedCount - listed!.gradedCount).toBe(total);
     });
 
     it('keeps work listed after the assignment is unpublished or its lesson unreleased', async () => {
@@ -513,7 +632,7 @@ describe('Teacher dashboard (e2e)', () => {
   // GET /dashboard/teacher/assignments
   // ─────────────────────────────────────────
   describe('assignments', () => {
-    it('lists work due within the next 7 days with active-student submission counts', async () => {
+    it('lists work due within the next 7 days with enrolled-student submission counts', async () => {
       const delivery = await teachingDelivery();
       const now = Date.now();
       const create = (offsetMs: number) =>
@@ -536,7 +655,7 @@ describe('Teacher dashboard (e2e)', () => {
 
       expect(dueSoon.total).toBe(2);
       expect(dueSoon.items).toEqual([
-        expect.objectContaining({ assignmentId: soon, submittedCount: 1, enrolledCount: 2 }),
+        expect.objectContaining({ assignmentId: soon, submittedCount: 2, enrolledCount: 3 }),
         expect.objectContaining({ assignmentId: lastIncluded, submittedCount: 0 }),
       ]);
     });
@@ -730,14 +849,39 @@ describe('Teacher dashboard (e2e)', () => {
       ]);
     });
 
-    it('puts overdue rows first by count, then idle rows oldest first, at most 10 with the full total', async () => {
+    it('returns the last activity next to overdue work when the student is idle too', async () => {
+      const now = new Date();
+      const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+      const delivery = await teachingDelivery();
+      const [lessonId] = await lessons(delivery, 1);
+      await releaseLesson(prisma, delivery, lessonId!);
+      await createAssignmentRow(prisma, delivery, { dueAt: at(-DAY_MS) });
+      const student = await enrolledStudent(delivery, at(-30 * DAY_MS));
+      const inactiveAccount = await enrolledStudent(delivery, at(-30 * DAY_MS));
+      await deactivateUser(inactiveAccount);
+
+      const { items } = await withFrozenClock(now, () =>
+        getDashboard<TeacherStudentsAttentionResponseDto>('students-attention'),
+      );
+
+      expect(items).toEqual([
+        expect.objectContaining({
+          studentId: student,
+          reason: 'OVERDUE_NOT_SUBMITTED',
+          overdueCount: 1,
+          lastActivityAt: at(-30 * DAY_MS).toISOString(),
+        }),
+      ]);
+    });
+
+    it('puts overdue rows first by count, then idle rows oldest first, at most 50 with the full total', async () => {
       const now = new Date();
       const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
       const idleDelivery = await teachingDelivery();
       const [lessonId] = await lessons(idleDelivery, 1);
       await releaseLesson(prisma, idleDelivery, lessonId!);
       const idle: string[] = [];
-      for (let index = 0; index < 9; index += 1) {
+      for (let index = 0; index < 49; index += 1) {
         idle.push(await enrolledStudent(idleDelivery, at(-(20 + index) * DAY_MS)));
       }
       const overdueDelivery = await teachingDelivery();
@@ -751,11 +895,11 @@ describe('Teacher dashboard (e2e)', () => {
         getDashboard<TeacherStudentsAttentionResponseDto>('students-attention'),
       );
 
-      expect(total).toBe(11);
+      expect(total).toBe(51);
       expect(items.map(({ studentId }) => studentId)).toEqual([
         overdueTwo,
         overdueOne,
-        ...idle.reverse().slice(0, 8),
+        ...idle.reverse().slice(0, 48),
       ]);
     });
   });

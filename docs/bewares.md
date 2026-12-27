@@ -166,7 +166,8 @@ PowerPoint is not supported. Save it as PDF.
 ## Dashboard
 
 - Lists show up to 20 items and skip inactive schools. Check expiry dates in Subscriptions.
-- **Storage cleanup** appears only when deleted files have waited over a day. Tell the technical team.
+- **Storage cleanup** is always shown. Files waiting is normal. If it says to tell the technical team,
+  deleted files have waited over a day.
 
 ---
 

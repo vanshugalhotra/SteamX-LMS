@@ -36,6 +36,7 @@ import type { Delivery } from '@/features/deliveries/model/types';
 import {
   useDelivery,
   useEnrollableStudentSearch,
+  useInvalidateStudentProgress,
   useStudentProgressList,
 } from '@/features/deliveries/queries';
 import { PATHS } from '@/lib/paths';
@@ -78,6 +79,7 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
     !showProgress,
   );
   const shown = showProgress ? progress : enrollments;
+  const invalidateProgress = useInvalidateStudentProgress(deliveryId);
   const enrollStudents = useEnrollDeliveryStudents();
   const removeStudent = useRemoveDeliveryStudent();
   const pending = enrollStudents.isPending || removeStudent.isPending;
@@ -294,6 +296,7 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
         <ResetCredentialDialog
           user={resetTarget}
           open
+          onSuccess={() => void invalidateProgress()}
           onClose={() => {
             setResetTarget(null);
           }}

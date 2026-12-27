@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { SteamxIdCell } from '@/features/admin/users/components/SteamxIdCell';
@@ -46,6 +47,7 @@ export function getStudentProgressColumns({
             {student.name}
           </Link>
           <SteamxIdCell steamxId={student.steamxId} />
+          {student.mustChangePassword && <Badge variant="warning">Temporary password</Badge>}
         </div>
       ),
     },

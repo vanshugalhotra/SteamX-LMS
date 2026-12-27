@@ -400,6 +400,26 @@ describe('Teacher delivery progress (e2e)', () => {
     });
   });
 
+  it('marks students who still have a temporary password', async () => {
+    const flagOf = async (id: string) => {
+      const { body } = await getProgressList().expect(200);
+      return (body.items as { id: string; mustChangePassword: boolean }[]).find(
+        (student) => student.id === id,
+      )?.mustChangePassword;
+    };
+    await prisma.user.update({
+      where: { id: secondStudent.id },
+      data: { mustChangePassword: true },
+    });
+    expect(await flagOf(secondStudent.id)).toBe(true);
+
+    await prisma.user.update({
+      where: { id: secondStudent.id },
+      data: { mustChangePassword: false },
+    });
+    expect(await flagOf(secondStudent.id)).toBe(false);
+  });
+
   it('returns released lessons and safe assignment timing and grade details', async () => {
     const response = await getProgressStudent(fixture.schoolA.student.id).expect(200);
     expect(response.body.lessons).toHaveLength(2);

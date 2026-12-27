@@ -283,7 +283,7 @@ describe('Teacher submission review', () => {
     expect(mockedFetchRoster).toHaveBeenCalledTimes(1);
   });
 
-  it('goes back to the student page it was opened from, else to the assignment', async () => {
+  it('goes back to the student page or dashboard it was opened from, else to the assignment', async () => {
     const path = PATHS.teacher.teacherSubmissionDetail(
       'delivery-1',
       'assignment-1',
@@ -296,6 +296,14 @@ describe('Teacher submission review', () => {
       studentPage,
     );
     unmount();
+
+    const dashboard = `${PATHS.teacher.dashboard}?work=past`;
+    const fromDashboard = renderAt(path, { from: dashboard });
+    expect(await screen.findByRole('link', { name: 'Back to dashboard' })).toHaveAttribute(
+      'href',
+      dashboard,
+    );
+    fromDashboard.unmount();
 
     renderAt(path);
     expect(await screen.findByRole('link', { name: 'Back to assignment' })).toHaveAttribute(
