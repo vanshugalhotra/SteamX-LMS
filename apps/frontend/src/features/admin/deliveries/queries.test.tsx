@@ -18,7 +18,14 @@ import {
   unreleaseDeliveryLesson,
 } from '@/features/deliveries/api/api';
 import { subscriptionKeys } from '@/features/admin/subscriptions/queries';
-import { deliveryReadKeys } from '@/features/deliveries/queries';
+import {
+  deliveryReadKeys,
+  useDeliveryReleaseOutline,
+  useReleaseDeliveryLesson,
+  useReleaseDeliveryModule,
+  useUnreleaseDeliveryModule,
+  useUnreleaseDeliveryLesson,
+} from '@/features/deliveries/queries';
 import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import type { Delivery, ReleaseOutlineResponse } from './model/types';
 import {
@@ -26,13 +33,8 @@ import {
   useAssignDeliveryTeacher,
   useCreateDelivery,
   useDelivery,
-  useDeliveryReleaseOutline,
   useEnrollDeliveryStudents,
-  useReleaseDeliveryLesson,
-  useReleaseDeliveryModule,
   useRemoveDeliveryTeacher,
-  useUnreleaseDeliveryModule,
-  useUnreleaseDeliveryLesson,
   useUpdateDeliveryStatus,
 } from './queries';
 
@@ -41,9 +43,7 @@ vi.mock('./api/api', () => ({
   createDelivery: vi.fn(),
   removeDeliveryTeacher: vi.fn(),
   enrollDeliveryStudents: vi.fn(),
-  fetchDeliveries: vi.fn(),
   fetchDelivery: vi.fn(),
-  fetchDeliveryReleaseOutline: vi.fn(),
   updateDeliveryLabel: vi.fn(),
   updateDeliveryStatus: vi.fn(),
 }));

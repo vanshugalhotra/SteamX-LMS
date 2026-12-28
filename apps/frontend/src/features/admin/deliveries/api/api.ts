@@ -2,7 +2,6 @@ import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
 import { buildListSearchParams } from '@/lib/search-params';
 import { DELIVERY_ENDPOINTS } from './endpoints';
-export { buildDeliveryListSearchParams, fetchDeliveries } from '@/features/deliveries/api/api';
 import type {
   CreateDeliveryPayload,
   Delivery,
@@ -15,13 +14,6 @@ import type {
   EnrollmentCounts,
   UpdateDeliveryLabelPayload,
 } from '../model/types';
-
-export {
-  fetchDeliveryReleaseOutline,
-  releaseDeliveryLesson,
-  releaseDeliveryModule,
-  unreleaseDeliveryLesson,
-} from '@/features/deliveries/api/api';
 
 /** GET /deliveries/:id */
 export function fetchDelivery(id: string) {

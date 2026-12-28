@@ -10,17 +10,16 @@ import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
 import {
   createAssignmentTemplate,
   deleteAssignmentTemplate,
-  fetchAssignmentTemplate,
-  fetchAssignmentTemplates,
   updateAssignmentTemplate,
   updateAssignmentTemplateStatus,
 } from './api/api';
+import { fetchAssignmentTemplate, fetchAssignmentTemplates } from '@/features/assignments/api/api';
 export { useAssignmentDefaults } from '@/features/assignments/queries';
-import type { AssignmentTemplateListParams } from './model/types';
 import type {
+  AssignmentTemplateListParams,
   CreateAssignmentTemplatePayload,
   UpdateAssignmentTemplatePayload,
-} from './model/types';
+} from '@/features/assignments/model/types';
 
 export const assignmentTemplateKeys = {
   all: ['assignment-templates'] as const,

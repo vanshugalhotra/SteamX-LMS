@@ -17,7 +17,6 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   disabled?: boolean;
   hideLabel?: boolean;
-  compact?: boolean;
   /** Label sits to the left of a content-sized control instead of above a full-width one. */
   inline?: boolean;
   className?: string;
@@ -30,7 +29,6 @@ export function SegmentedControl<T extends string>({
   onChange,
   disabled,
   hideLabel = false,
-  compact = false,
   inline = false,
   className,
 }: SegmentedControlProps<T>) {
@@ -78,7 +76,7 @@ export function SegmentedControl<T extends string>({
         className={cn(
           'gap-1 rounded-lg border border-border bg-neutral-100 p-1',
           inline ? 'inline-grid max-w-full' : 'grid',
-          compact ? 'h-9' : 'h-11',
+          'h-11',
         )}
         style={{
           gridTemplateColumns: `repeat(${String(options.length)}, ${inline ? 'max-content' : 'minmax(0, 1fr)'})`,
@@ -102,7 +100,7 @@ export function SegmentedControl<T extends string>({
               }}
               className={cn(
                 'flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 font-medium text-neutral-600 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
-                compact ? 'text-xs' : 'text-sm',
+                'text-sm',
                 selected && 'bg-white text-neutral-900 shadow-sm',
               )}
             >

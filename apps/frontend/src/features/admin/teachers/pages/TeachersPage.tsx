@@ -8,23 +8,25 @@ import { DataTable } from '@/components/ui/data-table';
 import { PATHS } from '@/lib/paths';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
+import { USER_STATUS_FILTERS } from '../../users/components/UserDirectory';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
 import { useUserRowActions } from '../../users/use-user-row-actions';
 import {
   getTeacherColumns,
-  TEACHER_STATUS_FILTERS,
   TEACHERS_PAGE_SIZE,
   TEACHERS_SEARCH_MAX_LENGTH,
 } from '../config/teachers.config';
 
+const STATUS_FILTERS = USER_STATUS_FILTERS('teachers');
+
 export function TeachersPage() {
   const list = useUrlListParams();
-  const [status, setStatus] = list.option('status', TEACHER_STATUS_FILTERS);
+  const [status, setStatus] = list.option('status', STATUS_FILTERS);
   const [schoolId, setSchoolId] = list.id('schoolId');
   const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
-  const filters = useStatusFilterCounts(TEACHER_STATUS_FILTERS, {
+  const filters = useStatusFilterCounts(STATUS_FILTERS, {
     role: 'teacher',
     schoolId: schoolId || undefined,
   });

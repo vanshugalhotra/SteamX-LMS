@@ -1,23 +1,11 @@
 import { apiFetch } from '@/lib/api-client';
-import {
-  buildAssignmentTemplateListSearchParams,
-  fetchAssignmentDefaults,
-  fetchAssignmentTemplate,
-  fetchAssignmentTemplates,
-} from '@/features/assignments/api/api';
 import { ASSIGNMENT_TEMPLATE_ENDPOINTS } from './endpoints';
-import type { AssignmentTemplateStatus, AssignmentTemplateSummary } from '../model/types';
 import type {
+  AssignmentTemplateStatus,
+  AssignmentTemplateSummary,
   CreateAssignmentTemplatePayload,
   UpdateAssignmentTemplatePayload,
-} from '../model/types';
-
-export {
-  buildAssignmentTemplateListSearchParams,
-  fetchAssignmentDefaults,
-  fetchAssignmentTemplate,
-  fetchAssignmentTemplates,
-};
+} from '@/features/assignments/model/types';
 
 /** POST /assignment-templates */
 export function createAssignmentTemplate(payload: CreateAssignmentTemplatePayload) {

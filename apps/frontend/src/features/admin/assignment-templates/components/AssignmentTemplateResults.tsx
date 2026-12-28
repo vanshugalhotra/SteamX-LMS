@@ -17,7 +17,7 @@ import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import { contentsLabel } from '@/features/assignments/model/labels';
 import { useReturnState } from '@/lib/use-return-state';
 import { attachedToLabel, usedInLabel } from '../model/template-display';
-import type { AssignmentTemplateSummary } from '../model/types';
+import type { AssignmentTemplateSummary } from '@/features/assignments/model/types';
 import { useDeleteAssignmentTemplate, useUpdateAssignmentTemplateStatus } from '../queries';
 import { formatDate } from '@/lib/date-helper';
 import { TemplateStatusBadge } from './TemplateStatusBadge';

@@ -88,9 +88,6 @@ export const PATHS = {
   },
 } as const;
 
-/** Opens an admin list filtered by a school, or a create form with that school chosen. */
-export const withSchool = (path: string, schoolId: string) => `${path}?schoolId=${schoolId}`;
-
 /** Adds list filters or create form presets to a path. Empty values are left out. */
 export function withParams(path: string, params: Record<string, string | undefined>) {
   const search = new URLSearchParams();

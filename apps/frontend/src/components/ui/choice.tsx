@@ -1,4 +1,4 @@
-/** Checkbox and radio: native inputs (accessible by default) in a 44px-tall clickable row. */
+/** Checkbox: a native input (accessible by default) in a 44px-tall clickable row. */
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -9,14 +9,14 @@ type ChoiceProps = Omit<ComponentProps<'input'>, 'type'> & {
   hideLabel?: boolean;
 };
 
-function ChoiceInput({
-  type,
+export function Checkbox({
+  indeterminate = false,
   label,
   description,
   hideLabel = false,
   className,
   ...props
-}: ChoiceProps & { type: 'checkbox' | 'radio' }) {
+}: ChoiceProps & { indeterminate?: boolean }) {
   return (
     <label
       className={cn(
@@ -26,8 +26,11 @@ function ChoiceInput({
       )}
     >
       <input
-        type={type}
+        type="checkbox"
         className="mt-0.5 size-4 shrink-0 cursor-[inherit] accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        ref={(input) => {
+          if (input) input.indeterminate = indeterminate;
+        }}
         {...props}
       />
       <span className={cn(hideLabel && 'sr-only')}>
@@ -35,20 +38,5 @@ function ChoiceInput({
         {description && <span className="block text-neutral-500">{description}</span>}
       </span>
     </label>
-  );
-}
-
-export function Checkbox({
-  indeterminate = false,
-  ...props
-}: ChoiceProps & { indeterminate?: boolean }) {
-  return (
-    <ChoiceInput
-      type="checkbox"
-      ref={(input) => {
-        if (input) input.indeterminate = indeterminate;
-      }}
-      {...props}
-    />
   );
 }

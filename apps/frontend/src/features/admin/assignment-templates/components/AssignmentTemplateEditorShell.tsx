@@ -3,7 +3,7 @@ import { ArrowLeft, Eye, PencilLine } from 'lucide-react';
 import { Link } from 'react-router';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { Button } from '@/components/ui/button';
-import type { AssignmentTemplateStatus } from '../model/types';
+import type { AssignmentTemplateStatus } from '@/features/assignments/model/types';
 import { TemplateStatusBadge } from './TemplateStatusBadge';
 
 export function AssignmentTemplateEditorShell({

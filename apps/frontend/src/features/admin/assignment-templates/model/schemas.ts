@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ClientBlueprintItem } from '@/features/assignments/model/blueprint';
-import type { AssignmentRubricCategory } from './types';
+import type { AssignmentRubricCategory } from '@/features/assignments/model/types';
 
 /** Questions and rubric are checked by validateBlueprint, which needs the limits from the API. */
 export const assignmentTemplateFormSchema = z.object({

@@ -1,4 +1,7 @@
-import type { AssignmentTemplateSort, AssignmentTemplateStatusFilter } from '../model/types';
+import type {
+  AssignmentTemplateSort,
+  AssignmentTemplateStatusFilter,
+} from '@/features/assignments/model/types';
 
 export const ASSIGNMENT_TEMPLATES_PAGE_SIZE = 10;
 

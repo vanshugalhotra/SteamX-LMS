@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
-import type { AssignmentTemplateSummary } from '../model/types';
+import type { AssignmentTemplateSummary } from '@/features/assignments/model/types';
 
 const { useAssignmentTemplatesMock, useCoursesMock, useCourseOutlineMock, updateStatusMock } =
   vi.hoisted(() => ({

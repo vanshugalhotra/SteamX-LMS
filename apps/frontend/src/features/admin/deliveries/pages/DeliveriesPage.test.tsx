@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
-import { fetchDeliveries } from '../api/api';
+import { fetchDeliveries } from '@/features/deliveries/api/api';
 import type { Delivery } from '../model/types';
 import { PATHS } from '@/lib/paths';
 import { DeliveriesPage } from './DeliveriesPage';
@@ -12,11 +12,12 @@ import { DeliveriesPage } from './DeliveriesPage';
 vi.mock('../api/api', () => ({
   createDelivery: vi.fn(),
   deleteDelivery: vi.fn(),
-  fetchDeliveries: vi.fn(),
   fetchDelivery: vi.fn(),
   updateDeliveryLabel: vi.fn(),
   updateDeliveryStatus: vi.fn(),
 }));
+
+vi.mock('@/features/deliveries/api/api', () => ({ fetchDeliveries: vi.fn() }));
 
 vi.mock('@/features/admin/courses/queries', () => ({
   useCourses: () => ({

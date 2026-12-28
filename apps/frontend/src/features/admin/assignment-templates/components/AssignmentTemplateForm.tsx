@@ -35,7 +35,7 @@ import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { assignmentTemplateFormSchema, type AssignmentTemplateFormValues } from '../model/schemas';
 import { attachedToLabel } from '../model/template-display';
-import type { AssignmentTemplate } from '../model/types';
+import type { AssignmentTemplate } from '@/features/assignments/model/types';
 import {
   useAssignmentDefaults,
   useCreateAssignmentTemplate,

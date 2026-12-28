@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { PortalIcon } from '@/components/PortalIcon';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
-import { PATHS, withSchool } from '@/lib/paths';
+import { PATHS, withParams } from '@/lib/paths';
 
 const STEPS = [
   {
@@ -40,7 +40,7 @@ export function SchoolSetupLinks({ schoolId }: { schoolId: string }) {
           <PortalIcon name={icon} className={`size-10 rounded-lg ${tint}`} />
           <div className="min-w-0 flex-1 text-sm">
             <Link
-              to={withSchool(path, schoolId)}
+              to={withParams(path, { schoolId })}
               className={`font-medium text-neutral-900 ${stretchedLinkClass}`}
             >
               {label}

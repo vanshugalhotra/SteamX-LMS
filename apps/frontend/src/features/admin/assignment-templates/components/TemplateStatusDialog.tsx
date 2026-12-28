@@ -1,5 +1,5 @@
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import type { AssignmentTemplateSummary } from '../model/types';
+import type { AssignmentTemplateSummary } from '@/features/assignments/model/types';
 import { usedInLabel } from '../model/template-display';
 
 interface TemplateStatusDialogProps {

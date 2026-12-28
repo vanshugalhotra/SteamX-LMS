@@ -4,7 +4,7 @@ import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { Button } from '@/components/ui/button';
 import { ListToolbar } from '@/components/list/ListToolbar';
 import { ASSIGNMENT_TEMPLATE_STATUS_FILTERS } from '../config/assignment-templates.config';
-import type { AssignmentTemplateStatusFilter } from '../model/types';
+import type { AssignmentTemplateStatusFilter } from '@/features/assignments/model/types';
 
 interface AssignmentTemplateFiltersProps {
   courseId: string;

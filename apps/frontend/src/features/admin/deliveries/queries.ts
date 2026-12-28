@@ -10,7 +10,6 @@ import {
   assignDeliveryTeacher,
   createDelivery,
   deleteDelivery,
-  fetchDeliveries,
   fetchDelivery,
   fetchDeliveryTeachers,
   fetchDeliveryEnrollments,
@@ -20,6 +19,7 @@ import {
   updateDeliveryLabel,
   updateDeliveryStatus,
 } from './api/api';
+import { fetchDeliveries } from '@/features/deliveries/api/api';
 import { subscriptionKeys } from '@/features/admin/subscriptions/queries';
 import { deliveryReadKeys, useRefreshAfterRefusal } from '@/features/deliveries/queries';
 import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
@@ -189,15 +189,6 @@ export function useRemoveDeliveryStudent() {
     onError: refreshAfterRefusal,
   });
 }
-
-export {
-  deliveryReleaseOutlineQueryOptions,
-  useDeliveryReleaseOutline,
-  useReleaseDeliveryLesson,
-  useReleaseDeliveryModule,
-  useUnreleaseDeliveryModule,
-  useUnreleaseDeliveryLesson,
-} from '@/features/deliveries/queries';
 
 export function useCreateDelivery() {
   const invalidate = useInvalidateDeliveries();
