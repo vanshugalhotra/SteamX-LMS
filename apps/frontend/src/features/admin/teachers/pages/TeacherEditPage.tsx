@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
+import { isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useSchoolNames } from '../../schools/queries';
 import { useUser } from '../../users/queries';
@@ -20,6 +21,8 @@ export function TeacherEditPage() {
   const wrongType = user !== undefined && user.userType !== 'SCHOOL_STAFF';
   const schoolName = user?.schoolId ? (schoolNames.get(user.schoolId) ?? '') : '';
 
+  // A failed background refetch keeps the loaded form, unless the teacher is gone.
+  const failed = wrongType || (error && (!user || isStatus404(error)));
   let content;
   if (isPending) {
     content = (
@@ -29,7 +32,7 @@ export function TeacherEditPage() {
         aria-label="Loading teacher"
       />
     );
-  } else if (wrongType || error) {
+  } else if (failed) {
     content = (
       <RecordError
         resource="Teacher"
@@ -45,7 +48,7 @@ export function TeacherEditPage() {
     );
   }
 
-  if (isPending || wrongType || error) {
+  if (isPending || failed) {
     content = (
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
         <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6">

@@ -311,6 +311,21 @@ describe('Teachers pages', () => {
     expect(statusMock).not.toHaveBeenCalled();
   });
 
+  it('keeps typed text when a background refetch fails', async () => {
+    const user = userEvent.setup();
+    const path = PATHS.admin.teacherEdit(teacher.id);
+    const view = renderPage(path);
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), ' edited');
+    useUserMock.mockReturnValue({
+      data: teacher,
+      isPending: false,
+      error: new Error('offline'),
+      refetch: refetchMock,
+    });
+    view.rerender(teacherRoutes(path));
+    expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveValue('Alex Teacher edited');
+  });
+
   it('asks before saving a deactivation', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.teacherEdit(teacher.id));
