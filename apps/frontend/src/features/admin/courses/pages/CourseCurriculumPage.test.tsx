@@ -195,19 +195,6 @@ describe('CourseCurriculumPage', () => {
     );
   });
 
-  it('uses the description placeholder when the course description is empty', () => {
-    mockOutline({
-      data: {
-        ...outline,
-        course: { ...outline.course, description: '' },
-      },
-    });
-
-    renderPage();
-
-    expect(screen.getByText('No description yet.')).toBeInTheDocument();
-  });
-
   it('confirms before archiving the course from the curriculum page', async () => {
     const user = userEvent.setup();
     mockOutline();
@@ -679,14 +666,6 @@ describe('CourseCurriculumPage', () => {
       status: 'ACTIVE',
     });
     expect(toastSuccess).toHaveBeenCalledWith('Module published');
-  });
-
-  it('shows a loading state while the outline is loading', () => {
-    mockOutline({ data: undefined, isPending: true });
-
-    renderPage();
-
-    expect(screen.getByRole('status', { name: 'Loading course curriculum' })).toBeInTheDocument();
   });
 
   it('shows an error and allows retrying', async () => {

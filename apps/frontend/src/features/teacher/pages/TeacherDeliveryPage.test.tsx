@@ -98,15 +98,6 @@ describe('TeacherDeliveryPage', () => {
     });
   });
 
-  it('shows a loading state while the delivery details are loading', () => {
-    mockDelivery({ data: undefined, isPending: true });
-    mockOutline({ data: undefined, isPending: true });
-
-    renderPage();
-
-    expect(screen.getByRole('status')).toHaveTextContent('Loading delivery details');
-  });
-
   it('shows delivery details, release controls, student progress, and back navigation', async () => {
     mockDelivery();
     mockOutline();

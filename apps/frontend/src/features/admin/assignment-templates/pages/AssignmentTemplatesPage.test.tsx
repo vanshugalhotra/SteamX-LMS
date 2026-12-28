@@ -169,6 +169,14 @@ describe('AssignmentTemplatesPage', () => {
       'href',
       '/steamx/admin/assignment-templates/new',
     );
+    expect(screen.getByRole('link', { name: /^Light sensor reflection/ })).toHaveAttribute(
+      'href',
+      '/steamx/admin/assignment-templates/template-1/edit',
+    );
+    expect(screen.getByRole('link', { name: 'Edit Light sensor reflection' })).toHaveAttribute(
+      'href',
+      '/steamx/admin/assignment-templates/template-1/edit',
+    );
   });
 
   it('disables activation and reactivation when there are no questions', () => {
@@ -186,18 +194,6 @@ describe('AssignmentTemplatesPage', () => {
     renderPage();
     expect(screen.getByRole('button', { name: 'Activate' })).toBeDisabled();
     expect(screen.getByText('No questions yet')).toBeInTheDocument();
-  });
-
-  it('provides edit navigation for existing template rows', () => {
-    renderPage();
-    expect(screen.getByRole('link', { name: /^Light sensor reflection/ })).toHaveAttribute(
-      'href',
-      '/steamx/admin/assignment-templates/template-1/edit',
-    );
-    expect(screen.getByRole('link', { name: 'Edit Light sensor reflection' })).toHaveAttribute(
-      'href',
-      '/steamx/admin/assignment-templates/template-1/edit',
-    );
   });
 
   it('deletes a template, explaining when it has been copied', async () => {

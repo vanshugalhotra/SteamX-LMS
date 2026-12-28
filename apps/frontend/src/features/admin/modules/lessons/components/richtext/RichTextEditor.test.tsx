@@ -21,40 +21,6 @@ beforeEach(() => {
   });
 });
 
-it('keeps common formatting visible and groups the remaining actions in More options', async () => {
-  const user = userEvent.setup();
-  render(<RichTextEditor initialValue={doc} editable onChange={vi.fn()} />);
-  const toolbar = screen.getByRole('toolbar', { name: 'Text formatting' });
-  for (const label of [
-    'Bold',
-    'Italic',
-    'Underline',
-    'Text colour',
-    'Highlight',
-    'Bullet list',
-    'Checklist',
-    'Link',
-    'Callout box',
-    'Table',
-    'Code block',
-    'Undo',
-    'Redo',
-  ]) {
-    expect(within(toolbar).getByRole('button', { name: label })).toBeInTheDocument();
-  }
-  const style = within(toolbar).getByRole('combobox', { name: 'Text style' });
-  expect(
-    within(style)
-      .getAllByRole('option')
-      .map((option) => option.textContent),
-  ).toEqual(['Paragraph', 'Heading 1', 'Heading 2', 'Heading 3']);
-  await user.keyboard('{Escape}');
-  await user.click(within(toolbar).getByRole('button', { name: 'More options' }));
-  expect(await screen.findByRole('button', { name: 'Strikethrough' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Superscript' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Numbered list' })).toBeInTheDocument();
-});
-
 it('creates checklist items and toggles their checked state when clicked', async () => {
   const user = userEvent.setup();
   const onChange = vi.fn<(value: JSONContent) => void>();
@@ -75,21 +41,6 @@ it('creates checklist items and toggles their checked state when clicked', async
     onChange.mock.lastCall?.[0].content?.find((node) => node.type === 'taskList')?.content?.[0]
       ?.attrs?.checked,
   ).toBe(true);
-});
-
-it('opens More options as an inline panel inside the toolbar', async () => {
-  const user = userEvent.setup();
-  render(<RichTextEditor initialValue={doc} editable onChange={vi.fn()} />);
-  const toolbar = screen.getByRole('toolbar', { name: 'Text formatting' });
-  const more = within(toolbar).getByRole('button', { name: 'More options' });
-  expect(more).toHaveAttribute('aria-expanded', 'false');
-
-  await user.click(more);
-
-  expect(more).toHaveAttribute('aria-expanded', 'true');
-  expect(within(toolbar).getByRole('group', { name: 'More text options' })).toBeInTheDocument();
-  await user.click(more);
-  expect(within(toolbar).queryByRole('group', { name: 'More text options' })).toBeNull();
 });
 
 it('toggles the pressed state of a formatting button', async () => {
@@ -293,16 +244,45 @@ it('keeps the main toolbar compact and exposes formatting through More options',
   const user = userEvent.setup();
   render(<RichTextEditor initialValue={doc} editable onChange={vi.fn()} />);
   const toolbar = screen.getByRole('toolbar', { name: 'Text formatting' });
+  for (const label of [
+    'Bold',
+    'Italic',
+    'Underline',
+    'Text colour',
+    'Highlight',
+    'Bullet list',
+    'Checklist',
+    'Link',
+    'Callout box',
+    'Table',
+    'Code block',
+    'Undo',
+    'Redo',
+  ]) {
+    expect(within(toolbar).getByRole('button', { name: label })).toBeInTheDocument();
+  }
+  const style = within(toolbar).getByRole('combobox', { name: 'Text style' });
+  expect(
+    within(style)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['Paragraph', 'Heading 1', 'Heading 2', 'Heading 3']);
   expect(within(toolbar).queryByRole('button', { name: 'Strikethrough' })).toBeNull();
 
-  await user.click(within(toolbar).getByRole('button', { name: 'More options' }));
+  const more = within(toolbar).getByRole('button', { name: 'More options' });
+  expect(more).toHaveAttribute('aria-expanded', 'false');
+  await user.click(more);
+  expect(more).toHaveAttribute('aria-expanded', 'true');
   const moreOptions = within(toolbar).getByRole('group', { name: 'More text options' });
   expect(within(moreOptions).getByRole('button', { name: 'Strikethrough' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Superscript' })).toBeInTheDocument();
   expect(within(toolbar).getByRole('group', { name: 'Text alignment' })).toBeInTheDocument();
   const insert = within(toolbar).getByRole('group', { name: 'Insert options' });
   for (const label of ['Numbered list', 'Callout box', 'Quote', 'Code block', 'Table', 'Divider']) {
     expect(within(insert).getByRole('button', { name: label })).toBeInTheDocument();
   }
+  await user.click(more);
+  expect(within(toolbar).queryByRole('group', { name: 'More text options' })).toBeNull();
 });
 
 it('opens color and highlight swatches instead of native dropdowns', async () => {

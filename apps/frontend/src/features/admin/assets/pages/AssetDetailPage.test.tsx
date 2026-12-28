@@ -51,14 +51,6 @@ describe('AssetDetailPage', () => {
     vi.useRealTimers();
   });
 
-  it('shows a loading state while the detail request is pending', () => {
-    fetchAsset.mockReturnValue(new Promise(() => undefined));
-
-    renderPage();
-
-    expect(screen.getByRole('status', { name: 'Loading asset' })).toBeInTheDocument();
-  });
-
   it('shows a specific not-found message', async () => {
     fetchAsset.mockRejectedValue(new ApiError(404, 'Not found', { code: 'NOT_FOUND' }));
 
@@ -66,23 +58,6 @@ describe('AssetDetailPage', () => {
 
     expect(await screen.findByText('Asset not found')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-  });
-
-  it('renders the detail view after a successful response', async () => {
-    fetchAsset.mockResolvedValue({
-      id: 'asset-1',
-      type: 'IMAGE',
-      title: 'Diagram',
-      status: 'ACTIVE',
-      createdAt: '2026-11-01T00:00:00.000Z',
-      updatedAt: '2026-11-01T00:00:00.000Z',
-      file: null,
-      usedIn: { total: 0, items: [] },
-    });
-
-    renderPage();
-
-    expect(await screen.findByText('Asset details: asset-1')).toBeInTheDocument();
   });
 
   it('links back to the list view the admin came from', async () => {

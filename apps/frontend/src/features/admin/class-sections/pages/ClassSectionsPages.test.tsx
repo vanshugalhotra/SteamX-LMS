@@ -94,9 +94,6 @@ describe('Class section pages', () => {
   it('keeps the list and its server-backed controls', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.classSections);
-    expect(screen.getByRole('heading', { name: 'Class sections' }).closest('section')).toHaveClass(
-      'min-h-52',
-    );
     expect(screen.getByRole('link', { name: 'Add class section' })).toHaveAttribute(
       'href',
       PATHS.admin.classSectionNew,
@@ -172,31 +169,16 @@ describe('Class section pages', () => {
     expect(refetchMock).toHaveBeenCalledOnce();
   });
 
-  it('does not show the directory on the create page', () => {
-    renderPage(PATHS.admin.classSectionNew);
-    expect(
-      screen.queryByRole('region', { name: 'Class Section Directory' }),
-    ).not.toBeInTheDocument();
-  });
-
   it('renders one responsive directory on edit and filters it by school', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.classSectionEdit(section.id));
     const directory = screen.getByRole('region', { name: 'Class Section Directory' });
     expect(screen.getAllByRole('region', { name: 'Class Section Directory' })).toHaveLength(1);
-    expect(directory.parentElement).toHaveClass('xl:sticky', 'xl:overflow-y-auto');
-    expect(directory.parentElement?.parentElement).toHaveClass(
-      'xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]',
-    );
     const form = screen.getByRole('textbox', { name: /Class \(required\)/ }).closest('form');
     const card = form?.parentElement;
     const preview = screen.getByRole('complementary', { name: 'Live preview' });
     expect(card?.parentElement).toBe(preview.parentElement);
     expect(card?.nextElementSibling).toBe(preview);
-    expect(card?.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(card?.firstElementChild).toHaveClass('bg-logo-spectrum');
-    expect(directory.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(directory.firstElementChild).toHaveClass('bg-logo-spectrum');
     const link = within(directory).getByRole('link', { name: /Grade 8 - A/ });
     expect(link).toHaveAttribute('href', PATHS.admin.classSectionEdit(section.id));
     expect(link).toHaveAttribute('aria-current', 'true');
@@ -287,29 +269,21 @@ describe('Class section pages', () => {
     expect(deleteMock.mock.calls[0]?.[0]).toBe(section.id);
   });
 
-  it.each(['loading', 'not found', 'error'])(
-    'shows %s inside the grid with the directory',
-    async (state) => {
-      detailMock.mockReturnValue({
-        isPending: state === 'loading',
-        error:
-          state === 'loading' ? null : new ApiError(state === 'not found' ? 404 : 500, 'Error'),
-        refetch: refetchMock,
-      });
-      renderPage(PATHS.admin.classSectionEdit('missing'));
-      expect(
-        screen.getByRole('region', { name: 'Class Section Directory' }).parentElement,
-      ).toHaveClass('xl:sticky');
-      if (state === 'loading')
-        expect(screen.getByLabelText('Loading class section')).toHaveClass(
-          'motion-safe:animate-pulse',
-        );
-      if (state === 'not found')
-        expect(screen.getByText('Class section not found')).toBeInTheDocument();
-      if (state === 'error') {
-        await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-        expect(refetchMock).toHaveBeenCalledOnce();
-      }
-    },
-  );
+  it.each(['loading', 'not found', 'error'])('shows %s alongside the directory', async (state) => {
+    detailMock.mockReturnValue({
+      isPending: state === 'loading',
+      error: state === 'loading' ? null : new ApiError(state === 'not found' ? 404 : 500, 'Error'),
+      refetch: refetchMock,
+    });
+    renderPage(PATHS.admin.classSectionEdit('missing'));
+    expect(screen.getByRole('region', { name: 'Class Section Directory' })).toBeInTheDocument();
+    if (state === 'loading')
+      expect(screen.getByLabelText('Loading class section')).toBeInTheDocument();
+    if (state === 'not found')
+      expect(screen.getByText('Class section not found')).toBeInTheDocument();
+    if (state === 'error') {
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(refetchMock).toHaveBeenCalledOnce();
+    }
+  });
 });

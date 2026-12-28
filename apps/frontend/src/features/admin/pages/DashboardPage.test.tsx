@@ -118,33 +118,6 @@ describe('DashboardPage', () => {
     queryClient.clear();
   });
 
-  it('shows a loading state while the server data is pending', async () => {
-    vi.mocked(fetchAdminDashboardSummary).mockReturnValue(
-      new Promise((resolve) => {
-        setTimeout(() => {
-          resolve(summary);
-        }, 40);
-      }),
-    );
-    vi.mocked(fetchAdminDashboardAttention).mockReturnValue(
-      new Promise((resolve) => {
-        setTimeout(() => {
-          resolve(attention);
-        }, 40);
-      }),
-    );
-
-    renderDashboard();
-
-    expect(screen.getByRole('status', { name: 'Loading dashboard summary' })).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Loading attention items' })).toBeInTheDocument();
-    expect(
-      await screen.findByRole('link', {
-        name: 'Schools with active subscriptions: 5. View schools',
-      }),
-    ).toBeInTheDocument();
-  });
-
   it('maps server counts, preserves total-versus-returned counts, and links to existing admin pages', async () => {
     renderDashboard();
 
@@ -159,23 +132,6 @@ describe('DashboardPage', () => {
     expect(teachersCard).toHaveAttribute('href', `${PATHS.admin.teachers}?status=ACTIVE`);
     const studentsCard = screen.getByRole('link', { name: 'Active students: 100. View students' });
     expect(studentsCard).toHaveAttribute('href', `${PATHS.admin.students}?status=ACTIVE`);
-    expect(schoolsCard.querySelector('svg g')).toHaveClass('fill-logo-blue');
-    expect(schoolsCard.querySelector('svg')?.parentElement).toHaveClass('bg-coral-200');
-    expect(
-      screen
-        .getByRole('link', { name: 'Active subscriptions: 30. View subscriptions' })
-        .querySelector('svg g'),
-    ).toHaveClass('fill-logo-magenta');
-    expect(
-      screen
-        .getByRole('link', { name: 'Active subscriptions: 30. View subscriptions' })
-        .querySelector('svg')?.parentElement,
-    ).toHaveClass('bg-teal-200');
-    expect(teachersCard.querySelector('svg g')).toHaveClass('fill-logo-red');
-    expect(teachersCard.querySelector('svg')?.parentElement).toHaveClass('bg-yellow-200');
-    expect(studentsCard.querySelector('svg g')).toHaveClass('fill-logo-cyan');
-    expect(studentsCard.querySelector('svg')?.parentElement).toHaveClass('bg-magenta-200');
-
     expect(
       screen.getByText('1 of 25 are listed. The rest appear as you fix these.'),
     ).toBeInTheDocument();

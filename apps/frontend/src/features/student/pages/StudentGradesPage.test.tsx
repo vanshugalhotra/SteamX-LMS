@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
+import { formatDate } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
 import {
   fetchAllStudentAssignments,
@@ -197,7 +198,9 @@ describe('Student grades page', () => {
     expect(await screen.findAllByText('Q · 82%')).toHaveLength(1);
     expect(screen.getAllByText('1 of 2 graded')).toHaveLength(2);
     expect(screen.getByText('Z · 61%')).toBeInTheDocument();
-    expect(screen.getByText(/Graded Dec 12, 2026/)).toBeInTheDocument();
+    expect(
+      screen.getByText(`Graded ${formatDate('2026-12-12T12:00:00.000Z')}`, { exact: false }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Specific feedback from the teacher.')).toBeInTheDocument();
     const href = PATHS.student.assignment(robotics.deliveryId, gradedAssignment.id);
     for (const name of [
@@ -218,7 +221,11 @@ describe('Student grades page', () => {
     const [sensors, other] = screen.getAllByRole('group');
     expect(within(sensors).getByText('Sensors')).toBeInTheDocument();
     expect(within(sensors).getByText('Line follower reflection')).toBeInTheDocument();
-    expect(within(sensors).getByText(/^Submitted Dec 11, 2026/)).toBeInTheDocument();
+    expect(
+      within(sensors).getByText(`Submitted ${formatDate('2026-12-11T12:00:00.000Z')}`, {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
     expect(within(other).getByText('Obstacle challenge')).toBeInTheDocument();
     expect(within(other).getByText('No due date')).toBeInTheDocument();
     expect(screen.getByText('No grades yet')).toBeInTheDocument();
@@ -229,7 +236,11 @@ describe('Student grades page', () => {
       { ...gradedAssignment, dueAt: '2099-12-10T12:00:00.000Z', grade: null },
     ]);
     renderPage();
-    expect(await screen.findByText(/Score shows after Dec 10, 2099/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(`Score shows after ${formatDate('2099-12-10T12:00:00.000Z')}`, {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
     expect(screen.getAllByText('0 of 1 graded')).toHaveLength(2);
   });
 

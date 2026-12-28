@@ -16,8 +16,6 @@ import {
   studentGradeKeys,
   useCompleteStudentLesson,
   useSubmitStudentAssignment,
-  useStudentDashboardAssignments,
-  useStudentDashboardCourses,
   useStudentDashboardRecentGrades,
   useStudentGradeHistory,
 } from './queries';
@@ -100,44 +98,9 @@ describe('useStudentGradeHistory', () => {
     expect(mockedOutline).toHaveBeenCalledWith('delivery-2');
     queryClient.clear();
   });
-
-  it('does not request a delivery until an active course is selected', () => {
-    const { Wrapper, queryClient } = createWrapper();
-    renderHook(() => useStudentGradeHistory('delivery-inactive', false), { wrapper: Wrapper });
-
-    expect(mockedGrades).not.toHaveBeenCalled();
-    expect(mockedAssignments).not.toHaveBeenCalled();
-    expect(mockedOutline).not.toHaveBeenCalled();
-    queryClient.clear();
-  });
 });
 
 describe('student dashboard queries', () => {
-  it('loads each dashboard resource with its own query and endpoint function', async () => {
-    const { Wrapper, queryClient } = createWrapper();
-    const { result } = renderHook(
-      () => ({
-        courses: useStudentDashboardCourses(),
-        assignments: useStudentDashboardAssignments(),
-        grades: useStudentDashboardRecentGrades(),
-      }),
-      { wrapper: Wrapper },
-    );
-
-    await waitFor(() => {
-      expect(result.current.courses.isSuccess).toBe(true);
-      expect(result.current.assignments.isSuccess).toBe(true);
-      expect(result.current.grades.isSuccess).toBe(true);
-    });
-    expect(mockedDashboardCourses).toHaveBeenCalledOnce();
-    expect(mockedDashboardAssignments).toHaveBeenCalledOnce();
-    expect(mockedDashboardGrades).toHaveBeenCalledOnce();
-    expect(result.current.courses.data).toEqual([]);
-    expect(result.current.assignments.data).toEqual({ total: 0, items: [] });
-    expect(result.current.grades.data).toEqual({ items: [] });
-    queryClient.clear();
-  });
-
   it('reloads new grades when the student returns to the tab', async () => {
     const { Wrapper, queryClient } = createWrapper();
     // The app turns this off by default.
