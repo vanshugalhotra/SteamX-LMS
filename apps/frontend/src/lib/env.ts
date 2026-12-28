@@ -1,8 +1,19 @@
-import { z } from 'zod';
+// Checked by hand, so no validation library is needed at startup.
+function readUrl(name: string, value: unknown): string {
+  const url = typeof value === 'string' ? value.trim() : '';
+  if (!URL.canParse(url)) throw new Error(`${name} must be a valid URL`);
+  return url;
+}
 
-const envSchema = z.object({
-  VITE_API_URL: z.url(),
-  VITE_MARKETING_URL: z.union([z.url(), z.literal('')]).optional(),
-});
+export function parseEnv(source: Record<string, unknown>) {
+  const marketingUrl = source.VITE_MARKETING_URL;
+  return {
+    VITE_API_URL: readUrl('VITE_API_URL', source.VITE_API_URL),
+    VITE_MARKETING_URL:
+      marketingUrl === undefined || marketingUrl === ''
+        ? marketingUrl
+        : readUrl('VITE_MARKETING_URL', marketingUrl),
+  };
+}
 
-export const env = envSchema.parse(import.meta.env);
+export const env = parseEnv(import.meta.env);
