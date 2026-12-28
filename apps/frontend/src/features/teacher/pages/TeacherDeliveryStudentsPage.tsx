@@ -324,6 +324,13 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
   );
 }
 
+const TIPS = [
+  'Search before you create a student. Duplicate accounts can’t be merged.',
+  'The average counts graded work only. Missing work doesn’t lower it.',
+  'Students who join late may see older work as overdue. Tell them which to do.',
+  'Removing a student hides the course from them. Their work is kept.',
+];
+
 export function TeacherDeliveryStudentsPage() {
   const { id = '' } = useParams();
   const deliveryQuery = useDelivery(id);
@@ -360,6 +367,7 @@ export function TeacherDeliveryStudentsPage() {
       deliveryId={id}
       delivery={delivery}
       subtitle="See how students are doing, and manage who is enrolled."
+      tips={TIPS}
     >
       {content}
     </TeacherDeliveryLayout>

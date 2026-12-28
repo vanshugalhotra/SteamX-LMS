@@ -636,6 +636,7 @@ describe('CourseCurriculumPage', () => {
     expect(
       screen.getByText(/^1 published lesson will be archived too\. 1 of them is released/),
     ).toBeInTheDocument();
+    expect(screen.getByText(/ask teachers to unrelease them first/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Archive module' }));
 
     expect(updateModuleStatusMutateAsync).toHaveBeenCalledWith({

@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { Plus } from 'lucide-react';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { AsyncSelect } from '@/components/ui/async-select';
@@ -21,6 +22,12 @@ import {
 import { getCourseAccent } from '@/lib/course-accent';
 import { SubscriptionCard } from '../components/SubscriptionCard';
 import { useSubscriptions } from '../queries';
+
+const TIPS = [
+  'When a subscription ends, students lose lessons, work and grades. Teachers can look but not grade or release. Renewing brings everything back.',
+  'Renew instead of creating a new delivery. Students, work and grades continue.',
+  'Revoking is not a pause. Access ends at once.',
+];
 
 export function SubscriptionsPage() {
   const list = useUrlListParams();
@@ -47,7 +54,10 @@ export function SubscriptionsPage() {
       <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-xl">
-            <h1 className="text-2xl font-semibold">Subscriptions</h1>
+            <div className="flex items-center gap-1">
+              <h1 className="text-2xl font-semibold">Subscriptions</h1>
+              <PageTips tips={TIPS} />
+            </div>
             <p className="mt-1 text-xs">
               Control which schools can use each course, for how long, and how many deliveries they
               can run.

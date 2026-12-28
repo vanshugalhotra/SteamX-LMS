@@ -14,6 +14,12 @@ import {
 } from '../config/class-sections.config';
 import { useClassSections } from '../queries';
 
+const TIPS = [
+  'Create classes before you add students.',
+  'Use one naming style. “Grade 8” and “8” become two different classes.',
+  'Only an empty class can be deleted. Move its students first, including inactive ones.',
+];
+
 export function ClassSectionsPage() {
   const list = useUrlListParams();
   const [schoolId, setSchoolId] = list.id('schoolId');
@@ -33,6 +39,7 @@ export function ClassSectionsPage() {
         description="Classes and sections students are assigned to."
         addLabel="Add class section"
         addTo={PATHS.admin.classSectionNew}
+        tips={TIPS}
       />
 
       <div className="flex flex-wrap items-center gap-3">

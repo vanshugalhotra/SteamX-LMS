@@ -10,6 +10,13 @@ import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 
+const TIPS = [
+  'Missing a lesson? SteamX may have archived it. Students who already had it can still open it.',
+  'Unreleasing a lesson also hides its assignments, submitted work and grades until you release it again.',
+  'Releasing late? Check the due dates of its assignments first, or students may be overdue at once.',
+  'SteamX can update a lesson at any time. Look through it before class.',
+];
+
 export function TeacherDeliveryPage() {
   const { id = '' } = useParams();
   const deliveryQuery = useDelivery(id);
@@ -69,6 +76,7 @@ export function TeacherDeliveryPage() {
       deliveryId={id}
       delivery={delivery}
       subtitle="Students see only the lessons you release. Lessons added later must be released too."
+      tips={TIPS}
     >
       {content}
     </TeacherDeliveryLayout>

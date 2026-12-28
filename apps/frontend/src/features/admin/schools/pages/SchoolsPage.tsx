@@ -38,6 +38,12 @@ function schoolCard(school: School, index: number) {
   };
 }
 
+const TIPS = [
+  'To set up a school: add its classes, then subscriptions, deliveries, teachers and students.',
+  'Setting a school to Inactive blocks all its users at once. Its subscription dates keep running.',
+  'A school that has been used can’t be deleted. Set it to Inactive instead.',
+];
+
 export function SchoolsPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', SCHOOL_STATUS_FILTERS);
@@ -70,6 +76,7 @@ export function SchoolsPage() {
         description="Create and manage school records. Select a school to see its details."
         addLabel="Add school"
         addTo={PATHS.admin.schoolNew}
+        tips={TIPS}
       />
 
       <div className="flex flex-wrap items-center gap-3">

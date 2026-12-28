@@ -11,12 +11,14 @@ export function TeacherDeliveryLayout({
   deliveryId,
   delivery,
   subtitle,
+  tips,
   children,
 }: {
   deliveryId: string;
   /** Undefined while it loads or when it failed to load. */
   delivery: Delivery | undefined;
   subtitle: string;
+  tips: string[];
   children: ReactNode;
 }) {
   const status = delivery && getDeliveryStatus(delivery);
@@ -27,6 +29,7 @@ export function TeacherDeliveryLayout({
       tag={status?.label}
       tagVariant={status?.variant}
       subtitle={subtitle}
+      tips={tips}
       backTo={PATHS.teacher.deliveries}
       backLabel="My deliveries"
       className="max-w-6xl"

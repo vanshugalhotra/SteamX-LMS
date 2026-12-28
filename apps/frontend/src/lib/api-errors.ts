@@ -204,7 +204,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   LAST_ADMIN_CANNOT_BE_DEACTIVATED: 'This is the last active admin, so it cannot be deactivated.',
   LAST_ADMIN_CANNOT_BE_DELETED: 'This is the last active admin, so it cannot be deleted.',
   LESSON_ANCHORS_PUBLISHED_ASSIGNMENT:
-    'A published assignment is attached to this lesson, so it cannot be made teacher-only.',
+    'A published assignment is attached to this lesson, so it can’t be teachers only. To hide its content now, keep a copy, then clear the lesson and save.',
   LESSON_NOT_RELEASABLE: 'This lesson cannot be released yet.',
   MODULE_NOT_ACTIVE: 'This module is not active.',
   RELATED_DATA_CONFLICT: 'This change conflicts with related records. Review them and try again.',

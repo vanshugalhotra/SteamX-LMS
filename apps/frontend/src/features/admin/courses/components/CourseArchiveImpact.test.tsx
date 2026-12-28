@@ -46,3 +46,14 @@ it('leaves out a count that failed to load', () => {
   expect(screen.queryByText('Active deliveries')).not.toBeInTheDocument();
   expect(count('Published modules')).toHaveTextContent('1');
 });
+
+it('warns only when a school uses the course', () => {
+  const { unmount } = render(<CourseArchiveImpact courseId="course-1" />);
+  expect(screen.getByText('Schools are using this course')).toBeInTheDocument();
+  unmount();
+
+  mocks.useSubscriptions.mockReturnValue({ data: { total: 0 } });
+  mocks.useDeliveries.mockReturnValue({ data: { total: 0 } });
+  render(<CourseArchiveImpact courseId="course-1" />);
+  expect(screen.queryByText('Schools are using this course')).not.toBeInTheDocument();
+});
