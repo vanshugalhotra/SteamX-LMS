@@ -17,6 +17,13 @@ import { ASSIGNMENT_SORTS, ASSIGNMENT_VIEWS, TEACHER_ASSIGNMENT_PAGE_SIZE } from
 import { anchorLabel } from '../model/assignment';
 import { useDeliveryAssignments } from '../queries';
 
+const TIPS = [
+  'An assignment linked to a lesson appears when that lesson is released.',
+  'To correct questions, unpublish, edit and publish again. This works only before the first submission.',
+  'Unpublishing hides the assignment, submitted work and grades until you publish it again.',
+  'Moving the due date doesn’t remove Late marks already given.',
+];
+
 export function TeacherAssignmentsPage() {
   const { id = '' } = useParams();
   const list = useUrlListParams();
@@ -89,6 +96,7 @@ export function TeacherAssignmentsPage() {
       deliveryId={id}
       delivery={delivery.data}
       subtitle="Set work for this delivery and grade it."
+      tips={TIPS}
     >
       <div className="mb-5 space-y-3">
         <div className="flex flex-wrap items-center gap-3">

@@ -225,7 +225,7 @@ describe('TeacherDeliveryStudentsPage', () => {
     const [sam, kid] = screen
       .getAllByRole('button', { name: /^Remove / })
       .map((button) => button.closest('li'));
-    for (const text of ['2 of 3 lessons', '1 not submitted', '85%']) {
+    for (const text of ['2 of 3 lessons', '1 not submitted', '85%', '1 of 2 graded']) {
       expect(sam).toHaveTextContent(text);
     }
     for (const text of ['None released', 'No assignments', 'No grades yet']) {

@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { ErrorState } from '@/components/ui/error-state';
 import { StudentCourseCards } from '../components/StudentCourseCards';
 import { useAllStudentCourses, useStudentDashboardCourses } from '../queries';
@@ -8,6 +9,12 @@ import {
   pageTitleClass,
 } from '../components/student-styles';
 
+const TIPS = [
+  'You see only the lessons your teacher has released.',
+  'Is something missing, or does it say “Access ended”? Ask your teacher. Your work is kept.',
+  'Your name and SteamX ID appear on PDFs and videos, so don’t share them.',
+];
+
 export function StudentCoursesPage() {
   const coursesQuery = useStudentDashboardCourses();
   const detailsQuery = useAllStudentCourses();
@@ -15,9 +22,12 @@ export function StudentCoursesPage() {
   return (
     <section className={pageClass} aria-labelledby="student-courses-title">
       <header>
-        <h1 id="student-courses-title" tabIndex={-1} className={pageTitleClass}>
-          Courses
-        </h1>
+        <div className="flex items-center gap-1">
+          <h1 id="student-courses-title" tabIndex={-1} className={pageTitleClass}>
+            Courses
+          </h1>
+          <PageTips tips={TIPS} />
+        </div>
         <p className="mt-1 text-sm text-neutral-600">
           Open a course or carry on where you stopped.
         </p>

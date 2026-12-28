@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { Inbox } from 'lucide-react';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
@@ -29,6 +30,12 @@ const COUNT_LABELS: Record<DeliveryStatusFilter, string> = {
 
 const NOT_ASSIGNED_HELP = 'Ask your SteamX admin to add you to a delivery.';
 
+const TIPS = [
+  'A delivery is one course for one of your classes. If one is missing, ask your SteamX admin to add you.',
+  'Finish grading before the subscription ends. After that you can look, but not grade or release.',
+  'The system sends no emails. Tell students about new work and date changes yourself.',
+];
+
 export function TeacherDeliveriesPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
@@ -46,9 +53,12 @@ export function TeacherDeliveriesPage() {
     <section className="space-y-6" aria-labelledby="teacher-deliveries-title">
       <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative max-w-2xl">
-          <h1 id="teacher-deliveries-title" className="text-2xl font-semibold">
-            My deliveries
-          </h1>
+          <div className="flex items-center gap-1">
+            <h1 id="teacher-deliveries-title" className="text-2xl font-semibold">
+              My deliveries
+            </h1>
+            <PageTips tips={TIPS} />
+          </div>
           <p className="mt-1 text-sm">The classes you teach.</p>
           <div className="mt-6">
             <p className="text-2xl font-semibold">

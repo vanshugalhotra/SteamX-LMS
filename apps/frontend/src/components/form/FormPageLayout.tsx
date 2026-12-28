@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Card } from '@/components/ui/card';
+import { PageTips } from '@/components/ui/page-tips';
 import { cn } from '@/lib/utils';
 
 interface FormPageLayoutProps {
@@ -18,6 +19,8 @@ interface FormPageLayoutProps {
   compactHeader?: boolean;
   className?: string;
   contentClassName?: string;
+  /** Things to know about this page, behind an "i" button. */
+  tips?: string[];
   children: ReactNode;
   /** Optional tab navigation shown between the header and the content card. */
   tabs?: ReactNode;
@@ -36,6 +39,7 @@ export function FormPageLayout({
   tagVariant = 'success',
   className,
   contentClassName,
+  tips,
   children,
   tabs,
   below,
@@ -46,10 +50,13 @@ export function FormPageLayout({
         <Breadcrumb
           items={[{ label: backLabel, to: backTo, state: backState }, { label: title }]}
         />
-        <h1 className="mt-3 flex flex-wrap items-center gap-3 text-xl font-semibold">
-          {title}
-          {tag && <Badge variant={tagVariant}>{tag}</Badge>}
-        </h1>
+        <div className="mt-3 flex items-center gap-1">
+          <h1 className="flex flex-wrap items-center gap-3 text-xl font-semibold">
+            {title}
+            {tag && <Badge variant={tagVariant}>{tag}</Badge>}
+          </h1>
+          {tips && <PageTips tips={tips} />}
+        </div>
         <p className="mt-1 max-w-[70ch] text-sm text-neutral-600">{subtitle}</p>
       </header>
       {tabs}

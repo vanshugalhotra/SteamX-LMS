@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
@@ -22,6 +23,13 @@ function summarizeStatuses(items: { status: ContentStatus }[]): string {
     .join(' · ');
 }
 
+const TIPS = [
+  'Publish in order: course, module, lesson. Teachers then release lessons to their students.',
+  'Archiving a lesson doesn’t hide it from students who already have it. To hide it, ask teachers to unrelease it first.',
+  'Making a lesson “Teachers only” hides it from students in every school at once. Changing it back shows it again.',
+  'Published content can’t go back to Draft.',
+];
+
 export function CourseSummaryHeader({
   outline,
   onAddModule,
@@ -40,7 +48,10 @@ export function CourseSummaryHeader({
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-semibold">{outline.course.title}</h1>
+              <div className="flex items-center gap-1">
+                <h1 className="text-2xl font-semibold">{outline.course.title}</h1>
+                <PageTips tips={TIPS} />
+              </div>
               <CourseStatusBadge status={outline.course.status} />
             </div>
             <p className="mt-1 max-w-2xl text-xs">

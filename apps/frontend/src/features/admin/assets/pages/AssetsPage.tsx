@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
@@ -17,6 +18,13 @@ import {
   ASSETS_SEARCH_MAX_LENGTH,
 } from '../config/assets.config';
 import { useAssets } from '../queries';
+
+const TIPS = [
+  'Replacing a file changes it in every lesson and every school. Keep your own copy of the old file.',
+  'Archiving a file doesn’t remove it from lessons. It only stops new use.',
+  'PowerPoint is not supported. Save it as a PDF.',
+  'Videos can take up to 2 hours to process.',
+];
 
 export function AssetsPage() {
   const list = useUrlListParams();
@@ -58,7 +66,10 @@ export function AssetsPage() {
           className="absolute right-28 top-14 hidden size-24 rounded-full bg-yellow-500 sm:block"
         />
         <div className="relative max-w-2xl self-start">
-          <h1 className="text-2xl font-semibold">Asset Library</h1>
+          <div className="flex items-center gap-1">
+            <h1 className="text-2xl font-semibold">Asset Library</h1>
+            <PageTips tips={TIPS} />
+          </div>
           <p className="mt-1 text-xs">
             Images, PDFs and videos used across courses. Only Ready assets can be added to lessons.
           </p>

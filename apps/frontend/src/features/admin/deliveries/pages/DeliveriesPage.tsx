@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { Plus } from 'lucide-react';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Alert } from '@/components/ui/alert';
@@ -21,6 +22,12 @@ import {
 } from '../config/deliveries.config';
 import { useDeliveries } from '../queries';
 import { DeliveryCard } from '../components/DeliveryCard';
+
+const TIPS = [
+  'A delivery is one school’s run of one course in one academic year. The school needs a subscription first.',
+  'When you change teachers, add the new one before you remove the old one.',
+  'Deactivating a delivery hides the course from its students. Their work and grades are kept.',
+];
 
 export function DeliveriesPage() {
   const list = useUrlListParams();
@@ -47,7 +54,10 @@ export function DeliveriesPage() {
       <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-xl">
-            <h1 className="text-2xl font-semibold">Deliveries</h1>
+            <div className="flex items-center gap-1">
+              <h1 className="text-2xl font-semibold">Deliveries</h1>
+              <PageTips tips={TIPS} />
+            </div>
             <p className="mt-1 text-xs">
               Run a course for a class, assign teachers, and enroll students.
             </p>

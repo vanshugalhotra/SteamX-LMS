@@ -16,6 +16,7 @@ import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { cn } from '@/lib/utils';
+import { ResubmissionWarning } from '../components/ResubmissionWarning';
 import { SubmissionReview } from '../components/SubmissionReview';
 import { describeDueDate } from '@/lib/due-date';
 import {
@@ -204,6 +205,9 @@ export function TeacherSubmissionRosterPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-4">
       {delivery.data && <DeliveryBlockedNotice delivery={delivery.data} />}
+      {delivery.data && !isDeliveryBlocked(delivery.data) && assignment.data && (
+        <ResubmissionWarning deliveryId={id} assignment={assignment.data} />
+      )}
       <section
         aria-label="Grade submissions"
         className="overflow-hidden rounded-2xl border border-gray-200 bg-white"

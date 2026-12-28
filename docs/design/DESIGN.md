@@ -74,7 +74,7 @@ Use tokens only. No hex values outside `index.css`.
   - Admin: Dashboard, Schools, Users, Courses, Assets, Subscriptions, Deliveries.
   - Teacher: Dashboard, My classes, Assignments, Grading.
   - Student: Dashboard, My courses, Assignments, Grades.
-- **Page header:** breadcrumb (on detail and form pages), title, an optional one-line description, and one primary action.
+- **Page header:** breadcrumb (on detail and form pages), title, an optional "i" button with things to know (`PageTips`), an optional one-line description, and one primary action.
 - **Back:** a borderless arrow at the start of the breadcrumb row, never in the portal header. It returns to the last page with its filters, or to the parent after a direct link. Main pages have none. `Breadcrumb` includes it.
 - **Page banner:** the page header on main admin and teacher pages. A `teal-500` panel with a coral and a yellow circle on the right, `neutral-900` text, and a navy rounded button. Use `ListPageHeader` on list pages with an add button and `BrandBackdrop` elsewhere; don't build new banner styles.
 - **Sidebar account (admin and teacher):** one compact row with name, role and Sign out; only the Sign out icon when the sidebar is collapsed.
@@ -100,7 +100,7 @@ Use tokens only. No hex values outside `index.css`.
 Use the shared components; don't restyle them per page. If a page needs something new, add it to the shared set first.
 
 - **`components/ui/`:**
-  - Actions: `Button` (`default` primary, `secondary`, `ghost`, `danger`, `dangerOutline`, `brand` navy for header panels; `loading` prop, which blocks clicks but keeps the focus), `ButtonLink`, `CopyButton`, `ActionMenu` (dropdown), `Tooltip`.
+  - Actions: `Button` (`default` primary, `secondary`, `ghost`, `danger`, `dangerOutline`, `brand` navy for header panels; `loading` prop, which blocks clicks but keeps the focus), `ButtonLink`, `CopyButton`, `ActionMenu` (dropdown), `Tooltip`, `PageTips` (the "i" button beside a page title).
   - Form controls: `Input`, `Textarea`, `Select`, `PasswordInput`, `NewPasswordInput`, `Checkbox` (`choice.tsx`), `Switch`, `SegmentedControl`, `AsyncSelect`, `FormField`. `AsyncSelect` has a clear button; pass `initialLabel` when its value can come from the URL or a saved record.
   - Data and status: `Table` (sortable, selectable, dense), `DataTable` (responsive card list; `getRowLink` makes the whole row open the record), `Pagination`, `Badge`, `StatusBadge`, `AvatarInitial`, `Progress`, `StatsCard`, `Card`.
   - Feedback: `Alert`, `Toaster` (call `toast.*` from `sonner`, and `toastError` for a failed request), `Modal`, `ConfirmDialog` (`tone="danger"` for destructive actions), `EmptyState`, `RecordError` (edit and detail pages: not found, or failed to load), `ErrorState` (a failed load, with Retry when it can help; a failed refetch keeps the loaded data, see `getLoadError`), `ActionError` (a failed save, near the form or button), `Skeleton`, `Spinner`.
@@ -131,6 +131,12 @@ Use the shared components; don't restyle them per page. If a page needs somethin
   - The whole row or card opens the record.
   - Error state with a Retry button.
 - **Dangerous actions:** delete, deactivate, revoke and remove use a confirm dialog that names the thing and says what will happen.
+- **Things to know:** show each one once, where the user needs it, in at most two sentences.
+  - Can't be changed later, or easy to get wrong: `help` under the field.
+  - Hides work, affects others or can't be undone: the confirm dialog.
+  - A risk that is real right now: a warning `Alert`, with a button that fixes it when there is one.
+  - Refused by the system: an error that says what to do next.
+  - Good to know, but not needed to do the task: `PageTips`, at most four per page. Never use it alone for something that can lose work.
 - **Focus:** when the focused control disappears (remove, move, close), move the focus to the nearest related control.
 - **Sensitive results:** a new account or a password reset is shown once, with a copy button and a "this will not be shown again" note.
 - **Feedback:** every action gets a toast or an inline message. No silent success or failure.

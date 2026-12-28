@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { useMemo } from 'react';
 import { Plus } from 'lucide-react';
 import { Link } from 'react-router';
@@ -18,6 +19,12 @@ import {
 import { useAssignmentTemplates } from '../queries';
 import { AssignmentTemplateFilters } from '../components/AssignmentTemplateFilters';
 import { AssignmentTemplateResults } from '../components/AssignmentTemplateResults';
+
+const TIPS = [
+  'Teachers can copy active templates only. Check the questions and correct answers before you activate one.',
+  'Later edits don’t reach copies teachers have already made.',
+  'An active template can’t go back to Draft. Archive it to stop new copies.',
+];
 
 export function AssignmentTemplatesPage() {
   const list = useUrlListParams();
@@ -70,7 +77,10 @@ export function AssignmentTemplatesPage() {
       <BrandBackdrop className="flex min-h-48 items-center rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative flex w-full flex-col items-start">
           <div className="max-w-2xl">
-            <h1 className="text-2xl font-semibold">Assignment templates</h1>
+            <div className="flex items-center gap-1">
+              <h1 className="text-2xl font-semibold">Assignment templates</h1>
+              <PageTips tips={TIPS} />
+            </div>
             <p className="mt-1 text-xs">
               A library of reusable templates that teachers can copy into their own courses.
             </p>

@@ -209,9 +209,6 @@ export function TeacherLessonPage() {
                 />
               )}
             </div>
-            <p className="text-sm text-neutral-600">
-              SteamX can update this lesson at any time. Look through it before class.
-            </p>
           </header>
           {body}
         </div>

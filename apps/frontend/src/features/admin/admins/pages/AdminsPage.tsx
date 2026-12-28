@@ -14,6 +14,12 @@ import { adminColumns, ADMINS_PAGE_SIZE, ADMINS_SEARCH_MAX_LENGTH } from '../con
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('admins');
 
+const TIPS = [
+  'Keep at least two active admins, so nobody is locked out.',
+  'To block someone, set them to Inactive and reset their password.',
+  'The system sends no emails. Share SteamX IDs and passwords yourself.',
+];
+
 export function AdminsPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
@@ -35,6 +41,7 @@ export function AdminsPage() {
         description="Manage platform administrators and their access."
         addLabel="Add admin"
         addTo={PATHS.admin.adminNew}
+        tips={TIPS}
       />
 
       <div className="flex flex-wrap items-center gap-3">

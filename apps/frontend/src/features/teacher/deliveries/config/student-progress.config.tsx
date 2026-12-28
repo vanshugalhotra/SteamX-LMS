@@ -84,8 +84,18 @@ export function getStudentProgressColumns({
       header: 'Average grade',
       width: '1fr',
       mobileLabel: true,
-      cell: ({ averageGradePercent }) =>
-        averageGradePercent === null ? 'No grades yet' : `${String(averageGradePercent)}%`,
+      // The average leaves out ungraded work, so show how much of the work it covers.
+      cell: ({ averageGradePercent, assignments: { notSubmitted, submitted, graded } }) =>
+        averageGradePercent === null ? (
+          'No grades yet'
+        ) : (
+          <div>
+            <p>{averageGradePercent}%</p>
+            <p className="text-xs text-neutral-600">
+              {graded} of {notSubmitted + submitted + graded} graded
+            </p>
+          </div>
+        ),
     },
     {
       key: 'actions',

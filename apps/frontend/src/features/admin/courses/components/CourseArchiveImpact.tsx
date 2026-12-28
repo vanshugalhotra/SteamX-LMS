@@ -1,4 +1,5 @@
 /** Shows what archiving a course affects. Mount it only while the archive dialog is open. */
+import { Alert } from '@/components/ui/alert';
 import { useDeliveries } from '@/features/admin/deliveries/queries';
 import { useSubscriptions } from '@/features/admin/subscriptions/queries';
 import { useCourseOutline } from '../queries';
@@ -33,15 +34,24 @@ export function CourseArchiveImpact({ courseId }: { courseId: string }) {
     },
   ].filter(({ total }) => total !== undefined);
   if (counts.length === 0) return null;
+  const inUse = Boolean(subscriptions.data?.total) || Boolean(deliveries.data?.total);
 
   return (
-    <dl className="space-y-1 rounded-lg bg-neutral-100 px-4 py-3 text-sm">
-      {counts.map(({ label, total }) => (
-        <div key={label} className="flex justify-between gap-4">
-          <dt className="text-neutral-600">{label}</dt>
-          <dd className="font-semibold">{total?.toLocaleString()}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="space-y-3">
+      {inUse && (
+        <Alert variant="warning" title="Schools are using this course">
+          Students keep the lessons they have, but teachers can’t release the rest and subscriptions
+          can’t be renewed. To only stop offering it, don’t create new subscriptions.
+        </Alert>
+      )}
+      <dl className="space-y-1 rounded-lg bg-neutral-100 px-4 py-3 text-sm">
+        {counts.map(({ label, total }) => (
+          <div key={label} className="flex justify-between gap-4">
+            <dt className="text-neutral-600">{label}</dt>
+            <dd className="font-semibold">{total?.toLocaleString()}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

@@ -150,6 +150,8 @@ describe('DashboardPage', () => {
     );
     const user = userEvent.setup();
     await user.tab();
+    expect(screen.getByRole('button', { name: 'Good to know' })).toHaveFocus();
+    await user.tab();
     expect(document.activeElement).toBe(schoolsCard);
   });
 
