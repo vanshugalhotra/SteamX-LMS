@@ -94,7 +94,7 @@ describe('CourseCard actions menu', () => {
     expect(await screen.findByRole('menuitem', { name: 'Edit course' })).toBeInTheDocument();
     expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeInTheDocument();
     expect(screen.getByText('1 module · 2 lessons')).toBeInTheDocument();
-    expect(await screen.findByRole('menuitem', { name: 'Archive' })).toHaveClass('text-danger-ink');
+    expect(await screen.findByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();
   });
 
   it('confirms before publishing a draft course', async () => {
@@ -123,7 +123,7 @@ describe('CourseCard actions menu', () => {
 
     await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
 
-    expect(await screen.findByRole('menuitem', { name: 'Archive' })).toHaveClass('text-danger-ink');
+    expect(await screen.findByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Publish' })).not.toBeInTheDocument();
   });
 

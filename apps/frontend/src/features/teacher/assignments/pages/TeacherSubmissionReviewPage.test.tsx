@@ -470,6 +470,22 @@ describe('Teacher submission review', () => {
     });
   });
 
+  it('warns before leaving with a grade that was not returned, and keeps the draft', async () => {
+    const user = userEvent.setup();
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      submission: { ...detail.submission, state: 'SUBMITTED', grade: null },
+    });
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    await user.type(await screen.findByLabelText('Overall feedback (optional)'), 'Half written');
+    await user.click(screen.getByRole('link', { name: 'Back to assignment' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByLabelText('Overall feedback (optional)')).toHaveValue('Half written');
+  });
+
   it('allows an existing manual grade to be edited and replaced', async () => {
     const user = userEvent.setup();
     const grade = detail.submission.grade;

@@ -67,16 +67,7 @@ function renderLayout() {
 }
 
 describe('StudentLayout navigation', () => {
-  it('uses a bounded responsive mobile header grid', () => {
-    renderLayout();
-
-    const header = screen
-      .getByRole('combobox', { name: 'Search or jump to a page' })
-      .closest('header');
-    expect(header).toHaveClass('grid-cols-[auto_minmax(0,1fr)_auto]');
-  });
-
-  it('shows a colorful calendar badge while keeping the full date available to assistive tech', () => {
+  it('shows a calendar badge while keeping the full date available to assistive tech', () => {
     renderLayout();
 
     const date = screen

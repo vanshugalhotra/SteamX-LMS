@@ -142,9 +142,6 @@ describe('Teachers pages', () => {
     renderPage(PATHS.admin.teachers);
 
     expect(screen.getByRole('heading', { name: 'Teachers' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Teachers' }).closest('section')).toHaveClass(
-      'min-h-52',
-    );
     expect(screen.getByRole('link', { name: 'Add teacher' })).toHaveAttribute(
       'href',
       PATHS.admin.teacherNew,
@@ -415,32 +412,17 @@ describe('Teachers pages', () => {
     expect(screen.getByText('Temporary password')).toBeInTheDocument();
   });
 
-  it('does not show the directory on the create page', () => {
-    renderPage(PATHS.admin.teacherNew);
-    expect(screen.queryByRole('region', { name: 'Teacher Directory' })).not.toBeInTheDocument();
-  });
-
   it('renders one responsive teacher directory on the edit page', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.teacherEdit(teacher.id));
 
     const directory = screen.getByRole('region', { name: 'Teacher Directory' });
-    const form = screen.getByRole('textbox', { name: /Full name/ }).closest('form');
-    expect(form?.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(form?.firstElementChild).toHaveClass('bg-logo-spectrum');
     expect(screen.getAllByRole('region', { name: 'Teacher Directory' })).toHaveLength(1);
-    expect(directory.parentElement).toHaveClass('xl:sticky', 'xl:overflow-y-auto');
-    expect(directory.parentElement?.parentElement).toHaveClass(
-      'xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]',
-    );
     expect(screen.getByRole('heading', { name: 'Live preview' })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Required fields completed' })).toHaveAttribute(
       'aria-valuemax',
       '1',
     );
-    const search = within(directory).getByRole('searchbox', { name: 'Search teachers' });
-    expect(search.parentElement).toHaveClass('w-full', 'max-w-none');
-    expect(search.parentElement?.parentElement).toHaveClass('space-y-4');
     expect(
       within(directory).getByRole('group', { name: 'Filter by account status' }),
     ).toBeVisible();

@@ -167,33 +167,6 @@ describe('AssignmentTemplateForm', () => {
       title: 'Archived',
       description: null,
       status: 'ARCHIVED',
-      itemCount: 0,
-      itemTypes: [],
-      hasRubric: false,
-      allowResubmission: false,
-      createdAt: '',
-      updatedAt: '',
-      createdById: null,
-      blueprint: { items: [], rubric: null, allowResubmission: false },
-    });
-    expect(screen.getByText('This archived template is read-only.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Title *' })).toBeDisabled();
-    expect(screen.getByRole('textbox', { name: 'Attached to' })).toBeDisabled();
-  });
-
-  it('keeps rubric categories read-only for archived templates', () => {
-    renderForm({
-      id: 'template-1',
-      courseId: 'course-1',
-      moduleId: null,
-      lessonId: null,
-      courseTitle: 'Robotics',
-      moduleTitle: null,
-      lessonTitle: null,
-      title: 'Archived rubric',
-      description: null,
-      status: 'ARCHIVED',
       itemCount: 1,
       itemTypes: ['TEXT'],
       hasRubric: true,
@@ -212,6 +185,10 @@ describe('AssignmentTemplateForm', () => {
         allowResubmission: false,
       },
     });
+    expect(screen.getByText('This archived template is read-only.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Title *' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Attached to' })).toBeDisabled();
     expect(screen.getByRole('switch', { name: 'Include rubric' })).toHaveAttribute(
       'aria-disabled',
       'true',
@@ -623,7 +600,7 @@ describe('AssignmentTemplateForm', () => {
     });
   });
 
-  it('renders a student preview without answer correctness keys', () => {
+  it('renders a student preview without answer correctness markers', () => {
     renderForm(
       {
         id: 'template-1',
@@ -637,64 +614,8 @@ describe('AssignmentTemplateForm', () => {
         description: 'Preview instructions',
         status: 'DRAFT',
         itemCount: 3,
-        itemTypes: ['TEXT', 'FILE_UPLOAD'],
+        itemTypes: ['SINGLE_CHOICE', 'TEXT', 'FILE_UPLOAD'],
         hasRubric: true,
-        allowResubmission: false,
-        createdAt: '',
-        updatedAt: '',
-        createdById: null,
-        blueprint: {
-          items: [
-            { type: 'TEXT', prompt: 'Write a response', config: { maxLength: 500 } },
-            {
-              type: 'FILE_UPLOAD',
-              prompt: 'Upload work',
-              config: {
-                maxFiles: 2,
-                maxSizeMb: 10,
-                allowedTypes: ['PDF', 'IMAGE'],
-              },
-            },
-          ],
-          rubric: [
-            { name: 'Knowledge', description: 'Facts' },
-            { name: 'Thinking', description: null },
-            { name: 'Application', description: null },
-            { name: 'Communication', description: null },
-          ],
-          allowResubmission: false,
-        },
-      },
-      'preview',
-    );
-    const preview = screen.getByRole('article', { name: 'Student preview' });
-    expect(within(preview).getByText('Preview title')).toBeInTheDocument();
-    expect(within(preview).getByText('Preview instructions')).toBeInTheDocument();
-    expect(within(preview).getByText(/Write a response/)).toBeInTheDocument();
-    expect(within(preview).getByText(/Upload work/)).toBeInTheDocument();
-    expect(
-      within(preview).getByText('PDF or image, up to 2 files, 10 MiB each', { exact: false }),
-    ).toBeInTheDocument();
-    expect(within(preview).getByText('Knowledge')).toBeInTheDocument();
-    expect(preview.textContent).not.toMatch(/isCorrect|answer key/i);
-  });
-
-  it('renders single-choice preview options without correctness markers', () => {
-    renderForm(
-      {
-        id: 'template-1',
-        courseId: 'course-1',
-        moduleId: null,
-        lessonId: null,
-        courseTitle: 'Robotics',
-        moduleTitle: null,
-        lessonTitle: null,
-        title: 'Choice preview',
-        description: null,
-        status: 'DRAFT',
-        itemCount: 1,
-        itemTypes: ['SINGLE_CHOICE'],
-        hasRubric: false,
         allowResubmission: false,
         createdAt: '',
         updatedAt: '',
@@ -709,8 +630,19 @@ describe('AssignmentTemplateForm', () => {
                 { text: 'Microphone', isCorrect: false },
               ],
             },
+            { type: 'TEXT', prompt: 'Write a response', config: { maxLength: 500 } },
+            {
+              type: 'FILE_UPLOAD',
+              prompt: 'Upload work',
+              config: { maxFiles: 2, maxSizeMb: 10, allowedTypes: ['PDF', 'IMAGE'] },
+            },
           ],
-          rubric: null,
+          rubric: [
+            { name: 'Knowledge', description: 'Facts' },
+            { name: 'Thinking', description: null },
+            { name: 'Application', description: null },
+            { name: 'Communication', description: null },
+          ],
           allowResubmission: false,
         },
       },
@@ -719,6 +651,14 @@ describe('AssignmentTemplateForm', () => {
     expect(screen.getByText('Photoresistor')).toBeInTheDocument();
     expect(screen.getByText('Microphone')).toBeInTheDocument();
     const preview = screen.getByRole('article', { name: 'Student preview' });
+    expect(within(preview).getByText('Preview title')).toBeInTheDocument();
+    expect(within(preview).getByText('Preview instructions')).toBeInTheDocument();
+    expect(within(preview).getByText(/Write a response/)).toBeInTheDocument();
+    expect(within(preview).getByText(/Upload work/)).toBeInTheDocument();
+    expect(
+      within(preview).getByText('PDF or image, up to 2 files, 10 MiB each', { exact: false }),
+    ).toBeInTheDocument();
+    expect(within(preview).getByText('Knowledge')).toBeInTheDocument();
     expect(preview.querySelector('[aria-label*="correct" i]')).not.toBeInTheDocument();
     expect(preview.textContent).not.toMatch(/isCorrect|answer key/i);
   });

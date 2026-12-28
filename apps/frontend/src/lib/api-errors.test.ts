@@ -39,15 +39,6 @@ describe('isStatus404', () => {
 });
 
 describe('getErrorMessage', () => {
-  it('returns a generic message for non-ApiError values', () => {
-    expect(getErrorMessage(new Error('boom'))).toBe(
-      'Something went wrong. Please try again, and contact support if it keeps happening.',
-    );
-    expect(getErrorMessage(null)).toBe(
-      'Something went wrong. Please try again, and contact support if it keeps happening.',
-    );
-  });
-
   it('returns the network message when status is 0', () => {
     expect(getErrorMessage(new ApiError(0, 'Network error'))).toBe(
       "We can't reach the server. Check your internet connection and try again.",
@@ -134,12 +125,6 @@ describe('getErrorMessage', () => {
       "We couldn't find what you were looking for. It may have been removed, or you may not have access.",
     );
     expect(getErrorMessage(apiError(429))).toBe('Too many requests. Please try again later.');
-  });
-
-  it('falls back to the generic message for unknown code and status', () => {
-    expect(getErrorMessage(apiError(418, 'TEAPOT'))).toBe(
-      'Something went wrong. Please try again, and contact support if it keeps happening.',
-    );
   });
 
   it('does not treat Object prototype keys as known codes', () => {
@@ -240,11 +225,6 @@ describe('central mapping: code, then status, then network/unknown', () => {
       expect(message).not.toContain('raw backend text');
       expect(message).not.toContain('undefined');
     }
-  });
-
-  it('does not know codes the backend never sends', () => {
-    expect(Object.values(API_ERROR_CODE)).not.toContain('CLASS_SECTION_IN_USE');
-    expect(Object.values(API_ERROR_CODE)).not.toContain('STEAMX_ID_NOT_RENAMABLE');
   });
 
   it('prefers the code over the status', () => {

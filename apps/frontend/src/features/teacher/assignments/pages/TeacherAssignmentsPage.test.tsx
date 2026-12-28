@@ -202,21 +202,6 @@ describe('TeacherAssignmentsPage', () => {
     });
   });
 
-  it('shows loading, empty, filtered-empty, error and retry states', async () => {
-    mockedFetchAssignments.mockReturnValueOnce(
-      new Promise(() => {
-        // Keep this query pending for the loading-state assertion.
-      }),
-    );
-    const pending = renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
-    expect(screen.getByRole('status', { name: 'Loading assignments' })).toBeInTheDocument();
-    pending.unmount();
-
-    mockedFetchAssignments.mockResolvedValueOnce({ items: [], page: 1, limit: 20, total: 0 });
-    renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
-    expect(await screen.findByText('No assignments yet')).toBeInTheDocument();
-  });
-
   it('explains a blocked delivery once and disables the actions', async () => {
     mockedFetchDelivery.mockResolvedValue({ ...delivery, subscriptionActive: false });
     renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
@@ -265,8 +250,17 @@ describe('TeacherAssignmentsPage', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
-  it('distinguishes filtered-empty results', async () => {
+  it('shows loading, then empty, then filtered-empty results', async () => {
     const user = userEvent.setup();
+    mockedFetchAssignments.mockReturnValueOnce(
+      new Promise(() => {
+        // Keep this query pending for the loading-state assertion.
+      }),
+    );
+    const pending = renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
+    expect(screen.getByRole('status', { name: 'Loading assignments' })).toBeInTheDocument();
+    pending.unmount();
+
     mockedFetchAssignments.mockResolvedValue({ items: [], page: 1, limit: 20, total: 0 });
     renderAt(PATHS.teacher.deliveryAssignments(delivery.id));
     await screen.findByText('No assignments yet');

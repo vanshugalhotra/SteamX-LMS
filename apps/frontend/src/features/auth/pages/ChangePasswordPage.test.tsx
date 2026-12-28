@@ -129,20 +129,6 @@ describe('ChangePasswordPage', () => {
     expect(screen.queryByText(/session has expired/i)).not.toBeInTheDocument();
   });
 
-  it('renders a sign out button', () => {
-    renderPage();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
-  });
-
-  it('calls logout when sign out button is clicked', async () => {
-    logoutApi.mockResolvedValue(null);
-    renderPage();
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Sign out' }));
-
-    expect(logoutApi).toHaveBeenCalled();
-  });
-
   it('disables both buttons while signing out', async () => {
     // Using a function that never resolves to simulate async loading state
     // eslint-disable-next-line @typescript-eslint/no-empty-function

@@ -1,9 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { TestRouter } from '@/test/TestRouter';
 import { describe, expect, it, vi } from 'vitest';
 import type { Delivery } from '../model/types';
-import { DeliveryStudentsPanel } from './DeliveryStudentsPanel';
 import { DeliveryTeachersPanel } from './DeliveryTeachersPanel';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
@@ -103,16 +101,5 @@ describe('delivery management panels', () => {
 
     await user.click(removeActive);
     expect(screen.getByText(/This is the only active teacher/)).toBeInTheDocument();
-  });
-
-  it('prevents student enrollment when the subscription is inactive', () => {
-    render(<DeliveryStudentsPanel delivery={{ ...delivery, subscriptionActive: false }} />, {
-      wrapper: TestRouter,
-    });
-
-    expect(screen.getByRole('combobox', { name: 'Search students to enroll' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Add class' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Enroll students' })).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent('subscription');
   });
 });

@@ -60,6 +60,11 @@ describe('auth route guards', () => {
   });
 
   describe('roleProtectedLoader', () => {
+    it('sends a user who must change password there, even on their own role pages', async () => {
+      query.mockResolvedValue(profile(true, 'teacher'));
+      expect(redirectTarget(await openPage('teacher'))).toBe(PATHS.changePassword);
+    });
+
     it('sends guests to login with the page to return to', async () => {
       query.mockResolvedValue(null);
       const path = `${PATHS.student.courses}?page=2`;

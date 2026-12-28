@@ -145,13 +145,17 @@ describe('AssignmentTemplatesPage', () => {
       screen.getByText('2 questions · Text · File upload · Rubric · Used in 3 deliveries'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/answer key|blueprint/i)).not.toBeInTheDocument();
-  });
-
-  it('links to the create template page', () => {
-    renderPage();
     expect(screen.getByRole('link', { name: 'Create assignment template' })).toHaveAttribute(
       'href',
       '/steamx/admin/assignment-templates/new',
+    );
+    expect(screen.getByRole('link', { name: /^Light sensor reflection/ })).toHaveAttribute(
+      'href',
+      '/steamx/admin/assignment-templates/template-1/edit',
+    );
+    expect(screen.getByRole('link', { name: 'Edit Light sensor reflection' })).toHaveAttribute(
+      'href',
+      '/steamx/admin/assignment-templates/template-1/edit',
     );
   });
 
@@ -170,18 +174,6 @@ describe('AssignmentTemplatesPage', () => {
     renderPage();
     expect(screen.getByRole('button', { name: 'Activate' })).toBeDisabled();
     expect(screen.getByText('No questions yet')).toBeInTheDocument();
-  });
-
-  it('provides edit navigation for existing template rows', () => {
-    renderPage();
-    expect(screen.getByRole('link', { name: /^Light sensor reflection/ })).toHaveAttribute(
-      'href',
-      '/steamx/admin/assignment-templates/template-1/edit',
-    );
-    expect(screen.getByRole('link', { name: 'Edit Light sensor reflection' })).toHaveAttribute(
-      'href',
-      '/steamx/admin/assignment-templates/template-1/edit',
-    );
   });
 
   it('deletes a template, explaining when it has been copied', async () => {

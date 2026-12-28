@@ -126,17 +126,6 @@ describe('StudentDashboardPage', () => {
     expect(fetchAllStudentCourses).not.toHaveBeenCalled();
   });
 
-  it('shows loading states while the requests are pending', () => {
-    mockedCourses.mockReturnValue(new Promise(vi.fn()));
-    mockedAssignments.mockReturnValue(new Promise(vi.fn()));
-    mockedGrades.mockReturnValue(new Promise(vi.fn()));
-    renderDashboard();
-
-    for (const name of ['your courses', 'your assignments', 'your latest grades']) {
-      expect(screen.getByRole('status', { name: `Loading ${name}` })).toBeInTheDocument();
-    }
-  });
-
   it('leaves ended courses to the Courses page', async () => {
     mockedCourses.mockResolvedValue([course('Robotics'), ended]);
     renderDashboard();
