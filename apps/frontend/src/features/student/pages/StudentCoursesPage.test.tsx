@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PATHS } from '@/lib/paths';
@@ -123,6 +123,40 @@ describe('StudentCoursesPage', () => {
     expect(await screen.findByText('3 of 4 released lessons done')).toBeInTheDocument();
     expect(screen.getByText('No open courses right now. Ask your teacher.')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('marks only the first course in progress as up next', async () => {
+    mockedFetchCourses.mockResolvedValue([course('Drones'), course('Robotics')]);
+    renderCourses();
+
+    const [first] = await screen.findAllByRole('article');
+    expect(screen.getAllByText('Up next')).toHaveLength(1);
+    expect(within(first).getByText('Up next')).toBeInTheDocument();
+  });
+
+  it('names the stage of each course, so colour is never the only sign', async () => {
+    mockedFetchCourses.mockResolvedValue([
+      course('Drones'),
+      course('Robotics', { completedLessons: 0, progressPercent: 0 }),
+      course('Biology', { state: 'UP_TO_DATE', nextLesson: null }),
+      course('Coding', { state: 'NOTHING_RELEASED', releasedLessons: 0, nextLesson: null }),
+    ]);
+    renderCourses();
+
+    const cards = await screen.findAllByRole('article');
+    ['In progress', 'Not started', 'No lessons yet', 'Up to date'].forEach((label, index) => {
+      expect(within(cards[index]).getByText(label)).toBeInTheDocument();
+    });
+  });
+
+  it('keeps lessons done and work to do apart', async () => {
+    mockedFetchCourses.mockResolvedValue([
+      course('Biology', { state: 'UP_TO_DATE', nextLesson: null, assignmentsToDo: 1 }),
+    ]);
+    renderCourses();
+
+    expect(await screen.findByText('All lessons done')).toBeInTheDocument();
+    expect(screen.getByText('1 assignment to do · No due date')).toBeInTheDocument();
   });
 
   it('shows work to do only when there is some', async () => {
