@@ -6,6 +6,7 @@ allowBuilds:
   '@scarf/scarf': false
   prisma: true
 overrides:
+  es-toolkit: 1.53.1
   effect: 3.22.1
   cross-spawn: 7.1.1
   minimatch: 11.0.10
