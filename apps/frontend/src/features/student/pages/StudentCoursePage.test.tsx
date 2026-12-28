@@ -107,6 +107,7 @@ describe('StudentCoursePage', () => {
     expect(await screen.findByRole('heading', { name: 'Robotics', level: 1 })).toBeInTheDocument();
     expect(await screen.findByText('Grade 5 Blue · 2026-27')).toBeInTheDocument();
     expect(screen.getByText('Build and program robots.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 2 lessons')).toBeInTheDocument();
     expect(screen.getByText('1 of 3 released lessons done')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Continue: Safety basics' })).toHaveAttribute(
       'href',
@@ -120,6 +121,37 @@ describe('StudentCoursePage', () => {
     expect(screen.getByText('First build').closest('details')).not.toHaveAttribute('open');
     await user.click(screen.getByText('First build'));
     expect(screen.getByText('First build').closest('details')).toHaveAttribute('open');
+  });
+
+  it('gives a star per lesson and turns one gold for each lesson done', async () => {
+    renderCourse();
+
+    const bar = await screen.findByRole('progressbar', { name: 'Robotics progress' });
+    expect(bar).toHaveAttribute('aria-valuenow', '33');
+    expect(bar.querySelectorAll('[data-earned]')).toHaveLength(3);
+    expect(bar.querySelectorAll('[data-earned="true"]')).toHaveLength(1);
+  });
+
+  it('gives a star per module when there are too many lessons', async () => {
+    mockedFetchOutline.mockResolvedValue({
+      ...outline,
+      modules: ['a', 'b'].map((id, index) => ({
+        id,
+        title: `Module ${id}`,
+        position: index + 1,
+        lessons: Array.from({ length: 10 }, (_, item) => ({
+          id: `${id}-${String(item)}`,
+          title: `Lesson ${String(item)}`,
+          position: item + 1,
+          completed: index === 0,
+        })),
+      })),
+    });
+    renderCourse();
+
+    const bar = await screen.findByRole('progressbar', { name: 'Robotics progress' });
+    expect(bar.querySelectorAll('[data-earned]')).toHaveLength(2);
+    expect(bar.querySelectorAll('[data-earned="true"]')).toHaveLength(1);
   });
 
   it('says that more lessons may come when all are done', async () => {

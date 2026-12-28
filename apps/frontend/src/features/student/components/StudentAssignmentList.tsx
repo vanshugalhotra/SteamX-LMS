@@ -1,4 +1,3 @@
-import { ClipboardList } from 'lucide-react';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
@@ -7,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { getAssignmentStatus } from '../model/assignment-status';
 import type { StudentAssignmentListItem } from '../queries';
 import { cardClass } from '@/components/ui/card-styles';
+import { StudentDueDate } from './StudentDueDate';
 
 export function StudentAssignmentList({ items }: { items: StudentAssignmentListItem[] }) {
   return (
@@ -22,15 +22,7 @@ export function StudentAssignmentList({ items }: { items: StudentAssignmentListI
               'relative isolate flex items-start gap-4 hover:border-neutral-400',
             )}
           >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'grid size-12 shrink-0 place-items-center rounded-lg bg-coral-500 text-brand-navy max-sm:hidden',
-                status.label === 'Overdue' && 'bg-magenta-100',
-              )}
-            >
-              <ClipboardList className="size-6" />
-            </span>
+            <StudentDueDate dueAt={item.dueAt} overdue={status.label === 'Overdue'} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                 <h2 className="min-w-0 wrap-break-word text-base font-semibold text-brand-navy">

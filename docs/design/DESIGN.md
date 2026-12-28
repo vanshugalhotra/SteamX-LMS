@@ -10,7 +10,7 @@ Read this before changing any screen. It is the reference for how the LMS looks 
 
 **Never use:** gradients on surfaces or buttons, glass or blur, glow, neon, emoji as icons, pill buttons everywhere, heavy or stacked shadows, marketing-style hero blocks inside the app, placeholder copy ("Lorem ipsum", "Item 1", "Test").
 
-**Approved exceptions:** the page banner (section 5) and `FormAccentBar`, the thin logo-colour gradient line on top of form cards. Don't add others.
+**Approved exceptions:** the page banner (section 5) and `FormAccentBar`, the thin logo-colour gradient line on top of form cards. Don't add others. Earned stars on the course page's progress bar may have a soft, still glow.
 
 **Sign-in and Change password only:** `AuthLayout` puts an illustrated, animated scene with a soft gradient behind the form. It must stop moving for people who ask their device for reduced motion. Don't use it, or its look, inside the app.
 
@@ -66,7 +66,7 @@ Use tokens only. No hex values outside `index.css`.
 - **Borders:** 1px `border-border` (`neutral-200`). Prefer borders to shadows.
 - **Shadows:** `shadow-sm` is a faint card lift. `shadow-overlay` is only for modals, menus and toasts.
 - **Card:** white, 1px border, 8px corners, 16px padding on phones and 24px from tablet up. Use `Card`, or `cardClass` on a section, form or list item.
-- **Max widths:** 1200px for lists and detail pages, 720px for forms and reading content.
+- **Max widths:** 1200px for lists and detail pages (student pages: 1360px), 720px for forms and reading content.
 
 ## 5. Layout
 
@@ -79,13 +79,15 @@ Use tokens only. No hex values outside `index.css`.
 - **Page banner:** the page header on main admin and teacher pages. A `teal-500` panel with a coral and a yellow circle on the right, `neutral-900` text, and a navy rounded button. Use `ListPageHeader` on list pages with an add button and `BrandBackdrop` elsewhere; don't build new banner styles.
 - **Sidebar account (admin and teacher):** one compact row with name, role and Sign out; only the Sign out icon when the sidebar is collapsed.
 - **Student pages:** shared classes live in `features/student/components/student-styles.ts`. Use them instead of styling a page by hand.
-  - `StudentLayout` sets the background, the page padding (16, 24, then 32px) and the 1200px width. The top bar is solid white with a bottom border.
-  - Page title: 24px at every screen size. Section title: 18px. Card title: 16px.
+  - `StudentLayout` sets the background, the page padding (16, 24, then 32px) and the 1360px width. The top bar is solid white with a bottom border.
+  - Page title: 24px at every screen size. Section title: 18px. Card title: 16px (course card: 18px from 640px up).
   - Spacing: 24px between page blocks, 16px between cards in a grid, 12px between list rows.
   - Welcome banner (dashboard only): a `teal-500` panel with the student picture on the right, hidden on phones, and one next step in a white box.
-  - Course card: always `StudentCourseCard`, inside `StudentCourseCards` (dashboard and Courses page). The coloured header holds the thumbnail (a progress ring on a white disc, the same size on every card), status badge, title (at most three lines), class and year; it is always 160px tall. Below it: description, lessons done, work to do, then a footer with the next step. The grid (`courseGridClass`) fits as many columns of at least 288px as the space allows.
+  - Course card: always `StudentCourseCard`, inside `StudentCourseCards` (dashboard and Courses page). The coloured header holds the thumbnail (a progress ring on a white disc, the same size on every card), status badge, title (at most three lines), class and year; it is always 160px tall on phones and 176px from 640px up. Below it: description, lessons done, work to do, then a footer with the next step. The grid (`courseGridClass`) shows at most three cards per row, and fewer where a card would be under 288px wide.
   - Course card colours say where the student is, and the header and ring always share one: `yellow` not started, `coral` in progress, `teal` all released lessons done, neutral nothing to open (no lessons yet, or access ended). The badge always names the stage. With nothing to open, an icon replaces the ring. Besides that, `primary` is what to click and `danger` is late work. Only the "Up next" card has a `primary` button, the others use `secondary`.
-  - Buttons: the main action is `primary` blue with white text, never coral. A selected filter tab uses `primary-tint` with a `primary` border.
+  - Course page: `StudentCourseBanner` has the teal, coral and yellow of the admin banner, with the circles in the same place. Here they drift slowly behind the text (`animate-drift`), and stay still for people who ask their device for reduced motion. No other banner moves. Title, class and year and description are on the left; the next lesson and its button are on the right (below on smaller screens). The button is translucent white (`bg-white/85`) with `coral-700` text, because `coral-500` text on white is too faint to read. Across the bottom is `StudentStarProgress`: a `coral-500` bar with a star per lesson, or per module above 10 lessons, and a bigger one at the end. A star is white until the bar reaches it, then `yellow-500` with a soft glow. Below the banner are the assignments, then `StudentLearningOutline` without a heading: just the modules and lessons.
+  - Assignment rows (Assignments, course and lesson pages): `StudentDueDate` on the left shows the due date as a calendar page (`DateTile`, shared with the top bar). The month is on `secondary`, or on `danger` when the work is overdue; the badge and text say so too. Work without a due date gets a clipboard icon of the same size.
+  - Buttons: the main action is `primary` blue with white text, never coral (except the course page banner button). A selected filter tab uses `primary-tint` with a `primary` border.
 - **Templates:**
   - List: header, search, filters, table, pagination.
   - Detail: header, summary, tabs or sections.

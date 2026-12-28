@@ -120,6 +120,19 @@ describe('Student assignments', () => {
     expect(screen.getByRole('button', { name: /To do/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('shows the due date as a calendar page, red only for overdue work', async () => {
+    mockedFetchAllAssignments.mockResolvedValue([
+      work('Late sketch', { dueAt: '2026-12-10T12:00:00.000Z', isLate: true }),
+      work('Next quiz', { dueAt: '2027-01-20T12:00:00.000Z' }),
+    ]);
+    renderList();
+
+    expect(await screen.findByText('Dec')).toHaveClass('bg-danger');
+    expect(screen.getByText('10')).toBeInTheDocument();
+    expect(screen.getByText('Jan')).not.toHaveClass('bg-danger');
+    expect(screen.getByText('20')).toBeInTheDocument();
+  });
+
   it('sorts the work of all courses together', async () => {
     mockedFetchAllCourses.mockResolvedValue([course, drones]);
     mockedFetchAllAssignments.mockImplementation((deliveryId) =>

@@ -1,16 +1,15 @@
 import { useEffect } from 'react';
-import { ArrowRight, BookOpen } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { useParams } from 'react-router';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
-import { ButtonLink } from '@/components/ui/button-link';
 import { PATHS } from '@/lib/paths';
 import { StudentCourseAssignments } from '../components/StudentAssignments';
+import { StudentCourseBanner } from '../components/StudentCourseBanner';
 import { StudentCourseProblem } from '../components/StudentCourseProblem';
 import { StudentLearningOutline } from '../components/StudentLearningOutline';
 import { getCourseProblem } from '../model/course-problem';
-import { getOutlineProgress } from '../model/course-progress';
 import { useAllStudentCourses, useStudentDeliveryOutline } from '../queries';
-import { loadingClass, pageClass, pageTitleClass } from '../components/student-styles';
+import { loadingClass, pageClass } from '../components/student-styles';
 
 export function StudentCoursePage() {
   const { deliveryId = '' } = useParams();
@@ -39,41 +38,16 @@ export function StudentCoursePage() {
   }
 
   const { course, modules } = outline;
-  const { completed, next } = getOutlineProgress(modules);
 
   return (
     <section className={pageClass} aria-labelledby="student-course-title">
       <Breadcrumb
         items={[{ label: 'Courses', to: PATHS.student.courses }, { label: course.title }]}
       />
-      <header className="space-y-2">
-        <h1 id="student-course-title" tabIndex={-1} className={pageTitleClass}>
-          {course.title}
-        </h1>
-        {details && (
-          <p className="text-sm text-gray-600">
-            {details.label} · {details.academicYear}
-          </p>
-        )}
-        {details?.course.description && (
-          <p className="max-w-3xl wrap-break-word text-sm text-gray-700">
-            {details.course.description}
-          </p>
-        )}
-        {next && (
-          <ButtonLink
-            to={PATHS.student.lesson(deliveryId, next.id)}
-            className="mt-2 h-auto min-h-11 max-w-full py-2 whitespace-normal"
-          >
-            {completed === 0 ? 'Start' : 'Continue'}: {next.title}
-            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-          </ButtonLink>
-        )}
-      </header>
+      <StudentCourseBanner outline={outline} details={details} />
       <StudentCourseAssignments deliveryId={deliveryId} modules={modules} />
       {modules.length > 0 ? (
         <StudentLearningOutline
-          heading="Lessons"
           courseTitle={course.title}
           modules={modules}
           deliveryId={deliveryId}
