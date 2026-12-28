@@ -41,7 +41,7 @@ Use tokens only. No hex values outside `index.css`.
 | Danger  | `#c92a3a`                                      | `#9e1c2b` | `#fdecee` |
 | Info    | `#2b7a94`                                      | `#075c7a` | `#e5f5fa` |
 
-**Category colours** tell courses, avatars and asset types apart. They never signal status. Scales are `coral-*`, `teal-*`, `yellow-*`, `magenta-*` (50 to 900); the bases (500) are `#f07a4a`, `#12a594`, `#f2b705`, `#e05aad`. Put `neutral-900` text on a 500, never white. Prefer the 50 to 200 tints for large areas. The `logo-*` tokens are the raw logo colours, for small icons and `FormAccentBar` only.
+**Category colours** tell courses, avatars and asset types apart. They never signal status, except on the student course card (section 5). Scales are `coral-*`, `teal-*`, `yellow-*`, `magenta-*` (50 to 900); the bases (500) are `#f07a4a`, `#12a594`, `#f2b705`, `#e05aad`. Put `neutral-900` text on a 500, never white. Prefer the 50 to 200 tints for large areas. The `logo-*` tokens are the raw logo colours, for small icons and `FormAccentBar` only.
 
 **Rules**
 
@@ -83,6 +83,8 @@ Use tokens only. No hex values outside `index.css`.
   - Page title: 24px at every screen size. Section title: 18px. Card title: 16px.
   - Spacing: 24px between page blocks, 16px between cards in a grid, 12px between list rows.
   - Welcome banner (dashboard only): a `teal-500` panel with the student picture on the right, hidden on phones, and one next step in a white box.
+  - Course card: always `StudentCourseCard`, inside `StudentCourseCards` (dashboard and Courses page). The coloured header holds the thumbnail (a progress ring on a white disc, the same size on every card), status badge, title (at most three lines), class and year; it is always 160px tall. Below it: description, lessons done, work to do, then a footer with the next step. The grid (`courseGridClass`) fits as many columns of at least 288px as the space allows.
+  - Course card colours say where the student is, and the header and ring always share one: `yellow` not started, `coral` in progress, `teal` all released lessons done, neutral nothing to open (no lessons yet, or access ended). The badge always names the stage. With nothing to open, an icon replaces the ring. Besides that, `primary` is what to click and `danger` is late work. Only the "Up next" card has a `primary` button, the others use `secondary`.
   - Buttons: the main action is `primary` blue with white text, never coral. A selected filter tab uses `primary-tint` with a `primary` border.
 - **Templates:**
   - List: header, search, filters, table, pagination.
