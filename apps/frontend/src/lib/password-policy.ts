@@ -9,7 +9,7 @@ const MIN_PASSWORD_CHARACTERS = 8;
 const MAX_PASSWORD_CHARACTERS = 100;
 const GENERATED_PASSWORD_LENGTH = 12;
 
-export interface PasswordRule {
+interface PasswordRule {
   id: string;
   label: string;
   test: (password: string) => boolean;

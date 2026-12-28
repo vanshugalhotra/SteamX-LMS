@@ -34,9 +34,9 @@ import type {
 } from './model/types';
 
 export const deliveryKeys = {
-  all: ['deliveries'] as const,
+  all: deliveryReadKeys.all,
   list: (params: DeliveryListParams) => [...deliveryKeys.all, 'list', params] as const,
-  detail: (id: string) => [...deliveryKeys.all, 'detail', id] as const,
+  detail: deliveryReadKeys.detail,
   teachers: (params: DeliveryTeacherListParams) =>
     [...deliveryKeys.all, 'teachers', params] as const,
   enrollments: (params: DeliveryEnrollmentListParams) =>
@@ -202,10 +202,12 @@ export function useCreateDelivery() {
 
 export function useUpdateDeliveryLabel() {
   const invalidate = useInvalidateDeliveries();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateDeliveryLabelPayload }) =>
       updateDeliveryLabel(id, body),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal,
   });
 }
 

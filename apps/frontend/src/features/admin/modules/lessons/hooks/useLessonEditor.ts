@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
+import { ApiError } from '@/lib/api-client';
 import {
   API_ERROR_CODE,
   getErrorMessage,
@@ -13,6 +14,7 @@ import {
   countBlocks,
   findInvalidAccordionIds,
   findIncompleteBlockIds,
+  findRefusedBlocks,
   insertBlock,
   canDuplicateBlock,
   duplicateBlock as cloneBlock,
@@ -22,6 +24,7 @@ import {
   summarizeBlockChanges,
   updateBlockById,
   type BlockContentField,
+  type RefusedBlock,
   type RemovedBlock,
 } from '../model/blocks';
 import { useSaveLessonContent, useUpdateLesson } from '../queries';
@@ -48,6 +51,7 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
   const [assets, setAssets] = useState(content.assets);
   const [savedAssets, setSavedAssets] = useState(content.assets);
   const [attempted, setAttempted] = useState(false);
+  const [refusedBlocks, setRefusedBlocks] = useState<RefusedBlock[]>([]);
   const [resetKey, setResetKey] = useState(0);
   const [lastRemoved, setLastRemoved] = useState<RemovedBlock | null>(null);
   const undoTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -95,6 +99,7 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     setAttempted(false);
     setTitleIssue('');
     setError(null);
+    setRefusedBlocks([]);
     try {
       if (nextTitle !== savedTitle) {
         await updateLesson.mutateAsync({ id: lesson.id, body: { title: nextTitle } });
@@ -118,6 +123,11 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
       if (titleError) {
         setTitleIssue(titleError);
         return false;
+      }
+      if (e instanceof ApiError && hasErrorCode(e, API_ERROR_CODE.INVALID_LESSON_CONTENT)) {
+        const refused = findRefusedBlocks(blocks, e.details);
+        setRefusedBlocks(refused);
+        if (refused.length > 0) return false;
       }
       setError({
         conflict: hasErrorCode(e, API_ERROR_CODE.VERSION_CONFLICT),
@@ -227,6 +237,7 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     setAssets(savedAssets);
     setTitleIssue('');
     setError(null);
+    setRefusedBlocks([]);
     setAttempted(false);
     setLastRemoved(null);
     if (undoTimeout.current) clearTimeout(undoTimeout.current);
@@ -262,6 +273,7 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     updateBlock,
     incompleteIds,
     invalidAccordionIds,
+    refusedBlocks,
     attachAsset,
     setField,
     setAccordionTitle,

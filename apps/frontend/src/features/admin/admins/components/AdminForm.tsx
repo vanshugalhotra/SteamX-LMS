@@ -256,8 +256,8 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
           onDone?.();
         }}
       />
-      {/* Once the slip shows, the account exists and there is nothing left to save. */}
-      <UnsavedChangesGuard when={isDirty && !isSubmitting && slip === null} />
+      {/* Once the slip shows, the account exists and the slip has its own guard. */}
+      {slip === null && <UnsavedChangesGuard when={isDirty && !isSubmitting} />}
       <ConfirmDialog
         open={confirmingDeactivation}
         tone="danger"

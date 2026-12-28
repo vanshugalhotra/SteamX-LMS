@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { JSONContent } from '@tiptap/react';
@@ -304,4 +304,58 @@ it('disables row and column removal when they are not possible', async () => {
   expect(within(group).getByRole('button', { name: 'Remove table row' })).toBeEnabled();
   await user.click(within(group).getByRole('button', { name: 'Delete table' }));
   expect(screen.queryByRole('group', { name: 'Table controls' })).not.toBeInTheDocument();
+});
+
+it('shows table controls only once the editor has the focus', async () => {
+  const cell = (text: string): JSONContent => ({
+    type: 'tableCell',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  });
+  const tableDoc: JSONContent = {
+    type: 'doc',
+    content: [
+      { type: 'table', content: [{ type: 'tableRow', content: [cell('Sensor'), cell('Use')] }] },
+    ],
+  };
+  render(<RichTextEditor initialValue={tableDoc} editable onChange={vi.fn()} />);
+  // The position is set in an animation frame.
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(screen.queryByRole('group', { name: 'Table controls' })).not.toBeInTheDocument();
+
+  // Not a click: jsdom has no layout, so a click would put the caret before the table.
+  act(() => {
+    screen.getByRole('textbox', { name: 'Lesson text' }).focus();
+  });
+  expect(await screen.findByRole('group', { name: 'Table controls' })).toBeInTheDocument();
+});
+
+it('shows on the Link button that the caret is in a link', async () => {
+  const linkDoc: JSONContent = {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            text: 'Guide',
+            marks: [{ type: 'link', attrs: { href: 'https://example.org' } }],
+          },
+        ],
+      },
+    ],
+  };
+  render(<RichTextEditor initialValue={linkDoc} editable onChange={vi.fn()} />);
+  const link = screen.getByRole('button', { name: 'Link' });
+  expect(link).toHaveAttribute('aria-pressed', 'false');
+
+  screen.getByRole('textbox', { name: 'Lesson text' }).focus();
+  const text = screen.getByText('Guide').firstChild;
+  if (!text) throw new Error('Expected the link text');
+  window.getSelection()?.setPosition(text, 2);
+  document.dispatchEvent(new Event('selectionchange'));
+
+  await waitFor(() => {
+    expect(link).toHaveAttribute('aria-pressed', 'true');
+  });
 });

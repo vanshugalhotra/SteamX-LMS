@@ -1,5 +1,5 @@
 import { apiFetch } from '@/lib/api-client';
-import type { Paginated } from '@/lib/pagination';
+import { fetchAllPages, type Paginated } from '@/lib/pagination';
 import { buildListSearchParams } from '@/lib/search-params';
 import { DELIVERY_ASSIGNMENT_ENDPOINTS, TEACHER_SUBMISSION_ENDPOINTS } from './endpoints';
 import type {
@@ -38,24 +38,8 @@ export function fetchDeliveryAssignment(deliveryId: string, assignmentId: string
   );
 }
 
-export async function fetchAllDeliveryAssignments(deliveryId: string) {
-  const pageSize = 100;
-  const firstPage = await fetchDeliveryAssignments(deliveryId, {
-    page: 1,
-    limit: pageSize,
-  });
-  const assignments = [...firstPage.items];
-  const pageCount = Math.ceil(firstPage.total / firstPage.limit);
-
-  for (let page = 2; page <= pageCount; page += 1) {
-    const nextPage = await fetchDeliveryAssignments(deliveryId, {
-      page,
-      limit: pageSize,
-    });
-    assignments.push(...nextPage.items);
-  }
-
-  return assignments;
+export function fetchAllDeliveryAssignments(deliveryId: string) {
+  return fetchAllPages((page) => fetchDeliveryAssignments(deliveryId, { page, limit: 100 }));
 }
 
 export function createDeliveryAssignment(
@@ -126,24 +110,10 @@ export function fetchTeacherSubmissions(
 }
 
 /** The whole class: the grading page filters, sorts and counts in the browser. */
-export async function fetchAllTeacherSubmissions(deliveryId: string, assignmentId: string) {
-  const limit = 100;
-  const firstPage = await fetchTeacherSubmissions(deliveryId, assignmentId, {
-    page: 1,
-    limit,
-  });
-  const submissions = [...firstPage.items];
-  const pageCount = Math.ceil(firstPage.total / firstPage.limit);
-
-  for (let page = 2; page <= pageCount; page += 1) {
-    const nextPage = await fetchTeacherSubmissions(deliveryId, assignmentId, {
-      page,
-      limit,
-    });
-    submissions.push(...nextPage.items);
-  }
-
-  return submissions;
+export function fetchAllTeacherSubmissions(deliveryId: string, assignmentId: string) {
+  return fetchAllPages((page) =>
+    fetchTeacherSubmissions(deliveryId, assignmentId, { page, limit: 100 }),
+  );
 }
 
 export function fetchTeacherSubmission(

@@ -113,7 +113,7 @@ export function StudentDashboardPage() {
               name="your courses"
               onRetry={() => void courses.refetch()}
             >
-              {(data) => <StudentCourseCards courses={data} />}
+              {(data) => <StudentCourseCards courses={data} headingLevel={3} />}
             </SectionContent>
           </section>
         </>

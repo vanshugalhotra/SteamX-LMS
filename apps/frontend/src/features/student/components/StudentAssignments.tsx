@@ -85,7 +85,7 @@ export function StudentCourseAssignments({
       )}
       {finished.length > 0 && (
         <details>
-          <summary className="w-fit cursor-pointer rounded-lg py-1 text-sm font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/40">
+          <summary className="w-fit cursor-pointer rounded-lg py-3 text-sm font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/40">
             {finished.length} submitted or graded
           </summary>
           <div className="mt-2">

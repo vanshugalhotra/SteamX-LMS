@@ -42,6 +42,7 @@ export function getDeliveryTeacherColumns(
           size="sm"
           variant="dangerOutline"
           disabled={pending}
+          aria-label={`Remove ${teacher.name}`}
           onClick={() => {
             onRemove(teacher.teacherId);
           }}

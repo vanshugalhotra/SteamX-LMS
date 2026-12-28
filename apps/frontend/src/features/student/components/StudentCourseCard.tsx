@@ -192,10 +192,12 @@ function CourseFooter({
 export function StudentCourseCard({
   course,
   details,
+  heading: Heading,
   isNext = false,
 }: {
   course: StudentDashboardCourse;
   details: StudentLearningCourse | undefined;
+  heading: 'h2' | 'h3' | 'h4';
   /** The one course to carry on with. Only this card gets the primary button. */
   isNext?: boolean;
 }) {
@@ -231,7 +233,7 @@ export function StudentCourseCard({
             <Badge className="bg-white text-neutral-900">{look.label}</Badge>
             {isNext && <Badge className="bg-primary-tint text-primary-dark">Up next</Badge>}
           </div>
-          <h3
+          <Heading
             title={courseTitle}
             className="mt-2 line-clamp-3 wrap-break-word text-base leading-snug font-semibold text-heading"
           >
@@ -248,7 +250,7 @@ export function StudentCourseCard({
                 {courseTitle}
               </Link>
             )}
-          </h3>
+          </Heading>
           <p className="mt-1 wrap-break-word text-xs">
             {[course.deliveryLabel, details?.academicYear].filter(Boolean).join(' · ')}
           </p>

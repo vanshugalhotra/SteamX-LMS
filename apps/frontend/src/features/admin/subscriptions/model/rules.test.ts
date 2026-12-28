@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { oneYearTermEnd, todayInIndia } from './dates';
+import { oneYearTermEnd, todayInIndia } from '@/lib/india-date';
 import { getDaysLeft, getRenewalStart } from './rules';
 import type { Subscription } from './types';
 

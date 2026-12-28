@@ -14,6 +14,7 @@ import type {
 import { useStudentProgress } from '@/features/deliveries/queries';
 import { isTeacherDashboard } from '@/features/teacher/dashboard/return-path';
 import { formatDate } from '@/lib/date-helper';
+import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useReturnState } from '@/lib/use-return-state';
 
@@ -177,26 +178,28 @@ function StudentDetails({
 
 export function TeacherDeliveryStudentPage() {
   const { id = '', studentId = '' } = useParams();
-  const { data: student, isPending, error, refetch } = useStudentProgress(id, studentId);
+  const progress = useStudentProgress(id, studentId);
+  const student = progress.data;
+  const error = getLoadError(progress);
   const backTo = getReturnPath(useLocation().state) ?? PATHS.teacher.deliveryStudents(id);
   const fromDashboard = isTeacherDashboard(backTo);
 
   let content;
-  if (isPending) {
-    content = (
-      <p role="status" className="p-8 text-center text-sm text-neutral-600">
-        Loading student…
-      </p>
-    );
-  } else if (error) {
+  if (error) {
     content = (
       <RecordError
         resource="Student"
         error={error}
         backTo={backTo}
         backLabel={fromDashboard ? 'Back to dashboard' : 'Back to students'}
-        onRetry={() => void refetch()}
+        onRetry={() => void progress.refetch()}
       />
+    );
+  } else if (!student) {
+    content = (
+      <p role="status" className="p-8 text-center text-sm text-neutral-600">
+        Loading student…
+      </p>
     );
   } else {
     content = <StudentDetails deliveryId={id} student={student} />;

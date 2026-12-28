@@ -3,11 +3,10 @@ import { Link, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
-import { getErrorMessage } from '@/lib/api-errors';
 import { formatDateTime } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
 import { plural } from '@/lib/plural';
-import { StudentPageNotice } from '../components/StudentPageNotice';
+import { StudentCourseProblem } from '../components/StudentCourseProblem';
 import { AssignmentResult } from '../components/submission/AssignmentResult';
 import { SubmissionForm } from '../components/submission/SubmissionForm';
 import { SubmittedAnswers } from '../components/submission/SubmittedAnswers';
@@ -29,7 +28,6 @@ import {
   sectionTitleClass,
 } from '../components/student-styles';
 
-const BACK_TO_ASSIGNMENTS = { label: 'Back to assignments', to: PATHS.student.assignments };
 const linkClass =
   'font-medium text-brand-navy underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/40';
 
@@ -111,33 +109,20 @@ function AssignmentDetail({
   const [formKey, setFormKey] = useState(0);
   const [hasUnsent, setHasUnsent] = useState(false);
   const { data: detail, error } = detailQuery;
+  const title = detail?.title;
+  // No dependencies: the layout resets the title on every navigation.
+  useEffect(() => {
+    if (title) document.title = `${title} · Assignments · SteamX LMS`;
+  });
 
   const problem = error ? getCourseProblem(error) : null;
   // A failed background reload keeps the page. Lost access does not, unless work would be lost.
   if (error && (!detail || (problem !== 'failed' && !hasUnsent))) {
-    if (problem === 'ended') {
-      return (
-        <StudentPageNotice
-          title={course?.course.title ?? 'Access ended'}
-          message={ACCESS_ENDED_MESSAGE}
-          back={BACK_TO_ASSIGNMENTS}
-        />
-      );
-    }
-    if (problem === 'missing') {
-      return (
-        <StudentPageNotice
-          title="We can't find this assignment"
-          message="Check the link, or open it from your assignments."
-          back={BACK_TO_ASSIGNMENTS}
-        />
-      );
-    }
     return (
-      <StudentPageNotice
-        title="We couldn't load this assignment"
-        message={getErrorMessage(error)}
-        back={BACK_TO_ASSIGNMENTS}
+      <StudentCourseProblem
+        page="assignment"
+        deliveryId={deliveryId}
+        error={error}
         onRetry={() => void detailQuery.refetch()}
       />
     );

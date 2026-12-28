@@ -153,6 +153,7 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
         <div className="relative z-10 flex gap-2">
           <ButtonLink
             to={PATHS.admin.deliveryTeachers(delivery.id)}
+            aria-label={`Teachers of ${delivery.displayName}`}
             state={returnState}
             variant="secondary"
             size="sm"
@@ -162,6 +163,7 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
           </ButtonLink>
           <ButtonLink
             to={PATHS.admin.deliveryStudents(delivery.id)}
+            aria-label={`Students of ${delivery.displayName}`}
             state={returnState}
             variant="secondary"
             size="sm"

@@ -99,6 +99,9 @@ export const BLOCK_META: Partial<Record<BlockType, BlockMeta>> = {
 /** DOM id of a block card, used by the outline, the issue banner and focus after adding. */
 export const blockAnchorId = (id: string) => `lesson-block-${id}`;
 
+/** Where the focus goes in a new block, so the author can start straight away. */
+export const BLOCK_FOCUS_TARGET = '.ProseMirror[contenteditable="true"], input, .le-ph button';
+
 export const getBlockLabel = (type: BlockType) =>
   BLOCK_META[type]?.label ??
   type
@@ -380,11 +383,45 @@ export interface BlockIssue {
   message: string;
 }
 
+/** A block the server refused, as it was when it was sent. */
+export interface RefusedBlock {
+  block: LessonContentBlock;
+  reason: string;
+}
+
+const REFUSAL_REASONS: Partial<Record<string, string>> = {
+  TOO_LONG: 'has too much text',
+  TOO_MANY_NODES: 'has too much text',
+  DEPTH_EXCEEDED: 'has lists or boxes nested too deep',
+  INVALID_LINK: 'has a link that does not work',
+  ASSET_NOT_FOUND: 'uses a file that no longer exists',
+  ASSET_ARCHIVED: 'uses an archived file',
+  ASSET_NOT_READY: 'uses a file that is not ready',
+};
+
+/** Reads INVALID_LESSON_CONTENT `details`: [{ path: "blocks[3].columns[0].content.doc", code }]. */
+export function findRefusedBlocks(blocks: LessonContentBlock[], details: unknown): RefusedBlock[] {
+  if (!Array.isArray(details)) return [];
+  const refused = new Map<LessonContentBlock, string>();
+  for (const { path, code } of details as { path?: unknown; code?: unknown }[]) {
+    const match = /^blocks\[(\d+)\](?:\.columns\[(\d+)\])?/.exec(String(path));
+    if (!match) continue;
+    const top = blocks.at(Number(match[1]));
+    const block = match[2] ? top?.columns?.[Number(match[2])] : top;
+    // The first issue is enough: the rest are often the same text.
+    if (block && !refused.has(block)) {
+      refused.set(block, REFUSAL_REASONS[String(code)] ?? "can't be saved as it is");
+    }
+  }
+  return [...refused].map(([block, reason]) => ({ block, reason }));
+}
+
 /** One message per block that blocks saving, in lesson order, for the editor's banner. */
 export function listBlockIssues(
   blocks: LessonContentBlock[],
   incompleteIds: readonly string[],
   invalidAccordionIds: readonly string[],
+  refused: readonly RefusedBlock[] = [],
 ): BlockIssue[] {
   return blocks.flatMap((top, index) =>
     visitBlocks([top]).flatMap((block) => {
@@ -394,6 +431,11 @@ export function listBlockIssues(
       }
       if (invalidAccordionIds.includes(block.id)) {
         return [{ anchorId: top.id, blockId: block.id, message: `${prefix} needs a title` }];
+      }
+      // Editing a block makes a new object, so its message goes away until the next save.
+      const refusal = refused.find((entry) => entry.block === block);
+      if (refusal) {
+        return [{ anchorId: top.id, blockId: block.id, message: `${prefix} ${refusal.reason}` }];
       }
       return [];
     }),

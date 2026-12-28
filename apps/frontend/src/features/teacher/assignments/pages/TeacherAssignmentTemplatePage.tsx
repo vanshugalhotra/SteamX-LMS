@@ -25,7 +25,7 @@ import { DeliveryBlockedNotice } from '@/features/deliveries/components/Delivery
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import type { Delivery } from '@/features/deliveries/model/types';
 import { useDelivery } from '@/features/deliveries/queries';
-import { getFieldErrors, type ErrorOverrides } from '@/lib/api-errors';
+import { getFieldErrors, getLoadError, type ErrorOverrides } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { AssignmentDetailsFields } from '../components/AssignmentDetailsFields';
@@ -195,15 +195,19 @@ function UseTemplate({ delivery, from }: { delivery: Delivery; from: string }) {
   const template = useVisibleAssignmentTemplate(templateId);
   const defaults = useAssignmentDefaults();
 
-  if (templates.isPending) {
+  const templatesError = getLoadError(templates);
+  const templateError = getLoadError(template);
+  const defaultsError = getLoadError(defaults);
+
+  if (templatesError) {
+    return <ErrorState error={templatesError} onRetry={() => void templates.refetch()} />;
+  }
+  if (!templates.data) {
     return (
       <p role="status" className="p-8 text-center text-sm">
         Loading templates…
       </p>
     );
-  }
-  if (templates.isError) {
-    return <ErrorState error={templates.error} onRetry={() => void templates.refetch()} />;
   }
   if (templates.data.length === 0) {
     return <Alert variant="info">No active templates are available for this course.</Alert>;
@@ -218,10 +222,10 @@ function UseTemplate({ delivery, from }: { delivery: Delivery; from: string }) {
   );
 
   let selected = null;
-  if (template.isError) {
-    selected = <ErrorState error={template.error} onRetry={() => void template.refetch()} />;
-  } else if (defaults.isError) {
-    selected = <ErrorState error={defaults.error} onRetry={() => void defaults.refetch()} />;
+  if (templateError) {
+    selected = <ErrorState error={templateError} onRetry={() => void template.refetch()} />;
+  } else if (defaultsError) {
+    selected = <ErrorState error={defaultsError} onRetry={() => void defaults.refetch()} />;
   } else if (template.data && defaults.data) {
     selected = (
       <CopyForm
@@ -268,24 +272,26 @@ export function TeacherAssignmentTemplatePage() {
   if (!id) backLabel = 'Deliveries';
   else if (isTeacherDashboard(backTo)) backLabel = 'Dashboard';
 
+  const deliveryError = getLoadError(delivery);
+
   let content;
   if (!id) {
     content = <Alert>Delivery not found.</Alert>;
-  } else if (delivery.isPending) {
-    content = (
-      <p role="status" className="p-8 text-center text-sm">
-        Loading delivery…
-      </p>
-    );
-  } else if (delivery.isError) {
+  } else if (deliveryError) {
     content = (
       <RecordError
         resource="Delivery"
-        error={delivery.error}
+        error={deliveryError}
         backTo={PATHS.teacher.deliveries}
         backLabel="Back to deliveries"
         onRetry={() => void delivery.refetch()}
       />
+    );
+  } else if (!delivery.data) {
+    content = (
+      <p role="status" className="p-8 text-center text-sm">
+        Loading delivery…
+      </p>
     );
   } else if (isDeliveryBlocked(delivery.data)) {
     content = <DeliveryBlockedNotice delivery={delivery.data} />;

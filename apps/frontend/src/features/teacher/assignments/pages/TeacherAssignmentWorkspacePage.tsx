@@ -62,7 +62,7 @@ export function TeacherAssignmentWorkspacePage() {
   const loaded = shownDeliveries.map((delivery, index) => ({ delivery, query: queries[index] }));
 
   const isPending = deliveries.isPending || queries.some((query) => query.isPending);
-  const failed = loaded.filter(({ query }) => query.isError);
+  const failed = loaded.filter(({ query }) => query.isError && !query.data);
   const rows: WorkspaceRow[] = loaded.flatMap(({ delivery, query }) =>
     (query.data ?? []).map((assignment) => ({ delivery, assignment })),
   );
@@ -95,7 +95,7 @@ export function TeacherAssignmentWorkspacePage() {
         Loading assignments…
       </p>
     );
-  } else if (deliveries.isError) {
+  } else if (deliveries.isError && !deliveries.data) {
     content = <ListError error={deliveries.error} onRetry={() => void deliveries.refetch()} />;
   } else if (pageRows.length > 0) {
     content = (

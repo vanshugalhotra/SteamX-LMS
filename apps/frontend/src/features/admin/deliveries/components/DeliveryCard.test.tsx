@@ -231,11 +231,11 @@ describe('DeliveryCard', () => {
       '/steamx/admin/deliveries/delivery-1/students',
     );
 
-    expect(screen.getByRole('link', { name: 'Teachers' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Teachers of .+/ })).toHaveAttribute(
       'href',
       '/steamx/admin/deliveries/delivery-1/teachers',
     );
-    expect(screen.getByRole('link', { name: 'Students' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Students of .+/ })).toHaveAttribute(
       'href',
       '/steamx/admin/deliveries/delivery-1/students',
     );

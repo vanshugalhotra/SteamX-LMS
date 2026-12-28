@@ -58,7 +58,7 @@ export function AssetGrid({
             asset={asset}
             onToggleStatus={(target) => {
               if (target.status === 'ACTIVE') setArchiving(target);
-              else toggleStatus(target);
+              else void toggleStatus(target);
             }}
             statusPending={statusPendingId === asset.id}
           />
@@ -79,7 +79,7 @@ export function AssetGrid({
       <ArchiveAssetDialog
         asset={archiving}
         onConfirm={() => {
-          if (archiving) toggleStatus(archiving);
+          if (archiving) void toggleStatus(archiving);
           setArchiving(null);
         }}
         onCancel={() => {

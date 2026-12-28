@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/api-client';
+import { fetchAllPages } from '@/lib/pagination';
 import { buildListSearchParams } from '@/lib/search-params';
 import type {
   AssignmentDefaults,
@@ -26,17 +27,10 @@ export function fetchAssignmentTemplates(params: AssignmentTemplateListParams) {
   );
 }
 
-export async function fetchAllActiveAssignmentTemplates(courseId: string) {
-  const limit = 100;
-  const params = { page: 1, limit, courseId, status: 'ACTIVE' as const };
-  const firstPage = await fetchAssignmentTemplates(params);
-  const templates = [...firstPage.items];
-  const pageCount = Math.ceil(firstPage.total / firstPage.limit);
-  for (let page = 2; page <= pageCount; page += 1) {
-    const nextPage = await fetchAssignmentTemplates({ ...params, page });
-    templates.push(...nextPage.items);
-  }
-  return templates;
+export function fetchAllActiveAssignmentTemplates(courseId: string) {
+  return fetchAllPages((page) =>
+    fetchAssignmentTemplates({ page, limit: 100, courseId, status: 'ACTIVE' }),
+  );
 }
 
 export function fetchAssignmentTemplate(id: string) {

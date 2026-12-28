@@ -1,6 +1,7 @@
 /** Files chosen for the upload questions, and their upload to storage. */
 import { useEffect, useRef, useState } from 'react';
 import { getErrorMessageWithRef } from '@/lib/api-errors';
+import { isAbortError } from '@/lib/put-to-storage';
 import { initializeStudentSubmissionUpload } from '../../api/api';
 import { putSubmissionFile, SubmissionFilePutError } from '../../api/put-submission-file';
 import type { StudentAssignmentItem } from '../../model/types';
@@ -30,14 +31,19 @@ export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
   const [files, setFiles] = useState<Record<string, SelectedFile[]>>({});
   const nextId = useRef(0);
   const currentUpload = useRef<{ abort: () => void } | null>(null);
+  const cancelled = useRef(false);
+
+  const cancel = () => {
+    cancelled.current = true;
+    currentUpload.current?.abort();
+  };
+  // A cancel can also arrive between two files or before the transfer starts.
+  const stopIfCancelled = () => {
+    if (cancelled.current) throw new DOMException('Upload canceled.', 'AbortError');
+  };
 
   // Leaving the page stops the running upload.
-  useEffect(
-    () => () => {
-      currentUpload.current?.abort();
-    },
-    [],
-  );
+  useEffect(() => cancel, []);
 
   const patch = (id: string, changes: Partial<SelectedFile>) => {
     setFiles((current) =>
@@ -117,6 +123,7 @@ export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
         itemId,
         { filename: file.name, mimeType: file.type.trim().toLowerCase(), sizeBytes: file.size },
       );
+      stopIfCancelled();
       const task = putSubmissionFile(instructions, file, (progress) => {
         patch(id, { progress });
       });
@@ -126,7 +133,12 @@ export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
       patch(id, { status: 'succeeded', progress: 100, pendingKey });
       return pendingKey;
     } catch (error) {
-      patch(id, { status: 'failed', progress: 0, error: uploadErrorMessage(error) });
+      patch(
+        id,
+        isAbortError(error)
+          ? { status: 'selected', progress: 0 }
+          : { status: 'failed', progress: 0, error: uploadErrorMessage(error) },
+      );
       throw error;
     } finally {
       currentUpload.current = null;
@@ -135,21 +147,23 @@ export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
 
   /**
    * Uploads what is not uploaded yet, one file at a time, and returns the payload's file groups.
-   * Stops at the first failure and throws it; `shouldStop` also ends the run between two files.
+   * Stops at the first failure and throws it. Cancelling, or leaving the page, throws an AbortError.
    * Files of a question that is not in `itemIds` any more are kept, but not sent.
    */
-  const uploadAll = async (itemIds: string[], shouldStop: () => boolean) => {
+  const uploadAll = async (itemIds: string[]) => {
+    cancelled.current = false;
     const groups: { itemId: string; files: { pendingKey: string; filename: string }[] }[] = [];
     for (const itemId of itemIds) {
       const list = files[itemId] ?? [];
       const uploaded: { pendingKey: string; filename: string }[] = [];
       for (const entry of list) {
-        if (shouldStop()) return [];
+        stopIfCancelled();
         const pendingKey = entry.pendingKey ?? (await upload(itemId, entry));
         uploaded.push({ pendingKey, filename: entry.file.name });
       }
       if (uploaded.length > 0) groups.push({ itemId, files: uploaded });
     }
+    stopIfCancelled();
     return groups;
   };
 
@@ -175,6 +189,7 @@ export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
     remove,
     move,
     uploadAll,
+    cancel,
     forgetUploads,
   };
 }

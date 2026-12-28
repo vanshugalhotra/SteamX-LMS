@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
 import {
   completeAssetFileUpload,
   createAsset,
@@ -128,6 +129,7 @@ export function useUpdateAsset() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateAssetPayload }) => updateAsset(id, body),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 
@@ -137,6 +139,7 @@ export function useUpdateAssetStatus() {
     mutationFn: ({ id, status }: { id: string; status: AssetStatus }) =>
       updateAssetStatus(id, status),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 

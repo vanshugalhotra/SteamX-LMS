@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import {
@@ -126,6 +126,10 @@ function renderLesson(openLessonId = lessonId) {
   );
 }
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 beforeEach(() => {
   mockedFetchOutline.mockReset();
   mockedFetchAssignments.mockReset();
@@ -185,6 +189,22 @@ describe('StudentLessonPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show course content' }));
     expect(outline()).toBeInTheDocument();
+  });
+
+  it('moves the focus to the outline when it opens below the lesson', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const user = userEvent.setup();
+    renderLesson();
+    await user.click(await screen.findByRole('button', { name: 'Show course content' }));
+
+    expect(document.getElementById('student-course-outline')).toHaveFocus();
   });
 
   it('loads media through the delivery- and lesson-scoped student asset endpoint', async () => {

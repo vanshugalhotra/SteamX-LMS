@@ -83,6 +83,7 @@ export function RichTextContextToolbar({
   containerRef: RefObject<HTMLDivElement | null>;
   disabled: boolean;
 }) {
+  const [focused, setFocused] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const state = useEditorState({
     editor,
@@ -99,6 +100,24 @@ export function RichTextContextToolbar({
       };
     },
   });
+
+  // The caret starts in the first node, so a lesson that opens with a table would show the bar.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const onFocusIn = () => {
+      setFocused(true);
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      setFocused(container.contains(event.relatedTarget as Node | null));
+    };
+    container.addEventListener('focusin', onFocusIn);
+    container.addEventListener('focusout', onFocusOut);
+    return () => {
+      container.removeEventListener('focusin', onFocusIn);
+      container.removeEventListener('focusout', onFocusOut);
+    };
+  }, [containerRef]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -126,7 +145,7 @@ export function RichTextContextToolbar({
     };
   }, [containerRef, disabled, editor, state.pos, state.type]);
 
-  if (disabled || !state.type || !position) return null;
+  if (disabled || !focused || !state.type || !position) return null;
 
   if (state.type === 'callout') {
     return (

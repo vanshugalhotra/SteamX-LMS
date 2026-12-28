@@ -88,7 +88,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
                 searchContext={delivery.schoolId}
                 excludeValues={teachers.data?.items.map((teacher) => teacher.teacherId) ?? []}
                 placeholder="Search teachers by name or SteamX ID"
-                emptyText="No active teacher found."
+                emptyText="No other active teacher found."
                 disabled={pending}
               />
             </div>

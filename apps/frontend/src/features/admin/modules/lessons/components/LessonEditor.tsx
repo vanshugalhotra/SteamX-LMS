@@ -52,8 +52,14 @@ export function LessonEditor({
   const headerRef = useRef<HTMLElement>(null);
 
   const issues = useMemo(
-    () => listBlockIssues(editor.blocks, editor.incompleteIds, editor.invalidAccordionIds),
-    [editor.blocks, editor.incompleteIds, editor.invalidAccordionIds],
+    () =>
+      listBlockIssues(
+        editor.blocks,
+        editor.incompleteIds,
+        editor.invalidAccordionIds,
+        editor.refusedBlocks,
+      ),
+    [editor.blocks, editor.incompleteIds, editor.invalidAccordionIds, editor.refusedBlocks],
   );
   const invalidAnchorIds = useMemo(() => new Set(issues.map((issue) => issue.anchorId)), [issues]);
 

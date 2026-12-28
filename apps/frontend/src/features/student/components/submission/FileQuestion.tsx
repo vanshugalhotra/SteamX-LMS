@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useRef, type ReactNode } from 'react';
 import type { StudentAssignmentItem } from '../../model/types';
 import {
   allowedTypesLabel,
@@ -60,6 +60,7 @@ export function FileQuestion({
   children?: ReactNode;
 }) {
   const id = answerControlId(item);
+  const inputRef = useRef<HTMLInputElement>(null);
   const config = fileUploadConfig(item.config);
   return (
     <QuestionCard>
@@ -67,12 +68,12 @@ export function FileQuestion({
         {item.position}. {item.prompt}
       </label>
       {config ? (
-        <p className="mt-1 text-xs text-gray-600">
+        <p id={`${id}-rules`} className="mt-1 text-xs text-gray-600">
           File upload · Required · Up to {config.maxFiles} file{config.maxFiles === 1 ? '' : 's'} ·{' '}
           {allowedTypesLabel(config.allowedTypes)} · {formatFileSize(fileSizeLimit(config))} each
         </p>
       ) : (
-        <p className="mt-1 text-xs text-danger">
+        <p id={`${id}-rules`} className="mt-1 text-xs text-danger">
           This question isn&apos;t set up correctly. Tell your teacher.
         </p>
       )}
@@ -87,7 +88,9 @@ export function FileQuestion({
         multiple={config !== null && config.maxFiles > 1}
         disabled={disabled || !config}
         accept={config?.allowedTypes.map((type) => ACCEPT[type]).join(',')}
-        aria-describedby={error ? `${id}-error` : undefined}
+        ref={inputRef}
+        aria-invalid={Boolean(error)}
+        aria-describedby={`${id}-rules${error ? ` ${id}-error` : ''}`}
         onChange={(event) => {
           onAdd(Array.from(event.target.files ?? []));
           // Lets the student choose the same file again after removing it.
@@ -125,6 +128,8 @@ export function FileQuestion({
                   className="min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-danger outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
                   onClick={() => {
                     onRemove(entry.id);
+                    // This button disappears, so keep the focus in the question.
+                    inputRef.current?.focus();
                   }}
                 >
                   Remove

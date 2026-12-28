@@ -27,7 +27,7 @@ export function FormField({ label, help, required = false, error, children }: Fo
   return (
     <div className="mb-4">
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-neutral-800">
-        {label}
+        <span id={`${id}-label`}>{label}</span>
         {required && (
           <>
             {' '}

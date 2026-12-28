@@ -12,6 +12,7 @@ import { DeliveryBlockedNotice } from '@/features/deliveries/components/Delivery
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { useDelivery } from '@/features/deliveries/queries';
 import { formatDateTime } from '@/lib/date-helper';
+import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { cn } from '@/lib/utils';
@@ -133,7 +134,7 @@ export function TeacherSubmissionRosterPage() {
         Loading submissions…
       </p>
     );
-  } else if (roster.isError) {
+  } else if (getLoadError(roster)) {
     students = (
       <RecordError
         resource="Assignment"

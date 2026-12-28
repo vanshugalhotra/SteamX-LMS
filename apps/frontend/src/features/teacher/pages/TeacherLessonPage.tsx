@@ -12,7 +12,13 @@ import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { useDelivery } from '@/features/deliveries/queries';
 import { StudentLessonContent } from '@/features/student/components/StudentLessonContent';
 import { useStudentLessonContent } from '@/features/student/queries';
-import { API_ERROR_CODE, getErrorMessage, hasErrorCode, isStatus404 } from '@/lib/api-errors';
+import {
+  API_ERROR_CODE,
+  getErrorMessage,
+  getLoadError,
+  hasErrorCode,
+  isStatus404,
+} from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import type { TeacherOutlineLesson } from '../lessons/lesson-outline';
 import { useTeacherLessonOutline } from '../lessons/queries';
@@ -85,7 +91,7 @@ export function TeacherLessonPage() {
       />
     );
   }
-  const loadError = outlineQuery.error ?? deliveryQuery.error;
+  const loadError = (outline ? null : outlineQuery.error) ?? getLoadError(deliveryQuery);
   if (loadError) {
     const notFound = isStatus404(loadError);
     return notFound ? (
@@ -147,7 +153,7 @@ export function TeacherLessonPage() {
         Lesson unavailable. It may no longer exist, or you may not be assigned to this delivery.
       </Alert>
     );
-  } else if (contentQuery.error) {
+  } else if (contentQuery.error && !content) {
     body = (
       <div className="space-y-3">
         <Alert>{`We couldn't load this lesson right now. ${getErrorMessage(contentQuery.error)}`}</Alert>

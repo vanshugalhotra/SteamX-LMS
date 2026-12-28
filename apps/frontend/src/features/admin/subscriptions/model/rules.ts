@@ -1,4 +1,4 @@
-import { addDays, daysBetween, todayInIndia } from './dates';
+import { addDays, daysBetween, todayInIndia } from '@/lib/india-date';
 import type { Subscription } from './types';
 
 /** Same window as "Expiring subscriptions" on the dashboard. */

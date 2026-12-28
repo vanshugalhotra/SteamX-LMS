@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import {
@@ -37,6 +38,15 @@ export function AssetDetailView({ asset, backTo }: AssetDetailViewProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
 
+  const renameButtonRef = useRef<HTMLButtonElement>(null);
+  const closeRename = () => {
+    flushSync(() => {
+      setRenameOpen(false);
+    });
+    // The form had the focus and is gone.
+    renameButtonRef.current?.focus();
+  };
+
   const onDelete = async () => {
     if (await removeAsset(asset.id)) {
       void navigate(backTo, { replace: true, state: { discardChanges: true } });
@@ -61,12 +71,10 @@ export function AssetDetailView({ asset, backTo }: AssetDetailViewProps) {
           pending={renaming}
           onSubmit={async (title) => {
             const message = await renameAsset(asset.id, title);
-            if (!message) setRenameOpen(false);
+            if (!message) closeRename();
             return message;
           }}
-          onCancel={() => {
-            setRenameOpen(false);
-          }}
+          onCancel={closeRename}
         />
       ) : (
         <AssetDetailHeader asset={asset} />
@@ -101,12 +109,13 @@ export function AssetDetailView({ asset, backTo }: AssetDetailViewProps) {
                 disabled={renameOpen}
               />
             }
+            renameButtonRef={renameButtonRef}
             onRename={() => {
               setRenameOpen(true);
             }}
             onToggleStatus={() => {
               if (asset.status === 'ACTIVE') setConfirmArchive(true);
-              else toggleStatus(asset);
+              else void toggleStatus(asset);
             }}
             onDelete={() => {
               setConfirmDelete(true);
@@ -119,7 +128,7 @@ export function AssetDetailView({ asset, backTo }: AssetDetailViewProps) {
         asset={confirmArchive ? asset : null}
         onConfirm={() => {
           setConfirmArchive(false);
-          toggleStatus(asset);
+          void toggleStatus(asset);
         }}
         onCancel={() => {
           setConfirmArchive(false);

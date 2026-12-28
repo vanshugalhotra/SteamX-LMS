@@ -52,7 +52,7 @@ export interface DeliveryListParams {
 
 export type DeliverySort = 'created' | 'course' | 'label' | 'year';
 
-export type ReleaseLessonAudience = 'TEACHER_ONLY' | 'STUDENT';
+type ReleaseLessonAudience = 'TEACHER_ONLY' | 'STUDENT';
 export type ModuleReleaseState = 'NONE' | 'PARTIAL' | 'ALL';
 
 export interface ReleaseLesson {

@@ -6,7 +6,7 @@ import { formatDate } from '@/lib/date-helper';
 export const ASSETS_PAGE_SIZE = 12;
 export const ASSETS_SEARCH_MAX_LENGTH = 100;
 
-export const TYPE_PRESENTATION: Record<
+const TYPE_PRESENTATION: Record<
   AssetType,
   { label: string; className: string; icon: typeof ImageIcon }
 > = {
@@ -18,7 +18,7 @@ export const TYPE_PRESENTATION: Record<
 
 type AssetPresentation = (typeof TYPE_PRESENTATION)[AssetType];
 
-export const IMAGE_MIME_PRESENTATION: Record<string, AssetPresentation> = {
+const IMAGE_MIME_PRESENTATION: Record<string, AssetPresentation> = {
   'image/jpeg': { label: 'JPG', className: 'bg-coral-500 text-gray-900', icon: ImageIcon },
   'image/webp': { label: 'WebP', className: 'bg-yellow-500 text-gray-900', icon: ImageIcon },
   'image/png': { label: 'PNG', className: 'bg-teal-500 text-gray-900', icon: ImageIcon },

@@ -35,6 +35,7 @@ export function SubscriptionAccessFields({
               render={({ field }) => (
                 <AsyncSelect
                   {...aria}
+                  ref={field.ref}
                   value={field.value}
                   onChange={field.onChange}
                   useSearch={useSchoolSearch}

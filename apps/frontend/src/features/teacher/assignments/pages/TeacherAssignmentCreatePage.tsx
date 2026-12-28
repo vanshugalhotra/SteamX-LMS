@@ -27,7 +27,7 @@ import { DeliveryBlockedNotice } from '@/features/deliveries/components/Delivery
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import type { Delivery, ReleaseModule } from '@/features/deliveries/model/types';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
-import { API_ERROR_CODE, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import { API_ERROR_CODE, getFieldErrors, getLoadError, hasErrorCode } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
@@ -274,22 +274,25 @@ export function TeacherAssignmentCreatePage() {
     getReturnPath(location.state) ??
     (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);
 
+  const deliveryError = getLoadError(delivery);
+  const defaultsError = getLoadError(defaults);
+
   let content;
   if (!id) {
     content = <Alert>Delivery not found.</Alert>;
-  } else if (delivery.isError) {
+  } else if (deliveryError) {
     content = (
       <RecordError
         resource="Delivery"
-        error={delivery.error}
+        error={deliveryError}
         backTo={PATHS.teacher.deliveries}
         backLabel="Back to deliveries"
         onRetry={() => void delivery.refetch()}
       />
     );
-  } else if (defaults.isError) {
-    content = <ErrorState error={defaults.error} onRetry={() => void defaults.refetch()} />;
-  } else if (delivery.isPending || defaults.isPending) {
+  } else if (defaultsError) {
+    content = <ErrorState error={defaultsError} onRetry={() => void defaults.refetch()} />;
+  } else if (!delivery.data || !defaults.data) {
     content = (
       <p role="status" className="p-8 text-center text-sm">
         Loading…

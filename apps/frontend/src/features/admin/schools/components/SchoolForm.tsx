@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { getSchoolFieldGroups } from '../config/schools.config';
 import { createSchoolSchema, editSchoolSchema, type SchoolFormValues } from '../model/schemas';
 import type { School, SchoolInput } from '../model/types';
@@ -65,7 +66,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
   const update = useUpdateSchool();
   const updateStatus = useUpdateSchoolStatus();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
-  const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
+  const [confirmingStatus, setConfirmingStatus] = useState<School['status'] | null>(null);
 
   const {
     register,
@@ -73,7 +74,6 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
     handleSubmit,
     reset,
     setError,
-    setFocus,
     setValue,
     formState: { errors, isDirty, isSubmitting, dirtyFields },
   } = useForm<SchoolFormValues>({
@@ -105,11 +105,15 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
   const filledRequired = requiredValues.filter((value) => value.trim().length > 0).length;
 
   const busy = isSubmitting || create.isPending || update.isPending || updateStatus.isPending;
+  // The page behind an open dialog can't take focus either.
+  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>(
+    busy || confirmingStatus !== null,
+  );
 
   const showError = (error: unknown) => {
     if (hasErrorCode(error, API_ERROR_CODE.SCHOOL_CODE_EXISTS)) {
       setError('code', { message: getErrorMessage(error) });
-      setFocus('code');
+      focusFirstError();
       return;
     }
     const fieldErrors = getFieldErrors(error);
@@ -118,6 +122,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
       for (const field of known) {
         setError(field as keyof SchoolFormValues, { message: fieldErrors[field] });
       }
+      focusFirstError();
       return;
     }
     setFormError({ error });
@@ -168,16 +173,19 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
   };
 
   const onSubmit = handleSubmit(async (values) => {
-    if (school?.status === 'ACTIVE' && values.status === 'INACTIVE') {
-      setConfirmingDeactivation(true);
+    if (school && dirtyFields.status && values.status !== school.status) {
+      setConfirmingStatus(values.status);
       return;
     }
     await save(values);
   });
 
+  const activating = confirmingStatus === 'ACTIVE';
+
   return (
     <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
       <form
+        ref={formRef}
         noValidate
         onSubmit={(e) => {
           void onSubmit(e);
@@ -223,23 +231,29 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
       </form>
       <UnsavedChangesGuard when={isDirty && !isSubmitting} />
       <ConfirmDialog
-        open={confirmingDeactivation}
-        tone="danger"
-        title={`Deactivate ${school?.name ?? 'this school'}?`}
-        description="Its users will not be able to sign in until you activate it again. Nothing is deleted. Subscription dates keep running."
-        confirmLabel="Save and deactivate"
+        open={confirmingStatus !== null}
+        tone={activating ? 'default' : 'danger'}
+        title={`${activating ? 'Activate' : 'Deactivate'} ${school?.name ?? 'this school'}?`}
+        description={
+          activating
+            ? 'Its active users will be able to sign in again.'
+            : 'Its users will not be able to sign in until you activate it again. Nothing is deleted. Subscription dates keep running.'
+        }
+        confirmLabel={activating ? 'Save and activate' : 'Save and deactivate'}
         pending={busy}
         pendingLabel="Saving…"
         onConfirm={() => {
           void handleSubmit(save)().finally(() => {
-            setConfirmingDeactivation(false);
+            setConfirmingStatus(null);
           });
         }}
         onCancel={() => {
-          setConfirmingDeactivation(false);
+          setConfirmingStatus(null);
         }}
       >
-        {school && confirmingDeactivation && <SchoolDeactivationImpact schoolId={school.id} />}
+        {school && confirmingStatus === 'INACTIVE' && (
+          <SchoolDeactivationImpact schoolId={school.id} />
+        )}
       </ConfirmDialog>
 
       <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">

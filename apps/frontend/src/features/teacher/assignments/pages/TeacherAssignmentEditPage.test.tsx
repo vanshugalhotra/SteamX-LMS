@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import { fetchAssignmentDefaults } from '@/features/assignments/api/api';
 import type { AssignmentDefaults } from '@/features/assignments/model/types';
 import { fetchDelivery, fetchDeliveryReleaseOutline } from '@/features/deliveries/api/api';
 import type { Delivery } from '@/features/deliveries/model/types';
+import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import { TestRouter } from '@/test/TestRouter';
 import { fetchDeliveryAssignment, updateDeliveryAssignment } from '../api/api';
@@ -91,10 +92,9 @@ function DetailStub() {
 function renderPage(assignment: DeliveryAssignmentDetail) {
   vi.mocked(fetchDeliveryAssignment).mockResolvedValue(assignment);
   vi.mocked(updateDeliveryAssignment).mockResolvedValue(assignment);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={queryClient}>
       <TestRouter
         initialEntries={[
           {
@@ -113,6 +113,7 @@ function renderPage(assignment: DeliveryAssignmentDetail) {
       </TestRouter>
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 const savedPayload = () => vi.mocked(updateDeliveryAssignment).mock.calls[0][2];
@@ -143,6 +144,25 @@ describe('TeacherAssignmentEditPage', () => {
       dueAt: draft.dueAt,
       allowResubmission: false,
     });
+  });
+
+  it('keeps typed text when a background reload fails', async () => {
+    const user = userEvent.setup();
+    const queryClient = renderPage(draft);
+    const title = await screen.findByRole('textbox', { name: /^Title/ });
+    await user.type(title, ' 2');
+
+    const offline = new ApiError(0, 'Offline');
+    vi.mocked(fetchDeliveryAssignment).mockRejectedValue(offline);
+    vi.mocked(fetchDelivery).mockRejectedValue(offline);
+    vi.mocked(fetchAssignmentDefaults).mockRejectedValue(offline);
+    await act(async () => {
+      await queryClient.refetchQueries();
+      // React Query tells the page about the failure on the next tick.
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+
+    expect(screen.getByRole('textbox', { name: /^Title/ })).toHaveValue('Design challenge 2');
   });
 
   it('sends changed questions and a removed rubric', async () => {

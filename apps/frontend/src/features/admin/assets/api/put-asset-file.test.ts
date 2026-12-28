@@ -51,6 +51,7 @@ function getRequest(): MockXMLHttpRequest {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   MockXMLHttpRequest.instance = null;
 });
@@ -83,6 +84,26 @@ describe('putAssetFile', () => {
 
     await expect(task.promise).resolves.toBeUndefined();
     expect(progress).toEqual([25, 100]);
+  });
+
+  it('gives up when nothing was sent for a minute, but not while the upload moves', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('XMLHttpRequest', MockXMLHttpRequest);
+    const file = new File(['asset'], 'asset.jpg', { type: 'image/jpeg' });
+    const settled = vi.fn();
+    const task = putAssetFile(instructions, file, vi.fn());
+    task.promise.catch(settled);
+
+    await vi.advanceTimersByTimeAsync(50_000);
+    getRequest().upload.dispatchEvent(
+      new ProgressEvent('progress', { lengthComputable: true, loaded: 25, total: 100 }),
+    );
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(settled).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    // A failure with a retry, not a cancel.
+    expect(settled).toHaveBeenCalledWith(expect.any(AssetPutError));
   });
 
   it('surfaces storage HTTP failures and supports cancellation', async () => {

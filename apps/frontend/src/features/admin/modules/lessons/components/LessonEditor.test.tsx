@@ -554,6 +554,15 @@ it('blocks saving an image block that has no file', async () => {
   expect(saveContent).not.toHaveBeenCalled();
 });
 
+it('moves the focus to Replace after a file is picked', async () => {
+  const user = userEvent.setup();
+  renderEditor([{ id: 'pdf', type: 'PDF', content: {} }]);
+  await user.click(screen.getByRole('button', { name: 'Choose from Asset Library' }));
+  await user.click(await screen.findByRole('button', { name: /Handout/ }));
+  await user.click(screen.getByRole('button', { name: 'Use PDF' }));
+  expect(await screen.findByRole('button', { name: 'Replace PDF' })).toHaveFocus();
+});
+
 it('saves a picked asset with its caption and display on a PDF block', async () => {
   const user = userEvent.setup();
   renderEditor();
@@ -696,4 +705,63 @@ it('moves between toolbar buttons with the arrow keys', async () => {
   });
   await user.keyboard('{ArrowRight}');
   expect(screen.getByRole('button', { name: 'Bold' })).toHaveFocus();
+});
+
+it('names the block the server refused, until that block changes', async () => {
+  const user = userEvent.setup();
+  const accordion: LessonContentBlock = {
+    id: 'a',
+    type: 'ACCORDION',
+    content: { title: 'More', body: { format: 'tiptap', doc: { type: 'doc', content: [] } } },
+  };
+  renderEditor([textBlock('t'), accordion]);
+  saveContent.mockRejectedValue(
+    new ApiError(400, 'Invalid', {
+      code: API_ERROR_CODE.INVALID_LESSON_CONTENT,
+      details: [{ path: 'blocks[1].content.title', code: 'TOO_LONG', message: 'x' }],
+    }),
+  );
+  const title = screen.getByDisplayValue('More');
+  await user.type(title, '!');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+  expect(
+    await screen.findByRole('link', { name: 'Block 2 · Accordion has too much text' }),
+  ).toBeInTheDocument();
+  await user.type(title, '{Backspace}');
+  expect(screen.queryByText(/has too much text/)).not.toBeInTheDocument();
+});
+
+it('keeps the keyboard focus when blocks are moved and removed', async () => {
+  const user = userEvent.setup();
+  renderEditor([textBlock('one'), videoBlock]);
+
+  // At the end of the list "down" is disabled, so the focus goes to "up".
+  await user.click(screen.getByRole('button', { name: 'Move Rich text block down' }));
+  expect(screen.getByRole('button', { name: 'Move Rich text block up' })).toHaveFocus();
+
+  await user.click(screen.getByRole('button', { name: 'Remove Video block' }));
+  expect(screen.getByRole('button', { name: 'Drag Rich text block to reorder' })).toHaveFocus();
+  await user.click(screen.getByRole('button', { name: 'Remove Rich text block' }));
+  expect(screen.getByRole('button', { name: 'Add Rich text block' })).toHaveFocus();
+});
+
+it('keeps the keyboard focus in a column when its block is removed or added', async () => {
+  const user = userEvent.setup();
+  renderEditor([
+    {
+      id: 'layout',
+      type: 'TWO_COLUMN',
+      content: {},
+      columns: [{ id: 'c', type: 'VIDEO', content: {} }, null],
+    },
+  ]);
+  const column = screen.getByRole('region', { name: 'Column 1' });
+  await user.click(within(column).getByRole('button', { name: /Remove Video block/ }));
+  const add = within(column).getByRole('button', { name: 'Add block to column 1' });
+  expect(add).toHaveFocus();
+
+  await user.click(add);
+  await user.click(await screen.findByRole('menuitem', { name: 'Image' }));
+  expect(within(column).getByRole('button', { name: /Choose from Asset Library/ })).toHaveFocus();
 });

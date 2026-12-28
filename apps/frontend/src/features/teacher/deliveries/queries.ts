@@ -3,9 +3,12 @@ import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import type { Delivery, DeliveryStatus } from '@/features/deliveries/model/types';
 import { fetchAllTeacherDeliveries } from './api/api';
 
+const teacherDeliverySearchKey = (status: DeliveryStatus | undefined) =>
+  ['teacher-deliveries', 'search', status ?? 'ALL'] as const;
+
 export function useTeacherDeliverySearch(status: DeliveryStatus | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: ['teacher-deliveries', 'search', status ?? 'ALL'],
+    queryKey: teacherDeliverySearchKey(status),
     queryFn: () => fetchAllTeacherDeliveries(status),
     enabled,
   });
@@ -24,7 +27,7 @@ function sortForMenu(deliveries: Delivery[]) {
 /** For the menu, the page search, tab titles and the dashboard. */
 export function useActiveTeacherDeliveries() {
   return useQuery({
-    queryKey: ['teacher-deliveries', 'search', 'ACTIVE'],
+    queryKey: teacherDeliverySearchKey('ACTIVE'),
     queryFn: () => fetchAllTeacherDeliveries('ACTIVE'),
     select: sortForMenu,
   });

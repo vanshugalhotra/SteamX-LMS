@@ -270,6 +270,42 @@ describe('SchoolForm', () => {
     });
   });
 
+  it('asks before activating a school again', async () => {
+    const user = userEvent.setup();
+    updateSchoolStatusMock.mockResolvedValue(savedSchool);
+    const { refetched } = renderEditForm();
+    refetched({ status: 'INACTIVE' });
+
+    await user.click(screen.getByText('Active'));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Activate River Valley School?' });
+    expect(updateSchoolStatusMock).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Save and activate' }));
+
+    await waitFor(() => {
+      expect(updateSchoolStatusMock).toHaveBeenCalledWith({ id: 'school-1', status: 'ACTIVE' });
+    });
+  });
+
+  it('moves the focus to a field the server refused', async () => {
+    const user = userEvent.setup();
+    updateSchoolMock.mockRejectedValue(
+      new ApiError(400, 'Invalid', {
+        code: 'VALIDATION_ERROR',
+        details: [{ field: 'city', errors: ['Unknown city.'] }],
+      }),
+    );
+    renderEditForm();
+
+    await user.type(screen.getByRole('textbox', { name: /State/ }), ' State');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText('Unknown city.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: /City/ })).toHaveFocus();
+    });
+  });
+
   it('skips the details update when only the status changed', async () => {
     const user = userEvent.setup();
     updateSchoolStatusMock.mockResolvedValue(savedSchool);

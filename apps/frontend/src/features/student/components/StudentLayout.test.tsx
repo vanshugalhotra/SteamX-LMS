@@ -102,7 +102,7 @@ describe('StudentLayout navigation', () => {
       'aria-modal',
       'true',
     );
-    expect(document.getElementById('student-main')).toHaveAttribute('inert');
+    expect(document.getElementById('student-main')?.closest('[inert]')).not.toBeNull();
     expect(document.body).toHaveStyle({ overflow: 'hidden' });
 
     await user.tab({ shift: true });
@@ -113,7 +113,7 @@ describe('StudentLayout navigation', () => {
     await user.keyboard('{Escape}');
     expect(openButton).toHaveAttribute('aria-expanded', 'false');
     expect(openButton).toHaveFocus();
-    expect(document.getElementById('student-main')).not.toHaveAttribute('inert');
+    expect(document.getElementById('student-main')?.closest('[inert]')).toBeNull();
     expect(document.body).not.toHaveStyle({ overflow: 'hidden' });
   });
 
@@ -142,6 +142,10 @@ describe('StudentLayout navigation', () => {
     expect(skipLink).toHaveFocus();
     expect(skipLink).toHaveAttribute('href', '#student-main');
     expect(screen.getByRole('main', { name: 'Student portal' })).toHaveAttribute('tabindex', '-1');
+    // The target must be below the header, or the search and account menu are not skipped.
+    expect(screen.getByRole('main')).not.toContainElement(
+      screen.getByRole('combobox', { name: 'Search or jump to a page' }),
+    );
 
     await user.click(screen.getByRole('button', { name: 'Open navigation menu' }));
     await user.click(screen.getByRole('link', { name: /^Dashboard$/ }));
@@ -171,7 +175,7 @@ describe('StudentLayout navigation', () => {
     renderLayout();
 
     await user.click(screen.getByRole('button', { name: 'Open navigation menu' }));
-    expect(document.getElementById('student-main')).toHaveAttribute('inert');
+    expect(document.getElementById('student-main')?.closest('[inert]')).not.toBeNull();
 
     const event = new Event('change') as MediaQueryListEvent;
     Object.defineProperty(event, 'matches', { value: true });
@@ -184,7 +188,7 @@ describe('StudentLayout navigation', () => {
       'aria-expanded',
       'false',
     );
-    expect(document.getElementById('student-main')).not.toHaveAttribute('inert');
+    expect(document.getElementById('student-main')?.closest('[inert]')).toBeNull();
     expect(document.body).not.toHaveStyle({ overflow: 'hidden' });
   });
 

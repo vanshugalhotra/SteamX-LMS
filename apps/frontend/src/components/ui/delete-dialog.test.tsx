@@ -44,7 +44,12 @@ it('locks while deleting, then reports success and closes', async () => {
   renderDialog();
 
   await user.dblClick(deleteButton());
-  expect(screen.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
+  // Still focusable, so a keyboard user can try again if it fails.
+  expect(screen.getByRole('button', { name: 'Deleting…' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  expect(screen.getByRole('button', { name: 'Deleting…' })).toHaveFocus();
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   expect(onDelete).toHaveBeenCalledOnce();
   expect(onClose).not.toHaveBeenCalled();

@@ -1,4 +1,4 @@
-import { daysBetween, todayInIndia } from '@/features/admin/subscriptions/model/dates';
+import { daysBetween, todayInIndia } from '@/lib/india-date';
 import { plural } from '@/lib/plural';
 
 export function describeSubscriptionEnd(endsOn: string) {
