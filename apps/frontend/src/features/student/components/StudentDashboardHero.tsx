@@ -190,6 +190,7 @@ export function StudentDashboardHero({
         alt=""
         width={620}
         height={652}
+        loading="lazy"
         className="pointer-events-none absolute right-6 bottom-0 h-44 w-auto opacity-90 max-sm:hidden lg:right-8 lg:h-52 xl:right-12"
       />
     </section>
