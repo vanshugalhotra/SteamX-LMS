@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { pageTitleClass } from './student-styles';
 
 /** Lesson heading with the course content toggle, above whatever state the content is in. */
 export function StudentLessonViewer({
@@ -39,11 +40,7 @@ export function StudentLessonViewer({
             Course content
           </Button>
         </div>
-        <h1
-          id="student-lesson-title"
-          tabIndex={-1}
-          className="text-2xl font-semibold text-brand-navy"
-        >
+        <h1 id="student-lesson-title" tabIndex={-1} className={pageTitleClass}>
           {title}
         </h1>
       </header>

@@ -28,6 +28,8 @@ Use tokens only. No hex values outside `index.css`.
 | `secondary`                             | `#0b1b33`                         | Wordmark navy. Brand surfaces, and the `brand` button on coloured header panels |
 | `accent` / `accent-ink` / `accent-tint` | `#c85a15` / `#a34a12` / `#fdf0e6` | Progress and completion moments only                                            |
 
+**Student page background:** `canvas` `#f8f5f4`, a warm off-white, behind every student page. Cards, the sidebar and the top bar stay white. Admin and teacher pages keep `neutral-50`.
+
 **Neutrals (cool, navy-tinted):** 50 `#f7f8fa` (page background), 100 `#eff1f5` (muted fill, hover), 200 `#e2e6ec` (borders), 300 `#cbd2db` (button borders), 400 `#8a94a3` (input borders), 500 `#5f6b7d` (muted text, placeholders), 600 `#4b5565` (secondary text), 700 `#364152`, 800 `#1f2937` (body text), 900 `#0f1b2d` (headings). Cards are white. Never use pure black text.
 
 **Semantic:** solid for icons, borders and filled buttons; ink for text on tint; tint for backgrounds.
@@ -63,6 +65,7 @@ Use tokens only. No hex values outside `index.css`.
 - **Radius:** `rounded-lg` (8px) for cards, inputs and buttons; `rounded-sm` (4px) for badges; `rounded-full` only for avatars, switches and buttons inside the page banner.
 - **Borders:** 1px `border-border` (`neutral-200`). Prefer borders to shadows.
 - **Shadows:** `shadow-sm` is a faint card lift. `shadow-overlay` is only for modals, menus and toasts.
+- **Card:** white, 1px border, 8px corners, 16px padding on phones and 24px from tablet up. Use `Card`, or `cardClass` on a section, form or list item.
 - **Max widths:** 1200px for lists and detail pages, 720px for forms and reading content.
 
 ## 5. Layout
@@ -75,6 +78,12 @@ Use tokens only. No hex values outside `index.css`.
 - **Back:** a borderless arrow at the start of the breadcrumb row, never in the portal header. It returns to the last page with its filters, or to the parent after a direct link. Main pages have none. `Breadcrumb` includes it.
 - **Page banner:** the page header on main admin and teacher pages. A `teal-500` panel with a coral and a yellow circle on the right, `neutral-900` text, and a navy rounded button. Use `ListPageHeader` on list pages with an add button and `BrandBackdrop` elsewhere; don't build new banner styles.
 - **Sidebar account (admin and teacher):** one compact row with name, role and Sign out; only the Sign out icon when the sidebar is collapsed.
+- **Student pages:** shared classes live in `features/student/components/student-styles.ts`. Use them instead of styling a page by hand.
+  - `StudentLayout` sets the background, the page padding (16, 24, then 32px) and the 1200px width. The top bar is solid white with a bottom border.
+  - Page title: 24px at every screen size. Section title: 18px. Card title: 16px.
+  - Spacing: 24px between page blocks, 16px between cards in a grid, 12px between list rows.
+  - Welcome banner (dashboard only): a `teal-500` panel with the student picture on the right, hidden on phones, and one next step in a white box.
+  - Buttons: the main action is `primary` blue with white text, never coral. A selected filter tab uses `primary-tint` with a `primary` border.
 - **Templates:**
   - List: header, search, filters, table, pagination.
   - Detail: header, summary, tabs or sections.

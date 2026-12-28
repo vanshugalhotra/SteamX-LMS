@@ -3,6 +3,9 @@ import { useAssignmentDefaults } from '@/features/assignments/queries';
 import { formatDate } from '@/lib/date-helper';
 import { formatStudentGrade } from '../../model/assignment-status';
 import type { StudentAssignmentDetail, StudentAssignmentSubmission } from '../../model/types';
+import { cardClass } from '@/components/ui/card-styles';
+import { cn } from '@/lib/utils';
+import { sectionTitleClass } from '../student-styles';
 
 /** The API sends level codes such as "4-" in the order of the rubric; students see letters. */
 function RubricLevels({
@@ -21,7 +24,7 @@ function RubricLevels({
       {rubric.map(({ name }, index) => (
         <div
           key={name}
-          className="flex justify-between gap-3 rounded-xl bg-white px-3 py-2 text-sm"
+          className="flex justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm"
         >
           <dt className="min-w-0 wrap-break-word">{name}</dt>
           <dd className="font-semibold">{letterOf(levels[index])}</dd>
@@ -41,12 +44,12 @@ export function AssignmentResult({
   return (
     <section
       aria-labelledby="assignment-result-title"
-      className="rounded-3xl border border-teal-200 bg-teal-50 p-5 sm:p-6"
+      className={cn(cardClass, 'border-teal-200 bg-teal-50')}
     >
-      <h2 id="assignment-result-title" className="text-lg font-semibold">
+      <h2 id="assignment-result-title" className={sectionTitleClass}>
         Your result
       </h2>
-      <p className="mt-2 text-2xl font-bold">{formatStudentGrade(grade)}</p>
+      <p className="mt-2 text-2xl font-semibold">{formatStudentGrade(grade)}</p>
       {grade.gradedAt && (
         <p className="mt-1 text-sm text-gray-600">Graded {formatDate(grade.gradedAt)}</p>
       )}

@@ -32,7 +32,7 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
     cn(
       navItemClass,
       compact &&
-        'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
+        'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-lg lg:px-0 lg:py-0 lg:before:hidden',
       isActive ? navActiveClass : navIdleClass,
     );
 
@@ -73,7 +73,7 @@ export function StudentSidebar({ isOpen, onClose, closeButtonRef }: StudentSideb
             type="button"
             aria-label="Close menu"
             onClick={onClose}
-            className="grid size-10 shrink-0 place-items-center rounded-xl text-gray-900 outline-none hover:bg-gray-200 focus-visible:ring-4 focus-visible:ring-ring/40 lg:hidden"
+            className="grid size-10 shrink-0 place-items-center rounded-lg text-gray-900 outline-none hover:bg-gray-200 focus-visible:ring-4 focus-visible:ring-ring/40 lg:hidden"
           >
             <X className="size-5" aria-hidden="true" />
           </button>

@@ -21,6 +21,8 @@ import { FileQuestion } from './FileQuestion';
 import { SubmittedFiles } from './SubmittedFiles';
 import { TextQuestion } from './TextQuestion';
 import { useSubmissionFiles } from './use-submission-files';
+import { cardClass } from '@/components/ui/card-styles';
+import { sectionTitleClass } from '../student-styles';
 
 /** Render with key={submittedAt}: after a submit the form starts again from the new submission. */
 export function SubmissionForm({
@@ -188,7 +190,7 @@ export function SubmissionForm({
   return (
     <form
       aria-labelledby="assignment-questions-title"
-      className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6"
+      className={cardClass}
       onSubmit={(event) => {
         event.preventDefault();
         handleSubmit();
@@ -206,13 +208,13 @@ export function SubmissionForm({
         confirmLabel="Leave"
         cancelLabel="Stay"
       />
-      <h2 id="assignment-questions-title" className="text-lg font-semibold">
+      <h2 id="assignment-questions-title" className={sectionTitleClass}>
         Questions
       </h2>
       <ol className="mt-4 grid gap-4">{detail.items.map(renderQuestion)}</ol>
 
       {failure && <ActionError failure={failure} className="mt-5" />}
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p id="submit-hint" className="text-sm text-gray-600">
           {hint}
         </p>

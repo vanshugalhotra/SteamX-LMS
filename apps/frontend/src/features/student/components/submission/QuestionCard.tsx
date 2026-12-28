@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { rowClass } from '../student-styles';
 
 /** Shows nothing while the result is hidden (`null`). */
 export function AnswerMark({ isCorrect }: { isCorrect: boolean | null | undefined }) {
@@ -8,7 +9,7 @@ export function AnswerMark({ isCorrect }: { isCorrect: boolean | null | undefine
 }
 
 export function QuestionCard({ children }: { children: ReactNode }) {
-  return <li className="rounded-2xl border border-gray-200 p-4 sm:p-5">{children}</li>;
+  return <li className={rowClass}>{children}</li>;
 }
 
 export function QuestionError({ id, children }: { id: string; children: string | undefined }) {

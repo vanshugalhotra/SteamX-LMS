@@ -5,7 +5,7 @@ export function StudentSidebarFooter({ compact = false }: { compact?: boolean })
   return (
     <div className="mt-auto grid gap-2 pt-6">
       {!compact && (
-        <div className="rounded-[22px] bg-brand-coral px-3 pt-3.5 pb-2">
+        <div className="rounded-lg bg-brand-coral p-3">
           <img src={studentSidebar} alt="" width={420} height={347} className="h-auto w-full" />
         </div>
       )}

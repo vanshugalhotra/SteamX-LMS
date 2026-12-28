@@ -21,6 +21,13 @@ import {
   useStudentAssignmentDetail,
   useStudentDeliveryOutline,
 } from '../queries';
+import { cardClass } from '@/components/ui/card-styles';
+import {
+  loadingClass,
+  pageClass,
+  pageTitleClass,
+  sectionTitleClass,
+} from '../components/student-styles';
 
 const BACK_TO_ASSIGNMENTS = { label: 'Back to assignments', to: PATHS.student.assignments };
 const linkClass =
@@ -51,11 +58,8 @@ function SubmitNotice({ message }: { message: string }) {
 function Instructions({ description, rubric }: StudentAssignmentDetail) {
   if (!description && !rubric?.length) return null;
   return (
-    <section
-      aria-labelledby="assignment-instructions-title"
-      className="rounded-3xl border border-gray-200 bg-gray-50 p-5 sm:p-6"
-    >
-      <h2 id="assignment-instructions-title" className="text-lg font-semibold">
+    <section aria-labelledby="assignment-instructions-title" className={cardClass}>
+      <h2 id="assignment-instructions-title" className={sectionTitleClass}>
         Instructions
       </h2>
       {description && (
@@ -121,13 +125,7 @@ export function StudentAssignmentDetailPage() {
   }
 
   if (!detail) {
-    return (
-      <div
-        role="status"
-        aria-label="Loading assignment"
-        className="h-72 animate-pulse rounded-3xl bg-gray-100"
-      />
-    );
+    return <div role="status" aria-label="Loading assignment" className={`${loadingClass} h-72`} />;
   }
 
   const { submission } = detail;
@@ -141,17 +139,13 @@ export function StudentAssignmentDetailPage() {
   ];
 
   return (
-    <section className="space-y-5" aria-labelledby="assignment-detail-title">
+    <section className={pageClass} aria-labelledby="assignment-detail-title">
       <Breadcrumb
         items={[{ label: 'Assignments', to: PATHS.student.assignments }, { label: detail.title }]}
       />
       {notice && <SubmitNotice key={notice} message={notice} />}
       <header className="space-y-2">
-        <h1
-          id="assignment-detail-title"
-          tabIndex={-1}
-          className="wrap-break-word text-2xl font-bold"
-        >
+        <h1 id="assignment-detail-title" tabIndex={-1} className={pageTitleClass}>
           {detail.title}
         </h1>
         {(context || lesson) && (

@@ -6,6 +6,7 @@ import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 import { getAssignmentStatus } from '../model/assignment-status';
 import type { StudentAssignmentListItem } from '../queries';
+import { cardClass } from '@/components/ui/card-styles';
 
 export function StudentAssignmentList({ items }: { items: StudentAssignmentListItem[] }) {
   return (
@@ -17,14 +18,14 @@ export function StudentAssignmentList({ items }: { items: StudentAssignmentListI
           <li
             key={item.id}
             className={cn(
-              'relative isolate flex items-start gap-4 rounded-3xl border border-gray-200 bg-white p-5 hover:bg-gray-50',
-              status.group === 'TO_DO' && 'border-brand-navy',
+              cardClass,
+              'relative isolate flex items-start gap-4 hover:border-neutral-400',
             )}
           >
             <span
               aria-hidden="true"
               className={cn(
-                'grid size-13 shrink-0 place-items-center rounded-2xl bg-coral-500 text-brand-navy max-sm:hidden',
+                'grid size-12 shrink-0 place-items-center rounded-lg bg-coral-500 text-brand-navy max-sm:hidden',
                 status.label === 'Overdue' && 'bg-magenta-100',
               )}
             >
@@ -35,7 +36,7 @@ export function StudentAssignmentList({ items }: { items: StudentAssignmentListI
                 <h2 className="min-w-0 wrap-break-word text-base font-semibold text-brand-navy">
                   <Link
                     to={PATHS.student.assignment(item.deliveryId, item.id)}
-                    className={cn(stretchedLinkClass, 'after:rounded-3xl')}
+                    className={cn(stretchedLinkClass, 'after:rounded-lg')}
                   >
                     {item.title}
                   </Link>

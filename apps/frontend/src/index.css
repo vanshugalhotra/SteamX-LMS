@@ -59,6 +59,8 @@
 
   /* Roles used by shared components */
   --color-background: var(--color-neutral-50);
+  /* Warm page background of the student portal. */
+  --color-canvas: #f8f5f4;
   --color-foreground: var(--color-neutral-800);
   --color-heading: var(--color-neutral-900);
   --color-muted: var(--color-neutral-100);

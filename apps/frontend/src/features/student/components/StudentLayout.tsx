@@ -85,11 +85,11 @@ export function StudentLayout() {
   }, [section]);
 
   return (
-    <div className="flex min-h-svh bg-white">
+    <div className="flex min-h-svh bg-canvas">
       <a
         href="#student-main"
         inert={menuOpen}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-brand-navy focus:shadow-lg focus-visible:ring-4 focus-visible:ring-ring/40"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-brand-navy focus:shadow-lg focus-visible:ring-4 focus-visible:ring-ring/40"
       >
         Skip to main content
       </a>
@@ -100,9 +100,9 @@ export function StudentLayout() {
         tabIndex={-1}
         aria-label="Student portal"
         inert={menuOpen}
-        className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-7"
+        className="min-w-0 flex-1"
       >
-        <header className="sticky top-0 z-15 -mx-4 mb-1.5 grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur sm:-mx-6 sm:min-h-11 sm:gap-3 sm:px-6 lg:-mx-8 2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,32.5rem)_minmax(0,1fr)] lg:gap-6 lg:px-8">
+        <header className="sticky top-0 z-15 grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-white px-4 py-2 sm:gap-3 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,32.5rem)_minmax(0,1fr)] lg:gap-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <button
               ref={menuButtonRef}
@@ -111,7 +111,7 @@ export function StudentLayout() {
               aria-expanded={menuOpen}
               aria-controls="student-navigation"
               onClick={openMenu}
-              className="grid size-11 shrink-0 place-items-center rounded-xl border border-gray-200 bg-white outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 lg:hidden"
+              className="grid size-11 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 lg:hidden"
             >
               <Menu className="size-5" aria-hidden="true" />
             </button>
@@ -131,8 +131,10 @@ export function StudentLayout() {
             <AccountMenu />
           </div>
         </header>
-        <div className="space-y-6">
-          <Outlet />
+        <div className="px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mx-auto w-full max-w-300">
+            <Outlet />
+          </div>
         </div>
       </main>
     </div>

@@ -30,7 +30,7 @@ export function ChoiceQuestion({
           {item.options.map((option, index) => (
             <label
               key={option.id}
-              className="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 px-3.5 py-3 text-sm text-gray-800 has-focus-visible:border-ring has-focus-visible:ring-4 has-focus-visible:ring-ring/30"
+              className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 px-4 py-3 text-sm text-gray-800 has-focus-visible:border-ring has-focus-visible:ring-4 has-focus-visible:ring-ring/30"
             >
               <input
                 // The first option takes the focus when the answer is missing.

@@ -16,6 +16,8 @@ import { StudentLessonViewer } from '../components/StudentLessonViewer';
 import { StudentPageNotice } from '../components/StudentPageNotice';
 import { getCourseProblem, LESSON_HIDDEN_MESSAGE } from '../model/course-problem';
 import { useStudentDeliveryOutline, useStudentLessonContent } from '../queries';
+import { cardClass } from '@/components/ui/card-styles';
+import { loadingClass, pageClass } from '../components/student-styles';
 
 /** True where the outline fits beside the lesson (Tailwind `lg`). */
 function hasRoomForOutline() {
@@ -55,13 +57,7 @@ export function StudentLessonPage() {
   }
 
   if (!outline) {
-    return (
-      <div
-        role="status"
-        aria-label="Loading lesson"
-        className="h-64 animate-pulse rounded-3xl bg-gray-100"
-      />
-    );
+    return <div role="status" aria-label="Loading lesson" className={`${loadingClass} h-64`} />;
   }
 
   const contentProblem = contentQuery.error ? getCourseProblem(contentQuery.error) : undefined;
@@ -96,7 +92,7 @@ export function StudentLessonPage() {
   const contentMatches = content?.lessonId === lessonId;
 
   return (
-    <section className="space-y-4" aria-labelledby="student-lesson-title">
+    <section className={pageClass} aria-labelledby="student-lesson-title">
       <Breadcrumb
         items={[
           { label: 'Courses', to: PATHS.student.courses },
@@ -105,11 +101,11 @@ export function StudentLessonPage() {
         ]}
       />
       <div
-        className={`grid min-w-0 items-start gap-5 ${
+        className={`grid min-w-0 items-start gap-6 ${
           outlineOpen ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : 'grid-cols-1'
         }`}
       >
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-6">
           <StudentLessonViewer
             title={lesson.title}
             place={`Module ${String(moduleIndex + 1)} · Lesson ${String(lessonNumber)} of ${String(module.lessons.length)}`}
@@ -117,7 +113,7 @@ export function StudentLessonPage() {
             onToggleOutline={toggleOutline}
           >
             {content && contentMatches ? (
-              <div className="min-w-0 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+              <div className={`${cardClass} min-w-0`}>
                 <StudentLessonContent
                   deliveryId={deliveryId}
                   lessonId={lessonId}
@@ -136,7 +132,7 @@ export function StudentLessonPage() {
               <div
                 role="status"
                 aria-label="Loading lesson content"
-                className="grid min-h-64 place-items-center rounded-3xl bg-white p-8 shadow-sm"
+                className={`${cardClass} grid min-h-64 place-items-center`}
               >
                 <Spinner className="size-8 border-4 text-brand-teal" />
               </div>

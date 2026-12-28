@@ -4,6 +4,7 @@ import { formatDate } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
 import { formatStudentGrade } from '../model/assignment-status';
 import type { StudentDashboardRecentGrades } from '../model/dashboard-types';
+import { rowClass } from './student-styles';
 
 const MAX_ROWS = 3;
 
@@ -18,12 +19,9 @@ export function StudentDashboardGrades({ data }: { data: StudentDashboardRecentG
 
   return (
     <>
-      <ul aria-label="Latest grades" className="mt-4 space-y-2">
+      <ul aria-label="Latest grades" className="mt-4 space-y-3">
         {data.items.slice(0, MAX_ROWS).map((item) => (
-          <li
-            key={item.submissionId}
-            className="relative isolate rounded-2xl border border-gray-200 p-3 hover:bg-gray-50"
-          >
+          <li key={item.submissionId} className={`${rowClass} relative isolate hover:bg-gray-50`}>
             <div className="flex items-start justify-between gap-3">
               <h3 className="min-w-0 wrap-break-word text-sm leading-snug font-semibold">
                 <Link

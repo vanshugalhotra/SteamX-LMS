@@ -7,6 +7,7 @@ import { PATHS } from '@/lib/paths';
 import { getAssignmentStatus } from '../model/assignment-status';
 import type { StudentAssignmentSummary, StudentLearningModule } from '../model/types';
 import { useStudentDeliveryAssignments } from '../queries';
+import { sectionTitleClass } from './student-styles';
 
 function AssignmentLinks({
   deliveryId,
@@ -19,7 +20,7 @@ function AssignmentLinks({
   anchorTitles?: Map<string, string>;
 }) {
   return (
-    <ul className="grid gap-2">
+    <ul className="grid gap-3">
       {assignments.map((assignment) => {
         const { label, variant, line } = getAssignmentStatus(assignment);
         const anchor = anchorTitles?.get(assignment.lessonId ?? assignment.moduleId ?? '');
@@ -27,7 +28,7 @@ function AssignmentLinks({
           <li key={assignment.id}>
             <Link
               to={PATHS.student.assignment(deliveryId, assignment.id)}
-              className="flex min-w-0 items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40"
+              className="flex min-w-0 items-center gap-3 rounded-lg border border-border bg-white p-4 outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40"
             >
               <span className="min-w-0 flex-1">
                 <span className="block wrap-break-word text-sm font-semibold">
@@ -74,7 +75,7 @@ export function StudentCourseAssignments({
 
   return (
     <section aria-labelledby="student-course-assignments" className="space-y-3">
-      <h2 id="student-course-assignments" className="text-lg font-semibold">
+      <h2 id="student-course-assignments" className={sectionTitleClass}>
         Assignments
       </h2>
       {toDo.length > 0 ? (
@@ -114,8 +115,8 @@ export function StudentLessonAssignments({
   if (!assignments?.length) return null;
 
   return (
-    <section aria-labelledby="student-lesson-assignments" className="space-y-2">
-      <h2 id="student-lesson-assignments" className="text-base font-semibold">
+    <section aria-labelledby="student-lesson-assignments" className="space-y-3">
+      <h2 id="student-lesson-assignments" className={sectionTitleClass}>
         {assignments.length === 1 ? 'Assignment' : 'Assignments'} for this lesson
       </h2>
       <AssignmentLinks deliveryId={deliveryId} assignments={assignments} />
