@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from './input';
@@ -61,7 +61,8 @@ export function AsyncSelect({
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  /** What the user typed. Null until they type, and while the list is closed. */
+  const [query, setQuery] = useState<string | null>(null);
   const [picked, setPicked] = useState<AsyncOption | null>(null);
   const {
     options: searchOptions,
@@ -69,46 +70,92 @@ export function AsyncSelect({
     isError,
     isStale = false,
     total = 0,
-  } = useSearch(query, searchContext);
+  } = useSearch(query ?? '', searchContext);
   const isSearching = isPending || isStale;
   const options = searchOptions.filter((option) => !excludeValues.includes(option.value));
-  const [active, setActive] = useState(0);
+  /** Highlighted option, or -1 for none, so Enter does not pick one the user never chose. */
+  const [active, setActive] = useState(-1);
 
   // `value` can change from outside (Back, Clear filters), so a picked label only counts for it.
   const label = picked?.value === value ? picked.label : initialLabel;
-  const shown = open ? query : value ? label : '';
+  const shown = query ?? (value ? label : '');
+  const selectedIndex = options.findIndex((option) => option.value === value);
+
+  const openList = () => {
+    if (open) return;
+    setActive(selectedIndex);
+    setOpen(true);
+  };
+
+  const close = () => {
+    setQuery(null);
+    setOpen(false);
+  };
+
+  // With the label selected, typing replaces it with a new search.
+  useLayoutEffect(() => {
+    if (!open && document.activeElement === inputRef.current) inputRef.current?.select();
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const option = document.getElementById(`${listId}-${String(active)}`);
+    // jsdom has no scrollIntoView.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    option?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, active, listId]);
 
   const choose = (option: AsyncOption) => {
     onChange(option.value);
     onSelectOption?.(option);
     setPicked(option);
-    setQuery('');
-    setOpen(false);
+    close();
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setOpen(true);
-      setActive((i) => Math.min(i + 1, options.length - 1));
+      if (open) setActive((i) => Math.min(i + 1, options.length - 1));
+      else {
+        setActive(Math.max(selectedIndex, 0));
+        setOpen(true);
+      }
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setActive((i) => Math.max(i - 1, 0));
-    } else if (e.key === 'Enter' && open) {
+      if (open) setActive((i) => Math.max(i - 1, 0));
+      else {
+        setActive(Math.max(selectedIndex, 0));
+        setOpen(true);
+      }
+    } else if (e.key === 'Enter' && open && active >= 0) {
       e.preventDefault();
       // Old results do not match the typed text, so Enter would pick the wrong record.
       if (!isStale && active < options.length) choose(options[active]);
-    } else if (e.key === 'Escape') {
-      setOpen(false);
+    } else if (e.key === 'Escape' && open) {
+      // Close only the list, not a dialog around it.
+      e.preventDefault();
+      e.stopPropagation();
+      close();
     }
   };
+
+  const hasMore = !isSearching && !isError && total > searchOptions.length;
+  const moreText = `Showing ${String(options.length)} of ${String(total)}. Keep typing.`;
+  let status = '';
+  if (open) {
+    if (isSearching) status = 'Searching…';
+    else if (isError) status = "Couldn't load results.";
+    else if (options.length === 0) status = emptyText;
+    else if (hasMore) status = moreText;
+    else status = `${String(options.length)} ${options.length === 1 ? 'result' : 'results'}`;
+  }
 
   return (
     <div
       className="relative"
       onBlur={(e) => {
         // Close only when focus leaves the whole control.
-        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+        if (!e.currentTarget.contains(e.relatedTarget)) close();
       }}
     >
       <Input
@@ -120,7 +167,7 @@ export function AsyncSelect({
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={
-          open && active < options.length ? `${listId}-${String(active)}` : undefined
+          open && active >= 0 && active < options.length ? `${listId}-${String(active)}` : undefined
         }
         autoComplete="off"
         value={shown}
@@ -128,18 +175,16 @@ export function AsyncSelect({
         placeholder={placeholder}
         disabled={disabled}
         className={cn('pr-10', className)}
-        onClick={() => {
-          setOpen(true);
-        }}
-        onFocus={() => {
-          setOpen(true);
+        onClick={(e) => {
+          if (!open) e.currentTarget.select();
+          openList();
         }}
         onChange={(e) => {
+          // Deleting the chosen label clears the value. Deleting typed search text does not.
+          if (e.target.value === '' && query === null) onChange('');
           setQuery(e.target.value);
           setActive(0);
           setOpen(true);
-          // Clearing the field also clears the chosen value.
-          if (e.target.value === '') onChange('');
         }}
         onKeyDown={onKeyDown}
       />
@@ -149,11 +194,11 @@ export function AsyncSelect({
           aria-label={`Clear ${aria['aria-label'] ?? 'selection'}`}
           onClick={() => {
             onChange('');
-            setQuery('');
+            setQuery(null);
             // This button disappears, so keep the focus in the control.
             inputRef.current?.focus();
           }}
-          className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-neutral-600 outline-none hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring"
+          className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring"
         >
           <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </button>
@@ -165,15 +210,27 @@ export function AsyncSelect({
         />
       )}
 
+      {/* Always mounted, so screen readers hear the changes. */}
+      <span role="status" className="sr-only">
+        {status}
+      </span>
+
       {open && (
         <ul
           id={listId}
           role="listbox"
+          aria-label={`${aria['aria-label'] ?? placeholder ?? 'Search'} options`}
           className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-white p-1 text-neutral-800 shadow-overlay"
         >
-          {isError && <li className="px-3 py-2 text-sm text-danger-ink">Couldn't load results.</li>}
+          {isError && (
+            <li role="presentation" className="px-3 py-2 text-sm text-danger-ink">
+              Couldn't load results.
+            </li>
+          )}
           {!isSearching && !isError && options.length === 0 && (
-            <li className="px-3 py-2 text-sm text-neutral-600">{emptyText}</li>
+            <li role="presentation" className="px-3 py-2 text-sm text-neutral-600">
+              {emptyText}
+            </li>
           )}
           {options.map((option, index) => (
             <li
@@ -202,10 +259,14 @@ export function AsyncSelect({
             </li>
           ))}
           {/* Below the options, so they do not move while the user types. */}
-          {isSearching && <li className="px-3 py-2 text-sm text-neutral-600">Searching…</li>}
-          {!isSearching && !isError && total > searchOptions.length && (
-            <li className="px-3 py-2 text-sm text-neutral-600">
-              Showing {options.length} of {total}. Keep typing.
+          {isSearching && (
+            <li role="presentation" className="px-3 py-2 text-sm text-neutral-600">
+              Searching…
+            </li>
+          )}
+          {hasMore && (
+            <li role="presentation" className="px-3 py-2 text-sm text-neutral-600">
+              {moreText}
             </li>
           )}
         </ul>

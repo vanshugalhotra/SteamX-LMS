@@ -42,7 +42,7 @@ export function StudentLessonViewer({
         <h1
           id="student-lesson-title"
           tabIndex={-1}
-          className="text-2xl font-semibold text-brand-navy"
+          className="wrap-break-word text-2xl font-semibold text-brand-navy"
         >
           {title}
         </h1>

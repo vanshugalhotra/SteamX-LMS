@@ -179,7 +179,7 @@ describe('SchoolPurgeAction', () => {
       expect(onPurged).toHaveBeenCalledOnce();
     });
     expect(dialog).not.toBeVisible();
-    expect(toastMocks.error).toHaveBeenCalledWith('School no longer exists');
+    expect(toastMocks.error).toHaveBeenCalledWith('School no longer exists', { duration: 10_000 });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: schoolKeys.lists() });
   });
 });

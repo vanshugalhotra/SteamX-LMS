@@ -95,7 +95,7 @@ describe('asset action hooks', () => {
     expect(deleted).toBe(false);
     expect(toastError).toHaveBeenCalledWith(
       'This asset is used in lessons. Remove it from them first.',
-      { id: 'asset-delete-failed' },
+      expect.objectContaining({ id: 'asset-delete-failed', duration: 10_000 }),
     );
   });
 

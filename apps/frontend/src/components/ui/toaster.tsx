@@ -17,6 +17,7 @@ export function Toaster() {
   return (
     <Sonner
       position="top-center"
+      closeButton
       style={THEME_VARS}
       toastOptions={{
         style: { fontFamily: 'var(--font-sans)', boxShadow: 'var(--shadow-overlay)' },

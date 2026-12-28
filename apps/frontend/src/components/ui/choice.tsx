@@ -27,7 +27,7 @@ function ChoiceInput({
     >
       <input
         type={type}
-        className="mt-0.5 size-4 shrink-0 cursor-[inherit] accent-primary outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="mt-0.5 size-4 shrink-0 cursor-[inherit] accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         {...props}
       />
       <span className={cn(hideLabel && 'sr-only')}>

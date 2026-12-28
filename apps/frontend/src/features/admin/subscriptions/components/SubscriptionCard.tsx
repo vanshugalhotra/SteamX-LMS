@@ -4,6 +4,7 @@ import { toastError } from '@/lib/toast-error';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
 import { Badge } from '@/components/ui/badge';
 import { formatDayMonthYear } from '@/lib/date-helper';
@@ -71,6 +72,7 @@ interface SubscriptionCardProps {
 
 export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
   const [revokeOpen, setRevokeOpen] = useState(false);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const revoke = useRevokeSubscription();
   // Only the current term reports usage; other terms' caps don't apply to today's deliveries.
   const { activeDeliveries, maxDeliveries, nextTerm } = subscription;
@@ -82,19 +84,23 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
   const revokeCopy = getRevokeCopy(subscription);
   const returnState = useReturnState();
   const confirmRevoke = async () => {
+    setFailure(null);
     try {
       await revoke.mutateAsync(subscription.id);
       setRevokeOpen(false);
       toast.success(revokeCopy.done);
     } catch (error) {
-      toastError(error);
       // The term is already over or gone, so trying again cannot work.
       if (
         hasErrorCode(error, API_ERROR_CODE.SUBSCRIPTION_ALREADY_ENDED) ||
         hasErrorCode(error, API_ERROR_CODE.SUBSCRIPTION_NOT_FOUND)
       ) {
         setRevokeOpen(false);
+        toastError(error);
+        return;
       }
+      // A toast would sit behind the open dialog, so the reason is shown inside it.
+      setFailure({ error });
     }
   };
 
@@ -231,9 +237,13 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
           void confirmRevoke();
         }}
         onCancel={() => {
-          if (!revoke.isPending) setRevokeOpen(false);
+          if (revoke.isPending) return;
+          setFailure(null);
+          setRevokeOpen(false);
         }}
-      />
+      >
+        {failure && <ActionError failure={failure} />}
+      </ConfirmDialog>
     </article>
   );
 }

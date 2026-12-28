@@ -64,10 +64,10 @@ describe('AsyncSelect', () => {
       <AsyncSelect {...props} useSearch={() => ({ ...result, isStale: true })} />,
     );
 
-    await user.click(screen.getByRole('combobox', { name: 'School' }));
+    await user.type(screen.getByRole('combobox', { name: 'School' }), 'Ash');
     await user.keyboard('{Enter}');
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByText('Searching…')).toBeInTheDocument();
+    expect(screen.getByText('Searching…', { selector: 'li' })).toBeInTheDocument();
 
     rerender(<AsyncSelect {...props} useSearch={() => ({ ...result, isStale: false })} />);
     await user.keyboard('{Enter}');
@@ -94,7 +94,9 @@ describe('AsyncSelect', () => {
       />,
     );
     await user.click(screen.getByRole('combobox', { name: 'Teacher' }));
-    expect(screen.getByText('Showing 1 of 51. Keep typing.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Showing 1 of 51. Keep typing.', { selector: 'li' }),
+    ).toBeInTheDocument();
 
     rerender(
       <AsyncSelect
@@ -102,7 +104,7 @@ describe('AsyncSelect', () => {
         useSearch={() => ({ options: [], isPending: false, isError: false, total: 0 })}
       />,
     );
-    expect(screen.getByText('No active teacher found.')).toBeInTheDocument();
+    expect(screen.getByText('No active teacher found.', { selector: 'li' })).toBeInTheDocument();
   });
 
   it('shows the label of a value set from outside and lets the user clear it', async () => {

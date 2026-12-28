@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 import type { School } from '../model/types';
 
 const linkClass =
-  'rounded-sm text-primary outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'rounded-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function Detail({
   icon: Icon,

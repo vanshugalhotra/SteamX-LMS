@@ -62,7 +62,7 @@ export function SchoolCounts({ schoolId }: { schoolId: string }) {
         <li key={label} className="last:col-span-2 md:last:col-span-1">
           <Link
             to={to}
-            className={`group flex h-full flex-col gap-4 rounded-lg border border-transparent p-4 text-neutral-900 outline-none transition-colors hover:border-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none ${tint}`}
+            className={`group flex h-full flex-col gap-4 rounded-lg border border-transparent p-4 text-neutral-900 transition-colors hover:border-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none ${tint}`}
           >
             <PortalIcon name={icon} className="size-10 rounded-lg bg-white" />
             <span className="mt-auto">

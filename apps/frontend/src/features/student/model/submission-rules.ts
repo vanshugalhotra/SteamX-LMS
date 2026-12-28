@@ -1,7 +1,7 @@
 /** What a student loses by submitting, and what to say when submitting fails. */
 import type { ActionFailure } from '@/components/ui/error-state';
 import { getErrorKind } from '@/lib/api-errors';
-import type { StudentAssignmentDetail } from './types';
+import type { StudentAssignmentDetail, StudentAssignmentItem } from './types';
 
 /** The text or option id of the last submission, by question. */
 export function getSubmittedAnswers({ submission }: StudentAssignmentDetail) {
@@ -11,6 +11,31 @@ export function getSubmittedAnswers({ submission }: StudentAssignmentDetail) {
       answerText ?? selectedOptionId ?? '',
     ]),
   );
+}
+
+/**
+ * A teacher saving the questions gives every question and option a new id. Matches the unchanged
+ * ones, old id to new, so what the student added can move across.
+ */
+export function matchReplacedQuestions(
+  before: StudentAssignmentItem[],
+  after: StudentAssignmentItem[],
+) {
+  const items: Record<string, string> = {};
+  const options: Record<string, string> = {};
+  const fresh = after.filter(({ id }) => !before.some((old) => old.id === id));
+  for (const old of before) {
+    if (after.some(({ id }) => id === old.id)) continue;
+    const index = fresh.findIndex(({ type, prompt }) => type === old.type && prompt === old.prompt);
+    if (index < 0) continue;
+    const [match] = fresh.splice(index, 1);
+    items[old.id] = match.id;
+    for (const option of old.options) {
+      const same = match.options.find(({ text }) => text === option.text);
+      if (same) options[option.id] = same.id;
+    }
+  }
+  return { items, options };
 }
 
 /** Asked before submitting. Empty when nothing is lost, so there is nothing to ask. */

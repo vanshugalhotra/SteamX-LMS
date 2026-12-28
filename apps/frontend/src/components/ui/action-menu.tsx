@@ -16,7 +16,7 @@ export function ActionMenu({ label, actions }: { label: string; actions: MenuAct
       <Menu.Trigger
         type="button"
         aria-label={label}
-        className="grid size-11 shrink-0 place-items-center rounded-lg text-neutral-600 outline-none hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-popup-open:bg-neutral-100"
+        className="grid size-11 shrink-0 place-items-center rounded-lg text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-popup-open:bg-neutral-100"
       >
         <Ellipsis className="size-5" strokeWidth={1.75} aria-hidden="true" />
       </Menu.Trigger>

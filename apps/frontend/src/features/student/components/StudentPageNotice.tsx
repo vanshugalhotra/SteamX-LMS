@@ -20,7 +20,7 @@ export function StudentPageNotice({
       <h1
         id="student-notice-title"
         tabIndex={-1}
-        className="text-[22px] font-semibold text-brand-navy"
+        className="wrap-break-word text-[22px] font-semibold text-brand-navy"
       >
         {title}
       </h1>

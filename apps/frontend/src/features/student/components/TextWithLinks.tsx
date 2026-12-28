@@ -1,10 +1,17 @@
 const URL_PATTERN = /(https?:\/\/[^\s<>"]+)/;
 const END_PUNCTUATION = new Set('.,;:!?)]');
+const OPENING: Record<string, string> = { ')': '(', ']': '[' };
 
 /** Splits "https://x.org/a)." into the address and the punctuation of the sentence around it. */
 function splitUrl(text: string) {
   let end = text.length;
-  while (END_PUNCTUATION.has(text[end - 1])) end -= 1;
+  while (END_PUNCTUATION.has(text[end - 1])) {
+    const last = text[end - 1];
+    // A bracket that closes one inside the address belongs to it.
+    const url = text.slice(0, end);
+    if (last in OPENING && url.split(OPENING[last]).length >= url.split(last).length) break;
+    end -= 1;
+  }
   return [text.slice(0, end), text.slice(end)];
 }
 

@@ -836,3 +836,8 @@ button.lx-mf:is(:hover, :focus-visible)::after {
 .lx-pdfv {
   margin-top: 8px;
 }
+
+/* Two-column blocks stack when the lesson box is narrow. */
+.lesson-ui [data-stack-columns] [data-split] {
+  grid-template-columns: minmax(0, 1fr);
+}

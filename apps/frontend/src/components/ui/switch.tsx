@@ -15,7 +15,7 @@ export function Switch({ label, className, ...props }: SwitchProps) {
       )}
     >
       <SwitchPrimitive.Root
-        className="inline-flex h-6 w-10 shrink-0 rounded-full bg-neutral-400 p-0.5 transition-colors outline-none hover:bg-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-checked:bg-primary data-checked:hover:bg-primary-dark data-disabled:opacity-50 motion-reduce:transition-none"
+        className="inline-flex h-6 w-10 shrink-0 rounded-full bg-neutral-400 p-0.5 transition-colors hover:bg-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-checked:bg-primary data-checked:hover:bg-primary-dark data-disabled:opacity-50 motion-reduce:transition-none"
         {...props}
       >
         <SwitchPrimitive.Thumb className="size-5 rounded-full bg-white transition-transform data-checked:translate-x-4 motion-reduce:transition-none" />

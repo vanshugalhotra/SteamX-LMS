@@ -61,7 +61,7 @@ export function StudentAssignmentsPage() {
     value === 'ALL' ? shownItems.length : groups.find(({ group }) => group === value)?.items.length;
 
   let content;
-  if (courses.isError) {
+  if (courses.isError && !courses.data) {
     content = (
       <ErrorState
         error={courses.error}

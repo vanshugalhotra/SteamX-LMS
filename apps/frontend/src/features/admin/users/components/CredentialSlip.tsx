@@ -1,6 +1,5 @@
 /** Shows a new password once, with copy, print and download for handing it to one person. */
 import { useEffect, useState, type ReactNode } from 'react';
-import { toast } from 'sonner';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
@@ -13,24 +12,21 @@ import {
 
 const PRINT_CLEANUP_MS = 60_000;
 
+const SLIP_FAILED = 'Could not create the slip in this browser.';
+
 /** Each handover returns true once the password has left the screen. */
 async function copySlip(data: CredentialSlipData) {
   try {
     await navigator.clipboard.writeText(getSlipText(data));
-    toast.success('Login details copied');
     return true;
   } catch {
-    toast.error('Could not copy. Select the details and copy them manually.');
     return false;
   }
 }
 
 function downloadSlip(data: CredentialSlipData) {
   const canvas = drawSlip(data);
-  if (!canvas) {
-    toast.error('Could not create the slip in this browser.');
-    return false;
-  }
+  if (!canvas) return false;
   canvas.toBlob((blob) => {
     if (!blob) return;
     const url = URL.createObjectURL(blob);
@@ -46,10 +42,7 @@ function downloadSlip(data: CredentialSlipData) {
 /** Prints only the slip image from a hidden frame, so the rest of the page is not printed. */
 function printSlip(data: CredentialSlipData) {
   const canvas = drawSlip(data);
-  if (!canvas) {
-    toast.error('Could not create the slip in this browser.');
-    return false;
-  }
+  if (!canvas) return false;
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.style.position = 'fixed';
@@ -89,6 +82,9 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
   const [saved, setSaved] = useState(false);
   // Which button is waiting for "Close anyway".
   const [closing, setClosing] = useState<'done' | 'another' | null>(null);
+
+  // Shown in the slip: it sits in a dialog, where a toast is hidden and not announced.
+  const [result, setResult] = useState('');
 
   const finish = (next: 'done' | 'another') => {
     if (next === 'another') onAddAnother?.();
@@ -165,13 +161,23 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
           </div>
         </Alert>
       )}
+      <p role="status" className={result ? 'mt-3 text-sm text-gray-600' : undefined}>
+        {result}
+      </p>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <Button
           type="button"
           variant="secondary"
           size="sm"
           onClick={() => {
-            void copySlip(data).then(markSaved);
+            void copySlip(data).then((copied) => {
+              setResult(
+                copied
+                  ? 'Login details copied'
+                  : 'Could not copy. Select the details and copy them manually.',
+              );
+              markSaved(copied);
+            });
           }}
         >
           Copy
@@ -181,7 +187,9 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
           variant="secondary"
           size="sm"
           onClick={() => {
-            markSaved(printSlip(data));
+            const printed = printSlip(data);
+            setResult(printed ? '' : SLIP_FAILED);
+            markSaved(printed);
           }}
         >
           Print slip
@@ -191,7 +199,9 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
           variant="secondary"
           size="sm"
           onClick={() => {
-            markSaved(downloadSlip(data));
+            const downloaded = downloadSlip(data);
+            setResult(downloaded ? '' : SLIP_FAILED);
+            markSaved(downloaded);
           }}
         >
           Download slip

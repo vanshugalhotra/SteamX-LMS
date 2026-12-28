@@ -19,7 +19,7 @@ export function TextQuestion({
   const maxLength = textMaxLength(item);
   return (
     <QuestionCard>
-      <label htmlFor={id} className="text-sm font-semibold whitespace-pre-wrap wrap-break-word">
+      <label htmlFor={id} className="text-sm font-semibold whitespace-pre-wrap wrap-anywhere">
         {item.position}. {item.prompt}
       </label>
       <p className="mt-1 text-xs text-gray-600">Written answer · Required</p>

@@ -59,7 +59,8 @@ export function DataTable<T>({
     );
   }
 
-  if (isError) {
+  // A failed refetch keeps the rows already loaded and shows the error above them.
+  if (isError && !rows?.length) {
     return <ListError error={error} onRetry={onRetry} />;
   }
 
@@ -77,7 +78,16 @@ export function DataTable<T>({
 
   return (
     <div style={style}>
-      <div className={cn('hidden px-4 pb-2 text-xs font-medium text-neutral-600', grid)}>
+      {isError && (
+        <div className="mb-3">
+          <ListError error={error} onRetry={onRetry} />
+        </div>
+      )}
+      {/* Visual only: every cell carries its own column name for screen readers. */}
+      <div
+        aria-hidden="true"
+        className={cn('hidden px-4 pb-2 text-xs font-medium text-neutral-600', grid)}
+      >
         {columns.map((c) => (
           <span key={c.key}>{c.header}</span>
         ))}
@@ -101,7 +111,11 @@ export function DataTable<T>({
                   c.interactive && getRowLink && 'relative z-10',
                 )}
               >
-                {c.mobileLabel && <span className="text-neutral-600 md:hidden">{c.header}: </span>}
+                {c.header && (
+                  <span className={c.mobileLabel ? 'text-neutral-600 md:sr-only' : 'sr-only'}>
+                    {c.header}:{' '}
+                  </span>
+                )}
                 {getRowLink && index === 0 ? (
                   <Link to={getRowLink(row)} state={rowLinkState} className={stretchedLinkClass}>
                     {c.cell(row)}
