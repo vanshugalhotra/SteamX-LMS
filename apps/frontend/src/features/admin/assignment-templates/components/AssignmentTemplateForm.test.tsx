@@ -407,6 +407,61 @@ describe('AssignmentTemplateForm', () => {
     expect(mocks.update).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps edited questions, and the rubric from elsewhere, when newer data arrives', async () => {
+    const user = userEvent.setup();
+    const rubric = ['One', 'Two', 'Three', 'Four'].map((name) => ({ name, description: null }));
+    const template = (second: string, deliveryCount: number): AssignmentTemplate => ({
+      id: 'template-1',
+      courseId: 'course-1',
+      moduleId: null,
+      lessonId: null,
+      courseTitle: 'Robotics',
+      moduleTitle: null,
+      lessonTitle: null,
+      title: 'Existing',
+      description: null,
+      status: 'DRAFT',
+      itemCount: 2,
+      itemTypes: ['TEXT'],
+      hasRubric: true,
+      allowResubmission: false,
+      createdAt: '',
+      updatedAt: '',
+      createdById: null,
+      deliveryCount,
+      blueprint: {
+        items: ['First', 'Second'].map((prompt) => ({
+          type: 'TEXT',
+          prompt,
+          config: { maxLength: 500 },
+        })),
+        rubric: rubric.map((category, i) => (i === 1 ? { ...category, name: second } : category)),
+        allowResubmission: false,
+      },
+    });
+    const page = (value: AssignmentTemplate) => (
+      <TestRouter>
+        <AssignmentTemplateForm template={value} onCancel={vi.fn()} />
+      </TestRouter>
+    );
+    const view = render(page(template('Two', 0)));
+    await user.click(screen.getByRole('button', { name: 'Remove question 2' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Remove question 2?' })).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
+    await user.type(screen.getByDisplayValue('First'), ' edited');
+
+    view.rerender(page(template('Theirs', 1)));
+    expect(screen.getByDisplayValue('First edited')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('Second')).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue('Theirs')).toBeInTheDocument();
+
+    await user.type(screen.getByDisplayValue('One'), '!');
+    expect(screen.getByDisplayValue('Theirs')).toBeInTheDocument();
+  });
+
   it('explains that single choice has no rubric', async () => {
     const user = userEvent.setup();
     renderForm();

@@ -25,6 +25,10 @@ const FILE_TYPE_OPTIONS: {
   { value: 'PDF+IMAGE', label: 'PDF & Image', types: ['PDF', 'IMAGE'] },
 ];
 
+// An emptied number field stays empty (NaN) instead of turning into 0. Validation rejects it.
+const numberValue = (value: number) => (Number.isNaN(value) ? '' : value);
+const parseNumber = (text: string) => (text === '' ? Number.NaN : Number(text));
+
 /** The first two options with the same text, or null. */
 function findDuplicateOptions(options: { text: string }[]) {
   const texts = options.map((option) => option.text.trim().toLowerCase());
@@ -185,7 +189,8 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
               }
               placeholder="Select response size"
               onChange={(value) => {
-                onChange({ ...item, config: { maxLength: Number(value) } });
+                // Clearing or typing in the search box sends '', which is not a size.
+                if (value) onChange({ ...item, config: { maxLength: Number(value) } });
               }}
               useSearch={(search) =>
                 staticOptionSearch(
@@ -222,11 +227,11 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
                 type="number"
                 min={limits.fileUpload.minFiles}
                 max={limits.fileUpload.maxFiles}
-                value={item.config.maxFiles}
+                value={numberValue(item.config.maxFiles)}
                 onChange={(event) => {
                   onChange({
                     ...item,
-                    config: { ...item.config, maxFiles: Number(event.target.value) },
+                    config: { ...item.config, maxFiles: parseNumber(event.target.value) },
                   });
                 }}
               />
@@ -243,11 +248,11 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
                 type="number"
                 min={limits.fileUpload.minSizeMb}
                 max={limits.fileUpload.maxSizeMb}
-                value={item.config.maxSizeMb}
+                value={numberValue(item.config.maxSizeMb)}
                 onChange={(event) => {
                   onChange({
                     ...item,
-                    config: { ...item.config, maxSizeMb: Number(event.target.value) },
+                    config: { ...item.config, maxSizeMb: parseNumber(event.target.value) },
                   });
                 }}
               />

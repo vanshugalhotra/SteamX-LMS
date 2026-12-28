@@ -25,7 +25,8 @@ export function AssignmentTemplateCreatePage() {
         <Skeleton className="h-48" />
       </div>
     );
-  } else if (copyFromId && copyFrom.isError) {
+    // A failed background refetch keeps the form that was filled in from the loaded copy.
+  } else if (copyFromId && copyFrom.isError && !copyFrom.data) {
     content = (
       <RecordError
         resource="Assignment template"
