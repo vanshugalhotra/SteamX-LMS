@@ -1,5 +1,6 @@
 // Editor for image, video and PDF blocks: live preview, size, file card and text fields.
-import { lazy, Suspense, useId, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useId, useRef, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import { Spinner } from '@/components/ui/spinner';
 import { useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
@@ -92,6 +93,7 @@ export function AssetBlockEditor({
   onFieldChange: (key: BlockContentField, value: string) => void;
 }) {
   const id = useId();
+  const replaceButtonRef = useRef<HTMLButtonElement>(null);
   const [picking, setPicking] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -119,6 +121,7 @@ export function AssetBlockEditor({
   };
   const replaceButton = (
     <button
+      ref={replaceButtonRef}
       type="button"
       className="lx-btn lx-btn-gh"
       aria-label={`Replace ${noun}`}
@@ -142,8 +145,8 @@ export function AssetBlockEditor({
   );
   const fileSize = asset?.file ? formatAssetSize(asset.file.sizeBytes) : '';
 
-  const preview = () => {
-    if (!asset || block.type === 'PDF') return null;
+  /** For images and videos. A PDF opens in the viewer below its file card. */
+  const preview = (asset: LessonContentAsset) => {
     if (previewFailed) {
       return (
         <div className="le-ph" role="alert">
@@ -249,7 +252,7 @@ export function AssetBlockEditor({
 
       {asset && block.type !== 'PDF' && (
         <>
-          {preview()}
+          {preview(asset)}
           {block.type === 'IMAGE' ? (
             <div className="le-ctl">
               {!nested && (
@@ -398,7 +401,11 @@ export function AssetBlockEditor({
           label={meta.label}
           onSelect={onPick}
           onClose={() => {
-            setPicking(false);
+            flushSync(() => {
+              setPicking(false);
+            });
+            // The first choice removes the button that opened this dialog.
+            replaceButtonRef.current?.focus();
           }}
         />
       )}

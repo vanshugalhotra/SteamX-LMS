@@ -19,7 +19,7 @@ export function textMaxLength({ config }: StudentAssignmentItem) {
 const MEBIBYTE = 1024 * 1024;
 const MAX_SUBMISSION_FILE_BYTES = 25 * MEBIBYTE;
 
-export interface StudentFileUploadConfig {
+interface StudentFileUploadConfig {
   maxFiles: number;
   maxSizeMb: number;
   allowedTypes: string[];

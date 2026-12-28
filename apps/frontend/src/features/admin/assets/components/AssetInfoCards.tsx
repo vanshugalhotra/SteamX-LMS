@@ -43,9 +43,10 @@ export function AssetInfoCards({ asset }: { asset: AssetDetail }) {
           key={item.label}
           className={`flex min-h-28 flex-col rounded-2xl p-4 ${item.className}`}
         >
-          <dd className="text-xl leading-tight font-semibold">{item.value}</dd>
-          <dt className="mt-0.5 text-[11px] font-medium">{item.label}</dt>
-          <p className="mt-auto pt-2 text-[10px]">{item.detail}</p>
+          {/* The label comes first for screen readers, but shows below the value. */}
+          <dt className="order-2 mt-0.5 text-[11px] font-medium">{item.label}</dt>
+          <dd className="order-1 text-xl leading-tight font-semibold">{item.value}</dd>
+          <dd className="order-3 mt-auto pt-2 text-[10px]">{item.detail}</dd>
         </div>
       ))}
     </dl>

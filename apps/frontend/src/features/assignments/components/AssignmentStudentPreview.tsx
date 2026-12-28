@@ -1,6 +1,17 @@
 import { Eye, Upload } from 'lucide-react';
-import type { AssignmentBlueprintItem, AssignmentRubricCategory } from '../model/types';
+import type {
+  AssignmentBlueprintItem,
+  AssignmentItemType,
+  AssignmentRubricCategory,
+} from '../model/types';
 import { fileRulesLabel } from '../model/labels';
+
+/** The words on the student's own page. */
+const STUDENT_TYPE_LABELS: Record<AssignmentItemType, string> = {
+  SINGLE_CHOICE: 'Single choice',
+  TEXT: 'Written answer',
+  FILE_UPLOAD: 'File upload',
+};
 
 interface Props {
   title: string;
@@ -46,6 +57,9 @@ export function AssignmentStudentPreview({ title, description, items, rubric, co
               <h3 className="m-0 text-[15px] font-semibold leading-[1.45] text-brand-navy">
                 {String(index + 1)}. {item.prompt || 'Question not written yet'}
               </h3>
+              <p className="-mt-1.5 text-xs text-gray-600">
+                {STUDENT_TYPE_LABELS[item.type]} · Required
+              </p>
               {item.type === 'SINGLE_CHOICE' && (
                 <div className="grid gap-2.5">
                   {item.options.map((option, optionIndex) => (
@@ -63,11 +77,18 @@ export function AssignmentStudentPreview({ title, description, items, rubric, co
                 </div>
               )}
               {item.type === 'TEXT' && (
-                <div className="min-h-22.5 rounded-xl border-[1.5px] border-gray-200 bg-brand-tint px-3 py-2.5 text-sm text-gray-500">
-                  {item.config?.maxLength === 500
-                    ? 'Short answer'
-                    : 'Students type their answer here'}
-                </div>
+                <>
+                  <div className="min-h-22.5 rounded-xl border-[1.5px] border-gray-200 bg-brand-tint px-3 py-2.5 text-sm text-gray-500">
+                    {item.config?.maxLength === 500
+                      ? 'Short answer'
+                      : 'Students type their answer here'}
+                  </div>
+                  {item.config?.maxLength !== undefined && (
+                    <p className="text-xs text-gray-600">
+                      0 / {item.config.maxLength.toLocaleString()} characters
+                    </p>
+                  )}
+                </>
               )}
               {item.type === 'FILE_UPLOAD' && (
                 <div className="grid place-items-center rounded-[14px] border-[1.5px] border-dashed border-gray-300 bg-brand-tint px-4 py-5 text-center text-[13.5px] text-gray-500">

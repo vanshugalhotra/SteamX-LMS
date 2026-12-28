@@ -120,7 +120,7 @@ describe('SchoolPurgeAction', () => {
     expect(purgeSchool).toHaveBeenCalledTimes(1);
     expect(purgeSchool).toHaveBeenCalledWith(school.id, school.code);
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
-    expect(confirmButton).toBeDisabled();
+    expect(confirmButton).toHaveAttribute('aria-disabled', 'true');
 
     resolvePurge?.(purgeResult);
     await waitFor(() => {

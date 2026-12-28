@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Link, Route, Routes } from 'react-router';
+import { Link, Route, Routes, useLocation } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
 import { ApiError } from '@/lib/api-client';
 import type { Delivery, DeliveryEnrollment } from '@/features/admin/deliveries/model/types';
@@ -140,6 +140,10 @@ function mockRoster(items: DeliveryEnrollment[] | undefined, over: Record<string
   });
 }
 
+function StudentStub() {
+  return <p>Back to {(useLocation().state as { from?: string } | null)?.from}</p>;
+}
+
 function renderPage(search = '') {
   return render(
     <TestRouter initialEntries={[`/steamx/teacher/deliveries/d1/students${search}`]}>
@@ -148,6 +152,10 @@ function renderPage(search = '') {
         <Route
           path="/steamx/teacher/deliveries/:id/students"
           element={<TeacherDeliveryStudentsPage />}
+        />
+        <Route
+          path="/steamx/teacher/deliveries/:id/students/:studentId"
+          element={<StudentStub />}
         />
       </Routes>
     </TestRouter>,
@@ -184,6 +192,14 @@ describe('TeacherDeliveryStudentsPage', () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it('opens a student with the way back to the same search', async () => {
+    renderPage('?q=sam');
+    await userEvent.click(screen.getByRole('link', { name: 'Sam Student' }));
+    expect(
+      screen.getByText('Back to /steamx/teacher/deliveries/d1/students?q=sam'),
+    ).toBeInTheDocument();
   });
 
   it('shows the empty state', () => {

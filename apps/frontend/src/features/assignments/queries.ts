@@ -5,7 +5,7 @@ import {
   fetchAssignmentTemplate,
 } from './api/api';
 
-export const assignmentReadKeys = {
+const assignmentReadKeys = {
   defaults: ['assignments', 'defaults'] as const,
   teacherTemplates: (courseId: string) =>
     ['assignment-templates', 'teacher-visible', courseId, 'ACTIVE'] as const,

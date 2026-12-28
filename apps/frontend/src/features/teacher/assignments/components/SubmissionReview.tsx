@@ -11,7 +11,7 @@ import { FormField } from '@/components/ui/form-field';
 import { RecordError } from '@/components/ui/record-error';
 import { Textarea } from '@/components/ui/textarea';
 import { useAssignmentDefaults } from '@/features/assignments/queries';
-import { API_ERROR_CODE, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import { API_ERROR_CODE, getFieldErrors, getLoadError, hasErrorCode } from '@/lib/api-errors';
 import { formatDateTime } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
 import { toastError } from '@/lib/toast-error';
@@ -47,22 +47,23 @@ export function SubmissionReview(props: SubmissionReviewProps) {
   const { deliveryId, assignmentId, submissionId } = props;
   const submission = useTeacherSubmission(deliveryId, assignmentId, submissionId);
 
-  if (submission.isPending) {
-    return (
-      <p role="status" aria-label="Loading submission" className="p-8 text-center text-sm">
-        Loading submission…
-      </p>
-    );
-  }
-  if (submission.isError) {
+  const loadError = getLoadError(submission);
+  if (loadError) {
     return (
       <RecordError
         resource="Submission"
-        error={submission.error}
+        error={loadError}
         backTo={PATHS.teacher.deliveryAssignmentSubmissions(deliveryId, assignmentId)}
         backLabel="Back to submissions"
         onRetry={() => void submission.refetch()}
       />
+    );
+  }
+  if (!submission.data) {
+    return (
+      <p role="status" aria-label="Loading submission" className="p-8 text-center text-sm">
+        Loading submission…
+      </p>
     );
   }
   return (
@@ -156,7 +157,8 @@ function LoadedReview({
         toastError(error, undefined, { context: `The grade for ${student.name} was not saved.` });
       } else if (hasErrorCode(error, API_ERROR_CODE.SUBMISSION_CHANGED)) {
         await onRefresh();
-        resetForm();
+        // The levels belong to the old answers. Written feedback can often be reused.
+        setDraft({ feedback: draft.feedback });
         setGradeError(
           'This submission changed while you were grading. It has been refreshed; review it before grading again.',
         );

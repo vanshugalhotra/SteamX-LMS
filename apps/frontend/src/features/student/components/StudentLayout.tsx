@@ -95,14 +95,7 @@ export function StudentLayout() {
         Skip to main content
       </a>
       <StudentSidebar isOpen={menuOpen} onClose={closeMenu} closeButtonRef={closeButtonRef} />
-      <main
-        ref={mainRef}
-        id="student-main"
-        tabIndex={-1}
-        aria-label="Student portal"
-        inert={menuOpen}
-        className="min-w-0 flex-1"
-      >
+      <div inert={menuOpen} className="min-w-0 flex-1">
         <header className="sticky top-0 z-15 grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-white px-4 py-2 sm:gap-3 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,32.5rem)_minmax(0,1fr)] lg:gap-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <button
@@ -132,12 +125,19 @@ export function StudentLayout() {
             <AccountMenu />
           </div>
         </header>
-        <div className="px-4 py-6 sm:px-6 lg:px-8">
+        <main
+          ref={mainRef}
+          id="student-main"
+          tabIndex={-1}
+          aria-label="Student portal"
+          // Below the sticky header when the skip link jumps here.
+          className="scroll-mt-16 px-4 py-6 outline-none sm:px-6 lg:px-8"
+        >
           <div className="mx-auto w-full max-w-300">
             <Outlet />
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

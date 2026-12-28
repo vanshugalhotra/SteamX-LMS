@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { X } from 'lucide-react';
 import { AsyncSelect, type AsyncOption, type AsyncSelectProps } from './async-select';
 import { Button } from './button';
@@ -24,6 +25,7 @@ export function AsyncMultiSelect({
   disabled,
   ...selectProps
 }: AsyncMultiSelectProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [selectedValue, setSelectedValue] = useState('');
   const selectedIds = selectedOptions.map((option) => option.value);
   const selectionLimitReached = maxSelected !== undefined && selectedOptions.length >= maxSelected;
@@ -34,8 +36,18 @@ export function AsyncMultiSelect({
     setSelectedValue('');
   };
 
+  const removeOption = (index: number) => {
+    flushSync(() => {
+      onChange(selectedOptions.filter((_, optionIndex) => optionIndex !== index));
+    });
+    // The pressed button is gone: go to the next one, or back to the search.
+    const buttons = containerRef.current?.querySelectorAll<HTMLElement>('li button');
+    const next = buttons?.[Math.min(index, buttons.length - 1)];
+    (next ?? containerRef.current?.querySelector('input'))?.focus();
+  };
+
   return (
-    <div className="space-y-2">
+    <div ref={containerRef} className="space-y-2">
       <AsyncSelect
         {...selectProps}
         value={selectedValue}
@@ -46,7 +58,7 @@ export function AsyncMultiSelect({
       />
       {selectedOptions.length > 0 && (
         <ul aria-label={selectedLabel} className="flex flex-wrap gap-2">
-          {selectedOptions.map((option) => (
+          {selectedOptions.map((option, index) => (
             <li key={option.value}>
               <Button
                 type="button"
@@ -55,7 +67,7 @@ export function AsyncMultiSelect({
                 disabled={disableRemove ?? disabled}
                 aria-label={`Remove ${option.label}${option.description ? ` (${option.description})` : ''}`}
                 onClick={() => {
-                  onChange(selectedOptions.filter((selected) => selected.value !== option.value));
+                  removeOption(index);
                 }}
               >
                 {option.label}

@@ -147,6 +147,22 @@ describe('AssignmentTemplatesPage', () => {
     expect(screen.queryByText(/answer key|blueprint/i)).not.toBeInTheDocument();
   });
 
+  it('does not promise that an unfinished draft can be reactivated', async () => {
+    useAssignmentTemplatesMock.mockReturnValue({
+      data: { items: [{ ...template, status: 'DRAFT' }], page: 1, limit: 10, total: 1 },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: /^(Actions|More)/ }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Archive' }));
+    expect(screen.getByRole('dialog', { name: /^Archive/ })).toHaveTextContent(
+      'You can reactivate it later only if all its questions are finished.',
+    );
+  });
+
   it('links to the create template page', () => {
     renderPage();
     expect(screen.getByRole('link', { name: 'Create assignment template' })).toHaveAttribute(

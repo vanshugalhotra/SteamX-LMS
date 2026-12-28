@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addDays, todayInIndia } from '@/features/admin/subscriptions/model/dates';
+import { addDays, todayInIndia } from '@/lib/india-date';
 import { fetchDeliveries, fetchDeliveryReleaseOutline } from '@/features/deliveries/api/api';
 import type { Delivery } from '@/features/deliveries/model/types';
 import { PATHS } from '@/lib/paths';

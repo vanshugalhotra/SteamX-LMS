@@ -37,6 +37,7 @@ export function useCreateCourseModule() {
     mutationFn: ({ courseId, body }: { courseId: string; body: CreateCourseModulePayload }) =>
       createCourseModule(courseId, body),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 

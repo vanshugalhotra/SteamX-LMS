@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { ListError } from './ListStates';
 
-export interface DirectoryCardData {
+interface DirectoryCardData {
   id: string;
   title: string;
   /** Second line, e.g. "CODE · City". */

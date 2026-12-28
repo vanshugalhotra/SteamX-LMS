@@ -19,6 +19,8 @@ function describeAssignments({ notSubmitted, submitted, graded }: StudentProgres
 
 interface StudentProgressColumnOptions {
   deliveryId: string;
+  /** Lets the student page go back to this search, filter and page. */
+  returnState: { from: string };
   pending: boolean;
   removingId: string | null;
   onRemove: (student: StudentProgress) => void;
@@ -28,6 +30,7 @@ interface StudentProgressColumnOptions {
 
 export function getStudentProgressColumns({
   deliveryId,
+  returnState,
   pending,
   removingId,
   onRemove,
@@ -42,6 +45,7 @@ export function getStudentProgressColumns({
         <div>
           <Link
             to={PATHS.teacher.deliveryStudent(deliveryId, student.id)}
+            state={returnState}
             className="block truncate text-sm font-semibold underline-offset-2 hover:underline"
           >
             {student.name}

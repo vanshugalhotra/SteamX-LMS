@@ -9,6 +9,7 @@ import { deliveryReadKeys } from '@/features/deliveries/queries';
 import { studentCourseKeys, studentDeliveryKeys } from '@/features/student/queries';
 import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
+import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
 import {
   createDeliveryAssignment,
   createDeliveryAssignmentFromTemplate,
@@ -144,7 +145,7 @@ function useAssignmentMutationInvalidation() {
   return (deliveryId: string) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: teacherAssignmentKeys.all }),
-      queryClient.invalidateQueries({ queryKey: ['deliveries', 'detail', deliveryId] }),
+      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.detail(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: deliveryReadKeys.studentProgress(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
@@ -197,6 +198,8 @@ export function useUpdateDeliveryAssignment() {
       payload: UpdateDeliveryAssignmentPayload;
     }) => updateDeliveryAssignment(deliveryId, assignmentId, payload),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: (error, variables) =>
+      refreshAfterRefusal(() => invalidate(variables.deliveryId))(error),
   });
 }
 
@@ -206,6 +209,8 @@ export function usePublishDeliveryAssignment() {
     mutationFn: ({ deliveryId, assignmentId }: { deliveryId: string; assignmentId: string }) =>
       publishDeliveryAssignment(deliveryId, assignmentId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: (error, variables) =>
+      refreshAfterRefusal(() => invalidate(variables.deliveryId))(error),
   });
 }
 
@@ -215,6 +220,8 @@ export function useUnpublishDeliveryAssignment() {
     mutationFn: ({ deliveryId, assignmentId }: { deliveryId: string; assignmentId: string }) =>
       unpublishDeliveryAssignment(deliveryId, assignmentId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: (error, variables) =>
+      refreshAfterRefusal(() => invalidate(variables.deliveryId))(error),
   });
 }
 
@@ -224,5 +231,7 @@ export function useDeleteDeliveryAssignment() {
     mutationFn: ({ deliveryId, assignmentId }: { deliveryId: string; assignmentId: string }) =>
       deleteDeliveryAssignment(deliveryId, assignmentId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: (error, variables) =>
+      refreshAfterRefusal(() => invalidate(variables.deliveryId))(error),
   });
 }

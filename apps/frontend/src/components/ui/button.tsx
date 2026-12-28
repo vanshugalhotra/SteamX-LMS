@@ -25,6 +25,8 @@ export function Button({
       data-slot="button"
       className={cn(buttonVariants({ variant, size }), className)}
       disabled={disabled === true || loading}
+      // While saving, a keyboard user stays on the button and can try again if it fails.
+      focusableWhenDisabled={loading}
       aria-busy={loading || undefined}
       {...props}
     >

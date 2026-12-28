@@ -1,10 +1,11 @@
 import { Archive, ArchiveRestore, Pencil, Trash2, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { cn } from '@/lib/utils';
 import { statusActionLabel } from '../model/asset-rules';
 import type { AssetStatus } from '../model/types';
 
 interface ActionRowProps {
+  ref?: Ref<HTMLButtonElement>;
   icon: LucideIcon;
   label: string;
   description: string;
@@ -15,6 +16,7 @@ interface ActionRowProps {
 }
 
 function ActionRow({
+  ref,
   icon: Icon,
   label,
   description,
@@ -25,6 +27,7 @@ function ActionRow({
 }: ActionRowProps) {
   return (
     <button
+      ref={ref}
       type="button"
       disabled={disabled}
       aria-describedby={describedBy}
@@ -51,6 +54,7 @@ interface AssetActionsProps {
   renameDisabled: boolean;
   deleteBlockedReason: string | null;
   replacementAction: ReactNode;
+  renameButtonRef?: Ref<HTMLButtonElement>;
   onRename: () => void;
   onToggleStatus: () => void;
   onDelete: () => void;
@@ -62,6 +66,7 @@ export function AssetActions({
   renameDisabled,
   deleteBlockedReason,
   replacementAction,
+  renameButtonRef,
   onRename,
   onToggleStatus,
   onDelete,
@@ -71,6 +76,7 @@ export function AssetActions({
   return (
     <div className="space-y-2">
       <ActionRow
+        ref={renameButtonRef}
         icon={Pencil}
         label="Rename"
         description="Change the title shown in the library"

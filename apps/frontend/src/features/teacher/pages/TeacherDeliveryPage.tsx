@@ -6,6 +6,7 @@ import { DeliveryReleaseOutline } from '@/features/deliveries/components/Deliver
 import { DeliveryStudentLessonProgress } from '@/features/deliveries/components/DeliveryStudentLessonProgress';
 import { getStudentLessonReleaseProgress } from '@/features/deliveries/model/release-progress';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
+import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 
@@ -15,7 +16,7 @@ export function TeacherDeliveryPage() {
   const outlineQuery = useDeliveryReleaseOutline(id);
   const delivery = deliveryQuery.data;
   const outline = outlineQuery.data;
-  const error = deliveryQuery.error ?? outlineQuery.error;
+  const error = getLoadError(deliveryQuery) ?? getLoadError(outlineQuery);
   const retry = () => {
     void Promise.all([deliveryQuery.refetch(), outlineQuery.refetch()]);
   };

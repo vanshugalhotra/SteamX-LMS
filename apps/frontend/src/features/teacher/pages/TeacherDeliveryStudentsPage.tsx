@@ -39,7 +39,9 @@ import {
   useInvalidateStudentProgress,
   useStudentProgressList,
 } from '@/features/deliveries/queries';
+import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
+import { useReturnState } from '@/lib/use-return-state';
 import { TeacherDeliveryLayout } from '../components/TeacherDeliveryLayout';
 import {
   getStudentProgressColumns,
@@ -67,6 +69,7 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
   const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
   // In the URL, so coming back from a student's page keeps the search and page.
   const list = useUrlListParams();
+  const returnState = useReturnState();
   const { q, page } = list;
   const [statusFilter, setStatusFilter] = list.option('status', DELIVERY_ENROLLMENT_STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', STUDENT_PROGRESS_SORT_OPTIONS);
@@ -159,6 +162,7 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
 
   const progressColumns = getStudentProgressColumns({
     deliveryId,
+    returnState,
     pending,
     removingId,
     onRemove: setRemoveTarget,
@@ -324,6 +328,7 @@ export function TeacherDeliveryStudentsPage() {
   const { id = '' } = useParams();
   const deliveryQuery = useDelivery(id);
   const delivery = deliveryQuery.data;
+  const loadError = getLoadError(deliveryQuery);
 
   let content;
   if (!id) {
@@ -334,11 +339,11 @@ export function TeacherDeliveryStudentsPage() {
         Loading delivery details…
       </p>
     );
-  } else if (deliveryQuery.error) {
+  } else if (loadError) {
     content = (
       <RecordError
         resource="Delivery"
-        error={deliveryQuery.error}
+        error={loadError}
         backTo={PATHS.teacher.deliveries}
         backLabel="Back to deliveries"
         onRetry={() => void deliveryQuery.refetch()}

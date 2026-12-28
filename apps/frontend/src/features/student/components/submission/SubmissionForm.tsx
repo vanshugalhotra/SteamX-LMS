@@ -8,10 +8,12 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { useSession } from '@/features/auth/queries';
 import { API_ERROR_CODE, getErrorKind, hasErrorCode } from '@/lib/api-errors';
+import { isAbortError } from '@/lib/put-to-storage';
 import { SubmissionFilePutError } from '../../api/put-submission-file';
 import { draftKey, readDraft, removeDraft, saveDraft } from '../../model/submission-draft';
 import {
   describeSubmitFailure,
+  getItemErrors,
   getSubmitWarning,
   getSubmittedAnswers,
   matchReplacedQuestions,
@@ -71,6 +73,7 @@ export function SubmissionForm({
   // State updates too late to stop the second click of a double click.
   const sending = useRef(false);
   const unmounted = useRef(false);
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     unmounted.current = false;
     return () => {
@@ -147,7 +150,7 @@ export function SubmissionForm({
     setFailure(null);
     let sent = false;
     try {
-      const files = await uploads.uploadAll(itemIds, () => unmounted.current);
+      const files = await uploads.uploadAll(itemIds);
       if (unmounted.current) return;
       sent = true;
       const saved = await submit.mutateAsync({
@@ -162,11 +165,13 @@ export function SubmissionForm({
       if (storageKey) removeDraft(storageKey);
       onSubmitted(saved.submittedAt);
     } catch (error) {
+      if (isAbortError(error)) return;
       if (hasErrorCode(error, API_ERROR_CODE.SUBMISSION_ALREADY_EXISTS)) {
         if (storageKey) removeDraft(storageKey);
         onAlreadySubmitted();
         return;
       }
+      setErrors(getItemErrors(error));
       // Refused: the assignment changed after the page loaded, so load it again.
       if (
         ['forbidden', 'not-found'].includes(getErrorKind(error)) ||
@@ -313,14 +318,30 @@ export function SubmissionForm({
         <p id="submit-hint" className="text-sm text-gray-600">
           {hint}
         </p>
-        <Button
-          type="submit"
-          loading={isSending || isChecking}
-          disabled={!canSend}
-          aria-describedby="submit-hint"
-        >
-          {uploads.isUploading ? 'Uploading…' : isSending ? 'Submitting…' : `${verb} assignment`}
-        </Button>
+        <div className="flex flex-col gap-3 sm:flex-row-reverse">
+          <Button
+            ref={submitButtonRef}
+            type="submit"
+            loading={isSending || isChecking}
+            disabled={!canSend}
+            aria-describedby="submit-hint"
+          >
+            {uploads.isUploading ? 'Uploading…' : isSending ? 'Submitting…' : `${verb} assignment`}
+          </Button>
+          {uploads.isUploading && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                uploads.cancel();
+                // This button disappears, so keep the focus in the form.
+                submitButtonRef.current?.focus();
+              }}
+            >
+              Cancel upload
+            </Button>
+          )}
+        </div>
       </div>
 
       <ConfirmDialog

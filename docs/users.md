@@ -50,8 +50,8 @@ trigger). Students have no email. Email is stored lower-case, and email and Stea
 
 ## Admin screens
 
-- **Password slip** (create and reset): the password is shown once. Closing it before copy, print or
-  download asks first.
+- **Password slip** (create and reset): the password is shown once. Closing it or leaving the page
+  before copy, print or download asks first.
 - **Same-name warning** when adding a teacher or student is a hint from `GET /users` and never blocks.
   Teachers adding a student don't get it, because they can't list users.
 - **Status counts** on the teacher and student lists follow the school and class filters, not the search.

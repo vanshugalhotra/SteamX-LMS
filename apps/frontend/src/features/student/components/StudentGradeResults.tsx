@@ -19,7 +19,10 @@ function GradeRow({ deliveryId, row }: { deliveryId: string; row: StudentGradeRo
   return (
     <li className="space-y-1.5 border-t border-gray-200 p-4 text-sm sm:px-6">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        <Link to={to} className={`${linkClass} min-w-0 font-semibold wrap-break-word`}>
+        <Link
+          to={to}
+          className={`${linkClass} inline-flex min-h-11 min-w-0 items-center font-semibold wrap-break-word`}
+        >
           {assignment.title}
         </Link>
         <Badge variant={status.variant}>{status.label}</Badge>
@@ -34,7 +37,11 @@ function GradeRow({ deliveryId, row }: { deliveryId: string; row: StudentGradeRo
       {(result?.feedback ?? canImprove) && (
         <p className="flex flex-wrap gap-x-4 gap-y-1">
           {result?.feedback && (
-            <Link to={to} aria-label={`Read more about ${assignment.title}`} className={linkClass}>
+            <Link
+              to={to}
+              aria-label={`Read more about ${assignment.title}`}
+              className={`${linkClass} inline-flex min-h-11 items-center`}
+            >
               Read more
             </Link>
           )}
@@ -42,7 +49,7 @@ function GradeRow({ deliveryId, row }: { deliveryId: string; row: StudentGradeRo
             <Link
               to={to}
               aria-label={`Improve and resubmit ${assignment.title}`}
-              className={linkClass}
+              className={`${linkClass} inline-flex min-h-11 items-center`}
             >
               Improve and resubmit
             </Link>

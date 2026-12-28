@@ -9,19 +9,15 @@ import { useDeleteAsset, useUpdateAsset, useUpdateAssetStatus } from '../queries
 export function useToggleAssetStatus() {
   const mutation = useUpdateAssetStatus();
 
-  const toggleStatus = (asset: Pick<Asset, 'id' | 'status'>) => {
+  // Not `mutate`: its callbacks run only for the latest call, so an earlier failure would be lost.
+  const toggleStatus = async (asset: Pick<Asset, 'id' | 'status'>) => {
     const status = nextStatus(asset.status);
-    mutation.mutate(
-      { id: asset.id, status },
-      {
-        onSuccess: () => {
-          toast.success(status === 'ARCHIVED' ? 'Asset archived' : 'Asset unarchived');
-        },
-        onError: (error) => {
-          toastError(error, ASSET_ERRORS, { id: 'asset-status-failed' });
-        },
-      },
-    );
+    try {
+      await mutation.mutateAsync({ id: asset.id, status });
+      toast.success(status === 'ARCHIVED' ? 'Asset archived' : 'Asset unarchived');
+    } catch (error) {
+      toastError(error, ASSET_ERRORS, { id: `asset-status-failed-${asset.id}` });
+    }
   };
 
   return { toggleStatus, statusPendingId: mutation.isPending ? mutation.variables.id : null };

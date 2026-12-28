@@ -46,6 +46,10 @@ for fields and limits.
 - **Logs**: there is no history table. Update logs the dates and cap `before` and `after`; renew logs
   the new term and its source; revoke logs the term `before` and the `outcome` (`DELETE` or `END`).
 
+## Admin screens
+
+- **Moving the end date earlier** on an active term asks first and names the school, course and new last day.
+
 ## List
 
 `GET /subscriptions`: `q` matches school name, school code or course title; filters `schoolId`,

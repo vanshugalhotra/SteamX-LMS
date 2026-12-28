@@ -32,7 +32,16 @@ export function ListResults({
   }, [pastEnd, lastPage, onPageChange]);
 
   return (
-    <section ref={sectionRef} aria-label={label} className="scroll-mt-24">
+    <section
+      ref={sectionRef}
+      aria-label={label}
+      tabIndex={-1}
+      className="scroll-mt-24 outline-none"
+    >
+      {/* Always mounted, so screen readers hear the change. The pagination announces the rest. */}
+      <p role="status" className="sr-only">
+        {data?.total === 0 && !isRefreshing ? 'No results' : ''}
+      </p>
       <div
         aria-busy={isRefreshing}
         className={cn(
@@ -49,7 +58,10 @@ export function ListResults({
           total={data.total}
           onPageChange={(page) => {
             onPageChange(page);
-            if (sectionRef.current) scrollToElement(sectionRef.current);
+            if (!sectionRef.current) return;
+            scrollToElement(sectionRef.current);
+            // The next Tab goes to the new rows, not below the list.
+            sectionRef.current.focus({ preventScroll: true });
           }}
         />
       )}

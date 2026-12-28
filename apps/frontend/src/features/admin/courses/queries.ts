@@ -83,6 +83,7 @@ export function useUpdateCourse() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateCoursePayload }) => updateCourse(id, body),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 

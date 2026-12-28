@@ -8,6 +8,7 @@ import { ButtonLink } from '@/components/ui/button-link';
 import { RecordError } from '@/components/ui/record-error';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 import { TeacherDeliveryLayout } from '@/features/teacher/components/TeacherDeliveryLayout';
+import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { useReturnState } from '@/lib/use-return-state';
@@ -31,25 +32,26 @@ export function TeacherAssignmentsPage() {
     sort,
     ...(view === 'TO_GRADE' ? { needsGrading: true } : view === 'ALL' ? {} : { status: view }),
   });
+  const loadError = getLoadError(assignments) ?? getLoadError(delivery);
 
   let content;
   if (!id) {
     content = <Alert>Delivery not found.</Alert>;
-  } else if (delivery.isPending || assignments.isPending) {
-    content = (
-      <p role="status" aria-label="Loading assignments" className="p-8 text-center text-sm">
-        Loading assignments…
-      </p>
-    );
-  } else if (delivery.isError || assignments.isError) {
+  } else if (loadError) {
     content = (
       <RecordError
         resource="Delivery"
-        error={assignments.error ?? delivery.error}
+        error={loadError}
         backTo={PATHS.teacher.deliveries}
         backLabel="Back to deliveries"
         onRetry={() => void Promise.all([delivery.refetch(), assignments.refetch()])}
       />
+    );
+  } else if (!delivery.data || !assignments.data) {
+    content = (
+      <p role="status" aria-label="Loading assignments" className="p-8 text-center text-sm">
+        Loading assignments…
+      </p>
     );
   } else {
     content = (

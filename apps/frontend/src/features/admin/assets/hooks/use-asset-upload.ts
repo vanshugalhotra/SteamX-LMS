@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { isAbortError } from '@/lib/put-to-storage';
 import { toast } from 'sonner';
 import type { ActionFailure } from '@/components/ui/error-state';
 import { fetchAssetFile } from '../api/api';
@@ -45,10 +46,6 @@ function titleFromFilename(filename: string): string {
     .slice(0, ASSET_TITLE_MAX_LENGTH);
 }
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError';
-}
-
 function getPutFailureMessage(error: unknown): string {
   if (error instanceof AssetPutError) {
     if (error.status === 403) {
@@ -87,6 +84,12 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
   const [error, setError] = useState<ActionFailure | null>(null);
   const [retryStep, setRetryStep] = useState<AssetUploadRetryStep>('create');
   const [uploadRequest, setUploadRequest] = useState<AssetUploadRequest | null>(null);
+  /** `step` is where "Retry upload" starts again. */
+  const fail = useCallback((step: AssetUploadRetryStep, reason: ActionFailure) => {
+    setRetryStep(step);
+    setPhase('failed');
+    setError(reason);
+  }, []);
 
   /** Leaving the page now would stop the upload. */
   const uploading = phase === 'preparing' || phase === 'uploading' || phase === 'completing';
@@ -134,18 +137,14 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
           if (result.status === 'READY') {
             showUploadSuccess();
           } else {
-            setRetryStep('replace');
-            setPhase('failed');
-            setError(fileFailureMessage(result.lastError));
+            fail('replace', fileFailureMessage(result.lastError));
           }
           return;
         }
         timer = window.setTimeout(() => void poll(), PROCESSING_POLL_INTERVAL_MS);
       } catch (statusError) {
         if (cancelled) return;
-        setRetryStep('status');
-        setPhase('failed');
-        setError({ error: statusError, context: 'Could not check file processing status.' });
+        fail('status', { error: statusError, context: 'Could not check file processing status.' });
       }
     };
 
@@ -154,7 +153,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [phase, processingAssetId, processingFileId, queryClient, showUploadSuccess]);
+  }, [phase, processingAssetId, processingFileId, queryClient, showUploadSuccess, fail]);
 
   const chooseFile = async (selected: File | undefined) => {
     if (!selected || fileSelectionDisabled) return;
@@ -224,9 +223,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     }
     const expiry = Date.parse(request.upload.expiresAt);
     if (!Number.isFinite(expiry) || expiry <= Date.now()) {
-      setRetryStep('replace');
-      setPhase('failed');
-      setError('The upload link is invalid or expired. Retry to request a fresh link.');
+      fail('replace', 'The upload link is invalid or expired. Retry to request a fresh link.');
       return;
     }
 
@@ -243,9 +240,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
         handleCancelled(request.asset.id);
         return;
       }
-      setRetryStep('replace');
-      setPhase('failed');
-      setError(getPutFailureMessage(putError));
+      fail('replace', getPutFailureMessage(putError));
       return;
     } finally {
       putTask.current = null;
@@ -263,9 +258,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
         return;
       }
       if (result.status === 'FAILED') {
-        setRetryStep('replace');
-        setPhase('failed');
-        setError(fileFailureMessage(result.lastError));
+        fail('replace', fileFailureMessage(result.lastError));
         return;
       }
       if (result.status === 'PROCESSING') {
@@ -273,13 +266,9 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
         return;
       }
 
-      setRetryStep('complete');
-      setPhase('failed');
-      setError('The file was uploaded but is not ready yet. Retry finalization.');
+      fail('complete', 'The file was uploaded but is not ready yet. Retry finalization.');
     } catch (completionError) {
-      setRetryStep('complete');
-      setPhase('failed');
-      setError({ error: completionError, context: FINALIZATION_FAILED });
+      fail('complete', { error: completionError, context: FINALIZATION_FAILED });
     }
   };
 
@@ -300,9 +289,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
       setUploadRequest(request);
       await finishUpload(request);
     } catch (requestError) {
-      setRetryStep('replace');
-      setPhase('failed');
-      setError({ error: requestError, context: 'Could not prepare a new upload.' });
+      fail('replace', { error: requestError, context: 'Could not prepare a new upload.' });
     }
   };
 
@@ -331,9 +318,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
       setUploadRequest(request);
       await finishUpload(request);
     } catch (createError) {
-      setRetryStep('create');
-      setPhase('failed');
-      setError({ error: createError, context: 'Could not prepare the asset upload.' });
+      fail('create', { error: createError, context: 'Could not prepare the asset upload.' });
     }
   };
 
@@ -355,9 +340,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
         if (result.status === 'READY') {
           showUploadSuccess();
         } else if (result.status === 'FAILED') {
-          setRetryStep('replace');
-          setPhase('failed');
-          setError(fileFailureMessage(result.lastError));
+          fail('replace', fileFailureMessage(result.lastError));
         } else if (result.status === 'PROCESSING') {
           setPhase('processing');
         } else {

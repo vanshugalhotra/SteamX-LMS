@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useNavigate } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
@@ -67,9 +67,20 @@ function mockDelivery(over: Record<string, unknown> = {}) {
   });
 }
 
+function BrowserBack() {
+  const navigate = useNavigate();
+  return <button onClick={() => void navigate(-1)}>Browser back</button>;
+}
+
 function renderPage() {
   return render(
-    <TestRouter initialEntries={[PATHS.teacher.deliveryStudentNew('d1')]}>
+    <TestRouter
+      initialEntries={[
+        PATHS.teacher.deliveryStudents('d1'),
+        PATHS.teacher.deliveryStudentNew('d1'),
+      ]}
+    >
+      <BrowserBack />
       <Routes>
         <Route
           path={PATHS.teacher.deliveryStudentNew(':id')}
@@ -144,6 +155,28 @@ describe('TeacherStudentCreatePage', () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Student created and enrolled');
     await user.click(within(slip).getByRole('button', { name: 'Done' }));
     await user.click(within(slip).getByRole('button', { name: 'Close anyway' }));
+    expect(await screen.findByText('Roster page')).toBeInTheDocument();
+  });
+
+  it('asks before browser Back loses a password that was not saved', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await fillAndSubmit(user);
+    const slip = await screen.findByRole('dialog', { name: 'Login details' });
+
+    await user.click(screen.getByRole('button', { name: 'Browser back' }));
+    const question = await screen.findByRole('dialog', {
+      name: 'Leave without saving the password?',
+    });
+    await user.click(within(question).getByRole('button', { name: 'Stay' }));
+
+    // The slip is still open after the question closes.
+    expect(slip).toHaveAttribute('open');
+    expect(within(slip).getByText('SCH-SAM001')).toBeInTheDocument();
+    expect(screen.queryByText('Roster page')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Browser back' }));
+    await user.click(await screen.findByRole('button', { name: 'Leave' }));
     expect(await screen.findByText('Roster page')).toBeInTheDocument();
   });
 

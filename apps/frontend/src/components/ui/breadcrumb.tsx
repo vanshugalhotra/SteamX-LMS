@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { Link } from 'react-router';
 import { BackButton } from '@/components/BackButton';
 
-export interface BreadcrumbItem {
+interface BreadcrumbItem {
   label: string;
   /** Leave out on the last item: it is the current page. */
   to?: string;

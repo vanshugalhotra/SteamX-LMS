@@ -1,6 +1,7 @@
 /** What a student loses by submitting, and what to say when submitting fails. */
 import type { ActionFailure } from '@/components/ui/error-state';
-import { getErrorKind } from '@/lib/api-errors';
+import { ApiError } from '@/lib/api-client';
+import { API_ERROR_CODE, getErrorKind, hasErrorCode } from '@/lib/api-errors';
 import type { StudentAssignmentDetail, StudentAssignmentItem } from './types';
 
 /** The text or option id of the last submission, by question. */
@@ -56,6 +57,34 @@ export function getSubmitWarning(detail: StudentAssignmentDetail, now = new Date
     warnings.push('The due date has passed, so this will count as late.');
   }
   return warnings.join(' ');
+}
+
+/** The server's rules a student can do something about. */
+const ITEM_RULE_MESSAGES: Partial<Record<string, string>> = {
+  answerTextRequired: 'Write an answer.',
+  answerTextTooLong: 'This answer is too long.',
+  selectedOptionRequired: 'Select one option.',
+  selectedOptionInvalid: 'Select one option.',
+  fileRequired: 'Add at least one file.',
+  tooManyFiles: 'There are too many files for this question.',
+  fileTypeOrSizeInvalid: 'A file has the wrong type or size. Choose another file.',
+  uploadedFileTypeOrSizeInvalid: 'A file has the wrong type or size. Choose another file.',
+};
+
+/** A message per question the server refused (SUBMISSION_INVALID `details`: [{ itemId, rule }]). */
+export function getItemErrors(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiError) || !hasErrorCode(error, API_ERROR_CODE.SUBMISSION_INVALID)) {
+    return {};
+  }
+  const details: unknown = error.details;
+  if (!Array.isArray(details)) return {};
+  return Object.fromEntries(
+    (details as { itemId?: unknown; rule?: unknown }[]).flatMap(({ itemId, rule }) =>
+      typeof itemId === 'string'
+        ? [[itemId, ITEM_RULE_MESSAGES[String(rule)] ?? 'This answer was not accepted. Check it.']]
+        : [],
+    ),
+  );
 }
 
 /** `sent` is false when the failure came before the submit request, e.g. during an upload. */

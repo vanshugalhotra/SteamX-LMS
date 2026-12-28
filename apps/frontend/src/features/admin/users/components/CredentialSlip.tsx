@@ -1,5 +1,7 @@
 /** Shows a new password once, with copy, print and download for handing it to one person. */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
@@ -79,6 +81,7 @@ interface CredentialSlipProps {
 }
 
 export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialSlipProps) {
+  const slipRef = useRef<HTMLDivElement>(null);
   const [saved, setSaved] = useState(false);
   // Which button is waiting for "Close anyway".
   const [closing, setClosing] = useState<'done' | 'another' | null>(null);
@@ -87,6 +90,10 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
   const [result, setResult] = useState('');
 
   const finish = (next: 'done' | 'another') => {
+    // Takes the guard away first: finishing can leave the page.
+    flushSync(() => {
+      setSaved(true);
+    });
     if (next === 'another') onAddAnother?.();
     else onDone();
   };
@@ -100,6 +107,9 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
     if (saved) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      // The question about leaving the page is a dialog of its own and closes by itself.
+      const dialog = (event.target as Element).closest('dialog');
+      if (dialog && !dialog.contains(slipRef.current)) return;
       event.preventDefault();
       setClosing('done');
     };
@@ -116,7 +126,17 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
   };
 
   return (
-    <div>
+    <div ref={slipRef}>
+      {/* Not mounted once saved: the router asks only the newest guard, and the page may have one. */}
+      {!saved && (
+        <UnsavedChangesGuard
+          when
+          title="Leave without saving the password?"
+          description="It can’t be shown again. You would have to reset it."
+          confirmLabel="Leave"
+          cancelLabel="Stay"
+        />
+      )}
       <p className="text-sm text-gray-600">
         This password is shown only once. Share it with {data.name} now; they will set their own
         password at first sign-in.
@@ -251,7 +271,9 @@ export function CredentialSlipDialog({
   return (
     <dialog
       ref={dialogRef}
-      onClose={() => {
+      onClose={(event) => {
+        // React also reports the `close` of a dialog inside this one.
+        if (event.target !== event.currentTarget) return;
         // "Add another" clears the data first, so that close must not leave the page.
         if (data) onDone();
       }}

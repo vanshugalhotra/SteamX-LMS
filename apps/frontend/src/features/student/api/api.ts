@@ -1,5 +1,5 @@
 import { apiFetch } from '@/lib/api-client';
-import type { Paginated } from '@/lib/pagination';
+import { fetchAllPages, type Paginated } from '@/lib/pagination';
 import { buildListSearchParams } from '@/lib/search-params';
 import { LEARNING_ENDPOINTS } from './endpoints';
 import type {
@@ -99,20 +99,6 @@ export function fetchStudentAssignments(deliveryId: string, params: StudentAssig
   return apiFetch<Paginated<StudentAssignmentSummary>>(
     `${LEARNING_ENDPOINTS.deliveryAssignments(deliveryId)}?${search.toString()}`,
   );
-}
-
-/** Reads every page of a list, one at a time. */
-async function fetchAllPages<T>(
-  fetchPage: (page: number) => Promise<Paginated<T>>,
-  pageSize?: number,
-) {
-  const firstPage = await fetchPage(1);
-  const items = [...firstPage.items];
-  const pageCount = Math.ceil(firstPage.total / (pageSize ?? firstPage.limit));
-  for (let page = 2; page <= pageCount; page += 1) {
-    items.push(...(await fetchPage(page)).items);
-  }
-  return items;
 }
 
 export function fetchAllStudentCourses() {

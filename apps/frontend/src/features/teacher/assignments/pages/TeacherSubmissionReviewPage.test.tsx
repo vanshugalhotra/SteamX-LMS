@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
@@ -191,7 +191,7 @@ const assignmentDefaults: AssignmentDefaults = {
 function renderAt(path: string, state?: { from: string }) {
   const { pathname, search } = new URL(path, 'http://localhost');
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <TestRouter initialEntries={[{ pathname, search, state }]}>
       <QueryClientProvider client={queryClient}>
         <Routes>
@@ -207,6 +207,7 @@ function renderAt(path: string, state?: { from: string }) {
       </QueryClientProvider>
     </TestRouter>,
   );
+  return { ...view, queryClient };
 }
 
 const gradedRow: TeacherSubmissionListItem = {
@@ -539,6 +540,27 @@ describe('Teacher submission review', () => {
     expect(screen.queryByText('Auto-graded')).not.toBeInTheDocument();
   });
 
+  it('keeps typed feedback when a background reload fails', async () => {
+    const user = userEvent.setup();
+    mockedFetchDetail.mockResolvedValueOnce({
+      ...detail,
+      submission: { ...detail.submission, state: 'SUBMITTED', grade: null },
+    });
+    const { queryClient } = renderAt(
+      PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'),
+    );
+    await user.type(await screen.findByRole('textbox', { name: /feedback/i }), 'Good start.');
+
+    mockedFetchDetail.mockRejectedValue(new ApiError(0, 'Offline'));
+    await act(async () => {
+      await queryClient.refetchQueries();
+      // React Query tells the page about the failure on the next tick.
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+
+    expect(screen.getByRole('textbox', { name: /feedback/i })).toHaveValue('Good start.');
+  });
+
   it('refetches changed submissions without retrying and tells the teacher to review', async () => {
     const user = userEvent.setup();
     const initial = {
@@ -561,6 +583,7 @@ describe('Teacher submission review', () => {
     renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
 
     await user.click(await screen.findByRole('radio', { name: '3' }));
+    await user.type(screen.getByRole('textbox', { name: /feedback/i }), 'Good start.');
     await user.click(screen.getByRole('button', { name: 'Return grade' }));
 
     expect(
@@ -569,6 +592,8 @@ describe('Teacher submission review', () => {
       ),
     ).toBeInTheDocument();
     expect(await screen.findByRole('radio', { name: '4-' })).toBeChecked();
+    // The level was for the old answers, but the written feedback stays.
+    expect(screen.getByRole('textbox', { name: /feedback/i })).toHaveValue('Good start.');
     expect(mockedFetchDetail).toHaveBeenCalledTimes(2);
     expect(mockedGradeSubmission).toHaveBeenCalledTimes(1);
   });

@@ -1,5 +1,6 @@
 // Frame around one lesson block: type pill, reorder/duplicate/remove actions and the body.
-import type { DragEvent, ReactNode } from 'react';
+import type { DragEvent, MouseEvent, ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { LessonIcon, type LessonIconName } from '@/components/lesson-content/lesson-icons';
 import { cn } from '@/lib/utils';
 import { getBlockLabel } from '../model/blocks';
@@ -18,7 +19,7 @@ function BlockAction({
   title?: string;
   danger?: boolean;
   disabled: boolean;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <button
@@ -82,6 +83,15 @@ export function BlockCard({
 }) {
   const label = getBlockLabel(type);
   const Element = nested ? 'div' : 'article';
+  const move = (event: MouseEvent<HTMLButtonElement>, direction: -1 | 1) => {
+    const button = event.currentTarget;
+    const opposite = direction === -1 ? button.nextElementSibling : button.previousElementSibling;
+    flushSync(() => {
+      onMove?.(direction);
+    });
+    // Moving can drop the focus, and disables the pressed button at the end of the list.
+    ((button.disabled ? opposite : button) as HTMLElement | null)?.focus();
+  };
   return (
     <Element
       id={anchorId}
@@ -125,8 +135,8 @@ export function BlockCard({
               label={`Move ${label} block up`}
               title="Move up"
               disabled={disabled || index === 0}
-              onClick={() => {
-                onMove?.(-1);
+              onClick={(event) => {
+                move(event, -1);
               }}
             />
             <BlockAction
@@ -134,8 +144,8 @@ export function BlockCard({
               label={`Move ${label} block down`}
               title="Move down"
               disabled={disabled || index === count - 1}
-              onClick={() => {
-                onMove?.(1);
+              onClick={(event) => {
+                move(event, 1);
               }}
             />
           </>
