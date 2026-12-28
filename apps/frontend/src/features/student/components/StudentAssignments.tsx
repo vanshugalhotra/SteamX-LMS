@@ -7,6 +7,7 @@ import { PATHS } from '@/lib/paths';
 import { getAssignmentStatus } from '../model/assignment-status';
 import type { StudentAssignmentSummary, StudentLearningModule } from '../model/types';
 import { useStudentDeliveryAssignments } from '../queries';
+import { StudentDueDate } from './StudentDueDate';
 import { sectionTitleClass } from './student-styles';
 
 function AssignmentLinks({
@@ -30,6 +31,7 @@ function AssignmentLinks({
               to={PATHS.student.assignment(deliveryId, assignment.id)}
               className="flex min-w-0 items-center gap-3 rounded-lg border border-border bg-white p-4 outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40"
             >
+              <StudentDueDate dueAt={assignment.dueAt} overdue={label === 'Overdue'} />
               <span className="min-w-0 flex-1">
                 <span className="block wrap-break-word text-sm font-semibold">
                   {assignment.title}

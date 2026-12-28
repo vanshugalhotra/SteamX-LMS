@@ -133,7 +133,7 @@ export function StudentLayout() {
           // Below the sticky header when the skip link jumps here.
           className="scroll-mt-16 px-4 py-6 outline-none sm:px-6 lg:px-8"
         >
-          <div className="mx-auto w-full max-w-300">
+          <div className="mx-auto w-full max-w-340">
             <Outlet />
           </div>
         </main>

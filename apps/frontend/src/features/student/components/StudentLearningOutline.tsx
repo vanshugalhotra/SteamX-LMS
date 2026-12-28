@@ -13,7 +13,8 @@ export function StudentLearningOutline({
   deliveryId,
   currentLessonId,
 }: {
-  heading: string;
+  /** Shows the title and progress panel. Leave out for the plain list of modules. */
+  heading?: string;
   courseTitle: string;
   modules: StudentLearningModule[];
   deliveryId: string;
@@ -43,27 +44,29 @@ export function StudentLearningOutline({
       aria-label={`${courseTitle} course outline`}
       className="overflow-hidden rounded-lg border border-border bg-white"
     >
-      <header className="bg-brand-teal p-4 text-brand-navy">
-        <h2 className={sectionTitleClass}>{heading}</h2>
-        <div
-          role="progressbar"
-          aria-label={`${courseTitle} progress`}
-          aria-valuenow={progress}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          className="mt-4 h-2 overflow-hidden rounded-full bg-white/60"
-        >
-          <span
-            className="block h-full rounded-full bg-brand-coral transition-[width]"
-            style={{ width: `${String(progress)}%` }}
-          />
-        </div>
-        <p className="mt-2 text-xs font-medium">
-          {allDone
-            ? 'All released lessons done. Your teacher may release more.'
-            : `${String(completed)} of ${String(lessons.length)} released lessons done`}
-        </p>
-      </header>
+      {heading && (
+        <header className="bg-brand-teal p-4 text-brand-navy">
+          <h2 className={sectionTitleClass}>{heading}</h2>
+          <div
+            role="progressbar"
+            aria-label={`${courseTitle} progress`}
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="mt-4 h-2 overflow-hidden rounded-full bg-white/60"
+          >
+            <span
+              className="block h-full rounded-full bg-brand-coral transition-[width]"
+              style={{ width: `${String(progress)}%` }}
+            />
+          </div>
+          <p className="mt-2 text-xs font-medium">
+            {allDone
+              ? 'All released lessons done. Your teacher may release more.'
+              : `${String(completed)} of ${String(lessons.length)} released lessons done`}
+          </p>
+        </header>
+      )}
       <div className="p-2">
         {modules.map((module, index) => {
           const moduleCompleted = module.lessons.filter((lesson) => lesson.completed).length;

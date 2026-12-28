@@ -80,8 +80,8 @@ function CourseThumbnail({
   const Icon = look.icon;
   if (Icon) {
     return (
-      <span className="grid size-22 shrink-0 place-items-center rounded-full bg-white text-neutral-700">
-        <Icon className="size-8" strokeWidth={1.75} aria-hidden="true" />
+      <span className="grid size-22 shrink-0 sm:size-24 place-items-center rounded-full bg-white text-neutral-700">
+        <Icon className="size-8 sm:size-10" strokeWidth={1.75} aria-hidden="true" />
       </span>
     );
   }
@@ -92,7 +92,7 @@ function CourseThumbnail({
       aria-valuenow={percent}
       aria-valuemin={0}
       aria-valuemax={100}
-      className="relative grid size-22 shrink-0 place-items-center rounded-full bg-white"
+      className="relative grid size-22 shrink-0 sm:size-24 place-items-center rounded-full bg-white"
     >
       <svg viewBox="0 0 88 88" className="absolute inset-0 -rotate-90" aria-hidden="true">
         <circle cx="44" cy="44" r="35" fill="none" strokeWidth="8" className="stroke-neutral-200" />
@@ -112,7 +112,7 @@ function CourseThumbnail({
       </svg>
       <span
         aria-hidden="true"
-        className="relative font-heading text-base font-semibold text-neutral-900"
+        className="relative font-heading text-base font-semibold text-neutral-900 sm:text-lg"
       >
         {percent}%
       </span>
@@ -218,7 +218,7 @@ export function StudentCourseCard({
     >
       <div
         className={cn(
-          'flex h-40 shrink-0 min-w-0 items-center gap-4 p-4 text-neutral-900',
+          'flex h-40 shrink-0 min-w-0 items-center gap-4 p-4 text-neutral-900 sm:h-44 sm:p-5',
           look.header,
         )}
       >
@@ -235,7 +235,7 @@ export function StudentCourseCard({
           </div>
           <Heading
             title={courseTitle}
-            className="mt-2 line-clamp-3 wrap-break-word text-base leading-snug font-semibold text-heading"
+            className="mt-2 line-clamp-3 wrap-break-word text-base leading-snug font-semibold text-heading sm:text-lg sm:leading-snug"
           >
             {ended ? (
               courseTitle
@@ -251,21 +251,21 @@ export function StudentCourseCard({
               </Link>
             )}
           </Heading>
-          <p className="mt-1 wrap-break-word text-xs">
+          <p className="mt-1 wrap-break-word text-xs sm:text-sm">
             {[course.deliveryLabel, details?.academicYear].filter(Boolean).join(' · ')}
           </p>
         </div>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
         {details?.course.description && (
           <p className="line-clamp-2 wrap-break-word text-sm text-neutral-600">
             {details.course.description}
           </p>
         )}
-        <div className="mt-auto space-y-3 text-xs font-medium text-neutral-700">
+        <div className="mt-auto space-y-3 text-sm font-medium text-neutral-700">
           {total > 0 && (
             <p className="flex items-start gap-2">
-              <BookOpen className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <BookOpen className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>
                 {completed} of {total} released lessons done
               </span>
@@ -278,7 +278,11 @@ export function StudentCourseCard({
                 isPastDue(course.nextDueAt) && 'text-danger-ink',
               )}
             >
-              <ClipboardList className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <ClipboardList
+                className="mt-0.5 size-4 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
               <span className="min-w-0 wrap-break-word">{describeWork(course)}</span>
             </p>
           )}
