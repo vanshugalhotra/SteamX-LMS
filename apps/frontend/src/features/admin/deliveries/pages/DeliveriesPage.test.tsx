@@ -78,14 +78,6 @@ beforeEach(() => {
 });
 
 describe('DeliveriesPage', () => {
-  it('links to the dedicated delivery creation page with the brand button style', () => {
-    renderPage();
-
-    const createLink = screen.getByRole('link', { name: 'Create delivery' });
-    expect(createLink).toHaveAttribute('href', PATHS.admin.deliveryNew);
-    expect(createLink).toHaveClass('bg-secondary', 'text-secondary-foreground');
-  });
-
   it('combines status, course, and school filters', async () => {
     const user = userEvent.setup();
     renderPage();

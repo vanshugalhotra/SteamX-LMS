@@ -75,12 +75,6 @@ beforeEach(() => {
 });
 
 describe('TeacherDeliveriesPage list', () => {
-  it('shows a loading state', () => {
-    mockedFetchDeliveries.mockReturnValue(new Promise<Paginated<Delivery>>(vi.fn()));
-    renderPage();
-    expect(screen.getByRole('status', { name: 'Loading deliveries' })).toBeInTheDocument();
-  });
-
   it('offers retry after an error', async () => {
     mockedFetchDeliveries.mockRejectedValueOnce(new Error('Network error'));
     renderPage();

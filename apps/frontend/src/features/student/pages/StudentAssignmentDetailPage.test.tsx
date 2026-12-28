@@ -8,6 +8,7 @@ import { fetchAssignmentDefaults } from '@/features/assignments/api/api';
 import type { AssignmentDefaults } from '@/features/assignments/model/types';
 import { sessionQueryOptions } from '@/features/auth/queries';
 import { ApiError } from '@/lib/api-client';
+import { formatDateTime } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
 import { TestRouter } from '@/test/TestRouter';
 import {
@@ -317,7 +318,10 @@ describe('Submitting an assignment', () => {
     await user.type(screen.getByRole('textbox'), '#include <Servo.h>');
     await user.click(await submitButton());
 
-    const notice = await screen.findByText(/^Submitted Jan 9, 2026/, { selector: 'div' });
+    const notice = await screen.findByText(`Submitted ${formatDateTime(sent().submittedAt)}`, {
+      exact: false,
+      selector: 'div',
+    });
     expect(notice.closest('[tabindex="-1"]')).toHaveFocus();
     expect(mockedSubmit).toHaveBeenCalledWith(course.deliveryId, detail.id, {
       answers: [

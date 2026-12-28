@@ -187,7 +187,7 @@ it('renders callouts with a rounded semantic header and variant icon in student 
   expect(await screen.findByText('Helpful suggestion')).toBeInTheDocument();
 });
 
-it('renders hint accordions with a highlighted title and bordered reveal content', async () => {
+it('reveals and hides hint accordion content', async () => {
   const user = userEvent.setup();
   const { container } = render(
     <LessonContentView
@@ -206,7 +206,6 @@ it('renders hint accordions with a highlighted title and bordered reveal content
       useAssetUrl={() => readyAccess}
     />,
   );
-  expect(container.querySelector('[data-variant="hint"]')).toHaveClass('lx-hnt');
   const reveal = screen.getByRole('button', { name: 'Try measuring again' });
   expect(reveal).toHaveAttribute('aria-expanded', 'false');
   const hidden = container.querySelector('.lx-hbx');

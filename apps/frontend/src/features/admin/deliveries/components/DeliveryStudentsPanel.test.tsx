@@ -309,6 +309,8 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
     rerender(<DeliveryStudentsPanel delivery={{ ...delivery, subscriptionActive: false }} />);
     expect(screen.getByRole('button', { name: 'Enroll students' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Search students to enroll' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add class' })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('subscription');
   });
 
   it('shows a loading label and disables reactivation while the request is pending', () => {

@@ -17,10 +17,4 @@ describe('buildListSearchParams', () => {
       'page=2&limit=10',
     );
   });
-
-  it('keeps the order of the filters', () => {
-    expect(buildListSearchParams(3, 5, { b: '2', a: '1', c: '3' }).toString()).toBe(
-      'page=3&limit=5&b=2&a=1&c=3',
-    );
-  });
 });

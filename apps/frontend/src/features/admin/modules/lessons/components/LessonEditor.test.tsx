@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -393,20 +393,14 @@ it('inserts the chosen block type between two blocks', async () => {
   const user = userEvent.setup();
   renderEditor([textBlock('a'), textBlock('b')]);
   await user.click(screen.getByRole('button', { name: 'Insert block before block 2' }));
-  await user.click(await screen.findByRole('menuitem', { name: 'Rich text' }));
+  for (const name of ['Rich text', 'Accordion', 'Two columns', 'Image', 'Video', 'PDF']) {
+    expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
+  }
+  await user.click(screen.getByRole('menuitem', { name: 'Rich text' }));
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   const ids = savedBlocks().map((b) => b.id);
   expect(ids).toHaveLength(3);
   expect([ids[0], ids[2]]).toEqual(['a', 'b']);
-});
-
-it('offers every block type in the divider menu', async () => {
-  const user = userEvent.setup();
-  renderEditor([textBlock('a'), textBlock('b')]);
-  await user.click(screen.getByRole('button', { name: 'Insert block before block 2' }));
-  for (const name of ['Rich text', 'Accordion', 'Two columns', 'Image', 'Video', 'PDF']) {
-    expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
-  }
 });
 
 it('offers one-click block tiles at the end of the lesson', async () => {
@@ -621,10 +615,11 @@ it('stays on the page and shows the error when saving before leaving fails', asy
   await act(() => router.navigate('/curriculum'));
   await user.click(await screen.findByRole('button', { name: 'Save and leave' }));
   expect(await screen.findByText(/Copy your changes before you reload/)).toBeInTheDocument();
-  expect(router.state.location.pathname).toBe('/');
+  // The page shows the error before the leave dialog has closed.
   await waitFor(() => {
     expect(screen.queryByRole('button', { name: 'Save and leave' })).not.toBeInTheDocument();
   });
+  expect(router.state.location.pathname).toBe('/');
 });
 
 it('publishes only when everything is saved', async () => {

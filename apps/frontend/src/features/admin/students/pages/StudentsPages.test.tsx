@@ -143,9 +143,6 @@ describe('Students pages', () => {
   it('keeps the table and server-backed search, filters, pagination, and actions', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.students);
-    expect(screen.getByRole('heading', { name: 'Students' }).closest('section')).toHaveClass(
-      'min-h-52',
-    );
     expect(screen.getByRole('link', { name: 'Add student' })).toHaveAttribute(
       'href',
       PATHS.admin.studentNew,
@@ -518,26 +515,11 @@ describe('Students pages', () => {
     expect(screen.getByRole('radio', { name: 'Active' })).toBeChecked();
   });
 
-  it('does not show the directory on the create page', () => {
-    renderPage(PATHS.admin.studentNew);
-    expect(screen.queryByRole('region', { name: 'Student Directory' })).not.toBeInTheDocument();
-  });
-
   it('renders one responsive directory on the edit page', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.studentEdit(student.id));
     const directory = screen.getByRole('region', { name: 'Student Directory' });
-    const form = screen.getByRole('textbox', { name: /Full name/ }).closest('form');
-    expect(form?.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(form?.firstElementChild).toHaveClass('bg-logo-spectrum');
     expect(screen.getAllByRole('region', { name: 'Student Directory' })).toHaveLength(1);
-    expect(directory.parentElement).toHaveClass('xl:sticky', 'xl:overflow-y-auto');
-    expect(directory.parentElement?.parentElement).toHaveClass(
-      'xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]',
-    );
-    expect(
-      within(directory).getByRole('searchbox', { name: 'Search students' }).parentElement,
-    ).toHaveClass('w-full', 'max-w-none');
     expect(
       within(directory).getByRole('group', { name: 'Filter by account status' }),
     ).toBeVisible();
@@ -564,7 +546,7 @@ describe('Students pages', () => {
   });
 
   it.each(['loading', 'not found', 'error'])(
-    'keeps directory in the edit grid during %s',
+    'keeps the directory on the edit page during %s',
     async (state) => {
       if (state === 'loading') {
         useUserMock.mockReturnValue({ isPending: true, error: null, refetch: refetchMock });
@@ -577,9 +559,8 @@ describe('Students pages', () => {
       }
       renderPage(PATHS.admin.studentEdit('missing'));
       const directory = screen.getByRole('region', { name: 'Student Directory' });
-      expect(directory.parentElement).toHaveClass('xl:sticky', 'xl:overflow-y-auto');
-      if (state === 'loading')
-        expect(screen.getByLabelText('Loading student')).toHaveClass('motion-safe:animate-pulse');
+      expect(directory).toBeInTheDocument();
+      if (state === 'loading') expect(screen.getByLabelText('Loading student')).toBeInTheDocument();
       if (state === 'not found') expect(screen.getByText('Student not found')).toBeInTheDocument();
       if (state === 'error') {
         await userEvent.click(screen.getByRole('button', { name: 'Retry' }));

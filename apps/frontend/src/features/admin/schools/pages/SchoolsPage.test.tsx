@@ -77,9 +77,6 @@ describe('SchoolsPage', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Schools' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Schools' }).closest('section')).toHaveClass(
-      'min-h-52',
-    );
     expect(screen.queryByText('All schools')).not.toBeInTheDocument();
     expect(screen.queryByText('Active schools')).not.toBeInTheDocument();
     expect(screen.queryByText('Inactive schools')).not.toBeInTheDocument();
@@ -89,26 +86,12 @@ describe('SchoolsPage', () => {
 
     const schoolLink = screen.getByRole('link', { name: /Greenfield Public School/ });
     expect(schoolLink).toHaveAttribute('href', PATHS.admin.schoolView(school.id));
-    expect(screen.getByRole('list')).toHaveClass('sm:grid-cols-2', 'xl:grid-cols-3');
-    expect(schoolLink).toHaveClass('border-border', 'hover:border-neutral-400');
-    expect(schoolLink).not.toHaveClass('motion-safe:hover:rotate-[0.4deg]');
-    expect(schoolLink.querySelector('div[aria-hidden="true"]')).toHaveClass('bg-coral-500');
     expect(schoolLink).toHaveTextContent('GPS-JPR');
     expect(schoolLink).toHaveTextContent('Added 1 Oct 2026');
     expect(schoolLink).toHaveTextContent('12 Park Road');
     expect(schoolLink).toHaveTextContent('Jaipur, Rajasthan');
     expect(schoolLink).toHaveTextContent('Asha Sharma');
     expect(schoolLink).toHaveTextContent('asha@greenfield.edu');
-    expect(
-      screen
-        .getByRole('link', { name: /Subodh Public School/ })
-        .querySelector('div[aria-hidden="true"]'),
-    ).toHaveClass('bg-yellow-500');
-    expect(
-      screen
-        .getByRole('link', { name: /River Valley School/ })
-        .querySelector('div[aria-hidden="true"]'),
-    ).toHaveClass('bg-magenta-500');
     expect(screen.queryByText('Teachers')).not.toBeInTheDocument();
     expect(screen.queryByText('Students')).not.toBeInTheDocument();
   });

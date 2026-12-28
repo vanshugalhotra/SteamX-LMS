@@ -397,7 +397,7 @@ describe('TeacherAssignmentCreatePage', () => {
 
   it('exposes keyboard-operable item ordering controls', async () => {
     const user = userEvent.setup();
-    const { container } = renderPage();
+    renderPage();
     await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Ordered');
     await user.click(screen.getByRole('button', { name: 'Text' }));
     await user.type(
@@ -405,7 +405,6 @@ describe('TeacherAssignmentCreatePage', () => {
       'Text prompt',
     );
     await user.click(screen.getByRole('button', { name: 'File upload' }));
-    expect(container.querySelector('[class*="sm:grid-cols-"]')).toBeInTheDocument();
     await user.type(
       screen.getAllByRole('textbox', { name: 'Question (required)' })[1],
       'File prompt',

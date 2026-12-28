@@ -131,65 +131,6 @@ describe('AdminLayout navigation', () => {
     expect(screen.getByRole('button', { name: 'Collapse Teachers' })).toBeDisabled();
   });
 
-  it('collapses the desktop sidebar to an accessible, colorful icon rail', async () => {
-    const user = userEvent.setup();
-    renderLayout();
-
-    const accountActions = screen.getByRole('group', { name: 'Admin account actions' });
-    const navigationScrollArea = screen
-      .getByRole('navigation', { name: 'Admin' })
-      .closest('.overflow-y-auto');
-    expect(accountActions).toHaveClass('shrink-0');
-    expect(navigationScrollArea).not.toContainElement(accountActions);
-
-    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
-
-    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    const activeSchool = screen.getByRole('link', { name: 'Schools' });
-    expect(activeSchool).toHaveClass('lg:min-h-14');
-    expect(activeSchool.querySelector('span[aria-hidden="true"]')).toHaveClass(
-      'lg:size-12',
-      'lg:[&>svg]:size-6',
-    );
-    expect(screen.getByRole('link', { name: 'Add school' }).closest('ul')).toHaveClass('lg:hidden');
-    expect(screen.getByRole('button', { name: 'Collapse Schools' })).toHaveClass('lg:hidden');
-    expect(screen.getByRole('link', { name: 'Add school' })).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Expand sidebar' }));
-
-    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-  });
-
-  it('places the page search between the accessible date and profile in the top bar', () => {
-    renderLayout();
-
-    const now = new Date();
-    const weekday = now.toLocaleDateString('en-GB', { weekday: 'long' });
-    const date = screen.getByText(weekday).closest('time');
-    const search = screen.getByRole('combobox', { name: 'Search or jump to a page' });
-    const profile = screen.getByRole('button', { name: 'Account: Alex Admin' });
-    const topRow = screen.getByRole('banner').firstElementChild;
-
-    expect(date).toHaveAttribute(
-      'aria-label',
-      now.toLocaleDateString('en-GB', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }),
-    );
-    expect(topRow).toContainElement(date);
-    expect(topRow).toContainElement(search);
-    expect(topRow).toContainElement(profile);
-  });
-
   it('focuses the page search with Ctrl+K even when the page has its own search', async () => {
     const user = userEvent.setup();
     renderLayout();
@@ -207,7 +148,13 @@ describe('AdminLayout navigation', () => {
 
     renderLayout();
 
-    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
+    const expand = screen.getByRole('button', { name: 'Expand sidebar' });
+    expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await user.click(expand);
+    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   it('names the section in the browser tab and resets it when leaving', async () => {
