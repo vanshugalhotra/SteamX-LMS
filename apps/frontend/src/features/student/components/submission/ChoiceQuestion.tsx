@@ -24,12 +24,14 @@ export function ChoiceQuestion({
       <fieldset
         className="min-w-0"
         disabled={disabled}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={`${id}-rules${error ? ` ${id}-error` : ''}`}
       >
         <legend className="text-sm font-semibold whitespace-pre-wrap wrap-anywhere">
           {item.position}. {item.prompt}
         </legend>
-        <p className="mt-1 text-xs text-gray-600">Single choice · Required</p>
+        <p id={`${id}-rules`} className="mt-1 text-xs text-gray-600">
+          Single choice · Required
+        </p>
         <div className="mt-3 grid gap-2">
           {item.options.map((option, index) => (
             <label
@@ -42,6 +44,7 @@ export function ChoiceQuestion({
                 type="radio"
                 name={`answer-${item.id}`}
                 checked={value === option.id}
+                aria-invalid={Boolean(error)}
                 onChange={() => {
                   onChange(option.id);
                 }}

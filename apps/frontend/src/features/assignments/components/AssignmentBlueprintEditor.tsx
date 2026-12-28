@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { AlertTriangle, ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { moveItem as moveInList } from '@/lib/move-item';
 import { plural } from '@/lib/plural';
 import type { AssignmentDefaults } from '../model/types';
 import { temporaryBlueprintId, type ClientBlueprintItem } from '../model/blueprint';
@@ -32,6 +34,8 @@ export function AssignmentBlueprintEditor({
   errors,
 }: Props) {
   const limits = defaults.limits;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const hasChoice = items.some((item) => item.type === 'SINGLE_CHOICE');
   const hasOther = items.some((item) => item.type === 'TEXT' || item.type === 'FILE_UPLOAD');
@@ -39,7 +43,23 @@ export function AssignmentBlueprintEditor({
   const atLimit = items.length >= limits.maxItems;
 
   const removeItem = (index: number) => {
-    onChange(items.filter((_, itemIndex) => itemIndex !== index));
+    flushSync(() => {
+      setRemoving(null);
+      onChange(items.filter((_, itemIndex) => itemIndex !== index));
+    });
+    // The pressed button is gone: go to the next question's text, or to the heading.
+    const next = listRef.current?.children[Math.min(index, items.length - 2)];
+    (next?.querySelector<HTMLElement>('input, textarea') ?? headingRef.current)?.focus();
+  };
+
+  const moveItem = (event: MouseEvent<HTMLElement>, index: number, direction: -1 | 1) => {
+    const button = event.currentTarget;
+    const opposite = direction === -1 ? button.nextElementSibling : button.previousElementSibling;
+    flushSync(() => {
+      onChange(moveInList(items, index, index + direction));
+    });
+    // Moving can drop the focus, and disables the pressed button at the end of the list.
+    ((button.matches(':disabled') ? opposite : button) as HTMLElement | null)?.focus();
   };
 
   const updateItem = (index: number, item: ClientBlueprintItem) => {
@@ -88,7 +108,13 @@ export function AssignmentBlueprintEditor({
   return (
     <section className="rounded-[20px] border border-gray-200 bg-white p-5.5">
       <div>
-        <h2 className="text-[17px] font-bold text-brand-navy">Questions</h2>
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-[17px] font-bold text-brand-navy outline-none"
+        >
+          Questions
+        </h2>
         <p className="mt-1 text-[13px] text-gray-500">
           Questions appear to students in this order.{' '}
           {items.length ? `${plural(items.length, 'question')} so far.` : 'Nothing added yet.'}
@@ -118,7 +144,7 @@ export function AssignmentBlueprintEditor({
           </p>
         </div>
       ) : (
-        <ol className="mt-4 grid gap-3.5">
+        <ol ref={listRef} className="mt-4 grid gap-3.5">
           {items.map((item, index) => (
             <fieldset
               key={item.clientId}
@@ -153,12 +179,8 @@ export function AssignmentBlueprintEditor({
                     className="size-9.5 p-0"
                     aria-label={`Move question ${String(index + 1)} up`}
                     disabled={index === 0}
-                    onClick={() => {
-                      if (index > 0) {
-                        const next = [...items];
-                        [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                        onChange(next);
-                      }
+                    onClick={(event) => {
+                      moveItem(event, index, -1);
                     }}
                   >
                     <ArrowUp className="size-4" />
@@ -169,12 +191,8 @@ export function AssignmentBlueprintEditor({
                     className="size-9.5 p-0"
                     aria-label={`Move question ${String(index + 1)} down`}
                     disabled={index === items.length - 1}
-                    onClick={() => {
-                      if (index < items.length - 1) {
-                        const next = [...items];
-                        [next[index], next[index + 1]] = [next[index + 1], next[index]];
-                        onChange(next);
-                      }
+                    onClick={(event) => {
+                      moveItem(event, index, 1);
                     }}
                   >
                     <ArrowDown className="size-4" />
@@ -252,7 +270,6 @@ export function AssignmentBlueprintEditor({
         confirmLabel="Remove"
         onConfirm={() => {
           if (removing !== null) removeItem(removing);
-          setRemoving(null);
         }}
         onCancel={() => {
           setRemoving(null);

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { assetKeys } from '@/features/admin/assets/queries';
 import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
 import {
@@ -52,6 +53,9 @@ function useInvalidateLessons() {
       // Keep these keys in sync with the course and module query-key factories.
       queryClient.invalidateQueries({ queryKey: ['course-modules'] }),
       queryClient.invalidateQueries({ queryKey: ['courses'] }),
+      // "Where it's used" on an asset. Not every asset key: that would reload the open media.
+      queryClient.invalidateQueries({ queryKey: [...assetKeys.all, 'detail'] }),
+      queryClient.invalidateQueries({ queryKey: [...assetKeys.all, 'list'] }),
     ]);
 }
 
@@ -61,6 +65,7 @@ export function useCreateLesson() {
     mutationFn: ({ moduleId, body }: { moduleId: string; body: CreateLessonPayload }) =>
       createLesson(moduleId, body),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 

@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { deliveryReadKeys } from '@/features/deliveries/queries';
+import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
 import {
   createSubscription,
   fetchSubscription,
@@ -65,6 +66,7 @@ export function useCreateSubscription() {
   return useMutation({
     mutationFn: (payload: CreateSubscriptionPayload) => createSubscription(payload),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 
@@ -74,6 +76,7 @@ export function useUpdateSubscription() {
     mutationFn: ({ id, body }: { id: string; body: UpdateSubscriptionPayload }) =>
       updateSubscription(id, body),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 
@@ -83,6 +86,7 @@ export function useRenewSubscription() {
     mutationFn: ({ id, body }: { id: string; body: RenewSubscriptionPayload }) =>
       renewSubscription(id, body),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 

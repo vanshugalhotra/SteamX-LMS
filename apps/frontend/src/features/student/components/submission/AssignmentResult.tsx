@@ -1,3 +1,4 @@
+import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAssignmentDefaults } from '@/features/assignments/queries';
 import { formatDate } from '@/lib/date-helper';
@@ -17,8 +18,18 @@ function RubricLevels({
 }) {
   const defaults = useAssignmentDefaults();
   if (defaults.isPending) return <Skeleton className="mt-4 h-16" />;
+  if (!defaults.data) {
+    return (
+      <ErrorState
+        className="mt-4"
+        error={defaults.error}
+        context="We couldn't load your rubric marks."
+        onRetry={() => void defaults.refetch()}
+      />
+    );
+  }
   const letterOf = (code: string | undefined) =>
-    defaults.data?.gradeLevels.find((level) => level.code === code)?.letter ?? code;
+    defaults.data.gradeLevels.find((level) => level.code === code)?.letter ?? code;
   return (
     <dl className="mt-4 grid gap-2 sm:grid-cols-2">
       {rubric.map(({ name }, index) => (

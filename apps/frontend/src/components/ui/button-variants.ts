@@ -1,7 +1,7 @@
 import { cva } from 'class-variance-authority';
 
 export const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress motion-reduce:transition-none',
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-busy:cursor-progress motion-reduce:transition-none',
   {
     variants: {
       variant: {
@@ -16,7 +16,8 @@ export const buttonVariants = cva(
         brand: 'bg-secondary text-secondary-foreground hover:bg-secondary/90',
       },
       size: {
-        sm: 'h-9 px-3 text-sm',
+        // Compact with a mouse, 44px for fingers.
+        sm: 'h-9 pointer-coarse:min-h-11 px-3 text-sm',
         default: 'h-11 px-4 text-sm',
         lg: 'h-12 px-6 text-base',
       },

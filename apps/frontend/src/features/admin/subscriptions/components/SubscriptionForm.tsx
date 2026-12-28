@@ -13,11 +13,12 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { formatDayMonthYear } from '@/lib/date-helper';
+import { oneYearTermEnd, todayInIndia } from '@/lib/india-date';
 import { PATHS } from '@/lib/paths';
 import { plural } from '@/lib/plural';
+import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { useCourses } from '@/features/admin/courses/queries';
 import { findOverlappingTerm } from '../api/api';
-import { oneYearTermEnd, todayInIndia } from '../model/dates';
 import { getRenewalStart, isRenewedWithoutGap } from '../model/rules';
 import type {
   CreateSubscriptionPayload,
@@ -72,15 +73,14 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
     { enabled: !subscription },
   );
   const [formError, setFormError] = useState<ActionFailure | null>(null);
-  /** An edit that ends access now, waiting for the admin to confirm it. */
-  const [endingNow, setEndingNow] = useState<SubscriptionFormValues | null>(null);
+  /** An edit that ends access sooner, waiting for the admin to confirm it. */
+  const [shortening, setShortening] = useState<SubscriptionFormValues | null>(null);
   const {
     register,
     control,
     handleSubmit,
     reset,
     setError,
-    setFocus,
     setValue,
     formState: { errors, dirtyFields, isDirty, isSubmitting },
   } = useForm<SubscriptionFormValues>({
@@ -105,6 +105,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
     resetOptions: { keepDirtyValues: true },
   });
   const busy = isSubmitting || create.isPending || renew.isPending || update.isPending;
+  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>(busy);
   const [startDate, endDate, maxDeliveries] = useWatch({
     control,
     name: ['startDate', 'endDate', 'maxDeliveries'],
@@ -145,22 +146,25 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
         hasMappedFieldError = true;
       }
     }
-    if (hasMappedFieldError) return;
+    if (hasMappedFieldError) {
+      focusFirstError();
+      return;
+    }
 
     if (hasErrorCode(error, API_ERROR_CODE.SUBSCRIPTION_OVERLAP)) {
       const field = mode === 'edit' ? 'endDate' : 'startDate';
       setError(field, { message: await describeOverlap(error, values) });
-      setFocus(field);
+      focusFirstError();
       return;
     }
     if (hasErrorCode(error, API_ERROR_CODE.SUBSCRIPTION_INVALID_DATE_RANGE)) {
       setError('endDate', { message: getErrorMessage(error) });
-      setFocus('endDate');
+      focusFirstError();
       return;
     }
     if (hasErrorCode(error, API_ERROR_CODE.DELIVERY_CAP_BELOW_ACTIVE)) {
       setError('maxDeliveries', { message: getErrorMessage(error) });
-      setFocus('maxDeliveries');
+      focusFirstError();
       return;
     }
     setFormError({ error });
@@ -208,15 +212,23 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
 
   const onSubmit = handleSubmit(async (values) => {
     if (busy) return;
-    if (mode === 'edit' && subscription?.status === 'ACTIVE' && values.endDate < today) {
-      setEndingNow(values);
+    if (
+      mode === 'edit' &&
+      subscription?.status === 'ACTIVE' &&
+      dirtyFields.endDate &&
+      values.endDate < subscription.endDate
+    ) {
+      setShortening(values);
       return;
     }
     await save(values);
   });
 
+  const endsNow = shortening !== null && shortening.endDate < today;
+
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={(event) => {
         void onSubmit(event);
@@ -283,18 +295,23 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
         }
       />
       <ConfirmDialog
-        open={endingNow !== null}
+        open={shortening !== null}
         tone="danger"
-        title="End access now?"
-        description={`The end date is before today. Access ends now. ${plural(activeDeliveries ?? 0, 'active delivery is', 'active deliveries are')} affected.`}
-        confirmLabel="End access"
+        title={endsNow ? 'End access now?' : 'End access earlier?'}
+        description={[
+          endsNow
+            ? `The end date is before today. ${subscription?.schoolName ?? 'The school'} loses ${subscription?.courseTitle ?? 'the course'} now.`
+            : `The last day of ${subscription?.courseTitle ?? 'the course'} for ${subscription?.schoolName ?? 'the school'} becomes ${formatDayMonthYear(shortening?.endDate ?? '')}, not ${formatDayMonthYear(subscription?.endDate ?? '')}.`,
+          `${plural(activeDeliveries ?? 0, 'active delivery is', 'active deliveries are')} affected.`,
+        ].join(' ')}
+        confirmLabel={endsNow ? 'End access' : 'Save new end date'}
         onConfirm={() => {
-          if (!endingNow) return;
-          setEndingNow(null);
-          void save(endingNow);
+          if (!shortening) return;
+          setShortening(null);
+          void save(shortening);
         }}
         onCancel={() => {
-          setEndingNow(null);
+          setShortening(null);
         }}
       />
     </form>

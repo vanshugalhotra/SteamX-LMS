@@ -98,10 +98,10 @@ Use tokens only. No hex values outside `index.css`.
 Use the shared components; don't restyle them per page. If a page needs something new, add it to the shared set first.
 
 - **`components/ui/`:**
-  - Actions: `Button` (`default` primary, `secondary`, `ghost`, `danger`, `dangerOutline`, `brand` navy for header panels; `loading` prop), `ButtonLink`, `CopyButton`, `ActionMenu` (dropdown), `Tooltip`.
-  - Form controls: `Input`, `Textarea`, `Select`, `PasswordInput`, `NewPasswordInput`, `Checkbox`/`Radio` (`choice.tsx`), `Switch`, `SegmentedControl`, `AsyncSelect`, `FormField`. `AsyncSelect` has a clear button; pass `initialLabel` when its value can come from the URL or a saved record.
+  - Actions: `Button` (`default` primary, `secondary`, `ghost`, `danger`, `dangerOutline`, `brand` navy for header panels; `loading` prop, which blocks clicks but keeps the focus), `ButtonLink`, `CopyButton`, `ActionMenu` (dropdown), `Tooltip`.
+  - Form controls: `Input`, `Textarea`, `Select`, `PasswordInput`, `NewPasswordInput`, `Checkbox` (`choice.tsx`), `Switch`, `SegmentedControl`, `AsyncSelect`, `FormField`. `AsyncSelect` has a clear button; pass `initialLabel` when its value can come from the URL or a saved record.
   - Data and status: `Table` (sortable, selectable, dense), `DataTable` (responsive card list; `getRowLink` makes the whole row open the record), `Pagination`, `Badge`, `StatusBadge`, `AvatarInitial`, `Progress`, `StatsCard`, `Card`.
-  - Feedback: `Alert`, `Toaster` (call `toast.*` from `sonner`, and `toastError` for a failed request), `Modal`, `ConfirmDialog` (`tone="danger"` for destructive actions), `EmptyState`, `RecordError` (edit and detail pages: not found, or failed to load), `ErrorState` (a failed load, with Retry when it can help), `ActionError` (a failed save, near the form or button), `Skeleton`, `Spinner`.
+  - Feedback: `Alert`, `Toaster` (call `toast.*` from `sonner`, and `toastError` for a failed request), `Modal`, `ConfirmDialog` (`tone="danger"` for destructive actions), `EmptyState`, `RecordError` (edit and detail pages: not found, or failed to load), `ErrorState` (a failed load, with Retry when it can help; a failed refetch keeps the loaded data, see `getLoadError`), `ActionError` (a failed save, near the form or button), `Skeleton`, `Spinner`.
   - Navigation: `Tabs`, `Breadcrumb`, `BackLink`.
 - **`components/form/`:** `FormPageLayout`, `FormSection`, `FormRenderer` (config-driven fields), `FormActions` (sticky save bar), `FormAccentBar` (logo-colour line on top of a form card), `UnsavedChangesGuard`.
 - **`components/list/`:** `ListPageHeader`, `SearchBox` and `ListToolbar` (status chips), `SortSelect`, `ListResults` (dims stale results, pagination), `ListError`, `ListEmptyState`, `DirectoryList`.
@@ -129,6 +129,7 @@ Use the shared components; don't restyle them per page. If a page needs somethin
   - The whole row or card opens the record.
   - Error state with a Retry button.
 - **Dangerous actions:** delete, deactivate, revoke and remove use a confirm dialog that names the thing and says what will happen.
+- **Focus:** when the focused control disappears (remove, move, close), move the focus to the nearest related control.
 - **Sensitive results:** a new account or a password reset is shown once, with a copy button and a "this will not be shown again" note.
 - **Feedback:** every action gets a toast or an inline message. No silent success or failure.
 - **Errors:** texts come from `lib/api-errors.ts`; never show codes, stack traces or backend messages. Show the request ID in small text, only for unexpected errors.

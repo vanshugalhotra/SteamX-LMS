@@ -23,7 +23,11 @@ export function StudentCoursesPage() {
         </p>
       </header>
       {coursesQuery.data ? (
-        <StudentCourseCards courses={coursesQuery.data} details={detailsQuery.data} />
+        <StudentCourseCards
+          courses={coursesQuery.data}
+          details={detailsQuery.data}
+          headingLevel={2}
+        />
       ) : coursesQuery.isError ? (
         <ErrorState
           error={coursesQuery.error}

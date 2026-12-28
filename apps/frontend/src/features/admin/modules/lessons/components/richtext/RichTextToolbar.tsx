@@ -63,6 +63,7 @@ function ToolPopover({
   onOpenChange,
   label,
   disabled,
+  pressed,
   trigger,
   children,
 }: {
@@ -70,6 +71,8 @@ function ToolPopover({
   onOpenChange: (open: boolean) => void;
   label: string;
   disabled: boolean;
+  /** The caret is in text that already has this format. */
+  pressed?: boolean;
   trigger: ReactNode;
   children: ReactNode;
 }) {
@@ -81,6 +84,7 @@ function ToolPopover({
         data-tip={label}
         data-toolbar-item
         disabled={disabled}
+        aria-pressed={pressed}
         onMouseDown={keepSelection}
       >
         {trigger}
@@ -364,7 +368,12 @@ export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled
       <i className="le-dv" aria-hidden="true" />
       {action('bulletList')}
       {action('taskList')}
-      <ToolPopover {...popoverProps('link')} label="Link" trigger={<LessonIcon name="link" />}>
+      <ToolPopover
+        {...popoverProps('link')}
+        label="Link"
+        pressed={state.link}
+        trigger={<LessonIcon name="link" />}
+      >
         <LinkForm
           editor={editor}
           onClose={() => {

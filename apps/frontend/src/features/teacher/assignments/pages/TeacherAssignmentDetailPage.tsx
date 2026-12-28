@@ -11,6 +11,7 @@ import type { Delivery } from '@/features/deliveries/model/types';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
 import { isTeacherDashboard } from '@/features/teacher/dashboard/return-path';
 import { formatDateTime } from '@/lib/date-helper';
+import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { AssignmentActions } from '../components/AssignmentActions';
 import { AssignmentVisibility } from '../components/AssignmentVisibility';
@@ -97,21 +98,22 @@ export function TeacherAssignmentDetailPage() {
     (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);
   const fromDashboard = isTeacherDashboard(backTo);
   const status = assignment.data && ASSIGNMENT_STATUS[assignment.data.status];
+  const loadError = getLoadError(assignment) ?? getLoadError(delivery);
 
   let content;
   if (!id || !assignmentId) {
     content = <Alert>Assignment not found.</Alert>;
-  } else if (assignment.isError || delivery.isError) {
+  } else if (loadError) {
     content = (
       <RecordError
         resource="Assignment"
-        error={assignment.error ?? delivery.error}
+        error={loadError}
         backTo={backTo}
         backLabel={fromDashboard ? 'Back to dashboard' : 'Back to assignments'}
         onRetry={() => void Promise.all([assignment.refetch(), delivery.refetch()])}
       />
     );
-  } else if (assignment.isPending || delivery.isPending) {
+  } else if (!assignment.data || !delivery.data) {
     content = (
       <p role="status" aria-label="Loading assignment" className="p-8 text-center text-sm">
         Loading assignment…

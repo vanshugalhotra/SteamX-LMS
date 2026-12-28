@@ -84,7 +84,10 @@ export function ResetCredentialDialog({
   return (
     <dialog
       ref={dialogRef}
-      onClose={handleClose}
+      onClose={(event) => {
+        // React also reports the `close` of a dialog inside this one.
+        if (event.target === event.currentTarget) handleClose();
+      }}
       onCancel={(event) => {
         if (busy) event.preventDefault();
       }}

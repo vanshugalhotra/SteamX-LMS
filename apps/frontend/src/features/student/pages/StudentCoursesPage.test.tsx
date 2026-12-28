@@ -79,13 +79,14 @@ describe('StudentCoursesPage', () => {
     renderCourses();
 
     await screen.findByText('Drones');
-    expect(screen.getAllByRole('heading', { level: 3 }).map((item) => item.textContent)).toEqual([
+    // No level is skipped below the page title, and ended courses sit under "Access ended".
+    expect(screen.getAllByRole('heading', { level: 2 }).map((item) => item.textContent)).toEqual([
       'Drones',
       'Coding',
       'Biology',
       'Access ended',
-      'Archery',
     ]);
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Archery');
   });
 
   it('opens the next lesson from the button and the course page from the title', async () => {

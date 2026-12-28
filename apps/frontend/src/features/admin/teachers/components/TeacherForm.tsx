@@ -13,6 +13,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { PATHS } from '@/lib/paths';
 import { meetsPasswordRules } from '@/lib/password-policy';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
@@ -83,7 +84,6 @@ export function TeacherForm({
     handleSubmit,
     reset,
     setError,
-    setFocus,
     setValue,
     getValues,
     formState: { errors, dirtyFields, isDirty, isSubmitting },
@@ -100,6 +100,10 @@ export function TeacherForm({
   }, [teacher, schoolName, reset]);
 
   const busy = isSubmitting || create.isPending || update.isPending || updateStatus.isPending;
+  // The page behind an open dialog can't take focus either.
+  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>(
+    busy || confirmingDeactivation,
+  );
   const values = useWatch({
     control,
     defaultValue: toDefaults(teacher, schoolName, presetSchool?.id),
@@ -123,12 +127,12 @@ export function TeacherForm({
       hasErrorCode(error, API_ERROR_CODE.SCHOOL_INACTIVE)
     ) {
       setError('schoolId', { message: getErrorMessage(error) });
-      setFocus('schoolId');
+      focusFirstError();
       return;
     }
     if (hasErrorCode(error, API_ERROR_CODE.EMAIL_TAKEN)) {
       setError('email', { message: getErrorMessage(error) });
-      setFocus('email');
+      focusFirstError();
       return;
     }
     const fieldErrors = getFieldErrors(error);
@@ -137,6 +141,7 @@ export function TeacherForm({
       for (const field of known) {
         setError(field as keyof TeacherFormValues, { message: fieldErrors[field] });
       }
+      focusFirstError();
       return;
     }
     // Includes password policy violations, one line per broken rule.
@@ -210,6 +215,7 @@ export function TeacherForm({
     <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
       <div className="min-w-0 space-y-4">
         <form
+          ref={formRef}
           noValidate
           onSubmit={(e) => {
             void onSubmit(e);
@@ -316,8 +322,8 @@ export function TeacherForm({
           onDone?.();
         }}
       />
-      {/* Once the slip shows, the account exists and there is nothing left to save. */}
-      <UnsavedChangesGuard when={isDirty && !isSubmitting && slip === null} />
+      {/* Once the slip shows, the account exists and the slip has its own guard. */}
+      {slip === null && <UnsavedChangesGuard when={isDirty && !isSubmitting} />}
       <ConfirmDialog
         open={confirmingDeactivation}
         tone="danger"

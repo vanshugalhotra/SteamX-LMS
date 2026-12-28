@@ -75,6 +75,7 @@ interface AsyncFieldProps<T extends FieldValues> {
   disabled: boolean;
   aria: AriaProps;
   onSelectOption?: (option: AsyncOption) => void;
+  onValueChange?: (value: string) => void;
 }
 
 /** Own component because useWatch is a hook and cannot be called inside the fields loop. */
@@ -85,6 +86,7 @@ function AsyncField<T extends FieldValues>({
   disabled,
   aria,
   onSelectOption,
+  onValueChange,
 }: AsyncFieldProps<T>) {
   const watched: unknown = useWatch({ control, name: field.dependsOn ?? field.name });
   const context = field.dependsOn && typeof watched === 'string' ? watched : '';
@@ -96,8 +98,12 @@ function AsyncField<T extends FieldValues>({
       render={({ field: f }) => (
         <AsyncSelect
           {...aria}
+          ref={f.ref}
           value={typeof f.value === 'string' ? f.value : ''}
-          onChange={f.onChange}
+          onChange={(value) => {
+            f.onChange(value);
+            onValueChange?.(value);
+          }}
           onSelectOption={onSelectOption}
           useSearch={useSearch}
           searchContext={context}
@@ -142,6 +148,8 @@ interface FormRendererProps<T extends FieldValues> {
   errors: FieldErrors<T>;
   disabled?: boolean;
   onAsyncSelectOption?: (fieldName: Path<T>, option: AsyncOption) => void;
+  /** The user picked or cleared an `async-select`. */
+  onAsyncSelectChange?: (fieldName: Path<T>, value: string) => void;
 }
 
 export function FormRenderer<T extends FieldValues>({
@@ -151,6 +159,7 @@ export function FormRenderer<T extends FieldValues>({
   errors,
   disabled,
   onAsyncSelectOption,
+  onAsyncSelectChange,
 }: FormRendererProps<T>) {
   const errorMap = errors as Record<string, { message?: unknown } | undefined>;
 
@@ -178,6 +187,7 @@ export function FormRenderer<T extends FieldValues>({
                       disabled={isDisabled}
                       aria={aria}
                       onSelectOption={(option) => onAsyncSelectOption?.(field.name, option)}
+                      onValueChange={(value) => onAsyncSelectChange?.(field.name, value)}
                     />
                   );
                 }

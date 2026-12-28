@@ -56,12 +56,36 @@ describe('asset action hooks', () => {
     const { result } = renderHook(() => useToggleAssetStatus(), { wrapper: createWrapper() });
 
     act(() => {
-      result.current.toggleStatus({ id: 'asset-1', status: 'ACTIVE' });
+      void result.current.toggleStatus({ id: 'asset-1', status: 'ACTIVE' });
     });
 
     await waitFor(() => {
       expect(updateAssetStatus).toHaveBeenCalledWith('asset-1', 'ARCHIVED');
       expect(toastSuccess).toHaveBeenCalledWith('Asset archived');
+    });
+  });
+
+  it('reports a failed change even when another one was started after it', async () => {
+    let failFirst: (error: Error) => void = () => undefined;
+    updateAssetStatus
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          failFirst = reject;
+        }),
+      )
+      .mockResolvedValueOnce({});
+    const { result } = renderHook(() => useToggleAssetStatus(), { wrapper: createWrapper() });
+
+    act(() => {
+      void result.current.toggleStatus({ id: 'asset-1', status: 'ACTIVE' });
+    });
+    act(() => {
+      void result.current.toggleStatus({ id: 'asset-2', status: 'ACTIVE' });
+    });
+    failFirst(new ApiError(500, 'Broken'));
+
+    await waitFor(() => {
+      expect(toastError).toHaveBeenCalledOnce();
     });
   });
 

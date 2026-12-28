@@ -32,6 +32,7 @@ their own school (see [Access & scope](./access.md)). See Swagger at `/api/docs`
   count links to the list with the same filter. Counts are for active records; classes have no status.
 - **After creating a school**, the admin is offered the next steps. Class, teacher and subscription forms
   accept `?schoolId=` and ignore a school that is unknown or inactive.
+- **Activating a school** asks first, because its users can sign in again at once.
 - **Contact phone** format is checked in the frontend only, and only when the value was changed.
 
 ## List

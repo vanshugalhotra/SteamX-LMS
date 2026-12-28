@@ -50,7 +50,10 @@ export function StudentLessonPage() {
       setOutlineOpen(open);
     });
     // On small screens the outline opens below the lesson, out of sight.
-    if (open && outlineRef.current && !hasRoomForOutline()) scrollToElement(outlineRef.current);
+    if (open && outlineRef.current && !hasRoomForOutline()) {
+      scrollToElement(outlineRef.current);
+      outlineRef.current.focus({ preventScroll: true });
+    }
   };
 
   // A failed background reload keeps the lesson; lost access does not.
@@ -161,7 +164,8 @@ export function StudentLessonPage() {
           id="student-course-outline"
           ref={outlineRef}
           hidden={!outlineOpen}
-          className="min-w-0 scroll-mt-20"
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-20 outline-none"
         >
           <StudentLearningOutline
             heading={course.title}

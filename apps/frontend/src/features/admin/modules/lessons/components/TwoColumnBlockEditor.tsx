@@ -1,9 +1,11 @@
 // Editor for two-column blocks: spacing and split controls plus one child block per column.
-import type { CSSProperties, ReactNode } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { COLUMN_GAP_PX, COLUMN_SPLIT_TRACKS } from '@/components/lesson-content/content-options';
 import { LessonIcon } from '@/components/lesson-content/lesson-icons';
 import {
   ADDABLE_BLOCKS,
+  BLOCK_FOCUS_TARGET,
   COLUMN_GAPS,
   COLUMN_SPLITS,
   type BlockContentField,
@@ -45,6 +47,8 @@ export function TwoColumnBlockEditor({
   const gap = COLUMN_GAPS.find((item) => item === block.content.gap) ?? 'medium';
   const split = COLUMN_SPLITS.find((item) => item === block.content.split) ?? '50-50';
 
+  const columnRefs = useRef<(HTMLElement | null)[]>([]);
+
   return (
     <div>
       <div className="le-ctl">
@@ -79,7 +83,14 @@ export function TwoColumnBlockEditor({
           const child = columns[column];
           const columnLabel = `Column ${String(column + 1)}`;
           return (
-            <section key={column} aria-label={columnLabel} className="le-col">
+            <section
+              key={column}
+              ref={(section) => {
+                columnRefs.current[column] = section;
+              }}
+              aria-label={columnLabel}
+              className="le-col"
+            >
               <h4>{columnLabel}</h4>
               {child ? (
                 <BlockCard
@@ -91,7 +102,11 @@ export function TwoColumnBlockEditor({
                   invalid={invalidIds.includes(child.id)}
                   contextLabel={columnLabel.toLowerCase()}
                   onRemove={() => {
-                    onRemove(child.id);
+                    flushSync(() => {
+                      onRemove(child.id);
+                    });
+                    // The pressed button is gone; the "Add a block" button takes its place.
+                    columnRefs.current[column]?.querySelector('button')?.focus();
                   }}
                 >
                   {renderBlock(child, column)}
@@ -107,7 +122,12 @@ export function TwoColumnBlockEditor({
                   label={`Add block to ${columnLabel.toLowerCase()}`}
                   className="le-sl"
                   onSelect={(create) => {
-                    onAdd(block.id, column, create());
+                    flushSync(() => {
+                      onAdd(block.id, column, create());
+                    });
+                    columnRefs.current[column]
+                      ?.querySelector<HTMLElement>(BLOCK_FOCUS_TARGET)
+                      ?.focus();
                   }}
                 >
                   <LessonIcon name="plus" />

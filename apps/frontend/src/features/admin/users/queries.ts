@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { refreshAfterDelete } from '@/lib/refresh-after-delete';
+import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
 import { useMemo } from 'react';
 import {
   createAdmin,
@@ -149,9 +150,11 @@ export function useCreateStudent() {
 
 export function useUpdateUser() {
   const invalidate = useInvalidateChangedUser();
+  const refresh = useInvalidateUsers();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateUserPayload }) => updateUser(id, body),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(refresh),
   });
 }
 
@@ -161,6 +164,7 @@ export function useUpdateUserStatus() {
     mutationFn: ({ id, status }: { id: string; status: UserStatus }) =>
       updateUserStatus(id, status),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 

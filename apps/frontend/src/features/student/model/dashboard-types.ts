@@ -20,7 +20,7 @@ export interface StudentDashboardCourse {
   nextDueAt: string | null;
 }
 
-export type StudentDashboardAssignmentStatus = 'OVERDUE' | 'DUE_SOON' | 'PENDING';
+type StudentDashboardAssignmentStatus = 'OVERDUE' | 'DUE_SOON' | 'PENDING';
 
 export interface StudentDashboardAssignment {
   assignmentId: string;

@@ -275,7 +275,9 @@ describe('SubscriptionForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'End access now?' });
-    expect(dialog).toHaveTextContent('Access ends now. 2 active deliveries are affected.');
+    expect(dialog).toHaveTextContent(
+      'The end date is before today. Greenfield School loses Robotics now. 2 active deliveries are affected.',
+    );
     expect(updateMutateAsyncMock).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'End access' }));
@@ -355,7 +357,7 @@ describe('SubscriptionForm', () => {
     });
   });
 
-  it('saves without asking when the last day is today', async () => {
+  it('asks before an edit ends access sooner, and names the school, course and new last day', async () => {
     const user = userEvent.setup();
     render(
       <SubscriptionForm
@@ -366,8 +368,15 @@ describe('SubscriptionForm', () => {
       />,
       { wrapper: TestRouter },
     );
-    fireEvent.change(screen.getByLabelText('End date *'), { target: { value: '2026-12-26' } });
+    fireEvent.change(screen.getByLabelText('End date *'), { target: { value: '2027-01-05' } });
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'End access earlier?' });
+    expect(dialog).toHaveTextContent(
+      'The last day of Robotics for Greenfield School becomes 5 Jan 2027, not 30 Jun 2027.',
+    );
+    expect(updateMutateAsyncMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save new end date' }));
 
     await waitFor(() => {
       expect(updateMutateAsyncMock).toHaveBeenCalled();

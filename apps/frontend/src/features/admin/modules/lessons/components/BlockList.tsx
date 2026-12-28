@@ -1,5 +1,6 @@
 // The lesson canvas: block cards with insert points between them and the add-block grid at the end.
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { JSONContent } from '@tiptap/react';
 import { Alert } from '@/components/ui/alert';
 import { useDragReorder } from '@/lib/use-drag-reorder';
@@ -7,6 +8,7 @@ import type { Asset } from '@/features/admin/assets/model/types';
 import { LESSON_BLOCKS_WARNING, LESSON_MAX_BLOCKS } from '../config/lessons.config';
 import {
   ADDABLE_BLOCKS,
+  BLOCK_FOCUS_TARGET,
   blockAnchorId,
   canDuplicateBlock,
   countBlocks,
@@ -20,7 +22,6 @@ import { BlockInsertDivider, BlockTile } from './BlockTypeMenu';
 import { BlockRenderer } from './BlockRenderer';
 
 const NEW_BLOCK_HIGHLIGHT_MS = 1500;
-const FOCUS_TARGET = '.ProseMirror[contenteditable="true"], input, .le-ph button';
 
 function AddBlockGrid({
   disabled,
@@ -96,6 +97,7 @@ export function BlockList({
     onReorder,
   );
   const [recentId, setRecentId] = useState<string | null>(null);
+  const rootRef = useRef<HTMLElement>(null);
   const recentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const invalidIds = [...incompleteIds, ...invalidAccordionIds];
 
@@ -104,7 +106,7 @@ export function BlockList({
     if (!recentId) return;
     const element = document.getElementById(blockAnchorId(recentId));
     element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    element?.querySelector<HTMLElement>(FOCUS_TARGET)?.focus({ preventScroll: true });
+    element?.querySelector<HTMLElement>(BLOCK_FOCUS_TARGET)?.focus({ preventScroll: true });
     recentTimer.current = setTimeout(() => {
       setRecentId(null);
     }, NEW_BLOCK_HIGHLIGHT_MS);
@@ -119,9 +121,21 @@ export function BlockList({
     setRecentId(block.id);
   };
 
+  const remove = (index: number) => {
+    // The pressed button goes away with its block: go to the next block, or to the add buttons.
+    const next = blocks.at(index + 1) ?? (index > 0 ? blocks[index - 1] : undefined);
+    flushSync(() => {
+      onRemove(blocks[index].id);
+    });
+    const target = next
+      ? document.getElementById(blockAnchorId(next.id))
+      : rootRef.current?.querySelector('.le-add');
+    target?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+  };
+
   if (blocks.length === 0) {
     return (
-      <section className="le-empty">
+      <section ref={rootRef} className="le-empty">
         <h2>This lesson is empty</h2>
         <p>Add your first block. Mix text, media and layouts, then reorder them as you go.</p>
         <AddBlockGrid
@@ -135,7 +149,7 @@ export function BlockList({
   }
 
   return (
-    <section aria-label="Lesson content">
+    <section ref={rootRef} aria-label="Lesson content">
       {blocks.map((block, index) => (
         <div key={block.id} {...drag.itemProps(block.id)}>
           {index > 0 && (
@@ -168,7 +182,7 @@ export function BlockList({
               onMove(index, direction);
             }}
             onRemove={() => {
-              onRemove(block.id);
+              remove(index);
             }}
             onDuplicate={() => {
               onDuplicate(block.id);

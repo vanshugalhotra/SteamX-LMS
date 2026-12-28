@@ -7,6 +7,7 @@ import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormActions } from '@/components/form/FormActions';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
+import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { getClassSectionFields } from '../config/class-sections.config';
 import {
   createClassSectionSchema,
@@ -70,6 +71,7 @@ export function ClassSectionForm({
   }, [section, schoolName, reset]);
 
   const busy = isSubmitting || create.isPending || update.isPending;
+  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>(busy);
   const values = useWatch({ control });
   const requiredValues = section
     ? [values.className ?? '', values.sectionName ?? '']
@@ -105,6 +107,7 @@ export function ClassSectionForm({
     } catch (error) {
       if (hasErrorCode(error, API_ERROR_CODE.CLASS_SECTION_EXISTS)) {
         setError('className', { message: getErrorMessage(error) });
+        focusFirstError();
         return;
       }
       setFormError({ error });
@@ -127,6 +130,7 @@ export function ClassSectionForm({
       }
     >
       <form
+        ref={formRef}
         noValidate
         onSubmit={(e) => {
           void onSubmit(e);

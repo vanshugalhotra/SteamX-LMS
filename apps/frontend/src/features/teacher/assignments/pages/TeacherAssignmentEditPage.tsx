@@ -22,7 +22,7 @@ import { DeliveryBlockedNotice } from '@/features/deliveries/components/Delivery
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import type { Delivery } from '@/features/deliveries/model/types';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
-import { getFieldErrors } from '@/lib/api-errors';
+import { getFieldErrors, getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import {
@@ -215,23 +215,25 @@ export function TeacherAssignmentEditPage() {
   const delivery = useDelivery(id);
   const defaults = useAssignmentDefaults();
   const status = assignment.data && ASSIGNMENT_STATUS[assignment.data.status];
+  const loadError = getLoadError(assignment) ?? getLoadError(delivery);
+  const defaultsError = getLoadError(defaults);
 
   let content;
   if (!id || !assignmentId) {
     content = <Alert>Assignment not found.</Alert>;
-  } else if (assignment.isError || delivery.isError) {
+  } else if (loadError) {
     content = (
       <RecordError
         resource="Assignment"
-        error={assignment.error ?? delivery.error}
+        error={loadError}
         backTo={from}
         backLabel="Back to assignments"
         onRetry={() => void Promise.all([assignment.refetch(), delivery.refetch()])}
       />
     );
-  } else if (defaults.isError) {
-    content = <ErrorState error={defaults.error} onRetry={() => void defaults.refetch()} />;
-  } else if (assignment.isPending || delivery.isPending || defaults.isPending) {
+  } else if (defaultsError) {
+    content = <ErrorState error={defaultsError} onRetry={() => void defaults.refetch()} />;
+  } else if (!assignment.data || !delivery.data || !defaults.data) {
     content = (
       <p role="status" aria-label="Loading assignment" className="p-8 text-center text-sm">
         Loading assignment…

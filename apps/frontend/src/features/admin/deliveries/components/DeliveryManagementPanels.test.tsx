@@ -91,10 +91,19 @@ describe('delivery management panels', () => {
     expect(screen.getAllByText('10 Nov 2026')).toHaveLength(2);
   });
 
+  it('says no other teacher was found, because assigned teachers are left out', async () => {
+    const user = userEvent.setup();
+    render(<DeliveryTeachersPanel delivery={delivery} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Search active teachers' }));
+    // Shown in the list and read out by the status line.
+    expect(screen.getAllByText('No other active teacher found.')).not.toHaveLength(0);
+  });
+
   it('warns only when the last teacher who can work is removed', async () => {
     const user = userEvent.setup();
     render(<DeliveryTeachersPanel delivery={delivery} />);
-    const [removeActive, removeInactive] = screen.getAllByRole('button', { name: 'Remove' });
+    const [removeActive, removeInactive] = screen.getAllByRole('button', { name: /^Remove .+/ });
 
     await user.click(removeInactive);
     expect(screen.getByRole('dialog')).toHaveTextContent('Submissions and grades stay.');

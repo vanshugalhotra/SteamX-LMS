@@ -14,6 +14,7 @@ import { FormActions } from '@/components/form/FormActions';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { meetsPasswordRules } from '@/lib/password-policy';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import type { User } from '../../users/model/types';
@@ -105,7 +106,6 @@ export function StudentForm({
     handleSubmit,
     reset,
     setError,
-    setFocus,
     setValue,
     getValues,
     formState: { errors, dirtyFields, isDirty, isSubmitting },
@@ -121,13 +121,13 @@ export function StudentForm({
     if (student) reset(toDefaults(student, schoolName), { keepDirtyValues: true });
   }, [student, schoolName, reset]);
 
-  // A class section belongs to one school, so choosing another school clears the class.
   const schoolId = useWatch({ control, name: 'schoolId' });
-  useEffect(() => {
-    if (!student) setValue('classSectionId', '');
-  }, [schoolId, student, setValue]);
 
   const busy = isSubmitting || create.isPending || update.isPending || updateStatus.isPending;
+  // The page behind an open dialog can't take focus either.
+  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>(
+    busy || confirmingDeactivation,
+  );
   const values = useWatch({
     control,
     defaultValue: toDefaults(student, schoolName, delivery?.schoolId),
@@ -165,7 +165,7 @@ export function StudentForm({
       hasErrorCode(error, API_ERROR_CODE.SCHOOL_INACTIVE)
     ) {
       setError('schoolId', { message: getErrorMessage(error) });
-      setFocus('schoolId');
+      focusFirstError();
       return;
     }
     const fieldErrors = getFieldErrors(error);
@@ -174,6 +174,7 @@ export function StudentForm({
       for (const field of known) {
         setError(field as keyof StudentFormValues, { message: fieldErrors[field] });
       }
+      focusFirstError();
       return;
     }
     // Includes password policy violations, one line per broken rule.
@@ -278,6 +279,7 @@ export function StudentForm({
     <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
       <div className="min-w-0 space-y-4">
         <form
+          ref={formRef}
           noValidate
           onSubmit={(e) => {
             void onSubmit(e);
@@ -312,6 +314,12 @@ export function StudentForm({
                         setSelectedSchool(option);
                       } else if (fieldName === 'classSectionId') {
                         setSelectedClass(option);
+                      }
+                    }}
+                    onAsyncSelectChange={(fieldName, value) => {
+                      // A class section belongs to one school.
+                      if (fieldName === 'schoolId' && value !== schoolId) {
+                        setValue('classSectionId', '');
                       }
                     }}
                   />
@@ -462,8 +470,8 @@ export function StudentForm({
           }}
         />
       )}
-      {/* Once the slip shows, the account exists and there is nothing left to save. */}
-      <UnsavedChangesGuard when={isDirty && !isSubmitting && slip === null} />
+      {/* Once the slip shows, the account exists and the slip has its own guard. */}
+      {slip === null && <UnsavedChangesGuard when={isDirty && !isSubmitting} />}
       <ConfirmDialog
         open={confirmingDeactivation}
         tone="danger"

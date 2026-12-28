@@ -105,7 +105,7 @@ export const API_ERROR_CODE = {
   FILE_TOO_LARGE: 'FILE_TOO_LARGE',
 } as const;
 
-export type ApiErrorCode = (typeof API_ERROR_CODE)[keyof typeof API_ERROR_CODE];
+type ApiErrorCode = (typeof API_ERROR_CODE)[keyof typeof API_ERROR_CODE];
 
 /** Default user-facing message per code. Adding a code above forces a message here. */
 const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
@@ -273,6 +273,14 @@ export function hasErrorCode(error: unknown, code: ApiErrorCode): boolean {
 /** True only for a 404 response. Unlike isNotFoundError, a 400 does not count. */
 export function isStatus404(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
+}
+
+/**
+ * The error to show in place of a page, or null. A failed reload keeps the data next to its error,
+ * so the page and anything typed on it stay, unless the record itself is gone.
+ */
+export function getLoadError(query: { data: unknown; error: unknown }): unknown {
+  return query.data === undefined || isStatus404(query.error) ? query.error : null;
 }
 
 /** True when a record page's id matches no record. A malformed id is rejected with 400. */

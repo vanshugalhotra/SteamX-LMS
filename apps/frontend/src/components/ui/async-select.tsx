@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from './input';
@@ -20,6 +20,8 @@ export interface AsyncSearchResult {
 }
 
 export interface AsyncSelectProps {
+  /** The text input, so a form can focus it. */
+  ref?: Ref<HTMLInputElement | null>;
   id?: string;
   value: string;
   onChange: (value: string) => void;
@@ -43,6 +45,7 @@ export interface AsyncSelectProps {
 }
 
 export function AsyncSelect({
+  ref,
   id,
   value,
   onChange,
@@ -59,7 +62,12 @@ export function AsyncSelect({
   ...aria
 }: AsyncSelectProps) {
   const listId = useId();
+  const clearId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  useImperativeHandle<HTMLInputElement | null, HTMLInputElement | null>(
+    ref,
+    () => inputRef.current,
+  );
   const [open, setOpen] = useState(false);
   /** What the user typed. Null until they type, and while the list is closed. */
   const [query, setQuery] = useState<string | null>(null);
@@ -174,7 +182,7 @@ export function AsyncSelect({
         maxLength={maxLength}
         placeholder={placeholder}
         disabled={disabled}
-        className={cn('pr-10', className)}
+        className={cn('pr-11', className)}
         onClick={(e) => {
           if (!open) e.currentTarget.select();
           openList();
@@ -190,15 +198,18 @@ export function AsyncSelect({
       />
       {value && !disabled ? (
         <button
+          id={clearId}
           type="button"
-          aria-label={`Clear ${aria['aria-label'] ?? 'selection'}`}
+          aria-label={aria['aria-label'] ? `Clear ${aria['aria-label']}` : 'Clear'}
+          // Inside a FormField: "Clear" and then the field's label.
+          aria-labelledby={id && !aria['aria-label'] ? `${clearId} ${id}-label` : undefined}
           onClick={() => {
             onChange('');
             setQuery(null);
             // This button disappears, so keep the focus in the control.
             inputRef.current?.focus();
           }}
-          className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring"
+          className="absolute top-1/2 right-0 grid size-11 -translate-y-1/2 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring"
         >
           <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </button>
