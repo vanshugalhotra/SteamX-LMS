@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { ClipboardList } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -57,6 +58,13 @@ function CourseGrades({ course }: { course: StudentLearningCourse }) {
   );
 }
 
+const TIPS = [
+  'Your average counts graded work only.',
+  'Multiple-choice results appear after the due date.',
+  'If you resubmit, your old answers, grade and feedback are deleted.',
+  'Is a grade missing? Ask your teacher. Your work is kept.',
+];
+
 export function StudentGradesPage() {
   const list = useUrlListParams();
   const [courseId, setCourseId] = list.id('course');
@@ -70,9 +78,12 @@ export function StudentGradesPage() {
   return (
     <section className={pageClass} aria-labelledby="student-grades-title">
       <header>
-        <h1 id="student-grades-title" tabIndex={-1} className={pageTitleClass}>
-          Grades
-        </h1>
+        <div className="flex items-center gap-1">
+          <h1 id="student-grades-title" tabIndex={-1} className={pageTitleClass}>
+            Grades
+          </h1>
+          <PageTips tips={TIPS} />
+        </div>
         <p className="mt-1 text-sm text-gray-600">
           Your marks and teacher feedback for each course.
         </p>

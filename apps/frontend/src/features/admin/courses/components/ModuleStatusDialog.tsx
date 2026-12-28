@@ -1,6 +1,7 @@
 /** Confirms publishing or archiving a module. A failure stays in the dialog. */
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { Alert } from '@/components/ui/alert';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { useUpdateCourseModuleStatus } from '@/features/admin/modules/queries';
@@ -14,11 +15,17 @@ function publishDescription(module: CourseOutlineModule): string {
   return module.status === 'DRAFT' ? `${description} It can’t go back to Draft.` : description;
 }
 
+/** Published lessons that students can open. Counts lessons, not deliveries. */
+function countReleased(module: CourseOutlineModule): number {
+  return module.lessons.filter(
+    (lesson) => lesson.status === 'ACTIVE' && isReleasedToStudents(lesson),
+  ).length;
+}
+
 function archiveDescription(module: CourseOutlineModule): string {
   const published = module.lessons.filter((lesson) => lesson.status === 'ACTIVE');
   if (published.length === 0) return 'You can publish the module again later.';
-  // Counts lessons, not deliveries: one delivery can have several of these lessons.
-  const released = published.filter(isReleasedToStudents).length;
+  const released = countReleased(module);
   return [
     `${plural(published.length, 'published lesson')} will be archived too.`,
     released > 0 &&
@@ -39,6 +46,7 @@ export function ModuleStatusDialog({ module, nextStatus, onClose }: ModuleStatus
   const updateStatus = useUpdateCourseModuleStatus();
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const publishing = nextStatus === 'ACTIVE';
+  const releasedCount = countReleased(module);
 
   const confirm = async () => {
     setFailure(null);
@@ -68,7 +76,13 @@ export function ModuleStatusDialog({ module, nextStatus, onClose }: ModuleStatus
         if (!updateStatus.isPending) onClose();
       }}
     >
-      {failure && <ActionError failure={failure} />}
+      {!publishing && releasedCount > 0 && (
+        <Alert variant="warning">
+          To hide these lessons from students, ask teachers to unrelease them first. Once archived,
+          they are no longer in the teachers’ release list.
+        </Alert>
+      )}
+      {failure && <ActionError failure={failure} className="mt-3" />}
     </ConfirmDialog>
   );
 }

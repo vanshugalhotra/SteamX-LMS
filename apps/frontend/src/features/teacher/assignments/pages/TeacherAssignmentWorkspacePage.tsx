@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { useQueries } from '@tanstack/react-query';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
@@ -48,6 +49,13 @@ function deliveryContext(delivery: Delivery) {
     ? `${delivery.displayName} · ${getDeliveryStatus(delivery).label}`
     : delivery.displayName;
 }
+
+const TIPS = [
+  'Check questions, correct answers and the due date before you publish. Questions are locked after the first submission.',
+  'An assignment linked to a lesson appears when that lesson is released.',
+  'Students see changes to a published assignment as soon as you save.',
+  'The system sends no emails. Tell students about new work and date changes yourself.',
+];
 
 export function TeacherAssignmentWorkspacePage() {
   const list = useUrlListParams();
@@ -129,9 +137,12 @@ export function TeacherAssignmentWorkspacePage() {
     <section className="space-y-6" aria-labelledby="teacher-assignment-workspace-title">
       <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
         <div className="relative max-w-2xl">
-          <h1 id="teacher-assignment-workspace-title" className="text-2xl font-semibold">
-            Assignments
-          </h1>
+          <div className="flex items-center gap-1">
+            <h1 id="teacher-assignment-workspace-title" className="text-2xl font-semibold">
+              Assignments
+            </h1>
+            <PageTips tips={TIPS} />
+          </div>
           <p className="mt-1 text-sm">Set work for your classes and grade it.</p>
           <div className="mt-6 flex flex-wrap gap-3">
             {numbers.map((number) => (

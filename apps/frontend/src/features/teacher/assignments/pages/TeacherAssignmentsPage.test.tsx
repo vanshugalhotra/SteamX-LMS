@@ -342,6 +342,7 @@ describe('TeacherAssignmentDetailPage', () => {
     const dialog = screen.getByRole('dialog');
     const publish = within(dialog).getByRole('button', { name: 'Publish' });
     expect(within(dialog).getByText('24 students will see this now.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Resubmission is on/)).toBeInTheDocument();
     expect(publish).toBeDisabled();
     await user.type(within(dialog).getByLabelText(/^Due date/), '2099-12-24T10:00');
     await user.click(publish);

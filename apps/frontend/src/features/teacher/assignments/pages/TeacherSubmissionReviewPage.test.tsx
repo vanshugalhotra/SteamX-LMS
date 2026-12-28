@@ -16,6 +16,7 @@ import {
   fetchTeacherSubmission,
   fetchTeacherSubmissionFileDownload,
   gradeTeacherSubmission,
+  updateDeliveryAssignment,
 } from '../api/api';
 import type { AssignmentDefaults } from '@/features/assignments/model/types';
 import type {
@@ -32,6 +33,7 @@ vi.mock('../api/api', () => ({
   fetchTeacherSubmission: vi.fn(),
   fetchTeacherSubmissionFileDownload: vi.fn(),
   gradeTeacherSubmission: vi.fn(),
+  updateDeliveryAssignment: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/features/deliveries/api/api', () => ({ fetchDelivery: vi.fn() }));
@@ -263,6 +265,33 @@ beforeEach(() => {
 });
 
 describe('Teacher submission review', () => {
+  it('warns that a resubmission deletes grades, and turns it off from here', async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateDeliveryAssignment).mockResolvedValue(assignment);
+    renderAt(PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'assignment-1'));
+    expect(await screen.findByText('Students can still resubmit')).toBeInTheDocument();
+
+    mockedFetchAssignment.mockResolvedValue({ ...assignment, allowResubmission: false });
+    await user.click(screen.getByRole('button', { name: 'Turn off' }));
+    expect(updateDeliveryAssignment).toHaveBeenCalledWith('delivery-1', 'assignment-1', {
+      allowResubmission: false,
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Students can still resubmit')).not.toBeInTheDocument();
+    });
+  });
+
+  it('does not warn about resubmission on a quiz, which is graded automatically', async () => {
+    mockedFetchAssignment.mockResolvedValue({
+      ...assignment,
+      items: assignment.items.filter(({ type }) => type === 'SINGLE_CHOICE'),
+    });
+    renderAt(PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'assignment-1'));
+    expect(await screen.findByRole('heading', { name: 'Aarav Mehta' })).toBeInTheDocument();
+    expect(await screen.findByText(/Robotics review/)).toBeInTheDocument();
+    expect(screen.queryByText('Students can still resubmit')).not.toBeInTheDocument();
+  });
+
   it('lists the class with grades, missing work and counts, and opens the first submission', async () => {
     const user = userEvent.setup();
     mockedFetchRoster.mockResolvedValue([gradedRow, missingRow, toGradeRow]);

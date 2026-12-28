@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { Plus } from 'lucide-react';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
@@ -16,6 +17,12 @@ import { CourseCard } from '../components/CourseCard';
 import { CourseHero } from '../components/CourseHero';
 import { useCourses } from '../queries';
 
+const TIPS = [
+  'Publish in order: course, module, lesson.',
+  'To stop offering a course, don’t create new subscriptions. Don’t archive a course while schools are using it.',
+  'Every school shares the same course. Changes reach all of them at once.',
+];
+
 export function CoursesPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', COURSE_STATUS_FILTERS);
@@ -32,7 +39,10 @@ export function CoursesPage() {
     <div className="space-y-6">
       <CourseHero>
         <div className="max-w-xl">
-          <h1 className="text-2xl font-semibold">Courses &amp; Lessons</h1>
+          <div className="flex items-center gap-1">
+            <h1 className="text-2xl font-semibold">Courses &amp; Lessons</h1>
+            <PageTips tips={TIPS} />
+          </div>
           <p className="mt-1 text-xs">
             Choose a course to manage its details and build its curriculum.
           </p>

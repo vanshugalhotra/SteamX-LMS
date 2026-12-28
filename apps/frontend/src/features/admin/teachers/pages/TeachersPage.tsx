@@ -21,6 +21,12 @@ import {
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('teachers');
 
+const TIPS = [
+  'Search before you add a teacher. Duplicate accounts can’t be merged.',
+  'A teacher sees a course only after you add them to its delivery.',
+  'Before you deactivate a teacher, add a replacement to their deliveries.',
+];
+
 export function TeachersPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
@@ -53,6 +59,7 @@ export function TeachersPage() {
         description="Manage teacher profiles and school assignments."
         addLabel="Add teacher"
         addTo={PATHS.admin.teacherNew}
+        tips={TIPS}
       />
 
       <div className="flex flex-wrap items-center gap-3">

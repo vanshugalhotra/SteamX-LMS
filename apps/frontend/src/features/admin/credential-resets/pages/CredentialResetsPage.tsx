@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { useState } from 'react';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
@@ -20,6 +21,12 @@ import {
 } from '../config/credential-resets.config';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('users');
+
+const TIPS = [
+  'Check the SteamX ID first. The old password stops working at once.',
+  'The new password is shown once. Print or copy it before you close the window.',
+  'The system sends no emails. Share the password yourself.',
+];
 
 export function CredentialResetsPage() {
   const [resetTarget, setResetTarget] = useState<UserListItem | null>(null);
@@ -48,7 +55,10 @@ export function CredentialResetsPage() {
     <>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold">Credential resets</h1>
+          <div className="flex items-center gap-1">
+            <h1 className="text-2xl font-semibold">Credential resets</h1>
+            <PageTips tips={TIPS} />
+          </div>
           <p className="mt-1 text-xs text-gray-600">
             Reset login credentials for teachers and students to enforce password changes
           </p>

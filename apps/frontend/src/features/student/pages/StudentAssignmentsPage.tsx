@@ -1,3 +1,4 @@
+import { PageTips } from '@/components/ui/page-tips';
 import { ClipboardList } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -32,6 +33,13 @@ function sortGroup(items: StudentAssignmentListItem[], group: AssignmentGroup) {
       : timeOf(b.submittedAt, 0) - timeOf(a.submittedAt, 0),
   );
 }
+
+const TIPS = [
+  'Submit before you close the tab. Files you chose are not kept until you submit.',
+  'You usually get one try. Each assignment says if you can resubmit.',
+  'You can still submit after the due date, but your work is marked late.',
+  'Joined the class late? Ask your teacher which older work to do.',
+];
 
 export function StudentAssignmentsPage() {
   const list = useUrlListParams();
@@ -115,9 +123,12 @@ export function StudentAssignmentsPage() {
 
   return (
     <section className={pageClass} aria-labelledby="student-assignments-title">
-      <h1 id="student-assignments-title" tabIndex={-1} className={pageTitleClass}>
-        Assignments
-      </h1>
+      <div className="flex items-center gap-1">
+        <h1 id="student-assignments-title" tabIndex={-1} className={pageTitleClass}>
+          Assignments
+        </h1>
+        <PageTips tips={TIPS} />
+      </div>
       {endedCourses.length > 0 && (
         <Alert variant="info" title={endedCourses.map(({ course }) => course.title).join(', ')}>
           {ACCESS_ENDED_MESSAGE}

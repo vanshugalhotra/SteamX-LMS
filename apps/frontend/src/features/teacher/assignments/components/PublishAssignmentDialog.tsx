@@ -110,6 +110,11 @@ export function PublishAssignmentDialog({
           )}
         </FormField>
       )}
+      {assignment.allowResubmission && (
+        <p className="mb-3 text-sm text-neutral-600">
+          Resubmission is on. A new submission deletes the old work and its grade.
+        </p>
+      )}
       <PastDueWarning dueAt={askDueDate ? dueAt : (assignment.dueAt ?? '')} />
     </ConfirmDialog>
   );
