@@ -33,7 +33,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isDirty, isSubmitting },
+    formState: { defaultValues, errors, isDirty, isSubmitting },
   } = useForm<CourseFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(courseSchema),
@@ -69,9 +69,18 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
     };
     try {
       if (course) {
-        await update.mutateAsync({ id: course.id, body });
+        // Only what changed here, so a newer change made elsewhere is not overwritten.
+        const changes = {
+          ...(values.title !== defaultValues?.title && { title: body.title }),
+          ...(values.description !== defaultValues?.description && {
+            description: body.description,
+          }),
+        };
+        if (Object.keys(changes).length > 0) {
+          await update.mutateAsync({ id: course.id, body: changes });
+          toast.success('Course changes saved');
+        }
         reset(values);
-        toast.success('Course changes saved');
       } else {
         const createdCourse = await create.mutateAsync(body);
         toast.success('Course created as a draft');

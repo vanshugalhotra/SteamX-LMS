@@ -31,5 +31,5 @@ export function fileRulesLabel({ allowedTypes, maxFiles, maxSizeMb }: FileRules)
     ...(allowedTypes.includes('PDF') ? ['PDF'] : []),
     ...(allowedTypes.includes('IMAGE') ? ['image'] : []),
   ].join(' or ');
-  return `${types || 'No file type chosen'}, up to ${plural(maxFiles, 'file')}, ${String(maxSizeMb)} MiB each`;
+  return `${types || 'No file type chosen'}, up to ${plural(maxFiles || 0, 'file')}, ${String(maxSizeMb || 0)} MiB each`;
 }

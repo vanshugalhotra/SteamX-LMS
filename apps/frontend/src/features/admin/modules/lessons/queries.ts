@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { refreshAfterDelete } from '@/lib/refresh-after-delete';
+import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
 import {
   createLesson,
   deleteLesson,
@@ -91,6 +92,7 @@ export function useUpdateLesson() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateLessonPayload }) => updateLesson(id, body),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 
@@ -100,6 +102,7 @@ export function useUpdateLessonStatus() {
     mutationFn: ({ id, status }: { id: string; status: ContentStatus }) =>
       updateLessonStatus(id, status),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 

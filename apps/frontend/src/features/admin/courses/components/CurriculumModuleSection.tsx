@@ -9,6 +9,7 @@ import { useDeleteLesson } from '@/features/admin/modules/lessons/queries';
 import { useDeleteCourseModule } from '@/features/admin/modules/queries';
 import { plural } from '@/lib/plural';
 import { useDragReorder, type DragHandleProps } from '@/lib/use-drag-reorder';
+import type { ContentStatus } from '@/lib/content-status';
 import { cn } from '@/lib/utils';
 import type { CourseOutlineLesson, CourseOutlineModule } from '../model/types';
 import { CurriculumLessonRow } from './CurriculumLessonRow';
@@ -20,6 +21,7 @@ type NextStatus = 'ACTIVE' | 'ARCHIVED';
 
 interface CurriculumModuleSectionProps {
   module: CourseOutlineModule;
+  courseStatus: ContentStatus;
   index: number;
   count: number;
   expanded: boolean;
@@ -38,6 +40,7 @@ interface CurriculumModuleSectionProps {
 
 export function CurriculumModuleSection({
   module,
+  courseStatus,
   index,
   count,
   expanded,
@@ -122,8 +125,14 @@ export function CurriculumModuleSection({
             ...(module.status !== 'ACTIVE'
               ? [
                   {
-                    label: module.status === 'ARCHIVED' ? 'Publish module again' : 'Publish module',
+                    label: [
+                      module.status === 'ARCHIVED' ? 'Publish module again' : 'Publish module',
+                      courseStatus !== 'ACTIVE' && 'publish the course first',
+                    ]
+                      .filter(Boolean)
+                      .join(' — '),
                     icon: Check,
+                    disabled: courseStatus !== 'ACTIVE',
                     onSelect: () => {
                       setNextStatus('ACTIVE');
                     },
@@ -168,6 +177,7 @@ export function CurriculumModuleSection({
             <CurriculumLessonRow
               key={lesson.id}
               lesson={lesson}
+              moduleStatus={module.status}
               index={lessonIndex}
               count={module.lessons.length}
               reordering={reordering}

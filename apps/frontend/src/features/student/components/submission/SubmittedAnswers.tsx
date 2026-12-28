@@ -38,7 +38,7 @@ export function SubmittedAnswers({
       <ol className="mt-4 grid gap-4">
         {detail.items.map((item) => (
           <QuestionCard key={item.id}>
-            <h3 className="text-sm font-semibold whitespace-pre-wrap wrap-break-word">
+            <h3 className="text-sm font-semibold whitespace-pre-wrap wrap-anywhere">
               {item.position}. {item.prompt}
             </h3>
             {item.type === 'FILE_UPLOAD' ? (

@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { RecordError } from '@/components/ui/record-error';
+import { getErrorKind, isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { toastError } from '@/lib/toast-error';
 import { useSchoolNames } from '../../schools/queries';
@@ -35,6 +36,13 @@ export function ClassSectionEditPage() {
       },
       onError: (e) => {
         setConfirming(false);
+        // Already deleted elsewhere: there is nothing left to edit.
+        if (getErrorKind(e) === 'not-found') {
+          void navigate(PATHS.admin.classSections, {
+            replace: true,
+            state: { discardChanges: true },
+          });
+        }
         toastError(
           e,
           {
@@ -47,6 +55,8 @@ export function ClassSectionEditPage() {
     });
   };
 
+  // A failed background refetch keeps the loaded form, unless the record is gone.
+  const failed = error && (!section || isStatus404(error));
   let content;
   if (isPending) {
     content = (
@@ -56,7 +66,7 @@ export function ClassSectionEditPage() {
         aria-label="Loading class section"
       />
     );
-  } else if (error) {
+  } else if (failed) {
     content = (
       <RecordError
         resource="Class section"
@@ -108,7 +118,7 @@ export function ClassSectionEditPage() {
     );
   }
 
-  if (isPending || error) {
+  if (isPending || failed) {
     content = <ClassSectionFormGrid currentId={section?.id}>{content}</ClassSectionFormGrid>;
   }
 

@@ -8,6 +8,8 @@ interface TemplateStatusDialogProps {
   /** Missing while a new template is not saved yet. */
   template?: AssignmentTemplateSummary;
   hasUnsavedChanges?: boolean;
+  /** Some question is unfinished, which would block reactivating an archived draft. */
+  incomplete?: boolean;
   pending: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -18,6 +20,7 @@ export function TemplateStatusDialog({
   nextStatus,
   template,
   hasUnsavedChanges = false,
+  incomplete = false,
   pending,
   onConfirm,
   onCancel,
@@ -31,7 +34,10 @@ export function TemplateStatusDialog({
     action = 'Archive';
     description = [
       usedIn && `${usedIn}.`,
-      'Teachers can no longer copy it and it becomes read-only. Copies already made are not affected. You can reactivate it later.',
+      'Teachers can no longer copy it and it becomes read-only. Copies already made are not affected.',
+      incomplete && template?.status === 'DRAFT'
+        ? "It isn't finished, so it can't be reactivated as it is."
+        : 'You can reactivate it later.',
       hasUnsavedChanges && 'Your unsaved changes will be lost.',
     ]
       .filter(Boolean)

@@ -9,7 +9,7 @@ export function AnswerMark({ isCorrect }: { isCorrect: boolean | null | undefine
 }
 
 export function QuestionCard({ children }: { children: ReactNode }) {
-  return <li className={rowClass}>{children}</li>;
+  return <li className={`${rowClass} min-w-0`}>{children}</li>;
 }
 
 export function QuestionError({ id, children }: { id: string; children: string | undefined }) {

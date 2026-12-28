@@ -176,6 +176,8 @@ export function useStudentLessonContent(deliveryId: string, lessonId: string, en
 export function useCompleteStudentLesson() {
   const queryClient = useQueryClient();
   return useMutation({
+    // Offline, fail with a message instead of waiting silently.
+    networkMode: 'always',
     mutationFn: ({ deliveryId, lessonId }: { deliveryId: string; lessonId: string }) =>
       completeStudentLesson(deliveryId, lessonId),
     onSuccess: async (_completion, { deliveryId }) => {
@@ -263,6 +265,7 @@ export function useStudentAssignmentDetail(deliveryId: string, assignmentId: str
     queryFn: () => fetchStudentAssignment(deliveryId, assignmentId),
     enabled: Boolean(deliveryId && assignmentId),
     retry: false,
+    ...ALWAYS_FRESH,
   });
 }
 

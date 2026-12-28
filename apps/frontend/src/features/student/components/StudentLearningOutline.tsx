@@ -94,7 +94,9 @@ export function StudentLearningOutline({
                   {complete ? <Check className="size-4" aria-hidden="true" /> : index + 1}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{module.title}</span>
+                  <span className="block wrap-break-word text-sm font-semibold">
+                    {module.title}
+                  </span>
                   <span className="text-xs text-gray-600">
                     {moduleCompleted} of {module.lessons.length} lessons
                   </span>
@@ -123,7 +125,7 @@ export function StudentLearningOutline({
                       ) : (
                         <Circle className="size-4.5 shrink-0 text-gray-400" aria-hidden="true" />
                       )}
-                      <span className="min-w-0 flex-1">{lesson.title}</span>
+                      <span className="min-w-0 flex-1 wrap-break-word">{lesson.title}</span>
                       <span className="shrink-0 text-xs text-gray-500">
                         {lesson.completed ? 'Complete' : 'Incomplete'}
                       </span>

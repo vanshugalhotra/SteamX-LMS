@@ -80,7 +80,7 @@ export function StudentGradesPage() {
 
       {coursesQuery.isPending ? (
         <div role="status" aria-label="Loading courses" className={`${loadingClass} h-32`} />
-      ) : coursesQuery.isError ? (
+      ) : coursesQuery.isError && !coursesQuery.data ? (
         <ErrorState error={coursesQuery.error} onRetry={() => void coursesQuery.refetch()} />
       ) : !selected ? (
         <EmptyState

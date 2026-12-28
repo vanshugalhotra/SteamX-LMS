@@ -603,3 +603,17 @@
     min-height: 0;
   }
 }
+
+/* Keep the page still behind an open modal dialog. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
+dialog {
+  overscroll-behavior: contain;
+}
+
+/* Keeps viewer controls under the sticky header. Not while expanded, which must cover it. */
+.watermark-container:not(.watermark-expanded):not(:fullscreen) {
+  isolation: isolate;
+}

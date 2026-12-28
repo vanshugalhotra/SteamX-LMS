@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Link, Route, Routes } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthProfile } from '@/features/auth/api/api';
 import { sessionQueryOptions } from '@/features/auth/queries';
 import { ApiError } from '@/lib/api-client';
@@ -156,6 +156,8 @@ function renderDetail(studentId = 'student-1') {
   return render(
     <TestRouter initialEntries={[PATHS.student.assignment(course.deliveryId, detail.id)]}>
       <QueryClientProvider client={queryClient}>
+        <Link to={PATHS.student.assignment(course.deliveryId, detail.id)}>First one</Link>
+        <Link to={PATHS.student.assignment(course.deliveryId, 'other')}>Other one</Link>
         <Routes>
           <Route
             path={`${PATHS.student.assignments}/:deliveryId/:assignmentId`}
@@ -492,5 +494,133 @@ describe('File questions', () => {
     expect(await screen.findByLabelText(/Upload your project/)).toBeDisabled();
     await user.click(await submitButton());
     expect(mockedSubmit).not.toHaveBeenCalled();
+  });
+});
+
+/** The student comes back to the tab, which reloads the assignment. */
+function returnToTab() {
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
+}
+
+describe('Unsent work', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it('is not carried into another assignment, and neither is the banner', async () => {
+    mockedFetchDetail.mockImplementation((_delivery, id) =>
+      Promise.resolve({ ...detail, id, title: `Quiz ${id}`, items: [textItem] }),
+    );
+    const user = userEvent.setup();
+    renderDetail();
+
+    // Both are opened once, so the second one comes straight from the cache.
+    await screen.findByRole('textbox');
+    await user.click(screen.getByRole('link', { name: 'Other one' }));
+    await screen.findByRole('heading', { name: 'Quiz other' });
+    await user.click(screen.getByRole('link', { name: 'First one' }));
+    await user.type(await screen.findByRole('textbox'), 'Only for the first');
+    await user.click(screen.getByRole('link', { name: 'Other one' }));
+    await user.click(await screen.findByRole('button', { name: 'Leave' }));
+
+    await screen.findByRole('heading', { name: 'Quiz other' });
+    expect(screen.getByRole('textbox')).toHaveValue('');
+
+    await user.type(screen.getByRole('textbox'), 'Sent');
+    await user.click(await submitButton());
+    expect(await screen.findByText(/^Submitted /, { selector: 'div' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'First one' }));
+    await screen.findByRole('heading', { name: `Quiz ${detail.id}` });
+    expect(screen.queryByText(/^Submitted /, { selector: 'div' })).not.toBeInTheDocument();
+  });
+
+  it('is warned about a grade that arrived after the page loaded', async () => {
+    const open = { ...detail, items: [textItem], submission: sent({ answers: [textAnswer] }) };
+    mockedFetchDetail.mockResolvedValue(open);
+    const user = userEvent.setup();
+    renderDetail();
+    await user.type(await screen.findByRole('textbox'), '!');
+
+    mockedFetchDetail.mockResolvedValue({
+      ...open,
+      submission: sent({ state: 'GRADED', grade: teacherGrade, answers: [textAnswer] }),
+    });
+    await user.click(await submitButton('Resubmit assignment'));
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Your A- and feedback');
+    expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('It is close!');
+    expect(mockedSubmit).not.toHaveBeenCalled();
+  });
+
+  it('stays when the teacher saves the questions again', async () => {
+    const file = { ...fileItem, position: 2 };
+    mockedFetchDetail.mockResolvedValue({ ...detail, items: [textItem, file] });
+    const user = userEvent.setup();
+    renderDetail();
+    await user.type(await screen.findByRole('textbox'), 'My answer');
+    await user.upload(
+      screen.getByLabelText(/Upload your project/),
+      new File(['%PDF-1.4'], 'work.pdf', { type: 'application/pdf' }),
+    );
+
+    // Saving gives every question a new id.
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      items: [
+        { ...textItem, id: 'text-new' },
+        { ...file, id: 'file-new' },
+      ],
+    });
+    returnToTab();
+    await waitFor(() => {
+      expect(screen.getByRole('textbox')).toHaveAttribute('id', expect.stringContaining('new'));
+    });
+    expect(screen.getByRole('textbox')).toHaveValue('My answer');
+    expect(screen.getByText('work.pdf')).toBeInTheDocument();
+
+    // A rewritten question can't be matched, so the answer is listed instead.
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      items: [{ ...textItem, id: 'text-rewritten', prompt: 'Why that sensor?' }],
+    });
+    returnToTab();
+    await screen.findByText('Your teacher changed the questions');
+    expect(screen.getByText('My answer', { selector: 'li' })).toBeInTheDocument();
+    expect(screen.getByText('work.pdf', { selector: 'li' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['removed', new ApiError(404, 'Gone'), /no longer available/],
+    ['closed', new ApiError(403, 'Ended'), /Access to this course has ended/],
+  ])('stays when the assignment is %s', async (_name, error, message) => {
+    mockedFetchDetail.mockResolvedValue({ ...detail, items: [textItem] });
+    const user = userEvent.setup();
+    renderDetail();
+    await user.type(await screen.findByRole('textbox'), 'My answer');
+
+    mockedFetchDetail.mockRejectedValue(error);
+    returnToTab();
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('My answer');
+  });
+
+  it('stays when it was submitted from another tab', async () => {
+    mockedFetchDetail.mockResolvedValue({ ...detail, items: [textItem] });
+    const user = userEvent.setup();
+    renderDetail();
+    await user.type(await screen.findByRole('textbox'), 'My answer');
+
+    mockedFetchDetail.mockResolvedValue({
+      ...detail,
+      items: [textItem],
+      canSubmit: false,
+      submission: sent({ answers: [textAnswer] }),
+    });
+    returnToTab();
+
+    expect(await screen.findByText(/already submitted/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('My answer');
   });
 });

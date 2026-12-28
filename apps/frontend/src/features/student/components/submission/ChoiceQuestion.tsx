@@ -21,8 +21,12 @@ export function ChoiceQuestion({
   const id = answerControlId(item);
   return (
     <QuestionCard>
-      <fieldset disabled={disabled} aria-describedby={error ? `${id}-error` : undefined}>
-        <legend className="text-sm font-semibold whitespace-pre-wrap wrap-break-word">
+      <fieldset
+        className="min-w-0"
+        disabled={disabled}
+        aria-describedby={error ? `${id}-error` : undefined}
+      >
+        <legend className="text-sm font-semibold whitespace-pre-wrap wrap-anywhere">
           {item.position}. {item.prompt}
         </legend>
         <p className="mt-1 text-xs text-gray-600">Single choice · Required</p>
@@ -43,7 +47,7 @@ export function ChoiceQuestion({
                 }}
                 className="size-4 shrink-0 accent-brand-teal"
               />
-              <span className="min-w-0 flex-1 wrap-break-word">{option.text}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">{option.text}</span>
               {value === option.id && <AnswerMark isCorrect={isCorrect} />}
             </label>
           ))}

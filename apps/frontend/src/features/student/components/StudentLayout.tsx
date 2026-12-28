@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { Menu } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 import { AccountMenu } from '@/components/AccountMenu';
@@ -77,12 +77,13 @@ export function StudentLayout() {
   const searchableWork = useSearchableWork();
 
   const section = PAGES.find(({ to }) => pathname === to || pathname.startsWith(`${to}/`))?.label;
-  useEffect(() => {
+  // A layout effect, so that a page's own title, set in an effect, is not overwritten.
+  useLayoutEffect(() => {
     document.title = section ? `${section} · ${APP_TITLE}` : APP_TITLE;
     return () => {
       document.title = APP_TITLE;
     };
-  }, [section]);
+  }, [section, pathname]);
 
   return (
     <div className="flex min-h-svh bg-canvas">

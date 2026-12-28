@@ -31,7 +31,7 @@ function NextStepLink({
       <span className="grid min-w-0 pr-1.5 leading-snug">
         <span className="text-xs font-medium text-gray-600">{hint}</span>{' '}
         <strong className="wrap-break-word text-base">{title}</strong>{' '}
-        {detail && <span className="truncate text-xs text-gray-600">{detail}</span>}
+        {detail && <span className="wrap-break-word text-xs text-gray-600">{detail}</span>}
       </span>
       <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
         <ArrowRight className="size-5" aria-hidden="true" />

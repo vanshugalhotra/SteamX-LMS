@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { refreshAfterDelete } from '@/lib/refresh-after-delete';
+import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
 import {
   createCourse,
   deleteCourse,
@@ -91,6 +92,7 @@ export function useUpdateCourseStatus() {
     mutationFn: ({ id, status }: { id: string; status: ContentStatus }) =>
       updateCourseStatus(id, status),
     onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
   });
 }
 

@@ -31,6 +31,8 @@ export function AssignmentRubricEditor({
 }: Props) {
   // Kept while the switch is off, so switching it back on restores the text.
   const [kept, setKept] = useState(rubric ?? initialCategories);
+  // Follows the rubric on screen, which a reload of the form can change from outside.
+  if (rubric && rubric !== kept) setKept(rubric);
 
   const updateCategory = (index: number, change: Partial<AssignmentRubricCategory>) => {
     const next = kept.map((category, i) => (i === index ? { ...category, ...change } : category));

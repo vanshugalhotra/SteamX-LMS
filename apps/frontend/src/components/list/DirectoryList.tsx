@@ -67,7 +67,8 @@ export function DirectoryList<T>({
       </div>
     );
   }
-  if (isError) {
+  // A failed refetch keeps the cards already loaded and shows the error above them.
+  if (isError && !rows?.length) {
     return <ListError error={error} onRetry={onRetry} />;
   }
   if (!rows?.length) {
@@ -79,38 +80,45 @@ export function DirectoryList<T>({
   }
 
   return (
-    <ul className={cn('grid gap-3', gridColumns)}>
-      {rows.map((row, index) => {
-        const card = toCard(row, index);
-        const current = card.id === currentId;
-        return (
-          <li key={card.id} className="relative min-w-0">
-            <Link
-              to={card.to}
-              aria-current={current ? 'true' : undefined}
-              className={cn(
-                'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                card.content
-                  ? 'group block h-full overflow-hidden rounded-lg border border-border bg-white transition-colors hover:border-neutral-400 motion-reduce:transition-none'
-                  : 'flex items-center gap-3 rounded-lg border border-border bg-white p-3 transition-colors hover:border-neutral-400 motion-reduce:transition-none',
-                current && 'ring-2 ring-primary',
-              )}
-            >
-              {card.content ?? (
-                <div className="flex min-w-0 items-center gap-3">
-                  <AvatarInitial name={card.title} seed={card.id} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{card.title}</p>
-                    <p className="truncate text-xs text-neutral-600">{card.subtitle}</p>
+    <>
+      {isError && (
+        <div className="mb-3">
+          <ListError error={error} onRetry={onRetry} />
+        </div>
+      )}
+      <ul className={cn('grid gap-3', gridColumns)}>
+        {rows.map((row, index) => {
+          const card = toCard(row, index);
+          const current = card.id === currentId;
+          return (
+            <li key={card.id} className="relative min-w-0">
+              <Link
+                to={card.to}
+                aria-current={current ? 'true' : undefined}
+                className={cn(
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                  card.content
+                    ? 'group block h-full overflow-hidden rounded-lg border border-border bg-white transition-colors hover:border-neutral-400 motion-reduce:transition-none'
+                    : 'flex items-center gap-3 rounded-lg border border-border bg-white p-3 transition-colors hover:border-neutral-400 motion-reduce:transition-none',
+                  current && 'ring-2 ring-primary',
+                )}
+              >
+                {card.content ?? (
+                  <div className="flex min-w-0 items-center gap-3">
+                    <AvatarInitial name={card.title} seed={card.id} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{card.title}</p>
+                      <p className="truncate text-xs text-neutral-600">{card.subtitle}</p>
+                    </div>
+                    {card.badge}
                   </div>
-                  {card.badge}
-                </div>
-              )}
-            </Link>
-            {card.menu && <div className="absolute top-3 right-3">{card.menu}</div>}
-          </li>
-        );
-      })}
-    </ul>
+                )}
+              </Link>
+              {card.menu && <div className="absolute top-3 right-3">{card.menu}</div>}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
