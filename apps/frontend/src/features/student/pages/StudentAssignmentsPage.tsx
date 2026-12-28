@@ -9,6 +9,7 @@ import { StudentAssignmentList } from '../components/StudentAssignmentList';
 import { getAssignmentStatus, type AssignmentGroup } from '../model/assignment-status';
 import { ACCESS_ENDED_MESSAGE } from '../model/course-problem';
 import { useStudentAssignmentList, type StudentAssignmentListItem } from '../queries';
+import { loadingClass, pageClass, pageTitleClass } from '../components/student-styles';
 
 const TABS = [
   { value: 'TO_DO', label: 'To do', empty: 'All done!' },
@@ -73,7 +74,7 @@ export function StudentAssignmentsPage() {
     content = (
       <div role="status" aria-label="Loading assignments" className="grid gap-3">
         {[0, 1, 2].map((item) => (
-          <div key={item} className="h-36 animate-pulse rounded-3xl bg-gray-100" />
+          <div key={item} className={`${loadingClass} h-36`} />
         ))}
       </div>
     );
@@ -113,12 +114,8 @@ export function StudentAssignmentsPage() {
   }
 
   return (
-    <section className="space-y-5" aria-labelledby="student-assignments-title">
-      <h1
-        id="student-assignments-title"
-        tabIndex={-1}
-        className="text-[22px] font-semibold sm:text-2xl"
-      >
+    <section className={pageClass} aria-labelledby="student-assignments-title">
+      <h1 id="student-assignments-title" tabIndex={-1} className={pageTitleClass}>
         Assignments
       </h1>
       {endedCourses.length > 0 && (
@@ -128,7 +125,10 @@ export function StudentAssignmentsPage() {
       )}
       {activeCourses.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav aria-label="Assignment status" className="flex gap-2 overflow-x-auto p-1">
+          <nav
+            aria-label="Assignment status"
+            className="-m-1 flex max-w-[calc(100%+--spacing(2))] gap-2 overflow-x-auto p-1"
+          >
             {TABS.map(({ value, label }) => (
               <button
                 key={value}
@@ -137,15 +137,15 @@ export function StudentAssignmentsPage() {
                 onClick={() => {
                   setTab(value);
                 }}
-                className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/40 ${
+                className={`min-h-11 shrink-0 rounded-lg px-4 py-2 text-sm font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/40 ${
                   tab === value
-                    ? 'bg-brand-navy text-white'
+                    ? 'border border-primary bg-primary-tint text-primary-dark'
                     : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
                 }`}
               >
                 {label}{' '}
                 {hasCounts && (
-                  <Badge className={tab === value ? 'ml-2 bg-teal-100 text-brand-navy' : 'ml-2'}>
+                  <Badge className={tab === value ? 'ml-2 bg-white text-primary-dark' : 'ml-2'}>
                     {countFor(value)}
                   </Badge>
                 )}

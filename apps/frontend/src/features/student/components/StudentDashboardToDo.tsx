@@ -8,6 +8,7 @@ import type {
   StudentDashboardAssignment,
   StudentDashboardAssignments,
 } from '../model/dashboard-types';
+import { rowClass } from './student-styles';
 
 const MAX_ROWS = 5;
 
@@ -34,7 +35,7 @@ export function StudentDashboardToDo({ data }: { data: StudentDashboardAssignmen
           late work. It will be marked late.
         </p>
       )}
-      <ul aria-label="Assignments to do" className="mt-4 space-y-2">
+      <ul aria-label="Assignments to do" className="mt-4 space-y-3">
         {items.slice(0, MAX_ROWS).map((item) => {
           const badge = getAssignmentStatus({
             submissionState: 'NOT_SUBMITTED',
@@ -46,7 +47,7 @@ export function StudentDashboardToDo({ data }: { data: StudentDashboardAssignmen
           return (
             <li
               key={item.assignmentId}
-              className="relative isolate flex items-start justify-between gap-3 rounded-2xl border border-gray-200 p-3 hover:bg-gray-50"
+              className={`${rowClass} relative isolate flex items-start justify-between gap-3 hover:bg-gray-50`}
             >
               <div className="min-w-0">
                 <h3 className="wrap-break-word text-sm leading-snug font-semibold">

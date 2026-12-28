@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
+import { pageClass, pageTitleClass } from './student-styles';
 
 /** Replaces a whole page that can't be shown. Pass onRetry only when trying again can help. */
 export function StudentPageNotice({
@@ -16,12 +17,8 @@ export function StudentPageNotice({
   onRetry?: () => void;
 }) {
   return (
-    <section className="space-y-4" aria-labelledby="student-notice-title">
-      <h1
-        id="student-notice-title"
-        tabIndex={-1}
-        className="wrap-break-word text-[22px] font-semibold text-brand-navy"
-      >
+    <section className={pageClass} aria-labelledby="student-notice-title">
+      <h1 id="student-notice-title" tabIndex={-1} className={pageTitleClass}>
         {title}
       </h1>
       <Alert variant={onRetry ? 'error' : 'info'}>{message}</Alert>

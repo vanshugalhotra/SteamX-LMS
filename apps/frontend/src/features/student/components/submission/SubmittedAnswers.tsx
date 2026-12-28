@@ -2,6 +2,8 @@
 import type { StudentAssignmentDetail, StudentAssignmentItem } from '../../model/types';
 import { AnswerMark, QuestionCard } from './QuestionCard';
 import { SubmittedFiles } from './SubmittedFiles';
+import { cardClass } from '@/components/ui/card-styles';
+import { sectionTitleClass } from '../student-styles';
 
 type Submission = NonNullable<StudentAssignmentDetail['submission']>;
 
@@ -9,7 +11,7 @@ function Answer({ item, submission }: { item: StudentAssignmentItem; submission:
   const answer = submission.answers.find(({ itemId }) => itemId === item.id);
   const chosen = item.options.find(({ id }) => id === answer?.selectedOptionId)?.text;
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-gray-50 px-3.5 py-3 text-sm">
+    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 px-4 py-3 text-sm">
       <p className="min-w-0 whitespace-pre-wrap wrap-anywhere">
         {answer?.answerText ?? chosen ?? 'No answer'}
       </p>
@@ -28,11 +30,8 @@ export function SubmittedAnswers({
   submission: Submission;
 }) {
   return (
-    <section
-      aria-labelledby="submitted-answers-title"
-      className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6"
-    >
-      <h2 id="submitted-answers-title" className="text-lg font-semibold">
+    <section aria-labelledby="submitted-answers-title" className={cardClass}>
+      <h2 id="submitted-answers-title" className={sectionTitleClass}>
         Your answers
       </h2>
       <p className="mt-1 text-sm text-gray-600">Submitted. You can&apos;t change this work.</p>

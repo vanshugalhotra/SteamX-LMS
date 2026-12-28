@@ -17,7 +17,7 @@ function GradeRow({ deliveryId, row }: { deliveryId: string; row: StudentGradeRo
   const canImprove = assignment.grade && assignment.grade.percent < 100 && assignment.canSubmit;
 
   return (
-    <li className="space-y-1.5 border-t border-gray-200 p-4 text-sm">
+    <li className="space-y-1.5 border-t border-gray-200 p-4 text-sm sm:px-6">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <Link to={to} className={`${linkClass} min-w-0 font-semibold wrap-break-word`}>
           {assignment.title}
@@ -66,9 +66,9 @@ export function StudentGradeResults({
         <details
           key={id}
           open
-          className="group overflow-hidden rounded-[20px] border border-gray-200 bg-white"
+          className="group overflow-hidden rounded-lg border border-border bg-white"
         >
-          <summary className="flex cursor-pointer list-none items-center gap-2 bg-gray-50 px-4 py-3 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-ring/40 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-2 bg-gray-50 px-4 py-3 sm:px-6 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-ring/40 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
             <ChevronDown
               className="size-4 shrink-0 -rotate-90 transition-transform group-open:rotate-0 motion-reduce:transition-none"
               aria-hidden="true"

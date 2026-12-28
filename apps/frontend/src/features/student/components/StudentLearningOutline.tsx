@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { PATHS } from '@/lib/paths';
 import { getOutlineProgress, getProgressPercentage } from '../model/course-progress';
 import type { StudentLearningModule } from '../model/types';
+import { sectionTitleClass } from './student-styles';
 
 export function StudentLearningOutline({
   heading,
@@ -40,10 +41,10 @@ export function StudentLearningOutline({
   return (
     <aside
       aria-label={`${courseTitle} course outline`}
-      className="overflow-hidden rounded-[22px] border border-gray-200 bg-white"
+      className="overflow-hidden rounded-lg border border-border bg-white"
     >
-      <header className="bg-brand-teal px-5 py-4 text-brand-navy">
-        <h2 className="text-lg leading-tight font-semibold">{heading}</h2>
+      <header className="bg-brand-teal p-4 text-brand-navy">
+        <h2 className={sectionTitleClass}>{heading}</h2>
         <div
           role="progressbar"
           aria-label={`${courseTitle} progress`}
@@ -84,9 +85,9 @@ export function StudentLearningOutline({
               }}
               className="group border-b border-gray-100 last:border-0"
             >
-              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-2.5 py-3 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-2 py-3 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
                 <span
-                  className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-semibold ${
+                  className={`grid size-9 shrink-0 place-items-center rounded-lg text-sm font-semibold ${
                     complete ? 'bg-brand-teal text-brand-navy' : 'bg-brand-coral text-brand-navy'
                   }`}
                 >
@@ -111,7 +112,7 @@ export function StudentLearningOutline({
                     <Link
                       to={PATHS.student.lesson(deliveryId, lesson.id)}
                       aria-current={lesson.id === currentLessonId ? 'page' : undefined}
-                      className={`flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 text-[13px] outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 ${
+                      className={`flex min-w-0 items-center min-h-11 gap-2 rounded-lg px-2 py-2 text-sm outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 ${
                         lesson.id === currentLessonId
                           ? 'bg-brand-side font-semibold text-brand-navy'
                           : ''
@@ -125,7 +126,7 @@ export function StudentLearningOutline({
                         <Circle className="size-4.5 shrink-0 text-gray-400" aria-hidden="true" />
                       )}
                       <span className="min-w-0 flex-1 wrap-break-word">{lesson.title}</span>
-                      <span className="shrink-0 text-[11px] text-gray-500">
+                      <span className="shrink-0 text-xs text-gray-500">
                         {lesson.completed ? 'Complete' : 'Incomplete'}
                       </span>
                     </Link>

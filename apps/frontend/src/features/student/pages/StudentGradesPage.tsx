@@ -9,6 +9,7 @@ import { StudentGradeSummary } from '../components/StudentGradeSummary';
 import { ACCESS_ENDED_MESSAGE, getCourseProblem } from '../model/course-problem';
 import type { StudentLearningCourse } from '../model/types';
 import { useAllStudentCourses, useStudentGradeHistory } from '../queries';
+import { loadingClass, pageClass, pageTitleClass } from '../components/student-styles';
 
 function CourseOptions({ label, courses }: { label: string; courses: StudentLearningCourse[] }) {
   if (courses.length === 0) return null;
@@ -42,11 +43,7 @@ function CourseGrades({ course }: { course: StudentLearningCourse }) {
         onRetry={() => void query.refetch()}
       />
     ) : (
-      <div
-        role="status"
-        aria-label="Loading grades"
-        className="h-27 animate-pulse rounded-3xl bg-teal-50 motion-reduce:animate-none"
-      />
+      <div role="status" aria-label="Loading grades" className={`${loadingClass} h-28`} />
     );
   }
   if (query.data.assignments.length === 0) {
@@ -71,13 +68,9 @@ export function StudentGradesPage() {
     courses.find(({ deliveryId }) => deliveryId === courseId) ?? active.at(0) ?? ended.at(0);
 
   return (
-    <section className="space-y-5" aria-labelledby="student-grades-title">
+    <section className={pageClass} aria-labelledby="student-grades-title">
       <header>
-        <h1
-          id="student-grades-title"
-          tabIndex={-1}
-          className="text-[22px] font-semibold sm:text-2xl"
-        >
+        <h1 id="student-grades-title" tabIndex={-1} className={pageTitleClass}>
           Grades
         </h1>
         <p className="mt-1 text-sm text-gray-600">
@@ -86,11 +79,7 @@ export function StudentGradesPage() {
       </header>
 
       {coursesQuery.isPending ? (
-        <div
-          role="status"
-          aria-label="Loading courses"
-          className="h-32 animate-pulse rounded-3xl bg-gray-100 motion-reduce:animate-none"
-        />
+        <div role="status" aria-label="Loading courses" className={`${loadingClass} h-32`} />
       ) : coursesQuery.isError && !coursesQuery.data ? (
         <ErrorState error={coursesQuery.error} onRetry={() => void coursesQuery.refetch()} />
       ) : !selected ? (

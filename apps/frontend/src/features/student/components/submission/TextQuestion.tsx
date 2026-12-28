@@ -33,7 +33,7 @@ export function TextQuestion({
         }}
         aria-invalid={Boolean(error)}
         aria-describedby={`${id}-count${error ? ` ${id}-error` : ''}`}
-        className="mt-3 min-h-32 w-full resize-y rounded-xl border border-gray-300 bg-white px-3.5 py-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/30 disabled:bg-gray-100"
+        className="mt-3 min-h-32 w-full resize-y rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/30 disabled:bg-gray-100"
       />
       <p id={`${id}-count`} className="mt-2 text-xs text-gray-600">
         {value.length.toLocaleString()} / {maxLength.toLocaleString()} characters

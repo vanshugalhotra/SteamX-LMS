@@ -2,6 +2,7 @@
 import { useId } from 'react';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { Link } from 'react-router';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
 import { getCourseAccent } from '@/lib/course-accent';
 import { describeDueDate } from '@/lib/due-date';
@@ -21,8 +22,7 @@ const STATE_LABEL: Record<StudentDashboardCourseState, string> = {
 
 const OPEN_STATES = ['IN_PROGRESS', 'NOTHING_RELEASED', 'UP_TO_DATE'] as const;
 
-const actionClass =
-  'relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-coral px-4 py-2 text-sm font-semibold text-brand-navy outline-none hover:brightness-95 focus-visible:ring-4 focus-visible:ring-ring/50';
+const actionClass = cn(buttonVariants(), 'relative z-10');
 
 /** `nextDueAt` is the earliest date only, so late work must not read as if all of it is late. */
 function describeWork({ assignmentsToDo, nextDueAt }: StudentDashboardCourse) {
@@ -52,10 +52,10 @@ function CourseCard({
   return (
     <article
       className={cn(
-        'relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white text-gray-900 shadow-sm',
+        'relative isolate flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white text-gray-900',
         ended
           ? 'border-dashed bg-gray-50'
-          : 'transition-shadow hover:shadow-lg motion-reduce:transition-none',
+          : 'transition-colors hover:border-neutral-400 motion-reduce:transition-none',
       )}
     >
       <div
@@ -75,12 +75,12 @@ function CourseCard({
         />
         <BookOpen className="relative size-11" aria-hidden="true" />
         {isNext && (
-          <span className="absolute left-4 top-4 rounded-full bg-brand-navy px-3 py-1 text-xs font-semibold text-white shadow-sm">
+          <span className="absolute left-4 top-4 rounded-sm bg-brand-navy px-2 py-1 text-xs font-semibold text-white">
             Up next
           </span>
         )}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-5">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-6">
         <div className="flex min-w-0 items-start justify-between gap-3">
           <h3 className="min-w-0 wrap-break-word text-base leading-snug font-semibold">
             {ended ? (
@@ -90,7 +90,7 @@ function CourseCard({
                 to={PATHS.student.course(deliveryId)}
                 className={cn(
                   stretchedLinkClass,
-                  'after:rounded-3xl focus-visible:after:-outline-offset-2',
+                  'after:rounded-lg focus-visible:after:-outline-offset-2',
                 )}
               >
                 {courseTitle}
@@ -99,7 +99,7 @@ function CourseCard({
           </h3>
           <span
             className={cn(
-              'shrink-0 rounded-full px-3 py-1 text-xs font-semibold',
+              'shrink-0 rounded-sm px-2 py-1 text-xs font-semibold',
               ended ? 'bg-gray-200 text-gray-700' : 'bg-teal-100 text-teal-900',
             )}
           >
@@ -107,7 +107,7 @@ function CourseCard({
           </span>
         </div>
         {details?.course.description && (
-          <p className="line-clamp-2 wrap-break-word text-[13px] text-gray-600">
+          <p className="line-clamp-2 wrap-break-word text-sm text-gray-600">
             {details.course.description}
           </p>
         )}
@@ -183,7 +183,7 @@ export function StudentCourseCards({
 
   if (courses.length === 0) {
     return (
-      <div className="grid justify-items-center gap-3 rounded-3xl border border-dashed border-gray-200 px-6 py-12 text-center">
+      <div className="grid justify-items-center gap-3 rounded-lg border border-dashed border-neutral-300 bg-white px-6 py-12 text-center">
         <span className="grid size-14 place-items-center rounded-full bg-yellow-100 text-gray-900">
           <BookOpen className="size-7" aria-hidden="true" />
         </span>
@@ -196,7 +196,7 @@ export function StudentCourseCards({
   return (
     <div className="space-y-6">
       {open.length > 0 ? (
-        <div className="grid min-w-0 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {open.map((course, index) => (
             <CourseCard
               key={course.deliveryId}
@@ -214,7 +214,7 @@ export function StudentCourseCards({
           <h3 id={endedHeadingId} className="text-base font-semibold">
             Access ended
           </h3>
-          <div className="grid min-w-0 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {ended.map((course) => (
               <CourseCard
                 key={course.deliveryId}

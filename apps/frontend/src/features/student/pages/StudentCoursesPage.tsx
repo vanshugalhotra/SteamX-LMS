@@ -1,15 +1,16 @@
 import { ErrorState } from '@/components/ui/error-state';
 import { StudentCourseCards } from '../components/StudentCourseCards';
 import { useAllStudentCourses, useStudentDashboardCourses } from '../queries';
+import { loadingClass, pageClass, pageTitleClass } from '../components/student-styles';
 
 export function StudentCoursesPage() {
   const coursesQuery = useStudentDashboardCourses();
   const detailsQuery = useAllStudentCourses();
 
   return (
-    <section className="space-y-5" aria-labelledby="student-courses-title">
+    <section className={pageClass} aria-labelledby="student-courses-title">
       <header>
-        <h1 id="student-courses-title" tabIndex={-1} className="text-[22px] font-semibold">
+        <h1 id="student-courses-title" tabIndex={-1} className={pageTitleClass}>
           Courses
         </h1>
         <p className="mt-1 text-sm text-gray-600">Open a course or carry on where you stopped.</p>
@@ -27,14 +28,10 @@ export function StudentCoursesPage() {
           role="status"
           aria-label="Loading your courses"
           aria-busy="true"
-          className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
         >
           {[0, 1, 2].map((item) => (
-            <div
-              key={item}
-              aria-hidden="true"
-              className="min-h-80 animate-pulse rounded-3xl bg-gray-100"
-            />
+            <div key={item} aria-hidden="true" className={`${loadingClass} min-h-80`} />
           ))}
         </div>
       )}

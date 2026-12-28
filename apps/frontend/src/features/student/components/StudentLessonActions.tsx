@@ -18,8 +18,6 @@ import {
 import type { StudentLearningLesson } from '../model/types';
 import { useCompleteStudentLesson } from '../queries';
 
-const mainActionClass = 'bg-brand-coral text-brand-navy hover:bg-brand-coral hover:brightness-95';
-
 function getSaveError(error: unknown) {
   const problem = getCourseProblem(error);
   if (problem === 'ended') return ACCESS_ENDED_MESSAGE;
@@ -90,29 +88,19 @@ export function StudentLessonActions({
           {next && (
             <ButtonLink
               to={PATHS.student.lesson(deliveryId, next.id)}
-              variant="secondary"
-              className={done ? mainActionClass : undefined}
+              variant={done ? 'default' : 'secondary'}
             >
               Next lesson
               <ChevronRight className="size-4" aria-hidden="true" />
             </ButtonLink>
           )}
           {!next && done && (
-            <ButtonLink
-              ref={backRef}
-              to={PATHS.student.course(deliveryId)}
-              className={mainActionClass}
-            >
+            <ButtonLink ref={backRef} to={PATHS.student.course(deliveryId)}>
               Back to course
             </ButtonLink>
           )}
           {!done && canComplete && (
-            <Button
-              disabled={completion.isPending}
-              aria-describedby={hintId}
-              onClick={complete}
-              className={mainActionClass}
-            >
+            <Button disabled={completion.isPending} aria-describedby={hintId} onClick={complete}>
               {completion.isPending ? <Spinner /> : <Check className="size-4" aria-hidden="true" />}
               {completion.isPending
                 ? 'Saving completion…'

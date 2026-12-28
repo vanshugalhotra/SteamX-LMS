@@ -10,6 +10,7 @@ import { StudentLearningOutline } from '../components/StudentLearningOutline';
 import { getCourseProblem } from '../model/course-problem';
 import { getOutlineProgress } from '../model/course-progress';
 import { useAllStudentCourses, useStudentDeliveryOutline } from '../queries';
+import { loadingClass, pageClass, pageTitleClass } from '../components/student-styles';
 
 export function StudentCoursePage() {
   const { deliveryId = '' } = useParams();
@@ -34,29 +35,19 @@ export function StudentCoursePage() {
   }
 
   if (!outline) {
-    return (
-      <div
-        role="status"
-        aria-label="Loading course"
-        className="h-52 animate-pulse rounded-3xl bg-gray-100"
-      />
-    );
+    return <div role="status" aria-label="Loading course" className={`${loadingClass} h-52`} />;
   }
 
   const { course, modules } = outline;
   const { completed, next } = getOutlineProgress(modules);
 
   return (
-    <section className="space-y-5" aria-labelledby="student-course-title">
+    <section className={pageClass} aria-labelledby="student-course-title">
       <Breadcrumb
         items={[{ label: 'Courses', to: PATHS.student.courses }, { label: course.title }]}
       />
       <header className="space-y-2">
-        <h1
-          id="student-course-title"
-          tabIndex={-1}
-          className="wrap-break-word text-[22px] font-semibold sm:text-2xl"
-        >
+        <h1 id="student-course-title" tabIndex={-1} className={pageTitleClass}>
           {course.title}
         </h1>
         {details && (
@@ -72,7 +63,7 @@ export function StudentCoursePage() {
         {next && (
           <ButtonLink
             to={PATHS.student.lesson(deliveryId, next.id)}
-            className="mt-2 h-auto min-h-11 max-w-full bg-brand-coral py-2 whitespace-normal text-brand-navy hover:bg-brand-coral hover:brightness-95"
+            className="mt-2 h-auto min-h-11 max-w-full py-2 whitespace-normal"
           >
             {completed === 0 ? 'Start' : 'Continue'}: {next.title}
             <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -88,7 +79,7 @@ export function StudentCoursePage() {
           deliveryId={deliveryId}
         />
       ) : (
-        <div className="grid justify-items-center gap-3 rounded-3xl border border-dashed border-gray-300 bg-white px-6 py-12 text-center">
+        <div className="grid justify-items-center gap-3 rounded-lg border border-dashed border-gray-300 bg-white px-6 py-12 text-center">
           <span className="grid size-12 place-items-center rounded-full bg-teal-100 text-brand-navy">
             <BookOpen className="size-6" aria-hidden="true" />
           </span>

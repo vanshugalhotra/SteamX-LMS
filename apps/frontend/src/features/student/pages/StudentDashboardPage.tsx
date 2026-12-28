@@ -11,6 +11,13 @@ import {
   useStudentDashboardCourses,
   useStudentDashboardRecentGrades,
 } from '../queries';
+import { cardClass } from '@/components/ui/card-styles';
+import {
+  loadingClass,
+  pageClass,
+  pageTitleClass,
+  sectionTitleClass,
+} from '../components/student-styles';
 
 interface SectionContentProps<T> {
   data: T | undefined;
@@ -35,16 +42,9 @@ function SectionContent<T>({ data, error, name, onRetry, children }: SectionCont
     );
   }
   return (
-    <div
-      role="status"
-      aria-label={`Loading ${name}`}
-      className="mt-4 min-h-32 animate-pulse rounded-2xl bg-gray-100"
-    />
+    <div role="status" aria-label={`Loading ${name}`} className={`${loadingClass} mt-4 min-h-32`} />
   );
 }
-
-const panelClass = 'min-w-0 rounded-3xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6';
-const headingClass = 'text-lg font-semibold';
 
 export function StudentDashboardPage() {
   const courses = useStudentDashboardCourses();
@@ -54,15 +54,8 @@ export function StudentDashboardPage() {
   const toDoTotal = assignments.data?.total ?? 0;
 
   return (
-    <section
-      className="mx-auto w-full max-w-360 space-y-6 text-brand-navy"
-      aria-labelledby="student-dashboard-title"
-    >
-      <h1
-        id="student-dashboard-title"
-        tabIndex={-1}
-        className="text-[22px] font-semibold sm:text-2xl"
-      >
+    <section className={pageClass} aria-labelledby="student-dashboard-title">
+      <h1 id="student-dashboard-title" tabIndex={-1} className={pageTitleClass}>
         Dashboard
       </h1>
       <StudentDashboardHero
@@ -74,9 +67,9 @@ export function StudentDashboardPage() {
       {/* Without an open course there is no work, and the top block says why. */}
       {openCourses?.length !== 0 && (
         <>
-          <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
-            <section aria-labelledby="student-to-do-title" className={panelClass}>
-              <h2 id="student-to-do-title" className={headingClass}>
+          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+            <section aria-labelledby="student-to-do-title" className={`${cardClass} min-w-0`}>
+              <h2 id="student-to-do-title" className={sectionTitleClass}>
                 To do{toDoTotal > 0 && ` · ${toDoTotal.toLocaleString()}`}
               </h2>
               <SectionContent
@@ -88,8 +81,8 @@ export function StudentDashboardPage() {
                 {(data) => <StudentDashboardToDo data={data} />}
               </SectionContent>
             </section>
-            <section aria-labelledby="student-grades-title" className={panelClass}>
-              <h2 id="student-grades-title" className={headingClass}>
+            <section aria-labelledby="student-grades-title" className={`${cardClass} min-w-0`}>
+              <h2 id="student-grades-title" className={sectionTitleClass}>
                 Latest grades
               </h2>
               <SectionContent
@@ -104,7 +97,7 @@ export function StudentDashboardPage() {
           </div>
           <section aria-labelledby="student-courses-title" className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 id="student-courses-title" className={headingClass}>
+              <h2 id="student-courses-title" className={sectionTitleClass}>
                 My courses
               </h2>
               <Link

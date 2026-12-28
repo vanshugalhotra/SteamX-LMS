@@ -93,14 +93,14 @@ export function FileQuestion({
           // Lets the student choose the same file again after removing it.
           event.target.value = '';
         }}
-        className="mt-3 block w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-navy file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+        className="mt-3 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border file:border-solid file:border-neutral-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-neutral-800 hover:file:bg-neutral-100"
       />
       {files.length > 0 && (
         <ul className="mt-3 grid gap-2">
           {files.map((entry) => (
             <li
               key={entry.id}
-              className="flex items-center gap-3 rounded-xl border border-gray-200 px-3 py-2 text-sm"
+              className="flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 text-sm"
             >
               {entry.file.type.startsWith('image/') && <PicturePreview file={entry.file} />}
               <div className="min-w-0 flex-1">

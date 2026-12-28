@@ -7,6 +7,7 @@ import { useSession } from '@/features/auth/queries';
 import { describeDueDate } from '@/lib/due-date';
 import { PATHS } from '@/lib/paths';
 import type { StudentDashboardAssignments, StudentDashboardCourse } from '../model/dashboard-types';
+import { pageTitleClass } from './student-styles';
 
 function NextStepLink({
   to,
@@ -24,15 +25,15 @@ function NextStepLink({
   return (
     <Link
       to={to}
-      className="mt-5 inline-flex max-w-full items-center gap-3.5 rounded-[26px] bg-white py-2 pr-2 pl-2.5 shadow-lg outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-ring/60 motion-reduce:transition-none"
+      className="mt-5 inline-flex max-w-full items-center gap-3 rounded-lg bg-white p-2 outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-ring/60 motion-reduce:transition-none"
     >
       <span className="relative grid size-12.5 shrink-0 place-items-center">{leading}</span>{' '}
       <span className="grid min-w-0 pr-1.5 leading-snug">
-        <span className="text-[11.5px] font-medium text-gray-600">{hint}</span>{' '}
-        <strong className="wrap-break-word text-[15px]">{title}</strong>{' '}
+        <span className="text-xs font-medium text-gray-600">{hint}</span>{' '}
+        <strong className="wrap-break-word text-base">{title}</strong>{' '}
         {detail && <span className="wrap-break-word text-xs text-gray-600">{detail}</span>}
       </span>
-      <span className="grid size-10.5 shrink-0 place-items-center rounded-full bg-brand-coral">
+      <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
         <ArrowRight className="size-5" aria-hidden="true" />
       </span>
     </Link>
@@ -68,7 +69,7 @@ function Message({ children, showCourses = false }: { children: string; showCour
       {showCourses && (
         <Link
           to={PATHS.student.courses}
-          className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/50"
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/50"
         >
           See my courses
           <ArrowRight className="size-4" aria-hidden="true" />
@@ -168,13 +169,10 @@ export function StudentDashboardHero({
   return (
     <section
       aria-labelledby="student-welcome-title"
-      className="relative mt-3.5 flex flex-col justify-center rounded-[22px] bg-brand-teal px-5 py-6 text-brand-navy sm:min-h-56 sm:rounded-[28px] sm:px-9"
+      className="relative flex flex-col justify-center rounded-lg bg-brand-teal p-4 text-brand-navy sm:min-h-56 sm:p-8"
     >
       <div className="relative z-10 w-full min-w-0 max-w-2xl sm:max-lg:pr-44 lg:max-w-[calc(100%-250px)]">
-        <h2
-          id="student-welcome-title"
-          className="text-[22px] leading-tight font-semibold sm:text-[26px]"
-        >
+        <h2 id="student-welcome-title" className={pageTitleClass}>
           Welcome back{firstName ? `, ${firstName}` : ''}
         </h2>
         {coursesPending && <Loading />}
