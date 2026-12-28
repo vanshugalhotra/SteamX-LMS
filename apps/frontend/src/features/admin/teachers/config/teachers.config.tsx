@@ -3,7 +3,7 @@ import { AvatarInitial } from '@/components/ui/avatar-initial';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { SteamxIdCell } from '../../users/components/SteamxIdCell';
 import { UserAccountBadges } from '../../users/components/UserAccountBadges';
-import type { UserListItem, UserStatusFilter } from '../../users/model/types';
+import type { UserListItem } from '../../users/model/types';
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import { TEACHER_LIMITS, type TeacherFormValues } from '../model/schemas';
 import { useSchoolSearch } from '../../schools/queries';
@@ -12,12 +12,6 @@ export const TEACHERS_PAGE_SIZE = 10;
 
 /** Backend limit for the `q` search param (UserListQueryDto). */
 export const TEACHERS_SEARCH_MAX_LENGTH = 100;
-
-export const TEACHER_STATUS_FILTERS: { value: UserStatusFilter; label: string }[] = [
-  { value: 'ALL', label: 'All teachers' },
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'INACTIVE', label: 'Inactive' },
-];
 
 export interface TeacherFieldGroup {
   id: string;

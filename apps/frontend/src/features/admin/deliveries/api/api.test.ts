@@ -1,23 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api-client';
 import {
-  buildDeliveryListSearchParams,
   assignDeliveryTeacher,
   createDelivery,
   enrollDeliveryStudents,
-  fetchDeliveries,
   fetchDelivery,
   fetchDeliveryEnrollments,
   fetchDeliveryTeachers,
-  fetchDeliveryReleaseOutline,
   removeDeliveryStudent,
   removeDeliveryTeacher,
-  releaseDeliveryLesson,
-  releaseDeliveryModule,
-  unreleaseDeliveryLesson,
   updateDeliveryLabel,
   updateDeliveryStatus,
 } from './api';
+import {
+  buildDeliveryListSearchParams,
+  fetchDeliveries,
+  fetchDeliveryReleaseOutline,
+  releaseDeliveryLesson,
+  releaseDeliveryModule,
+  unreleaseDeliveryLesson,
+} from '@/features/deliveries/api/api';
 
 vi.mock('@/lib/api-client', () => ({ apiFetch: vi.fn() }));
 const mockedApiFetch = vi.mocked(apiFetch);

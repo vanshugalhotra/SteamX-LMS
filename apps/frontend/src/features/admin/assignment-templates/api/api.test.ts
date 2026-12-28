@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api-client';
 import {
-  buildAssignmentTemplateListSearchParams,
   createAssignmentTemplate,
-  fetchAssignmentDefaults,
-  fetchAssignmentTemplates,
   updateAssignmentTemplate,
   updateAssignmentTemplateStatus,
 } from './api';
+import {
+  buildAssignmentTemplateListSearchParams,
+  fetchAssignmentDefaults,
+  fetchAssignmentTemplates,
+} from '@/features/assignments/api/api';
 
 vi.mock('@/lib/api-client', () => ({ apiFetch: vi.fn() }));
 

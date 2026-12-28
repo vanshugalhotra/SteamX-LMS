@@ -35,7 +35,7 @@ vi.mock('@/features/admin/subscriptions/api/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchSubscriptions: fetchSubscriptionsMock,
 }));
-vi.mock('@/features/admin/deliveries/api/api', async (importOriginal) => ({
+vi.mock('@/features/deliveries/api/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchDeliveries: fetchDeliveriesMock,
 }));

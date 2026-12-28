@@ -5,7 +5,7 @@ import { useClassSections } from '@/features/admin/class-sections/queries';
 import { useDeliveries } from '@/features/admin/deliveries/queries';
 import { useSubscriptions } from '@/features/admin/subscriptions/queries';
 import { useUsers } from '@/features/admin/users/queries';
-import { PATHS, withSchool } from '@/lib/paths';
+import { PATHS, withParams } from '@/lib/paths';
 
 export function SchoolCounts({ schoolId }: { schoolId: string }) {
   // Only `total` is used, so ask for a single row.
@@ -17,7 +17,7 @@ export function SchoolCounts({ schoolId }: { schoolId: string }) {
   const subscriptions = useSubscriptions(active);
   const deliveries = useDeliveries(active);
 
-  const activeList = (path: string) => `${withSchool(path, schoolId)}&status=ACTIVE`;
+  const activeList = (path: string) => withParams(path, { schoolId, status: 'ACTIVE' });
   const counts = [
     {
       label: 'Active teachers',
@@ -36,7 +36,7 @@ export function SchoolCounts({ schoolId }: { schoolId: string }) {
     {
       label: 'Classes',
       query: classes,
-      to: withSchool(PATHS.admin.classSections, schoolId),
+      to: withParams(PATHS.admin.classSections, { schoolId }),
       icon: 'schools',
       tint: 'bg-coral-100',
     },

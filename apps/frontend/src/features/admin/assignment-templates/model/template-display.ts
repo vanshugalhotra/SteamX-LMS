@@ -1,5 +1,5 @@
 import { plural } from '@/lib/plural';
-import type { AssignmentTemplateSummary } from './types';
+import type { AssignmentTemplateSummary } from '@/features/assignments/model/types';
 
 /** "Module 1 › Lesson 2", "Module 1" or "Whole course". */
 export function attachedToLabel({

@@ -10,6 +10,7 @@ import { RICH_TEXT_CONTENT_CLASS, RICH_TEXT_EXTENSIONS } from './extensions';
 import { cleanPasted } from './paste';
 import { RichTextContextToolbar } from './RichTextContextToolbar';
 import { RichTextToolbar } from './RichTextToolbar';
+import { TOOLBAR_ITEMS } from './toolbar-config';
 
 /** Where the editor sits; blocks can only be added below a top-level text block. */
 export type RichTextPlacement = 'top' | 'column' | 'accordion';
@@ -53,6 +54,12 @@ const format = (
   extra: Partial<SlashItem> = {},
 ): SlashItem => ({ group: 'format', label, description, keywords, icon, run, ...extra });
 
+/** A slash item with the same name, icon and command as its toolbar button. */
+const fromToolbar = (key: keyof typeof TOOLBAR_ITEMS, description: string, keywords: string) => {
+  const { label, icon, run } = TOOLBAR_ITEMS[key];
+  return format(label, description, keywords, icon, run);
+};
+
 const SLASH_ITEMS: SlashItem[] = [
   format(
     'Heading 1',
@@ -78,18 +85,12 @@ const SLASH_ITEMS: SlashItem[] = [
     (c) => c.setHeading({ level: 3 }),
     { tile: 'H3' },
   ),
-  format('Bullet list', 'Simple bulleted list', 'bullet list unordered', 'bulletList', (c) =>
-    c.toggleBulletList(),
-  ),
-  format('Numbered list', 'Steps in order', 'numbered ordered list steps', 'orderedList', (c) =>
-    c.toggleOrderedList(),
-  ),
-  format(
-    'Checklist',
+  fromToolbar('bulletList', 'Simple bulleted list', 'bullet list unordered'),
+  fromToolbar('orderedList', 'Steps in order', 'numbered ordered list steps'),
+  fromToolbar(
+    'taskList',
     'For display only. Student ticks are not saved.',
     'checklist materials needed check',
-    'checklist',
-    (c) => c.toggleTaskList(),
   ),
   format(
     'Note',
@@ -123,20 +124,10 @@ const SLASH_ITEMS: SlashItem[] = [
     (c) => c.wrapIn('callout', { variant: 'objective' }),
     { tone: 'var(--lx-m5)' },
   ),
-  format('Quote', 'Quoted text', 'quote blockquote citation', 'quote', (c) => c.toggleBlockquote()),
-  format(
-    'Code block',
-    'Code with syntax colours',
-    'code snippet program python javascript',
-    'code',
-    (c) => c.toggleCodeBlock(),
-  ),
-  format('Table', 'Rows and columns', 'table grid rows columns', 'table', (c) =>
-    c.insertTable({ rows: 2, cols: 3, withHeaderRow: true }),
-  ),
-  format('Divider', 'Horizontal line', 'divider line rule separator', 'divider', (c) =>
-    c.setHorizontalRule(),
-  ),
+  fromToolbar('quote', 'Quoted text', 'quote blockquote citation'),
+  fromToolbar('codeBlock', 'Code with syntax colours', 'code snippet program python javascript'),
+  fromToolbar('table', 'Rows and columns', 'table grid rows columns'),
+  fromToolbar('divider', 'Horizontal line', 'divider line rule separator'),
   {
     group: 'block',
     label: 'Text block',

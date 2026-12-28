@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AssignmentTemplate } from '../model/types';
+import type { AssignmentTemplate } from '@/features/assignments/model/types';
 
 const mocks = vi.hoisted(() => ({
   useCourses: vi.fn(),

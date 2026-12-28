@@ -101,39 +101,31 @@ export function fetchStudentAssignments(deliveryId: string, params: StudentAssig
   );
 }
 
-export async function fetchAllStudentCourses() {
-  const pageSize = STUDENT_COURSES_PAGE_SIZE;
-  const firstPage = await fetchStudentCourses(1);
-  const courses = [...firstPage.items];
-  const pageCount = Math.ceil(firstPage.total / pageSize);
+/** Reads every page of a list, one at a time. */
+async function fetchAllPages<T>(
+  fetchPage: (page: number) => Promise<Paginated<T>>,
+  pageSize?: number,
+) {
+  const firstPage = await fetchPage(1);
+  const items = [...firstPage.items];
+  const pageCount = Math.ceil(firstPage.total / (pageSize ?? firstPage.limit));
   for (let page = 2; page <= pageCount; page += 1) {
-    const nextPage = await fetchStudentCourses(page);
-    courses.push(...nextPage.items);
+    items.push(...(await fetchPage(page)).items);
   }
-  return courses;
+  return items;
 }
 
-export async function fetchAllStudentAssignments(
+export function fetchAllStudentCourses() {
+  return fetchAllPages(fetchStudentCourses, STUDENT_COURSES_PAGE_SIZE);
+}
+
+export function fetchAllStudentAssignments(
   deliveryId: string,
   state?: StudentAssignmentListParams['state'],
 ) {
-  const pageSize = 100;
-  const firstPage = await fetchStudentAssignments(deliveryId, {
-    page: 1,
-    limit: pageSize,
-    ...(state ? { state } : {}),
-  });
-  const assignments = [...firstPage.items];
-  const pageCount = Math.ceil(firstPage.total / firstPage.limit);
-  for (let page = 2; page <= pageCount; page += 1) {
-    const nextPage = await fetchStudentAssignments(deliveryId, {
-      page,
-      limit: pageSize,
-      ...(state ? { state } : {}),
-    });
-    assignments.push(...nextPage.items);
-  }
-  return assignments;
+  return fetchAllPages((page) =>
+    fetchStudentAssignments(deliveryId, { page, limit: 100, ...(state ? { state } : {}) }),
+  );
 }
 
 export function fetchStudentAssignment(deliveryId: string, assignmentId: string) {
