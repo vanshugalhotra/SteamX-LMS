@@ -535,7 +535,9 @@ it('loads the protected lesson player and starts playback on request', async () 
   fireEvent.play(video);
   expect(screen.getByRole('button', { name: 'Pause video' })).toBeInTheDocument();
   expect(screen.getByRole('slider', { name: 'Seek video' })).toBeInTheDocument();
-  expect(screen.getByText(/^Taylor Student · STU-001 · North High ·/)).toBeInTheDocument();
+  expect(screen.getByText('Taylor Student')).toBeInTheDocument();
+  expect(screen.getByText(/^STU-001 · /)).toBeInTheDocument();
+  expect(screen.queryByText(/North High/)).not.toBeInTheDocument();
   expect(screen.getByText('Wiring demo')).toBeInTheDocument();
   Object.defineProperty(video, 'paused', { configurable: true, value: false });
   await user.click(screen.getByRole('button', { name: 'Pause video' }));

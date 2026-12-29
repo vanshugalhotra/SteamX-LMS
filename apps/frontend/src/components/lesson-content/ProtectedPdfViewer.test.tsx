@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fetchAssetAccess } from '@/features/admin/assets/api/api';
-import { fetchSchool } from '@/features/admin/schools/api/api';
 import { fetchSession } from '@/features/auth/api/api';
 import { ApiError } from '@/lib/api-client';
 import { getDocument } from 'pdfjs-dist';
@@ -40,9 +39,6 @@ vi.mock('pdfjs-dist', () => ({
 vi.mock('@/features/admin/assets/api/api', () => ({
   fetchAssetAccess: vi.fn(),
 }));
-vi.mock('@/features/admin/schools/api/api', () => ({
-  fetchSchool: vi.fn(),
-}));
 vi.mock('@/features/auth/api/api', () => ({
   fetchSession: vi.fn(),
 }));
@@ -56,22 +52,6 @@ const profile = {
   schoolId: 'school-1',
   mustChangePassword: false,
 };
-const school = {
-  id: 'school-1',
-  code: 'NORTH',
-  name: 'North High',
-  streetAddress: null,
-  city: 'Northville',
-  state: 'CA',
-  postalCode: '00000',
-  country: 'US',
-  contactName: null,
-  contactEmail: null,
-  contactPhone: null,
-  status: 'ACTIVE' as const,
-  createdAt: '',
-  updatedAt: '',
-};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -82,7 +62,6 @@ beforeEach(() => {
     mimeType: 'application/pdf',
   });
   vi.mocked(fetchSession).mockResolvedValue(profile);
-  vi.mocked(fetchSchool).mockResolvedValue(school);
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
     {} as CanvasRenderingContext2D,
   );
@@ -98,10 +77,10 @@ it('loads a credentialed PDF on demand and renders viewer identity and controls'
   );
 
   expect(await screen.findByText('Page 1 of 50')).toBeInTheDocument();
-  expect(await screen.findAllByText(/^Taylor Student · STU-001 · North High ·/)).toHaveLength(2);
+  expect(await screen.findAllByText('Taylor Student')).toHaveLength(2);
+  expect(screen.getAllByText(/^STU-001 · /)).toHaveLength(2);
   expect(fetchAssetAccess).toHaveBeenCalledWith('asset-1', expect.any(AbortSignal));
   expect(fetchSession).toHaveBeenCalledWith(expect.any(AbortSignal));
-  expect(fetchSchool).toHaveBeenCalledWith('school-1', expect.any(AbortSignal));
   expect(getDocument).toHaveBeenCalledWith({
     url: 'https://media.example.test/signed/document.pdf',
     withCredentials: true,
@@ -153,17 +132,6 @@ it('does not announce every scrolled page and names the page area as a region', 
   const indicator = await screen.findByText('Page 1 of 50');
   expect(indicator).not.toHaveAttribute('aria-live');
   expect(screen.getByRole('region', { name: 'PDF pages' })).toBeInTheDocument();
-});
-
-it('watermarks a PDF for an admin without a school, leaving the school name out', async () => {
-  vi.mocked(fetchSession).mockResolvedValue({ ...profile, schoolId: null });
-  render(
-    <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-1' }} title="Course handout" />,
-  );
-
-  const marks = await screen.findAllByText(/^Taylor Student · STU-001 · /);
-  expect(marks[0]).not.toHaveTextContent(/undefined|· ·|North High/);
-  expect(fetchSchool).not.toHaveBeenCalled();
 });
 
 it('renews access before the PDF link expires and keeps the viewer open', async () => {

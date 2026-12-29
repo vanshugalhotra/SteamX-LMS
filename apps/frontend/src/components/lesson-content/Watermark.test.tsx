@@ -13,16 +13,15 @@ it('renders backend identity and a formatted timestamp', () => {
   const now = new Date('2026-12-19T07:37:00.000Z');
   vi.setSystemTime(now);
 
-  render(
-    <Watermark identity={{ name: 'Taylor Student', steamxId: 'STU-001', schoolName: 'North High' }}>
+  const { container } = render(
+    <Watermark identity={{ name: 'Taylor Student', steamxId: 'STU-001' }}>
       <div>Video content</div>
     </Watermark>,
   );
 
-  const watermark = screen.getByText(
-    `Taylor Student · STU-001 · North High · ${formatWatermarkTimestamp(now)}`,
-  );
-  expect(watermark).toBeInTheDocument();
+  const watermark = container.querySelector('.watermark-overlay');
+  expect(screen.getByText('Taylor Student')).toBeInTheDocument();
+  expect(screen.getByText(`STU-001 · ${formatWatermarkTimestamp(now)}`)).toBeInTheDocument();
   expect(watermark).not.toHaveAttribute('contenteditable');
   expect(watermark).toHaveAttribute('aria-hidden', 'true');
 });
@@ -52,9 +51,7 @@ it('requests fullscreen on the watermark wrapper', async () => {
 
   try {
     const { container } = render(
-      <Watermark
-        identity={{ name: 'Taylor Student', steamxId: 'STU-001', schoolName: 'North High' }}
-      >
+      <Watermark identity={{ name: 'Taylor Student', steamxId: 'STU-001' }}>
         <video />
       </Watermark>,
     );
@@ -84,9 +81,7 @@ it('uses expanded mode instead of native fullscreen on iPhone Safari', async () 
 
   try {
     const { container } = render(
-      <Watermark
-        identity={{ name: 'Taylor Student', steamxId: 'STU-001', schoolName: 'North High' }}
-      >
+      <Watermark identity={{ name: 'Taylor Student', steamxId: 'STU-001' }}>
         <video />
       </Watermark>,
     );
@@ -110,7 +105,7 @@ it('updates the displayed time on the configured interval', () => {
 
   render(
     <Watermark
-      identity={{ name: 'Taylor Student', steamxId: 'STU-001', schoolName: 'North High' }}
+      identity={{ name: 'Taylor Student', steamxId: 'STU-001' }}
       timestampIntervalMs={60_000}
     >
       <div>PDF content</div>

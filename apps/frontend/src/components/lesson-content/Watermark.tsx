@@ -5,7 +5,6 @@ import { formatWatermarkTimestamp } from './watermark-utils';
 export interface WatermarkIdentity {
   name: string;
   steamxId: string;
-  schoolName?: string;
 }
 
 interface WatermarkProps {
@@ -97,12 +96,6 @@ export function Watermark({
   };
 
   const isExpanded = expanded || nativeFullscreen;
-  const watermarkText = identity
-    ? [identity.name, identity.steamxId, identity.schoolName, formatWatermarkTimestamp(now)]
-        .filter(Boolean)
-        .join(' · ')
-    : null;
-
   return (
     <div
       ref={containerRef}
@@ -111,12 +104,15 @@ export function Watermark({
       }`}
     >
       <div className="watermark-content">{children}</div>
-      {showWatermark && watermarkText && (
+      {showWatermark && identity && (
         <div
           className={`watermark-overlay watermark-position-${String(position)}`}
           aria-hidden="true"
         >
-          {watermarkText}
+          <span className="watermark-name">{identity.name}</span>
+          <span className="watermark-detail">
+            {`${identity.steamxId} · ${formatWatermarkTimestamp(now)}`}
+          </span>
         </div>
       )}
       {showFullscreenButton && (
