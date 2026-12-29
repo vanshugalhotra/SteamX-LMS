@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
 import { LessonIcon } from './lesson-icons';
-import { frameStyle, useNaturalSize, type MediaSize } from './media';
+import { blockContextMenu, frameStyle, useNaturalSize, type MediaSize } from './media';
 
 /** An image students can tap to see full screen. */
 export function LessonImage({
@@ -38,7 +38,15 @@ export function LessonImage({
           setZoomOpen(true);
         }}
       >
-        <img src={url} alt={alt} loading="lazy" onLoad={onLoad} onError={onError} />
+        <img
+          src={url}
+          alt={alt}
+          loading="lazy"
+          draggable={false}
+          onContextMenu={blockContextMenu}
+          onLoad={onLoad}
+          onError={onError}
+        />
       </button>
       <figcaption>{caption}</figcaption>
       {children}
@@ -60,7 +68,7 @@ export function LessonImage({
         {zoomOpen && (
           <>
             <div className="lx-zoom-stage">
-              <img src={url} alt={alt} />
+              <img src={url} alt={alt} draggable={false} onContextMenu={blockContextMenu} />
             </div>
             <p className="lx-zoom-caption">{caption}</p>
           </>

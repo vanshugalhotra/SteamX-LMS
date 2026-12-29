@@ -13,6 +13,11 @@ export const MEDIA_SIZE_WIDTH: Record<MediaSize, string> = {
 
 const DEFAULT_RATIO = 16 / 9;
 
+/** Stops the browser's "Save as" menu (right-click, or long-press on Android) on lesson media. */
+export function blockContextMenu(event: { preventDefault: () => void }) {
+  event.preventDefault();
+}
+
 interface NaturalSize {
   width: number;
   height: number;

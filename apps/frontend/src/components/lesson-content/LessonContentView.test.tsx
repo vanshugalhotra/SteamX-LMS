@@ -446,6 +446,35 @@ it('renders images with optional caption and decorative empty alt text', () => {
   expect(screen.getByText('Sensor overview')).toBeInTheDocument();
 });
 
+it('blocks right-click and dragging on lesson images, but not on their captions', async () => {
+  const user = userEvent.setup();
+  render(
+    <LessonContentView
+      blocks={[
+        {
+          id: 'image',
+          type: 'IMAGE',
+          assetId: readyAsset.id,
+          content: { alt: 'Sensor', caption: 'Sensor overview' },
+        },
+      ]}
+      assets={{ [readyAsset.id]: readyAsset }}
+      useAssetUrl={() => readyAccess}
+    />,
+  );
+
+  const thumbnail = screen.getByAltText('Sensor');
+  // fireEvent returns false when the default action was prevented.
+  expect(fireEvent.contextMenu(thumbnail)).toBe(false);
+  expect(thumbnail).toHaveAttribute('draggable', 'false');
+  expect(fireEvent.contextMenu(screen.getByText('Sensor overview'))).toBe(true);
+
+  await user.click(screen.getByRole('button', { name: /^Enlarge image/ }));
+  const enlarged = screen.getAllByAltText('Sensor')[1];
+  expect(fireEvent.contextMenu(enlarged)).toBe(false);
+  expect(enlarged).toHaveAttribute('draggable', 'false');
+});
+
 it('loads the protected lesson player and starts playback on request', async () => {
   const user = userEvent.setup();
   const originalUserAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');

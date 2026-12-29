@@ -508,6 +508,11 @@
 button.lx-mf {
   cursor: zoom-in;
 }
+/* No long-press "Save image" menu on iOS. */
+.lx-mf > img,
+.lx-zoom-stage img {
+  -webkit-touch-callout: none;
+}
 button.lx-mf::after {
   position: absolute;
   right: 10px;
