@@ -6,7 +6,6 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { fetchSchool } from '@/features/admin/schools/api/api';
 import type { AssetAccess } from '@/features/admin/assets/model/types';
 import { fetchSession } from '@/features/auth/api/api';
 import type { StudentLearningLessonAssetAccess } from '@/features/student/model/types';
@@ -63,13 +62,7 @@ async function resolveWatermarkIdentity(
     throw new ApiError(401, 'Your session has expired.', { code: 'UNAUTHORIZED' });
   }
 
-  // Admins without a school are watermarked with their name and SteamX ID only.
-  const school = session.schoolId ? await fetchSchool(session.schoolId, signal) : null;
-  return {
-    name: session.name,
-    steamxId: session.steamxId,
-    ...(school ? { schoolName: school.name } : {}),
-  };
+  return { name: session.name, steamxId: session.steamxId };
 }
 
 function getErrorStatus(error: unknown) {
