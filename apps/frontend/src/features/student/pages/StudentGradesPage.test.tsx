@@ -190,44 +190,41 @@ describe('Student grades page', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
-  it('shows the average once, and links graded work to its assignment', async () => {
+  it('shows the grade, feedback and total average, and links work to its assignment', async () => {
     mockedAssignments.mockResolvedValue([gradedAssignment, submittedAssignment]);
     mockedGrades.mockResolvedValue(grades);
     renderPage();
 
-    expect(await screen.findAllByText('Q · 82%')).toHaveLength(1);
-    expect(screen.getAllByText('1 of 2 graded')).toHaveLength(2);
-    expect(screen.getByText('Z · 61%')).toBeInTheDocument();
-    expect(
-      screen.getByText(`Graded ${formatDate('2026-12-12T12:00:00.000Z')}`, { exact: false }),
-    ).toBeInTheDocument();
+    const total = await screen.findByRole('row', { name: /Total average/ });
+    expect(within(total).getByRole('cell', { name: 'Q' })).toBeInTheDocument();
+    expect(within(total).getByRole('cell', { name: '82%' })).toBeInTheDocument();
+    expect(within(total).getByText('1 of 2 graded')).toBeInTheDocument();
+    const row = screen.getByRole('row', { name: /Sensor quiz/ });
+    expect(within(row).getByRole('cell', { name: 'Z' })).toBeInTheDocument();
+    expect(within(row).getByRole('cell', { name: '61%' })).toBeInTheDocument();
+    expect(within(row).getByText(formatDate('2026-12-12T12:00:00.000Z'))).toBeInTheDocument();
     expect(screen.getByText('Specific feedback from the teacher.')).toBeInTheDocument();
     const href = PATHS.student.assignment(robotics.deliveryId, gradedAssignment.id);
-    for (const name of [
-      'Sensor quiz',
-      'Read more about Sensor quiz',
-      'Improve and resubmit Sensor quiz',
-    ]) {
+    for (const name of ['Sensor quiz', 'Improve and resubmit Sensor quiz']) {
       expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
     }
   });
 
-  it('finds the module of lesson work and puts the rest last', async () => {
+  it('lists work without a grade, with its module and status', async () => {
     mockedCourses.mockResolvedValue([robotics]);
     mockedAssignments.mockResolvedValue([unsubmittedAssignment, submittedAssignment]);
     renderPage();
 
-    await screen.findByText('Other assignments');
-    const [sensors, other] = screen.getAllByRole('group');
-    expect(within(sensors).getByText('Sensors')).toBeInTheDocument();
-    expect(within(sensors).getByText('Line follower reflection')).toBeInTheDocument();
+    const submitted = await screen.findByRole('row', { name: /Line follower reflection/ });
+    expect(within(submitted).getByText('Sensors')).toBeInTheDocument();
     expect(
-      within(sensors).getByText(`Submitted ${formatDate('2026-12-11T12:00:00.000Z')}`, {
+      within(submitted).getByText(`Submitted ${formatDate('2026-12-11T12:00:00.000Z')}`, {
         exact: false,
       }),
     ).toBeInTheDocument();
-    expect(within(other).getByText('Obstacle challenge')).toBeInTheDocument();
-    expect(within(other).getByText('No due date')).toBeInTheDocument();
+    const toDo = screen.getByRole('row', { name: /Obstacle challenge/ });
+    expect(within(toDo).getByText('To do')).toBeInTheDocument();
+    expect(within(toDo).getByText('No due date')).toBeInTheDocument();
     expect(screen.getByText('No grades yet')).toBeInTheDocument();
   });
 
@@ -241,7 +238,7 @@ describe('Student grades page', () => {
         exact: false,
       }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText('0 of 1 graded')).toHaveLength(2);
+    expect(screen.getByText('No grades yet')).toBeInTheDocument();
   });
 
   it('explains ended access without asking for its grades', async () => {
@@ -287,5 +284,35 @@ describe('Student grades page', () => {
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('No assignments in this course yet')).toBeInTheDocument();
+  });
+
+  it('shows every grade of a long list, the latest first and the total last', async () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      ...gradedAssignment,
+      id: `work-${String(index)}`,
+      title: `Work ${String(index)}`,
+    }));
+    mockedAssignments.mockResolvedValue([unsubmittedAssignment, ...many]);
+    mockedGrades.mockResolvedValue({
+      ...grades,
+      items: many.map(({ id, title }, index) => ({
+        ...grades.items[0],
+        assignmentId: id,
+        title,
+        grade: {
+          ...grades.items[0].grade,
+          gradedAt: new Date(Date.UTC(2026, 10, index + 1)).toISOString(),
+        },
+      })),
+    });
+    renderPage();
+
+    await screen.findByRole('table', { name: 'Robotics' });
+    const names = screen.getAllByRole('rowheader').map((header) => header.textContent);
+    expect(names).toHaveLength(14);
+    expect(names[0]).toContain('Work 11');
+    expect(names[11]).toContain('Work 0');
+    expect(names[12]).toContain('Obstacle challenge');
+    expect(names[13]).toBe('Total average');
   });
 });

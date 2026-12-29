@@ -6,7 +6,6 @@ import { ErrorState } from '@/components/ui/error-state';
 import { Select } from '@/components/ui/select';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { StudentGradeResults } from '../components/StudentGradeResults';
-import { StudentGradeSummary } from '../components/StudentGradeSummary';
 import { ACCESS_ENDED_MESSAGE, getCourseProblem } from '../model/course-problem';
 import type { StudentLearningCourse } from '../model/types';
 import { useAllStudentCourses, useStudentGradeHistory } from '../queries';
@@ -44,18 +43,13 @@ function CourseGrades({ course }: { course: StudentLearningCourse }) {
         onRetry={() => void query.refetch()}
       />
     ) : (
-      <div role="status" aria-label="Loading grades" className={`${loadingClass} h-28`} />
+      <div role="status" aria-label="Loading grades" className={`${loadingClass} h-44`} />
     );
   }
   if (query.data.assignments.length === 0) {
     return <EmptyState icon={ClipboardList} title="No assignments in this course yet" />;
   }
-  return (
-    <>
-      <StudentGradeSummary course={course} history={query.data} />
-      <StudentGradeResults deliveryId={deliveryId} history={query.data} />
-    </>
-  );
+  return <StudentGradeResults course={course} history={query.data} />;
 }
 
 const TIPS = [
@@ -77,20 +71,36 @@ export function StudentGradesPage() {
 
   return (
     <section className={pageClass} aria-labelledby="student-grades-title">
-      <header>
-        <div className="flex items-center gap-1">
-          <h1 id="student-grades-title" tabIndex={-1} className={pageTitleClass}>
-            Grades
-          </h1>
-          <PageTips tips={TIPS} />
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          {' '}
+          <div className="flex items-center gap-1">
+            <h1 id="student-grades-title" tabIndex={-1} className={pageTitleClass}>
+              Grades
+            </h1>
+            <PageTips tips={TIPS} />
+          </div>
+          <p className="mt-1 text-sm text-neutral-600">
+            Your marks and teacher feedback for each course.
+          </p>
         </div>
-        <p className="mt-1 text-sm text-gray-600">
-          Your marks and teacher feedback for each course.
-        </p>
+        {selected && courses.length > 1 && (
+          <Select
+            aria-label="Course"
+            value={selected.deliveryId}
+            onChange={(event) => {
+              setCourseId(event.target.value);
+            }}
+            className="max-w-full max-sm:w-full"
+          >
+            <CourseOptions label="Active" courses={active} />
+            <CourseOptions label="Access ended" courses={ended} />
+          </Select>
+        )}
       </header>
 
       {coursesQuery.isPending ? (
-        <div role="status" aria-label="Loading courses" className={`${loadingClass} h-32`} />
+        <div role="status" aria-label="Loading courses" className={`${loadingClass} h-44`} />
       ) : coursesQuery.isError && !coursesQuery.data ? (
         <ErrorState error={coursesQuery.error} onRetry={() => void coursesQuery.refetch()} />
       ) : !selected ? (
@@ -100,22 +110,7 @@ export function StudentGradesPage() {
           description="Ask your teacher to add you."
         />
       ) : (
-        <>
-          {courses.length > 1 && (
-            <Select
-              aria-label="Course"
-              value={selected.deliveryId}
-              onChange={(event) => {
-                setCourseId(event.target.value);
-              }}
-              className="max-w-full"
-            >
-              <CourseOptions label="Active" courses={active} />
-              <CourseOptions label="Access ended" courses={ended} />
-            </Select>
-          )}
-          <CourseGrades course={selected} />
-        </>
+        <CourseGrades course={selected} />
       )}
     </section>
   );
