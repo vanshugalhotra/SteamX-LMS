@@ -593,6 +593,7 @@
 .protected-pdf-canvas {
   display: block;
   max-width: none;
+  -webkit-touch-callout: none;
 }
 
 .protected-pdf-page-loading {

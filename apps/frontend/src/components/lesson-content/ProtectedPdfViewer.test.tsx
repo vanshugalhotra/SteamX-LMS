@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fetchAssetAccess } from '@/features/admin/assets/api/api';
 import { fetchSchool } from '@/features/admin/schools/api/api';
@@ -133,6 +133,16 @@ it('shows access-ended and unavailable states for revoked or missing PDFs', asyn
   await waitFor(() => {
     expect(screen.getByText('This PDF is no longer available.')).toBeInTheDocument();
   });
+});
+
+it('blocks right-click on a PDF page, but not on the PDF controls', async () => {
+  render(
+    <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-1' }} title="Course handout" />,
+  );
+
+  // fireEvent returns false when the default action was prevented.
+  expect(fireEvent.contextMenu(await screen.findByLabelText('Page 1'))).toBe(false);
+  expect(fireEvent.contextMenu(screen.getByText('Page 1 of 50'))).toBe(true);
 });
 
 it('does not announce every scrolled page and names the page area as a region', async () => {

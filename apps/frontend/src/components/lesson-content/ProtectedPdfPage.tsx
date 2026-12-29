@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { Spinner } from '@/components/ui/spinner';
+import { blockContextMenu } from './media';
 import { Watermark, type WatermarkIdentity } from './Watermark';
 
 interface ProtectedPdfPageProps {
@@ -154,6 +155,7 @@ export function ProtectedPdfPage({
             width: `${String(pageWidth)}px`,
             maxWidth: 'none',
           }}
+          onContextMenu={blockContextMenu}
         >
           <canvas
             ref={canvasRef}
