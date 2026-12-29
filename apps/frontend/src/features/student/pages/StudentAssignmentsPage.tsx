@@ -1,22 +1,52 @@
 import { PageTips } from '@/components/ui/page-tips';
 import { ClipboardList } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Select } from '@/components/ui/select';
+import { isDueWithinWeek } from '@/lib/due-date';
 import { useUrlListParams } from '@/lib/use-url-list-params';
-import { StudentAssignmentList } from '../components/StudentAssignmentList';
+import { cn } from '@/lib/utils';
+import {
+  StudentAssignmentList,
+  type AssignmentListGroup,
+} from '../components/StudentAssignmentList';
+import { RobotAllDone } from '../components/StudentRobot';
 import { getAssignmentStatus, type AssignmentGroup } from '../model/assignment-status';
 import { ACCESS_ENDED_MESSAGE } from '../model/course-problem';
 import { useStudentAssignmentList, type StudentAssignmentListItem } from '../queries';
 import { loadingClass, pageClass, pageTitleClass } from '../components/student-styles';
 
+/** `active` is also the band under the tabs. The colours mean the same as on the course cards. */
 const TABS = [
-  { value: 'TO_DO', label: 'To do', empty: 'All done!' },
-  { value: 'SUBMITTED', label: 'Submitted', empty: 'Nothing waiting for a grade' },
-  { value: 'GRADED', label: 'Graded', empty: 'No grades yet' },
-  { value: 'ALL', label: 'All', empty: 'No assignments yet' },
+  {
+    value: 'TO_DO',
+    label: 'To do',
+    empty: 'All done!',
+    active: 'bg-yellow-500',
+    idle: 'bg-yellow-100 hover:bg-yellow-200',
+  },
+  {
+    value: 'SUBMITTED',
+    label: 'Submitted',
+    empty: 'Nothing waiting for a grade',
+    active: 'bg-coral-500',
+    idle: 'bg-coral-100 hover:bg-coral-200',
+  },
+  {
+    value: 'GRADED',
+    label: 'Graded',
+    empty: 'No grades yet',
+    active: 'bg-teal-500',
+    idle: 'bg-teal-100 hover:bg-teal-200',
+  },
+  {
+    value: 'ALL',
+    label: 'All',
+    empty: 'No assignments yet',
+    active: 'bg-neutral-300',
+    idle: 'bg-neutral-100 hover:bg-neutral-200',
+  },
 ] as const;
 
 const GROUP_ORDER: AssignmentGroup[] = ['TO_DO', 'SUBMITTED', 'GRADED'];
@@ -32,6 +62,40 @@ function sortGroup(items: StudentAssignmentListItem[], group: AssignmentGroup) {
         timeOf(a.dueAt, Number.MAX_SAFE_INTEGER) - timeOf(b.dueAt, Number.MAX_SAFE_INTEGER)
       : timeOf(b.submittedAt, 0) - timeOf(a.submittedAt, 0),
   );
+}
+
+/** Work to do, split by when it is due. Keeps the order of `items`. */
+function groupByDueDate(items: StudentAssignmentListItem[]): AssignmentListGroup[] {
+  const labelOf = (item: StudentAssignmentListItem) => {
+    if (getAssignmentStatus(item).label === 'Overdue') return 'Overdue';
+    if (!item.dueAt) return 'No due date';
+    // A date that passed since the list loaded is not "Later".
+    return isDueWithinWeek(item.dueAt) || new Date(item.dueAt) < new Date()
+      ? 'Next 7 days'
+      : 'Later';
+  };
+  return ['Overdue', 'Next 7 days', 'Later', 'No due date'].map((label) => ({
+    label,
+    items: items.filter((item) => labelOf(item) === label),
+  }));
+}
+
+/** The sentence on the coloured band. */
+function describeTab(tab: (typeof TABS)[number]['value'], groups: AssignmentListGroup[]) {
+  if (tab === 'SUBMITTED') return 'Handed in. The grade comes later.';
+  if (tab === 'GRADED') return 'Open an assignment to see how it was graded.';
+  if (tab === 'ALL') return 'Everything from your courses.';
+  const countOf = (label: string) =>
+    groups.find((group) => group.label === label)?.items.length ?? 0;
+  const overdue = countOf('Overdue');
+  const soon = countOf('Next 7 days');
+  if (overdue === 0 && soon === 0) return 'Nothing due in the next 7 days.';
+  return [
+    overdue > 0 && `${String(overdue)} overdue`,
+    soon > 0 && `${String(soon)} due in the next 7 days`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 const TIPS = [
@@ -62,9 +126,17 @@ export function StudentAssignmentsPage() {
       group,
     ),
   }));
-  const visibleItems = groups
-    .filter(({ group }) => tab === 'ALL' || group === tab)
-    .flatMap((group) => group.items);
+  const activeTab = TABS.find(({ value }) => value === tab) ?? TABS[0];
+  const shownGroups =
+    tab === 'TO_DO'
+      ? groupByDueDate(groups[0].items)
+      : groups
+          .filter(({ group }) => tab === 'ALL' || group === tab)
+          .map(({ group, items: groupItems }) => ({
+            label: TABS.find(({ value }) => value === group)?.label ?? '',
+            items: groupItems,
+          }));
+  const hasItems = shownGroups.some((group) => group.items.length > 0);
   const hasCounts = !isPending && shownFailed.length === 0;
   const countFor = (value: (typeof TABS)[number]['value']) =>
     value === 'ALL' ? shownItems.length : groups.find(({ group }) => group === value)?.items.length;
@@ -80,9 +152,9 @@ export function StudentAssignmentsPage() {
     );
   } else if (isPending) {
     content = (
-      <div role="status" aria-label="Loading assignments" className="grid gap-3">
+      <div role="status" aria-label="Loading assignments" className="grid gap-3 p-4 sm:p-6">
         {[0, 1, 2].map((item) => (
-          <div key={item} className={`${loadingClass} h-36`} />
+          <div key={item} className={`${loadingClass} h-20`} />
         ))}
       </div>
     );
@@ -104,18 +176,19 @@ export function StudentAssignmentsPage() {
             context={`Couldn't load ${course.course.title}.`}
             overrides={{ SUBSCRIPTION_EXPIRED: ACCESS_ENDED_MESSAGE }}
             onRetry={() => void refetch()}
+            className="m-4 sm:m-6"
           />
         ))}
-        {visibleItems.length > 0 ? (
-          <StudentAssignmentList items={visibleItems} />
+        {hasItems ? (
+          <StudentAssignmentList groups={shownGroups} track={tab === 'TO_DO'} />
         ) : (
           hasCounts &&
-          activeCourses.length > 0 && (
-            <EmptyState
-              icon={ClipboardList}
-              title={TABS.find(({ value }) => value === tab)?.empty ?? ''}
-            />
-          )
+          activeCourses.length > 0 &&
+          (tab === 'TO_DO' ? (
+            <RobotAllDone title={activeTab.empty} />
+          ) : (
+            <EmptyState icon={ClipboardList} title={activeTab.empty} className="border-0" />
+          ))
         )}
       </>
     );
@@ -123,24 +196,44 @@ export function StudentAssignmentsPage() {
 
   return (
     <section className={pageClass} aria-labelledby="student-assignments-title">
-      <div className="flex items-center gap-1">
-        <h1 id="student-assignments-title" tabIndex={-1} className={pageTitleClass}>
-          Assignments
-        </h1>
-        <PageTips tips={TIPS} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1">
+          <h1 id="student-assignments-title" tabIndex={-1} className={pageTitleClass}>
+            Assignments
+          </h1>
+          <PageTips tips={TIPS} />
+        </div>
+        {activeCourses.length > 1 && (
+          <Select
+            aria-label="Course"
+            value={chosen}
+            onChange={(event) => {
+              setCourseId(event.target.value);
+            }}
+            className="max-w-full max-sm:w-full"
+          >
+            <option value="">All courses</option>
+            {activeCourses.map(({ deliveryId, course, label }) => (
+              <option key={deliveryId} value={deliveryId}>
+                {course.title} · {label}
+              </option>
+            ))}
+          </Select>
+        )}
       </div>
       {endedCourses.length > 0 && (
         <Alert variant="info" title={endedCourses.map(({ course }) => course.title).join(', ')}>
           {ACCESS_ENDED_MESSAGE}
         </Alert>
       )}
-      {activeCourses.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {activeCourses.length > 0 ? (
+        <div>
+          {/* Divider tabs of a school binder: the open one is taller and runs into the band. */}
           <nav
             aria-label="Assignment status"
-            className="-m-1 flex max-w-[calc(100%+--spacing(2))] gap-2 overflow-x-auto p-1"
+            className="grid grid-cols-4 items-end gap-1 sm:flex sm:gap-1.5 sm:pl-4"
           >
-            {TABS.map(({ value, label }) => (
+            {TABS.map(({ value, label, active, idle }) => (
               <button
                 key={value}
                 type="button"
@@ -148,41 +241,35 @@ export function StudentAssignmentsPage() {
                 onClick={() => {
                   setTab(value);
                 }}
-                className={`min-h-11 shrink-0 rounded-lg px-4 py-2 text-sm font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/40 ${
+                className={cn(
+                  'flex min-w-0 items-center justify-center rounded-t-lg px-1 text-sm text-neutral-900 outline-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-neutral-900 max-sm:flex-col-reverse max-[22.5rem]:text-xs sm:gap-2 sm:px-5',
                   tab === value
-                    ? 'border border-primary bg-primary-tint text-primary-dark'
-                    : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                }`}
+                    ? cn('min-h-14 font-semibold max-sm:min-h-16', active)
+                    : cn('min-h-11 font-medium max-sm:min-h-14', idle),
+                )}
               >
                 {label}{' '}
-                {hasCounts && (
-                  <Badge className={tab === value ? 'ml-2 bg-white text-primary-dark' : 'ml-2'}>
-                    {countFor(value)}
-                  </Badge>
-                )}
+                {hasCounts && <span className="text-base font-semibold">{countFor(value)}</span>}
               </button>
             ))}
           </nav>
-          {activeCourses.length > 1 && (
-            <Select
-              aria-label="Course"
-              value={chosen}
-              onChange={(event) => {
-                setCourseId(event.target.value);
-              }}
-              className="max-w-full"
+          <div className="overflow-hidden rounded-lg border border-t-0 border-border bg-white max-sm:rounded-t-none">
+            <div
+              className={cn(
+                'px-4 text-sm font-medium text-neutral-900 sm:px-6',
+                // A thin strip when there is nothing to say; full height while that is not known yet.
+                isPending || (hasCounts && hasItems) ? 'min-h-12 py-3.5' : 'h-3',
+                activeTab.active,
+              )}
             >
-              <option value="">All courses</option>
-              {activeCourses.map(({ deliveryId, course, label }) => (
-                <option key={deliveryId} value={deliveryId}>
-                  {course.title} · {label}
-                </option>
-              ))}
-            </Select>
-          )}
+              {hasCounts && hasItems && <p>{describeTab(tab, shownGroups)}</p>}
+            </div>
+            {content}
+          </div>
         </div>
+      ) : (
+        content
       )}
-      {content}
     </section>
   );
 }
