@@ -182,6 +182,36 @@
       transform: translate(-1.5rem, 1.25rem);
     }
   }
+  /* The robot of the student assignments page. Each runs once. */
+  --animate-robot-arrive: robot-arrive 800ms ease-out;
+  --animate-robot-rattle: robot-rattle 500ms ease-in-out;
+  --animate-robot-finish: robot-finish 950ms ease-in-out;
+  @keyframes robot-arrive {
+    from {
+      transform: translateY(-8rem);
+    }
+  }
+  @keyframes robot-rattle {
+    20%,
+    60% {
+      transform: rotate(-5deg);
+    }
+    40%,
+    80% {
+      transform: rotate(5deg);
+    }
+  }
+  @keyframes robot-finish {
+    from {
+      transform: translateX(-10rem);
+    }
+    60% {
+      transform: translateX(0) rotate(0deg);
+    }
+    to {
+      transform: translateX(0) rotate(360deg);
+    }
+  }
 
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.5;
