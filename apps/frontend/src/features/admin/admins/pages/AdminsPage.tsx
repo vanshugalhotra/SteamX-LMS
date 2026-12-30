@@ -12,6 +12,7 @@ import { useUrlListParams } from '@/lib/use-url-list-params';
 import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
+import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
 import { adminColumns, ADMINS_PAGE_SIZE, ADMINS_SEARCH_MAX_LENGTH } from '../config/admins.config';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('admins');
@@ -26,7 +27,8 @@ export function AdminsPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
-  const activeAdmins = useUsers({ page: 1, limit: 1, q: '', role: 'admin', status: 'ACTIVE' });
+  const filters = useStatusFilterCounts(STATUS_FILTERS, { role: 'admin' });
+  const activeCount = filters.find(({ value }) => value === 'ACTIVE')?.count;
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useUsers({
     page: list.page,
     limit: ADMINS_PAGE_SIZE,
@@ -50,7 +52,7 @@ export function AdminsPage() {
         tabs={
           <ListToolbar
             variant="tabs"
-            filters={STATUS_FILTERS}
+            filters={filters}
             filter={status}
             onFilterChange={setStatus}
             filterLabel="Filter by status"
@@ -67,7 +69,7 @@ export function AdminsPage() {
         />
         <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />
       </FilterBar>
-      {activeAdmins.data?.total === 1 && (
+      {activeCount === 1 && (
         <Alert variant="warning">
           Only one active admin. Add another so you can’t be locked out.
         </Alert>

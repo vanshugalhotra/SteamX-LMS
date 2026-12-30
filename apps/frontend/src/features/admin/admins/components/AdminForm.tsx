@@ -9,15 +9,15 @@ import { FormActions } from '@/components/form/FormActions';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { FormSection } from '@/components/form/FormSection';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { useSession } from '@/features/auth/queries';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { meetsPasswordRules } from '@/lib/password-policy';
+import { PATHS } from '@/lib/paths';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import { CredentialSlipDialog } from '../../users/components/CredentialSlip';
-import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
+import { UserAccountActions } from '../../users/components/UserAccountActions';
 import { UserLivePreview } from '../../users/components/UserLivePreview';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
 import type { CredentialSlipData } from '../../users/model/credential-slip';
@@ -25,7 +25,6 @@ import type { User } from '../../users/model/types';
 import { useCreateAdmin, useUpdateUser, useUpdateUserStatus } from '../../users/queries';
 import { getAdminFieldGroups } from '../config/admins.config';
 import { createAdminSchema, editAdminSchema, type AdminFormValues } from '../model/schemas';
-import { AdminAccountActions } from './AdminAccountActions';
 
 const toNull = (value: string) => (value === '' ? null : value);
 
@@ -56,7 +55,6 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   // Set after create; the page closes only once the slip is dismissed.
   const [slip, setSlip] = useState<CredentialSlipData | null>(null);
-  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
   // The backend rejects changing your own status, resetting your own password and deleting yourself.
   const isSelf = admin !== undefined && admin.id === session?.id;
@@ -174,7 +172,7 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
 
   return (
     <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 space-y-6">
         <form
           noValidate
           onSubmit={(e) => {
@@ -184,52 +182,40 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
         >
           {formError && <ActionError failure={formError} className="mb-5" />}
 
-          {getAdminFieldGroups(Boolean(admin)).map((group) => (
-            <FormSection key={group.id} title={group.title} icon={group.icon}>
-              <FormRenderer
-                fields={group.fields}
-                register={register}
-                errors={errors}
-                disabled={busy}
-                control={control}
-              />
-              {admin && group.id === 'account' && (
-                <>
-                  <div className="mb-5">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        setRenameDialogOpen(true);
-                      }}
-                    >
-                      Rename SteamX ID
-                    </Button>
-                  </div>
-                  {isSelf ? (
-                    <p className="text-sm text-neutral-600">
-                      This is your own account. Another admin must change its status, reset its
-                      password or delete it.
-                    </p>
-                  ) : (
-                    <Controller
-                      control={control}
-                      name="status"
-                      render={({ field }) => (
-                        <UserStatusSection
-                          plural="admins"
-                          value={field.value}
-                          onChange={field.onChange}
-                          disabled={busy}
-                        />
-                      )}
-                    />
-                  )}
-                </>
-              )}
-            </FormSection>
-          ))}
+          {getAdminFieldGroups(Boolean(admin))
+            .filter((group) => group.fields.length > 0 || !isSelf)
+            .map((group) => (
+              <FormSection
+                key={group.id}
+                title={group.title}
+                description={group.description}
+                icon={group.icon}
+              >
+                {group.fields.length > 0 && (
+                  <FormRenderer
+                    fields={group.fields}
+                    register={register}
+                    errors={errors}
+                    disabled={busy}
+                    control={control}
+                  />
+                )}
+                {admin && group.id === 'account' && (
+                  <Controller
+                    control={control}
+                    name="status"
+                    render={({ field }) => (
+                      <UserStatusSection
+                        plural="admins"
+                        value={field.value}
+                        onChange={field.onChange}
+                        disabled={busy}
+                      />
+                    )}
+                  />
+                )}
+              </FormSection>
+            ))}
 
           <FormActions
             busy={busy}
@@ -238,17 +224,15 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
             showRequiredNote
           />
         </form>
-        {admin && !isSelf && <AdminAccountActions admin={admin} />}
+        {admin && (
+          <UserAccountActions
+            user={admin}
+            resource="Admin"
+            listPath={PATHS.admin.admins}
+            isSelf={isSelf}
+          />
+        )}
       </div>
-      {admin && (
-        <RenameSteamxIdDialog
-          user={admin}
-          open={renameDialogOpen}
-          onClose={() => {
-            setRenameDialogOpen(false);
-          }}
-        />
-      )}
       <CredentialSlipDialog
         data={slip}
         onDone={() => {
@@ -280,7 +264,7 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
           singular="admin"
           userId={admin?.id}
           name={values.name ?? ''}
-          steamxId={(values.steamxId ?? '').toUpperCase()}
+          steamxId={admin?.steamxId ?? (values.steamxId ?? '').toUpperCase()}
           steamxIdPlaceholder="No SteamX ID yet"
           details={[
             {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { KeyRound, School, UserRound, type LucideIcon } from 'lucide-react';
+import { KeyRound, Power, School, UserRound, type LucideIcon } from 'lucide-react';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { NameCell } from '@/components/ui/name-cell';
 import { SteamxIdCell } from '../../users/components/SteamxIdCell';
@@ -17,6 +17,7 @@ export const TEACHERS_SEARCH_MAX_LENGTH = 100;
 export interface TeacherFieldGroup {
   id: string;
   title: string;
+  description?: string;
   icon: LucideIcon;
   fields: FieldConfig<TeacherFormValues>[];
 }
@@ -122,13 +123,6 @@ export function getTeacherFieldGroups(
               name: 'schoolName',
               label: 'School (cannot be changed)',
               readOnly: true,
-              width: 'half',
-            },
-            {
-              name: 'steamxId',
-              label: 'SteamX ID',
-              readOnly: true,
-              width: 'half',
             },
           ]
         : [
@@ -146,8 +140,9 @@ export function getTeacherFieldGroups(
     },
     {
       id: 'account',
-      title: 'Account',
-      icon: KeyRound,
+      title: isEdit ? 'Account status' : 'Account',
+      description: isEdit ? 'Changes when you save the form.' : undefined,
+      icon: isEdit ? Power : KeyRound,
       // On edit this section holds the status control (rendered by the form).
       fields: isEdit
         ? []

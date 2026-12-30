@@ -52,7 +52,7 @@ export function TeacherEditPage() {
       title="Edit teacher"
       subtitle="Update the teacher's details and account status."
       tag={user?.steamxId}
-      tagVariant="warning"
+      tagVariant="neutral"
     >
       {content}
     </TeacherFormLayout>

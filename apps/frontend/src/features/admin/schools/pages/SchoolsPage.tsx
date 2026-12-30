@@ -32,10 +32,6 @@ function schoolCard(school: School) {
   };
 }
 
-const TIPS = [
-  'Setting a school to Inactive blocks all its users at once. Its subscription dates keep running.',
-];
-
 export function SchoolsPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', SCHOOL_STATUS_FILTERS);
@@ -69,7 +65,6 @@ export function SchoolsPage() {
         description="Create and manage school records. Select a school to see its details."
         addLabel="Add school"
         addTo={PATHS.admin.schoolNew}
-        tips={TIPS}
       />
 
       <FilterBar

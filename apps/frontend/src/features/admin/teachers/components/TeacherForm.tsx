@@ -8,8 +8,6 @@ import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { cardClass } from '@/components/ui/card-styles';
 import { cn } from '@/lib/utils';
 import { FormSection } from '@/components/form/FormSection';
-import { Button } from '@/components/ui/button';
-import { CopyButton } from '@/components/ui/copy-button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
@@ -28,7 +26,6 @@ import { DEACTIVATE_DESCRIPTION } from '../../users/model/deactivation';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
 import { TeacherDeliveriesPanel } from './TeacherDeliveriesPanel';
 import { TeacherLivePreview } from './TeacherLivePreview';
-import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
 import { getTeacherFieldGroups } from '../config/teachers.config';
 import { createTeacherSchema, editTeacherSchema, type TeacherFormValues } from '../model/schemas';
 
@@ -40,7 +37,6 @@ function toDefaults(teacher?: User, schoolName = '', presetSchoolId = ''): Teach
     email: teacher?.email ?? '',
     primaryAssignment: teacher?.profile?.primaryAssignment ?? '',
     status: teacher?.status ?? 'ACTIVE',
-    steamxId: teacher?.steamxId ?? '',
     schoolName,
     schoolId: teacher?.schoolId ?? presetSchoolId,
     password: '',
@@ -75,7 +71,6 @@ export function TeacherForm({
   const [selectedSchool, setSelectedSchool] = useState(presetSchool);
   // The name as it was when the admin left the field; a duplicate check runs on it.
   const [checkedName, setCheckedName] = useState('');
-  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
 
   const {
@@ -213,7 +208,7 @@ export function TeacherForm({
 
   return (
     <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
-      <div className="min-w-0 space-y-4">
+      <div className="min-w-0 space-y-6">
         <form
           ref={formRef}
           noValidate
@@ -232,7 +227,12 @@ export function TeacherForm({
           {getTeacherFieldGroups(Boolean(teacher), presetSchool?.name)
             .filter((group) => group.fields.length > 0 || (teacher && group.id === 'account'))
             .map((group) => (
-              <FormSection key={group.id} title={group.title} icon={group.icon}>
+              <FormSection
+                key={group.id}
+                title={group.title}
+                description={group.description}
+                icon={group.icon}
+              >
                 {group.fields.length > 0 && (
                   <FormRenderer
                     fields={group.fields}
@@ -246,21 +246,6 @@ export function TeacherForm({
                       }
                     }}
                   />
-                )}
-                {teacher && group.id === 'school' && (
-                  <div className="mb-5 flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        setRenameDialogOpen(true);
-                      }}
-                    >
-                      Rename SteamX ID
-                    </Button>
-                    <CopyButton value={teacher.steamxId} label="SteamX ID" showText />
-                  </div>
                 )}
                 {!teacher && !busy && group.id === 'basic' && (
                   <SameNameWarning
@@ -298,15 +283,6 @@ export function TeacherForm({
           <UserAccountActions user={teacher} resource="Teacher" listPath={PATHS.admin.teachers} />
         )}
       </div>
-      {teacher && (
-        <RenameSteamxIdDialog
-          user={teacher}
-          open={renameDialogOpen}
-          onClose={() => {
-            setRenameDialogOpen(false);
-          }}
-        />
-      )}
       <CredentialSlipDialog
         data={slip}
         onAddAnother={() => {
@@ -344,7 +320,7 @@ export function TeacherForm({
         <TeacherLivePreview
           userId={teacher?.id}
           name={values.name ?? ''}
-          steamxId={values.steamxId ?? ''}
+          steamxId={teacher?.steamxId ?? ''}
           schoolName={previewSchoolName}
           email={values.email ?? ''}
           primaryAssignment={values.primaryAssignment ?? ''}

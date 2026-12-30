@@ -48,7 +48,7 @@ export function AdminEditPage() {
       title="Edit admin"
       subtitle="Update the admin's details and account status."
       tag={user?.steamxId}
-      tagVariant="warning"
+      tagVariant="neutral"
     >
       {content}
     </AdminFormLayout>

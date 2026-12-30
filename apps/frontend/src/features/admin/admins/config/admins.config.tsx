@@ -1,10 +1,11 @@
-import { KeyRound, Pencil, UserRound, type LucideIcon } from 'lucide-react';
+import { KeyRound, Pencil, Power, UserRound, type LucideIcon } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button-link';
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { NameCell } from '@/components/ui/name-cell';
 import { PATHS } from '@/lib/paths';
-import { UserStatusBadge } from '../../users/components/UserStatusBadge';
+import { SteamxIdCell } from '../../users/components/SteamxIdCell';
+import { UserAccountBadges } from '../../users/components/UserAccountBadges';
 import {
   ADMIN_STEAMX_ID_HELP,
   ADMIN_STEAMX_ID_MAX_LENGTH,
@@ -20,7 +21,15 @@ export const adminColumns: DataTableColumn<UserListItem>[] = [
     key: 'admin',
     header: 'Admin',
     width: '2fr',
-    cell: (a) => <NameCell id={a.id} name={a.name} detail={a.steamxId} />,
+    cell: (a) => <NameCell id={a.id} name={a.name} />,
+  },
+  {
+    key: 'steamxId',
+    interactive: true,
+    header: 'SteamX ID',
+    width: '1.5fr',
+    mobileLabel: true,
+    cell: (a) => <SteamxIdCell steamxId={a.steamxId} />,
   },
   {
     key: 'email',
@@ -33,8 +42,9 @@ export const adminColumns: DataTableColumn<UserListItem>[] = [
   {
     key: 'status',
     header: 'Status',
-    width: '.8fr',
-    cell: (a) => <UserStatusBadge status={a.status} />,
+    // Room for the "Temporary password" badge.
+    width: 'minmax(8.5rem, 1.2fr)',
+    cell: (a) => <UserAccountBadges user={a} />,
   },
   {
     key: 'actions',
@@ -54,6 +64,7 @@ export const adminColumns: DataTableColumn<UserListItem>[] = [
 interface AdminFieldGroup {
   id: 'basic' | 'account';
   title: string;
+  description?: string;
   icon: LucideIcon;
   fields: FieldConfig<AdminFormValues>[];
 }
@@ -84,11 +95,12 @@ export function getAdminFieldGroups(isEdit: boolean): AdminFieldGroup[] {
     },
     {
       id: 'account',
-      title: 'Account',
-      icon: KeyRound,
-      // On edit the form adds the rename button and the status control below the ID.
+      title: isEdit ? 'Account status' : 'Account',
+      description: isEdit ? 'Changes when you save the form.' : undefined,
+      icon: isEdit ? Power : KeyRound,
+      // On edit this section holds the status control (rendered by the form).
       fields: isEdit
-        ? [{ name: 'steamxId', label: 'SteamX ID', readOnly: true, width: 'half' }]
+        ? []
         : [
             {
               name: 'steamxId',

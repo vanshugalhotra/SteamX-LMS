@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { CopyButton } from '@/components/ui/copy-button';
+import { Checkbox } from '@/components/ui/choice';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormActions } from '@/components/form/FormActions';
 import type { AsyncOption } from '@/components/ui/async-select';
@@ -26,7 +26,6 @@ import { UserAccountActions } from '../../users/components/UserAccountActions';
 import { SameNameWarning } from '../../users/components/SameNameWarning';
 import { DEACTIVATE_DESCRIPTION } from '../../users/model/deactivation';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
-import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
 import { getStudentFieldGroups } from '../config/students.config';
 import { createStudentSchema, editStudentSchema, type StudentFormValues } from '../model/schemas';
 import { PATHS } from '@/lib/paths';
@@ -42,7 +41,6 @@ function toDefaults(student?: User, schoolName = '', fixedSchoolId = ''): Studen
     guardianName: student?.profile?.guardianName ?? '',
     classSectionId: student?.profile?.classSectionId ?? '',
     status: student?.status ?? 'ACTIVE',
-    steamxId: student?.steamxId ?? '',
     schoolName,
     schoolId: student?.schoolId ?? fixedSchoolId,
     password: '',
@@ -94,7 +92,6 @@ export function StudentForm({
   const [retryingEnroll, setRetryingEnroll] = useState(false);
   // The name as it was when the admin left the field; a duplicate check runs on it.
   const [checkedName, setCheckedName] = useState('');
-  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
   const [selectedSchool, setSelectedSchool] = useState<AsyncOption | null>(null);
   const [creatingClass, setCreatingClass] = useState(false);
@@ -277,7 +274,7 @@ export function StudentForm({
 
   return (
     <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
-      <div className="min-w-0 space-y-4">
+      <div className="min-w-0 space-y-6">
         <form
           ref={formRef}
           noValidate
@@ -300,7 +297,12 @@ export function StudentForm({
           )
             .filter((group) => group.fields.length > 0 || (student && group.id === 'account'))
             .map((group) => (
-              <FormSection key={group.id} title={group.title} icon={group.icon}>
+              <FormSection
+                key={group.id}
+                title={group.title}
+                description={group.description}
+                icon={group.icon}
+              >
                 {group.fields.length > 0 && (
                   <FormRenderer
                     fields={group.fields}
@@ -324,12 +326,12 @@ export function StudentForm({
                   />
                 )}
                 {!student && !delivery && schoolId && group.id === 'school' && (
-                  <p className="mb-4 text-xs text-gray-600">
+                  <p className="-mt-3 mb-5 text-sm text-neutral-600">
                     Class not in the list?{' '}
                     <button
                       type="button"
                       disabled={busy}
-                      className="font-medium text-coral-700 underline"
+                      className="rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       onClick={() => {
                         setCreatingClass(true);
                       }}
@@ -339,22 +341,9 @@ export function StudentForm({
                   </p>
                 )}
                 {classChanged && group.id === 'school' && (
-                  <Alert variant="warning">This does not change the student’s deliveries.</Alert>
-                )}
-                {student && group.id === 'school' && (
-                  <div className="mb-5 flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        setRenameDialogOpen(true);
-                      }}
-                    >
-                      Rename SteamX ID
-                    </Button>
-                    <CopyButton value={student.steamxId} label="SteamX ID" showText />
-                  </div>
+                  <Alert variant="warning" className="mb-4">
+                    This does not change the student’s deliveries.
+                  </Alert>
                 )}
                 {!student && !delivery && !busy && group.id === 'basic' && (
                   <SameNameWarning
@@ -381,19 +370,14 @@ export function StudentForm({
             ))}
 
           {delivery && (
-            <div className="mb-4">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={enroll && canEnroll}
-                  disabled={busy || !canEnroll}
-                  onChange={(event) => {
-                    setEnroll(event.target.checked);
-                  }}
-                />
-                Enroll in this delivery
-              </label>
-            </div>
+            <Checkbox
+              label="Enroll in this delivery"
+              checked={enroll && canEnroll}
+              disabled={busy || !canEnroll}
+              onChange={(event) => {
+                setEnroll(event.target.checked);
+              }}
+            />
           )}
 
           <FormActions
@@ -407,15 +391,6 @@ export function StudentForm({
           <UserAccountActions user={student} resource="Student" listPath={PATHS.admin.students} />
         )}
       </div>
-      {student && (
-        <RenameSteamxIdDialog
-          user={student}
-          open={renameDialogOpen}
-          onClose={() => {
-            setRenameDialogOpen(false);
-          }}
-        />
-      )}
       <CredentialSlipDialog
         data={slip}
         note={
@@ -492,7 +467,7 @@ export function StudentForm({
         <StudentLivePreview
           userId={student?.id}
           name={values.name ?? ''}
-          steamxId={values.steamxId ?? ''}
+          steamxId={student?.steamxId ?? ''}
           schoolName={previewSchoolName}
           classLabel={previewClassLabel}
           guardianName={values.guardianName ?? ''}

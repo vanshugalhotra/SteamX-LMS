@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { KeyRound, School, UserRound, type LucideIcon } from 'lucide-react';
+import { KeyRound, Power, School, UserRound, type LucideIcon } from 'lucide-react';
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { NameCell } from '@/components/ui/name-cell';
@@ -62,6 +62,7 @@ export function getStudentColumns(
 export interface StudentFieldGroup {
   id: string;
   title: string;
+  description?: string;
   icon: LucideIcon;
   fields: FieldConfig<StudentFormValues>[];
 }
@@ -113,12 +114,6 @@ export function getStudentFieldGroups(
                 readOnly: true,
                 width: 'half',
               },
-              {
-                name: 'steamxId',
-                label: 'SteamX ID',
-                readOnly: true,
-                width: 'half',
-              },
             ] satisfies FieldConfig<StudentFormValues>[])
           : fixedSchool
             ? []
@@ -137,6 +132,7 @@ export function getStudentFieldGroups(
           name: 'classSectionId',
           label: 'Class section',
           type: 'async-select',
+          width: isEdit ? 'half' : 'full',
           help: fixedSchool
             ? 'Check it carefully. Only your SteamX admin can change it later.'
             : undefined,
@@ -150,8 +146,9 @@ export function getStudentFieldGroups(
     },
     {
       id: 'account',
-      title: 'Account',
-      icon: KeyRound,
+      title: isEdit ? 'Account status' : 'Account',
+      description: isEdit ? 'Changes when you save the form.' : undefined,
+      icon: isEdit ? Power : KeyRound,
       // On edit this section holds the status control (rendered by the form).
       fields: isEdit
         ? []

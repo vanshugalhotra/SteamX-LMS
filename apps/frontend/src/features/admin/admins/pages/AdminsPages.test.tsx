@@ -217,7 +217,7 @@ describe('Admins pages', () => {
     expect(screen.getByText(/This is your own account/)).toBeInTheDocument();
     expect(screen.queryByRole('radiogroup', { name: 'Account status' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset password' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete admin' })).not.toBeInTheDocument();
   });
 
   it('does not open the admin form for a teacher', () => {

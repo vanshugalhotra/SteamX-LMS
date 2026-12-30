@@ -64,7 +64,7 @@ export function StudentEditPage() {
       title="Edit student"
       subtitle="Update the student's details and account status."
       tag={user?.steamxId}
-      tagVariant="warning"
+      tagVariant="neutral"
     >
       {content}
     </StudentFormLayout>

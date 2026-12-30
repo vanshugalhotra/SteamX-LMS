@@ -19,7 +19,6 @@ const base = {
   classSectionId: z.string().min(1, 'Choose a class section'),
   status: z.enum(['ACTIVE', 'INACTIVE']),
   // Read-only on edit, never sent.
-  steamxId: z.string(),
   schoolName: z.string(),
 };
 

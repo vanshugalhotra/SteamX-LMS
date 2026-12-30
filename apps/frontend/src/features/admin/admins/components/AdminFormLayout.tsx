@@ -12,7 +12,7 @@ export function AdminFormLayout({
   title: string;
   subtitle: string;
   tag?: string;
-  tagVariant?: 'success' | 'warning';
+  tagVariant?: 'success' | 'neutral';
   children: ReactNode;
 }) {
   return (

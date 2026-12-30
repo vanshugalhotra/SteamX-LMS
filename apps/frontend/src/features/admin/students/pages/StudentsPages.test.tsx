@@ -208,7 +208,7 @@ describe('Students pages', () => {
     renderPage(PATHS.admin.studentEdit(student.id));
 
     await user.type(screen.getByRole('textbox', { name: /Full name/ }), ' edited');
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete student' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete “Alex Student”?' });
     expect(deleteMock).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -267,7 +267,8 @@ describe('Students pages', () => {
       expect(renameMock).toHaveBeenCalledWith({ id: student.id, steamxId: 'GPS-ADAL042' });
     });
     expect(updateMock).not.toHaveBeenCalled();
-    expect(await screen.findByDisplayValue('GPS-ADAL042')).toBeInTheDocument();
+    const details = screen.getByRole('group', { name: 'Sign-in details' });
+    expect(await within(details).findByText('GPS-ADAL042')).toBeInTheDocument();
   });
 
   it('keeps edited fields and leaves status alone when newer data arrives', async () => {
