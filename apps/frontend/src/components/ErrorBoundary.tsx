@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { StateIcon } from '@/components/ui/state-icon';
 import { PATHS } from '@/lib/paths';
 
 interface Props {
@@ -26,6 +28,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+          <StateIcon icon={TriangleAlert} className="bg-danger-tint text-danger-ink" plain />
           <h1 className="text-xl font-semibold">Something went wrong</h1>
           <p className="max-w-sm text-sm text-neutral-600">
             Something on this page stopped working. Reload the page to try again. If it keeps

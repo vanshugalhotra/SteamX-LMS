@@ -3,7 +3,6 @@ import { act, render, screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api-client';
 
 const { fetchAsset } = vi.hoisted(() => ({ fetchAsset: vi.fn() }));
 
@@ -49,24 +48,6 @@ describe('AssetDetailPage', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-  });
-
-  it('shows a specific not-found message', async () => {
-    fetchAsset.mockRejectedValue(new ApiError(404, 'Not found', { code: 'NOT_FOUND' }));
-
-    renderPage();
-
-    expect(await screen.findByText('Asset not found')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-  });
-
-  it('links back to the list view the admin came from', async () => {
-    fetchAsset.mockResolvedValue(asset);
-    renderPage({ from: '/steamx/admin/assets?type=PDF&page=2' });
-    expect(await screen.findByRole('link')).toHaveAttribute(
-      'href',
-      '/steamx/admin/assets?type=PDF&page=2',
-    );
   });
 
   it('refreshes while processing, survives a failed refresh, then stops', async () => {

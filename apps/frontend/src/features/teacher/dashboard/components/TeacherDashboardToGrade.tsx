@@ -54,7 +54,7 @@ export function TeacherDashboardToGrade({ data }: { data: TeacherToGradeResponse
             ))}
           </ul>
           <DashboardPanelFooter>
-            <ButtonLink to={gradingPath(first)} state={returnState} variant="brand" size="sm">
+            <ButtonLink to={gradingPath(first)} state={returnState} size="sm">
               Start grading
             </ButtonLink>
             <Link

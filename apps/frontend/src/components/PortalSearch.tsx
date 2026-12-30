@@ -145,8 +145,8 @@ export function PortalSearch({
     >
       <label
         className={cn(
-          'flex h-11 items-center gap-2 rounded-lg border border-input bg-white px-3 text-neutral-500 transition-colors hover:border-neutral-500 motion-reduce:transition-none',
-          'focus-within:border-primary focus-within:text-neutral-800 focus-within:ring-1 focus-within:ring-primary',
+          'flex h-11 items-center gap-2 rounded-lg border border-input bg-neutral-50 px-3 text-neutral-500 transition-colors hover:border-neutral-500 hover:bg-white motion-reduce:transition-none',
+          'focus-within:border-primary focus-within:bg-white focus-within:text-primary focus-within:ring-1 focus-within:ring-primary',
         )}
       >
         <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -173,7 +173,7 @@ export function PortalSearch({
           placeholder={placeholder}
           className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-sm"
         />
-        <kbd className="rounded-sm border border-border bg-neutral-50 px-1.5 py-0.5 font-sans text-xs text-neutral-600 max-sm:hidden">
+        <kbd className="rounded-sm border border-neutral-300 bg-white px-1.5 py-0.5 font-sans text-xs text-neutral-600 max-sm:hidden">
           Ctrl K
         </kbd>
       </label>
@@ -185,7 +185,7 @@ export function PortalSearch({
             event.preventDefault();
           }}
           // On a phone it spans the sticky header, because the search box itself is too narrow.
-          className="absolute top-[calc(100%+8px)] inset-x-0 z-50 max-h-[70svh] overflow-y-auto max-sm:inset-x-3 rounded-lg border border-border bg-white p-1 shadow-overlay"
+          className="scrollbar-subtle absolute top-[calc(100%+8px)] inset-x-0 z-50 max-h-[70svh] overflow-y-auto max-sm:inset-x-3 rounded-lg border border-border bg-white p-1 shadow-overlay"
         >
           <p className="px-3 py-1.5 text-xs font-medium text-neutral-600">
             {normalized
@@ -209,19 +209,19 @@ export function PortalSearch({
                   selectItem(item);
                 }}
                 className={cn(
-                  'flex w-full items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium text-neutral-800',
-                  selected === index ? 'bg-neutral-100 text-neutral-900' : 'hover:bg-neutral-50',
+                  'flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm font-medium text-neutral-800',
+                  selected === index && 'bg-primary-tint text-primary-dark',
                 )}
               >
-                <span className="flex items-center gap-3">
+                <span className="flex min-w-0 items-center gap-3">
                   {item.icon && (
                     <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-white">
                       {item.icon}
                     </span>
                   )}
-                  <span>{item.label}</span>
+                  <span className="min-w-0 wrap-break-word">{item.label}</span>
                 </span>
-                <span className="text-xs font-normal text-neutral-600">
+                <span className="shrink-0 text-xs font-normal text-neutral-600">
                   {item.to === pathname ? currentPageLabel : (item.group ?? 'Navigate')}
                 </span>
               </button>

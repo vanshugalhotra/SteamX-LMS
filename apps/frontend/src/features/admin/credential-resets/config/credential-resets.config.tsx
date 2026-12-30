@@ -32,7 +32,7 @@ export const getCredentialResetColumns = ({
     cell: (user) => (
       <div className="flex min-w-0 items-center gap-3">
         <AvatarInitial name={user.name} seed={user.id} />
-        <p className="truncate text-[13px] font-semibold">{user.name}</p>
+        <p className="truncate text-sm font-semibold text-neutral-900">{user.name}</p>
       </div>
     ),
   },
@@ -72,17 +72,16 @@ export const getCredentialResetColumns = ({
     key: 'actions',
     header: '',
     width: 'auto',
-    className: 'md:justify-self-end',
+    className: '@3xl:justify-self-end',
     cell: (user) => (
       <Button
-        variant="secondary"
+        variant="ghostPrimary"
         size="sm"
         onClick={() => {
           onResetClick(user);
         }}
-        className="border border-gray-200 bg-white text-foreground hover:bg-gray-100"
       >
-        <RefreshCw className="size-3.5" aria-hidden="true" />
+        <RefreshCw className="size-4" strokeWidth={1.75} aria-hidden="true" />
         Reset
       </Button>
     ),

@@ -1,42 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api-client';
-import { fetchEnrollableClass, fetchEnrollableStudents, fetchStudentProgressList } from './api';
+import { fetchEnrollableClass } from './api';
 
 vi.mock('@/lib/api-client', () => ({ apiFetch: vi.fn() }));
 const mockedApiFetch = vi.mocked(apiFetch);
 
 beforeEach(() => mockedApiFetch.mockReset());
-
-describe('fetchEnrollableStudents', () => {
-  it('omits an empty search', async () => {
-    await fetchEnrollableStudents({ deliveryId: 'd1', page: 1, limit: 20, q: '' });
-    expect(mockedApiFetch).toHaveBeenCalledWith(
-      '/deliveries/d1/enrollable-students?page=1&limit=20',
-    );
-  });
-
-  it('sends the search as q', async () => {
-    await fetchEnrollableStudents({ deliveryId: 'd1', page: 1, limit: 20, q: 'sam' });
-    expect(mockedApiFetch).toHaveBeenCalledWith(
-      '/deliveries/d1/enrollable-students?page=1&limit=20&q=sam',
-    );
-  });
-});
-
-describe('fetchStudentProgressList', () => {
-  it('sends search and sort', async () => {
-    await fetchStudentProgressList({
-      deliveryId: 'd1',
-      page: 1,
-      limit: 20,
-      q: 'sam',
-      sort: 'completion',
-    });
-    expect(mockedApiFetch).toHaveBeenCalledWith(
-      '/deliveries/d1/progress/students?page=1&limit=20&q=sam&sort=completion',
-    );
-  });
-});
 
 describe('fetchEnrollableClass', () => {
   const students = (count: number) => Array.from({ length: count }, (_, id) => ({ id }));

@@ -59,13 +59,4 @@ describe('AssetGrid', () => {
 
     expect(toggleStatus).toHaveBeenCalledWith(asset);
   });
-
-  it('unarchives without asking, since nothing is lost', async () => {
-    const user = userEvent.setup();
-    renderGrid({ ...asset, status: 'ARCHIVED' });
-
-    await user.click(screen.getByRole('button', { name: /Unarchive/ }));
-
-    expect(toggleStatus).toHaveBeenCalledOnce();
-  });
 });

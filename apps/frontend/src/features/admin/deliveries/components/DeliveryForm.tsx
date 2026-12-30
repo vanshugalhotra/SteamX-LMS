@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
+import { Presentation } from 'lucide-react';
 import { FormSection } from '@/components/form/FormSection';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { AsyncSelect } from '@/components/ui/async-select';
@@ -122,39 +123,28 @@ export function DeliveryForm(props: DeliveryFormProps) {
       }}
       className="space-y-5"
     >
-      <div>
-        <h2 id="delivery-form-title" className="text-xl font-semibold">
-          {delivery ? 'Rename delivery' : 'Create delivery'}
-        </h2>
-        <p className="mt-1 text-sm text-neutral-600">
-          {delivery
-            ? 'Change the name shown for this delivery.'
-            : 'Assign a published course to a school for an academic year.'}
-        </p>
-      </div>
       {isCreate && <UnsavedChangesGuard when={isDirty && !isSubmitting} />}
       {formError && <ActionError failure={formError} />}
       {delivery ? (
-        <FormSection title="Delivery name">
-          <FormField label="Name *" error={errors.label?.message}>
-            {(aria) => (
-              <Input
-                {...aria}
-                {...register('label')}
-                maxLength={100}
-                autoFocus
-                disabled={busy}
-                placeholder="For example, Grade 5 Blue"
-              />
-            )}
-          </FormField>
-        </FormSection>
+        <FormField label="Name" required error={errors.label?.message}>
+          {(aria) => (
+            <Input
+              {...aria}
+              {...register('label')}
+              maxLength={100}
+              autoFocus
+              disabled={busy}
+              placeholder="For example, Grade 5 Blue"
+            />
+          )}
+        </FormField>
       ) : (
         <FormSection
+          icon={Presentation}
           title="Delivery details"
           description="Check the school, course and academic year carefully. They can't be changed later."
         >
-          <FormField label="School *" error={errors.schoolId?.message}>
+          <FormField label="School" required error={errors.schoolId?.message}>
             {(aria) => (
               <Controller
                 control={control}
@@ -184,7 +174,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
             schoolId={schoolId}
             available={available}
           />
-          <FormField label="Academic year *" error={errors.academicYear?.message}>
+          <FormField label="Academic year" required error={errors.academicYear?.message}>
             {(aria) => (
               <Input
                 {...aria}
@@ -195,7 +185,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
               />
             )}
           </FormField>
-          <FormField label="Delivery name *" error={errors.label?.message}>
+          <FormField label="Delivery name" required error={errors.label?.message}>
             {(aria) => (
               <Input
                 {...aria}
@@ -212,6 +202,7 @@ export function DeliveryForm(props: DeliveryFormProps) {
         busy={busy}
         submitLabel={delivery ? 'Save name' : 'Create delivery'}
         onCancel={props.onCancel}
+        showRequiredNote={isCreate}
       />
     </form>
   );

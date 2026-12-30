@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
-import { FormAccentBar } from '@/components/form/FormAccentBar';
+import { Card } from '@/components/ui/card';
 import { PATHS } from '@/lib/paths';
 import { ClassSectionDirectory } from './ClassSectionDirectory';
 
@@ -12,13 +12,7 @@ export function ClassSectionFormLayout(props: {
   children: ReactNode;
 }) {
   return (
-    <FormPageLayout
-      {...props}
-      className="max-w-7xl space-y-3"
-      contentClassName="border-0 bg-transparent p-0"
-      backTo={PATHS.admin.classSections}
-      backLabel="Class sections"
-    />
+    <FormPageLayout {...props} bare backTo={PATHS.admin.classSections} backLabel="Class sections" />
   );
 }
 
@@ -37,10 +31,7 @@ export function ClassSectionFormGrid({
   return (
     <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
       <div className="min-w-0 space-y-5">
-        <div className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6">
-          <FormAccentBar />
-          {children}
-        </div>
+        <Card className="min-w-0">{children}</Card>
         {showDirectory && preview}
       </div>
       <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">

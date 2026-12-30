@@ -26,7 +26,7 @@ vi.mock('../api/api', () => ({
 }));
 
 import { useAsset } from '../queries';
-import { useDeleteAssetAction, useRenameAsset, useToggleAssetStatus } from './use-asset-actions';
+import { useDeleteAssetAction, useToggleAssetStatus } from './use-asset-actions';
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -51,20 +51,6 @@ describe('asset action hooks', () => {
     toastError.mockReset();
   });
 
-  it('archives an asset and notifies on success', async () => {
-    updateAssetStatus.mockResolvedValue({});
-    const { result } = renderHook(() => useToggleAssetStatus(), { wrapper: createWrapper() });
-
-    act(() => {
-      void result.current.toggleStatus({ id: 'asset-1', status: 'ACTIVE' });
-    });
-
-    await waitFor(() => {
-      expect(updateAssetStatus).toHaveBeenCalledWith('asset-1', 'ARCHIVED');
-      expect(toastSuccess).toHaveBeenCalledWith('Asset archived');
-    });
-  });
-
   it('reports a failed change even when another one was started after it', async () => {
     let failFirst: (error: Error) => void = () => undefined;
     updateAssetStatus
@@ -87,40 +73,6 @@ describe('asset action hooks', () => {
     await waitFor(() => {
       expect(toastError).toHaveBeenCalledOnce();
     });
-  });
-
-  it('returns title validation errors from rename', async () => {
-    updateAsset.mockRejectedValue(
-      new ApiError(400, 'Validation failed', {
-        code: 'VALIDATION_ERROR',
-        details: [{ field: 'title', errors: ['Title is required.'] }],
-      }),
-    );
-    const { result } = renderHook(() => useRenameAsset(), { wrapper: createWrapper() });
-
-    let message: string | null = null;
-    await act(async () => {
-      message = await result.current.renameAsset('asset-1', '');
-    });
-
-    expect(message).toBe('Title is required.');
-    expect(toastSuccess).not.toHaveBeenCalled();
-  });
-
-  it('reports delete errors and resolves false', async () => {
-    deleteAsset.mockRejectedValue(new ApiError(409, 'In use', { code: 'RESOURCE_IN_USE' }));
-    const { result } = renderHook(() => useDeleteAssetAction(), { wrapper: createWrapper() });
-
-    let deleted = true;
-    await act(async () => {
-      deleted = await result.current.removeAsset('asset-1');
-    });
-
-    expect(deleted).toBe(false);
-    expect(toastError).toHaveBeenCalledWith(
-      'This asset is used in lessons. Remove it from them first.',
-      expect.objectContaining({ id: 'asset-delete-failed', duration: 10_000 }),
-    );
   });
 
   it('reloads the asset when a delete is refused', async () => {

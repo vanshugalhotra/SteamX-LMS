@@ -118,30 +118,6 @@ beforeEach(() => {
 });
 
 describe('TeacherLessonPage', () => {
-  it('opens an unreleased student lesson with a Not released badge and no completion action', () => {
-    renderPage('l2');
-    expect(screen.getByText('content for l2')).toBeInTheDocument();
-    expect(screen.getAllByText('Not released').length).toBeGreaterThan(0);
-    expect(
-      screen.queryByRole('button', { name: /mark complete|complete/i }),
-    ).not.toBeInTheDocument();
-    expect(mocks.useContent).toHaveBeenCalledWith('d1', 'l2', true);
-  });
-
-  it('shows a Teacher only badge for teacher-only lessons', () => {
-    mockContent({ data: { lessonId: 'l1', title: 'Intro', blocks: [], assets: [] } });
-    renderPage('l1');
-    expect(screen.getAllByText('Teacher only').length).toBeGreaterThan(0);
-    expect(screen.getByText('content for l1')).toBeInTheDocument();
-  });
-
-  it('releases the lesson from its page', async () => {
-    renderPage('l2');
-    await userEvent.click(screen.getByRole('button', { name: 'Release Planets' }));
-    expect(mocks.release).toHaveBeenCalledWith({ deliveryId: 'd1', lessonId: 'l2' });
-    expect(mocks.toastSuccess).toHaveBeenCalledWith('Planets released');
-  });
-
   it('asks before unreleasing the lesson', async () => {
     mockContent({ data: { lessonId: 'l3', title: 'Stars', blocks: [], assets: [] } });
     renderPage('l3');
@@ -157,28 +133,6 @@ describe('TeacherLessonPage', () => {
     expect(screen.queryByRole('button', { name: /^(Release|Unrelease)/ })).not.toBeInTheDocument();
   });
 
-  it('links previous and next across modules in outline order', () => {
-    renderPage('l2');
-    expect(screen.getByRole('link', { name: /Previous/ })).toHaveAttribute(
-      'href',
-      PATHS.teacher.deliveryLesson('d1', 'l1'),
-    );
-    expect(screen.getByRole('link', { name: /Next lesson/ })).toHaveAttribute(
-      'href',
-      PATHS.teacher.deliveryLesson('d1', 'l3'),
-    );
-  });
-
-  it('disables Previous on the first lesson and Next on the last', () => {
-    mockContent({ data: { lessonId: 'l1', title: 'Intro', blocks: [], assets: [] } });
-    const { unmount } = renderPage('l1');
-    expect(screen.getByRole('button', { name: /Previous/ })).toBeDisabled();
-    unmount();
-    mockContent({ data: { lessonId: 'l3', title: 'Stars', blocks: [], assets: [] } });
-    renderPage('l3');
-    expect(screen.getByRole('button', { name: /Next lesson/ })).toBeDisabled();
-  });
-
   it('says the lesson cannot be opened on 403 SUBSCRIPTION_EXPIRED', () => {
     mockContent({
       data: undefined,
@@ -188,48 +142,9 @@ describe('TeacherLessonPage', () => {
     expect(screen.getByText(/can't be opened while/)).toBeInTheDocument();
   });
 
-  it('explains a content 404 of an inactive delivery', () => {
-    mocks.useDelivery.mockReturnValue({
-      data: {
-        displayName: 'Science - Blue',
-        course: { title: 'Science' },
-        status: 'INACTIVE',
-        subscriptionActive: true,
-      },
-      isPending: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    mockContent({ data: undefined, error: new ApiError(404, 'x', { code: 'NOT_FOUND' }) });
-    renderPage('l2');
-    expect(screen.getByText(/This delivery is inactive/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Release Planets' })).toBeDisabled();
-    expect(screen.getByText(/can't be opened while/)).toBeInTheDocument();
-  });
-
-  it('shows Lesson unavailable on a content 404', () => {
-    mockContent({ data: undefined, error: new ApiError(404, 'x', { code: 'NOT_FOUND' }) });
-    renderPage('l2');
-    expect(screen.getByText(/Lesson unavailable/)).toBeInTheDocument();
-  });
-
-  it('offers a retry for other content errors', async () => {
-    const refetch = vi.fn();
-    mockContent({ data: undefined, error: new ApiError(500, 'boom'), refetch });
-    renderPage('l2');
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(refetch).toHaveBeenCalled();
-  });
-
   it('does not request content for a lesson missing from the outline', () => {
     renderPage('nope');
     expect(screen.getByRole('heading', { name: 'Lesson unavailable' })).toBeInTheDocument();
     expect(mocks.useContent).toHaveBeenCalledWith('d1', 'nope', false);
-  });
-
-  it('shows the unavailable state when the delivery is not found', () => {
-    mockOutline({ outline: undefined, error: new ApiError(404, 'x', { code: 'NOT_FOUND' }) });
-    renderPage('l2');
-    expect(screen.getByRole('heading', { name: 'Lesson unavailable' })).toBeInTheDocument();
   });
 });

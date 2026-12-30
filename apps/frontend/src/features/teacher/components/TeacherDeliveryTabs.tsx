@@ -19,7 +19,7 @@ export function TeacherDeliveryTabs({ deliveryId }: { deliveryId: string }) {
             cn(
               '-mb-px rounded-t-lg border-b-2 px-4 py-2 text-sm font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/40',
               isActive
-                ? 'border-coral-700 text-foreground'
+                ? 'border-primary text-foreground'
                 : 'border-transparent text-gray-600 hover:text-foreground',
             )
           }

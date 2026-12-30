@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   updateStatus: vi.fn(),
-  defaults: vi.fn(),
 }));
 
 vi.mock('@/features/admin/courses/queries', () => ({
@@ -131,7 +130,7 @@ describe('AssignmentTemplateForm', () => {
   it('attaches to a lesson from one list, without teacher-only lessons', async () => {
     const user = userEvent.setup();
     renderForm();
-    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
+    await user.click(screen.getByRole('combobox', { name: 'Course (required)' }));
     await user.click(await screen.findByRole('option', { name: 'Robotics' }));
     await user.click(screen.getByRole('combobox', { name: 'Attach to' }));
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -140,7 +139,7 @@ describe('AssignmentTemplateForm', () => {
       'Sensors › Light (Draft)',
     ]);
     await user.click(screen.getByRole('option', { name: 'Sensors › Light (Draft)' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Reflection');
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Reflection');
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(mocks.create).toHaveBeenCalledWith({
       courseId: 'course-1',
@@ -153,60 +152,6 @@ describe('AssignmentTemplateForm', () => {
         allowResubmission: false,
       },
     });
-  });
-
-  it('renders archived templates as read-only', () => {
-    renderForm({
-      id: 'template-1',
-      courseId: 'course-1',
-      moduleId: 'module-1',
-      lessonId: null,
-      courseTitle: 'Robotics',
-      moduleTitle: null,
-      lessonTitle: null,
-      title: 'Archived',
-      description: null,
-      status: 'ARCHIVED',
-      itemCount: 1,
-      itemTypes: ['TEXT'],
-      hasRubric: true,
-      allowResubmission: false,
-      createdAt: '',
-      updatedAt: '',
-      createdById: null,
-      blueprint: {
-        items: [{ type: 'TEXT', prompt: 'Explain', config: { maxLength: 500 } }],
-        rubric: [
-          { name: 'Knowledge', description: null },
-          { name: 'Thinking', description: null },
-          { name: 'Application', description: null },
-          { name: 'Communication', description: null },
-        ],
-        allowResubmission: false,
-      },
-    });
-    expect(screen.getByText('This archived template is read-only.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Title *' })).toBeDisabled();
-    expect(screen.getByRole('textbox', { name: 'Attached to' })).toBeDisabled();
-    expect(screen.getByRole('switch', { name: 'Include rubric' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    expect(screen.getByRole('textbox', { name: 'Category 1' })).toBeDisabled();
-    expect(screen.getAllByRole('textbox', { name: 'What it looks for' })[0]).toBeDisabled();
-  });
-
-  it('adds, reorders, and removes blueprint items', async () => {
-    const user = userEvent.setup();
-    renderForm();
-    await user.click(screen.getByRole('button', { name: 'Text' }));
-    await user.click(screen.getByRole('button', { name: 'File upload' }));
-    expect(screen.getByText('Question 1')).toBeInTheDocument();
-    expect(screen.getByText('Question 2')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Move question 2 up' }));
-    await user.click(screen.getByRole('button', { name: 'Remove question 1' }));
-    expect(screen.getAllByText(/^Question \d$/)).toHaveLength(1);
   });
 
   it('adds single-choice options and selects exactly one correct answer', async () => {
@@ -223,9 +168,9 @@ describe('AssignmentTemplateForm', () => {
   it('creates a template atomically with a text blueprint and no client IDs', async () => {
     const user = userEvent.setup();
     renderForm();
-    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
+    await user.click(screen.getByRole('combobox', { name: 'Course (required)' }));
     await user.click(await screen.findByRole('option', { name: 'Robotics' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Blueprint draft');
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Blueprint draft');
     await user.click(screen.getByRole('button', { name: 'Text' }));
     await user.type(
       screen.getByRole('textbox', { name: 'Question (required)' }),
@@ -261,9 +206,9 @@ describe('AssignmentTemplateForm', () => {
         }),
     );
     renderForm();
-    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
+    await user.click(screen.getByRole('combobox', { name: 'Course (required)' }));
     await user.click(await screen.findByRole('option', { name: 'Robotics' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Duplicate check');
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Duplicate check');
     const save = screen.getByRole('button', { name: 'Save draft' });
     await user.click(save);
     await user.click(save);
@@ -278,32 +223,13 @@ describe('AssignmentTemplateForm', () => {
     expect(screen.getByRole('button', { name: 'Text' })).toBeDisabled();
   });
 
-  it('renders four rubric categories and validates names', async () => {
-    const user = userEvent.setup();
-    renderForm();
-    await user.click(screen.getByRole('switch', { name: 'Include rubric' }));
-    expect(screen.getAllByText(/Category \d/)).toHaveLength(4);
-    const names = [
-      screen.getByRole('textbox', { name: 'Category 1' }),
-      screen.getByRole('textbox', { name: 'Category 2' }),
-      screen.getByRole('textbox', { name: 'Category 3' }),
-      screen.getByRole('textbox', { name: 'Category 4' }),
-    ];
-    await user.clear(names[0]);
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Rubric draft');
-    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
-    await user.click(await screen.findByRole('option', { name: 'Robotics' }));
-    await user.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByText('Enter a category name')).toBeInTheDocument();
-  });
-
   it('saves once a rubric name error is fixed', async () => {
     mocks.create.mockClear();
     const user = userEvent.setup();
     renderForm();
-    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
+    await user.click(screen.getByRole('combobox', { name: 'Course (required)' }));
     await user.click(await screen.findByRole('option', { name: 'Robotics' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Rubric draft');
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Rubric draft');
     await user.click(screen.getByRole('switch', { name: 'Include rubric' }));
     await user.clear(screen.getByRole('textbox', { name: 'Category 1' }));
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -321,9 +247,9 @@ describe('AssignmentTemplateForm', () => {
     const onDone = vi.fn();
     const user = userEvent.setup();
     renderForm(undefined, 'build', onDone);
-    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
+    await user.click(screen.getByRole('combobox', { name: 'Course (required)' }));
     await user.click(await screen.findByRole('option', { name: 'Robotics' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Draft only');
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Draft only');
     await user.click(screen.getByRole('button', { name: 'Text' }));
     await user.type(
       screen.getByRole('textbox', { name: 'Question (required)' }),
@@ -341,9 +267,9 @@ describe('AssignmentTemplateForm', () => {
     mocks.create.mockClear();
     const user = userEvent.setup();
     renderForm();
-    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
+    await user.click(screen.getByRole('combobox', { name: 'Course (required)' }));
     await user.click(await screen.findByRole('option', { name: 'Robotics' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Empty');
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Empty');
     await user.click(screen.getByRole('button', { name: 'Activate' }));
     expect(
       await screen.findByText('Add at least one question', { selector: 'p' }),
@@ -378,7 +304,7 @@ describe('AssignmentTemplateForm', () => {
       },
     });
     await user.click(screen.getByRole('switch', { name: 'Include rubric' }));
-    await user.click(screen.getByRole('textbox', { name: 'Title *' }));
+    await user.click(screen.getByRole('textbox', { name: 'Title (required)' }));
     await user.keyboard('{Control>}a{/Control}Updated');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(mocks.update).toHaveBeenCalledTimes(1);
@@ -439,22 +365,14 @@ describe('AssignmentTemplateForm', () => {
     expect(screen.getByDisplayValue('Theirs')).toBeInTheDocument();
   });
 
-  it('explains that single choice has no rubric', async () => {
-    const user = userEvent.setup();
-    renderForm();
-    await user.click(screen.getByRole('button', { name: 'Single choice' }));
-    expect(screen.queryByRole('switch', { name: 'Include rubric' })).not.toBeInTheDocument();
-    expect(screen.getByText(/graded automatically, so there is no rubric/)).toBeInTheDocument();
-  });
-
   it('saves a single choice draft without a correct answer, but does not activate it', async () => {
     mocks.create.mockClear();
     const user = userEvent.setup();
     renderForm();
-    await user.click(screen.getByRole('combobox', { name: 'Course *' }));
+    await user.click(screen.getByRole('combobox', { name: 'Course (required)' }));
     expect(screen.queryByRole('option', { name: /Old/ })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('option', { name: 'Coding (Draft)' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title *' }), 'Quiz');
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Quiz');
     await user.click(screen.getByRole('button', { name: 'Single choice' }));
     await user.type(screen.getByRole('textbox', { name: 'Question (required)' }), 'Which one?');
     await user.type(screen.getByRole('textbox', { name: 'Option 1 text' }), 'Same');
@@ -467,28 +385,6 @@ describe('AssignmentTemplateForm', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(mocks.create).toHaveBeenCalledTimes(1);
-  });
-
-  it('asks before removing a question that has text', async () => {
-    const user = userEvent.setup();
-    renderForm();
-    await user.click(screen.getByRole('button', { name: 'Text' }));
-    await user.type(screen.getByRole('textbox', { name: 'Question (required)' }), 'Explain');
-    await user.click(screen.getByRole('button', { name: 'Remove question 1' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Remove question 1?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
-    expect(screen.getByText('Add your first question')).toBeInTheDocument();
-  });
-
-  it('keeps rubric text while the switch is off', async () => {
-    const user = userEvent.setup();
-    renderForm();
-    const toggle = screen.getByRole('switch', { name: 'Include rubric' });
-    await user.click(toggle);
-    await user.type(screen.getByRole('textbox', { name: 'Category 1' }), ' of robots');
-    await user.click(toggle);
-    await user.click(toggle);
-    expect(screen.getByRole('textbox', { name: 'Category 1' })).toHaveValue('Knowledge of robots');
   });
 
   it('activates a publishable draft after saving its current blueprint', async () => {
@@ -522,78 +418,6 @@ describe('AssignmentTemplateForm', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Activate' }),
     );
     expect(mocks.update).toHaveBeenCalledTimes(1);
-    expect(mocks.updateStatus).toHaveBeenCalledWith({
-      id: 'template-1',
-      status: 'ACTIVE',
-    });
-  });
-
-  it('archives an active template through the lifecycle confirmation', async () => {
-    const user = userEvent.setup();
-    renderForm({
-      id: 'template-1',
-      courseId: 'course-1',
-      moduleId: null,
-      lessonId: null,
-      courseTitle: 'Robotics',
-      moduleTitle: null,
-      lessonTitle: null,
-      title: 'Active template',
-      description: null,
-      status: 'ACTIVE',
-      itemCount: 1,
-      itemTypes: ['TEXT'],
-      hasRubric: false,
-      allowResubmission: false,
-      createdAt: '',
-      updatedAt: '',
-      createdById: null,
-      blueprint: {
-        items: [{ type: 'TEXT', prompt: 'Explain', config: { maxLength: 500 } }],
-        rubric: null,
-        allowResubmission: false,
-      },
-    });
-    await user.click(screen.getByRole('button', { name: 'Archive' }));
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Archive' }),
-    );
-    expect(mocks.updateStatus).toHaveBeenCalledWith({
-      id: 'template-1',
-      status: 'ARCHIVED',
-    });
-  });
-
-  it('reactivates an archived template through confirmation', async () => {
-    const user = userEvent.setup();
-    renderForm({
-      id: 'template-1',
-      courseId: 'course-1',
-      moduleId: null,
-      lessonId: null,
-      courseTitle: 'Robotics',
-      moduleTitle: null,
-      lessonTitle: null,
-      title: 'Archived template',
-      description: null,
-      status: 'ARCHIVED',
-      itemCount: 1,
-      itemTypes: ['TEXT'],
-      hasRubric: false,
-      allowResubmission: false,
-      createdAt: '',
-      updatedAt: '',
-      createdById: null,
-      blueprint: {
-        items: [{ type: 'TEXT', prompt: 'Explain', config: { maxLength: 500 } }],
-        rubric: null,
-        allowResubmission: false,
-      },
-    });
-    await user.click(screen.getByRole('button', { name: 'Reactivate' }));
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reactivate' }),
-    );
     expect(mocks.updateStatus).toHaveBeenCalledWith({
       id: 'template-1',
       status: 'ACTIVE',

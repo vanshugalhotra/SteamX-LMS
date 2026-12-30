@@ -1,5 +1,5 @@
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from './input';
 
@@ -34,6 +34,8 @@ export interface AsyncSelectProps {
   initialLabel?: string;
   excludeValues?: readonly string[];
   placeholder?: string;
+  /** For list filters, where no label above says what the control is. */
+  icon?: LucideIcon;
   /** Shown when nothing matches. Say who is left out, if that is not obvious. */
   emptyText?: string;
   className?: string;
@@ -55,6 +57,7 @@ export function AsyncSelect({
   initialLabel = '',
   excludeValues = [],
   placeholder,
+  icon: Icon,
   emptyText = 'No results found.',
   className,
   maxLength = 120,
@@ -166,6 +169,13 @@ export function AsyncSelect({
         if (!e.currentTarget.contains(e.relatedTarget)) close();
       }}
     >
+      {Icon && (
+        <Icon
+          className="pointer-events-none absolute top-1/2 left-3 z-1 size-4 -translate-y-1/2 text-neutral-500"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+      )}
       <Input
         {...aria}
         ref={inputRef}
@@ -182,7 +192,12 @@ export function AsyncSelect({
         maxLength={maxLength}
         placeholder={placeholder}
         disabled={disabled}
-        className={cn('pr-11', className)}
+        className={cn(
+          'pr-11',
+          // "All schools" is the current choice of a filter, not a hint, so it reads as normal text.
+          Icon && 'pl-9 placeholder:text-neutral-800 disabled:placeholder:text-neutral-500',
+          className,
+        )}
         onClick={(e) => {
           if (!open) e.currentTarget.select();
           openList();
@@ -231,7 +246,7 @@ export function AsyncSelect({
           id={listId}
           role="listbox"
           aria-label={`${aria['aria-label'] ?? placeholder ?? 'Search'} options`}
-          className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-white p-1 text-neutral-800 shadow-overlay"
+          className="scrollbar-subtle absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-white p-1 text-neutral-800 shadow-overlay"
         >
           {isError && (
             <li role="presentation" className="px-3 py-2 text-sm text-danger-ink">
@@ -257,7 +272,7 @@ export function AsyncSelect({
               }}
               className={cn(
                 'cursor-pointer rounded-md px-3 py-2.5 text-sm',
-                index === active && 'bg-neutral-100',
+                index === active && 'bg-primary-tint text-primary-dark',
                 option.value === value && 'font-semibold text-primary-dark',
               )}
             >

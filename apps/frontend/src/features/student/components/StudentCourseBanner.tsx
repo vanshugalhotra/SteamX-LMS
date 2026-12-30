@@ -60,7 +60,7 @@ export function StudentCourseBanner({
                   <ButtonLink
                     to={PATHS.student.lesson(deliveryId, next.id)}
                     aria-label={`${action}: ${next.title}`}
-                    className="mt-3 w-full bg-white/85 text-coral-700 hover:bg-white"
+                    className="mt-3 w-full bg-white text-coral-700 hover:border-coral-700 hover:bg-white hover:text-coral-700"
                   >
                     {action}
                     <ArrowRight className="size-4" aria-hidden="true" />

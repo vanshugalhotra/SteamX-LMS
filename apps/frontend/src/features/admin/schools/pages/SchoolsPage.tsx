@@ -1,3 +1,5 @@
+import { School as SchoolIcon } from 'lucide-react';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { DirectoryList } from '@/components/list/DirectoryList';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
@@ -35,9 +37,7 @@ function schoolCard(school: School) {
 }
 
 const TIPS = [
-  'To set up a school: add its classes, then subscriptions, deliveries, teachers and students.',
   'Setting a school to Inactive blocks all its users at once. Its subscription dates keep running.',
-  'A school that has been used can’t be deleted. Set it to Inactive instead.',
 ];
 
 export function SchoolsPage() {
@@ -61,7 +61,8 @@ export function SchoolsPage() {
   };
   const filters = SCHOOL_STATUS_FILTERS.map(({ value, label }) => ({
     value,
-    label: statusCounts[value] === undefined ? label : `${label} ${String(statusCounts[value])}`,
+    label,
+    count: statusCounts[value],
   }));
   const countsError = allCount.isError || activeCount.isError || inactiveCount.isError;
 
@@ -75,7 +76,17 @@ export function SchoolsPage() {
         tips={TIPS}
       />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterBar
+        tabs={
+          <ListToolbar
+            filters={filters}
+            filter={status}
+            onFilterChange={setStatus}
+            filterLabel="Filter by school status"
+            variant="tabs"
+          />
+        }
+      >
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
@@ -83,17 +94,9 @@ export function SchoolsPage() {
           label="Search schools"
           maxLength={SCHOOLS_SEARCH_MAX_LENGTH}
           className="min-w-60"
-          iconPosition="start"
-        />
-        <ListToolbar
-          filters={filters}
-          filter={status}
-          onFilterChange={setStatus}
-          filterLabel="Filter by school status"
-          variant="segmented"
         />
         <SortSelect options={SCHOOL_SORT_OPTIONS} value={sort} onChange={setSort} />
-      </div>
+      </FilterBar>
 
       {countsError && (
         <Alert className="flex flex-wrap items-center justify-between gap-3">
@@ -122,6 +125,7 @@ export function SchoolsPage() {
           onRetry={() => void refetch()}
           emptyMessage={
             <ListEmptyState
+              icon={SchoolIcon}
               plural="schools"
               description="Schools hold the teachers, students and class sections that use your courses."
               add={{ label: 'Add first school', to: PATHS.admin.schoolNew }}

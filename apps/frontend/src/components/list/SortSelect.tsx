@@ -1,3 +1,4 @@
+import { ArrowUpDown } from 'lucide-react';
 import { Select } from '@/components/ui/select';
 
 interface SortSelectProps<T extends string> {
@@ -8,9 +9,16 @@ interface SortSelectProps<T extends string> {
 
 export function SortSelect<T extends string>({ options, value, onChange }: SortSelectProps<T>) {
   return (
-    <label className="flex items-center gap-2 text-sm whitespace-nowrap text-neutral-600">
-      Sort by
+    <label className="relative flex items-center sm:ml-auto">
+      <span className="sr-only">Sort by</span>
+      <ArrowUpDown
+        className="pointer-events-none absolute left-3 size-4 text-neutral-500"
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
       <Select
+        title="Sort by"
+        className="min-w-44 pl-9 max-sm:w-full"
         value={value}
         onChange={(event) => {
           const next = options.find((option) => option.value === event.target.value);

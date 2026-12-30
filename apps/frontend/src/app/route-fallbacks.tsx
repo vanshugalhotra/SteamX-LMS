@@ -1,5 +1,7 @@
 import { isRouteErrorResponse, useRouteError } from 'react-router';
+import { CloudAlert, Lock, SearchX, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { StateIcon } from '@/components/ui/state-icon';
 import { RequestId } from '@/components/ui/error-state';
 import { PATHS } from '@/lib/paths';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -14,12 +16,15 @@ import {
 export function RootFallback() {
   return (
     <div className="grid min-h-screen place-items-center" role="status" aria-label="Loading">
-      <div className="size-8 animate-spin rounded-full border-2 border-muted border-t-ring" />
+      <div className="size-8 animate-spin rounded-full border-3 border-primary-tint border-t-primary" />
     </div>
   );
 }
 
 interface FallbackScreenProps {
+  icon: LucideIcon;
+  /** Colours of the icon circle. */
+  iconClass?: string;
   title: string;
   message: string;
   requestId?: string;
@@ -27,7 +32,14 @@ interface FallbackScreenProps {
   retry?: boolean;
 }
 
-function FallbackScreen({ title, message, requestId, retry = false }: FallbackScreenProps) {
+function FallbackScreen({
+  icon,
+  iconClass,
+  title,
+  message,
+  requestId,
+  retry = false,
+}: FallbackScreenProps) {
   // React Router numbers this tab's in-app history from 0; at 0, Back would do nothing or leave the app.
   const historyState = window.history.state as { idx?: number } | null;
   const canGoBack = (historyState?.idx ?? 0) > 0;
@@ -35,8 +47,9 @@ function FallbackScreen({ title, message, requestId, retry = false }: FallbackSc
   return (
     <div role="alert" className="grid min-h-screen place-items-center p-6">
       <div className="max-w-sm text-center">
-        <h1 className="mb-2 text-lg font-semibold">{title}</h1>
-        <p className="mb-5 text-sm text-muted-foreground">{message}</p>
+        <StateIcon icon={icon} className={iconClass} plain={iconClass !== undefined} />
+        <h1 className="mt-5 mb-2 text-xl font-semibold">{title}</h1>
+        <p className="mb-5 text-sm text-neutral-600">{message}</p>
         {requestId && (
           <div className="mb-5 flex justify-center">
             <RequestId requestId={requestId} />
@@ -75,6 +88,7 @@ function FallbackScreen({ title, message, requestId, retry = false }: FallbackSc
 export function NotFoundScreen() {
   return (
     <FallbackScreen
+      icon={SearchX}
       title="Page not found"
       message="This page doesn't exist or may have been moved. Check the address."
     />
@@ -103,6 +117,7 @@ export function RootError() {
     if (kind === 'forbidden') {
       return (
         <FallbackScreen
+          icon={Lock}
           title="No access"
           message="You don't have access to this page. If you think this is a mistake, contact your administrator."
         />
@@ -110,6 +125,8 @@ export function RootError() {
     }
     return (
       <FallbackScreen
+        icon={CloudAlert}
+        iconClass="bg-danger-tint text-danger-ink"
         title="We couldn't load this page"
         message={getErrorMessage(error)}
         requestId={getSupportRequestId(error)}
@@ -121,6 +138,8 @@ export function RootError() {
   if (isPageLoadFailure(error)) {
     return (
       <FallbackScreen
+        icon={CloudAlert}
+        iconClass="bg-danger-tint text-danger-ink"
         title="We couldn't load this page"
         message={
           navigator.onLine
@@ -136,6 +155,8 @@ export function RootError() {
   console.error('Route error:', error);
   return (
     <FallbackScreen
+      icon={TriangleAlert}
+      iconClass="bg-danger-tint text-danger-ink"
       title="Something went wrong"
       message="This page stopped working. Try again. If it keeps happening, contact support."
       retry

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Plus } from 'lucide-react';
+import { ChevronDown, ChevronUp, Layers, Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import type { CourseOutline, CourseOutlineModule, CourseOutlineLesson } from '../model/types';
 import {
@@ -130,12 +131,7 @@ export function CurriculumModulesSection({
         </div>
         <div className="flex items-center gap-2">
           {outline.modules.length > 0 && (
-            <Button
-              type="button"
-              variant="secondary"
-              className="h-auto rounded-none bg-transparent p-0 text-[11px] font-semibold text-brand-navy hover:bg-transparent hover:underline"
-              onClick={toggleAll}
-            >
+            <Button type="button" variant="ghostPrimary" size="sm" onClick={toggleAll}>
               {allExpanded ? (
                 <>
                   <ChevronUp className="size-3.5" aria-hidden="true" />
@@ -152,24 +148,24 @@ export function CurriculumModulesSection({
         </div>
       </div>
       {outline.modules.length === 0 ? (
-        <div className="rounded-3xl bg-brand-side px-6 py-12 text-center">
-          <h3 className="text-sm font-semibold">No modules yet</h3>
-          <p className="mt-1 text-xs text-gray-600">
-            Modules and lessons will appear here once they have been added to this course.
-          </p>
-          {outline.course.status !== 'ARCHIVED' && (
-            <Button
-              type="button"
-              className="mt-4 rounded-full"
-              onClick={() => {
-                setModuleDialog('new');
-              }}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Add first module
-            </Button>
-          )}
-        </div>
+        <EmptyState
+          icon={Layers}
+          title="No modules yet"
+          description="Modules and lessons will appear here once they have been added to this course."
+          action={
+            outline.course.status !== 'ARCHIVED' && (
+              <Button
+                type="button"
+                onClick={() => {
+                  setModuleDialog('new');
+                }}
+              >
+                <Plus aria-hidden="true" />
+                Add first module
+              </Button>
+            )
+          }
+        />
       ) : (
         <div className="space-y-3">
           {outline.modules.map((module, index) => (

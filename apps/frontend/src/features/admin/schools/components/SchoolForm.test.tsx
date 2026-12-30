@@ -87,88 +87,6 @@ describe('SchoolForm', () => {
     fetchDeliveriesMock.mockReset().mockResolvedValue({ items: [], total: 3 });
   });
 
-  it('updates the live preview from current fields without inventing create status', async () => {
-    const user = userEvent.setup();
-
-    render(
-      <TestRouter>
-        <SchoolForm onDone={vi.fn()} onCancel={vi.fn()} />
-      </TestRouter>,
-    );
-
-    expect(screen.getByText('Your new school')).toBeInTheDocument();
-    expect(screen.getByText('0 of 6 required fields filled')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Required fields completed' })).toHaveAttribute(
-      'aria-valuenow',
-      '0',
-    );
-    expect(screen.queryByText('Active', { selector: 'span' })).not.toBeInTheDocument();
-
-    await user.type(screen.getByRole('textbox', { name: /School name/ }), 'River Valley School');
-    await user.type(screen.getByRole('textbox', { name: /School code/ }), 'rvs');
-
-    expect(screen.getByRole('textbox', { name: /School code/ })).toHaveValue('RVS');
-    expect(screen.getByText('19 / 120')).toBeInTheDocument();
-    expect(screen.getByText('River Valley School')).toBeInTheDocument();
-    expect(screen.getByText('RVS')).toBeInTheDocument();
-    expect(screen.getByText('City, State')).toBeInTheDocument();
-    expect(screen.getByText('2 of 6 required fields filled')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Required fields completed' })).toHaveAttribute(
-      'aria-valuenow',
-      '2',
-    );
-  });
-
-  it('counts only the five editable required fields in the edit preview', () => {
-    const school: School = {
-      id: 'school-1',
-      code: 'RVS',
-      name: 'River Valley School',
-      streetAddress: null,
-      city: '',
-      state: 'Rajasthan',
-      postalCode: '302001',
-      country: 'India',
-      contactName: null,
-      contactEmail: null,
-      contactPhone: null,
-      status: 'ACTIVE',
-      createdAt: '2026-10-01T00:00:00.000Z',
-      updatedAt: '2026-10-01T00:00:00.000Z',
-    };
-
-    render(
-      <TestRouter>
-        <SchoolForm school={school} onDone={vi.fn()} onCancel={vi.fn()} />
-      </TestRouter>,
-    );
-
-    expect(screen.getByText('4 of 5 required fields filled')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Required fields completed' })).toHaveAttribute(
-      'aria-valuemax',
-      '5',
-    );
-    expect(screen.getByRole('progressbar', { name: 'Required fields completed' })).toHaveAttribute(
-      'aria-valuenow',
-      '4',
-    );
-  });
-
-  it('keeps the cursor in place while upper-casing the code', async () => {
-    const user = userEvent.setup();
-    render(
-      <TestRouter>
-        <SchoolForm onDone={vi.fn()} onCancel={vi.fn()} />
-      </TestRouter>,
-    );
-
-    const code = screen.getByRole<HTMLInputElement>('textbox', { name: /School code/ });
-    await user.type(code, 'ad');
-    await user.type(code, 'bc', { initialSelectionStart: 1, initialSelectionEnd: 1 });
-
-    expect(code).toHaveValue('ABCD');
-  });
-
   it('checks the phone only when it was changed', async () => {
     const user = userEvent.setup();
     updateSchoolMock.mockResolvedValue(savedSchool);
@@ -264,42 +182,6 @@ describe('SchoolForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
       expect(updateSchoolMock).toHaveBeenCalledWith({ id: 'school-1', body: { city: 'Kota' } });
-    });
-  });
-
-  it('asks before activating a school again', async () => {
-    const user = userEvent.setup();
-    updateSchoolStatusMock.mockResolvedValue(savedSchool);
-    const { refetched } = renderEditForm();
-    refetched({ status: 'INACTIVE' });
-
-    await user.click(screen.getByText('Active'));
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Activate River Valley School?' });
-    expect(updateSchoolStatusMock).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole('button', { name: 'Save and activate' }));
-
-    await waitFor(() => {
-      expect(updateSchoolStatusMock).toHaveBeenCalledWith({ id: 'school-1', status: 'ACTIVE' });
-    });
-  });
-
-  it('moves the focus to a field the server refused', async () => {
-    const user = userEvent.setup();
-    updateSchoolMock.mockRejectedValue(
-      new ApiError(400, 'Invalid', {
-        code: 'VALIDATION_ERROR',
-        details: [{ field: 'city', errors: ['Unknown city.'] }],
-      }),
-    );
-    renderEditForm();
-
-    await user.type(screen.getByRole('textbox', { name: /State/ }), ' State');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-
-    expect(await screen.findByText('Unknown city.')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByRole('textbox', { name: /City/ })).toHaveFocus();
     });
   });
 

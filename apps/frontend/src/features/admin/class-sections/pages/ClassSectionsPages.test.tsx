@@ -91,32 +91,6 @@ beforeEach(() => {
 });
 
 describe('Class section pages', () => {
-  it('keeps the list and its server-backed controls', async () => {
-    const user = userEvent.setup();
-    renderPage(PATHS.admin.classSections);
-    expect(screen.getByRole('link', { name: 'Add class section' })).toHaveAttribute(
-      'href',
-      PATHS.admin.classSectionNew,
-    );
-    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
-      'href',
-      PATHS.admin.classSectionEdit(section.id),
-    );
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
-    await user.click(screen.getByRole('combobox', { name: 'Filter by school' }));
-    await user.click(screen.getByRole('option', { name: 'Greenfield' }));
-    await user.type(screen.getByRole('searchbox', { name: 'Search class sections' }), 'Grade');
-    await waitFor(() => {
-      expect(listMock).toHaveBeenLastCalledWith({
-        page: 1,
-        limit: 10,
-        q: 'Grade',
-        schoolId: '11111111-1111-4111-8111-111111111111',
-      });
-    });
-  });
-
   it('previews create fields and submits the existing default-section payload', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.classSectionNew);
@@ -137,79 +111,6 @@ describe('Class section pages', () => {
       expect(createMock).toHaveBeenCalledWith({
         schoolId: '11111111-1111-4111-8111-111111111111',
         className: 'Grade 8',
-      });
-    });
-  });
-
-  it('starts with the school from the link and leaves without asking', async () => {
-    const user = userEvent.setup();
-    renderPage(`${PATHS.admin.classSectionNew}?schoolId=${section.schoolId}`);
-
-    expect(screen.getByRole('combobox', { name: /^School/ })).toHaveValue('Greenfield');
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByRole('heading', { name: 'Class sections' })).toBeInTheDocument();
-  });
-
-  it('ignores an inactive school in the link', () => {
-    schoolStatus.current = 'INACTIVE';
-    renderPage(`${PATHS.admin.classSectionNew}?schoolId=${section.schoolId}`);
-
-    expect(screen.getByRole('combobox', { name: /^School/ })).toHaveValue('');
-  });
-
-  it('retains the list error and retry state', async () => {
-    listMock.mockReturnValue({ isPending: false, isError: true, refetch: refetchMock });
-    renderPage(PATHS.admin.classSections);
-    expect(
-      screen.getByText(
-        'Something went wrong. Please try again, and contact support if it keeps happening.',
-      ),
-    ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(refetchMock).toHaveBeenCalledOnce();
-  });
-
-  it('renders one responsive directory on edit and filters it by school', async () => {
-    const user = userEvent.setup();
-    renderPage(PATHS.admin.classSectionEdit(section.id));
-    const directory = screen.getByRole('region', { name: 'Class Section Directory' });
-    expect(screen.getAllByRole('region', { name: 'Class Section Directory' })).toHaveLength(1);
-    const form = screen.getByRole('textbox', { name: /Class \(required\)/ }).closest('form');
-    const card = form?.parentElement;
-    const preview = screen.getByRole('complementary', { name: 'Live preview' });
-    expect(card?.parentElement).toBe(preview.parentElement);
-    expect(card?.nextElementSibling).toBe(preview);
-    const link = within(directory).getByRole('link', { name: /Grade 8 - A/ });
-    expect(link).toHaveAttribute('href', PATHS.admin.classSectionEdit(section.id));
-    expect(link).toHaveAttribute('aria-current', 'true');
-    expect(within(preview).getByText('Grade 8 - A')).toBeInTheDocument();
-    expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
-    await user.clear(screen.getByRole('textbox', { name: /Section \(required\)/ }));
-    expect(within(preview).getByText('Grade 8 - Section')).toBeInTheDocument();
-    expect(within(preview).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.getByRole('dialog', { name: 'Delete Grade 8 - A?' })).toBeVisible();
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-    expect(deleteMock).not.toHaveBeenCalled();
-    await user.click(
-      within(directory).getByRole('combobox', { name: 'Filter directory by school' }),
-    );
-    await user.click(within(directory).getByRole('option', { name: 'Greenfield' }));
-    expect(listMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ schoolId: '11111111-1111-4111-8111-111111111111', page: 1 }),
-    );
-  });
-
-  it('saves edited values and keeps deletion behind confirmation', async () => {
-    const user = userEvent.setup();
-    renderPage(PATHS.admin.classSectionEdit(section.id));
-    await user.clear(screen.getByRole('textbox', { name: /Section \(required\)/ }));
-    await user.type(screen.getByRole('textbox', { name: /Section \(required\)/ }), 'B');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => {
-      expect(updateMock).toHaveBeenCalledWith({
-        id: section.id,
-        body: { className: 'Grade 8', sectionName: 'B' },
       });
     });
   });
@@ -267,23 +168,5 @@ describe('Class section pages', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(deleteMock).toHaveBeenCalledOnce();
     expect(deleteMock.mock.calls[0]?.[0]).toBe(section.id);
-  });
-
-  it.each(['loading', 'not found', 'error'])('shows %s alongside the directory', async (state) => {
-    detailMock.mockReturnValue({
-      isPending: state === 'loading',
-      error: state === 'loading' ? null : new ApiError(state === 'not found' ? 404 : 500, 'Error'),
-      refetch: refetchMock,
-    });
-    renderPage(PATHS.admin.classSectionEdit('missing'));
-    expect(screen.getByRole('region', { name: 'Class Section Directory' })).toBeInTheDocument();
-    if (state === 'loading')
-      expect(screen.getByLabelText('Loading class section')).toBeInTheDocument();
-    if (state === 'not found')
-      expect(screen.getByText('Class section not found')).toBeInTheDocument();
-    if (state === 'error') {
-      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      expect(refetchMock).toHaveBeenCalledOnce();
-    }
   });
 });

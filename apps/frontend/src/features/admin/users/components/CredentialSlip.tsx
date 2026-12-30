@@ -1,10 +1,11 @@
 /** Shows a new password once, with copy, print and download for handing it to one person. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { Copy, Download, KeyRound, Printer } from 'lucide-react';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { useNativeDialog } from '@/components/ui/use-native-dialog';
+import { Modal } from '@/components/ui/modal';
 import {
   drawSlip,
   getSlipFileName,
@@ -137,21 +138,67 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
           cancelLabel="Stay"
         />
       )}
-      <p className="text-sm text-gray-600">
+      <p className="text-sm text-neutral-600">
         This password is shown only once. Share it with {data.name} now; they will set their own
         password at first sign-in.
       </p>
-      <dl className="mt-4 space-y-3 rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4">
+      <dl className="mt-4 space-y-3 rounded-lg border border-dashed border-primary/40 bg-primary-tint/50 p-4">
         <div>
-          <dt className="text-xs text-gray-600">SteamX ID</dt>
+          <dt className="text-xs text-neutral-600">SteamX ID</dt>
           <dd className="font-mono text-base font-semibold break-all">{data.steamxId}</dd>
         </div>
         <div>
-          <dt className="text-xs text-gray-600">Password</dt>
+          <dt className="text-xs text-neutral-600">Password</dt>
           <dd className="font-mono text-base font-semibold break-all">{data.password}</dd>
         </div>
       </dl>
-      {note && <div className="mt-3 text-sm text-gray-600">{note}</div>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            void copySlip(data).then((copied) => {
+              setResult(
+                copied
+                  ? 'Login details copied'
+                  : 'Could not copy. Select the details and copy them manually.',
+              );
+              markSaved(copied);
+            });
+          }}
+        >
+          <Copy aria-hidden="true" />
+          Copy
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            const printed = printSlip(data);
+            setResult(printed ? '' : SLIP_FAILED);
+            markSaved(printed);
+          }}
+        >
+          <Printer aria-hidden="true" />
+          Print slip
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            const downloaded = downloadSlip(data);
+            setResult(downloaded ? '' : SLIP_FAILED);
+            markSaved(downloaded);
+          }}
+        >
+          <Download aria-hidden="true" />
+          Download slip
+        </Button>
+      </div>
+      {note && <div className="mt-3 text-sm text-neutral-600">{note}</div>}
       {closing && (
         <Alert variant="warning" className="mt-4">
           <p>
@@ -181,56 +228,14 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
           </div>
         </Alert>
       )}
-      <p role="status" className={result ? 'mt-3 text-sm text-gray-600' : undefined}>
+      <p role="status" className={result ? 'mt-3 text-sm text-neutral-600' : undefined}>
         {result}
       </p>
-      <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            void copySlip(data).then((copied) => {
-              setResult(
-                copied
-                  ? 'Login details copied'
-                  : 'Could not copy. Select the details and copy them manually.',
-              );
-              markSaved(copied);
-            });
-          }}
-        >
-          Copy
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            const printed = printSlip(data);
-            setResult(printed ? '' : SLIP_FAILED);
-            markSaved(printed);
-          }}
-        >
-          Print slip
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            const downloaded = downloadSlip(data);
-            setResult(downloaded ? '' : SLIP_FAILED);
-            markSaved(downloaded);
-          }}
-        >
-          Download slip
-        </Button>
+      <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-border pt-4 max-sm:*:flex-1">
         {onAddAnother && (
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             onClick={() => {
               requestClose('another');
             }}
@@ -240,7 +245,6 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
         )}
         <Button
           type="button"
-          size="sm"
           onClick={() => {
             requestClose('done');
           }}
@@ -266,29 +270,21 @@ export function CredentialSlipDialog({
   onDone,
   onAddAnother,
 }: CredentialSlipDialogProps) {
-  const { dialogRef, close } = useNativeDialog(data !== null);
-
   return (
-    <dialog
-      ref={dialogRef}
-      onClose={(event) => {
-        // React also reports the `close` of a dialog inside this one.
-        if (event.target !== event.currentTarget) return;
-        // "Add another" clears the data first, so that close must not leave the page.
+    <Modal
+      open={data !== null}
+      size="sm"
+      icon={KeyRound}
+      title="Login details"
+      closeButton={false}
+      onClose={() => {
+        // The buttons clear the data first, so only Escape still has to finish here.
         if (data) onDone();
       }}
-      aria-labelledby="credential-slip-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-gray-200 bg-white p-6 text-foreground shadow-2xl backdrop:bg-ink/40"
     >
-      <h2 id="credential-slip-title" className="text-lg font-semibold">
-        Login details
-      </h2>
       {data && (
-        <div className="mt-1.5">
-          {/* Done closes the dialog; onClose then calls onDone once, as Escape does. */}
-          <CredentialSlip data={data} note={note} onDone={close} onAddAnother={onAddAnother} />
-        </div>
+        <CredentialSlip data={data} note={note} onDone={onDone} onAddAnother={onAddAnother} />
       )}
-    </dialog>
+    </Modal>
   );
 }

@@ -202,9 +202,8 @@ function LoadedReview({
         <div className="flex items-center gap-2">
           <Button
             variant="secondary"
-            size="sm"
+            size="icon"
             aria-label="Previous student"
-            className="size-9 rounded-full p-0"
             disabled={previousId === null}
             onClick={() => {
               if (previousId) onOpen(previousId);
@@ -219,9 +218,8 @@ function LoadedReview({
           )}
           <Button
             variant="secondary"
-            size="sm"
+            size="icon"
             aria-label="Next student"
-            className="size-9 rounded-full p-0"
             disabled={nextId === null}
             onClick={() => {
               if (nextId) onOpen(nextId);
@@ -315,7 +313,6 @@ function LoadedReview({
           </p>
           {grade && !editingGrade ? (
             <Button
-              variant="brand"
               size="sm"
               disabled={blocked}
               onClick={() => {
@@ -328,7 +325,6 @@ function LoadedReview({
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-xs text-gray-600">{student.name} sees this straight away.</span>
               <Button
-                variant="brand"
                 size="sm"
                 disabled={blocked || gradeSubmission.isPending || !defaults.data}
                 onClick={() => void returnGrade()}

@@ -1,3 +1,4 @@
+import { ClipboardList } from 'lucide-react';
 import { PageTips } from '@/components/ui/page-tips';
 import { useQueries } from '@tanstack/react-query';
 import { ListResults } from '@/components/list/ListResults';
@@ -121,6 +122,7 @@ export function TeacherAssignmentWorkspacePage() {
   } else if (failed.length === 0 || rows.length > 0) {
     content = (
       <ListEmptyState
+        icon={ClipboardList}
         plural="assignments"
         description={
           currentDeliveries.length > 0
@@ -172,6 +174,7 @@ export function TeacherAssignmentWorkspacePage() {
           label="Search classes and assignments"
           placeholder="Search classes and assignments"
           maxLength={LIST_SEARCH_MAX_LENGTH}
+          className="min-w-64"
         />
         <ListToolbar
           variant="segmented"

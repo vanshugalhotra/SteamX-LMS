@@ -10,8 +10,9 @@ interface LogoProps {
 
 /**
  * The client's logo: steamx-lockup.png with only its white background removed. Do not redraw,
- * recolour, stretch or animate it. The frame crops the file's empty margin (or, when collapsed,
- * everything but the symbol). The wordmark is navy, so never place it on a dark surface.
+ * recolour, stretch or animate it, except for the quarter turn on hover when collapsed. The
+ * frame crops the file's empty margin (or, when collapsed, everything but the symbol).
+ * The wordmark is navy, so never place it on a dark surface.
  */
 export function Logo({ className, collapsed = false }: LogoProps) {
   return (
@@ -19,7 +20,8 @@ export function Logo({ className, collapsed = false }: LogoProps) {
       className={cn(
         'relative block aspect-4/1 w-46 shrink-0 overflow-hidden',
         className,
-        collapsed && 'lg:aspect-square lg:w-12',
+        collapsed &&
+          'transition-transform duration-500 ease-out motion-reduce:transition-none lg:aspect-square lg:w-12 lg:motion-safe:hover:rotate-90',
       )}
     >
       <img

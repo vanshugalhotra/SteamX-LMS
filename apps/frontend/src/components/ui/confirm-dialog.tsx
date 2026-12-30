@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { CircleHelp, TriangleAlert } from 'lucide-react';
 import { Button } from './button';
 import { Modal } from './modal';
 
@@ -43,6 +44,8 @@ export function ConfirmDialog({
       title={title}
       description={description}
       size="sm"
+      icon={tone === 'danger' ? TriangleAlert : CircleHelp}
+      iconClass={tone === 'danger' ? 'bg-danger-tint text-danger-ink' : undefined}
       locked={pending}
       onClose={onCancel}
       footer={

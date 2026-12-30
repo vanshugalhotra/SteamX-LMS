@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { BookOpen } from 'lucide-react';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { FormSection } from '@/components/form/FormSection';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
@@ -179,7 +180,7 @@ function EditForm({
           disabled={update.isPending}
         />
       )}
-      <FormSection title="Attached to">
+      <FormSection icon={BookOpen} title="Attached to">
         <p className="text-sm font-medium">{anchorLabel(assignment, outline.data)}</p>
         <p className="mt-1 text-sm text-muted-foreground">
           This can&apos;t be changed after the assignment is created.
@@ -195,11 +196,7 @@ function EditForm({
         >
           Cancel
         </Button>
-        <Button
-          type="submit"
-          variant="brand"
-          disabled={update.isPending || isDeliveryBlocked(delivery)}
-        >
+        <Button type="submit" disabled={update.isPending || isDeliveryBlocked(delivery)}>
           {update.isPending ? 'Saving…' : 'Save changes'}
         </Button>
       </div>

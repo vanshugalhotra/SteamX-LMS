@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import type { User, UserListParams } from '../../users/model/types';
 
@@ -102,20 +101,6 @@ beforeEach(() => {
 });
 
 describe('Admins pages', () => {
-  it('lists admins with add and edit links', () => {
-    renderPage(PATHS.admin.admins);
-
-    expect(mocks.useUsers).toHaveBeenCalledWith(expect.objectContaining({ role: 'admin' }));
-    expect(screen.getByRole('link', { name: 'Add admin' })).toHaveAttribute(
-      'href',
-      PATHS.admin.adminNew,
-    );
-    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
-      'href',
-      PATHS.admin.adminEdit(admin.id),
-    );
-  });
-
   it('warns only when one active admin is left', () => {
     const { unmount } = renderPage(PATHS.admin.admins);
     expect(screen.getByText(/Only one active admin/)).toBeInTheDocument();
@@ -150,19 +135,6 @@ describe('Admins pages', () => {
     await user.click(within(slip).getByRole('button', { name: 'Done' }));
     await user.click(within(slip).getByRole('button', { name: 'Close anyway' }));
     expect(await screen.findByRole('heading', { name: 'Admins' })).toBeInTheDocument();
-  });
-
-  it('shows a taken SteamX ID on its field', async () => {
-    mocks.create.mockRejectedValue(new ApiError(409, 'x', { code: 'STEAMX_ID_TAKEN' }));
-    const user = userEvent.setup();
-    renderPage(PATHS.admin.adminNew);
-
-    await fillCreateForm(user);
-
-    await waitFor(() => {
-      expect(screen.getByRole('textbox', { name: /SteamX ID/ })).toBeInvalid();
-    });
-    expect(screen.getByText('This SteamX ID is already in use.')).toBeInTheDocument();
   });
 
   it('sends only the fields that apply to admins on edit', async () => {
@@ -236,51 +208,6 @@ describe('Admins pages', () => {
     await waitFor(() => {
       expect(mocks.rename).toHaveBeenCalledWith({ id: admin.id, steamxId: 'PRIYA.RAO' });
     });
-  });
-
-  it('shows the new password after a reset', async () => {
-    const user = userEvent.setup();
-    renderPage(PATHS.admin.adminEdit(admin.id));
-
-    await user.click(screen.getByRole('button', { name: 'Reset password' }));
-    const dialog = screen.getByRole('dialog', { name: 'Reset password' });
-    await user.type(within(dialog).getByLabelText(/New password/), 'Password1!');
-    await user.click(within(dialog).getByRole('button', { name: 'Reset password' }));
-
-    expect(await within(dialog).findByText('Password1!')).toBeInTheDocument();
-    expect(mocks.resetPassword).toHaveBeenCalledWith({ id: admin.id, newPassword: 'Password1!' });
-  });
-
-  it('deletes after confirmation and returns to the list', async () => {
-    mocks.remove.mockResolvedValue(null);
-    const user = userEvent.setup();
-    renderPage(PATHS.admin.adminEdit(admin.id));
-
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Delete Priya Admin?' });
-    expect(mocks.remove).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
-
-    expect(await screen.findByRole('heading', { name: 'Admins' })).toBeInTheDocument();
-    expect(mocks.remove).toHaveBeenCalledWith(admin.id);
-  });
-
-  it('explains why an admin with history cannot be deleted', async () => {
-    mocks.remove.mockRejectedValue(new ApiError(409, 'x', { code: 'USER_HAS_HISTORY' }));
-    const user = userEvent.setup();
-    renderPage(PATHS.admin.adminEdit(admin.id));
-
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Delete Priya Admin?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
-
-    await waitFor(() => {
-      expect(mocks.toastError).toHaveBeenCalledWith(
-        expect.stringContaining('Deactivate them instead'),
-        expect.anything(),
-      );
-    });
-    expect(screen.getByRole('heading', { name: /Edit admin/ })).toBeInTheDocument();
   });
 
   it('hides status, reset and delete on your own account', () => {

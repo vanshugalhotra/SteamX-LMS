@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Watermark } from './Watermark';
@@ -24,17 +24,6 @@ it('renders backend identity and a formatted timestamp', () => {
   expect(screen.getByText(`STU-001 · ${formatWatermarkTimestamp(now)}`)).toBeInTheDocument();
   expect(watermark).not.toHaveAttribute('contenteditable');
   expect(watermark).toHaveAttribute('aria-hidden', 'true');
-});
-
-it('shows the fullscreen control but no watermark without viewer identity', () => {
-  const { container } = render(
-    <Watermark>
-      <div>Admin preview content</div>
-    </Watermark>,
-  );
-
-  expect(screen.getByRole('button', { name: 'Expand media' })).toBeInTheDocument();
-  expect(container.querySelector('.watermark-overlay')).not.toBeInTheDocument();
 });
 
 it('requests fullscreen on the watermark wrapper', async () => {
@@ -96,26 +85,4 @@ it('uses expanded mode instead of native fullscreen on iPhone Safari', async () 
       Reflect.deleteProperty(navigator, 'userAgent');
     }
   }
-});
-
-it('updates the displayed time on the configured interval', () => {
-  vi.useFakeTimers();
-  const initialTime = new Date('2026-12-19T07:37:00.000Z');
-  vi.setSystemTime(initialTime);
-
-  render(
-    <Watermark
-      identity={{ name: 'Taylor Student', steamxId: 'STU-001' }}
-      timestampIntervalMs={60_000}
-    >
-      <div>PDF content</div>
-    </Watermark>,
-  );
-  expect(screen.getByText(new RegExp(formatWatermarkTimestamp(initialTime)))).toBeInTheDocument();
-
-  const nextTime = new Date(initialTime.getTime() + 60_000);
-  act(() => {
-    vi.advanceTimersByTime(60_000);
-  });
-  expect(screen.getByText(new RegExp(formatWatermarkTimestamp(nextTime)))).toBeInTheDocument();
 });

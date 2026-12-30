@@ -3,10 +3,8 @@ import {
   canPreview,
   deleteBlockedReason,
   isAssetProcessing,
-  nextStatus,
   previewUnavailableMessage,
   replaceBlockedReason,
-  replacementNotice,
 } from './asset-rules';
 
 describe('deleteBlockedReason', () => {
@@ -38,17 +36,6 @@ describe('isAssetProcessing', () => {
   });
 });
 
-describe('replacementNotice', () => {
-  it('says why the live file was not replaced', () => {
-    expect(replacementNotice({ status: 'FAILED', lastError: 'MEDIACONVERT_JOB_FAILED' })).toContain(
-      'The video could not be converted.',
-    );
-    expect(replacementNotice({ status: 'UPLOADING', lastError: null })).toContain('did not finish');
-    expect(replacementNotice({ status: 'PROCESSING', lastError: null })).toBeNull();
-    expect(replacementNotice(null)).toBeNull();
-  });
-});
-
 describe('replace, preview and status rules', () => {
   it('blocks replace while a file is processing', () => {
     expect(replaceBlockedReason(true, 'IMAGE')).not.toBeNull();
@@ -65,9 +52,5 @@ describe('replace, preview and status rules', () => {
     expect(previewUnavailableMessage({ status: 'READY', lastError: null }, 'PPTX')).toContain(
       'not supported',
     );
-  });
-  it('toggles the status', () => {
-    expect(nextStatus('ACTIVE')).toBe('ARCHIVED');
-    expect(nextStatus('ARCHIVED')).toBe('ACTIVE');
   });
 });

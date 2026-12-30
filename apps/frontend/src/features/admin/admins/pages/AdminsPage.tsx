@@ -1,3 +1,5 @@
+import { UserRoundCog } from 'lucide-react';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
@@ -44,7 +46,17 @@ export function AdminsPage() {
         tips={TIPS}
       />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterBar
+        tabs={
+          <ListToolbar
+            variant="tabs"
+            filters={STATUS_FILTERS}
+            filter={status}
+            onFilterChange={setStatus}
+            filterLabel="Filter by status"
+          />
+        }
+      >
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
@@ -52,17 +64,9 @@ export function AdminsPage() {
           label="Search admins"
           maxLength={ADMINS_SEARCH_MAX_LENGTH}
           className="min-w-60"
-          iconPosition="start"
-        />
-        <ListToolbar
-          variant="segmented"
-          filters={STATUS_FILTERS}
-          filter={status}
-          onFilterChange={setStatus}
-          filterLabel="Filter by status"
         />
         <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />
-      </div>
+      </FilterBar>
       {activeAdmins.data?.total === 1 && (
         <Alert variant="warning">
           Only one active admin. Add another so you can’t be locked out.
@@ -79,6 +83,7 @@ export function AdminsPage() {
           onRetry={() => void refetch()}
           emptyMessage={
             <ListEmptyState
+              icon={UserRoundCog}
               plural="admins"
               description="Admins manage schools, users and content for the whole platform."
               add={{ label: 'Add admin', to: PATHS.admin.adminNew }}

@@ -21,8 +21,7 @@ export function TeacherFormLayout({
       subtitle={subtitle}
       tag={tag}
       tagVariant={tagVariant}
-      className="max-w-7xl space-y-3"
-      contentClassName="border-0 bg-transparent p-0"
+      bare
       backTo={PATHS.admin.teachers}
       backLabel="Teachers"
     >

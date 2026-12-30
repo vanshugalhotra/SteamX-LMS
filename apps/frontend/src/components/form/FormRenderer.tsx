@@ -7,6 +7,7 @@ import {
   type Path,
   type UseFormRegister,
 } from 'react-hook-form';
+import { Lock } from 'lucide-react';
 import {
   AsyncSelect,
   type AsyncOption,
@@ -18,6 +19,7 @@ import { NewPasswordInput } from '@/components/ui/new-password-input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 
 export interface FieldOption {
   value: string;
@@ -257,21 +259,31 @@ export function FormRenderer<T extends FieldValues>({
                 const registration = register(field.name);
                 return (
                   <>
-                    <Input
-                      {...aria}
-                      {...registration}
-                      onChange={(event) => {
-                        if (field.uppercase) uppercaseInput(event.currentTarget);
-                        void registration.onChange(event);
-                      }}
-                      type={field.type ?? 'text'}
-                      placeholder={field.placeholder}
-                      maxLength={field.maxLength}
-                      readOnly={field.readOnly}
-                      autoComplete={field.autoComplete ?? 'off'}
-                      autoCapitalize={field.uppercase ? 'characters' : field.autoCapitalize}
-                      disabled={disabled}
-                    />
+                    <div className="relative">
+                      <Input
+                        {...aria}
+                        className={cn(field.readOnly && 'pr-10')}
+                        {...registration}
+                        onChange={(event) => {
+                          if (field.uppercase) uppercaseInput(event.currentTarget);
+                          void registration.onChange(event);
+                        }}
+                        type={field.type ?? 'text'}
+                        placeholder={field.placeholder}
+                        maxLength={field.maxLength}
+                        readOnly={field.readOnly}
+                        autoComplete={field.autoComplete ?? 'off'}
+                        autoCapitalize={field.uppercase ? 'characters' : field.autoCapitalize}
+                        disabled={disabled}
+                      />
+                      {field.readOnly && (
+                        <Lock
+                          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-neutral-500"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
                     {field.showCount && field.maxLength && (
                       <CharacterCount control={control} name={field.name} max={field.maxLength} />
                     )}

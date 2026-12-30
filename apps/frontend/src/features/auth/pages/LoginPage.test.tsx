@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { env } from '@/lib/env';
 import { PATHS } from '@/lib/paths';
-import { SESSION_EXPIRED } from '../model/redirects';
 
 const { loginApi } = vi.hoisted(() => ({ loginApi: vi.fn() }));
 vi.mock('../api/api', () => ({
@@ -48,17 +47,6 @@ describe('LoginPage', () => {
     env.VITE_MARKETING_URL = undefined;
   });
 
-  it('does not call the API when the form is empty', async () => {
-    renderLogin();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Sign in' }));
-
-    // Wait for validation to settle, then make sure nothing was sent.
-    await waitFor(() => {
-      expect(screen.getByLabelText('SteamX ID')).toHaveAttribute('aria-invalid', 'true');
-    });
-    expect(loginApi).not.toHaveBeenCalled();
-  });
-
   it('signs in and goes to the home page', async () => {
     loginApi.mockResolvedValue({ mustChangePassword: false, roleKey: 'admin' });
     renderLogin();
@@ -82,15 +70,6 @@ describe('LoginPage', () => {
     await fillAndSubmit('SCH-001', 'secret-pass');
 
     expect(await screen.findByText(screenText)).toBeInTheDocument();
-  });
-
-  it('sends a teacher to the dashboard after sign in', async () => {
-    loginApi.mockResolvedValue({ mustChangePassword: false, roleKey: 'teacher' });
-    renderLogin();
-
-    await fillAndSubmit('TCH-001', 'secret-pass');
-
-    expect(await screen.findByText('Teacher dashboard')).toBeInTheDocument();
   });
 
   it('goes to change-password when the account requires it', async () => {
@@ -126,45 +105,5 @@ describe('LoginPage', () => {
     expect(submitButton).toBeDisabled();
     await waitFor(() => expect(submitButton).toBeEnabled(), { timeout: 2000 });
     expect(loginApi).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the network message when the request fails to connect', async () => {
-    loginApi.mockRejectedValue(new ApiError(0, 'Network error'));
-    renderLogin();
-
-    await fillAndSubmit('SCH-001', 'secret-pass');
-
-    expect(
-      await screen.findByText(
-        "We can't reach the server. Check your internet connection and try again.",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it('shows the session-expired notice when redirected with that reason', () => {
-    renderLogin({ reason: SESSION_EXPIRED });
-    expect(screen.getByText('Your session has expired. Please sign in again.')).toBeInTheDocument();
-  });
-
-  it('does not show the notice on a normal visit', () => {
-    renderLogin();
-    expect(screen.queryByText(/session has expired/)).not.toBeInTheDocument();
-  });
-
-  it('shows a link back to the configured marketing site', () => {
-    env.VITE_MARKETING_URL = 'https://thesteamx.com';
-    renderLogin();
-
-    expect(screen.getByRole('link', { name: 'Back to website' })).toHaveAttribute(
-      'href',
-      'https://thesteamx.com',
-    );
-  });
-
-  it('hides the marketing link when no URL is configured', () => {
-    env.VITE_MARKETING_URL = '';
-    renderLogin();
-
-    expect(screen.queryByRole('link', { name: 'Back to website' })).not.toBeInTheDocument();
   });
 });

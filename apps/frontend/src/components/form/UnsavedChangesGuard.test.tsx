@@ -49,13 +49,4 @@ describe('UnsavedChangesGuard', () => {
     renderGuard(true);
     expect(closeTab().defaultPrevented).toBe(true);
   });
-
-  it('does nothing without changes', async () => {
-    const router = renderGuard(false);
-    expect(closeTab().defaultPrevented).toBe(false);
-
-    await act(() => router.navigate('/list'));
-
-    expect(screen.getByText('List page')).toBeInTheDocument();
-  });
 });

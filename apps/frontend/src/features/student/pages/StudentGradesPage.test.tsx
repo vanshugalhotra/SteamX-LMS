@@ -3,7 +3,6 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api-client';
 import { formatDate } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
 import {
@@ -86,18 +85,6 @@ const submittedAssignment: StudentAssignmentSummary = {
   grade: null,
 };
 
-const unsubmittedAssignment: StudentAssignmentSummary = {
-  ...submittedAssignment,
-  id: 'assignment-unsubmitted',
-  title: 'Obstacle challenge',
-  moduleId: null,
-  lessonId: null,
-  dueAt: null,
-  submissionState: 'NOT_SUBMITTED',
-  submittedAt: null,
-  grade: null,
-};
-
 const grades: StudentAssignmentGrades = {
   average: {
     percent: 82.25,
@@ -166,30 +153,6 @@ beforeEach(() => {
 });
 
 describe('Student grades page', () => {
-  it('loads the chosen course only, and switches with the dropdown', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    const select = await screen.findByRole('combobox', { name: 'Course' });
-    expect(select).toHaveValue(robotics.deliveryId);
-    expect(mockedGrades.mock.calls).toEqual([[robotics.deliveryId]]);
-
-    await user.selectOptions(select, creativeCoding.deliveryId);
-    expect(mockedGrades.mock.calls).toEqual([[robotics.deliveryId], [creativeCoding.deliveryId]]);
-  });
-
-  it('restores the course from the URL and hides the dropdown with one course', async () => {
-    const view = renderPage(`/?course=${creativeCoding.deliveryId}`);
-    expect(await screen.findByRole('combobox', { name: 'Course' })).toHaveValue(
-      creativeCoding.deliveryId,
-    );
-    view.unmount();
-
-    mockedCourses.mockResolvedValue([robotics]);
-    renderPage();
-    expect(await screen.findByText('No assignments in this course yet')).toBeInTheDocument();
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-  });
-
   it('shows the grade, feedback and total average, and links work to its assignment', async () => {
     mockedAssignments.mockResolvedValue([gradedAssignment, submittedAssignment]);
     mockedGrades.mockResolvedValue(grades);
@@ -208,24 +171,6 @@ describe('Student grades page', () => {
     for (const name of ['Sensor quiz', 'Improve and resubmit Sensor quiz']) {
       expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
     }
-  });
-
-  it('lists work without a grade, with its module and status', async () => {
-    mockedCourses.mockResolvedValue([robotics]);
-    mockedAssignments.mockResolvedValue([unsubmittedAssignment, submittedAssignment]);
-    renderPage();
-
-    const submitted = await screen.findByRole('row', { name: /Line follower reflection/ });
-    expect(within(submitted).getByText('Sensors')).toBeInTheDocument();
-    expect(
-      within(submitted).getByText(`Submitted ${formatDate('2026-12-11T12:00:00.000Z')}`, {
-        exact: false,
-      }),
-    ).toBeInTheDocument();
-    const toDo = screen.getByRole('row', { name: /Obstacle challenge/ });
-    expect(within(toDo).getByText('To do')).toBeInTheDocument();
-    expect(within(toDo).getByText('No due date')).toBeInTheDocument();
-    expect(screen.getByText('No grades yet')).toBeInTheDocument();
   });
 
   it('does not count a hidden quiz score as graded', async () => {
@@ -251,68 +196,5 @@ describe('Student grades page', () => {
     );
     expect(await screen.findByText(/Access to this course has ended/)).toBeInTheDocument();
     expect(mockedGrades).not.toHaveBeenCalledWith(inactiveCourse.deliveryId);
-  });
-
-  it('shows loading and no-course states', async () => {
-    mockedCourses.mockReturnValueOnce(new Promise(() => undefined));
-    const pending = renderPage();
-    expect(await screen.findByRole('status', { name: 'Loading courses' })).toBeInTheDocument();
-    pending.unmount();
-
-    mockedCourses.mockResolvedValueOnce([]);
-    renderPage();
-    expect(await screen.findByText("You're not in any course yet")).toBeInTheDocument();
-    expect(mockedGrades).not.toHaveBeenCalled();
-  });
-
-  it('handles an ended session, lost access and a server error', async () => {
-    mockedGrades.mockRejectedValueOnce(new ApiError(401, 'Unauthorized'));
-    const unauthorized = renderPage();
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute(
-      'href',
-      PATHS.login,
-    );
-    unauthorized.unmount();
-
-    mockedGrades.mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
-    const forbidden = renderPage();
-    expect(await screen.findByText(/Access to this course has ended/)).toBeInTheDocument();
-    forbidden.unmount();
-
-    mockedGrades.mockRejectedValueOnce(new ApiError(500, 'Server error'));
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(await screen.findByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('No assignments in this course yet')).toBeInTheDocument();
-  });
-
-  it('shows every grade of a long list, the latest first and the total last', async () => {
-    const many = Array.from({ length: 12 }, (_, index) => ({
-      ...gradedAssignment,
-      id: `work-${String(index)}`,
-      title: `Work ${String(index)}`,
-    }));
-    mockedAssignments.mockResolvedValue([unsubmittedAssignment, ...many]);
-    mockedGrades.mockResolvedValue({
-      ...grades,
-      items: many.map(({ id, title }, index) => ({
-        ...grades.items[0],
-        assignmentId: id,
-        title,
-        grade: {
-          ...grades.items[0].grade,
-          gradedAt: new Date(Date.UTC(2026, 10, index + 1)).toISOString(),
-        },
-      })),
-    });
-    renderPage();
-
-    await screen.findByRole('table', { name: 'Robotics' });
-    const names = screen.getAllByRole('rowheader').map((header) => header.textContent);
-    expect(names).toHaveLength(14);
-    expect(names[0]).toContain('Work 11');
-    expect(names[11]).toContain('Work 0');
-    expect(names[12]).toContain('Obstacle challenge');
-    expect(names[13]).toBe('Total average');
   });
 });

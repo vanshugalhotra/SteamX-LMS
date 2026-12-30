@@ -3,9 +3,12 @@ import { Power } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
+import { cardClass } from '@/components/ui/card-styles';
+import { cn } from '@/lib/utils';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormSection } from '@/components/form/FormSection';
+import { StatusChoice } from '@/components/form/StatusChoice';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
@@ -18,7 +21,6 @@ import type { School, SchoolInput } from '../model/types';
 import { useCreateSchool, useUpdateSchool, useUpdateSchoolStatus } from '../queries';
 import { SchoolDeactivationImpact } from './SchoolDeactivationImpact';
 import { SchoolLivePreview } from './SchoolLivePreview';
-import { SchoolStatusSection } from './SchoolStatusSection';
 
 const toNull = (value: string) => (value === '' ? null : value);
 
@@ -185,7 +187,7 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
         onSubmit={(e) => {
           void onSubmit(e);
         }}
-        className="min-w-0 rounded-lg border border-border bg-white p-5 lg:p-6"
+        className={cn(cardClass, 'min-w-0')}
       >
         {formError && <ActionError failure={formError} className="mb-5" />}
 
@@ -218,7 +220,13 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
                 control={control}
                 name="status"
                 render={({ field }) => (
-                  <SchoolStatusSection
+                  <StatusChoice
+                    label="School status"
+                    hideLabel
+                    descriptions={{
+                      ACTIVE: 'Its teachers and students can sign in.',
+                      INACTIVE: 'Nobody from this school can sign in. Nothing is deleted.',
+                    }}
                     value={field.value}
                     onChange={field.onChange}
                     disabled={busy}

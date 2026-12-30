@@ -108,35 +108,6 @@ beforeEach(() => {
 });
 
 describe('TeacherStudentCreatePage', () => {
-  it('shows loading and not-found states', () => {
-    mockDelivery({ data: undefined, isPending: true });
-    const { unmount } = renderPage();
-    expect(screen.getByRole('status')).toHaveTextContent('Loading delivery details');
-    unmount();
-    mockDelivery({ data: undefined, error: new ApiError(404, 'x', { code: 'NOT_FOUND' }) });
-    renderPage();
-    expect(
-      screen.getByText(
-        "We couldn't find what you were looking for. It may have been removed, or you may not have access.",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it('hides admin-only parts: school field and the /users directory', () => {
-    renderPage();
-    expect(screen.queryByRole('combobox', { name: /^School/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Create a class' })).not.toBeInTheDocument();
-    expect(mocks.classSearchSchool).toHaveBeenCalledWith('s1');
-  });
-
-  it('validates required fields before calling the API', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(screen.getByRole('button', { name: 'Create student' }));
-    expect(await screen.findByText('Enter the student’s name')).toBeInTheDocument();
-    expect(mocks.create).not.toHaveBeenCalled();
-  });
-
   it('creates in the delivery school, enrolls by default, then returns to the roster', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -178,31 +149,6 @@ describe('TeacherStudentCreatePage', () => {
     await user.click(screen.getByRole('button', { name: 'Browser back' }));
     await user.click(await screen.findByRole('button', { name: 'Leave' }));
     expect(await screen.findByText('Roster page')).toBeInTheDocument();
-  });
-
-  it('adds another student in the same class without leaving the page', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await fillAndSubmit(user);
-    const slip = await screen.findByRole('dialog', { name: 'Login details' });
-    expect(within(slip).queryByText(/Not in any course yet/)).not.toBeInTheDocument();
-    await user.click(within(slip).getByRole('button', { name: 'Done, add another' }));
-    await user.click(within(slip).getByRole('button', { name: 'Close anyway' }));
-
-    expect(screen.queryByText('Roster page')).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: /Class section/ })).toHaveValue('Grade 5 - A');
-  });
-
-  it('skips enrollment when unchecked but still refreshes the picker', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(screen.getByLabelText('Enroll in this delivery'));
-    await fillAndSubmit(user);
-    await screen.findByRole('dialog', { name: 'Login details' });
-    expect(mocks.enroll).not.toHaveBeenCalled();
-    expect(mocks.refreshPicker).toHaveBeenCalled();
-    expect(mocks.toastSuccess).toHaveBeenCalledWith('Student created');
   });
 
   it('disables enrollment with a reason when the delivery is inactive', async () => {

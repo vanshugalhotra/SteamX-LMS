@@ -22,8 +22,8 @@ export function UserAccountActions({ user, resource, listPath }: UserAccountActi
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 p-4">
-        <p className="text-xs text-gray-600">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-white p-4">
+        <p className="min-w-0 flex-1 basis-64 text-sm text-neutral-600">
           Resetting the password signs this {noun} out. They choose a new one at their next sign-in.
         </p>
         <Button
@@ -36,8 +36,8 @@ export function UserAccountActions({ user, resource, listPath }: UserAccountActi
           Reset password
         </Button>
       </div>
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 p-4">
-        <p className="text-xs text-gray-600">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-white p-4">
+        <p className="min-w-0 flex-1 basis-64 text-sm text-neutral-600">
           Deleting is only possible when this {noun} has no activity history. Otherwise, set the
           account to inactive.
         </p>

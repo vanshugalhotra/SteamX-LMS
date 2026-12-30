@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { BackLink } from '@/components/ui/back-link';
-import { ListError } from '@/components/list/ListStates';
+import { ErrorState } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import type { CourseOutline, CourseOutlineModule } from '../model/types';
@@ -72,7 +72,7 @@ export function CourseCurriculumPage() {
 
     return (
       <>
-        {isError && <ListError error={error} onRetry={retry} />}
+        {isError && <ErrorState error={error} onRetry={retry} />}
         <CourseCurriculumContent key={id} outline={data} />
       </>
     );

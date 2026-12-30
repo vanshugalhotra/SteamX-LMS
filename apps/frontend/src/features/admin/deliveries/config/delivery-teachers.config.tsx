@@ -35,7 +35,7 @@ export function getDeliveryTeacherColumns(
       key: 'actions',
       header: '',
       width: 'auto',
-      className: 'md:justify-self-end',
+      className: '@3xl:justify-self-end',
       cell: (teacher) => (
         <Button
           type="button"

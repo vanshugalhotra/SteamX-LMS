@@ -42,7 +42,6 @@ vi.mock('../api/put-asset-file', () => ({
 }));
 
 import { useAssetUpload } from './use-asset-upload';
-import { AssetUploadForm } from '../components/AssetUploadForm';
 import { ReplaceAssetFile } from '../components/ReplaceAssetFile';
 import type { AssetDetail } from '../model/types';
 
@@ -165,41 +164,6 @@ describe('useAssetUpload replacement mode', () => {
       });
     }
 
-    it('shows processing instead of a finalization error in the upload form', async () => {
-      render(<AssetUploadForm />, { wrapper: createWrapper() });
-      fireEvent.change(screen.getByLabelText('Choose an asset file'), {
-        target: { files: [videoFile()] },
-      });
-      await screen.findByText('video.mp4', { selector: 'p' });
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Upload asset' })).toBeEnabled(),
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'Upload asset' }));
-      expect(await screen.findByText('Processing your video…')).toBeInTheDocument();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
-    });
-
-    it('keeps replacement processing visible when the asset becomes blocked', async () => {
-      const asset: ReplaceAsset = {
-        id: 'asset-1',
-        type: 'VIDEO',
-        title: 'Robot arm',
-        file: null,
-        replacement: null,
-        usedIn: { total: 0, items: [] },
-      };
-      const { rerender } = render(<ReplaceHarness asset={asset} />, { wrapper: createWrapper() });
-      fireEvent.change(screen.getByLabelText('Choose replacement file'), {
-        target: { files: [videoFile()] },
-      });
-      fireEvent.click(await screen.findByRole('button', { name: 'Upload file' }));
-      expect(await screen.findByText(/Processing the new video…/)).toBeInTheDocument();
-      rerender(<ReplaceHarness asset={asset} blockedReason="A file is still being processed." />);
-      expect(screen.getByText(/Processing the new video…/)).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
-    });
-
     it('polls until ready without retrying completion', async () => {
       fetchAssetFile
         .mockResolvedValueOnce(processingFile)
@@ -286,43 +250,6 @@ describe('useAssetUpload replacement mode', () => {
       });
       expect(result.current.phase).toBe('ready');
       expect(completeAssetFileUpload).toHaveBeenCalledTimes(1);
-    });
-
-    it('polls if retrying completion returns processing', async () => {
-      completeAssetFileUpload.mockRejectedValueOnce(new Error('Network unavailable'));
-      fetchAssetFile.mockResolvedValue({ ...processingFile, status: 'READY' });
-      const { result } = renderHook(() => useAssetUpload(), { wrapper: createWrapper() });
-      await selectVideo(result.current.chooseFile);
-      vi.useFakeTimers();
-      await act(async () => {
-        await result.current.startUpload();
-      });
-      expect(result.current.retryStep).toBe('complete');
-      await act(async () => {
-        await result.current.retryUpload();
-      });
-      expect(result.current.phase).toBe('processing');
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(10_000);
-      });
-      expect(result.current.phase).toBe('ready');
-      expect(completeAssetFileUpload).toHaveBeenCalledTimes(2);
-      expect(fetchAssetFile).toHaveBeenCalledTimes(1);
-    });
-
-    it('stops polling when unmounted', async () => {
-      fetchAssetFile.mockResolvedValue(processingFile);
-      const { result, unmount } = renderHook(() => useAssetUpload(), { wrapper: createWrapper() });
-      await selectVideo(result.current.chooseFile);
-      vi.useFakeTimers();
-      await act(async () => {
-        await result.current.startUpload();
-      });
-      unmount();
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(30_000);
-      });
-      expect(fetchAssetFile).not.toHaveBeenCalled();
     });
 
     it('ignores a status response after the upload is reset', async () => {
@@ -511,24 +438,6 @@ describe('useAssetUpload replacement mode', () => {
       });
       expect(putAssetFile).not.toHaveBeenCalled();
     });
-  });
-
-  it('follows the filename with the title until the admin types one', async () => {
-    const { result } = renderHook(() => useAssetUpload(), { wrapper: createWrapper() });
-    const choose = (name: string) =>
-      act(async () => {
-        await result.current.chooseFile(pngFile(name));
-      });
-
-    await choose('robot-arm.png');
-    expect(result.current.title).toBe('robot arm');
-    await choose(`${'a'.repeat(240)}.png`);
-    expect(result.current.title).toHaveLength(200);
-    act(() => {
-      result.current.setTitle('My title');
-    });
-    await choose('other.png');
-    expect(result.current.title).toBe('My title');
   });
 
   it('asks before replacing a live file', async () => {

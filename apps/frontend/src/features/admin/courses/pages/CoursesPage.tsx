@@ -1,5 +1,6 @@
 import { PageTips } from '@/components/ui/page-tips';
-import { Plus } from 'lucide-react';
+import { BookOpen, Plus } from 'lucide-react';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
@@ -56,7 +57,17 @@ export function CoursesPage() {
         </div>
       </CourseHero>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterBar
+        tabs={
+          <ListToolbar
+            filters={COURSE_STATUS_FILTERS}
+            filter={status}
+            onFilterChange={setStatus}
+            filterLabel="Filter by course status"
+            variant="tabs"
+          />
+        }
+      >
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
@@ -64,17 +75,9 @@ export function CoursesPage() {
           label="Search courses"
           maxLength={COURSES_SEARCH_MAX_LENGTH}
           className="min-w-60"
-          iconPosition="start"
-        />
-        <ListToolbar
-          filters={COURSE_STATUS_FILTERS}
-          filter={status}
-          onFilterChange={setStatus}
-          filterLabel="Filter by course status"
-          variant="segmented"
         />
         <SortSelect options={COURSE_SORT_OPTIONS} value={sort} onChange={setSort} />
-      </div>
+      </FilterBar>
 
       <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
         {isPending ? (
@@ -91,6 +94,7 @@ export function CoursesPage() {
           <ListError error={error} onRetry={() => void refetch()} />
         ) : !data.items.length ? (
           <ListEmptyState
+            icon={BookOpen}
             plural="courses"
             description="Create your first course, then add modules and lessons to it."
             add={{ label: 'Add first course', to: PATHS.admin.courseNew }}

@@ -1,4 +1,4 @@
-import { Pencil } from 'lucide-react';
+import { KeyRound, Pencil, UserRound, type LucideIcon } from 'lucide-react';
 import { AvatarInitial } from '@/components/ui/avatar-initial';
 import { ButtonLink } from '@/components/ui/button-link';
 import type { FieldConfig } from '@/components/form/FormRenderer';
@@ -24,8 +24,8 @@ export const adminColumns: DataTableColumn<UserListItem>[] = [
       <div className="flex min-w-0 items-center gap-3">
         <AvatarInitial name={a.name} seed={a.id} />
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold">{a.name}</p>
-          <p className="truncate text-[11px] text-gray-600">{a.steamxId}</p>
+          <p className="truncate text-sm font-semibold text-neutral-900">{a.name}</p>
+          <p className="truncate text-xs text-neutral-600">{a.steamxId}</p>
         </div>
       </div>
     ),
@@ -42,15 +42,10 @@ export const adminColumns: DataTableColumn<UserListItem>[] = [
     interactive: true,
     header: '',
     width: 'auto',
-    className: 'md:justify-self-end',
+    className: '@3xl:justify-self-end',
     cell: (a) => (
-      <ButtonLink
-        to={PATHS.admin.adminEdit(a.id)}
-        variant="secondary"
-        size="sm"
-        className="border border-gray-200 bg-white text-foreground hover:bg-gray-100"
-      >
-        <Pencil className="size-3.5" aria-hidden="true" />
+      <ButtonLink to={PATHS.admin.adminEdit(a.id)} variant="ghostPrimary" size="sm">
+        <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
         Edit
       </ButtonLink>
     ),
@@ -60,6 +55,7 @@ export const adminColumns: DataTableColumn<UserListItem>[] = [
 interface AdminFieldGroup {
   id: 'basic' | 'account';
   title: string;
+  icon: LucideIcon;
   fields: FieldConfig<AdminFormValues>[];
 }
 
@@ -68,6 +64,7 @@ export function getAdminFieldGroups(isEdit: boolean): AdminFieldGroup[] {
     {
       id: 'basic',
       title: 'Basic information',
+      icon: UserRound,
       fields: [
         {
           name: 'name',
@@ -89,6 +86,7 @@ export function getAdminFieldGroups(isEdit: boolean): AdminFieldGroup[] {
     {
       id: 'account',
       title: 'Account',
+      icon: KeyRound,
       // On edit the form adds the rename button and the status control below the ID.
       fields: isEdit
         ? [{ name: 'steamxId', label: 'SteamX ID', readOnly: true, width: 'half' }]

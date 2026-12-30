@@ -18,7 +18,7 @@ export function CreateAssignmentButtons({
       <Button type="submit" variant="secondary" disabled={saving}>
         Save as draft
       </Button>
-      <Button type="button" variant="brand" disabled={saving} onClick={onPublish}>
+      <Button type="button" disabled={saving} onClick={onPublish}>
         {saving ? 'Saving…' : 'Create and publish'}
       </Button>
     </div>

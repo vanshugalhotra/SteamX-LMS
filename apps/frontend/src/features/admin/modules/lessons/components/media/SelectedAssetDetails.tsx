@@ -13,22 +13,22 @@ export function SelectedAssetDetails({ asset }: { asset: Asset }) {
   return (
     <section
       aria-label="Selected file"
-      className="mt-4 flex items-center gap-4 rounded-2xl bg-brand-side p-3"
+      className="mt-4 flex items-center gap-4 rounded-lg bg-primary-tint/50 p-3"
     >
       {access.data ? (
         <img
           src={access.data.url}
           alt={asset.title}
-          className="h-24 w-32 shrink-0 rounded-xl bg-white object-contain"
+          className="h-24 w-32 shrink-0 rounded-lg bg-white object-contain"
         />
       ) : (
         <AssetThumb type={asset.type} mimeType={asset.file?.mimeType} className="size-14" />
       )}
-      <div className="min-w-0 text-xs">
+      <div className="min-w-0 text-sm">
         <p className="font-semibold break-words">{asset.title}</p>
-        <p className="mt-0.5 break-words text-gray-600">{describeFile(asset.file)}</p>
+        <p className="mt-0.5 break-words text-neutral-600">{describeFile(asset.file)}</p>
         {usage !== undefined && (
-          <p className="mt-0.5 text-gray-600">
+          <p className="mt-0.5 text-neutral-600">
             {usage === 0 ? 'Not used in any lesson yet' : `Used in ${plural(usage, 'lesson')}`}
           </p>
         )}

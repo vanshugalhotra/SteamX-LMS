@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { FormAccentBar } from '@/components/form/FormAccentBar';
+import { cardClass } from '@/components/ui/card-styles';
+import { cn } from '@/lib/utils';
 import { FormSection } from '@/components/form/FormSection';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
@@ -225,15 +226,14 @@ export function TeacherForm({
               setCheckedName(e.target.value.trim());
             }
           }}
-          className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
+          className={cn(cardClass, 'min-w-0')}
         >
-          <FormAccentBar />
           {formError && <ActionError failure={formError} className="mb-5" />}
 
           {getTeacherFieldGroups(Boolean(teacher), presetSchool?.name)
             .filter((group) => group.fields.length > 0 || (teacher && group.id === 'account'))
             .map((group) => (
-              <FormSection key={group.id} title={group.title}>
+              <FormSection key={group.id} title={group.title} icon={group.icon}>
                 {group.fields.length > 0 && (
                   <FormRenderer
                     fields={group.fields}
@@ -249,7 +249,7 @@ export function TeacherForm({
                   />
                 )}
                 {teacher && group.id === 'school' && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <div className="mb-5 flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="secondary"
@@ -343,6 +343,7 @@ export function TeacherForm({
       />
       <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <TeacherLivePreview
+          userId={teacher?.id}
           name={values.name ?? ''}
           steamxId={values.steamxId ?? ''}
           schoolName={previewSchoolName}

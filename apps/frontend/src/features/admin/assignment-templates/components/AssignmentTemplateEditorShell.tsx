@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { ArrowLeft, Eye, PencilLine } from 'lucide-react';
-import { Link } from 'react-router';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
-import { Button } from '@/components/ui/button';
+import { ButtonLink } from '@/components/ui/button-link';
 import type { AssignmentTemplateStatus } from '@/features/assignments/model/types';
 import { TemplateStatusBadge } from './TemplateStatusBadge';
 
@@ -34,10 +33,10 @@ export function AssignmentTemplateEditorShell({
             Build a reusable assignment. When it&apos;s active, Teachers can copy it into their own
             courses.
           </p>
-          <Button render={<Link to={backTo} />} variant="brand" className="mt-6 rounded-full">
+          <ButtonLink to={backTo} variant="brand" className="mt-6 rounded-full">
             <ArrowLeft className="size-4" aria-hidden="true" />
             All templates
-          </Button>
+          </ButtonLink>
         </div>
       </BrandBackdrop>
       <div

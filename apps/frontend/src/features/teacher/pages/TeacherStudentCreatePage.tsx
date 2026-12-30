@@ -68,8 +68,7 @@ export function TeacherStudentCreatePage() {
       }
       backTo={id ? PATHS.teacher.deliveryStudents(id) : PATHS.teacher.deliveries}
       backLabel="Students"
-      className="max-w-7xl space-y-3"
-      contentClassName="border-0 bg-transparent p-0"
+      bare
       tabs={
         delivery && (
           <DeliveryBlockedNotice

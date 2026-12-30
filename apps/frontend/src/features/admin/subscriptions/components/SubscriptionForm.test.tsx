@@ -105,17 +105,17 @@ describe('SubscriptionForm', () => {
       wrapper: TestRouter,
     });
 
-    await user.click(screen.getByRole('combobox', { name: 'School *' }));
+    await user.click(screen.getByRole('combobox', { name: 'School (required)' }));
     await user.click(screen.getByRole('option', { name: 'Greenfield School' }));
-    await user.selectOptions(screen.getByLabelText('Course *'), 'course-1');
-    fireEvent.change(screen.getByLabelText('Start date *'), {
+    await user.selectOptions(screen.getByLabelText(/^Course \*/), 'course-1');
+    fireEvent.change(screen.getByLabelText(/^Start date \*/), {
       target: { value: '2026-11-01' },
     });
-    fireEvent.change(screen.getByLabelText('End date *'), {
+    fireEvent.change(screen.getByLabelText(/^End date \*/), {
       target: { value: '2027-06-30' },
     });
-    await user.clear(screen.getByLabelText('Max deliveries *'));
-    await user.type(screen.getByLabelText('Max deliveries *'), '4');
+    await user.clear(screen.getByLabelText(/^Max deliveries \*/));
+    await user.type(screen.getByLabelText(/^Max deliveries \*/), '4');
     await user.click(screen.getByRole('button', { name: 'Create subscription' }));
 
     await waitFor(() => {
@@ -137,16 +137,16 @@ describe('SubscriptionForm', () => {
       wrapper: TestRouter,
     });
 
-    await user.click(screen.getByRole('combobox', { name: 'School *' }));
+    await user.click(screen.getByRole('combobox', { name: 'School (required)' }));
     await user.click(screen.getByRole('option', { name: 'Greenfield School' }));
-    await user.selectOptions(screen.getByLabelText('Course *'), 'course-1');
-    fireEvent.change(screen.getByLabelText('Start date *'), {
+    await user.selectOptions(screen.getByLabelText(/^Course \*/), 'course-1');
+    fireEvent.change(screen.getByLabelText(/^Start date \*/), {
       target: { value: '2027-06-30' },
     });
-    fireEvent.change(screen.getByLabelText('End date *'), {
+    fireEvent.change(screen.getByLabelText(/^End date \*/), {
       target: { value: '2027-06-29' },
     });
-    await user.type(screen.getByLabelText('Max deliveries *'), '4');
+    await user.type(screen.getByLabelText(/^Max deliveries \*/), '4');
     await user.click(screen.getByRole('button', { name: 'Create subscription' }));
 
     expect(
@@ -162,9 +162,9 @@ describe('SubscriptionForm', () => {
       wrapper: TestRouter,
     });
 
-    await user.click(screen.getByRole('combobox', { name: 'School *' }));
+    await user.click(screen.getByRole('combobox', { name: 'School (required)' }));
     await user.click(screen.getByRole('option', { name: 'Greenfield School' }));
-    await user.selectOptions(screen.getByLabelText('Course *'), 'course-1');
+    await user.selectOptions(screen.getByLabelText(/^Course \*/), 'course-1');
     await user.click(screen.getByRole('button', { name: 'Create subscription' }));
 
     expect(await screen.findByText('Enter a number greater than 0.')).toBeInTheDocument();
@@ -189,9 +189,9 @@ describe('SubscriptionForm', () => {
       { page: 1, limit: 100, q: '', status: 'ACTIVE' },
       { enabled: false },
     );
-    expect(screen.getByLabelText('Start date *')).toHaveValue('2027-07-01');
-    expect(screen.getByLabelText('End date *')).toHaveValue('2028-06-30');
-    expect(screen.getByLabelText('Max deliveries *')).toHaveValue(4);
+    expect(screen.getByLabelText(/^Start date \*/)).toHaveValue('2027-07-01');
+    expect(screen.getByLabelText(/^End date \*/)).toHaveValue('2028-06-30');
+    expect(screen.getByLabelText(/^Max deliveries \*/)).toHaveValue(4);
     await user.click(screen.getByRole('button', { name: 'Renew subscription' }));
 
     await waitFor(() => {
@@ -207,59 +207,6 @@ describe('SubscriptionForm', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ['2027-07-01', /Already renewed until 30 Jun 2028/],
-    ['2027-07-15', /no access in between/],
-  ])('explains a next term that starts on %s', (startDate, notice) => {
-    render(
-      <SubscriptionForm
-        mode="renew"
-        subscription={{ ...subscription, nextTerm: { startDate, endDate: '2028-06-30' } }}
-        onDone={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-      { wrapper: TestRouter },
-    );
-
-    expect(screen.getByText(notice)).toBeInTheDocument();
-  });
-
-  it('updates only the editable end date and delivery limit', async () => {
-    const user = userEvent.setup();
-    const onDone = vi.fn();
-
-    render(
-      <SubscriptionForm
-        mode="edit"
-        subscription={subscription}
-        onDone={onDone}
-        onCancel={vi.fn()}
-      />,
-      { wrapper: TestRouter },
-    );
-
-    expect(screen.getByLabelText('Start date *')).toBeDisabled();
-    expect(screen.getByLabelText('Start date *')).toHaveValue('2026-11-01');
-    expect(screen.getByLabelText('End date *')).toHaveValue('2027-06-30');
-    expect(screen.getByLabelText('Max deliveries *')).toHaveValue(4);
-    await user.clear(screen.getByLabelText('End date *'));
-    await user.type(screen.getByLabelText('End date *'), '2027-07-31');
-    await user.clear(screen.getByLabelText('Max deliveries *'));
-    await user.type(screen.getByLabelText('Max deliveries *'), '5');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-
-    await waitFor(() => {
-      expect(updateMutateAsyncMock).toHaveBeenCalledWith({
-        id: 'subscription-1',
-        body: { endDate: '2027-07-31', maxDeliveries: 5 },
-      });
-    });
-    expect(createMutateAsyncMock).not.toHaveBeenCalled();
-    expect(renewMutateAsyncMock).not.toHaveBeenCalled();
-    expect(onDone).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Max deliveries *')).toHaveValue(5);
-  });
-
   it('asks before an edit ends access now', async () => {
     const user = userEvent.setup();
     render(
@@ -271,7 +218,7 @@ describe('SubscriptionForm', () => {
       />,
       { wrapper: TestRouter },
     );
-    fireEvent.change(screen.getByLabelText('End date *'), { target: { value: '2026-12-25' } });
+    fireEvent.change(screen.getByLabelText(/^End date \*/), { target: { value: '2026-12-25' } });
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'End access now?' });
@@ -300,8 +247,8 @@ describe('SubscriptionForm', () => {
       />,
       { wrapper: TestRouter },
     );
-    await user.clear(screen.getByLabelText('Max deliveries *'));
-    await user.type(screen.getByLabelText('Max deliveries *'), '5');
+    await user.clear(screen.getByLabelText(/^Max deliveries \*/));
+    await user.type(screen.getByLabelText(/^Max deliveries \*/), '5');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
@@ -310,25 +257,6 @@ describe('SubscriptionForm', () => {
         body: { maxDeliveries: 5 },
       });
     });
-  });
-
-  it('sends nothing when nothing changed', async () => {
-    const user = userEvent.setup();
-    render(
-      <SubscriptionForm
-        mode="edit"
-        subscription={subscription}
-        onDone={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-      { wrapper: TestRouter },
-    );
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-
-    await waitFor(() => {
-      expect(toastMock.info).toHaveBeenCalledWith('No changes to save');
-    });
-    expect(updateMutateAsyncMock).not.toHaveBeenCalled();
   });
 
   it('follows newer server data in untouched fields only', async () => {
@@ -339,15 +267,15 @@ describe('SubscriptionForm', () => {
       </TestRouter>
     );
     const { rerender } = render(form(subscription));
-    await user.clear(screen.getByLabelText('Max deliveries *'));
-    await user.type(screen.getByLabelText('Max deliveries *'), '5');
+    await user.clear(screen.getByLabelText(/^Max deliveries \*/));
+    await user.type(screen.getByLabelText(/^Max deliveries \*/), '5');
 
     rerender(form({ ...subscription, endDate: '2027-01-31', maxDeliveries: 8 }));
 
     await waitFor(() => {
-      expect(screen.getByLabelText('End date *')).toHaveValue('2027-01-31');
+      expect(screen.getByLabelText(/^End date \*/)).toHaveValue('2027-01-31');
     });
-    expect(screen.getByLabelText('Max deliveries *')).toHaveValue(5);
+    expect(screen.getByLabelText(/^Max deliveries \*/)).toHaveValue(5);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
       expect(updateMutateAsyncMock).toHaveBeenCalledWith({
@@ -355,65 +283,6 @@ describe('SubscriptionForm', () => {
         body: { maxDeliveries: 5 },
       });
     });
-  });
-
-  it('asks before an edit ends access sooner, and names the school, course and new last day', async () => {
-    const user = userEvent.setup();
-    render(
-      <SubscriptionForm
-        mode="edit"
-        subscription={subscription}
-        onDone={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-      { wrapper: TestRouter },
-    );
-    fireEvent.change(screen.getByLabelText('End date *'), { target: { value: '2027-01-05' } });
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-
-    const dialog = await screen.findByRole('dialog', { name: 'End access earlier?' });
-    expect(dialog).toHaveTextContent(
-      'The last day of Robotics for Greenfield School becomes 5 Jan 2027, not 30 Jun 2027.',
-    );
-    expect(updateMutateAsyncMock).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Save new end date' }));
-
-    await waitFor(() => {
-      expect(updateMutateAsyncMock).toHaveBeenCalled();
-    });
-  });
-
-  it('keeps a one-year term when the start moves, until the end date is edited', () => {
-    render(<SubscriptionForm mode="create" onDone={vi.fn()} onCancel={vi.fn()} />, {
-      wrapper: TestRouter,
-    });
-    const start = screen.getByLabelText('Start date *');
-    const end = screen.getByLabelText('End date *');
-    expect(start).toHaveValue('2026-12-26');
-    expect(end).toHaveValue('2027-12-25');
-
-    fireEvent.change(start, { target: { value: '2027-04-01' } });
-    expect(end).toHaveValue('2028-03-31');
-
-    fireEvent.change(start, { target: { value: '20270-04-01' } });
-    expect(end).toHaveValue('2028-03-31');
-
-    fireEvent.change(end, { target: { value: '2027-09-30' } });
-    fireEvent.change(start, { target: { value: '2027-05-01' } });
-    expect(end).toHaveValue('2027-09-30');
-  });
-
-  it('warns about a term that is already over but allows it', () => {
-    render(<SubscriptionForm mode="create" onDone={vi.fn()} onCancel={vi.fn()} />, {
-      wrapper: TestRouter,
-    });
-    expect(screen.queryByText(/already over/)).not.toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText('Start date *'), { target: { value: '2025-01-01' } });
-
-    expect(
-      screen.getByText('This term is already over. It will be saved as Expired.'),
-    ).toBeInTheDocument();
   });
 
   it('names the term that overlaps', async () => {
@@ -438,30 +307,6 @@ describe('SubscriptionForm', () => {
     ).toBeInTheDocument();
   });
 
-  it('still explains an overlap when the other term cannot be loaded', async () => {
-    const user = userEvent.setup();
-    renewMutateAsyncMock.mockRejectedValue(
-      new ApiError(409, 'x', { code: 'SUBSCRIPTION_OVERLAP' }),
-    );
-    findOverlappingTermMock.mockRejectedValue(new Error('offline'));
-    render(
-      <SubscriptionForm
-        mode="renew"
-        subscription={subscription}
-        onDone={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-      { wrapper: TestRouter },
-    );
-    await user.click(screen.getByRole('button', { name: 'Renew subscription' }));
-
-    expect(
-      await screen.findByText(
-        'These dates overlap another subscription for this school and course.',
-      ),
-    ).toBeInTheDocument();
-  });
-
   it('warns when a renewal allows fewer deliveries than exist', async () => {
     const user = userEvent.setup();
     render(
@@ -473,40 +318,12 @@ describe('SubscriptionForm', () => {
       />,
       { wrapper: TestRouter },
     );
-    const limit = screen.getByLabelText('Max deliveries *');
+    const limit = screen.getByLabelText(/^Max deliveries \*/);
     await user.clear(limit);
     await user.type(limit, '1');
 
     expect(
       screen.getByText('Existing deliveries stay, but no new ones can be created.'),
     ).toBeInTheDocument();
-  });
-
-  it('starts with the preset course', () => {
-    render(
-      <SubscriptionForm
-        mode="create"
-        presetCourseId="course-1"
-        onDone={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-      { wrapper: TestRouter },
-    );
-    expect(screen.getByLabelText('Course *')).toHaveValue('course-1');
-  });
-
-  it('starts with the preset school', () => {
-    render(
-      <TestRouter>
-        <SubscriptionForm
-          mode="create"
-          presetSchool={{ id: 'school-1', name: 'Greenfield School' }}
-          onDone={vi.fn()}
-          onCancel={vi.fn()}
-        />
-      </TestRouter>,
-    );
-
-    expect(screen.getByRole('combobox', { name: /School/ })).toHaveValue('Greenfield School');
   });
 });

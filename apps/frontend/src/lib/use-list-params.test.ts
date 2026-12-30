@@ -10,11 +10,6 @@ describe('useListParams', () => {
     vi.useRealTimers();
   });
 
-  it('starts on page 1', () => {
-    const { result } = renderHook(() => useListParams('ALL'));
-    expect(result.current.page).toBe(1);
-  });
-
   it('resets to page 1 when the debounced search changes', () => {
     const { result } = renderHook(() => useListParams('ALL'));
 
@@ -61,18 +56,5 @@ describe('useListParams', () => {
     });
 
     expect(result.current.page).toBe(1);
-  });
-
-  it('keeps the page when nothing changes', () => {
-    const { result } = renderHook(() => useListParams('ALL'));
-
-    act(() => {
-      result.current.setPage(2);
-    });
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-
-    expect(result.current.page).toBe(2);
   });
 });

@@ -55,7 +55,9 @@ export function getClassSectionColumns(
       header: 'Class section',
       width: '2fr',
       cell: (c) => (
-        <span className="truncate text-[13px] font-semibold">{classSectionLabel(c)}</span>
+        <span className="truncate text-sm font-semibold text-neutral-900">
+          {classSectionLabel(c)}
+        </span>
       ),
     },
     {
@@ -70,15 +72,10 @@ export function getClassSectionColumns(
       interactive: true,
       header: '',
       width: 'auto',
-      className: 'md:justify-self-end',
+      className: '@3xl:justify-self-end',
       cell: (c) => (
-        <ButtonLink
-          to={PATHS.admin.classSectionEdit(c.id)}
-          variant="secondary"
-          size="sm"
-          className="border border-gray-200 bg-white text-foreground hover:bg-gray-100"
-        >
-          <Pencil className="size-3.5" aria-hidden="true" />
+        <ButtonLink to={PATHS.admin.classSectionEdit(c.id)} variant="ghostPrimary" size="sm">
+          <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
           Edit
         </ButtonLink>
       ),

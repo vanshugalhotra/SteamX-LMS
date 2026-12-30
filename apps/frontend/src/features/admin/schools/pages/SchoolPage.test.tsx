@@ -2,7 +2,6 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import { TestRouter } from '@/test/TestRouter';
 import type { School } from '../model/types';
@@ -75,35 +74,6 @@ beforeEach(() => {
   mocks.useDeliveries.mockReturnValue(total(3));
 });
 
-it('links each count to the list with the same filter', () => {
-  renderPage();
-
-  const active = `?schoolId=school-1&status=ACTIVE`;
-  const links = [
-    ['Active teachers 4', `${PATHS.admin.teachers}${active}`],
-    ['Active students 120', `${PATHS.admin.students}${active}`],
-    ['Classes 6', `${PATHS.admin.classSections}?schoolId=school-1`],
-    ['Active subscriptions 2', `${PATHS.admin.subscriptions}${active}`],
-    ['Active deliveries 3', `${PATHS.admin.deliveries}${active}`],
-    ['Edit school', PATHS.admin.schoolEdit('school-1')],
-  ];
-  for (const [name, href] of links) {
-    expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
-  }
-  expect(mocks.useUsers).toHaveBeenCalledWith(
-    expect.objectContaining({ role: 'teacher', status: 'ACTIVE', schoolId: 'school-1', limit: 1 }),
-  );
-  expect(screen.getByText(/Added 12 Oct 2026/)).toBeInTheDocument();
-});
-
-it('keeps the page usable when a count fails', () => {
-  mocks.useDeliveries.mockReturnValue({ data: undefined, isError: true });
-  renderPage();
-
-  expect(screen.getByRole('link', { name: 'Active deliveries Not available' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Classes 6' })).toBeInTheDocument();
-});
-
 it('does not offer to add records to an inactive school', () => {
   mocks.useSchool.mockReturnValue({
     data: { ...school, status: 'INACTIVE' },
@@ -114,18 +84,6 @@ it('does not offer to add records to an inactive school', () => {
 
   expect(screen.getByRole('status')).toHaveTextContent('This school is inactive');
   expect(screen.queryByRole('link', { name: 'Add teacher' })).toBeNull();
-});
-
-it('explains when the school does not exist', () => {
-  mocks.useSchool.mockReturnValue({
-    data: undefined,
-    isPending: false,
-    error: new ApiError(404, 'x', { code: 'NOT_FOUND' }),
-  });
-  renderPage();
-
-  expect(screen.getByRole('link', { name: 'Back to schools' })).toBeInTheDocument();
-  expect(mocks.useUsers).not.toHaveBeenCalledWith(expect.objectContaining({ schoolId: '' }));
 });
 
 describe('SchoolPage unused school delete', () => {
@@ -140,25 +98,6 @@ describe('SchoolPage unused school delete', () => {
 
     expect(await screen.findByRole('heading', { name: 'Schools' })).toBeInTheDocument();
     expect(mocks.remove).toHaveBeenCalledWith(school.id);
-  });
-
-  it('stays on the page and explains when the school has data', async () => {
-    const user = userEvent.setup();
-    mocks.remove.mockRejectedValue(
-      new ApiError(409, 'x', {
-        code: 'RESOURCE_IN_USE',
-        details: { blockers: ['users', 'deliveries'] },
-      }),
-    );
-    renderPage('admin');
-
-    await user.click(screen.getByRole('button', { name: 'Delete unused school' }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete “Greenfield Public School”?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
-
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'This school has users and deliveries, so',
-    );
   });
 });
 

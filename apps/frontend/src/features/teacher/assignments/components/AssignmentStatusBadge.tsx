@@ -4,5 +4,9 @@ import type { DeliveryAssignmentStatus } from '../model/types';
 
 export function AssignmentStatusBadge({ status }: { status: DeliveryAssignmentStatus }) {
   const { label, variant } = ASSIGNMENT_STATUS[status];
-  return <Badge variant={variant}>{label}</Badge>;
+  return (
+    <Badge dot variant={variant}>
+      {label}
+    </Badge>
+  );
 }

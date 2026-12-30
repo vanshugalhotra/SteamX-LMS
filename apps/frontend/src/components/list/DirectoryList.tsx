@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Inbox } from 'lucide-react';
 import { AvatarInitial } from '@/components/ui/avatar-initial';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { ListError } from './ListStates';
@@ -85,7 +86,7 @@ export function DirectoryList<T>({
     <>
       {isError && (
         <div className="mb-3">
-          <ListError error={error} onRetry={onRetry} />
+          <ErrorState error={error} onRetry={onRetry} />
         </div>
       )}
       <ul className={gridClass}>

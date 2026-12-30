@@ -25,7 +25,7 @@ export function FormField({ label, help, required = false, error, children }: Fo
   const describedBy = [help && helpId, error && errorId].filter(Boolean).join(' ');
 
   return (
-    <div className="mb-4">
+    <div className="mb-5">
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-neutral-800">
         <span id={`${id}-label`}>{label}</span>
         {required && (
@@ -39,7 +39,7 @@ export function FormField({ label, help, required = false, error, children }: Fo
         )}
       </label>
       {help && (
-        <p id={helpId} className="-mt-0.5 mb-2 text-sm text-muted-foreground">
+        <p id={helpId} className="-mt-0.5 mb-2 text-sm text-neutral-600">
           {help}
         </p>
       )}
@@ -49,7 +49,7 @@ export function FormField({ label, help, required = false, error, children }: Fo
         'aria-describedby': describedBy || undefined,
       })}
       {error && (
-        <p id={errorId} className="mt-1 flex items-start gap-1.5 text-sm text-danger-ink">
+        <p id={errorId} className="mt-1.5 flex items-start gap-1.5 text-sm text-danger-ink">
           <CircleAlert className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           {error}
         </p>

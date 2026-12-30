@@ -4,7 +4,8 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { FormAccentBar } from '@/components/form/FormAccentBar';
+import { cardClass } from '@/components/ui/card-styles';
+import { cn } from '@/lib/utils';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -289,9 +290,8 @@ export function StudentForm({
               setCheckedName(e.target.value.trim());
             }
           }}
-          className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
+          className={cn(cardClass, 'min-w-0')}
         >
-          <FormAccentBar />
           {formError && <ActionError failure={formError} className="mb-5" />}
 
           {getStudentFieldGroups(
@@ -301,7 +301,7 @@ export function StudentForm({
           )
             .filter((group) => group.fields.length > 0 || (student && group.id === 'account'))
             .map((group) => (
-              <FormSection key={group.id} title={group.title}>
+              <FormSection key={group.id} title={group.title} icon={group.icon}>
                 {group.fields.length > 0 && (
                   <FormRenderer
                     fields={group.fields}
@@ -343,7 +343,7 @@ export function StudentForm({
                   <Alert variant="warning">This does not change the student’s deliveries.</Alert>
                 )}
                 {student && group.id === 'school' && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <div className="mb-5 flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="secondary"
@@ -491,6 +491,7 @@ export function StudentForm({
       />
       <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <StudentLivePreview
+          userId={student?.id}
           name={values.name ?? ''}
           steamxId={values.steamxId ?? ''}
           schoolName={previewSchoolName}

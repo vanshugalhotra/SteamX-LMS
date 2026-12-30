@@ -1,5 +1,5 @@
 // Zoomable lesson image shared by the lesson editor and the student view.
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useNativeDialog } from '@/components/ui/use-native-dialog';
 import { LessonIcon } from './lesson-icons';
 import { blockContextMenu, frameStyle, useNaturalSize, type MediaSize } from './media';
@@ -24,7 +24,8 @@ export function LessonImage({
   children?: ReactNode;
 }) {
   const [zoomOpen, setZoomOpen] = useState(false);
-  const { dialogRef, close } = useNativeDialog(zoomOpen);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useNativeDialog(dialogRef, zoomOpen);
   const { natural, onLoad } = useNaturalSize();
 
   return (
@@ -59,7 +60,7 @@ export function LessonImage({
         }}
         onClick={(event) => {
           // A click anywhere except on the image itself closes the lightbox.
-          if (!(event.target instanceof HTMLImageElement)) close();
+          if (!(event.target instanceof HTMLImageElement)) dialogRef.current?.close();
         }}
       >
         <button type="button" className="lx-zoom-close" aria-label="Close enlarged image">

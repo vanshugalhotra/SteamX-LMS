@@ -187,7 +187,7 @@ export function StudentAssignmentsPage() {
           (tab === 'TO_DO' ? (
             <RobotAllDone title={activeTab.empty} />
           ) : (
-            <EmptyState icon={ClipboardList} title={activeTab.empty} className="border-0" />
+            <EmptyState icon={ClipboardList} title={activeTab.empty} compact />
           ))
         )}
       </>

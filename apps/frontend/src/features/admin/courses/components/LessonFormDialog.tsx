@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { SyntheticEvent } from 'react';
+import { BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { useNativeDialog } from '@/components/ui/use-native-dialog';
+import { Modal } from '@/components/ui/modal';
 import type { CourseOutlineLesson } from '../model/types';
 import type { LessonAudience } from '@/features/admin/modules/lessons/model/types';
 import { LessonAudienceDialog } from '@/features/admin/modules/lessons/components/LessonAudienceDialog';
@@ -22,7 +24,9 @@ export function LessonFormDialog({
   onSave: (title: string, audience: LessonAudience) => Promise<void>;
   onClose: () => void;
 }) {
-  const { dialogRef, close: closeDialog } = useNativeDialog();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const formId = useId();
+  const titleRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState(lesson?.title ?? '');
   const [audience, setAudience] = useState<LessonAudience>(lesson?.audience ?? 'STUDENT');
   const [titleError, setTitleError] = useState<string | null>(null);
@@ -32,8 +36,7 @@ export function LessonFormDialog({
   const submitting = useRef(false);
 
   const close = () => {
-    if (dialogRef.current?.open) closeDialog();
-    else onClose();
+    dialogRef.current?.close();
   };
 
   const save = async () => {
@@ -55,6 +58,8 @@ export function LessonFormDialog({
     event.preventDefault();
     if (!title.trim()) {
       setTitleError('Enter a lesson title.');
+      // Screen readers read the error with the field.
+      titleRef.current?.focus();
       return;
     }
 
@@ -66,84 +71,69 @@ export function LessonFormDialog({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      onClose={(event) => {
-        // React bubbles `close` from the audience confirmation inside this dialog.
-        if (event.target === event.currentTarget) onClose();
-      }}
-      onCancel={(event) => {
-        if (pending) event.preventDefault();
-      }}
-      aria-labelledby="lesson-dialog-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border-0 bg-white p-6 text-brand-navy shadow-2xl backdrop:bg-ink/40"
-    >
-      <form onSubmit={submit} noValidate>
-        <h2 id="lesson-dialog-title" className="text-lg font-semibold">
-          {lesson ? 'Edit lesson' : 'Add lesson'}
-        </h2>
-        {!lesson && (
-          <p className="mt-1 text-xs text-gray-600">
-            New lessons start as drafts and can be published when they’re ready. A lesson can’t be
-            moved to another module later.
-          </p>
-        )}
-        {submitError && <ActionError failure={submitError} className="mt-4" />}
-        <label htmlFor="lesson-title" className="mb-1 mt-5 block text-sm font-medium">
-          Title <span aria-hidden="true">*</span>
-        </label>
-        <Input
-          id="lesson-title"
-          value={title}
-          maxLength={LESSON_TITLE_MAX_LENGTH}
-          autoComplete="off"
-          autoFocus
-          required
-          aria-invalid={titleError !== null}
-          aria-describedby={titleError ? 'lesson-title-error' : undefined}
-          disabled={pending}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            setTitleError(null);
-            setSubmitError(null);
-          }}
-        />
-        {titleError && (
-          <p
-            id="lesson-title-error"
-            role="alert"
-            className="mt-1 text-[11px] font-medium text-danger"
-          >
-            {titleError}
-          </p>
-        )}
-        <label htmlFor="lesson-audience" className="mb-1 mt-4 block text-sm font-medium">
-          Audience
-        </label>
-        <p id="lesson-audience-help" className="mb-2 text-xs text-gray-600">
-          Choose Teachers only for answer keys and teaching notes. Teachers can release all other
-          lessons to students.
-        </p>
-        <Select
-          id="lesson-audience"
-          aria-describedby="lesson-audience-help"
-          value={audience}
-          disabled={pending}
-          onChange={(event) => {
-            setAudience(event.target.value === 'TEACHER_ONLY' ? 'TEACHER_ONLY' : 'STUDENT');
-          }}
-        >
-          <option value="STUDENT">Students</option>
-          <option value="TEACHER_ONLY">Teachers only</option>
-        </Select>
-        <div className="mt-6 flex justify-end gap-2">
+    <Modal
+      open
+      dialogRef={dialogRef}
+      size="sm"
+      icon={BookOpen}
+      title={lesson ? 'Edit lesson' : 'Add lesson'}
+      description={
+        lesson
+          ? undefined
+          : 'New lessons start as drafts and can be published when they’re ready. A lesson can’t be moved to another module later.'
+      }
+      locked={pending}
+      onClose={onClose}
+      footer={
+        <>
           <Button type="button" variant="secondary" disabled={pending} onClick={close}>
             Cancel
           </Button>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" form={formId} loading={pending}>
             {pending ? 'Saving…' : lesson ? 'Save changes' : 'Add lesson'}
           </Button>
-        </div>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} noValidate>
+        {submitError && <ActionError failure={submitError} className="mb-4" />}
+        <FormField label="Title" required error={titleError ?? undefined}>
+          {(aria) => (
+            <Input
+              {...aria}
+              ref={titleRef}
+              value={title}
+              maxLength={LESSON_TITLE_MAX_LENGTH}
+              autoComplete="off"
+              autoFocus
+              disabled={pending}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setTitleError(null);
+                setSubmitError(null);
+              }}
+            />
+          )}
+        </FormField>
+        <FormField
+          label="Audience"
+          help="Choose Teachers only for answer keys and teaching notes. Teachers can release all other lessons to students."
+        >
+          {(aria) => (
+            <Select
+              {...aria}
+              className="w-full"
+              value={audience}
+              disabled={pending}
+              onChange={(event) => {
+                setAudience(event.target.value === 'TEACHER_ONLY' ? 'TEACHER_ONLY' : 'STUDENT');
+              }}
+            >
+              <option value="STUDENT">Students</option>
+              <option value="TEACHER_ONLY">Teachers only</option>
+            </Select>
+          )}
+        </FormField>
       </form>
       {lesson && confirmingAudience && (
         <LessonAudienceDialog
@@ -159,6 +149,6 @@ export function LessonFormDialog({
           }}
         />
       )}
-    </dialog>
+    </Modal>
   );
 }

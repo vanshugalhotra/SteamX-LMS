@@ -46,7 +46,6 @@ export function LessonReleaseButton({ deliveryId, lesson, disabled }: LessonRele
         <Button
           type="button"
           variant="secondary"
-          className="rounded-full text-brand-navy"
           aria-label={`${lesson.released ? 'Unrelease' : 'Release'} ${lesson.title}`}
           disabled={disabled || releaseLesson.isPending || unreleaseLesson.isPending}
           onClick={() => {

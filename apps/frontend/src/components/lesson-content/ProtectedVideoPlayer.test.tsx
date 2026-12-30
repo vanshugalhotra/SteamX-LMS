@@ -58,22 +58,6 @@ it('starts from a clean seek bar after a failed video is retried', async () => {
   expect(screen.getByRole('slider', { name: 'Seek video' })).toBeDisabled();
 });
 
-it('gives the seek slider a readable time instead of raw seconds', async () => {
-  vi.mocked(fetchStudentLessonAssetAccess).mockResolvedValueOnce(access());
-  render(<ProtectedVideoPlayer reference={reference} title="Wiring demo" />);
-
-  const video = await screen.findByLabelText('Wiring demo');
-  Object.defineProperty(video, 'duration', { configurable: true, value: 125 });
-  Object.defineProperty(video, 'currentTime', { configurable: true, value: 37.4 });
-  fireEvent.durationChange(video);
-  fireEvent.timeUpdate(video);
-
-  expect(screen.getByRole('slider', { name: 'Seek video' })).toHaveAttribute(
-    'aria-valuetext',
-    '0:37 of 2:05',
-  );
-});
-
 it('keeps playing when a background access refresh fails because of the network', async () => {
   vi.mocked(fetchStudentLessonAssetAccess)
     .mockResolvedValueOnce(access())

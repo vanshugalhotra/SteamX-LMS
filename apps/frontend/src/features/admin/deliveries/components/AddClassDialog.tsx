@@ -1,5 +1,6 @@
 /** Enrolls a whole class section at once, with a checkbox per student for the exceptions. */
 import { useState } from 'react';
+import { UsersRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
@@ -62,6 +63,7 @@ export function AddClassDialog({ delivery, onClose }: { delivery: Delivery; onCl
   return (
     <Modal
       open
+      icon={UsersRound}
       title="Add class"
       description="Adds today's students only. Students who join the class later must be added here."
       locked={pending}

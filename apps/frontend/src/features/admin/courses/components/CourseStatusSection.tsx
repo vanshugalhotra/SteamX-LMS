@@ -31,9 +31,8 @@ export function CourseStatusSection({ course, compact = false }: CourseStatusSec
         type="button"
         variant="secondary"
         className={cn(
-          'rounded-full',
           compact
-            ? 'border border-white bg-white text-brand-navy hover:bg-gray-100'
+            ? 'rounded-full border border-white bg-white text-brand-navy hover:border-white hover:bg-gray-100 hover:text-brand-navy'
             : 'w-full justify-center',
         )}
         onClick={() => {

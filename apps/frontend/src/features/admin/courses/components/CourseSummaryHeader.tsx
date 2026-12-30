@@ -75,7 +75,7 @@ export function CourseSummaryHeader({
             <ButtonLink
               to={PATHS.admin.courseEdit(outline.course.id)}
               variant="secondary"
-              className="rounded-full border border-brand-navy/40 bg-transparent text-brand-navy hover:bg-white/20"
+              className="rounded-full border border-brand-navy/40 bg-transparent text-brand-navy hover:border-brand-navy hover:bg-white/20 hover:text-brand-navy"
             >
               <Pencil className="size-3.5" aria-hidden="true" />
               Edit course

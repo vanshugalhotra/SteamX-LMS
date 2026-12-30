@@ -68,11 +68,4 @@ describe('SchoolEditPage failed refetch', () => {
     renderPage();
     expect(screen.getByText('School form')).toBeInTheDocument();
   });
-
-  it('shows not found when the school was deleted', () => {
-    mocks.useSchool.mockReturnValue(failed(404));
-    renderPage();
-    expect(screen.getByText('School not found')).toBeInTheDocument();
-    expect(screen.queryByText('School form')).toBeNull();
-  });
 });

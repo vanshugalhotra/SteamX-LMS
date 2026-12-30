@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Layers } from 'lucide-react';
 import { toast } from 'sonner';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -124,13 +125,11 @@ export function DeliveryReleaseOutline({
 
   if (outline.modules.length === 0) {
     return (
-      <div className="rounded-2xl bg-brand-side px-5 py-8 text-center">
-        <h3 className="text-sm font-semibold">No active modules available</h3>
-        <p className="mt-1 text-xs text-gray-600">
-          Only active modules and lessons are shown. If you expect content here, ask your course
-          administrator to activate the modules.
-        </p>
-      </div>
+      <EmptyState
+        icon={Layers}
+        title="No active modules available"
+        description="Only active modules and lessons are shown. If you expect content here, ask your course administrator to activate the modules."
+      />
     );
   }
 
@@ -205,7 +204,6 @@ export function DeliveryReleaseOutline({
                       <Button
                         type="button"
                         variant="secondary"
-                        className="rounded-full text-brand-navy"
                         aria-label={`Release ${plural(lessonsToRelease, 'lesson')} in ${module.title}`}
                         disabled={actionsDisabled}
                         onClick={() => {
@@ -219,7 +217,6 @@ export function DeliveryReleaseOutline({
                       <Button
                         type="button"
                         variant="secondary"
-                        className="rounded-full text-brand-navy"
                         aria-label={`Unrelease module ${module.title}`}
                         disabled={actionsDisabled}
                         onClick={() => {

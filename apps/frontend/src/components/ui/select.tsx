@@ -6,11 +6,7 @@ import { controlClass } from './control-styles';
 export function Select({ className, ...props }: ComponentProps<'select'>) {
   return (
     <select
-      className={cn(
-        controlClass,
-        'h-11 w-auto appearance-none select-chevron pr-10 pl-3',
-        className,
-      )}
+      className={cn(controlClass, 'h-11 w-auto select-chevron select-menu pr-10 pl-3', className)}
       {...props}
     />
   );

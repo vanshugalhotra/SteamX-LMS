@@ -1,4 +1,14 @@
-import { Archive, Check, Copy, Eye, FileText, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  Archive,
+  Check,
+  ClipboardList,
+  Copy,
+  Eye,
+  FileText,
+  Pencil,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router';
@@ -84,9 +94,9 @@ export function AssignmentTemplateResults({
       mobileLabel: true,
       cell: (template) => (
         <div className="wrap-anywhere">
-          <p className="font-semibold text-brand-navy">{template.title}</p>
-          <p className="mt-0.5 text-[11.5px] text-gray-500">{attachedToLabel(template)}</p>
-          <p className="mt-0.5 text-[11.5px] text-gray-500">
+          <p className="font-semibold text-neutral-900">{template.title}</p>
+          <p className="mt-0.5 text-xs text-neutral-600">{attachedToLabel(template)}</p>
+          <p className="mt-0.5 text-xs text-neutral-600">
             {[contentsLabel(template), usedInLabel(template)].filter(Boolean).join(' · ')}
           </p>
         </div>
@@ -129,13 +139,12 @@ export function AssignmentTemplateResults({
           setSelected({ template, status });
         };
         return (
-          <div className="flex items-center gap-1.5 md:justify-end">
+          <div className="flex items-center gap-1.5 @3xl:justify-end">
             <ButtonLink
               to={PATHS.admin.assignmentTemplateEdit(template.id)}
               state={returnState}
               variant="secondary"
               size="sm"
-              className="rounded-full"
               aria-label={`${archived ? 'View' : 'Edit'} ${template.title}`}
             >
               <OpenIcon className="size-3.5" aria-hidden="true" />
@@ -146,7 +155,6 @@ export function AssignmentTemplateResults({
                 type="button"
                 variant="secondary"
                 size="sm"
-                className="rounded-full"
                 disabled={updateStatus.isPending || template.itemCount === 0}
                 onClick={() => {
                   changeStatus('ACTIVE');
@@ -235,6 +243,7 @@ export function AssignmentTemplateResults({
           onRetry={onRetry}
           emptyMessage={
             <ListEmptyState
+              icon={ClipboardList}
               plural="templates"
               description="Teachers copy templates into their own deliveries."
               add={{ label: 'Create first template', to: PATHS.admin.assignmentTemplateNew }}

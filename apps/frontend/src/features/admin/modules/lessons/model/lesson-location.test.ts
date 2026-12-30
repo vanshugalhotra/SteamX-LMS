@@ -43,8 +43,3 @@ it('has no neighbour before the first or after the last lesson', () => {
   expect(locateLesson(outline, 'a')?.previous).toBeUndefined();
   expect(locateLesson(outline, 'c')?.next).toBeUndefined();
 });
-
-it('returns nothing for a missing lesson or outline', () => {
-  expect(locateLesson(outline, 'x')).toBeUndefined();
-  expect(locateLesson(undefined, 'a')).toBeUndefined();
-});

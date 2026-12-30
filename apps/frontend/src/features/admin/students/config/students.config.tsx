@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { KeyRound, School, UserRound, type LucideIcon } from 'lucide-react';
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import { AvatarInitial } from '@/components/ui/avatar-initial';
 import type { DataTableColumn } from '@/components/ui/data-table';
@@ -24,9 +25,9 @@ export function getStudentColumns(
       header: 'Student',
       width: '2fr',
       cell: (s) => (
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3 @max-3xl:pr-12">
           <AvatarInitial name={s.name} seed={s.id} />
-          <p className="truncate text-[13px] font-semibold">{s.name}</p>
+          <p className="truncate text-sm font-semibold text-neutral-900">{s.name}</p>
         </div>
       ),
     },
@@ -56,7 +57,8 @@ export function getStudentColumns(
       interactive: true,
       header: '',
       width: 'auto',
-      className: 'md:justify-self-end',
+      // On a phone it sits beside the name.
+      className: '@max-3xl:absolute @max-3xl:top-3.5 @max-3xl:right-3 @3xl:justify-self-end',
       cell: menu,
     },
   ];
@@ -65,6 +67,7 @@ export function getStudentColumns(
 export interface StudentFieldGroup {
   id: string;
   title: string;
+  icon: LucideIcon;
   fields: FieldConfig<StudentFormValues>[];
 }
 
@@ -78,6 +81,7 @@ export function getStudentFieldGroups(
     {
       id: 'basic',
       title: 'Basic information',
+      icon: UserRound,
       fields: [
         {
           name: 'name',
@@ -104,6 +108,7 @@ export function getStudentFieldGroups(
     {
       id: 'school',
       title: 'School and class',
+      icon: School,
       fields: [
         ...(isEdit
           ? ([
@@ -151,6 +156,7 @@ export function getStudentFieldGroups(
     {
       id: 'account',
       title: 'Account',
+      icon: KeyRound,
       // On edit this section holds the status control (rendered by the form).
       fields: isEdit
         ? []

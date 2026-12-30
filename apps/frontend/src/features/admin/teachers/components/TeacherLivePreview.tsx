@@ -2,6 +2,7 @@ import { UserLivePreview } from '@/features/admin/users/components/UserLivePrevi
 import type { UserStatus } from '@/features/admin/users/model/types';
 
 interface TeacherLivePreviewProps {
+  userId?: string;
   name: string;
   steamxId: string;
   schoolName: string;
@@ -13,6 +14,7 @@ interface TeacherLivePreviewProps {
 }
 
 export function TeacherLivePreview({
+  userId,
   name,
   steamxId,
   schoolName,
@@ -27,6 +29,7 @@ export function TeacherLivePreview({
   return (
     <UserLivePreview
       singular="teacher"
+      userId={userId}
       name={name}
       idLine={`${steamxId.trim() || 'ID assigned after creation'} · ${schoolName.trim() || 'School'}`}
       details={details}

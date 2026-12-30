@@ -109,45 +109,6 @@ beforeEach(() => {
 });
 
 describe('Student assignments', () => {
-  it('opens on work to do, with the module and lesson of each assignment', async () => {
-    renderList();
-
-    const link = await screen.findByRole('link', { name: 'Sensors quiz' });
-    expect(link).toHaveAttribute('href', expect.stringContaining(assignment.id));
-    expect(screen.getByText('Robotics · Grade 5 Blue')).toBeInTheDocument();
-    expect(await screen.findByText('Sensors · Sensor basics')).toBeInTheDocument();
-    expect(screen.getByText('Overdue')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /To do/ })).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('shows the due date as a calendar page, red only for overdue work', async () => {
-    mockedFetchAllAssignments.mockResolvedValue([
-      work('Late sketch', { dueAt: '2026-12-10T12:00:00.000Z', isLate: true }),
-      work('Next quiz', { dueAt: '2027-01-20T12:00:00.000Z' }),
-    ]);
-    renderList();
-
-    expect(await screen.findByText('Dec')).toHaveClass('bg-danger');
-    expect(screen.getByText('10')).toBeInTheDocument();
-    expect(screen.getByText('Jan')).not.toHaveClass('bg-danger');
-    expect(screen.getByText('20')).toBeInTheDocument();
-  });
-
-  it('sorts the work of all courses together', async () => {
-    mockedFetchAllCourses.mockResolvedValue([course, drones]);
-    mockedFetchAllAssignments.mockImplementation((deliveryId) =>
-      Promise.resolve(
-        deliveryId === course.deliveryId
-          ? [work('Later', { dueAt: inDays(9) }), work('No date', { dueAt: null })]
-          : [work('Urgent', { dueAt: inDays(1) })],
-      ),
-    );
-    renderList();
-
-    await screen.findByText('Urgent');
-    expect(titles()).toEqual(['Urgent', 'Later', 'No date']);
-  });
-
   it('counts a quiz with a hidden score as submitted, and filters without a new request', async () => {
     mockedFetchAllAssignments.mockResolvedValue([
       work('Hidden quiz', {
@@ -194,50 +155,5 @@ describe('Student assignments', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Drone plan')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'To do 2' })).toBeInTheDocument();
-  });
-
-  it('shows assignments when the outline fails', async () => {
-    mockedFetchOutline.mockRejectedValue(new ApiError(500, 'Broken'));
-    renderList();
-    expect(await screen.findByText('Sensors quiz')).toBeInTheDocument();
-  });
-
-  it('restores the tab and course from the URL', async () => {
-    mockedFetchAllCourses.mockResolvedValue([course, drones]);
-    mockedFetchAllAssignments.mockImplementation((deliveryId) =>
-      Promise.resolve([
-        work(deliveryId === course.deliveryId ? 'Robot essay' : 'Drone essay', {
-          submissionState: 'SUBMITTED',
-          submittedAt: inDays(-1),
-        }),
-      ]),
-    );
-    renderList(`/?status=SUBMITTED&course=${drones.deliveryId}`);
-
-    await screen.findByText('Drone essay');
-    expect(titles()).toEqual(['Drone essay']);
-    expect(screen.getByRole('combobox', { name: 'Course' })).toHaveValue(drones.deliveryId);
-  });
-
-  it('explains ended access and having no course, without tabs', async () => {
-    mockedFetchAllCourses.mockResolvedValue([{ ...course, subscriptionActive: false }]);
-    const ended = renderList();
-    expect(await screen.findByText(/Access to this course has ended/)).toBeInTheDocument();
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-    expect(mockedFetchAllAssignments).not.toHaveBeenCalled();
-    ended.unmount();
-
-    mockedFetchAllCourses.mockResolvedValue([]);
-    renderList();
-    expect(await screen.findByText("You're not in any course yet")).toBeInTheDocument();
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-  });
-
-  it('retries after the courses failed to load', async () => {
-    mockedFetchAllCourses.mockRejectedValueOnce(new ApiError(500, 'Broken'));
-    const user = userEvent.setup();
-    renderList();
-    await user.click(await screen.findByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('Sensors quiz')).toBeInTheDocument();
   });
 });

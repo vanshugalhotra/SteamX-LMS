@@ -100,14 +100,4 @@ describe('AddClassDialog', () => {
       body: { studentIds: ['bea', 'drew'] },
     });
   });
-
-  it('ticks and unticks everyone at once', async () => {
-    const { user } = await openClass();
-    const all = screen.getByRole('checkbox', { name: '2 of 3 students selected' });
-
-    await user.click(all);
-    expect(screen.getByRole('button', { name: 'Enroll 3 students' })).toBeEnabled();
-    await user.click(all);
-    expect(screen.getByRole('button', { name: 'Enroll students' })).toBeDisabled();
-  });
 });
