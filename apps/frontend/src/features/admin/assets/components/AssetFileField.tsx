@@ -41,7 +41,7 @@ export function AssetFileField({ upload, missingError }: AssetFileFieldProps) {
   return (
     <div
       // The input is invisible, so its label shows the focus ring.
-      className="group relative mb-2"
+      className="group relative mb-6"
       onDragEnter={(event) => {
         event.preventDefault();
         if (disabled) return;
@@ -57,6 +57,12 @@ export function AssetFileField({ upload, missingError }: AssetFileFieldProps) {
       }}
       onDrop={handleDrop}
     >
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-neutral-800">
+        File{' '}
+        <span aria-hidden="true" className="text-danger">
+          *
+        </span>
+      </label>
       <input
         ref={inputRef}
         id={id}
@@ -125,7 +131,7 @@ export function AssetFileField({ upload, missingError }: AssetFileFieldProps) {
         <label
           htmlFor={id}
           className={cn(
-            'flex cursor-pointer flex-col items-center rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors group-has-[input:focus-visible]:outline-2 group-has-[input:focus-visible]:outline-offset-2 group-has-[input:focus-visible]:outline-ring hover:border-teal-600 hover:bg-teal-100 motion-reduce:transition-none',
+            'flex cursor-pointer flex-col items-center rounded-lg border-2 border-dashed px-4 py-10 text-center transition-colors group-has-[input:focus-visible]:outline-2 group-has-[input:focus-visible]:outline-offset-2 group-has-[input:focus-visible]:outline-ring hover:border-teal-600 hover:bg-teal-100 motion-reduce:transition-none',
             isDragging
               ? 'border-primary bg-primary-tint'
               : error
