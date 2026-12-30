@@ -9,11 +9,9 @@ const {
   updateMutateAsync,
   updateStatusMutateAsync,
   sameTitleCourse,
-  thumbnailUsage,
   toastSuccess,
 } = vi.hoisted(() => ({
   sameTitleCourse: vi.fn<(title: string) => unknown>(),
-  thumbnailUsage: vi.fn(),
   createMutateAsync: vi.fn(),
   updateMutateAsync: vi.fn(),
   updateStatusMutateAsync: vi.fn(),
@@ -26,13 +24,12 @@ vi.mock('sonner', () => ({
 
 vi.mock('../queries', () => ({
   useSameTitleCourse: sameTitleCourse,
-  useThumbnailUsage: thumbnailUsage,
   useCreateCourse: () => ({ mutateAsync: createMutateAsync, isPending: false }),
   useUpdateCourse: () => ({ mutateAsync: updateMutateAsync, isPending: false }),
+  useDeleteCourse: () => ({ mutateAsync: vi.fn() }),
   useUpdateCourseStatus: () => ({ mutateAsync: updateStatusMutateAsync, isPending: false }),
 }));
 
-import { countThumbnailUsage } from '../model/thumbnail-usage';
 import { CourseForm } from './CourseForm';
 
 const createdCourse: Course = {
@@ -57,8 +54,6 @@ describe('CourseForm', () => {
     updateStatusMutateAsync.mockReset();
     toastSuccess.mockReset();
     sameTitleCourse.mockReset();
-    // One other course already uses the robot, so the rocket is suggested.
-    thumbnailUsage.mockReturnValue(countThumbnailUsage([createdCourse]));
   });
 
   it('creates courses as drafts by default', async () => {
@@ -67,6 +62,7 @@ describe('CourseForm', () => {
     createMutateAsync.mockResolvedValue(createdCourse);
 
     await user.type(screen.getByRole('textbox', { name: /Course title/ }), 'Robotics');
+    await user.click(screen.getByRole('radio', { name: 'Rocket' }));
     await user.click(screen.getByRole('button', { name: 'Add course' }));
 
     await waitFor(() => {
@@ -86,8 +82,8 @@ describe('CourseForm', () => {
     updateMutateAsync.mockResolvedValue(createdCourse);
     render(<CourseForm course={createdCourse} onCancel={vi.fn()} />, { wrapper: TestRouter });
 
-    expect(screen.getByRole('radio', { name: /Robot/ })).toBeChecked();
-    await user.click(screen.getByRole('radio', { name: /Planet/ }));
+    expect(screen.getByRole('radio', { name: 'Robot' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Planet' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {

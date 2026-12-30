@@ -1,20 +1,33 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Controller, useForm } from 'react-hook-form';
+import { BookOpen, Image } from 'lucide-react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
-import { courseThumbnailKey } from '@/components/course/course-thumbnails';
+import {
+  COURSE_THUMBNAIL_KEYS,
+  COURSE_THUMBNAILS,
+  courseThumbnailKey,
+} from '@/components/course/course-thumbnails';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormActions } from '@/components/form/FormActions';
+import { FormSection } from '@/components/form/FormSection';
+import { LivePreviewCard } from '@/components/form/LivePreviewCard';
+import { ButtonLink } from '@/components/ui/button-link';
+import { cardClass } from '@/components/ui/card-styles';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { getFieldErrors } from '@/lib/api-errors';
+import { PATHS } from '@/lib/paths';
+import { useFocusFirstError } from '@/lib/use-focus-first-error';
+import { cn } from '@/lib/utils';
 import type { Course } from '../model/types';
 import { courseFields } from '../config/courses.config';
+import { CourseCardContent } from './CourseCardContent';
+import { CourseDeleteCard } from './CourseDeleteCard';
 import { CourseStatusSection } from './CourseStatusSection';
 import { SameTitleWarning } from './SameTitleWarning';
 import { courseSchema, type CourseFormValues } from '../model/schemas';
-import { leastUsedThumbnail } from '../model/thumbnail-usage';
-import { useCreateCourse, useThumbnailUsage, useUpdateCourse } from '../queries';
+import { useCreateCourse, useUpdateCourse } from '../queries';
 import { ThumbnailPicker } from './ThumbnailPicker';
 
 interface CourseFormProps {
@@ -24,11 +37,17 @@ interface CourseFormProps {
   onCancel: () => void;
 }
 
+function randomThumbnail() {
+  return COURSE_THUMBNAIL_KEYS[Math.floor(Math.random() * COURSE_THUMBNAIL_KEYS.length)];
+}
+
 export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
   const create = useCreateCourse();
   const update = useUpdateCourse();
-  const thumbnailUsage = useThumbnailUsage(course?.id);
-  const suggestedThumbnail = thumbnailUsage && leastUsedThumbnail(thumbnailUsage);
+  // A new course starts with a random one, so courses do not all end up with the same picture.
+  const [initialThumbnail] = useState(() =>
+    course ? courseThumbnailKey(course) : randomThumbnail(),
+  );
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   // The title as it was when the admin left the field; the duplicate check runs on it.
   const [checkedTitle, setCheckedTitle] = useState('');
@@ -45,11 +64,16 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
     defaultValues: {
       title: course?.title ?? '',
       description: course?.description ?? '',
-      thumbnailKey: course && courseThumbnailKey(course),
+      thumbnailKey: initialThumbnail,
     },
   });
 
   const busy = isSubmitting || create.isPending || update.isPending;
+  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>(busy);
+  const { title, description, thumbnailKey } = useWatch({ control });
+  const previewThumbnail = thumbnailKey ?? initialThumbnail;
+  const iconClass = COURSE_THUMBNAILS[previewThumbnail].sky;
+
   const showError = (error: unknown) => {
     const fieldErrors = getFieldErrors(error);
     let hasMappedFieldError = false;
@@ -60,6 +84,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
       }
     }
     if (hasMappedFieldError) {
+      focusFirstError();
       return;
     }
 
@@ -72,7 +97,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
     const body = {
       title: values.title,
       description: values.description === '' ? null : values.description,
-      thumbnailKey: values.thumbnailKey ?? suggestedThumbnail,
+      thumbnailKey: values.thumbnailKey,
     };
     try {
       if (course) {
@@ -86,10 +111,12 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
             thumbnailKey: body.thumbnailKey,
           }),
         };
-        if (Object.keys(changes).length > 0) {
-          await update.mutateAsync({ id: course.id, body: changes });
-          toast.success('Course changes saved');
+        if (Object.keys(changes).length === 0) {
+          toast.info('No changes to save');
+          return;
         }
+        await update.mutateAsync({ id: course.id, body: changes });
+        toast.success('Changes saved');
         reset(values);
       } else {
         const createdCourse = await create.mutateAsync(body);
@@ -102,55 +129,79 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
   });
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <form
-        noValidate
-        onSubmit={(event) => {
-          void onSubmit(event);
-        }}
-        onBlur={(event) => {
-          if (event.target instanceof HTMLInputElement && event.target.name === 'title') {
-            setCheckedTitle(event.target.value.trim());
-          }
-        }}
-        className="min-w-0 rounded-lg border border-border bg-white p-4 sm:p-6"
-      >
-        {formError && <ActionError failure={formError} className="mb-2" />}
-        <FormRenderer
-          fields={courseFields}
-          register={register}
-          errors={errors}
-          control={control}
-          disabled={busy}
-        />
-        {!course && !busy && <SameTitleWarning title={checkedTitle} />}
-        <Controller
-          control={control}
-          name="thumbnailKey"
-          render={({ field }) => (
-            <ThumbnailPicker
-              value={field.value ?? suggestedThumbnail}
-              onChange={field.onChange}
-              usage={thumbnailUsage}
+    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
+      <div className="min-w-0 space-y-6">
+        <form
+          ref={formRef}
+          noValidate
+          onSubmit={(event) => {
+            void onSubmit(event);
+          }}
+          onBlur={(event) => {
+            if (event.target instanceof HTMLInputElement && event.target.name === 'title') {
+              setCheckedTitle(event.target.value.trim());
+            }
+          }}
+          className={cn(cardClass, 'min-w-0')}
+        >
+          {formError && <ActionError failure={formError} className="mb-5" />}
+          <FormSection title="Course details" icon={BookOpen} iconClass={iconClass}>
+            <FormRenderer
+              fields={courseFields}
+              register={register}
+              errors={errors}
+              control={control}
               disabled={busy}
             />
-          )}
-        />
-        <FormActions
-          busy={busy}
-          submitLabel={course ? 'Save changes' : 'Add course'}
-          onCancel={onCancel}
-          showRequiredNote
-        />
-      </form>
+            {!course && !busy && <SameTitleWarning title={checkedTitle} />}
+          </FormSection>
+          <FormSection title="Thumbnail" icon={Image} iconClass={iconClass}>
+            <Controller
+              control={control}
+              name="thumbnailKey"
+              render={({ field }) => (
+                <ThumbnailPicker value={field.value} onChange={field.onChange} disabled={busy} />
+              )}
+            />
+          </FormSection>
+          <FormActions
+            busy={busy}
+            submitLabel={course ? 'Save changes' : 'Add course'}
+            onCancel={onCancel}
+            showRequiredNote
+          />
+        </form>
+        {course && (
+          <>
+            <CourseStatusSection course={course} />
+            <CourseDeleteCard course={course} />
+          </>
+        )}
+      </div>
       <UnsavedChangesGuard when={isDirty && !isSubmitting} />
-      {course ? (
-        <CourseStatusSection course={course} />
-      ) : (
-        <p className="rounded-3xl bg-white p-5 text-sm text-gray-600 shadow-md ring-1 ring-gray-200">
-          Starts as Draft. Students never see drafts.
-        </p>
-      )}
+      <div className="min-w-0 space-y-4 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
+        <LivePreviewCard
+          note={
+            course ? undefined : 'Starts as a draft. Students can’t see it until you publish it.'
+          }
+        >
+          <CourseCardContent
+            title={title?.trim() || 'Your new course'}
+            description={description?.trim() || null}
+            thumbnail={previewThumbnail}
+            status={course?.status ?? 'DRAFT'}
+          />
+        </LivePreviewCard>
+        {course && (
+          <ButtonLink
+            to={PATHS.admin.courseCurriculum(course.id)}
+            variant="secondary"
+            className="w-full"
+          >
+            Open curriculum
+          </ButtonLink>
+        )}
+      </div>
     </div>
   );
 }

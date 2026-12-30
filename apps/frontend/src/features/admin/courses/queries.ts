@@ -17,7 +17,6 @@ import {
   updateCourseStatus,
 } from './api/api';
 import { COURSES_SEARCH_MAX_LENGTH } from './config/courses.config';
-import { countThumbnailUsage } from './model/thumbnail-usage';
 import type { CourseListParams, UpdateCoursePayload } from './model/types';
 import type { ContentStatus } from '@/lib/content-status';
 
@@ -51,12 +50,6 @@ export function useSameTitleCourse(title: string) {
     enabled: title !== '',
   });
   return data?.items.find((course) => course.title.toLowerCase() === title.toLowerCase());
-}
-
-/** How many other courses use each thumbnail. Only a hint, so callers ignore loading and errors. */
-export function useThumbnailUsage(exceptCourseId?: string) {
-  const { data } = useCourses({ page: 1, limit: 100 });
-  return data && countThumbnailUsage(data.items, exceptCourseId);
 }
 
 export function useCourse(id: string) {

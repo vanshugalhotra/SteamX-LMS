@@ -1,48 +1,28 @@
 import { ArrowRight, FileText, Layers, type LucideIcon } from 'lucide-react';
-import { CourseCover } from '@/components/course/CourseCover';
 import { COURSE_THUMBNAILS, courseThumbnailKey } from '@/components/course/course-thumbnails';
-import { CourseStatusBadge } from '@/components/ui/CourseStatusBadge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate } from '@/lib/date-helper';
 import { cn } from '@/lib/utils';
 import type { Course } from '../model/types';
 import { useCourseOutline } from '../queries';
+import { CourseCardContent } from './CourseCardContent';
 
 /** Content of a course card. The list makes the whole card a link to the curriculum. */
 export function CourseCard({ course }: { course: Course }) {
   const thumbnail = courseThumbnailKey(course);
-  const isArchived = course.status === 'ARCHIVED';
 
   return (
     <div className="flex h-full flex-col">
-      <div className="relative overflow-hidden">
-        <CourseCover
-          thumbnail={thumbnail}
-          muted={isArchived}
-          className="h-36 transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"
-        />
-        <span className="absolute top-3 left-3 flex rounded-sm bg-white">
-          <CourseStatusBadge status={course.status} />
-        </span>
-      </div>
-
-      <div className="flex-1 px-5 pt-4 pb-5">
-        <h2 className="line-clamp-2 wrap-anywhere text-lg leading-snug font-semibold">
-          {course.title}
-        </h2>
-        <p
-          className={cn(
-            'mt-1 line-clamp-2 wrap-anywhere text-sm',
-            course.description ? 'text-neutral-600' : 'text-neutral-500',
-          )}
-        >
-          {course.description ?? 'No description added'}
-        </p>
-      </div>
+      <CourseCardContent
+        title={course.title}
+        description={course.description}
+        thumbnail={thumbnail}
+        status={course.status}
+      />
 
       <CourseContents
         courseId={course.id}
-        barClass={isArchived ? undefined : COURSE_THUMBNAILS[thumbnail].bar}
+        barClass={course.status === 'ARCHIVED' ? undefined : COURSE_THUMBNAILS[thumbnail].bar}
       />
 
       <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3">

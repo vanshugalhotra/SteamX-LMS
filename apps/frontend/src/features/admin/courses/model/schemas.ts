@@ -13,8 +13,7 @@ export const courseSchema = z.object({
     .min(1, 'Enter a course title')
     .max(COURSE_LIMITS.title, atMost(COURSE_LIMITS.title)),
   description: z.string().trim().max(COURSE_LIMITS.description, atMost(COURSE_LIMITS.description)),
-  /** Missing on a new course until the admin picks one; the form then sends its suggestion. */
-  thumbnailKey: z.enum(COURSE_THUMBNAIL_KEYS).optional(),
+  thumbnailKey: z.enum(COURSE_THUMBNAIL_KEYS),
 });
 
 export type CourseFormValues = z.infer<typeof courseSchema>;

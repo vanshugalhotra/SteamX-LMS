@@ -19,7 +19,8 @@ export function CourseCreatePage() {
   return (
     <CourseFormLayout
       title="Add course"
-      subtitle="Create a course, then add modules and lessons to build its curriculum."
+      subtitle="Create a course, then add its modules and lessons."
+      tag="New"
     >
       <CourseForm onDone={openCurriculum} onCancel={cancel} />
     </CourseFormLayout>

@@ -6,30 +6,20 @@ import {
   COURSE_THUMBNAILS,
   type CourseThumbnailKey,
 } from '@/components/course/course-thumbnails';
-import type { ThumbnailUsage } from '../model/thumbnail-usage';
 
 interface ThumbnailPickerProps {
-  value: CourseThumbnailKey | undefined;
+  value: CourseThumbnailKey;
   onChange: (key: CourseThumbnailKey) => void;
-  /** How many other courses use each one. Missing while it loads or when it could not be loaded. */
-  usage: ThumbnailUsage | undefined;
   disabled?: boolean;
 }
 
-export function ThumbnailPicker({ value, onChange, usage, disabled }: ThumbnailPickerProps) {
-  const id = useId();
+/** The section title above it says "Thumbnail". */
+export function ThumbnailPicker({ value, onChange, disabled }: ThumbnailPickerProps) {
+  const name = useId();
 
   return (
-    <fieldset
-      role="radiogroup"
-      disabled={disabled}
-      aria-describedby={`${id}-help`}
-      className="mb-5 min-w-0"
-    >
-      <legend className="text-sm font-medium text-neutral-800">Thumbnail</legend>
-      <p id={`${id}-help`} className="mt-1 mb-2 text-sm text-neutral-600">
-        Students find a course by its picture and colour. Pick one that other courses don’t use.
-      </p>
+    <fieldset role="radiogroup" disabled={disabled} className="mb-5 min-w-0">
+      <legend className="sr-only">Thumbnail</legend>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {COURSE_THUMBNAIL_KEYS.map((key) => (
           <label
@@ -38,7 +28,7 @@ export function ThumbnailPicker({ value, onChange, usage, disabled }: ThumbnailP
           >
             <input
               type="radio"
-              name={id}
+              name={name}
               value={key}
               checked={value === key}
               onChange={() => {
@@ -52,22 +42,12 @@ export function ThumbnailPicker({ value, onChange, usage, disabled }: ThumbnailP
               strokeWidth={1.75}
               aria-hidden="true"
             />
-            <span className="block px-3 py-2">
-              <span className="block text-sm font-medium text-neutral-900">
-                {COURSE_THUMBNAILS[key].label}
-              </span>{' '}
-              {usage && (
-                <span className="block text-xs text-neutral-600">{usageText(usage[key])}</span>
-              )}
+            <span className="block px-3 py-2 text-sm font-medium text-neutral-900">
+              {COURSE_THUMBNAILS[key].label}
             </span>
           </label>
         ))}
       </div>
     </fieldset>
   );
-}
-
-function usageText(count: number) {
-  if (count === 0) return 'Not used yet';
-  return `Used by ${String(count)} ${count === 1 ? 'course' : 'courses'}`;
 }

@@ -14,16 +14,16 @@ export const COURSE_STATUSES = [
 export const courseStatuses = {
   DRAFT: {
     ...CONTENT_STATUS_PRESENTATION.DRAFT,
-    description: 'Not visible to students. Build and review here.',
+    description: 'Students can’t see it yet. Publish it when it is ready.',
   },
   ACTIVE: {
     ...CONTENT_STATUS_PRESENTATION.ACTIVE,
-    description: 'Usable. Students see its published modules and lessons.',
+    description: 'Schools can use it. Teachers release its published lessons to students.',
   },
   ARCHIVED: {
     ...CONTENT_STATUS_PRESENTATION.ARCHIVED,
     description:
-      'Retired from new use. Released content stays until it expires. Can be published again.',
+      'Closed to new subscriptions and deliveries. Released lessons stay available until access ends.',
   },
 } as const;
 
