@@ -14,12 +14,12 @@ const lesson = (id: string, position: number): CourseOutlineLesson => ({
 
 const outline: CourseOutline = {
   course: {
-      id: 'course',
-      title: 'Robotics',
-      description: null,
-      thumbnail: { key: 'robot' },
-      status: 'ACTIVE',
-    },
+    id: 'course',
+    title: 'Robotics',
+    description: null,
+    thumbnail: { key: 'robot' },
+    status: 'ACTIVE',
+  },
   modules: [
     // Position 2 was deleted, so positions have a gap.
     {

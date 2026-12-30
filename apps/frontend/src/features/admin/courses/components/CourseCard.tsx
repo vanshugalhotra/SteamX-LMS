@@ -21,14 +21,14 @@ export function CourseCard({ course }: { course: CourseListItem }) {
       <CourseContents course={course} barClass={COURSE_THUMBNAILS[thumbnail].bar} />
 
       <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3">
-        <span className="text-xs text-neutral-500">
+        <span className="text-xs whitespace-nowrap text-neutral-500">
           Updated{' '}
           <span className="font-medium text-neutral-700">
             {formatDate(course.updatedAt, 'en-GB')}
           </span>
         </span>
         <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
-          View curriculum
+          Curriculum
           <ArrowRight
             className="size-4 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
             strokeWidth={1.75}

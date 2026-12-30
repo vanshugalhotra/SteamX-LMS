@@ -3,10 +3,7 @@ import { cn } from '@/lib/utils';
 import type { DragHandleProps } from '@/lib/use-drag-reorder';
 
 /** Hidden on phones, to save space, and from screen readers. The row menu has Move actions. */
-export function DragHandle({
-  disabled,
-  onPointerDown,
-}: DragHandleProps & { disabled: boolean }) {
+export function DragHandle({ disabled, onPointerDown }: DragHandleProps & { disabled: boolean }) {
   return (
     <span
       aria-hidden="true"

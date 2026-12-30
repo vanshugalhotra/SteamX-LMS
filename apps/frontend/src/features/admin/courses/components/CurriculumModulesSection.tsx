@@ -139,7 +139,11 @@ export function CurriculumModulesSection({
         {outline.modules.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="ghost" onClick={toggleAll}>
-              {allExpanded ? <ChevronsDownUp aria-hidden="true" /> : <ChevronsUpDown aria-hidden="true" />}
+              {allExpanded ? (
+                <ChevronsDownUp aria-hidden="true" />
+              ) : (
+                <ChevronsUpDown aria-hidden="true" />
+              )}
               {allExpanded ? 'Collapse all' : 'Expand all'}
             </Button>
             {!isArchived && (

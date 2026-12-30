@@ -9,7 +9,11 @@ import {
 import { CourseStatusDialog } from './CourseStatusDialog';
 
 /** For the course banner. Nothing is shown when the course is already published. */
-export function CoursePublishButton({ course }: { course: Pick<Course, 'id' | 'title' | 'status'> }) {
+export function CoursePublishButton({
+  course,
+}: {
+  course: Pick<Course, 'id' | 'title' | 'status'>;
+}) {
   const [confirming, setConfirming] = useState(false);
   if (!getAllowedCourseStatusTransitions(course.status).includes('ACTIVE')) return null;
 

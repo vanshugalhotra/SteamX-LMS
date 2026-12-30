@@ -48,13 +48,13 @@ export function CourseBanner({ outline }: { outline: CourseOutline }) {
         aria-hidden="true"
       />
       <div className="p-5 sm:p-6 xl:min-h-60 xl:max-w-3/5 xl:p-8 xl:pb-12">
-        <span className="inline-flex rounded-sm bg-white">
-          <CourseStatusBadge status={course.status} />
-        </span>
-        <div className="mt-3 flex items-start gap-1">
-          <h1 className="wrap-anywhere text-xl font-semibold sm:text-2xl">{course.title}</h1>
+        <div className="flex items-center gap-1">
+          <span className="inline-flex rounded-sm bg-white">
+            <CourseStatusBadge status={course.status} />
+          </span>
           <PageTips tips={TIPS} />
         </div>
+        <h1 className="mt-3 wrap-anywhere text-xl font-semibold sm:text-2xl">{course.title}</h1>
         <p className="mt-1 line-clamp-3 max-w-2xl wrap-anywhere text-sm text-neutral-800">
           {course.description?.length ? course.description : 'No description added'}
         </p>

@@ -38,7 +38,9 @@ export function LivePreviewCard({
               aria-valuemax={requiredFieldCount}
               aria-valuenow={filledRequired}
               className="grid gap-1.5"
-              style={{ gridTemplateColumns: `repeat(${String(requiredFieldCount)}, minmax(0, 1fr))` }}
+              style={{
+                gridTemplateColumns: `repeat(${String(requiredFieldCount)}, minmax(0, 1fr))`,
+              }}
             >
               {Array.from({ length: requiredFieldCount }, (_, index) => (
                 <span
@@ -53,7 +55,11 @@ export function LivePreviewCard({
             </div>
             <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-neutral-700">
               {complete && (
-                <CircleCheck className="size-4 text-success" strokeWidth={1.75} aria-hidden="true" />
+                <CircleCheck
+                  className="size-4 text-success"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               )}
               <p>
                 {filledRequired} of {requiredFieldCount} required fields filled

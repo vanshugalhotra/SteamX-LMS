@@ -186,8 +186,8 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
           }
         >
           <CourseCardContent
-            title={title?.trim() || 'Your new course'}
-            description={description?.trim() || null}
+            title={title?.trim().length ? title.trim() : 'Your new course'}
+            description={description?.trim().length ? description.trim() : null}
             thumbnail={previewThumbnail}
             status={course?.status ?? 'DRAFT'}
           />

@@ -1,11 +1,6 @@
 // Drag to reorder for a vertical list, without a library. The item follows the pointer, the others
 // slide out of its way, and the page scrolls near its edges.
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 
 /** Movement before a press counts as a drag. */
