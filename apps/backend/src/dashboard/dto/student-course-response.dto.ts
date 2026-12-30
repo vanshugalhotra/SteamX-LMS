@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { CourseThumbnailDto } from '../../curriculum/courses/dto/course-thumbnail.dto.js';
 
 export enum StudentCourseState {
   ACCESS_ENDED = 'ACCESS_ENDED',
@@ -33,6 +34,9 @@ export class StudentCourseResponseDto {
 
   @ApiProperty()
   courseTitle!: string;
+
+  @ApiProperty({ type: CourseThumbnailDto })
+  courseThumbnail!: CourseThumbnailDto;
 
   @ApiProperty({ enum: StudentCourseState })
   state!: StudentCourseState;

@@ -1,3 +1,4 @@
+import { toCourseThumbnail } from '../curriculum/courses/course-thumbnail.mapper.js';
 import type {
   NextTerm,
   SubscriptionRecord,
@@ -32,6 +33,7 @@ export function toSubscriptionResponse(
     courseId: subscription.courseId,
     schoolName: subscription.school.name,
     courseTitle: subscription.course.title,
+    courseThumbnail: toCourseThumbnail(subscription.course),
     startDate: toDateOnly(subscription.startDate),
     endDate: toDateOnly(subscription.endDate),
     maxDeliveries: subscription.maxDeliveries,

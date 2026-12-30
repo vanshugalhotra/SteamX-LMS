@@ -9,6 +9,7 @@ function courseRow(overrides: Partial<StudentCourseRow> = {}): StudentCourseRow 
     deliveryLabel: 'Group A',
     courseId: 'course-id',
     courseTitle: 'Course',
+    thumbnailKey: 'robot',
     hasAccess: true,
     completedLessons: 1n,
     releasedLessons: 3n,

@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { CourseThumbnailDto } from '../../curriculum/courses/dto/course-thumbnail.dto.js';
 
 export class LearningOutlineLessonDto {
   @ApiProperty({ format: 'uuid' })
@@ -34,6 +35,9 @@ export class LearningOutlineCourseDto {
 
   @ApiProperty()
   title!: string;
+
+  @ApiProperty({ type: CourseThumbnailDto })
+  thumbnail!: CourseThumbnailDto;
 }
 
 export class LearningOutlineResponseDto {

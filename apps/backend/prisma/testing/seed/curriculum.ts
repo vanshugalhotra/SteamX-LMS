@@ -1,5 +1,6 @@
 /** Creates courses, modules and lessons in every status, with lesson content checked by the API's own validator. */
 import type { ContentStatus, LessonAudience } from '../../../src/generated/prisma/client.js';
+import type { CourseThumbnailKey } from '../../../src/curriculum/courses/dto/course-thumbnail.dto.js';
 import { flattenBlocks } from '../../../src/curriculum/lesson-content/tree/walk-blocks.js';
 import { validateLessonContent } from '../../../src/curriculum/lesson-content/validation/validate-lesson-content.js';
 import {
@@ -52,22 +53,31 @@ export const LESSON = {
   drones: seedId(436),
 } as const;
 
-const COURSES: { id: string; title: string; description?: string; status: ContentStatus }[] = [
+// The draft and archived courses have no thumbnail, to show the default one.
+const COURSES: {
+  id: string;
+  title: string;
+  description?: string;
+  thumbnailKey?: CourseThumbnailKey;
+  status: ContentStatus;
+}[] = [
   {
     id: COURSE.robotics,
     title: 'Foundations of Robotics',
     description: 'Build, program, and test classroom robots.',
+    thumbnailKey: 'robot',
     status: 'ACTIVE',
   },
   {
     id: COURSE.design,
     title: 'Robotics Design Studio',
     description: 'Sketch and prototype a robot from scratch.',
+    thumbnailKey: 'palette',
     status: 'ACTIVE',
   },
-  { id: COURSE.math, title: 'Robot Math and Measurement', status: 'ACTIVE' },
-  { id: COURSE.advanced, title: 'Advanced Robotics', status: 'ACTIVE' },
-  { id: COURSE.drones, title: 'Drone Flight Basics', status: 'ACTIVE' },
+  { id: COURSE.math, title: 'Robot Math and Measurement', thumbnailKey: 'bulb', status: 'ACTIVE' },
+  { id: COURSE.advanced, title: 'Advanced Robotics', thumbnailKey: 'laptop', status: 'ACTIVE' },
+  { id: COURSE.drones, title: 'Drone Flight Basics', thumbnailKey: 'rocket', status: 'ACTIVE' },
   { id: COURSE.draft, title: 'Underwater Robots (draft)', status: 'DRAFT' },
   { id: COURSE.archived, title: 'Simple Machines (archived)', status: 'ARCHIVED' },
 ];

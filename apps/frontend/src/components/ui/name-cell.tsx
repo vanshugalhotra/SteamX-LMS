@@ -20,7 +20,7 @@ interface NameCellProps {
 export function NameCell({ id, name, initials, link, detail, className }: NameCellProps) {
   return (
     <div className={cn('flex min-w-0 items-center gap-3', className)}>
-      <AvatarInitial name={name} initials={initials} seed={id} />
+      <AvatarInitial name={name} initials={initials} colorId={id} />
       <div className="min-w-0">
         {link ? (
           <Link

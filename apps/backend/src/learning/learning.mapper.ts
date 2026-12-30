@@ -1,3 +1,4 @@
+import { toCourseThumbnail } from '../curriculum/courses/course-thumbnail.mapper.js';
 import type { LearningCourseResponseDto } from './dto/learning-course-response.dto.js';
 import type { LearningLessonCompletionResponseDto } from './dto/learning-lesson-completion-response.dto.js';
 import type {
@@ -27,9 +28,15 @@ export function toLearningCourseResponse(
   completedLessons: number,
   subscriptionActive: boolean,
 ): LearningCourseResponseDto {
+  const { course } = enrollment.delivery;
   return {
     deliveryId: enrollment.deliveryId,
-    course: enrollment.delivery.course,
+    course: {
+      id: course.id,
+      title: course.title,
+      description: course.description,
+      thumbnail: toCourseThumbnail(course),
+    },
     label: enrollment.delivery.label,
     academicYear: enrollment.delivery.academicYear,
     totalLessons,
@@ -107,7 +114,11 @@ export function toLearningOutline(rows: LearningOutlineRecord[]): LearningOutlin
 
   return {
     deliveryId: first.deliveryId,
-    course: { id: first.courseId, title: first.courseTitle },
+    course: {
+      id: first.courseId,
+      title: first.courseTitle,
+      thumbnail: toCourseThumbnail(first),
+    },
     modules: [...modules.values()],
   };
 }

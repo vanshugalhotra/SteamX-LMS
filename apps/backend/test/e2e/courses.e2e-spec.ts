@@ -138,7 +138,7 @@ describe('Courses endpoints (e2e)', () => {
 
     const course = await getCourse(cookie, created.id).expect(200);
     expect(Object.keys(course.body).sort()).toEqual(
-      ['createdAt', 'description', 'id', 'status', 'title', 'updatedAt'].sort(),
+      ['createdAt', 'description', 'id', 'status', 'thumbnail', 'title', 'updatedAt'].sort(),
     );
     expect(course.body.title).toBe(created.title);
 
@@ -160,6 +160,27 @@ describe('Courses endpoints (e2e)', () => {
     const limitCourse = await createCourse(cookie, 'T'.repeat(200), 'D'.repeat(2000));
     expect(limitCourse.title).toHaveLength(200);
     expect(limitCourse.description).toHaveLength(2000);
+  });
+
+  it('saves, replaces, and clears the thumbnail', async () => {
+    const cookie = await loginAsCookie(app, fixture.admin);
+    const title = `Thumbnail ${randomUUID().slice(0, 8)}`;
+
+    const created = await postCourse(cookie, { title, thumbnailKey: 'robot' }).expect(201);
+    createdCourseIds.push(created.body.id as string);
+    expect(created.body.thumbnail).toEqual({ key: 'robot' });
+
+    const replaced = await patchCourse(cookie, created.body.id as string, {
+      thumbnailKey: 'rocket',
+    }).expect(200);
+    expect(replaced.body.thumbnail).toEqual({ key: 'rocket' });
+
+    const cleared = await patchCourse(cookie, created.body.id as string, {
+      thumbnailKey: null,
+    }).expect(200);
+    expect(cleared.body.thumbnail).toEqual({ key: null });
+
+    await patchCourse(cookie, created.body.id as string, { thumbnailKey: 'unknown' }).expect(400);
   });
 
   it('validates course fields and rejects unknown fields and empty patches', async () => {

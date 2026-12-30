@@ -39,7 +39,7 @@ const DELIVERY_SELECT = {
   status: true,
   createdAt: true,
   updatedAt: true,
-  course: { select: { id: true, title: true } },
+  course: { select: { id: true, title: true, thumbnailKey: true } },
   // Same rule as the dashboard's NO_TEACHER alert: assigned now, with an account that can sign in.
   teachers: {
     where: { ...activeDeliveryAssignment, teacher: { user: { status: UserStatus.ACTIVE } } },

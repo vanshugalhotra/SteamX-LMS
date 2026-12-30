@@ -104,6 +104,7 @@ export class StudentDashboardRepository {
         delivery.delivery_label AS "deliveryLabel",
         delivery.course_id::text AS "courseId",
         delivery.course_title AS "courseTitle",
+        delivery.thumbnail_key AS "thumbnailKey",
         delivery.has_access AS "hasAccess",
         COALESCE(completed_counts.completed_lessons, 0)::bigint AS "completedLessons",
         COALESCE(released_counts.released_lessons, 0)::bigint AS "releasedLessons",
@@ -265,6 +266,7 @@ function studentDeliveriesCte(studentId: string, schoolId: string): Prisma.Sql {
         d.course_id,
         d.label AS delivery_label,
         course.title AS course_title,
+        course.thumbnail_key,
         ${courseAccessSql('d')} AS has_access
       FROM delivery_enrollments enrollment
       JOIN deliveries d

@@ -1,3 +1,4 @@
+import { toCourseThumbnail } from '../curriculum/courses/course-thumbnail.mapper.js';
 import type { DeliveryRecord } from './deliveries.repository.js';
 import type {
   DeliveryEnrollmentRecord,
@@ -22,7 +23,11 @@ export function toDeliveryResponse(
   return {
     id: delivery.id,
     schoolId: delivery.schoolId,
-    course: delivery.course,
+    course: {
+      id: delivery.course.id,
+      title: delivery.course.title,
+      thumbnail: toCourseThumbnail(delivery.course),
+    },
     label: delivery.label,
     academicYear: delivery.academicYear,
     status: delivery.status,

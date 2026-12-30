@@ -148,6 +148,7 @@ CREATE TABLE "courses" (
     "id" UUID NOT NULL,
     "title" TEXT NOT NULL,
     "description" TEXT,
+    "thumbnail_key" TEXT,
     "status" "content_status" NOT NULL DEFAULT 'DRAFT',
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ NOT NULL,

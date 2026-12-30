@@ -3,7 +3,7 @@ import type { AvatarTone } from '@/components/ui/avatar-tones';
 import { cn } from '@/lib/utils';
 
 /**
- * Decorative scene on top of a live preview. The sides are cut to fit, so anything passed as
+ * Decorative scene on top of a live preview or a card. The sides are cut to fit, so anything passed as
  * children should stay near the middle (x 340 to 460, standing on y 116).
  */
 export function PreviewCover({ tone, children }: { tone: AvatarTone; children?: ReactNode }) {

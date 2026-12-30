@@ -1,4 +1,4 @@
-import { pickBySeed } from '@/lib/pick-by-seed';
+import { pickColorById } from '@/lib/pick-color-by-id';
 import type { School } from '../model/types';
 
 export interface SchoolPalette {
@@ -102,5 +102,5 @@ export const NEW_SCHOOL_PALETTE = PALETTES[0];
 
 /** The colour only tells schools apart. Grey is the exception: it means the school is inactive. */
 export function schoolPalette({ id, status }: Pick<School, 'id' | 'status'>): SchoolPalette {
-  return status === 'ACTIVE' ? pickBySeed(PALETTES, id) : INACTIVE;
+  return status === 'ACTIVE' ? pickColorById(PALETTES, id) : INACTIVE;
 }

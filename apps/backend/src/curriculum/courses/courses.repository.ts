@@ -27,6 +27,7 @@ export class CoursesRepository {
       data: {
         title: data.title,
         description: data.description,
+        thumbnailKey: data.thumbnailKey,
         status: ContentStatus.DRAFT,
       },
     });

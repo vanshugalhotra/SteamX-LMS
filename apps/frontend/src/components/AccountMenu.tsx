@@ -26,7 +26,7 @@ export function AccountMenu() {
           aria-label={`Account: ${name}`}
           className="group flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-1 text-left text-neutral-900 outline-none transition-colors hover:bg-neutral-100 focus-visible:ring-4 focus-visible:ring-ring/40 motion-reduce:transition-none data-popup-open:bg-neutral-100 sm:px-2 sm:py-1"
         >
-          <AvatarInitial name={name} />
+          <AvatarInitial name={name} colorId={profile?.id} />
           <span className="max-w-40 min-w-0 max-sm:hidden">
             <span className="block truncate text-sm leading-tight font-semibold">{name}</span>
             <span className="block text-xs leading-tight text-neutral-600 capitalize">

@@ -55,7 +55,7 @@ export function TeacherDashboardAttention({ data }: { data: TeacherStudentsAtten
                 state={returnState}
                 className={dashboardRowClass}
               >
-                <AvatarInitial name={item.studentName} />
+                <AvatarInitial name={item.studentName} colorId={item.studentId} />
                 <DashboardRowText
                   title={item.studentName}
                   detail={`${item.deliveryLabel} · ${item.courseTitle}`}

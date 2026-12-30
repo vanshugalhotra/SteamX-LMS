@@ -5,17 +5,14 @@ import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Course } from '../model/types';
 
-const { updateStatusMutateAsync, deleteMock, toastSuccess, toastError, useCourseOutlineMock } =
-  vi.hoisted(() => ({
-    deleteMock: vi.fn(),
-    updateStatusMutateAsync: vi.fn(),
-    toastSuccess: vi.fn(),
-    toastError: vi.fn(),
-    useCourseOutlineMock: vi.fn(),
-  }));
+const { updateStatusMutateAsync, deleteMock, toastSuccess, toastError } = vi.hoisted(() => ({
+  deleteMock: vi.fn(),
+  updateStatusMutateAsync: vi.fn(),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+}));
 
 vi.mock('../queries', () => ({
-  useCourseOutline: useCourseOutlineMock,
   useDeleteCourse: () => ({ mutateAsync: deleteMock }),
   useUpdateCourseStatus: () => ({ mutateAsync: updateStatusMutateAsync, isPending: false }),
 }));
@@ -52,7 +49,7 @@ vi.mock('@/components/ui/confirm-dialog', () => ({
     ) : null,
 }));
 
-import { CourseCard } from './CourseCard';
+import { CourseCardMenu } from './CourseCardMenu';
 
 const course: Course = {
   id: 'course-1',
@@ -66,22 +63,17 @@ const course: Course = {
 function renderCard(item = course) {
   return render(
     <TestRouter>
-      <CourseCard course={item} />
+      <CourseCardMenu course={item} />
     </TestRouter>,
   );
 }
 
-describe('CourseCard actions menu', () => {
+describe('CourseCardMenu', () => {
   beforeEach(() => {
     updateStatusMutateAsync.mockReset();
     deleteMock.mockReset();
     toastSuccess.mockReset();
     toastError.mockReset();
-    useCourseOutlineMock.mockReturnValue({
-      data: { modules: [{ lessons: [{}, {}] }] },
-      isPending: false,
-      isError: false,
-    });
   });
 
   it('confirms before publishing a draft course', async () => {

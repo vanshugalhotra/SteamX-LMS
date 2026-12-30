@@ -14,17 +14,14 @@ export const COURSE_STATUSES = [
 export const courseStatuses = {
   DRAFT: {
     ...CONTENT_STATUS_PRESENTATION.DRAFT,
-    bannerClass: 'bg-brand-sun',
     description: 'Not visible to students. Build and review here.',
   },
   ACTIVE: {
     ...CONTENT_STATUS_PRESENTATION.ACTIVE,
-    bannerClass: 'bg-brand-teal',
     description: 'Usable. Students see its published modules and lessons.',
   },
   ARCHIVED: {
     ...CONTENT_STATUS_PRESENTATION.ARCHIVED,
-    bannerClass: 'bg-gray-200',
     description:
       'Retired from new use. Released content stays until it expires. Can be published again.',
   },

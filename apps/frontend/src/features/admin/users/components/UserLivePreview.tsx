@@ -43,7 +43,7 @@ export function UserLivePreview({
       <div className="flex items-end justify-between gap-3 px-5">
         <AvatarInitial
           name={displayName || '?'}
-          seed={userId}
+          colorId={userId}
           className="relative -mt-8 size-16 text-xl ring-4 ring-white"
         />
         {status && <UserStatusBadge status={status} />}

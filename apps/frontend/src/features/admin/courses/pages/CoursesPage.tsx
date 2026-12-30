@@ -1,11 +1,11 @@
-import { PageTips } from '@/components/ui/page-tips';
-import { BookOpen, Plus } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
+import { CardList } from '@/components/list/CardList';
 import { FilterBar } from '@/components/list/FilterBar';
+import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
-import { ListEmptyState, ListError } from '@/components/list/ListStates';
+import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
-import { ButtonLink } from '@/components/ui/button-link';
 import { PATHS } from '@/lib/paths';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import {
@@ -15,7 +15,8 @@ import {
   COURSES_SEARCH_MAX_LENGTH,
 } from '../config/courses.config';
 import { CourseCard } from '../components/CourseCard';
-import { CourseHero } from '../components/CourseHero';
+import { CourseCardMenu } from '../components/CourseCardMenu';
+import type { Course, CourseStatusFilter } from '../model/types';
 import { useCourses } from '../queries';
 
 const TIPS = [
@@ -23,6 +24,21 @@ const TIPS = [
   'To stop offering a course, don’t create new subscriptions. Don’t archive a course while schools are using it.',
   'Every school shares the same course. Changes reach all of them at once.',
 ];
+
+const countParams = (status: CourseStatusFilter) => ({
+  page: 1,
+  limit: 1,
+  status: status === 'ALL' ? undefined : status,
+});
+
+function courseCard(course: Course) {
+  return {
+    id: course.id,
+    to: PATHS.admin.courseCurriculum(course.id),
+    content: <CourseCard course={course} />,
+    menu: <CourseCardMenu course={course} />,
+  };
+}
 
 export function CoursesPage() {
   const list = useUrlListParams();
@@ -35,32 +51,32 @@ export function CoursesPage() {
     status: status === 'ALL' ? undefined : status,
     sort,
   });
+  // The counts are a bonus: a tab whose count fails to load simply shows none.
+  const statusCounts: Record<CourseStatusFilter, number | undefined> = {
+    ALL: useCourses(countParams('ALL')).data?.total,
+    DRAFT: useCourses(countParams('DRAFT')).data?.total,
+    ACTIVE: useCourses(countParams('ACTIVE')).data?.total,
+    ARCHIVED: useCourses(countParams('ARCHIVED')).data?.total,
+  };
+  const filters = COURSE_STATUS_FILTERS.map(({ value, label }) => ({
+    value,
+    label,
+    count: statusCounts[value],
+  }));
 
   return (
     <div className="space-y-6">
-      <CourseHero>
-        <div className="max-w-xl">
-          <div className="flex items-center gap-1">
-            <h1 className="text-2xl font-semibold">Courses &amp; Lessons</h1>
-            <PageTips tips={TIPS} />
-          </div>
-          <p className="mt-1 text-xs">
-            Choose a course to manage its details and build its curriculum.
-          </p>
-          <ButtonLink
-            to={PATHS.admin.courseNew}
-            className="mt-5 rounded-full bg-brand-navy text-white hover:bg-brand-navy/90"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            Add course
-          </ButtonLink>
-        </div>
-      </CourseHero>
+      <ListPageHeader
+        title="Courses & Lessons"
+        description="Create courses and build their modules and lessons. Select a course to open its curriculum."
+        add={{ label: 'Add course', to: PATHS.admin.courseNew }}
+        tips={TIPS}
+      />
 
       <FilterBar
         tabs={
           <ListToolbar
-            filters={COURSE_STATUS_FILTERS}
+            filters={filters}
             filter={status}
             onFilterChange={setStatus}
             filterLabel="Filter by course status"
@@ -80,34 +96,25 @@ export function CoursesPage() {
       </FilterBar>
 
       <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
-        {isPending ? (
-          <div
-            className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
-            role="status"
-            aria-label="Loading courses"
-          >
-            {Array.from({ length: COURSES_PAGE_SIZE }, (_, index) => (
-              <div key={index} className="h-64 animate-pulse rounded-3xl bg-gray-100" />
-            ))}
-          </div>
-        ) : isError ? (
-          <ListError error={error} onRetry={() => void refetch()} />
-        ) : !data.items.length ? (
-          <ListEmptyState
-            icon={BookOpen}
-            plural="courses"
-            description="Create your first course, then add modules and lessons to it."
-            add={{ label: 'Add first course', to: PATHS.admin.courseNew }}
-            hasFilters={list.q !== '' || status !== 'ALL'}
-            onClearFilters={list.clear}
-          />
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {data.items.map((course) => (
-              <CourseCard key={course.id} course={course} />
-            ))}
-          </div>
-        )}
+        <CardList
+          rows={data?.items}
+          toCard={courseCard}
+          isPending={isPending}
+          isError={isError}
+          onRetry={() => void refetch()}
+          empty={
+            <ListEmptyState
+              icon={BookOpen}
+              plural="courses"
+              description="Create your first course, then add modules and lessons to it."
+              add={{ label: 'Add first course', to: PATHS.admin.courseNew }}
+              hasFilters={list.q !== '' || status !== 'ALL'}
+              onClearFilters={list.clear}
+            />
+          }
+          error={error}
+          loadingLabel="Loading courses"
+        />
       </ListResults>
     </div>
   );

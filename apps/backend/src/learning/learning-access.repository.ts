@@ -36,7 +36,7 @@ const STUDENT_COURSE_SELECT = {
     select: {
       academicYear: true,
       label: true,
-      course: { select: { id: true, title: true, description: true } },
+      course: { select: { id: true, title: true, description: true, thumbnailKey: true } },
     },
   },
 } satisfies Prisma.DeliveryEnrollmentSelect;
@@ -54,6 +54,7 @@ export type LearningOutlineRecord = {
   deliveryId: string;
   courseId: string;
   courseTitle: string;
+  thumbnailKey: string | null;
   moduleId: string | null;
   moduleTitle: string | null;
   modulePosition: number | null;
@@ -278,6 +279,7 @@ export class LearningAccessRepository {
         d.id::text AS "deliveryId",
         c.id::text AS "courseId",
         c.title AS "courseTitle",
+        c.thumbnail_key AS "thumbnailKey",
         m.id::text AS "moduleId",
         m.title AS "moduleTitle",
         m.position AS "modulePosition",
