@@ -1,11 +1,6 @@
-const COURSE_ACCENTS = [
-  'bg-brand-coral text-brand-navy',
-  'bg-brand-teal text-brand-navy',
-  'bg-brand-sun text-brand-navy',
-  'bg-brand-tertiary text-brand-navy',
-] as const;
+import { avatarTone } from '@/components/ui/avatar-tones';
 
+/** The strong version of the course's colour, so it matches the course card. */
 export function getCourseAccent(courseId: string) {
-  const hash = courseId.charCodeAt(courseId.length - 1);
-  return COURSE_ACCENTS[hash % COURSE_ACCENTS.length];
+  return avatarTone(courseId).accent;
 }

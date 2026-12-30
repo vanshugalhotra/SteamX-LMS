@@ -23,7 +23,7 @@ const SUBSCRIPTION_SELECT = {
   maxDeliveries: true,
   createdAt: true,
   school: { select: { name: true } },
-  course: { select: { title: true } },
+  course: { select: { title: true, thumbnailKey: true } },
 } satisfies Prisma.SubscriptionSelect;
 
 export type SubscriptionRecord = Prisma.SubscriptionGetPayload<{

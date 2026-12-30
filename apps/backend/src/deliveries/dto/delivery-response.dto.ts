@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { CourseThumbnailDto } from '../../curriculum/courses/dto/course-thumbnail.dto.js';
 import { DeliveryStatus } from '../../generated/prisma/client.js';
 
 export class DeliveryCourseDto {
@@ -7,6 +8,9 @@ export class DeliveryCourseDto {
 
   @ApiProperty()
   title!: string;
+
+  @ApiProperty({ type: CourseThumbnailDto })
+  thumbnail!: CourseThumbnailDto;
 }
 
 export class DeliveryActiveTeacherDto {

@@ -138,7 +138,7 @@ describe('Courses endpoints (e2e)', () => {
 
     const course = await getCourse(cookie, created.id).expect(200);
     expect(Object.keys(course.body).sort()).toEqual(
-      ['createdAt', 'description', 'id', 'status', 'title', 'updatedAt'].sort(),
+      ['createdAt', 'description', 'id', 'status', 'thumbnail', 'title', 'updatedAt'].sort(),
     );
     expect(course.body.title).toBe(created.title);
 
@@ -160,6 +160,27 @@ describe('Courses endpoints (e2e)', () => {
     const limitCourse = await createCourse(cookie, 'T'.repeat(200), 'D'.repeat(2000));
     expect(limitCourse.title).toHaveLength(200);
     expect(limitCourse.description).toHaveLength(2000);
+  });
+
+  it('saves, replaces, and clears the thumbnail', async () => {
+    const cookie = await loginAsCookie(app, fixture.admin);
+    const title = `Thumbnail ${randomUUID().slice(0, 8)}`;
+
+    const created = await postCourse(cookie, { title, thumbnailKey: 'robot' }).expect(201);
+    createdCourseIds.push(created.body.id as string);
+    expect(created.body.thumbnail).toEqual({ key: 'robot' });
+
+    const replaced = await patchCourse(cookie, created.body.id as string, {
+      thumbnailKey: 'rocket',
+    }).expect(200);
+    expect(replaced.body.thumbnail).toEqual({ key: 'rocket' });
+
+    const cleared = await patchCourse(cookie, created.body.id as string, {
+      thumbnailKey: null,
+    }).expect(200);
+    expect(cleared.body.thumbnail).toEqual({ key: null });
+
+    await patchCourse(cookie, created.body.id as string, { thumbnailKey: 'unknown' }).expect(400);
   });
 
   it('validates course fields and rejects unknown fields and empty patches', async () => {
@@ -227,6 +248,58 @@ describe('Courses endpoints (e2e)', () => {
 
     const draft = await getCourses(cookie, { q: suffix, status: ContentStatus.DRAFT }).expect(200);
     expect(draft.body.total).toBe(3);
+  });
+
+  it('counts the modules and lessons of each listed course', async () => {
+    const cookie = await loginAsCookie(app, fixture.admin);
+    const q = `Counts ${randomUUID().slice(0, 8)}`;
+    const empty = await createCourseRecord(`${q} A`, new Date());
+    const filled = await createCourseRecord(`${q} B`, new Date());
+    await prisma.course.update({
+      where: { id: filled.id },
+      data: { status: ContentStatus.ACTIVE },
+    });
+    const module = await prisma.module.create({
+      data: {
+        courseId: filled.id,
+        title: 'Module',
+        position: 1,
+        status: ContentStatus.ACTIVE,
+      },
+    });
+    const statuses = [
+      ContentStatus.ACTIVE,
+      ContentStatus.ACTIVE,
+      ContentStatus.DRAFT,
+      ContentStatus.ARCHIVED,
+    ];
+    await prisma.lesson.createMany({
+      data: statuses.map((status, index) => ({
+        courseId: filled.id,
+        moduleId: module.id,
+        title: `Lesson ${index + 1}`,
+        position: index + 1,
+        status,
+      })),
+    });
+
+    const response = await getCourses(cookie, { q }).expect(200);
+    expect(response.body.items).toMatchObject([
+      {
+        id: empty.id,
+        moduleCount: 0,
+        lessonCount: 0,
+        publishedLessonCount: 0,
+        archivedLessonCount: 0,
+      },
+      {
+        id: filled.id,
+        moduleCount: 1,
+        lessonCount: 4,
+        publishedLessonCount: 2,
+        archivedLessonCount: 1,
+      },
+    ]);
   });
 
   it('changes status only along allowed transitions and reports conflicts safely', async () => {

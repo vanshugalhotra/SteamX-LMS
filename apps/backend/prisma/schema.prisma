@@ -323,12 +323,13 @@ model ClassSection {
 // ============================================================================
 
 model Course {
-  id          String        @id @default(uuid(7)) @db.Uuid
-  title       String
-  description String?
-  status      ContentStatus @default(DRAFT)
-  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  id           String        @id @default(uuid(7)) @db.Uuid
+  title        String
+  description  String?
+  thumbnailKey String?       @map("thumbnail_key")
+  status       ContentStatus @default(DRAFT)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
   modules             Module[]
   lessons             Lesson[]

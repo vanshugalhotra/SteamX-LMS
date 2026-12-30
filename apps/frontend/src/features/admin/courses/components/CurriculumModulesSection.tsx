@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Layers, Plus } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, Layers, Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { COURSE_THUMBNAILS, courseThumbnailKey } from '@/components/course/course-thumbnails';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import type { CourseOutline, CourseOutlineModule, CourseOutlineLesson } from '../model/types';
@@ -42,6 +43,10 @@ export function CurriculumModulesSection({
   const createLesson = useCreateLesson();
   const reorderLessons = useReorderLessons();
   const allExpanded = outline.modules.every((module) => !collapsedModules.has(module.id));
+  const isArchived = outline.course.status === 'ARCHIVED';
+  const numberClass = isArchived
+    ? 'bg-neutral-200'
+    : COURSE_THUMBNAILS[courseThumbnailKey(outline.course)].sky;
   const moduleMutationPending = createModule.isPending || updateModule.isPending;
   const lessonMutationPending = updateLesson.isPending || createLesson.isPending;
 
@@ -124,36 +129,48 @@ export function CurriculumModulesSection({
     <section aria-labelledby="curriculum-title" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="curriculum-title" className="text-base font-semibold">
+          <h2 id="curriculum-title" className="text-lg font-semibold">
             Curriculum
           </h2>
-          <p className="text-xs text-gray-600">Organize modules and their lessons.</p>
+          <p className="text-sm text-neutral-600">
+            Every school shares this curriculum, so changes reach all of them.
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          {outline.modules.length > 0 && (
-            <Button type="button" variant="ghostPrimary" size="sm" onClick={toggleAll}>
+        {outline.modules.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="ghost" onClick={toggleAll}>
               {allExpanded ? (
-                <>
-                  <ChevronUp className="size-3.5" aria-hidden="true" />
-                  Collapse all
-                </>
+                <ChevronsDownUp aria-hidden="true" />
               ) : (
-                <>
-                  <ChevronDown className="size-3.5" aria-hidden="true" />
-                  Expand all
-                </>
+                <ChevronsUpDown aria-hidden="true" />
               )}
+              {allExpanded ? 'Collapse all' : 'Expand all'}
             </Button>
-          )}
-        </div>
+            {!isArchived && (
+              <Button
+                type="button"
+                onClick={() => {
+                  setModuleDialog('new');
+                }}
+              >
+                <Plus aria-hidden="true" />
+                Add module
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       {outline.modules.length === 0 ? (
         <EmptyState
           icon={Layers}
           title="No modules yet"
-          description="Modules and lessons will appear here once they have been added to this course."
+          description={
+            isArchived
+              ? 'This course has no modules. Publish it again to add some.'
+              : 'A module is a group of lessons, like a chapter. Add one, then add lessons to it.'
+          }
           action={
-            outline.course.status !== 'ARCHIVED' && (
+            !isArchived && (
               <Button
                 type="button"
                 onClick={() => {
@@ -167,18 +184,20 @@ export function CurriculumModulesSection({
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {outline.modules.map((module, index) => (
             <CurriculumModuleSection
               key={module.id}
               module={module}
               courseStatus={outline.course.status}
+              numberClass={numberClass}
               index={index}
               count={outline.modules.length}
-              expanded={!collapsedModules.has(module.id)}
+              // Tall open modules are hard to move past each other, so all close during a drag.
+              expanded={moduleDrag.draggedId === null && !collapsedModules.has(module.id)}
               reordering={reordering}
-              isDropTarget={moduleDrag.dropTargetId === module.id}
-              dropProps={moduleDrag.itemProps(module.id)}
+              isDragging={moduleDrag.draggedId === module.id}
+              itemProps={moduleDrag.itemProps}
               handleProps={moduleDrag.handleProps(module.id)}
               onToggle={() => {
                 toggleModule(module.id);

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Archive, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cardClass } from '@/components/ui/card-styles';
 import { CourseStatusBadge } from '@/components/ui/CourseStatusBadge';
 import { cn } from '@/lib/utils';
 import type { Course } from '../model/types';
-import { COURSE_STATUSES, courseStatuses } from '../config/courses.config';
+import { courseStatuses } from '../config/courses.config';
 import {
   getAllowedCourseStatusTransitions,
   getCourseStatusActionLabel,
@@ -14,13 +15,8 @@ import { CourseStatusDialog } from './CourseStatusDialog';
 
 const statusIcon = { ACTIVE: Check, ARCHIVED: Archive } as const;
 
-interface CourseStatusSectionProps {
-  course: Pick<Course, 'id' | 'title' | 'status'>;
-  /** Only the buttons, for the curriculum header. */
-  compact?: boolean;
-}
-
-export function CourseStatusSection({ course, compact = false }: CourseStatusSectionProps) {
+/** On the edit page, below the form: a status change applies at once, without saving the form. */
+export function CourseStatusSection({ course }: { course: Course }) {
   const [nextStatus, setNextStatus] = useState<CourseStatusTransition | null>(null);
 
   const actionButtons = getAllowedCourseStatusTransitions(course.status).map((status) => {
@@ -30,11 +26,6 @@ export function CourseStatusSection({ course, compact = false }: CourseStatusSec
         key={status}
         type="button"
         variant="secondary"
-        className={cn(
-          compact
-            ? 'rounded-full border border-white bg-white text-brand-navy hover:border-white hover:bg-gray-100 hover:text-brand-navy'
-            : 'w-full justify-center',
-        )}
         onClick={() => {
           setNextStatus(status);
         }}
@@ -55,43 +46,24 @@ export function CourseStatusSection({ course, compact = false }: CourseStatusSec
     />
   );
 
-  if (compact) {
-    return (
-      <div
-        role="group"
-        aria-label="Course status actions"
-        className="flex flex-wrap items-center gap-2"
-      >
-        {actionButtons}
-        {dialog}
-      </div>
-    );
-  }
-
   return (
-    <aside
+    <section
       aria-labelledby="course-status-title"
-      className="space-y-4 rounded-3xl bg-white p-5 shadow-md ring-1 ring-gray-200"
+      className={cn(cardClass, 'flex flex-wrap items-center justify-between gap-4')}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="course-status-title" className="text-sm font-semibold">
-          Status
-        </h2>
-        <CourseStatusBadge status={course.status} />
+      <div className="min-w-0 flex-1 basis-64">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="course-status-title" className="font-sans text-sm font-semibold text-neutral-900">
+            Course status
+          </h2>
+          <CourseStatusBadge status={course.status} />
+        </div>
+        <p className="mt-0.5 text-sm text-neutral-600">
+          {courseStatuses[course.status].description}
+        </p>
       </div>
-      <ul className="space-y-3">
-        {COURSE_STATUSES.map((status) => (
-          <li key={status} className="flex items-start gap-2.5 text-xs text-gray-600">
-            <CourseStatusBadge status={status} />
-            <span className="pt-0.5">{courseStatuses[status].description}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="space-y-2 border-t border-gray-200 pt-4">
-        <h3 className="text-xs font-semibold">Change status</h3>
-        {actionButtons}
-      </div>
+      <div className="flex flex-wrap gap-3">{actionButtons}</div>
       {dialog}
-    </aside>
+    </section>
   );
 }

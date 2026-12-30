@@ -1,3 +1,4 @@
+import { toCourseThumbnail } from '../../curriculum/courses/course-thumbnail.mapper.js';
 import { gradeFromPercent } from '../../grading/grade-scale.js';
 import { FEEDBACK_PREVIEW_CHARS } from '../dashboard.constants.js';
 import type {
@@ -49,6 +50,7 @@ export function toStudentCourseResponse(row: StudentCourseRow): StudentCourseRes
     deliveryLabel: row.deliveryLabel,
     courseId: row.courseId,
     courseTitle: row.courseTitle,
+    courseThumbnail: toCourseThumbnail(row),
     state,
     completedLessons: canShowProgress ? completedLessons : 0,
     releasedLessons: canShowProgress ? releasedLessons : 0,

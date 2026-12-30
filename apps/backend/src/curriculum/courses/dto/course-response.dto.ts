@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ContentStatus } from '../../../generated/prisma/client.js';
+import { CourseThumbnailDto } from './course-thumbnail.dto.js';
 
 export class CourseResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -10,6 +11,9 @@ export class CourseResponseDto {
 
   @ApiProperty({ type: String, nullable: true, maxLength: 2000 })
   description!: string | null;
+
+  @ApiProperty({ type: CourseThumbnailDto })
+  thumbnail!: CourseThumbnailDto;
 
   @ApiProperty({ enum: ContentStatus })
   status!: ContentStatus;

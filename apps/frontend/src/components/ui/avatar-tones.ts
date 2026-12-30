@@ -1,4 +1,4 @@
-import { pickBySeed } from '@/lib/pick-by-seed';
+import { pickColorById } from '@/lib/pick-color-by-id';
 
 export interface AvatarTone {
   avatar: string;
@@ -7,6 +7,8 @@ export interface AvatarTone {
   hill: string;
   ground: string;
   solid: string;
+  /** Strong background with readable text, for course covers and dots. */
+  accent: string;
 }
 
 // Category tints, not status colours: the colour only helps tell records apart.
@@ -17,6 +19,7 @@ const TONES: AvatarTone[] = [
     hill: 'fill-teal-200',
     ground: 'fill-teal-300',
     solid: 'fill-teal-500',
+    accent: 'bg-teal-500 text-neutral-900',
   },
   {
     avatar: 'bg-coral-100 text-coral-900',
@@ -24,6 +27,7 @@ const TONES: AvatarTone[] = [
     hill: 'fill-coral-200',
     ground: 'fill-coral-300',
     solid: 'fill-coral-500',
+    accent: 'bg-coral-500 text-neutral-900',
   },
   {
     avatar: 'bg-yellow-200 text-yellow-900',
@@ -31,6 +35,7 @@ const TONES: AvatarTone[] = [
     hill: 'fill-yellow-200',
     ground: 'fill-yellow-300',
     solid: 'fill-yellow-500',
+    accent: 'bg-yellow-500 text-neutral-900',
   },
   {
     avatar: 'bg-magenta-100 text-magenta-900',
@@ -38,6 +43,7 @@ const TONES: AvatarTone[] = [
     hill: 'fill-magenta-200',
     ground: 'fill-magenta-300',
     solid: 'fill-magenta-500',
+    accent: 'bg-magenta-500 text-neutral-900',
   },
 ];
 
@@ -48,9 +54,10 @@ export const INACTIVE_TONE: AvatarTone = {
   hill: 'fill-neutral-200',
   ground: 'fill-neutral-300',
   solid: 'fill-neutral-400',
+  accent: 'bg-neutral-300 text-neutral-900',
 };
 
 /** The same record gets the same colour in lists, avatars and previews. */
-export function avatarTone(seed: string): AvatarTone {
-  return pickBySeed(TONES, seed);
+export function avatarTone(id: string): AvatarTone {
+  return pickColorById(TONES, id);
 }

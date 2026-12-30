@@ -26,6 +26,7 @@ vi.mock('../queries', () => ({
   useSameTitleCourse: sameTitleCourse,
   useCreateCourse: () => ({ mutateAsync: createMutateAsync, isPending: false }),
   useUpdateCourse: () => ({ mutateAsync: updateMutateAsync, isPending: false }),
+  useDeleteCourse: () => ({ mutateAsync: vi.fn() }),
   useUpdateCourseStatus: () => ({ mutateAsync: updateStatusMutateAsync, isPending: false }),
 }));
 
@@ -35,6 +36,7 @@ const createdCourse: Course = {
   id: 'course-1',
   title: 'Robotics',
   description: null,
+  thumbnail: { key: 'robot' },
   status: 'DRAFT',
   createdAt: '2026-11-02T00:00:00.000Z',
   updatedAt: '2026-11-02T00:00:00.000Z',
@@ -59,19 +61,36 @@ describe('CourseForm', () => {
     const onDone = renderCourseForm();
     createMutateAsync.mockResolvedValue(createdCourse);
 
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-
     await user.type(screen.getByRole('textbox', { name: /Course title/ }), 'Robotics');
+    await user.click(screen.getByRole('radio', { name: 'Rocket' }));
     await user.click(screen.getByRole('button', { name: 'Add course' }));
 
     await waitFor(() => {
       expect(createMutateAsync).toHaveBeenCalledWith({
         title: 'Robotics',
         description: null,
+        thumbnailKey: 'rocket',
       });
     });
     expect(updateStatusMutateAsync).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalledWith('course-1');
     expect(toastSuccess).toHaveBeenCalledWith('Course created as a draft');
+  });
+
+  it('saves only the thumbnail when only that changed', async () => {
+    const user = userEvent.setup();
+    updateMutateAsync.mockResolvedValue(createdCourse);
+    render(<CourseForm course={createdCourse} onCancel={vi.fn()} />, { wrapper: TestRouter });
+
+    expect(screen.getByRole('radio', { name: 'Robot' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Planet' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updateMutateAsync).toHaveBeenCalledWith({
+        id: 'course-1',
+        body: { thumbnailKey: 'planet' },
+      });
+    });
   });
 });

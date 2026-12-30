@@ -7,6 +7,7 @@ const courseOutlineSelect = {
   id: true,
   title: true,
   description: true,
+  thumbnailKey: true,
   status: true,
   modules: {
     orderBy: { position: 'asc' },

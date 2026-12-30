@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { BackLink } from '@/components/ui/back-link';
+import { Alert } from '@/components/ui/alert';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { ErrorState } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
+import { Skeleton } from '@/components/ui/skeleton';
 import { PATHS } from '@/lib/paths';
 import type { CourseOutline, CourseOutlineModule } from '../model/types';
-import { CourseSummaryHeader } from '../components/CourseSummaryHeader';
+import { CourseBanner } from '../components/CourseBanner';
 import { CurriculumModulesSection } from '../components/CurriculumModulesSection';
 import { useCourseOutline } from '../queries';
 
@@ -25,12 +27,17 @@ function CourseCurriculumContent({ outline }: { outline: CourseOutline }) {
 
   return (
     <>
-      <CourseSummaryHeader
-        outline={outline}
-        onAddModule={() => {
-          setModuleDialog('new');
-        }}
-      />
+      <CourseBanner outline={outline} />
+      {outline.course.status === 'DRAFT' && (
+        <Alert variant="warning" title="This course is a draft">
+          Students can’t see anything in it until you publish it.
+        </Alert>
+      )}
+      {outline.course.status === 'ARCHIVED' && (
+        <Alert variant="info" title="This course is archived">
+          Lessons already released to students stay available until their access ends.
+        </Alert>
+      )}
       <CurriculumModulesSection
         outline={outline}
         moduleDialog={moduleDialog}
@@ -50,10 +57,10 @@ export function CourseCurriculumPage() {
   const renderContent = () => {
     if (isPending) {
       return (
-        <div className="space-y-5" role="status" aria-label="Loading course curriculum">
-          <div className="h-52 animate-pulse rounded-3xl bg-gray-100" />
-          <div className="h-16 animate-pulse rounded-3xl bg-gray-100" />
-          <div className="h-16 animate-pulse rounded-3xl bg-gray-100" />
+        <div className="space-y-6" role="status" aria-label="Loading course curriculum">
+          <Skeleton className="h-60" />
+          <Skeleton className="h-48" />
+          <Skeleton className="h-48" />
         </div>
       );
     }
@@ -79,8 +86,13 @@ export function CourseCurriculumPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <BackLink to={PATHS.admin.courses}>All courses</BackLink>
+    <div className="max-w-7xl space-y-6">
+      <Breadcrumb
+        items={[
+          { label: 'Courses & Lessons', to: PATHS.admin.courses },
+          { label: data?.course.title ?? 'Course' },
+        ]}
+      />
       {renderContent()}
     </div>
   );

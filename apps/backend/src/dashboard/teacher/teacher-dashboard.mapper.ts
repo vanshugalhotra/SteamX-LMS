@@ -1,3 +1,4 @@
+import { toCourseThumbnail } from '../../curriculum/courses/course-thumbnail.mapper.js';
 import { isLate } from '../../assignments/assignment-student-rules.js';
 import type {
   TeacherAssignmentRow,
@@ -22,6 +23,7 @@ export function toTeacherDeliveryResponse(row: TeacherDeliveryRow): TeacherDeliv
     academicYear: row.academicYear,
     courseId: row.courseId,
     courseTitle: row.courseTitle,
+    courseThumbnail: toCourseThumbnail(row),
     schoolId: row.schoolId,
     schoolName: row.schoolName,
     enrolledStudents: Number(row.enrolledStudents),

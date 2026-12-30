@@ -808,7 +808,9 @@ describe('Student learning navigation (e2e)', () => {
           'totalLessons',
         ].sort(),
       );
-      expect(Object.keys(item.course).sort()).toEqual(['description', 'id', 'title'].sort());
+      expect(Object.keys(item.course).sort()).toEqual(
+        ['description', 'id', 'thumbnail', 'title'].sort(),
+      );
     }
   });
 
@@ -930,7 +932,7 @@ describe('Student learning navigation (e2e)', () => {
     const response = await getOutline(studentCookie, deliveries.firstYear).expect(200);
 
     expect(Object.keys(response.body).sort()).toEqual(['course', 'deliveryId', 'modules'].sort());
-    expect(Object.keys(response.body.course).sort()).toEqual(['id', 'title'].sort());
+    expect(Object.keys(response.body.course).sort()).toEqual(['id', 'thumbnail', 'title'].sort());
     expect(response.body.deliveryId).toBe(deliveries.firstYear);
     expect(response.body.modules.map((module: { id: string }) => module.id)).toEqual([
       outlineModuleId,

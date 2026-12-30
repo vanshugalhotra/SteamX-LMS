@@ -151,7 +151,11 @@ export function BlockList({
   return (
     <section ref={rootRef} aria-label="Lesson content">
       {blocks.map((block, index) => (
-        <div key={block.id} {...drag.itemProps(block.id)}>
+        <div
+          key={block.id}
+          {...drag.itemProps}
+          className={drag.draggedId === block.id ? 'relative z-5' : undefined}
+        >
           {index > 0 && (
             <BlockInsertDivider
               items={ADDABLE_BLOCKS}
@@ -172,7 +176,7 @@ export function BlockList({
             selected={selectedId === block.id}
             invalid={invalidIds.includes(block.id)}
             isNew={recentId === block.id}
-            isDropTarget={drag.dropTargetId === block.id}
+            isDragging={drag.draggedId === block.id}
             changed={changes.addedIds.has(block.id) || changes.editedIds.has(block.id)}
             onSelect={() => {
               if (selectedId !== block.id) onSelect(block.id);

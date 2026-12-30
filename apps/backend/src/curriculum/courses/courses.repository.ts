@@ -16,6 +16,12 @@ const COURSE_SORTS: Record<CourseSortKey, SortOption<Prisma.CourseOrderByWithRel
   updated: { defaultOrder: 'desc', orderBy: (order) => ({ updatedAt: order }) },
 };
 
+/** Modules and lessons of one course, by status. */
+export type CourseContentCounts = {
+  modules: number;
+  lessons: Record<ContentStatus, number>;
+};
+
 @Injectable()
 export class CoursesRepository {
   /** Injects Prisma for global course queries and writes. */
@@ -27,6 +33,7 @@ export class CoursesRepository {
       data: {
         title: data.title,
         description: data.description,
+        thumbnailKey: data.thumbnailKey,
         status: ContentStatus.DRAFT,
       },
     });
@@ -47,6 +54,38 @@ export class CoursesRepository {
       findMany: (args) => this.prisma.course.findMany(args),
       count: (filter) => this.prisma.course.count({ where: filter }),
     });
+  }
+
+  /**
+   * Counts the modules and lessons of the given courses; every ID gets an entry.
+   * Not a nested `_count`: Prisma would aggregate both whole tables, across all courses, per call.
+   */
+  async findContentCounts(courseIds: string[]): Promise<Map<string, CourseContentCounts>> {
+    const [modules, lessons] = await Promise.all([
+      this.prisma.module.groupBy({
+        by: ['courseId'],
+        where: { courseId: { in: courseIds } },
+        _count: { _all: true },
+      }),
+      this.prisma.lesson.groupBy({
+        by: ['courseId', 'status'],
+        where: { courseId: { in: courseIds } },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const counts = new Map<string, CourseContentCounts>(
+      courseIds.map((id) => [id, { modules: 0, lessons: { DRAFT: 0, ACTIVE: 0, ARCHIVED: 0 } }]),
+    );
+    for (const group of modules) {
+      const course = counts.get(group.courseId);
+      if (course) course.modules = group._count._all;
+    }
+    for (const group of lessons) {
+      const course = counts.get(group.courseId);
+      if (course) course.lessons[group.status] = group._count._all;
+    }
+    return counts;
   }
 
   /** Finds a global course by ID, or returns null when it is missing. */

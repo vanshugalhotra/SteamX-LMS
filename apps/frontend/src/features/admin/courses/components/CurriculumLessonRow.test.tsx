@@ -25,9 +25,9 @@ function renderRow(lesson: CourseOutlineLesson) {
           count={1}
           reordering={false}
           onEdit={vi.fn()}
-          isDropTarget={false}
-          dropProps={{}}
-          handleProps={{ onDragStart: vi.fn(), onDragEnd: vi.fn() }}
+          isDragging={false}
+          itemProps={{ 'data-drag-item': '' }}
+          handleProps={{ onPointerDown: vi.fn() }}
           onMoveTo={vi.fn()}
           onRequestStatus={vi.fn()}
           onRequestDelete={vi.fn()}

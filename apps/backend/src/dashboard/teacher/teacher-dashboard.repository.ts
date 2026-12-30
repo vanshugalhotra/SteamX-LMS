@@ -161,6 +161,7 @@ export class TeacherDashboardRepository {
         td.academic_year AS "academicYear",
         td.course_id::text AS "courseId",
         td.course_title AS "courseTitle",
+        td.thumbnail_key AS "thumbnailKey",
         td.school_id::text AS "schoolId",
         td.school_name AS "schoolName",
         COALESCE(enrollment_counts.enrolled_students, 0)::bigint AS "enrolledStudents",
@@ -538,6 +539,7 @@ function teacherDeliveriesCte(
         d.academic_year,
         d.course_id,
         course.title AS course_title,
+        course.thumbnail_key,
         school.id AS school_id,
         school.name AS school_name
       FROM deliveries d

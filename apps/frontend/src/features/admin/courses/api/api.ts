@@ -4,6 +4,7 @@ import { buildListSearchParams } from '@/lib/search-params';
 import { COURSE_ENDPOINTS } from './endpoints';
 import type {
   Course,
+  CourseListItem,
   CourseListParams,
   CourseOutline,
   CreateCoursePayload,
@@ -22,7 +23,7 @@ export function buildCourseListSearchParams(params: CourseListParams) {
 /** GET /courses */
 export function fetchCourses(params: CourseListParams) {
   const search = buildCourseListSearchParams(params);
-  return apiFetch<Paginated<Course>>(`${COURSE_ENDPOINTS.list}?${search.toString()}`);
+  return apiFetch<Paginated<CourseListItem>>(`${COURSE_ENDPOINTS.list}?${search.toString()}`);
 }
 
 /** GET /courses/:id */

@@ -1,5 +1,4 @@
 import { useNavigate, useParams } from 'react-router';
-import { ButtonLink } from '@/components/ui/button-link';
 import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import { isStatus404 } from '@/lib/api-errors';
@@ -19,7 +18,7 @@ export function CourseEditPage() {
   if (isPending) {
     content = (
       <div
-        className="h-48 animate-pulse rounded-xl bg-gray-100"
+        className="h-150 rounded-lg bg-neutral-200 motion-safe:animate-pulse"
         role="status"
         aria-label="Loading course"
       />
@@ -42,14 +41,7 @@ export function CourseEditPage() {
   return (
     <CourseFormLayout
       title="Edit course"
-      subtitle="Update the course details and manage its publication status."
-      action={
-        course && (
-          <ButtonLink to={PATHS.admin.courseCurriculum(course.id)} variant="secondary">
-            Open curriculum
-          </ButtonLink>
-        )
-      }
+      subtitle="Changes reach every school that uses this course."
     >
       {content}
     </CourseFormLayout>

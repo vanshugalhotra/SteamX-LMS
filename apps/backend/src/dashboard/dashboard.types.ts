@@ -22,6 +22,7 @@ export type TeacherDeliveryRow = {
   academicYear: string;
   courseId: string;
   courseTitle: string;
+  thumbnailKey: string | null;
   schoolId: string;
   schoolName: string;
   enrolledStudents: bigint;
@@ -39,6 +40,7 @@ export type StudentCourseRow = {
   deliveryLabel: string;
   courseId: string;
   courseTitle: string;
+  thumbnailKey: string | null;
   hasAccess: boolean;
   completedLessons: bigint;
   releasedLessons: bigint;

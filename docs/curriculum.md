@@ -15,8 +15,12 @@ paginate-every-list rule.
   (trigger). A lesson's `course_id` is copied from its module, and the composite FK
   `(module_id, course_id)` keeps them consistent. There is no route to move a lesson.
 - Titles are trimmed, 1-200 characters, and nonblank (CHECK). PATCH edits only `title`, plus
-  `description` on courses and `audience` on lessons. An empty PATCH returns `400 EMPTY_UPDATE`.
+  `description` and `thumbnailKey` on courses and `audience` on lessons. An empty PATCH returns `400 EMPTY_UPDATE`.
   A course description is trimmed (max 2000), and a blank one is stored as `null`.
+- A course can have a ready-made thumbnail. Write it as `thumbnailKey` (allowed names:
+  `COURSE_THUMBNAIL_KEYS`; `null` clears it). The database stores plain text, so a new name needs no
+  migration. Responses that show a course as a card or page header return `{ key }`, as `thumbnail`
+  on a course object and `courseThumbnail` beside `courseTitle`.
 - While a `PUBLISHED` assignment is anchored to a lesson, its audience cannot change to
   `TEACHER_ONLY` (`409 LESSON_ANCHORS_PUBLISHED_ASSIGNMENT`). Unpublish the assignment first. The
   trigger `trg_lessons_keep_published_anchor_student` enforces this, together with
@@ -70,4 +74,6 @@ audience filter. Admin only: `releaseCount` covers all schools. Each lesson has 
 ## Course list
 
 `GET /courses`: `q` matches the title; filter `status`; sort `title` (default), `created` or `updated`.
+Each item also has `moduleCount`, `lessonCount`, `publishedLessonCount` and `archivedLessonCount`. The first
+two count every status.
 Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

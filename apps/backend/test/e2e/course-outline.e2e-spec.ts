@@ -151,12 +151,13 @@ describe('Course outline endpoint (e2e)', () => {
     const response = await getOutline(adminCookie, course.id).expect(200);
     expect(Object.keys(response.body).sort()).toEqual(['course', 'modules'].sort());
     expect(Object.keys(response.body.course).sort()).toEqual(
-      ['description', 'id', 'status', 'title'].sort(),
+      ['description', 'id', 'status', 'thumbnail', 'title'].sort(),
     );
     expect(response.body.course).toEqual({
       id: course.id,
       title: courseTitle,
       description: null,
+      thumbnail: { key: null },
       status: ContentStatus.DRAFT,
     });
     expect(response.body.modules.map((module: { id: string }) => module.id)).toEqual([

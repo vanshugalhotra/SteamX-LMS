@@ -1,3 +1,4 @@
+import { toCourseThumbnail } from '../courses/course-thumbnail.mapper.js';
 import type {
   CourseOutlineLessonDto,
   CourseOutlineModuleDto,
@@ -14,6 +15,7 @@ export function toCourseOutlineResponse(
       id: course.id,
       title: course.title,
       description: course.description,
+      thumbnail: toCourseThumbnail(course),
       status: course.status,
     },
     modules: course.modules.map((module): CourseOutlineModuleDto => ({

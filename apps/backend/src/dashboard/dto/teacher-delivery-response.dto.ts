@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { CourseThumbnailDto } from '../../curriculum/courses/dto/course-thumbnail.dto.js';
 import { RELEASE_NUDGE_TYPES, type ReleaseNudge } from '../dashboard.types.js';
 
 export class TeacherDeliveryResponseDto {
@@ -16,6 +17,9 @@ export class TeacherDeliveryResponseDto {
 
   @ApiProperty()
   courseTitle!: string;
+
+  @ApiProperty({ type: CourseThumbnailDto })
+  courseThumbnail!: CourseThumbnailDto;
 
   @ApiProperty({ format: 'uuid' })
   schoolId!: string;

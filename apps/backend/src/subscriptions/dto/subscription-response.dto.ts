@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { CourseThumbnailDto } from '../../curriculum/courses/dto/course-thumbnail.dto.js';
 import { SubscriptionStatus } from '../../entitlement/subscription-term.js';
 
 export class SubscriptionNextTermDto {
@@ -24,6 +25,9 @@ export class SubscriptionResponseDto {
 
   @ApiProperty()
   courseTitle!: string;
+
+  @ApiProperty({ type: CourseThumbnailDto })
+  courseThumbnail!: CourseThumbnailDto;
 
   @ApiProperty({ format: 'date' })
   startDate!: string;
