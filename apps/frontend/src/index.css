@@ -694,7 +694,8 @@
   gap: 0.75rem;
   border-bottom: 1px solid var(--color-neutral-300);
   background: var(--color-white);
-  padding: 0.5rem;
+  /* The fullscreen button sits over the right end. */
+  padding: 0.5rem 3.25rem 0.5rem 0.5rem;
 }
 
 .protected-pdf-scroll {

@@ -29,7 +29,7 @@ export function AssetUsageList({ usedIn, tint }: AssetUsageListProps) {
           description="Open a lesson and choose this asset from the Asset Library to add it."
         />
       ) : (
-        <ul className="-mx-3 mt-3 divide-y divide-border">
+        <ul className="-mx-3 mt-3 -mb-3 divide-y divide-border">
           {usedIn.items.map((item) => (
             <li key={item.lessonId}>
               <Link

@@ -24,7 +24,7 @@ import {
   type AssetFileStatusFilter,
 } from '../config/assets.config';
 import type { AssetListParams } from '../model/types';
-import { useAssets } from '../queries';
+import { PROCESSING_REFRESH_MS, useAssets } from '../queries';
 
 const TIPS = [
   'Replacing a file changes it in every lesson and every school. Keep your own copy of the old file.',
@@ -38,12 +38,20 @@ const TIPS = [
  */
 function useFileStatusTabs(scope: Pick<AssetListParams, 'type' | 'status'>) {
   const params = { ...scope, page: 1, limit: 1 };
+  const processing = useAssets({ ...params, fileStatus: 'PROCESSING' });
+  // A finished file moves to another tab, so the other counts refresh once more after the last one.
+  const options = {
+    refetchInterval: ({ state }: { state: { dataUpdatedAt: number } }) =>
+      (processing.data?.total ?? 0) > 0 || processing.dataUpdatedAt > state.dataUpdatedAt
+        ? PROCESSING_REFRESH_MS
+        : false,
+  };
   const totals: Record<AssetFileStatusFilter, number | undefined> = {
-    ALL: useAssets(params).data?.total,
-    READY: useAssets({ ...params, fileStatus: 'READY' }).data?.total,
-    PROCESSING: useAssets({ ...params, fileStatus: 'PROCESSING' }).data?.total,
-    UPLOADING: useAssets({ ...params, fileStatus: 'UPLOADING' }).data?.total,
-    FAILED: useAssets({ ...params, fileStatus: 'FAILED' }).data?.total,
+    ALL: useAssets(params, options).data?.total,
+    READY: useAssets({ ...params, fileStatus: 'READY' }, options).data?.total,
+    PROCESSING: processing.data?.total,
+    UPLOADING: useAssets({ ...params, fileStatus: 'UPLOADING' }, options).data?.total,
+    FAILED: useAssets({ ...params, fileStatus: 'FAILED' }, options).data?.total,
   };
   return ASSET_FILE_STATUS_FILTERS.map((filter) => ({ ...filter, count: totals[filter.value] }));
 }

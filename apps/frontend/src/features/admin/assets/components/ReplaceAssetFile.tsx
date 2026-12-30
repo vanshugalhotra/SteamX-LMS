@@ -98,7 +98,8 @@ export function ReplaceAssetFile({ asset, upload, blockedReason }: ReplaceAssetF
         {phase === 'failed' && upload.error && <ActionError failure={upload.error} />}
         {file && validatedFile && (
           <p className="wrap-anywhere text-sm font-medium text-neutral-900">
-            {file.name} <span className="font-normal text-neutral-600">({formatAssetSize(file.size)})</span>
+            {file.name}{' '}
+            <span className="font-normal text-neutral-600">({formatAssetSize(file.size)})</span>
           </p>
         )}
         <div className="flex flex-wrap gap-2">

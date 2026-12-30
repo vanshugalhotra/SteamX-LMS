@@ -49,7 +49,7 @@ export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; upload
         className="min-h-56 justify-center rounded-lg bg-neutral-50"
         icon={failed ? CircleAlert : getAssetPresentation(asset.type, asset.file?.mimeType).icon}
         iconClass={failed ? 'bg-danger-tint text-danger-ink' : undefined}
-        title={uploading ? 'Upload in progress' : 'No preview yet'}
+        title={uploading ? 'Upload in progress' : failed ? 'This file failed' : 'No preview yet'}
         description={uploading ? undefined : previewUnavailableMessage(asset.file, asset.type)}
       />
     );

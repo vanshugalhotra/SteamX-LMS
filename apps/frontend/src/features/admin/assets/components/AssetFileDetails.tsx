@@ -46,7 +46,7 @@ function Detail({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-w-0 items-start gap-3">
       <span
         aria-hidden="true"
         className={cn('grid size-10 shrink-0 place-items-center rounded-lg text-neutral-900', tint)}

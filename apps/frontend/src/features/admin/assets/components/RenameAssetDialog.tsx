@@ -57,7 +57,7 @@ export function RenameAssetDialog({
     dialogRef.current?.close();
   };
 
-  const submit = handleSubmit(async ({ title }) => {
+  const save = async ({ title }: Values) => {
     // An untouched form must not overwrite a title that changed while it was open.
     if (!isDirty || title === initialTitle) {
       close();
@@ -66,7 +66,7 @@ export function RenameAssetDialog({
     const message = await onSubmit(title);
     if (message) setError('title', { message });
     else close();
-  });
+  };
 
   return (
     <Modal
@@ -93,7 +93,7 @@ export function RenameAssetDialog({
         id={formId}
         noValidate
         onSubmit={(event) => {
-          void submit(event);
+          void handleSubmit(save)(event);
         }}
       >
         <FormRenderer

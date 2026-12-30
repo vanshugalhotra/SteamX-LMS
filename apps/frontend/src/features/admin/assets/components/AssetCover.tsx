@@ -35,7 +35,10 @@ const Video: Art = ({ solid }) => (
     <rect x="334" y="18" width="132" height="86" rx="8" className="fill-neutral-800" />
     <rect x="341" y="25" width="118" height="72" rx="4" className="fill-white" />
     <circle cx="400" cy="55" r="21" className={solid} />
-    <path d="M394 45.5q0-2.500 2.200-1.300l14.300 9q2 1.300 0 2.600l-14.300 9q-2.200 1.200-2.200-1.300z" className="fill-white" />
+    <path
+      d="M394 45.5q0-2.500 2.200-1.300l14.300 9q2 1.300 0 2.600l-14.300 9q-2.200 1.200-2.200-1.300z"
+      className="fill-white"
+    />
     <rect x="350" y="85" width="100" height="5" rx="2.5" className="fill-neutral-200" />
     <rect x="350" y="85" width="42" height="5" rx="2.5" className={solid} />
     <circle cx="392" cy="87.5" r="5" className="fill-neutral-800" />
