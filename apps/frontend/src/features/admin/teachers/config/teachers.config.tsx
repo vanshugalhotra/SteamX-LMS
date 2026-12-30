@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { KeyRound, School, UserRound, type LucideIcon } from 'lucide-react';
-import { AvatarInitial } from '@/components/ui/avatar-initial';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { NameCell } from '@/components/ui/name-cell';
 import { SteamxIdCell } from '../../users/components/SteamxIdCell';
 import { UserAccountBadges } from '../../users/components/UserAccountBadges';
 import type { UserListItem } from '../../users/model/types';
@@ -30,12 +30,7 @@ export function getTeacherColumns(
       key: 'teacher',
       header: 'Teacher',
       width: '2fr',
-      cell: (t) => (
-        <div className="flex min-w-0 items-center gap-3 @max-3xl:pr-12">
-          <AvatarInitial name={t.name} seed={t.id} />
-          <p className="truncate text-sm font-semibold text-neutral-900">{t.name}</p>
-        </div>
-      ),
+      cell: (t) => <NameCell id={t.id} name={t.name} className="@max-3xl:pr-12" />,
     },
     {
       key: 'steamxId',
@@ -57,12 +52,14 @@ export function getTeacherColumns(
       header: 'Email',
       width: '1.6fr',
       mobileLabel: true,
-      cell: (t) => <span className="truncate">{t.email ?? '-'}</span>,
+      className: 'wrap-anywhere',
+      cell: (t) => t.email ?? '-',
     },
     {
       key: 'status',
       header: 'Status',
-      width: '1.2fr',
+      // Room for the "Temporary password" badge.
+      width: 'minmax(8.5rem, 1.2fr)',
       cell: (t) => <UserAccountBadges user={t} />,
     },
     {

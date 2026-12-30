@@ -1,10 +1,8 @@
 import { useNavigate, useParams } from 'react-router';
-import { Card } from '@/components/ui/card';
 import { RecordError } from '@/components/ui/record-error';
 import { getErrorKind } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useUser } from '../../users/queries';
-import { AdminDirectory } from '../components/AdminDirectory';
 import { AdminForm } from '../components/AdminForm';
 import { AdminFormLayout } from '../components/AdminFormLayout';
 
@@ -26,7 +24,7 @@ export function AdminEditPage() {
   if (isPending) {
     content = (
       <div
-        className="h-64 rounded-xl bg-gray-100 motion-safe:animate-pulse"
+        className="h-150 rounded-lg bg-neutral-200 motion-safe:animate-pulse"
         role="status"
         aria-label="Loading admin"
       />
@@ -43,17 +41,6 @@ export function AdminEditPage() {
     );
   } else {
     content = <AdminForm key={user.id} admin={user} onCancel={backToList} />;
-  }
-
-  if (isPending || failed) {
-    content = (
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
-        <Card className="min-w-0">{content}</Card>
-        <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
-          <AdminDirectory currentId={user?.id} />
-        </div>
-      </div>
-    );
   }
 
   return (

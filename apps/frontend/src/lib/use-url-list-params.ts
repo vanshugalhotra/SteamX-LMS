@@ -1,6 +1,6 @@
 /**
  * List state (search, filters, sort, page) kept in the URL, so refresh, Back and shared links
- * restore it. One per page only: directories, panels and dialogs use useListParams instead.
+ * restore it. One per page only: panels and dialogs use useListParams instead.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';

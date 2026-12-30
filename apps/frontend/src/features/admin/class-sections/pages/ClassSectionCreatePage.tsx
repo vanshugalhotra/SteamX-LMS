@@ -14,12 +14,12 @@ export function ClassSectionCreatePage() {
   return (
     <ClassSectionFormLayout
       title="Add class section"
-      subtitle="Create a class (and optionally a section) inside a school."
+      subtitle="Create a class in a school, then add students to it."
       tag="New"
     >
       {preset.isLoading ? (
         <div
-          className="h-64 rounded-xl bg-gray-100 motion-safe:animate-pulse"
+          className="h-100 rounded-lg bg-neutral-200 motion-safe:animate-pulse"
           role="status"
           aria-label="Loading school"
         />

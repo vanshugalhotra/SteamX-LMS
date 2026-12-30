@@ -1,28 +1,30 @@
-import { School, UsersRound } from 'lucide-react';
+import { useState } from 'react';
+import { Pencil, School, Trash2, UsersRound } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { SearchBox } from '@/components/list/ListToolbar';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { DataTable } from '@/components/ui/data-table';
 import { PATHS } from '@/lib/paths';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
+import { ClassSectionDeleteDialog } from '../components/ClassSectionDeleteDialog';
 import {
   CLASS_SECTIONS_PAGE_SIZE,
   CLASS_SECTIONS_SEARCH_MAX_LENGTH,
   getClassSectionColumns,
 } from '../config/class-sections.config';
+import { classSectionLabel, type ClassSection } from '../model/types';
 import { useClassSections } from '../queries';
 
-const TIPS = [
-  'Create classes before you add students.',
-  'Use one naming style. “Grade 8” and “8” become two different classes.',
-  'Only an empty class can be deleted. Move its students first, including inactive ones.',
-];
-
 export function ClassSectionsPage() {
+  const navigate = useNavigate();
+  // Kept here, not in the row: a refreshed list can drop the row while the dialog is open.
+  const [deleting, setDeleting] = useState<ClassSection | null>(null);
   const list = useUrlListParams();
   const [schoolId, setSchoolId] = list.id('schoolId');
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useClassSections({
@@ -32,16 +34,39 @@ export function ClassSectionsPage() {
     schoolId,
   });
   const schoolNames = useSchoolNames();
-  const columns = getClassSectionColumns((id) => schoolNames.get(id) ?? '-');
+  const columns = getClassSectionColumns(
+    (id) => schoolNames.get(id) ?? '-',
+    (section) => (
+      <ActionMenu
+        label={`Actions for ${classSectionLabel(section)}`}
+        actions={[
+          {
+            label: 'Edit',
+            icon: Pencil,
+            onSelect: () => {
+              void navigate(PATHS.admin.classSectionEdit(section.id));
+            },
+          },
+          {
+            label: 'Delete',
+            icon: Trash2,
+            danger: true,
+            onSelect: () => {
+              setDeleting(section);
+            },
+          },
+        ]}
+      />
+    ),
+  );
 
   return (
     <div className="space-y-6">
       <ListPageHeader
         title="Class sections"
-        description="Classes and sections students are assigned to."
+        description="The classes in each school. Add them here before you add students."
         addLabel="Add class section"
         addTo={PATHS.admin.classSectionNew}
-        tips={TIPS}
       />
 
       <FilterBar>
@@ -91,6 +116,15 @@ export function ClassSectionsPage() {
           loadingLabel="Loading class sections"
         />
       </ListResults>
+      {deleting && (
+        <ClassSectionDeleteDialog
+          section={deleting}
+          open
+          onClose={() => {
+            setDeleting(null);
+          }}
+        />
+      )}
     </div>
   );
 }

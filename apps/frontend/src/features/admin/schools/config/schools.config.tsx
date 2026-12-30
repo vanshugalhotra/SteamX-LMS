@@ -115,7 +115,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           name: 'contactName',
           label: 'Contact person name',
           maxLength: SCHOOL_LIMITS.contactName,
-          placeholder: 'e.g. Asha Sharma',
+          placeholder: 'Full name',
         },
         {
           name: 'contactEmail',
@@ -123,7 +123,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           type: 'email',
           maxLength: SCHOOL_LIMITS.contactEmail,
           width: 'half',
-          placeholder: 'e.g. name@school.edu',
+          placeholder: 'Email address',
         },
         {
           name: 'contactPhone',
@@ -131,7 +131,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           type: 'tel',
           maxLength: SCHOOL_LIMITS.contactPhone,
           width: 'half',
-          placeholder: 'e.g. +91 98765 43210',
+          placeholder: 'Phone number',
         },
       ],
     },

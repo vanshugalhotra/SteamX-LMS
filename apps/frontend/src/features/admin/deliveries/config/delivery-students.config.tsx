@@ -2,6 +2,7 @@ import type { FilterOption } from '@/components/list/ListToolbar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { NameCell } from '@/components/ui/name-cell';
 import { SteamxIdCell } from '../../users/components/SteamxIdCell';
 import type { DeliveryEnrollment, DeliveryEnrollmentStatus } from '../model/types';
 
@@ -48,10 +49,11 @@ export function getDeliveryEnrollmentColumns(
       header: 'Student',
       width: '2fr',
       cell: (enrollment) => (
-        <div>
-          <p className="truncate text-sm font-semibold">{enrollment.name}</p>
-          <SteamxIdCell steamxId={enrollment.steamxId} />
-        </div>
+        <NameCell
+          id={enrollment.studentId}
+          name={enrollment.name}
+          detail={<SteamxIdCell steamxId={enrollment.steamxId} />}
+        />
       ),
     },
     {

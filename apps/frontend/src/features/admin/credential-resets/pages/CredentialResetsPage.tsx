@@ -11,7 +11,7 @@ import { DataTable } from '@/components/ui/data-table';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
 import { ResetCredentialDialog } from '../../users/components/ResetCredentialDialog';
-import { USER_STATUS_FILTERS } from '../../users/components/UserDirectory';
+import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import type { UserListItem } from '../../users/model/types';
 import { useUsers } from '../../users/queries';

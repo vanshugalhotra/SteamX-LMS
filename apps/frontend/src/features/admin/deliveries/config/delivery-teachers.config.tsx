@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { NameCell } from '@/components/ui/name-cell';
 import { formatDate } from '@/lib/date-helper';
 import type { DeliveryTeacher } from '../model/types';
 
@@ -15,13 +16,18 @@ export function getDeliveryTeacherColumns(
       header: 'Teacher',
       width: '2fr',
       cell: (teacher) => (
-        <div>
-          <p className="truncate text-sm font-semibold">{teacher.name}</p>
-          <p className="text-xs text-neutral-600">{teacher.steamxId}</p>
-          {teacher.accountStatus === 'INACTIVE' && (
-            <Badge variant="warning">Inactive: can&apos;t sign in</Badge>
-          )}
-        </div>
+        <NameCell
+          id={teacher.teacherId}
+          name={teacher.name}
+          detail={
+            <>
+              <p>{teacher.steamxId}</p>
+              {teacher.accountStatus === 'INACTIVE' && (
+                <Badge variant="warning">Inactive: can&apos;t sign in</Badge>
+              )}
+            </>
+          }
+        />
       ),
     },
     {

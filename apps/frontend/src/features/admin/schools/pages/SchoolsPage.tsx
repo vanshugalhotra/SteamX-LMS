@@ -1,7 +1,7 @@
 import { School as SchoolIcon } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
-import { DirectoryList } from '@/components/list/DirectoryList';
+import { CardList } from '@/components/list/CardList';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
@@ -10,9 +10,8 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { PATHS } from '@/lib/paths';
+import { SchoolCard } from '../components/SchoolCard';
 import { SchoolCardMenu } from '../components/SchoolCardMenu';
-import { SchoolDirectoryCard } from '../components/SchoolDirectoryCard';
-import { SchoolStatusBadge } from '../components/SchoolStatusBadge';
 import {
   SCHOOL_SORT_OPTIONS,
   SCHOOL_STATUS_FILTERS,
@@ -27,11 +26,8 @@ const countParams = (status: SchoolStatusFilter) => ({ page: 1, limit: 1, q: '',
 function schoolCard(school: School) {
   return {
     id: school.id,
-    title: school.name,
-    subtitle: <span className="font-semibold text-foreground">{school.code}</span>,
-    badge: <SchoolStatusBadge status={school.status} />,
     to: PATHS.admin.schoolView(school.id),
-    content: <SchoolDirectoryCard school={school} />,
+    content: <SchoolCard school={school} />,
     menu: <SchoolCardMenu school={school} />,
   };
 }
@@ -117,13 +113,13 @@ export function SchoolsPage() {
       )}
 
       <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
-        <DirectoryList
+        <CardList
           rows={data?.items}
           toCard={schoolCard}
           isPending={isPending}
           isError={isError}
           onRetry={() => void refetch()}
-          emptyMessage={
+          empty={
             <ListEmptyState
               icon={SchoolIcon}
               plural="schools"
@@ -135,8 +131,6 @@ export function SchoolsPage() {
           }
           error={error}
           loadingLabel="Loading schools"
-          cardLayout="featured"
-          columns={3}
         />
       </ListResults>
     </div>

@@ -24,7 +24,7 @@ vi.mock('../queries', () => ({
   useClassSection: detailMock,
   useCreateClassSection: () => ({ mutateAsync: createMock, isPending: false }),
   useUpdateClassSection: () => ({ mutateAsync: updateMock, isPending: false }),
-  useDeleteClassSection: () => ({ mutate: deleteMock, isPending: false }),
+  useDeleteClassSection: () => ({ mutateAsync: deleteMock }),
 }));
 vi.mock('../../schools/queries', () => ({
   useSchool: (id: string) => ({
@@ -159,10 +159,10 @@ describe('Class section pages', () => {
   it('requires confirmation before deleting', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.classSectionEdit(section.id));
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete Grade 8 - A?' });
+    await user.click(screen.getByRole('button', { name: 'Delete class section' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete “Grade 8 - A”?' });
     expect(dialog).toHaveAccessibleDescription(
-      'The class section will be deleted permanently. This cannot be undone.',
+      'Only a class section with no students can be deleted. This cannot be undone.',
     );
     expect(deleteMock).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));

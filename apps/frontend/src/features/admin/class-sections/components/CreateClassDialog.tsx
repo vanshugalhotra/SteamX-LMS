@@ -15,7 +15,10 @@ import type { ClassSection } from '../model/types';
 import { useCreateClassSection } from '../queries';
 
 // The school is already chosen in the student form.
-const FIELDS = getClassSectionFields(false).filter((field) => field.name !== 'schoolId');
+const FIELDS = getClassSectionFields(false)
+  .filter((field) => field.name !== 'schoolId')
+  // The dialog is too narrow for two columns.
+  .map((field) => ({ ...field, width: 'full' as const }));
 
 interface CreateClassDialogProps {
   schoolId: string;

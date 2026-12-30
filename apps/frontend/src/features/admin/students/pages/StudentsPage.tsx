@@ -12,7 +12,7 @@ import { useUrlListParams } from '@/lib/use-url-list-params';
 import { classSectionLabel } from '../../class-sections/model/types';
 import { useClassSection, useClassSectionSearch } from '../../class-sections/queries';
 import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
-import { USER_STATUS_FILTERS } from '../../users/components/UserDirectory';
+import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';

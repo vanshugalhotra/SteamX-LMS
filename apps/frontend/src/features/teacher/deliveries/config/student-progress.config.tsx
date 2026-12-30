@@ -1,7 +1,7 @@
-import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { NameCell } from '@/components/ui/name-cell';
 import { SteamxIdCell } from '@/features/admin/users/components/SteamxIdCell';
 import type { StudentProgress, StudentProgressSort } from '@/features/deliveries/model/types';
 import { PATHS } from '@/lib/paths';
@@ -40,19 +40,20 @@ export function getStudentProgressColumns({
     {
       key: 'student',
       header: 'Student',
-      width: '2fr',
+      // Room for the avatar and the "Temporary password" badge.
+      width: 'minmax(12.5rem, 2fr)',
       cell: (student) => (
-        <div>
-          <Link
-            to={PATHS.teacher.deliveryStudent(deliveryId, student.id)}
-            state={returnState}
-            className="block truncate text-sm font-semibold underline-offset-2 hover:underline"
-          >
-            {student.name}
-          </Link>
-          <SteamxIdCell steamxId={student.steamxId} />
-          {student.mustChangePassword && <Badge variant="warning">Temporary password</Badge>}
-        </div>
+        <NameCell
+          id={student.id}
+          name={student.name}
+          link={{ to: PATHS.teacher.deliveryStudent(deliveryId, student.id), state: returnState }}
+          detail={
+            <>
+              <SteamxIdCell steamxId={student.steamxId} />
+              {student.mustChangePassword && <Badge variant="warning">Temporary password</Badge>}
+            </>
+          }
+        />
       ),
     },
     {
@@ -101,7 +102,7 @@ export function getStudentProgressColumns({
       key: 'actions',
       header: '',
       // A fixed width keeps the header in line with the rows.
-      width: '15rem',
+      width: '13.5rem',
       className: 'md:justify-self-end',
       cell: (student) => (
         <div className="flex gap-2">

@@ -1,3 +1,4 @@
+import { BookOpen, Mail, School } from 'lucide-react';
 import { UserLivePreview } from '@/features/admin/users/components/UserLivePreview';
 import type { UserStatus } from '@/features/admin/users/model/types';
 
@@ -24,15 +25,22 @@ export function TeacherLivePreview({
   filledRequired,
   requiredFieldCount,
 }: TeacherLivePreviewProps) {
-  const details = [primaryAssignment.trim(), email.trim()].filter(Boolean).join(' · ');
-
   return (
     <UserLivePreview
       singular="teacher"
       userId={userId}
       name={name}
-      idLine={`${steamxId.trim() || 'ID assigned after creation'} · ${schoolName.trim() || 'School'}`}
-      details={details}
+      steamxId={steamxId}
+      details={[
+        { icon: School, label: 'School', value: schoolName, placeholder: 'No school chosen' },
+        { icon: Mail, label: 'Email', value: email, placeholder: 'No email added' },
+        {
+          icon: BookOpen,
+          label: 'Primary assignment',
+          value: primaryAssignment,
+          placeholder: 'No primary assignment',
+        },
+      ]}
       status={status}
       filledRequired={filledRequired}
       requiredFieldCount={requiredFieldCount}

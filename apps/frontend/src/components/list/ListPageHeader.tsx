@@ -8,7 +8,7 @@ interface ListPageHeaderProps {
   addLabel: string;
   addTo: string;
   /** Things to know about this page, behind an "i" button. */
-  tips: string[];
+  tips?: string[];
 }
 
 /** Banner at the top of a list page: what the list is and the button that adds to it. */
@@ -26,7 +26,7 @@ export function ListPageHeader({ title, description, addLabel, addTo, tips }: Li
       <div className="relative max-w-2xl">
         <div className="flex items-center gap-1">
           <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
-          <PageTips tips={tips} />
+          {tips && <PageTips tips={tips} />}
         </div>
         <p className="mt-1 text-sm">{description}</p>
       </div>
