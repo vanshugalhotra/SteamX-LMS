@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DeleteDialog } from '@/components/ui/delete-dialog';
-import type { User } from '../model/types';
+import { USER_ROLES } from '../model/roles';
+import type { User, UserRoleKey } from '../model/types';
 import { useDeleteUser } from '../queries';
 import { RenameSteamxIdDialog } from './RenameSteamxIdDialog';
 import { ResetCredentialDialog } from './ResetCredentialDialog';
@@ -37,22 +38,21 @@ function ActionRow({
 
 interface UserAccountActionsProps {
   user: User;
-  resource: 'Teacher' | 'Student' | 'Admin';
-  listPath: string;
+  role: UserRoleKey;
   /** The signed-in admin's own account: the backend rejects a reset or delete of yourself. */
   isSelf?: boolean;
 }
 
 export function UserAccountActions({
   user,
-  resource,
-  listPath,
+  role,
   isSelf = false,
 }: UserAccountActionsProps) {
   const navigate = useNavigate();
   const remove = useDeleteUser();
   const [open, setOpen] = useState<'rename' | 'reset' | 'delete' | null>(null);
-  const noun = resource.toLowerCase();
+  const { label, listPath } = USER_ROLES[role];
+  const noun = label.toLowerCase();
   const close = () => {
     setOpen(null);
   };
@@ -135,7 +135,7 @@ export function UserAccountActions({
       {open === 'reset' && <ResetCredentialDialog user={user} open onClose={close} />}
       <DeleteDialog
         open={open === 'delete'}
-        resource={resource}
+        resource={label}
         name={user.name}
         description={`The ${noun} account will be deleted permanently.`}
         onDelete={() => remove.mutateAsync(user.id)}

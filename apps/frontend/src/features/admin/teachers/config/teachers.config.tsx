@@ -1,11 +1,4 @@
-import type { ReactNode } from 'react';
 import { KeyRound, Power, School, UserRound, type LucideIcon } from 'lucide-react';
-import type { DataTableColumn } from '@/components/ui/data-table';
-import { NameCell } from '@/components/ui/name-cell';
-import { formatDate } from '@/lib/date-helper';
-import { SteamxIdCell } from '../../users/components/SteamxIdCell';
-import { UserAccountBadges } from '../../users/components/UserAccountBadges';
-import type { UserListItem } from '../../users/model/types';
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import { TEACHER_LIMITS, type TeacherFormValues } from '../model/schemas';
 import { useSchoolSearch } from '../../schools/queries';
@@ -21,58 +14,6 @@ export interface TeacherFieldGroup {
   description?: string;
   icon: LucideIcon;
   fields: FieldConfig<TeacherFormValues>[];
-}
-
-export function getTeacherColumns(
-  schoolName: (schoolId: string | null) => string,
-  menu: (user: UserListItem) => ReactNode,
-): DataTableColumn<UserListItem>[] {
-  return [
-    {
-      key: 'teacher',
-      header: 'Teacher',
-      width: '2fr',
-      cell: (t) => <NameCell id={t.id} name={t.name} detail={t.email} className="@max-3xl:pr-12" />,
-    },
-    {
-      key: 'steamxId',
-      interactive: true,
-      header: 'SteamX ID',
-      width: '1.5fr',
-      mobileLabel: true,
-      cell: (t) => <SteamxIdCell steamxId={t.steamxId} />,
-    },
-    {
-      key: 'school',
-      header: 'School',
-      width: '1.6fr',
-      mobileLabel: true,
-      cell: (t) => schoolName(t.schoolId),
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      // Room for the "Temporary password" badge.
-      width: 'minmax(8.5rem, 1.2fr)',
-      cell: (t) => <UserAccountBadges user={t} />,
-    },
-    {
-      key: 'createdAt',
-      header: 'Added',
-      width: 'minmax(6.5rem, .8fr)',
-      mobileLabel: true,
-      cell: (t) => formatDate(t.createdAt, 'en-GB'),
-    },
-    {
-      key: 'actions',
-      interactive: true,
-      header: '',
-      width: 'auto',
-      // On a phone it sits beside the name.
-      className: '@max-3xl:absolute @max-3xl:top-3.5 @max-3xl:right-3 @3xl:justify-self-end',
-      cell: menu,
-    },
-  ];
 }
 
 export function getTeacherFieldGroups(

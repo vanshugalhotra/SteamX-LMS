@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import type { User, UserListParams } from '../../users/model/types';
 
@@ -135,6 +136,24 @@ describe('Admins pages', () => {
     await user.click(within(slip).getByRole('button', { name: 'Done' }));
     await user.click(within(slip).getByRole('button', { name: 'Close anyway' }));
     expect(await screen.findByRole('heading', { name: 'Admins' })).toBeInTheDocument();
+  });
+
+  it('moves the focus to the field the server refused', async () => {
+    mocks.create.mockRejectedValue(
+      new ApiError(400, 'Validation failed', {
+        code: 'VALIDATION_ERROR',
+        details: [{ field: 'name', errors: ['Use a different name'] }],
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.adminNew);
+
+    await fillCreateForm(user);
+
+    expect(await screen.findByText('Use a different name')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveFocus();
+    });
   });
 
   it('sends only the fields that apply to admins on edit', async () => {

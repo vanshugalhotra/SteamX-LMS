@@ -204,6 +204,39 @@ describe('Teachers pages', () => {
     expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveValue('Alex Teacher edited');
   });
 
+  it('keeps the new status unsaved when the details save but the status is refused', async () => {
+    const user = userEvent.setup();
+    useUserMock.mockReturnValue({
+      data: { ...teacher, status: 'INACTIVE' },
+      isPending: false,
+      error: null,
+      refetch: refetchMock,
+    });
+    updateMock.mockResolvedValue(teacher);
+    statusMock.mockRejectedValueOnce(
+      new ApiError(409, 'School inactive', { code: 'SCHOOL_INACTIVE' }),
+    );
+    renderPage(PATHS.admin.teacherEdit(teacher.id));
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), ' edited');
+    await user.click(screen.getByRole('radio', { name: 'Active' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(
+      await screen.findByText(/Details saved, but the status was not changed/),
+    ).toBeInTheDocument();
+    expect(updateMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveValue('Alex Teacher edited');
+    expect(screen.getByRole('radio', { name: 'Active' })).toBeChecked();
+
+    // The status is still an unsaved change, so saving again sends it again.
+    statusMock.mockResolvedValueOnce(teacher);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(statusMock).toHaveBeenCalledTimes(2);
+    });
+    expect(statusMock).toHaveBeenLastCalledWith({ id: teacher.id, status: 'ACTIVE' });
+  });
+
   it('asks before saving a deactivation', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.teacherEdit(teacher.id));

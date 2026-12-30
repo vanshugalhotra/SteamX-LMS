@@ -12,13 +12,13 @@ import { useUrlListParams } from '@/lib/use-url-list-params';
 import { classSectionLabel } from '../../class-sections/model/types';
 import { useClassSection, useClassSectionSearch } from '../../class-sections/queries';
 import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
+import { getUserColumns } from '../../users/config/user-columns';
 import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
 import { useUserRowActions } from '../../users/use-user-row-actions';
 import {
-  getStudentColumns,
   STUDENTS_PAGE_SIZE,
   STUDENTS_SEARCH_MAX_LENGTH,
 } from '../config/students.config';
@@ -26,7 +26,6 @@ import {
 const STATUS_FILTERS = USER_STATUS_FILTERS('students');
 
 const TIPS = [
-  'Search before you add a student. Duplicate accounts can’t be merged.',
   'To block someone, set them to Inactive and reset their password.',
 ];
 
@@ -56,10 +55,7 @@ export function StudentsPage() {
   });
   const schoolNames = useSchoolNames();
   const rowActions = useUserRowActions('student', PATHS.admin.studentEdit);
-  const columns = getStudentColumns(
-    (id) => (id ? (schoolNames.get(id) ?? '-') : '-'),
-    rowActions.menu,
-  );
+  const columns = getUserColumns({ role: 'student', menu: rowActions.menu, schoolNames });
 
   return (
     <div className="space-y-6">

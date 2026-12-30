@@ -10,13 +10,13 @@ import { DataTable } from '@/components/ui/data-table';
 import { PATHS } from '@/lib/paths';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
+import { getUserColumns } from '../../users/config/user-columns';
 import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
 import { useUserRowActions } from '../../users/use-user-row-actions';
 import {
-  getTeacherColumns,
   TEACHERS_PAGE_SIZE,
   TEACHERS_SEARCH_MAX_LENGTH,
 } from '../config/teachers.config';
@@ -24,7 +24,6 @@ import {
 const STATUS_FILTERS = USER_STATUS_FILTERS('teachers');
 
 const TIPS = [
-  'Search before you add a teacher. Duplicate accounts can’t be merged.',
   'Before you deactivate a teacher, add a replacement to their deliveries.',
 ];
 
@@ -48,10 +47,7 @@ export function TeachersPage() {
   });
   const schoolNames = useSchoolNames();
   const rowActions = useUserRowActions('teacher', PATHS.admin.teacherEdit);
-  const columns = getTeacherColumns(
-    (id) => (id ? (schoolNames.get(id) ?? '-') : '-'),
-    rowActions.menu,
-  );
+  const columns = getUserColumns({ role: 'teacher', menu: rowActions.menu, schoolNames });
 
   return (
     <div className="space-y-6">

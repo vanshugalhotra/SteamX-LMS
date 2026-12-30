@@ -10,6 +10,7 @@ import { DataTable } from '@/components/ui/data-table';
 import { useSession } from '@/features/auth/queries';
 import { PATHS } from '@/lib/paths';
 import { useUrlListParams } from '@/lib/use-url-list-params';
+import { getUserColumns } from '../../users/config/user-columns';
 import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
@@ -18,7 +19,6 @@ import { useUserRowActions } from '../../users/use-user-row-actions';
 import {
   ADMINS_PAGE_SIZE,
   ADMINS_SEARCH_MAX_LENGTH,
-  getAdminColumns,
 } from '../config/admins.config';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('admins');
@@ -43,7 +43,7 @@ export function AdminsPage() {
   });
   const session = useSession();
   const rowActions = useUserRowActions('admin', PATHS.admin.adminEdit, session?.id);
-  const columns = getAdminColumns(rowActions.menu);
+  const columns = getUserColumns({ role: 'admin', menu: rowActions.menu });
 
   return (
     <div className="space-y-6">

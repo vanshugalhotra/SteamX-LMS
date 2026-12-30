@@ -1,8 +1,8 @@
 import { useNavigate } from 'react-router';
 import { PATHS } from '@/lib/paths';
 import { usePresetSchool } from '@/features/admin/schools/use-preset-school';
+import { UserFormLayout } from '../../users/components/UserFormLayout';
 import { TeacherForm } from '../components/TeacherForm';
-import { TeacherFormLayout } from '../components/TeacherFormLayout';
 
 export function TeacherCreatePage() {
   const navigate = useNavigate();
@@ -12,7 +12,8 @@ export function TeacherCreatePage() {
   };
 
   return (
-    <TeacherFormLayout
+    <UserFormLayout
+      role="teacher"
       title="Add new teacher"
       subtitle="Create a teacher account for a school."
       tag="New"
@@ -26,6 +27,6 @@ export function TeacherCreatePage() {
       ) : (
         <TeacherForm presetSchool={preset.school} onDone={backToList} onCancel={backToList} />
       )}
-    </TeacherFormLayout>
+    </UserFormLayout>
   );
 }
