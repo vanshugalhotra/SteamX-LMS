@@ -74,4 +74,6 @@ audience filter. Admin only: `releaseCount` covers all schools. Each lesson has 
 ## Course list
 
 `GET /courses`: `q` matches the title; filter `status`; sort `title` (default), `created` or `updated`.
+Each item also has `moduleCount`, `lessonCount`, `publishedLessonCount` and `archivedLessonCount`. The first
+two count every status.
 Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

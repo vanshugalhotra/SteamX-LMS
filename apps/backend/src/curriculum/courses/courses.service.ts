@@ -15,10 +15,11 @@ import type { PaginationResponseDto } from '../../common/pagination/pagination-r
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
 import { changeContentStatus } from '../content-status.js';
 import type { CourseListQueryDto } from './dto/course-list-query.dto.js';
+import type { CourseListItemDto } from './dto/course-list-response.dto.js';
 import type { CourseResponseDto } from './dto/course-response.dto.js';
 import type { CreateCourseDto } from './dto/create-course.dto.js';
 import type { UpdateCourseDto } from './dto/update-course.dto.js';
-import { toCourseResponse } from './courses.mapper.js';
+import { toCourseListItem, toCourseResponse } from './courses.mapper.js';
 import { CoursesRepository } from './courses.repository.js';
 
 @Injectable()
@@ -47,15 +48,16 @@ export class CoursesService {
   // GET /courses — List courses
   // ─────────────────────────────────────────
 
-  /** Lists global courses using the requested filters and pagination. */
+  /** Lists global courses, with their module and lesson counts, using the filters and pagination. */
   async findMany(
     actor: AuthContext,
     query: CourseListQueryDto,
-  ): Promise<PaginationResponseDto<CourseResponseDto>> {
+  ): Promise<PaginationResponseDto<CourseListItemDto>> {
     assertPlatformStaff(actor);
     const { items, total } = await this.courses.findMany(query);
+    const counts = await this.courses.findContentCounts(items.map(({ id }) => id));
     return paginate(
-      items.map((course) => toCourseResponse(course)),
+      items.map((course) => toCourseListItem(course, counts.get(course.id))),
       query.page,
       query.limit,
       total,

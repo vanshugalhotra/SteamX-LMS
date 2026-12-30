@@ -250,6 +250,58 @@ describe('Courses endpoints (e2e)', () => {
     expect(draft.body.total).toBe(3);
   });
 
+  it('counts the modules and lessons of each listed course', async () => {
+    const cookie = await loginAsCookie(app, fixture.admin);
+    const q = `Counts ${randomUUID().slice(0, 8)}`;
+    const empty = await createCourseRecord(`${q} A`, new Date());
+    const filled = await createCourseRecord(`${q} B`, new Date());
+    await prisma.course.update({
+      where: { id: filled.id },
+      data: { status: ContentStatus.ACTIVE },
+    });
+    const module = await prisma.module.create({
+      data: {
+        courseId: filled.id,
+        title: 'Module',
+        position: 1,
+        status: ContentStatus.ACTIVE,
+      },
+    });
+    const statuses = [
+      ContentStatus.ACTIVE,
+      ContentStatus.ACTIVE,
+      ContentStatus.DRAFT,
+      ContentStatus.ARCHIVED,
+    ];
+    await prisma.lesson.createMany({
+      data: statuses.map((status, index) => ({
+        courseId: filled.id,
+        moduleId: module.id,
+        title: `Lesson ${index + 1}`,
+        position: index + 1,
+        status,
+      })),
+    });
+
+    const response = await getCourses(cookie, { q }).expect(200);
+    expect(response.body.items).toMatchObject([
+      {
+        id: empty.id,
+        moduleCount: 0,
+        lessonCount: 0,
+        publishedLessonCount: 0,
+        archivedLessonCount: 0,
+      },
+      {
+        id: filled.id,
+        moduleCount: 1,
+        lessonCount: 4,
+        publishedLessonCount: 2,
+        archivedLessonCount: 1,
+      },
+    ]);
+  });
+
   it('changes status only along allowed transitions and reports conflicts safely', async () => {
     const cookie = await loginAsCookie(app, fixture.admin);
     const course = await createCourse(cookie, `Status ${randomUUID().slice(0, 8)}`);

@@ -14,6 +14,15 @@ export interface Course {
   updatedAt: string;
 }
 
+/** A course in the list, with what is inside it. */
+export interface CourseListItem extends Course {
+  /** Modules and lessons in any status. */
+  moduleCount: number;
+  lessonCount: number;
+  publishedLessonCount: number;
+  archivedLessonCount: number;
+}
+
 export interface CourseListParams {
   page: number;
   limit: number;

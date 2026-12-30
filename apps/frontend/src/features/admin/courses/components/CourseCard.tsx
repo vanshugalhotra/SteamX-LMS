@@ -1,14 +1,12 @@
 import { ArrowRight, FileText, Layers, type LucideIcon } from 'lucide-react';
 import { COURSE_THUMBNAILS, courseThumbnailKey } from '@/components/course/course-thumbnails';
-import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate } from '@/lib/date-helper';
 import { cn } from '@/lib/utils';
-import type { Course } from '../model/types';
-import { useCourseOutline } from '../queries';
+import type { CourseListItem } from '../model/types';
 import { CourseCardContent } from './CourseCardContent';
 
 /** Content of a course card. The list makes the whole card a link to the curriculum. */
-export function CourseCard({ course }: { course: Course }) {
+export function CourseCard({ course }: { course: CourseListItem }) {
   const thumbnail = courseThumbnailKey(course);
 
   return (
@@ -20,10 +18,7 @@ export function CourseCard({ course }: { course: Course }) {
         status={course.status}
       />
 
-      <CourseContents
-        courseId={course.id}
-        barClass={course.status === 'ARCHIVED' ? undefined : COURSE_THUMBNAILS[thumbnail].bar}
-      />
+      <CourseContents course={course} barClass={COURSE_THUMBNAILS[thumbnail].bar} />
 
       <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3">
         <span className="text-xs text-neutral-500">
@@ -46,52 +41,32 @@ export function CourseCard({ course }: { course: Course }) {
 }
 
 /** What is inside the course, and how much of it is published. */
-function CourseContents({
-  courseId,
-  barClass,
-}: {
-  courseId: string;
-  /** Left out for an archived course: its lessons are archived too, so there is no progress. */
-  barClass: string | undefined;
-}) {
-  const { data: outline, isPending } = useCourseOutline(courseId);
-
-  if (isPending) {
-    return (
-      <div className="space-y-3 px-5 pb-5">
-        <Skeleton className="h-5 w-40" />
-        <Skeleton className="h-5 w-full" />
-      </div>
-    );
-  }
-  if (!outline) {
-    return <p className="px-5 pb-5 text-sm text-neutral-500">Lesson counts unavailable</p>;
-  }
-
-  const lessons = outline.modules.flatMap((module) => module.lessons);
-  const current = lessons.filter((lesson) => lesson.status !== 'ARCHIVED');
-  const published = current.filter((lesson) => lesson.status === 'ACTIVE').length;
+function CourseContents({ course, barClass }: { course: CourseListItem; barClass: string }) {
+  const { moduleCount, lessonCount, publishedLessonCount: published } = course;
+  // Archived lessons are retired, so they do not count as work left to publish.
+  const current = lessonCount - course.archivedLessonCount;
 
   return (
     <div className="px-5 pb-5">
       <div className="flex flex-wrap gap-x-5 gap-y-1">
-        <Count icon={Layers} value={outline.modules.length} one="module" many="modules" />
-        <Count icon={FileText} value={lessons.length} one="lesson" many="lessons" />
+        <Count icon={Layers} value={moduleCount} one="module" many="modules" />
+        <Count icon={FileText} value={lessonCount} one="lesson" many="lessons" />
       </div>
-      {barClass && (
+      {/* An archived course is retired, so there is nothing left to publish. */}
+      {course.status !== 'ARCHIVED' && (
         <div className="mt-3">
           <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-neutral-200">
             <div
               className={cn('h-full rounded-full', barClass)}
-              style={{ width: `${String(current.length && (published / current.length) * 100)}%` }}
+              style={{ width: `${String(current && (published / current) * 100)}%` }}
             />
           </div>
           <p className="mt-1.5 text-xs text-neutral-600">
-            {current.length === 0
+            {current === 0
               ? 'No lessons to publish yet'
-              : published === current.length
+              : published === current
                 ? 'All lessons published'
-                : `${String(published)} of ${String(current.length)} lessons published`}
+                : `${String(published)} of ${String(current)} lessons published`}
           </p>
         </div>
       )}

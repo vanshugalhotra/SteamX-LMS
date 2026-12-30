@@ -16,7 +16,7 @@ import {
 } from '../config/courses.config';
 import { CourseCard } from '../components/CourseCard';
 import { CourseCardMenu } from '../components/CourseCardMenu';
-import type { Course, CourseStatusFilter } from '../model/types';
+import type { CourseListItem, CourseStatusFilter } from '../model/types';
 import { useCourses } from '../queries';
 
 const TIPS = [
@@ -30,7 +30,7 @@ const countParams = (status: CourseStatusFilter) => ({
   status: status === 'ALL' ? undefined : status,
 });
 
-function courseCard(course: Course) {
+function courseCard(course: CourseListItem) {
   return {
     id: course.id,
     to: PATHS.admin.courseCurriculum(course.id),
