@@ -26,8 +26,8 @@ function Detail({
         <Icon className="size-5" strokeWidth={1.75} />
       </span>
       <div className="min-w-0 text-sm">
-        <dt className="text-neutral-600">{label}</dt>
-        <dd className="mt-0.5 wrap-break-word font-medium text-neutral-900">
+        <dt className="text-xs text-neutral-500">{label}</dt>
+        <dd className="mt-0.5 wrap-anywhere font-medium text-neutral-900">
           {children ?? <span className="font-normal text-neutral-500">Not added</span>}
         </dd>
       </div>
@@ -35,31 +35,31 @@ function Detail({
   );
 }
 
-export function SchoolDetailsCard({ school }: { school: School }) {
+export function SchoolDetailsCard({ school, tint }: { school: School; tint: string }) {
   const { contactEmail, contactPhone } = school;
 
   return (
-    <Card>
+    <Card className="h-full">
       <h2 className="text-lg font-semibold">Address and contact</h2>
-      <dl className="mt-5 grid gap-6 sm:grid-cols-2">
-        <Detail icon={MapPin} tint="bg-coral-200" label="Address">
+      <dl className="mt-5 grid gap-x-6 gap-y-7 sm:grid-cols-2">
+        <Detail icon={MapPin} tint={tint} label="Address">
           {school.streetAddress && <span className="block">{school.streetAddress}</span>}
           <span className="block">
             {school.city}, {school.state} {school.postalCode}
           </span>
           <span className="block">{school.country}</span>
         </Detail>
-        <Detail icon={UserRound} tint="bg-yellow-200" label="Contact person">
+        <Detail icon={UserRound} tint={tint} label="Contact person">
           {school.contactName}
         </Detail>
-        <Detail icon={Mail} tint="bg-teal-200" label="Email">
+        <Detail icon={Mail} tint={tint} label="Email">
           {contactEmail && (
             <a href={`mailto:${contactEmail}`} className={linkClass}>
               {contactEmail}
             </a>
           )}
         </Detail>
-        <Detail icon={Phone} tint="bg-magenta-200" label="Phone">
+        <Detail icon={Phone} tint={tint} label="Phone">
           {contactPhone && (
             <a href={`tel:${contactPhone}`} className={linkClass}>
               {contactPhone}

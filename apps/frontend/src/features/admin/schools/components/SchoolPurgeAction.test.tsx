@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
+import { TestRouter } from '@/test/TestRouter';
 import { userKeys } from '@/features/admin/users/queries';
 import type { School, SchoolPurgeResponse } from '../model/types';
 import { schoolKeys } from '../queries';
@@ -63,7 +64,9 @@ function renderAction(currentSchool = school) {
   const onPurged = vi.fn();
   render(
     <QueryClientProvider client={queryClient}>
-      <SchoolPurgeAction school={currentSchool} onPurged={onPurged} />
+      <TestRouter>
+        <SchoolPurgeAction school={currentSchool} onPurged={onPurged} />
+      </TestRouter>
     </QueryClientProvider>,
   );
   return { queryClient, invalidate, remove, onPurged };

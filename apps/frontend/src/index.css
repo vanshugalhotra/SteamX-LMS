@@ -119,6 +119,29 @@
   --color-magenta-800: color-mix(in srgb, var(--color-category-magenta) 48%, var(--color-black));
   --color-magenta-900: color-mix(in srgb, var(--color-category-magenta) 35%, var(--color-black));
 
+  /* More logo hues at the same mid-tone, for the school screens only. Red and green could be read as
+     a status elsewhere. */
+  --color-category-blue: #3f83e6;
+  --color-blue-100: color-mix(in srgb, var(--color-category-blue) 14%, var(--color-white));
+  --color-blue-200: color-mix(in srgb, var(--color-category-blue) 26%, var(--color-white));
+  --color-blue-300: color-mix(in srgb, var(--color-category-blue) 42%, var(--color-white));
+  --color-blue-500: var(--color-category-blue);
+  --color-category-purple: #8a5fd9;
+  --color-purple-100: color-mix(in srgb, var(--color-category-purple) 14%, var(--color-white));
+  --color-purple-200: color-mix(in srgb, var(--color-category-purple) 26%, var(--color-white));
+  --color-purple-300: color-mix(in srgb, var(--color-category-purple) 42%, var(--color-white));
+  --color-purple-500: var(--color-category-purple);
+  --color-category-red: #e8505f;
+  --color-red-100: color-mix(in srgb, var(--color-category-red) 14%, var(--color-white));
+  --color-red-200: color-mix(in srgb, var(--color-category-red) 26%, var(--color-white));
+  --color-red-300: color-mix(in srgb, var(--color-category-red) 42%, var(--color-white));
+  --color-red-500: var(--color-category-red);
+  --color-category-green: #4fae5b;
+  --color-green-100: color-mix(in srgb, var(--color-category-green) 14%, var(--color-white));
+  --color-green-200: color-mix(in srgb, var(--color-category-green) 26%, var(--color-white));
+  --color-green-300: color-mix(in srgb, var(--color-category-green) 42%, var(--color-white));
+  --color-green-500: var(--color-category-green);
+
   /* Legacy names still used by pages. Each points at a token above so pages follow the guide until
      they are migrated. Do not use them in new code. */
   --color-ink: var(--color-neutral-900);

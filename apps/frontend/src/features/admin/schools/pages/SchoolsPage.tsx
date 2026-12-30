@@ -22,18 +22,14 @@ import { useSchools } from '../queries';
 
 const countParams = (status: SchoolStatusFilter) => ({ page: 1, limit: 1, q: '', status });
 
-const SCHOOL_CARD_ACCENTS = ['coral', 'yellow', 'magenta'] as const;
-
-function schoolCard(school: School, index: number) {
-  const accent = SCHOOL_CARD_ACCENTS[index % SCHOOL_CARD_ACCENTS.length];
-
+function schoolCard(school: School) {
   return {
     id: school.id,
     title: school.name,
     subtitle: <span className="font-semibold text-foreground">{school.code}</span>,
     badge: <SchoolStatusBadge status={school.status} />,
     to: PATHS.admin.schoolView(school.id),
-    content: <SchoolDirectoryCard school={school} accent={accent} />,
+    content: <SchoolDirectoryCard school={school} />,
     menu: <SchoolCardMenu school={school} />,
   };
 }

@@ -1,39 +1,65 @@
-import { Pencil } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { CalendarDays, MapPin, Pencil } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button-link';
-import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { formatDate } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
+import { cn } from '@/lib/utils';
+import { schoolPalette } from '../config/school-palettes';
 import type { School } from '../model/types';
+import { SchoolIllustration } from './SchoolIllustration';
 import { SchoolStatusBadge } from './SchoolStatusBadge';
 
+/** The cover of the school's card, so the page is recognisable as the school that was clicked. */
 export function SchoolBanner({ school }: { school: School }) {
+  const palette = schoolPalette(school);
+
   return (
-    <BrandBackdrop className="rounded-3xl p-6 text-neutral-900 lg:p-8">
-      <div className="relative space-y-5">
-        <div className="flex min-w-0 max-w-2xl flex-col gap-4 sm:flex-row sm:items-center">
-          <span
-            aria-hidden="true"
-            className="grid size-16 shrink-0 place-items-center rounded-lg bg-white font-heading text-2xl font-semibold"
-          >
-            {school.name.charAt(0).toUpperCase()}
+    <header
+      className={cn(
+        'relative isolate overflow-hidden rounded-lg border border-border text-neutral-900',
+        palette.tint,
+      )}
+    >
+      <div className="p-5 sm:p-6 xl:min-h-60 xl:max-w-[56%] xl:p-8 xl:pb-12">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-sm bg-white px-2 py-0.5 text-xs font-semibold">
+            <span className="sr-only">School code </span>
+            {school.code}
           </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge>{school.code}</Badge>
-              <SchoolStatusBadge status={school.status} />
-            </div>
-            <h1 className="mt-2 wrap-break-word text-2xl font-semibold">{school.name}</h1>
-            <p className="mt-1 text-sm">
-              {school.city}, {school.state} · Added {formatDate(school.createdAt, 'en-GB')}
-            </p>
-          </div>
+          <SchoolStatusBadge status={school.status} className="bg-white" />
         </div>
-        <ButtonLink variant="brand" className="rounded-full" to={PATHS.admin.schoolEdit(school.id)}>
-          <Pencil className="size-4" aria-hidden="true" />
+        <h1 className="mt-3 wrap-anywhere text-xl font-semibold sm:text-2xl">{school.name}</h1>
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-neutral-700">
+          <p className="flex items-start gap-1.5">
+            <MapPin className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              {school.city}, {school.state}
+            </span>
+          </p>
+          <p className="flex items-start gap-1.5">
+            <CalendarDays
+              className="mt-0.5 size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>Added {formatDate(school.createdAt, 'en-GB')}</span>
+          </p>
+        </div>
+        <ButtonLink
+          variant="brand"
+          className="mt-6 rounded-full"
+          to={PATHS.admin.schoolEdit(school.id)}
+        >
+          <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
           Edit school
         </ButtonLink>
       </div>
-    </BrandBackdrop>
+      {/* Below the text until there is room for both side by side. */}
+      <SchoolIllustration
+        palette={palette}
+        active={school.status === 'ACTIVE'}
+        scene="banner"
+        className="h-32 xl:absolute xl:inset-0 xl:-z-10 xl:h-full"
+      />
+    </header>
   );
 }

@@ -79,7 +79,7 @@ export function useDeleteSchool() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteSchool,
-    // Lists only: the edit page is still open, and refetching the deleted school would return 404.
+    // Lists only: the school's page is still open, and refetching the deleted school would return 404.
     ...refreshAfterDelete(() => queryClient.invalidateQueries({ queryKey: schoolKeys.lists() })),
   });
 }

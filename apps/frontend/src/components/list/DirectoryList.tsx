@@ -58,11 +58,13 @@ export function DirectoryList<T>({
         ? 'md:grid-cols-2'
         : 'sm:grid-cols-2 xl:grid-cols-3';
 
+  const gridClass = cn('grid', cardLayout === 'featured' ? 'gap-4' : 'gap-3', gridColumns);
+
   if (isPending) {
     return (
-      <div className={cn('grid gap-3', gridColumns)} role="status" aria-label={loadingLabel}>
+      <div className={gridClass} role="status" aria-label={loadingLabel}>
         {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className={cardLayout === 'featured' ? 'h-72' : 'h-18'} />
+          <Skeleton key={i} className={cardLayout === 'featured' ? 'h-92' : 'h-18'} />
         ))}
       </div>
     );
@@ -86,7 +88,7 @@ export function DirectoryList<T>({
           <ListError error={error} onRetry={onRetry} />
         </div>
       )}
-      <ul className={cn('grid gap-3', gridColumns)}>
+      <ul className={gridClass}>
         {rows.map((row, index) => {
           const card = toCard(row, index);
           const current = card.id === currentId;
