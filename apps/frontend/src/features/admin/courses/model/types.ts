@@ -1,5 +1,6 @@
 // TODO: these mirror the backend DTOs by hand. Generate them from Swagger
 // (or share a typed API client) so they cannot drift.
+import type { CourseThumbnail, CourseThumbnailKey } from '@/components/course/course-thumbnails';
 import type { ContentStatus } from '@/lib/content-status';
 import type { LessonAudience } from '@/features/admin/modules/lessons/model/types';
 
@@ -7,6 +8,7 @@ export interface Course {
   id: string;
   title: string;
   description: string | null;
+  thumbnail: CourseThumbnail;
   status: ContentStatus;
   createdAt: string;
   updatedAt: string;
@@ -27,11 +29,13 @@ export type CourseStatusFilter = ContentStatus | 'ALL';
 export interface CreateCoursePayload {
   title: string;
   description?: string | null;
+  thumbnailKey?: CourseThumbnailKey;
 }
 
 export interface UpdateCoursePayload {
   title?: string;
   description?: string | null;
+  thumbnailKey?: CourseThumbnailKey;
 }
 
 export interface CourseOutlineLesson {

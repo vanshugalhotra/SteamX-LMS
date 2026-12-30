@@ -9,9 +9,11 @@ const {
   updateMutateAsync,
   updateStatusMutateAsync,
   sameTitleCourse,
+  thumbnailUsage,
   toastSuccess,
 } = vi.hoisted(() => ({
   sameTitleCourse: vi.fn<(title: string) => unknown>(),
+  thumbnailUsage: vi.fn(),
   createMutateAsync: vi.fn(),
   updateMutateAsync: vi.fn(),
   updateStatusMutateAsync: vi.fn(),
@@ -24,17 +26,20 @@ vi.mock('sonner', () => ({
 
 vi.mock('../queries', () => ({
   useSameTitleCourse: sameTitleCourse,
+  useThumbnailUsage: thumbnailUsage,
   useCreateCourse: () => ({ mutateAsync: createMutateAsync, isPending: false }),
   useUpdateCourse: () => ({ mutateAsync: updateMutateAsync, isPending: false }),
   useUpdateCourseStatus: () => ({ mutateAsync: updateStatusMutateAsync, isPending: false }),
 }));
 
+import { countThumbnailUsage } from '../model/thumbnail-usage';
 import { CourseForm } from './CourseForm';
 
 const createdCourse: Course = {
   id: 'course-1',
   title: 'Robotics',
   description: null,
+  thumbnail: { key: 'robot' },
   status: 'DRAFT',
   createdAt: '2026-11-02T00:00:00.000Z',
   updatedAt: '2026-11-02T00:00:00.000Z',
@@ -52,14 +57,14 @@ describe('CourseForm', () => {
     updateStatusMutateAsync.mockReset();
     toastSuccess.mockReset();
     sameTitleCourse.mockReset();
+    // One other course already uses the robot, so the rocket is suggested.
+    thumbnailUsage.mockReturnValue(countThumbnailUsage([createdCourse]));
   });
 
   it('creates courses as drafts by default', async () => {
     const user = userEvent.setup();
     const onDone = renderCourseForm();
     createMutateAsync.mockResolvedValue(createdCourse);
-
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox', { name: /Course title/ }), 'Robotics');
     await user.click(screen.getByRole('button', { name: 'Add course' }));
@@ -68,10 +73,28 @@ describe('CourseForm', () => {
       expect(createMutateAsync).toHaveBeenCalledWith({
         title: 'Robotics',
         description: null,
+        thumbnailKey: 'rocket',
       });
     });
     expect(updateStatusMutateAsync).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalledWith('course-1');
     expect(toastSuccess).toHaveBeenCalledWith('Course created as a draft');
+  });
+
+  it('saves only the thumbnail when only that changed', async () => {
+    const user = userEvent.setup();
+    updateMutateAsync.mockResolvedValue(createdCourse);
+    render(<CourseForm course={createdCourse} onCancel={vi.fn()} />, { wrapper: TestRouter });
+
+    expect(screen.getByRole('radio', { name: /Robot/ })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: /Planet/ }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updateMutateAsync).toHaveBeenCalledWith({
+        id: 'course-1',
+        body: { thumbnailKey: 'planet' },
+      });
+    });
   });
 });

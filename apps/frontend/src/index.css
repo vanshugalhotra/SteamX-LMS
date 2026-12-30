@@ -119,7 +119,7 @@
   --color-magenta-800: color-mix(in srgb, var(--color-category-magenta) 48%, var(--color-black));
   --color-magenta-900: color-mix(in srgb, var(--color-category-magenta) 35%, var(--color-black));
 
-  /* More logo hues at the same mid-tone, for the school screens only. Red and green could be read as
+  /* More logo hues at the same mid-tone, for school and course pictures only. Red and green could be read as
      a status elsewhere. */
   --color-category-blue: #3f83e6;
   --color-blue-100: color-mix(in srgb, var(--color-category-blue) 14%, var(--color-white));

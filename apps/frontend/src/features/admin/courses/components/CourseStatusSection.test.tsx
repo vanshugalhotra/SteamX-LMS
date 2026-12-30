@@ -29,6 +29,7 @@ const course: Course = {
   id: 'course-1',
   title: 'Robotics',
   description: null,
+  thumbnail: { key: 'robot' },
   status: 'ACTIVE',
   createdAt: '2026-11-02T00:00:00.000Z',
   updatedAt: '2026-11-02T00:00:00.000Z',

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+import { courseThumbnailKey } from '@/components/course/course-thumbnails';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormActions } from '@/components/form/FormActions';
@@ -12,7 +13,9 @@ import { courseFields } from '../config/courses.config';
 import { CourseStatusSection } from './CourseStatusSection';
 import { SameTitleWarning } from './SameTitleWarning';
 import { courseSchema, type CourseFormValues } from '../model/schemas';
-import { useCreateCourse, useUpdateCourse } from '../queries';
+import { leastUsedThumbnail } from '../model/thumbnail-usage';
+import { useCreateCourse, useThumbnailUsage, useUpdateCourse } from '../queries';
+import { ThumbnailPicker } from './ThumbnailPicker';
 
 interface CourseFormProps {
   course?: Course;
@@ -24,6 +27,8 @@ interface CourseFormProps {
 export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
   const create = useCreateCourse();
   const update = useUpdateCourse();
+  const thumbnailUsage = useThumbnailUsage(course?.id);
+  const suggestedThumbnail = thumbnailUsage && leastUsedThumbnail(thumbnailUsage);
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   // The title as it was when the admin left the field; the duplicate check runs on it.
   const [checkedTitle, setCheckedTitle] = useState('');
@@ -40,6 +45,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
     defaultValues: {
       title: course?.title ?? '',
       description: course?.description ?? '',
+      thumbnailKey: course && courseThumbnailKey(course),
     },
   });
 
@@ -66,6 +72,7 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
     const body = {
       title: values.title,
       description: values.description === '' ? null : values.description,
+      thumbnailKey: values.thumbnailKey ?? suggestedThumbnail,
     };
     try {
       if (course) {
@@ -74,6 +81,9 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
           ...(values.title !== defaultValues?.title && { title: body.title }),
           ...(values.description !== defaultValues?.description && {
             description: body.description,
+          }),
+          ...(values.thumbnailKey !== defaultValues?.thumbnailKey && {
+            thumbnailKey: body.thumbnailKey,
           }),
         };
         if (Object.keys(changes).length > 0) {
@@ -114,6 +124,18 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
           disabled={busy}
         />
         {!course && !busy && <SameTitleWarning title={checkedTitle} />}
+        <Controller
+          control={control}
+          name="thumbnailKey"
+          render={({ field }) => (
+            <ThumbnailPicker
+              value={field.value ?? suggestedThumbnail}
+              onChange={field.onChange}
+              usage={thumbnailUsage}
+              disabled={busy}
+            />
+          )}
+        />
         <FormActions
           busy={busy}
           submitLabel={course ? 'Save changes' : 'Add course'}

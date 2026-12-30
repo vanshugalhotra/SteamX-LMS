@@ -1,20 +1,21 @@
 import { ArrowRight, FileText, Layers, type LucideIcon } from 'lucide-react';
-import { avatarTone, INACTIVE_TONE } from '@/components/ui/avatar-tones';
+import { CourseCover } from '@/components/course/CourseCover';
+import { COURSE_THUMBNAILS, courseThumbnailKey } from '@/components/course/course-thumbnails';
 import { CourseStatusBadge } from '@/components/ui/CourseStatusBadge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate } from '@/lib/date-helper';
 import { cn } from '@/lib/utils';
 import type { Course } from '../model/types';
 import { useCourseOutline } from '../queries';
-import { CourseCover } from './CourseCover';
 
 /** Content of a course card. The list makes the whole card a link to the curriculum. */
 export function CourseCard({ course }: { course: Course }) {
-  const { tint } = course.status === 'ARCHIVED' ? INACTIVE_TONE : avatarTone(course.id);
+  const thumbnail = courseThumbnailKey(course);
+  const isArchived = course.status === 'ARCHIVED';
 
   return (
     <div className="flex h-full flex-col">
-      <CourseCover course={course} />
+      <CourseCover thumbnail={thumbnail} muted={isArchived} />
 
       <div className="flex min-w-0 items-start justify-between gap-3 px-5 pt-5">
         <h2 className="line-clamp-2 min-w-0 wrap-anywhere text-base leading-snug font-semibold">
@@ -31,7 +32,10 @@ export function CourseCard({ course }: { course: Course }) {
         {course.description ?? 'No description added'}
       </p>
 
-      <CourseCounts courseId={course.id} tint={tint} />
+      <CourseCounts
+        courseId={course.id}
+        tint={isArchived ? 'bg-neutral-100' : COURSE_THUMBNAILS[thumbnail].tint}
+      />
 
       <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3">
         <span className="text-xs text-neutral-500">
