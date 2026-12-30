@@ -71,4 +71,6 @@ stays in the enum but is not accepted.
 ## Library list
 
 `GET /assets`: `q` matches the title; filters `type`, `status` (default ACTIVE) and `fileStatus`; sort
-`created` (default, newest first), `title` or `updated`. Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).
+`created` (default, newest first), `title` or `updated`. `fileStatus` matches any attempt, so an asset
+with a live file and a failed replacement is listed under both `READY` and `FAILED`; the admin library's
+file status tabs count it in both, and the card says why. Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).

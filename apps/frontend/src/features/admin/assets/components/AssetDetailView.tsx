@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
-import { ArrowLeft } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
+import { cardClass } from '@/components/ui/card-styles';
+import { assetPalette } from '../config/asset-palettes';
 import {
   useDeleteAssetAction,
   useRenameAsset,
@@ -11,13 +12,13 @@ import { useAssetUpload } from '../hooks/use-asset-upload';
 import { deleteBlockedReason, isAssetProcessing, replaceBlockedReason } from '../model/asset-rules';
 import type { AssetDetail } from '../model/types';
 import { ArchiveAssetDialog } from './ArchiveAssetDialog';
-import { AssetActions } from './AssetActions';
-import { AssetDetailHeader } from './AssetDetailHeader';
-import { AssetInfoCards } from './AssetInfoCards';
+import { AssetBanner } from './AssetBanner';
+import { AssetFileDetails } from './AssetFileDetails';
+import { AssetManageCard } from './AssetManageCard';
 import { AssetPreview } from './AssetPreview';
 import { AssetUsageList } from './AssetUsageList';
 import { DeleteAssetDialog } from './DeleteAssetDialog';
-import { RenameAssetForm } from './RenameAssetForm';
+import { RenameAssetDialog } from './RenameAssetDialog';
 import { ReplaceAssetFile } from './ReplaceAssetFile';
 
 interface AssetDetailViewProps {
@@ -28,24 +29,15 @@ interface AssetDetailViewProps {
 
 export function AssetDetailView({ asset, backTo }: AssetDetailViewProps) {
   const navigate = useNavigate();
-  const { renameAsset, renaming } = useRenameAsset();
+  const { renameAsset, renaming: renamePending } = useRenameAsset();
   const { toggleStatus, statusPendingId } = useToggleAssetStatus();
   const { removeAsset, deleting } = useDeleteAssetAction();
-  // Lives here because rename, replace and delete must not run together.
+  // Lives here because rename and delete must wait while a new file is being sent.
   const upload = useAssetUpload({ existingAsset: asset });
   const processing = isAssetProcessing(asset);
-  const [renameOpen, setRenameOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
-
-  const renameButtonRef = useRef<HTMLButtonElement>(null);
-  const closeRename = () => {
-    flushSync(() => {
-      setRenameOpen(false);
-    });
-    // The form had the focus and is gone.
-    renameButtonRef.current?.focus();
-  };
 
   const onDelete = async () => {
     if (await removeAsset(asset.id)) {
@@ -56,74 +48,65 @@ export function AssetDetailView({ asset, backTo }: AssetDetailViewProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <Link
-        to={backTo}
-        className="inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-gray-600 outline-none hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/40"
-      >
-        <ArrowLeft className="size-3.5" aria-hidden="true" />
-        Asset Library
-      </Link>
+    <div className="max-w-7xl space-y-6">
+      <Breadcrumb items={[{ label: 'Asset Library', to: backTo }, { label: asset.title }]} />
 
-      {renameOpen ? (
-        <RenameAssetForm
-          initialTitle={asset.title}
-          pending={renaming}
-          onSubmit={async (title) => {
-            const message = await renameAsset(asset.id, title);
-            if (!message) closeRename();
-            return message;
-          }}
-          onCancel={closeRename}
-        />
-      ) : (
-        <AssetDetailHeader asset={asset} />
-      )}
+      <AssetBanner
+        asset={asset}
+        renameDisabled={upload.uploading}
+        onRename={() => {
+          setRenaming(true);
+        }}
+      />
 
-      <AssetPreview asset={asset} uploading={upload.uploading} />
-      <AssetInfoCards asset={asset} />
-
-      <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-        <AssetUsageList usedIn={asset.usedIn} />
-        <section
-          className="space-y-3 rounded-3xl bg-gray-50 p-5"
-          aria-labelledby="asset-manage-title"
-        >
-          <h2 id="asset-manage-title" className="text-sm font-semibold">
-            Manage this asset
-          </h2>
-          <AssetActions
-            status={asset.status}
-            statusPending={statusPendingId === asset.id}
-            renameDisabled={upload.uploading}
-            deleteBlockedReason={
-              upload.uploading
-                ? 'Wait for the upload to finish, or cancel it first.'
-                : deleteBlockedReason({ usedInTotal: asset.usedIn.total, processing })
-            }
-            replacementAction={
-              <ReplaceAssetFile
-                asset={asset}
-                upload={upload}
-                blockedReason={replaceBlockedReason(processing, asset.type)}
-                disabled={renameOpen}
-              />
-            }
-            renameButtonRef={renameButtonRef}
-            onRename={() => {
-              setRenameOpen(true);
-            }}
-            onToggleStatus={() => {
-              if (asset.status === 'ACTIVE') setConfirmArchive(true);
-              else void toggleStatus(asset);
-            }}
-            onDelete={() => {
-              setConfirmDelete(true);
-            }}
+      <div className="grid gap-6 xl:grid-cols-3">
+        {/* The PDF viewer needs all the width it can get. */}
+        <div className="min-w-0 space-y-6 xl:col-span-2">
+          <section aria-labelledby="asset-preview-title" className={cardClass}>
+            <h2 id="asset-preview-title" className="mb-4 text-lg font-semibold">
+              Preview
+            </h2>
+            <AssetPreview asset={asset} uploading={upload.uploading} />
+          </section>
+          <AssetUsageList usedIn={asset.usedIn} tint={assetPalette(asset).sky} />
+        </div>
+        <div className="min-w-0 space-y-6">
+          <AssetFileDetails asset={asset} />
+          <ReplaceAssetFile
+            asset={asset}
+            upload={upload}
+            blockedReason={replaceBlockedReason(processing, asset.type)}
           />
-        </section>
+        </div>
       </div>
 
+      <AssetManageCard
+        status={asset.status}
+        statusPending={statusPendingId === asset.id}
+        deleteBlockedReason={
+          upload.uploading
+            ? 'Wait for the upload to finish, or cancel it first.'
+            : deleteBlockedReason({ usedInTotal: asset.usedIn.total, processing })
+        }
+        onToggleStatus={() => {
+          if (asset.status === 'ACTIVE') setConfirmArchive(true);
+          else void toggleStatus(asset);
+        }}
+        onDelete={() => {
+          setConfirmDelete(true);
+        }}
+      />
+
+      {renaming && (
+        <RenameAssetDialog
+          initialTitle={asset.title}
+          pending={renamePending}
+          onSubmit={(title) => renameAsset(asset.id, title)}
+          onClose={() => {
+            setRenaming(false);
+          }}
+        />
+      )}
       <ArchiveAssetDialog
         asset={confirmArchive ? asset : null}
         onConfirm={() => {

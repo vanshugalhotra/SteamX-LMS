@@ -1,15 +1,19 @@
-import { PageTips } from '@/components/ui/page-tips';
-import { Images, Plus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { ButtonLink } from '@/components/ui/button-link';
+import { Images } from 'lucide-react';
+import { CardList } from '@/components/list/CardList';
 import { FilterBar } from '@/components/list/FilterBar';
+import { FilterSelect } from '@/components/list/FilterSelect';
+import { ListPageHeader } from '@/components/list/ListPageHeader';
+import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
+import { Button } from '@/components/ui/button';
 import { PATHS } from '@/lib/paths';
 import { plural } from '@/lib/plural';
+import { useReturnState } from '@/lib/use-return-state';
 import { useUrlListParams } from '@/lib/use-url-list-params';
-import { AssetGrid } from '../components/AssetGrid';
+import { AssetCard } from '../components/AssetCard';
+import { AssetCardMenu } from '../components/AssetCardMenu';
 import {
   ASSET_FILE_STATUS_FILTERS,
   ASSET_SORT_OPTIONS,
@@ -17,25 +21,53 @@ import {
   ASSET_TYPE_FILTERS,
   ASSETS_PAGE_SIZE,
   ASSETS_SEARCH_MAX_LENGTH,
+  type AssetFileStatusFilter,
 } from '../config/assets.config';
-import { useAssets } from '../queries';
+import type { AssetListParams } from '../model/types';
+import { PROCESSING_REFRESH_MS, useAssets } from '../queries';
 
 const TIPS = [
   'Replacing a file changes it in every lesson and every school. Keep your own copy of the old file.',
   'Archiving a file doesn’t remove it from lessons. It only stops new use.',
-  'PowerPoint is not supported. Save it as a PDF.',
   'Videos can take up to 2 hours to process.',
 ];
 
+/**
+ * Adds totals to the file status tabs. They follow the other filters but not the search text. An
+ * asset with a live file and a failed replacement counts under both Ready and Failed.
+ */
+function useFileStatusTabs(scope: Pick<AssetListParams, 'type' | 'status'>) {
+  const params = { ...scope, page: 1, limit: 1 };
+  const processing = useAssets({ ...params, fileStatus: 'PROCESSING' });
+  // A finished file moves to another tab, so the other counts refresh once more after the last one.
+  const options = {
+    refetchInterval: ({ state }: { state: { dataUpdatedAt: number } }) =>
+      (processing.data?.total ?? 0) > 0 || processing.dataUpdatedAt > state.dataUpdatedAt
+        ? PROCESSING_REFRESH_MS
+        : false,
+  };
+  const totals: Record<AssetFileStatusFilter, number | undefined> = {
+    ALL: useAssets(params, options).data?.total,
+    READY: useAssets({ ...params, fileStatus: 'READY' }, options).data?.total,
+    PROCESSING: processing.data?.total,
+    UPLOADING: useAssets({ ...params, fileStatus: 'UPLOADING' }, options).data?.total,
+    FAILED: useAssets({ ...params, fileStatus: 'FAILED' }, options).data?.total,
+  };
+  return ASSET_FILE_STATUS_FILTERS.map((filter) => ({ ...filter, count: totals[filter.value] }));
+}
+
 export function AssetsPage() {
   const list = useUrlListParams();
+  const returnState = useReturnState();
   const [status, setStatus] = list.option('status', ASSET_STATUS_FILTERS);
-  const [type, setType] = list.option('type', ASSET_TYPE_FILTERS);
+  const [typeFilter, setType] = list.option('type', ASSET_TYPE_FILTERS);
   const [fileStatus, setFileStatus] = list.option('fileStatus', ASSET_FILE_STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', ASSET_SORT_OPTIONS);
+  const type = typeFilter === 'ALL' ? undefined : typeFilter;
+  const tabs = useFileStatusTabs({ type, status });
   const filters = {
     search: list.q,
-    type: type === 'ALL' ? undefined : type,
+    type,
     fileStatus: fileStatus === 'ALL' ? undefined : fileStatus,
   };
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useAssets({
@@ -57,49 +89,21 @@ export function AssetsPage() {
 
   return (
     <div className="space-y-6">
-      <section className="relative flex min-h-48 flex-col justify-between overflow-hidden rounded-3xl bg-teal-500 p-6 text-gray-900 lg:p-8">
-        <span
-          aria-hidden="true"
-          className="absolute -right-10 -top-12 size-48 rounded-full bg-coral-500"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute right-28 top-14 hidden size-24 rounded-full bg-yellow-500 sm:block"
-        />
-        <div className="relative max-w-2xl self-start">
-          <div className="flex items-center gap-1">
-            <h1 className="text-2xl font-semibold">Asset Library</h1>
-            <PageTips tips={TIPS} />
-          </div>
-          <p className="mt-1 text-xs">
-            Images, PDFs and videos used across courses. Only Ready assets can be added to lessons.
-          </p>
-        </div>
-        <div className="relative mt-5 flex flex-wrap items-end justify-between gap-4">
-          <dl>
-            <dt className="text-[11px] font-medium">Matching assets</dt>
-            <dd className="mt-1 text-2xl leading-none font-semibold" aria-live="polite">
-              {data?.total.toLocaleString() ?? '—'}
-            </dd>
-          </dl>
-          <ButtonLink
-            to={PATHS.admin.assetUpload}
-            className="rounded-full bg-brand-navy text-white hover:bg-brand-navy/90"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            Upload asset
-          </ButtonLink>
-        </div>
-      </section>
+      <ListPageHeader
+        title="Asset Library"
+        description="Images, PDFs and videos used across courses. Only Ready assets can be added to lessons."
+        add={{ label: 'Upload asset', to: PATHS.admin.assetUpload }}
+        tips={TIPS}
+      />
 
       <FilterBar
         tabs={
           <ListToolbar
             variant="tabs"
-            filters={ASSET_STATUS_FILTERS}
-            filter={status}
-            onFilterChange={setStatus}
-            filterLabel="Filter by asset status (All statuses is not available)"
+            filters={tabs}
+            filter={fileStatus}
+            onFilterChange={setFileStatus}
+            filterLabel="Filter by file status"
           />
         }
       >
@@ -111,61 +115,73 @@ export function AssetsPage() {
           maxLength={ASSETS_SEARCH_MAX_LENGTH}
           className="min-w-60"
         />
-        <ListToolbar
-          filters={ASSET_TYPE_FILTERS}
-          filter={type}
-          onFilterChange={setType}
-          filterLabel="Filter by asset type"
-          variant="chips"
+        <FilterSelect
+          label="Filter by type"
+          options={ASSET_TYPE_FILTERS}
+          value={typeFilter}
+          onChange={setType}
         />
-        <ListToolbar
-          filters={ASSET_FILE_STATUS_FILTERS.filter(({ value }) => value === 'FAILED')}
-          filter={fileStatus}
-          onFilterChange={(value) => {
-            setFileStatus(fileStatus === value ? 'ALL' : value);
-          }}
-          filterLabel="Show only failed files"
-          variant="chips"
+        <FilterSelect
+          label="Show active or archived assets"
+          options={ASSET_STATUS_FILTERS}
+          value={status}
+          onChange={setStatus}
         />
         <SortSelect options={ASSET_SORT_OPTIONS} value={sort} onChange={setSort} />
       </FilterBar>
 
-      <AssetGrid
+      <ListResults
+        label="Assets"
         data={data}
-        isPending={isPending}
-        // A failed background refresh keeps the assets already on screen.
-        isError={isError && !data}
-        error={error}
         isRefreshing={isPlaceholderData}
-        emptyState={
-          <>
-            <ListEmptyState
-              icon={Images}
-              plural="assets"
-              description="Upload images, PDFs and videos here, then add them to lessons."
-              add={{ label: 'Upload first asset', to: PATHS.admin.assetUpload }}
-              hasFilters={
-                list.q !== '' || type !== 'ALL' || fileStatus !== 'ALL' || status !== 'ACTIVE'
-              }
-              onClearFilters={list.clear}
-            />
-            {archivedMatches > 0 && (
-              <div className="mt-3 text-center">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setStatus('ARCHIVED');
-                  }}
-                >
-                  {plural(archivedMatches, 'match', 'matches')} in Archived
-                </Button>
-              </div>
-            )}
-          </>
-        }
-        onRetry={() => void refetch()}
         onPageChange={list.setPage}
-      />
+      >
+        <CardList
+          rows={data?.items}
+          toCard={(asset) => ({
+            id: asset.id,
+            to: PATHS.admin.assetView(asset.id),
+            state: returnState,
+            content: <AssetCard asset={asset} />,
+            menu: <AssetCardMenu asset={asset} />,
+          })}
+          isPending={isPending}
+          isError={isError}
+          onRetry={() => void refetch()}
+          empty={
+            <>
+              <ListEmptyState
+                icon={Images}
+                plural="assets"
+                description="Upload images, PDFs and videos here, then add them to lessons."
+                add={{ label: 'Upload first asset', to: PATHS.admin.assetUpload }}
+                hasFilters={
+                  list.q !== '' ||
+                  typeFilter !== 'ALL' ||
+                  fileStatus !== 'ALL' ||
+                  status !== 'ACTIVE'
+                }
+                onClearFilters={list.clear}
+              />
+              {archivedMatches > 0 && (
+                <div className="mt-3 text-center">
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setStatus('ARCHIVED');
+                    }}
+                  >
+                    {plural(archivedMatches, 'match', 'matches')} in Archived
+                  </Button>
+                </div>
+              )}
+            </>
+          }
+          error={error}
+          loadingLabel="Loading assets"
+          skeletonClass="h-80"
+        />
+      </ListResults>
     </div>
   );
 }

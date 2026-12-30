@@ -1,5 +1,6 @@
 import { useLocation, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
+import { Skeleton } from '@/components/ui/skeleton';
 import { getReturnPath } from '@/features/auth/model/redirects';
 import { PATHS } from '@/lib/paths';
 import { AssetDetailView } from '../components/AssetDetailView';
@@ -12,11 +13,13 @@ export function AssetDetailPage() {
 
   if (isPending) {
     return (
-      <div
-        className="h-64 animate-pulse rounded-3xl bg-gray-100"
-        role="status"
-        aria-label="Loading asset"
-      />
+      <div className="max-w-7xl space-y-6" role="status" aria-label="Loading asset">
+        <Skeleton className="h-52" />
+        <div className="grid gap-6 xl:grid-cols-3">
+          <Skeleton className="h-96 xl:col-span-2" />
+          <Skeleton className="h-96" />
+        </div>
+      </div>
     );
   }
   // A failed background refresh keeps the page: replacing it would stop a running upload.

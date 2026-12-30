@@ -3,9 +3,11 @@ import {
   canPreview,
   deleteBlockedReason,
   isAssetProcessing,
+  libraryNote,
   previewUnavailableMessage,
   replaceBlockedReason,
 } from './asset-rules';
+import type { AssetFileStatus } from './types';
 
 describe('deleteBlockedReason', () => {
   it('blocks delete while lessons use the asset', () => {
@@ -53,4 +55,28 @@ describe('replace, preview and status rules', () => {
       'not supported',
     );
   });
+});
+
+describe('libraryNote', () => {
+  const file = (status: AssetFileStatus) => ({
+    id: 'file-1',
+    status,
+    lastError: null,
+    mimeType: 'video/mp4',
+    sizeBytes: 1,
+    originalFilename: 'motor.mp4',
+  });
+
+  it('says nothing about a Ready asset', () => {
+    expect(libraryNote({ file: file('READY'), replacement: null })).toBeNull();
+  });
+  // These assets are also listed under Processing, Not finished or Failed, so the card explains it.
+  it.each(['UPLOADING', 'UPLOADED', 'PROCESSING', 'FAILED'] as const)(
+    'says the current file is live while its replacement is %s',
+    (status) => {
+      const note = libraryNote({ file: file('READY'), replacement: { status, lastError: null } });
+      expect(note?.text).toMatch(/current file (is still|stays) live/i);
+      expect(note?.failed).toBe(status === 'FAILED');
+    },
+  );
 });

@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { plural } from '@/lib/plural';
 import type { AssetDetail } from '../model/types';
+import { LocalImage } from './LocalImage';
 
 function describeReplacement(usedIn: number): string {
   const keepCopy = "The old file can't be restored, so keep your own copy.";
@@ -10,26 +10,6 @@ function describeReplacement(usedIn: number): string {
   return usedIn === 1
     ? impact
     : `${impact} Need it in one lesson only? Upload it as a new asset instead.`;
-}
-
-function LocalImage({ file }: { file: File }) {
-  const image = useRef<HTMLImageElement>(null);
-
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    if (image.current) image.current.src = url;
-    return () => {
-      URL.revokeObjectURL(url);
-    };
-  }, [file]);
-
-  return (
-    <img
-      ref={image}
-      alt={`New file: ${file.name}`}
-      className="mx-auto max-h-48 max-w-full rounded-2xl object-contain"
-    />
-  );
 }
 
 interface ReplaceFileDialogProps {
@@ -58,7 +38,13 @@ export function ReplaceFileDialog({
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
-      {open && asset.type === 'IMAGE' && <LocalImage file={file} />}
+      {open && asset.type === 'IMAGE' && (
+        <LocalImage
+          file={file}
+          alt={`New file: ${file.name}`}
+          className="mx-auto max-h-48 max-w-full rounded-lg object-contain"
+        />
+      )}
     </ConfirmDialog>
   );
 }

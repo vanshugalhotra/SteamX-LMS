@@ -397,7 +397,6 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     phase,
     progress,
     error,
-    setError,
     retryStep,
     assetId: uploadRequest?.asset.id,
     uploading,

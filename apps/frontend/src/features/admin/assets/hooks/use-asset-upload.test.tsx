@@ -55,14 +55,7 @@ function ReplaceHarness({
   blockedReason?: string | null;
 }) {
   const upload = useAssetUpload({ existingAsset: asset });
-  return (
-    <ReplaceAssetFile
-      asset={asset}
-      upload={upload}
-      blockedReason={blockedReason}
-      disabled={false}
-    />
-  );
+  return <ReplaceAssetFile asset={asset} upload={upload} blockedReason={blockedReason} />;
 }
 
 function createWrapper() {

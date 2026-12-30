@@ -1,87 +1,78 @@
-import { Archive, ArchiveRestore } from 'lucide-react';
-import { Link, useLocation } from 'react-router';
-import { PATHS } from '@/lib/paths';
+import { ArrowRight, CircleAlert, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatAssetDate, formatAssetSize, getAssetPresentation } from '../config/assets.config';
-import { statusActionLabel } from '../model/asset-rules';
+import { libraryNote } from '../model/asset-rules';
 import type { Asset } from '../model/types';
+import { AssetCover } from './AssetCover';
 import { AssetStatusBadges } from './AssetStatusBadges';
 
-interface AssetCardProps {
-  asset: Asset;
-  onToggleStatus: (asset: Asset) => void;
-  statusPending: boolean;
-}
-
-export function AssetCard({ asset, onToggleStatus, statusPending }: AssetCardProps) {
-  const { pathname, search } = useLocation();
-  const presentation = getAssetPresentation(asset.type, asset.file?.mimeType);
-  const TypeIcon = presentation.icon;
-  const ToggleIcon = asset.status === 'ACTIVE' ? Archive : ArchiveRestore;
-  const toggleLabel = statusActionLabel(asset.status);
+/** Content of an asset card. The list makes the whole card a link to the asset. */
+export function AssetCard({ asset }: { asset: Asset }) {
+  const { icon: TypeIcon, label: format } = getAssetPresentation(asset.type, asset.file?.mimeType);
+  const note = libraryNote(asset);
+  const NoteIcon = note?.failed ? CircleAlert : Info;
 
   return (
-    <article className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl bg-white shadow-md focus-within:ring-2 focus-within:ring-ring/40">
-      <div
-        className={cn(
-          'relative grid h-36 place-items-center overflow-hidden',
-          presentation.className,
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className="absolute -left-5 top-8 size-20 rounded-full bg-white/25"
+    <div className="flex h-full flex-col">
+      <div className="relative overflow-hidden">
+        <AssetCover
+          asset={asset}
+          className="h-36 transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"
         />
-        <span
-          aria-hidden="true"
-          className="absolute -right-3 -top-4 size-14 rounded-full bg-white/20"
-        />
-        <div className="relative text-center">
-          <TypeIcon className="mx-auto size-10" aria-hidden="true" />
-          <p className="mt-2 text-xs font-semibold">{presentation.label}</p>
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="min-w-0">
-          <h2
-            className="line-clamp-2 wrap-break-word text-[13px] font-semibold"
-            title={asset.title}
-          >
-            {/* The link is stretched over the whole card. */}
-            <Link
-              to={PATHS.admin.assetView(asset.id)}
-              // The detail page links back to this search, filter and page.
-              state={{ from: `${pathname}${search}` }}
-              className="outline-none after:absolute after:inset-0"
-            >
-              {asset.title}
-            </Link>
-          </h2>
-          <p className="mt-0.5 text-[11px] text-gray-600">
-            {formatAssetSize(asset.file?.sizeBytes ?? null)}
-            {', created '}
-            {formatAssetDate(asset.createdAt)}
-          </p>
-        </div>
-
-        <div className="mt-auto flex flex-wrap items-center gap-1.5">
+        {/* The right side stays free for the menu button. */}
+        <div className="absolute top-3 right-14 left-3 flex flex-wrap gap-1.5">
           <AssetStatusBadges asset={asset} />
-          <button
-            type="button"
-            disabled={statusPending}
-            onClick={() => {
-              onToggleStatus(asset);
-            }}
-            aria-label={`${toggleLabel} ${asset.title}`}
-            className="relative z-10 ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-gray-600 outline-none hover:bg-gray-100 focus-visible:ring-4 focus-visible:ring-ring/40 disabled:opacity-50"
-          >
-            <ToggleIcon className="size-3.5" aria-hidden="true" />
-            {toggleLabel}
-          </button>
         </div>
-        {/* TODO: Will confirm these colors with @shreya against the reference design. */}
       </div>
-    </article>
+
+      <div className="flex-1 px-5 pt-4 pb-5">
+        <h2 className="line-clamp-2 wrap-anywhere text-base leading-snug font-semibold">
+          {asset.title}
+        </h2>
+        {asset.file?.originalFilename && (
+          <p className="mt-1 truncate text-xs text-neutral-500">{asset.file.originalFilename}</p>
+        )}
+        {asset.file && (
+          <p className="mt-3 flex items-center gap-1.5 text-sm text-neutral-600">
+            <TypeIcon
+              className="size-4 shrink-0 text-neutral-500"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>
+              <span className="font-semibold text-neutral-900">{format}</span>
+              {' · '}
+              {formatAssetSize(asset.file.sizeBytes)}
+            </span>
+          </p>
+        )}
+        {note && (
+          <p
+            className={cn(
+              'mt-3 flex items-start gap-1.5 text-xs leading-5',
+              note.failed ? 'text-danger-ink' : 'text-warning-ink',
+            )}
+          >
+            <NoteIcon className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            {note.text}
+          </p>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3">
+        <span className="text-xs whitespace-nowrap text-neutral-500">
+          Added{' '}
+          <span className="font-medium text-neutral-700">{formatAssetDate(asset.createdAt)}</span>
+        </span>
+        <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
+          View asset
+          <ArrowRight
+            className="size-4 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        </span>
+      </div>
+    </div>
   );
 }

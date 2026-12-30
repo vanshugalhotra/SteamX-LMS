@@ -27,7 +27,7 @@ import type {
   UpdateAssetPayload,
 } from './model/types';
 
-const PROCESSING_REFRESH_MS = 15_000;
+export const PROCESSING_REFRESH_MS = 15_000;
 
 export const assetKeys = {
   all: ['assets'] as const,
@@ -46,7 +46,11 @@ export function assetsQueryOptions(params: AssetListParams) {
 
 export function useAssets(
   params: AssetListParams,
-  options: { refetchOnWindowFocus?: 'always'; enabled?: boolean } = {},
+  options: {
+    refetchOnWindowFocus?: 'always';
+    enabled?: boolean;
+    refetchInterval?: (query: { state: { dataUpdatedAt: number } }) => number | false;
+  } = {},
 ) {
   return useQuery({
     ...assetsQueryOptions(params),
