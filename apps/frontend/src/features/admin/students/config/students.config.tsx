@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { KeyRound, School, UserRound, type LucideIcon } from 'lucide-react';
 import type { FieldConfig } from '@/components/form/FormRenderer';
-import { AvatarInitial } from '@/components/ui/avatar-initial';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { NameCell } from '@/components/ui/name-cell';
 import { useClassSectionSearch } from '../../class-sections/queries';
 import { useSchoolSearch } from '../../schools/queries';
 import { SteamxIdCell } from '../../users/components/SteamxIdCell';
@@ -24,12 +24,7 @@ export function getStudentColumns(
       key: 'student',
       header: 'Student',
       width: '2fr',
-      cell: (s) => (
-        <div className="flex min-w-0 items-center gap-3 @max-3xl:pr-12">
-          <AvatarInitial name={s.name} seed={s.id} />
-          <p className="truncate text-sm font-semibold text-neutral-900">{s.name}</p>
-        </div>
-      ),
+      cell: (s) => <NameCell id={s.id} name={s.name} className="@max-3xl:pr-12" />,
     },
     {
       key: 'steamxId',

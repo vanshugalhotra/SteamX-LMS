@@ -9,7 +9,7 @@ import { Alert } from '@/components/ui/alert';
 import { DataTable } from '@/components/ui/data-table';
 import { PATHS } from '@/lib/paths';
 import { useUrlListParams } from '@/lib/use-url-list-params';
-import { USER_STATUS_FILTERS } from '../../users/components/UserDirectory';
+import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
 import { adminColumns, ADMINS_PAGE_SIZE, ADMINS_SEARCH_MAX_LENGTH } from '../config/admins.config';

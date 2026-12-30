@@ -1,10 +1,10 @@
-import { Pencil } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { FieldConfig } from '@/components/form/FormRenderer';
-import { ButtonLink } from '@/components/ui/button-link';
 import type { DataTableColumn } from '@/components/ui/data-table';
-import { PATHS } from '@/lib/paths';
+import { NameCell } from '@/components/ui/name-cell';
+import { formatDate } from '@/lib/date-helper';
 import { useSchoolSearch } from '../../schools/queries';
-import { classSectionLabel, type ClassSection } from '../model/types';
+import { classSectionInitials, classSectionLabel, type ClassSection } from '../model/types';
 import { CLASS_SECTION_NAME_MAX_LENGTH, type ClassSectionFormValues } from '../model/schemas';
 
 export const CLASS_SECTIONS_PAGE_SIZE = 10;
@@ -30,24 +30,27 @@ export function getClassSectionFields(
     {
       name: 'className',
       label: 'Class',
-      help: "Use the same style everywhere. 'Grade 8' and '8' become two different classes.",
+      help: 'Keep one style: “Grade 8”, not “8”.',
       maxLength: CLASS_SECTION_NAME_MAX_LENGTH,
       required: true,
+      width: 'half',
       placeholder: 'e.g. Grade 8',
     },
     {
       name: 'sectionName',
       label: 'Section',
+      help: isEdit ? 'Use “All” if there is only one.' : 'Leave empty if there is only one.',
       maxLength: CLASS_SECTION_NAME_MAX_LENGTH,
       required: isEdit,
       width: 'half',
-      placeholder: isEdit ? 'e.g. A' : 'Optional, e.g. A (default: All)',
+      placeholder: 'e.g. A',
     },
   ];
 }
 
 export function getClassSectionColumns(
   schoolName: (schoolId: string) => string,
+  menu: (section: ClassSection) => ReactNode,
 ): DataTableColumn<ClassSection>[] {
   return [
     {
@@ -55,9 +58,12 @@ export function getClassSectionColumns(
       header: 'Class section',
       width: '2fr',
       cell: (c) => (
-        <span className="truncate text-sm font-semibold text-neutral-900">
-          {classSectionLabel(c)}
-        </span>
+        <NameCell
+          id={c.id}
+          name={classSectionLabel(c)}
+          initials={classSectionInitials(c)}
+          className="@max-3xl:pr-12"
+        />
       ),
     },
     {
@@ -68,17 +74,20 @@ export function getClassSectionColumns(
       cell: (c) => schoolName(c.schoolId),
     },
     {
+      key: 'added',
+      header: 'Added',
+      width: '1fr',
+      mobileLabel: true,
+      cell: (c) => formatDate(c.createdAt, 'en-GB'),
+    },
+    {
       key: 'actions',
       interactive: true,
       header: '',
       width: 'auto',
-      className: '@3xl:justify-self-end',
-      cell: (c) => (
-        <ButtonLink to={PATHS.admin.classSectionEdit(c.id)} variant="ghostPrimary" size="sm">
-          <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          Edit
-        </ButtonLink>
-      ),
+      // On a phone it sits beside the name.
+      className: '@max-3xl:absolute @max-3xl:top-3.5 @max-3xl:right-3 @3xl:justify-self-end',
+      cell: menu,
     },
   ];
 }

@@ -32,7 +32,6 @@ import { createStudentSchema, editStudentSchema, type StudentFormValues } from '
 import { PATHS } from '@/lib/paths';
 import { CreateClassDialog } from '../../class-sections/components/CreateClassDialog';
 import { classSectionLabel } from '../../class-sections/model/types';
-import { StudentDirectory } from './StudentDirectory';
 import { StudentLivePreview } from './StudentLivePreview';
 
 const toNull = (value: string) => (value === '' ? null : value);
@@ -259,7 +258,7 @@ export function StudentForm({
         toast.message(
           delivery
             ? 'Student was already created, but may not be enrolled. Find them under “Add students” and enroll them. If you did not see the temporary password, reset it after enrolling.'
-            : 'Student was already created. The list has been refreshed. If you did not see the temporary password, reset the student’s password from the directory.',
+            : 'Student was already created. The list has been refreshed. If you did not see the temporary password, reset the student’s password from the students list.',
         );
         onDone?.();
         return;
@@ -489,7 +488,7 @@ export function StudentForm({
           setConfirmingDeactivation(false);
         }}
       />
-      <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
+      <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <StudentLivePreview
           userId={student?.id}
           name={values.name ?? ''}
@@ -501,7 +500,6 @@ export function StudentForm({
           filledRequired={filledRequired}
           requiredFieldCount={requiredValues.length}
         />
-        {student && <StudentDirectory currentId={student.id} />}
       </div>
     </div>
   );

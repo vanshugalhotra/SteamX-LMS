@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { KeyRound, School, UserRound, type LucideIcon } from 'lucide-react';
-import { AvatarInitial } from '@/components/ui/avatar-initial';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { NameCell } from '@/components/ui/name-cell';
 import { SteamxIdCell } from '../../users/components/SteamxIdCell';
 import { UserAccountBadges } from '../../users/components/UserAccountBadges';
 import type { UserListItem } from '../../users/model/types';
@@ -30,12 +30,7 @@ export function getTeacherColumns(
       key: 'teacher',
       header: 'Teacher',
       width: '2fr',
-      cell: (t) => (
-        <div className="flex min-w-0 items-center gap-3 @max-3xl:pr-12">
-          <AvatarInitial name={t.name} seed={t.id} />
-          <p className="truncate text-sm font-semibold text-neutral-900">{t.name}</p>
-        </div>
-      ),
+      cell: (t) => <NameCell id={t.id} name={t.name} className="@max-3xl:pr-12" />,
     },
     {
       key: 'steamxId',

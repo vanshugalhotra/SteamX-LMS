@@ -23,8 +23,6 @@ interface FormPageLayoutProps {
   children: ReactNode;
   /** Optional tab navigation shown between the header and the content card. */
   tabs?: ReactNode;
-  /** Extra content below the form card (e.g. the school directory). */
-  below?: ReactNode;
 }
 
 /** Form page template: breadcrumb, title, one-line description, then the form. */
@@ -41,7 +39,6 @@ export function FormPageLayout({
   tips,
   children,
   tabs,
-  below,
 }: FormPageLayoutProps) {
   return (
     <div className={cn('space-y-6', bare ? 'max-w-7xl' : 'max-w-4xl', className)}>
@@ -60,7 +57,6 @@ export function FormPageLayout({
       </header>
       {tabs}
       {bare ? children : <Card>{children}</Card>}
-      {below}
     </div>
   );
 }

@@ -1,7 +1,7 @@
-import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { NameCell } from '@/components/ui/name-cell';
 import { SteamxIdCell } from '@/features/admin/users/components/SteamxIdCell';
 import type { StudentProgress, StudentProgressSort } from '@/features/deliveries/model/types';
 import { PATHS } from '@/lib/paths';
@@ -42,17 +42,17 @@ export function getStudentProgressColumns({
       header: 'Student',
       width: '2fr',
       cell: (student) => (
-        <div>
-          <Link
-            to={PATHS.teacher.deliveryStudent(deliveryId, student.id)}
-            state={returnState}
-            className="block truncate text-sm font-semibold underline-offset-2 hover:underline"
-          >
-            {student.name}
-          </Link>
-          <SteamxIdCell steamxId={student.steamxId} />
-          {student.mustChangePassword && <Badge variant="warning">Temporary password</Badge>}
-        </div>
+        <NameCell
+          id={student.id}
+          name={student.name}
+          link={{ to: PATHS.teacher.deliveryStudent(deliveryId, student.id), state: returnState }}
+          detail={
+            <>
+              <SteamxIdCell steamxId={student.steamxId} />
+              {student.mustChangePassword && <Badge variant="warning">Temporary password</Badge>}
+            </>
+          }
+        />
       ),
     },
     {

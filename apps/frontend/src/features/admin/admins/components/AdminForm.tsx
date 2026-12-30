@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { cardClass } from '@/components/ui/card-styles';
 import { cn } from '@/lib/utils';
@@ -25,7 +26,6 @@ import { useCreateAdmin, useUpdateUser, useUpdateUserStatus } from '../../users/
 import { getAdminFieldGroups } from '../config/admins.config';
 import { createAdminSchema, editAdminSchema, type AdminFormValues } from '../model/schemas';
 import { AdminAccountActions } from './AdminAccountActions';
-import { AdminDirectory } from './AdminDirectory';
 
 const toNull = (value: string) => (value === '' ? null : value);
 
@@ -275,18 +275,25 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
           setConfirmingDeactivation(false);
         }}
       />
-      <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
+      <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <UserLivePreview
           singular="admin"
           userId={admin?.id}
           name={values.name ?? ''}
-          idLine={(values.steamxId ?? '').trim().toUpperCase() || 'SteamX ID'}
-          details={(values.email ?? '').trim()}
+          steamxId={(values.steamxId ?? '').toUpperCase()}
+          steamxIdPlaceholder="No SteamX ID yet"
+          details={[
+            {
+              icon: Mail,
+              label: 'Email',
+              value: values.email ?? '',
+              placeholder: 'No email added',
+            },
+          ]}
           status={admin ? values.status : undefined}
           filledRequired={filledRequired}
           requiredFieldCount={requiredValues.length}
         />
-        {admin && <AdminDirectory currentId={admin.id} />}
       </div>
     </div>
   );

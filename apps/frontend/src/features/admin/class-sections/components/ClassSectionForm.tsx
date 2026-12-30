@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -7,9 +7,12 @@ import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormActions } from '@/components/form/FormActions';
 import { FormSection } from '@/components/form/FormSection';
+import { avatarTone } from '@/components/ui/avatar-tones';
+import { cardClass } from '@/components/ui/card-styles';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
+import { cn } from '@/lib/utils';
 import { getClassSectionFields } from '../config/class-sections.config';
 import {
   createClassSectionSchema,
@@ -18,7 +21,7 @@ import {
 } from '../model/schemas';
 import type { ClassSection } from '../model/types';
 import { useCreateClassSection, useUpdateClassSection } from '../queries';
-import { ClassSectionFormGrid } from './ClassSectionFormLayout';
+import { ClassSectionDeleteCard } from './ClassSectionDeleteCard';
 import { ClassSectionLivePreview } from './ClassSectionLivePreview';
 
 interface ClassSectionFormProps {
@@ -29,7 +32,6 @@ interface ClassSectionFormProps {
   /** Called after a create. Saving an edit stays on the page. */
   onDone?: () => void;
   onCancel: () => void;
-  actions?: ReactNode;
 }
 
 export function ClassSectionForm({
@@ -38,7 +40,6 @@ export function ClassSectionForm({
   presetSchool,
   onDone,
   onCancel,
-  actions,
 }: ClassSectionFormProps) {
   const create = useCreateClassSection();
   const update = useUpdateClassSection();
@@ -86,6 +87,9 @@ export function ClassSectionForm({
         ? schoolName
         : '';
 
+  // A new class has no colour of its own yet.
+  const tone = avatarTone(section?.id ?? 'class');
+
   const onSubmit = handleSubmit(async (values) => {
     if (busy) return;
     setFormError(null);
@@ -117,49 +121,50 @@ export function ClassSectionForm({
   });
 
   return (
-    <ClassSectionFormGrid
-      currentId={section?.id}
-      showDirectory={Boolean(section)}
-      preview={
+    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
+      <div className="min-w-0 space-y-6">
+        <form
+          ref={formRef}
+          noValidate
+          onSubmit={(e) => {
+            void onSubmit(e);
+          }}
+          className={cn(cardClass, 'min-w-0')}
+        >
+          {formError && <ActionError failure={formError} className="mb-5" />}
+          <FormSection title="Class details" icon={UsersRound} iconClass={tone.tint}>
+            <FormRenderer
+              fields={getClassSectionFields(Boolean(section), presetSchool?.name)}
+              register={register}
+              control={control}
+              errors={errors}
+              disabled={busy}
+              onAsyncSelectOption={(fieldName, option) => {
+                if (fieldName === 'schoolId') setSelectedSchool(option);
+              }}
+            />
+          </FormSection>
+          <FormActions
+            busy={busy}
+            submitLabel={section ? 'Save changes' : 'Add class section'}
+            onCancel={onCancel}
+            showRequiredNote
+          />
+        </form>
+        {section && <ClassSectionDeleteCard section={section} />}
+      </div>
+      <UnsavedChangesGuard when={isDirty && !isSubmitting} />
+      <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <ClassSectionLivePreview
           className={values.className ?? ''}
           sectionName={values.sectionName ?? ''}
           schoolName={previewSchoolName}
           isEdit={Boolean(section)}
+          tone={tone}
           filledRequired={filledRequired}
           requiredFieldCount={requiredValues.length}
         />
-      }
-    >
-      <form
-        ref={formRef}
-        noValidate
-        onSubmit={(e) => {
-          void onSubmit(e);
-        }}
-      >
-        {formError && <ActionError failure={formError} className="mb-5" />}
-        <FormSection title="Class details" icon={UsersRound}>
-          <FormRenderer
-            fields={getClassSectionFields(Boolean(section), presetSchool?.name)}
-            register={register}
-            control={control}
-            errors={errors}
-            disabled={busy}
-            onAsyncSelectOption={(fieldName, option) => {
-              if (fieldName === 'schoolId') setSelectedSchool(option);
-            }}
-          />
-        </FormSection>
-        <FormActions
-          busy={busy}
-          submitLabel={section ? 'Save changes' : 'Add class section'}
-          onCancel={onCancel}
-          showRequiredNote
-        />
-      </form>
-      <UnsavedChangesGuard when={isDirty && !isSubmitting} />
-      {actions}
-    </ClassSectionFormGrid>
+      </div>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import { RefreshCw } from 'lucide-react';
-import { AvatarInitial } from '@/components/ui/avatar-initial';
 import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { NameCell } from '@/components/ui/name-cell';
 import { SteamxIdCell } from '../../users/components/SteamxIdCell';
 import { UserAccountBadges } from '../../users/components/UserAccountBadges';
 import type { UserListItem } from '../../users/model/types';
@@ -29,12 +29,7 @@ export const getCredentialResetColumns = ({
     key: 'user',
     header: 'User',
     width: '2fr',
-    cell: (user) => (
-      <div className="flex min-w-0 items-center gap-3">
-        <AvatarInitial name={user.name} seed={user.id} />
-        <p className="truncate text-sm font-semibold text-neutral-900">{user.name}</p>
-      </div>
-    ),
+    cell: (user) => <NameCell id={user.id} name={user.name} />,
   },
   {
     key: 'steamxId',

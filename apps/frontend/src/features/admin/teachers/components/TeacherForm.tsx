@@ -27,7 +27,6 @@ import { SameNameWarning } from '../../users/components/SameNameWarning';
 import { DEACTIVATE_DESCRIPTION } from '../../users/model/deactivation';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
 import { TeacherDeliveriesPanel } from './TeacherDeliveriesPanel';
-import { TeacherDirectory } from './TeacherDirectory';
 import { TeacherLivePreview } from './TeacherLivePreview';
 import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
 import { getTeacherFieldGroups } from '../config/teachers.config';
@@ -195,7 +194,7 @@ export function TeacherForm({
       if (!teacher && hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
         createAttempt.renew();
         toast.message(
-          'Teacher was already created. The list has been refreshed. If you did not see the temporary password, reset the teacher’s password from the directory.',
+          'Teacher was already created. The list has been refreshed. If you did not see the temporary password, reset the teacher’s password from the teachers list.',
         );
         onDone?.();
         return;
@@ -341,7 +340,7 @@ export function TeacherForm({
           setConfirmingDeactivation(false);
         }}
       />
-      <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
+      <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <TeacherLivePreview
           userId={teacher?.id}
           name={values.name ?? ''}
@@ -353,7 +352,6 @@ export function TeacherForm({
           filledRequired={filledRequired}
           requiredFieldCount={requiredValues.length}
         />
-        {teacher && <TeacherDirectory currentId={teacher.id} />}
       </div>
     </div>
   );

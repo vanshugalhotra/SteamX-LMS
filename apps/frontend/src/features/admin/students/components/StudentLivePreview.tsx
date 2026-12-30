@@ -1,3 +1,4 @@
+import { School, UserRound, UsersRound } from 'lucide-react';
 import { UserLivePreview } from '@/features/admin/users/components/UserLivePreview';
 import type { UserStatus } from '@/features/admin/users/model/types';
 
@@ -24,17 +25,22 @@ export function StudentLivePreview({
   filledRequired,
   requiredFieldCount,
 }: StudentLivePreviewProps) {
-  const details = [classLabel.trim(), guardianName.trim() && `Guardian: ${guardianName.trim()}`]
-    .filter(Boolean)
-    .join(' · ');
-
   return (
     <UserLivePreview
       singular="student"
       userId={userId}
       name={name}
-      idLine={`${steamxId.trim() || 'ID assigned after creation'} · ${schoolName.trim() || 'School'}`}
-      details={details}
+      steamxId={steamxId}
+      details={[
+        { icon: School, label: 'School', value: schoolName, placeholder: 'No school chosen' },
+        { icon: UsersRound, label: 'Class', value: classLabel, placeholder: 'No class chosen' },
+        {
+          icon: UserRound,
+          label: 'Guardian',
+          value: guardianName.trim() && `${guardianName.trim()} (guardian)`,
+          placeholder: 'No guardian added',
+        },
+      ]}
       status={status}
       filledRequired={filledRequired}
       requiredFieldCount={requiredFieldCount}

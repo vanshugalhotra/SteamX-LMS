@@ -4,7 +4,7 @@ import { schoolPalette } from '../config/school-palettes';
 import type { School } from '../model/types';
 import { SchoolCardContent } from './SchoolCardContent';
 
-export function SchoolDirectoryCard({ school }: { school: School }) {
+export function SchoolCard({ school }: { school: School }) {
   return (
     <div className="flex h-full flex-col">
       <SchoolCardContent school={school} palette={schoolPalette(school)} />

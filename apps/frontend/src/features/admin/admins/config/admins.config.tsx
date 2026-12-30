@@ -1,8 +1,8 @@
 import { KeyRound, Pencil, UserRound, type LucideIcon } from 'lucide-react';
-import { AvatarInitial } from '@/components/ui/avatar-initial';
 import { ButtonLink } from '@/components/ui/button-link';
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { NameCell } from '@/components/ui/name-cell';
 import { PATHS } from '@/lib/paths';
 import { UserStatusBadge } from '../../users/components/UserStatusBadge';
 import {
@@ -20,15 +20,7 @@ export const adminColumns: DataTableColumn<UserListItem>[] = [
     key: 'admin',
     header: 'Admin',
     width: '2fr',
-    cell: (a) => (
-      <div className="flex min-w-0 items-center gap-3">
-        <AvatarInitial name={a.name} seed={a.id} />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-neutral-900">{a.name}</p>
-          <p className="truncate text-xs text-neutral-600">{a.steamxId}</p>
-        </div>
-      </div>
-    ),
+    cell: (a) => <NameCell id={a.id} name={a.name} detail={a.steamxId} />,
   },
   { key: 'email', header: 'Email', width: '1.6fr', mobileLabel: true, cell: (a) => a.email ?? '-' },
   {
