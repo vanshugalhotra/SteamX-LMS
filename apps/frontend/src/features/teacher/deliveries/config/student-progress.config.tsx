@@ -40,7 +40,8 @@ export function getStudentProgressColumns({
     {
       key: 'student',
       header: 'Student',
-      width: '2fr',
+      // Room for the avatar and the "Temporary password" badge.
+      width: 'minmax(12rem, 2fr)',
       cell: (student) => (
         <NameCell
           id={student.id}
@@ -101,7 +102,7 @@ export function getStudentProgressColumns({
       key: 'actions',
       header: '',
       // A fixed width keeps the header in line with the rows.
-      width: '15rem',
+      width: '13.5rem',
       className: 'md:justify-self-end',
       cell: (student) => (
         <div className="flex gap-2">

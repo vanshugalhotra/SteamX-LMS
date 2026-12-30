@@ -22,7 +22,14 @@ export const adminColumns: DataTableColumn<UserListItem>[] = [
     width: '2fr',
     cell: (a) => <NameCell id={a.id} name={a.name} detail={a.steamxId} />,
   },
-  { key: 'email', header: 'Email', width: '1.6fr', mobileLabel: true, cell: (a) => a.email ?? '-' },
+  {
+    key: 'email',
+    header: 'Email',
+    width: '1.6fr',
+    mobileLabel: true,
+    className: 'wrap-anywhere',
+    cell: (a) => a.email ?? '-',
+  },
   {
     key: 'status',
     header: 'Status',

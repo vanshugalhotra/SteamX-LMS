@@ -52,7 +52,8 @@ export function getTeacherColumns(
       header: 'Email',
       width: '1.6fr',
       mobileLabel: true,
-      cell: (t) => <span className="truncate">{t.email ?? '-'}</span>,
+      className: 'wrap-anywhere',
+      cell: (t) => t.email ?? '-',
     },
     {
       key: 'status',

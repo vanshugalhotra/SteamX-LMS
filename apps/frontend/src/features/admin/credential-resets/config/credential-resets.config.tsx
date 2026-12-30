@@ -53,14 +53,16 @@ export const getCredentialResetColumns = ({
           header: 'Email',
           width: '1.6fr',
           mobileLabel: true,
-          cell: (user: UserListItem) => <span className="truncate">{user.email ?? '-'}</span>,
+          className: 'wrap-anywhere',
+          cell: (user: UserListItem) => user.email ?? '-',
         },
       ]
     : []),
   {
     key: 'status',
     header: 'Status',
-    width: '1.2fr',
+    // Room for the "Temporary password" badge.
+    width: 'minmax(8.5rem, 1.2fr)',
     cell: (user) => <UserAccountBadges user={user} />,
   },
   {

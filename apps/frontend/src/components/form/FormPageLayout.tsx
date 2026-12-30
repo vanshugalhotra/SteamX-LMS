@@ -49,7 +49,11 @@ export function FormPageLayout({
         <div className="mt-3 flex items-center gap-1">
           <h1 className="flex flex-wrap items-center gap-3 text-xl font-semibold">
             {title}
-            {tag && <Badge variant={tagVariant}>{tag}</Badge>}
+            {tag && (
+              <Badge variant={tagVariant} className="max-w-full wrap-anywhere whitespace-normal">
+                {tag}
+              </Badge>
+            )}
           </h1>
           {tips && <PageTips tips={tips} />}
         </div>

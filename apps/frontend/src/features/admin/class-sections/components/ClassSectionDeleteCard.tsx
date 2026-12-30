@@ -25,7 +25,7 @@ export function ClassSectionDeleteCard({ section }: { section: ClassSection }) {
           Added by mistake?
         </h2>
         <p className="mt-0.5 text-sm text-neutral-600">
-          You can delete a class section that has no students, not even inactive ones.
+          You can delete a class section only if it has no students, active or inactive.
         </p>
       </div>
       <Button
