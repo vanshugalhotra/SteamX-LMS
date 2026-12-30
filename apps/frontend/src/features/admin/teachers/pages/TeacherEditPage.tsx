@@ -1,4 +1,5 @@
 import { useNavigate, useParams } from 'react-router';
+import { Card } from '@/components/ui/card';
 import { RecordError } from '@/components/ui/record-error';
 import { isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
@@ -51,9 +52,7 @@ export function TeacherEditPage() {
   if (isPending || failed) {
     content = (
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
-        <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6">
-          {content}
-        </div>
+        <Card className="min-w-0">{content}</Card>
         <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
           <TeacherDirectory currentId={user?.id} />
         </div>

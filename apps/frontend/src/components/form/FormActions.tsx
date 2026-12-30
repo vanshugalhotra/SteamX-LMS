@@ -24,7 +24,7 @@ export function FormActions({
   submitDisabled = false,
 }: FormActionsProps) {
   return (
-    <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap items-center gap-3 border-t border-border bg-white py-3">
+    <div className="sticky bottom-0 z-10 mt-3 -mb-3 flex [dialog_&]:mb-0 flex-wrap items-center gap-3 border-t border-border bg-white py-3">
       {showRequiredNote && (
         <p className="text-sm text-neutral-600">
           <span aria-hidden="true" className="text-danger">
@@ -33,7 +33,7 @@ export function FormActions({
           Required field
         </p>
       )}
-      <div className="ml-auto flex gap-3">
+      <div className="ml-auto flex gap-3 max-sm:w-full max-sm:*:flex-1">
         <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
           Cancel
         </Button>

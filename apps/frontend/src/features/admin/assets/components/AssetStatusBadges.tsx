@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge';
+import { Badge, StatusBadge } from '@/components/ui/badge';
 import { FILE_STATUS_PRESENTATION } from '../config/assets.config';
 import type { Asset, AssetFileStatus } from '../model/types';
 
@@ -11,9 +11,11 @@ export function AssetStatusBadges({ asset }: AssetStatusBadgesProps) {
   const file = asset.file && FILE_STATUS_PRESENTATION[asset.file.status];
   return (
     <>
-      <Badge variant={file?.variant ?? 'neutral'}>{file?.label ?? 'No file'}</Badge>
+      <Badge dot variant={file?.variant ?? 'neutral'}>
+        {file?.label ?? 'No file'}
+      </Badge>
       {asset.replacement?.status === 'FAILED' && <Badge variant="danger">Replacement failed</Badge>}
-      {asset.status === 'ARCHIVED' && <Badge variant="warning">Archived</Badge>}
+      {asset.status === 'ARCHIVED' && <StatusBadge status="Archived" />}
     </>
   );
 }

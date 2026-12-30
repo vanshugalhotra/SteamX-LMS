@@ -1,7 +1,9 @@
+import { CloudAlert } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { CopyButton } from '@/components/ui/copy-button';
+import { EmptyState } from '@/components/ui/empty-state';
 import {
   getErrorKind,
   getErrorMessages,
@@ -28,6 +30,8 @@ interface ErrorStateProps {
   /** Shown as a Retry button when retrying can help. */
   onRetry?: () => void;
   overrides?: ErrorOverrides;
+  /** Takes the place of the whole list or page, instead of a line above it. */
+  block?: boolean;
   className?: string;
 }
 
@@ -36,19 +40,56 @@ interface ErrorStateProps {
  * the behavior (retry, sign in, no retry) from the error kind, and the reference id only
  * for unexpected errors.
  */
-export function ErrorState({ error, context, onRetry, overrides, className }: ErrorStateProps) {
+export function ErrorState({
+  error,
+  context,
+  onRetry,
+  overrides,
+  block = false,
+  className,
+}: ErrorStateProps) {
   const kind = getErrorKind(error);
   const requestId = getSupportRequestId(error);
   const messages = getErrorMessages(error, overrides);
 
   let action;
   if (kind === 'unauthorized') {
-    action = <ButtonLink to={PATHS.login}>Sign in</ButtonLink>;
+    action = (
+      <ButtonLink
+        to={PATHS.login}
+        variant={block ? 'default' : 'secondary'}
+        size={block ? 'default' : 'sm'}
+      >
+        Sign in
+      </ButtonLink>
+    );
   } else if (onRetry && isRetryable(error)) {
     action = (
-      <Button variant="secondary" size="sm" onClick={onRetry}>
+      <Button variant="secondary" size={block ? 'default' : 'sm'} onClick={onRetry}>
         Retry
       </Button>
+    );
+  }
+
+  if (block) {
+    return (
+      <div role="alert" className={className}>
+        <EmptyState
+          icon={CloudAlert}
+          iconClass="bg-danger-tint text-danger-ink"
+          plain
+          title="We couldn't load this"
+          description={[context, ...messages].filter(Boolean).join(' ')}
+          action={
+            (action ?? requestId) && (
+              <div className="flex flex-col items-center gap-3">
+                {action}
+                {requestId && <RequestId requestId={requestId} />}
+              </div>
+            )
+          }
+        />
+      </div>
     );
   }
 

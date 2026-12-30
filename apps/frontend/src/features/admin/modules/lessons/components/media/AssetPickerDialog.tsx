@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { Alert } from '@/components/ui/alert';
+import { useRef, useState } from 'react';
+import { SearchX } from 'lucide-react';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useNativeDialog } from '@/components/ui/use-native-dialog';
+import { Modal } from '@/components/ui/modal';
 import { SortSelect } from '@/components/list/SortSelect';
 import type { Asset, AssetSort, AssetType } from '@/features/admin/assets/model/types';
 import { useAssets } from '@/features/admin/assets/queries';
-import { getErrorMessage } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
@@ -33,7 +34,7 @@ export function AssetPickerDialog({
   onSelect: (asset: Asset) => void;
   onClose: () => void;
 }) {
-  const { dialogRef, close: closeDialog } = useNativeDialog();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<AssetSort>('created');
   const [selected, setSelected] = useState<Asset | null>(null);
@@ -53,8 +54,7 @@ export function AssetPickerDialog({
   );
 
   const close = () => {
-    if (dialogRef.current?.open) closeDialog();
-    else onClose();
+    dialogRef.current?.close();
   };
 
   const pick = (asset: Asset) => {
@@ -66,22 +66,42 @@ export function AssetPickerDialog({
   const total = assets.data?.total ?? 0;
 
   return (
-    <dialog
-      ref={dialogRef}
+    <Modal
+      open
+      dialogRef={dialogRef}
+      size="lg"
+      title={`Choose ${label}`}
+      description="Only active files that finished processing are shown."
       onClose={onClose}
-      aria-labelledby="asset-picker-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-3xl rounded-3xl border-0 bg-white p-6 text-brand-navy shadow-2xl backdrop:bg-ink/40"
+      footer={
+        <>
+          <a
+            href={PATHS.admin.assets}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mr-auto text-sm font-medium text-primary hover:underline"
+          >
+            Open Asset Library
+          </a>
+          <Button type="button" variant="secondary" onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            disabled={!selected}
+            onClick={() => {
+              if (selected) pick(selected);
+            }}
+          >
+            Use {label}
+          </Button>
+        </>
+      }
     >
-      <h2 id="asset-picker-title" className="text-lg font-semibold">
-        Choose {label}
-      </h2>
-      <p className="mt-1 text-xs text-gray-600">
-        Only active files that finished processing are shown.
-      </p>
       <label htmlFor="asset-search" className="sr-only">
         Search by name
       </label>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Input
           id="asset-search"
           className="min-w-48 flex-1"
@@ -105,25 +125,32 @@ export function AssetPickerDialog({
         </Button>
       </div>
       <div className="mt-4 min-h-40">
-        {assets.error && <Alert>{getErrorMessage(assets.error)}</Alert>}
+        {assets.error && <ErrorState error={assets.error} onRetry={() => void assets.refetch()} />}
         {assets.isPending && (
-          <p role="status" className="text-xs text-gray-600">
+          <p role="status" className="text-sm text-neutral-600">
             Loading…
           </p>
         )}
         {assets.data && items.length === 0 && (
-          <p className="py-10 text-center text-xs text-gray-600">
-            No matching files.{' '}
-            <a
-              href={PATHS.admin.assetUpload}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-brand-navy underline"
-            >
-              Upload a file
-            </a>{' '}
-            in a new tab, then come back here.
-          </p>
+          <EmptyState
+            compact
+            icon={SearchX}
+            iconClass="bg-neutral-100 text-neutral-700"
+            title="No matching files"
+            description={
+              <>
+                <a
+                  href={PATHS.admin.assetUpload}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-primary hover:underline"
+                >
+                  Upload a file
+                </a>{' '}
+                in a new tab, then come back here.
+              </>
+            }
+          />
         )}
         <ul className="grid max-h-96 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
           {items.map((asset) => (
@@ -132,8 +159,8 @@ export function AssetPickerDialog({
                 type="button"
                 aria-pressed={selected?.id === asset.id}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded-2xl border-[1.5px] border-brand-line p-3 text-left outline-none hover:bg-brand-side focus-visible:ring-2 focus-visible:ring-ring',
-                  selected?.id === asset.id && 'border-primary ring-2 ring-primary/30',
+                  'flex w-full items-center gap-2 rounded-lg border border-border p-3 text-left transition-colors hover:bg-primary-tint/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none',
+                  selected?.id === asset.id && 'border-primary bg-primary-tint',
                 )}
                 onClick={() => {
                   setSelected(asset);
@@ -150,8 +177,8 @@ export function AssetPickerDialog({
               >
                 <AssetThumb type={asset.type} mimeType={asset.file?.mimeType} className="size-9" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-semibold">{asset.title}</span>
-                  <span className="block truncate text-[11px] text-gray-600">
+                  <span className="block truncate text-sm font-medium">{asset.title}</span>
+                  <span className="block truncate text-xs text-neutral-600">
                     {describeFile(asset.file)}
                   </span>
                 </span>
@@ -160,36 +187,12 @@ export function AssetPickerDialog({
           ))}
         </ul>
         {total > items.length && (
-          <p className="mt-2 text-[11px] text-gray-600">
+          <p className="mt-2 text-xs text-neutral-600">
             Showing {items.length} of {total}. Search to narrow the list.
           </p>
         )}
       </div>
       {selected && <SelectedAssetDetails key={selected.id} asset={selected} />}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <a
-          href={PATHS.admin.assets}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs font-semibold text-brand-navy underline"
-        >
-          Open Asset Library
-        </a>
-        <div className="flex gap-2">
-          <Button type="button" variant="secondary" onClick={close}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            disabled={!selected}
-            onClick={() => {
-              if (selected) pick(selected);
-            }}
-          >
-            Use {label}
-          </Button>
-        </div>
-      </div>
-    </dialog>
+    </Modal>
   );
 }

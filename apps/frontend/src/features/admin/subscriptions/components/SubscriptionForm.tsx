@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link, useLocation } from 'react-router';
 import { toast } from 'sonner';
+import { School } from 'lucide-react';
 import { FormSection } from '@/components/form/FormSection';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormActions } from '@/components/form/FormActions';
@@ -247,7 +248,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
       {mode === 'renew' && subscription && <NextTermNotice subscription={subscription} />}
 
       {subscription ? (
-        <FormSection title="Access">
+        <FormSection icon={School} title="Access">
           <div className="grid gap-x-4 sm:grid-cols-2">
             <FormField label="School">
               {(aria) => <Input {...aria} value={subscription.schoolName} disabled />}
@@ -290,6 +291,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
               : 'Renew subscription'
         }
         onCancel={onCancel}
+        showRequiredNote
         submitDisabled={
           !subscription && (courses.isPending || courses.isError || !courses.data.items.length)
         }

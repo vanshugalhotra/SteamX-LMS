@@ -41,12 +41,15 @@ export function Alert({ variant, className, title, action, children }: AlertProp
       role={tone === 'error' ? 'alert' : 'status'}
       className={cn(alertVariants({ variant: tone }), className)}
     >
-      <Icon className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        {title && <p className="font-medium">{title}</p>}
-        <div>{children}</div>
+      <Icon className="size-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      {/* The button wraps below the text when there is no room beside it. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-48">
+          {title && <p className="font-semibold">{title}</p>}
+          <div>{children}</div>
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
       </div>
-      {action && <div className="shrink-0 self-center">{action}</div>}
     </div>
   );
 }

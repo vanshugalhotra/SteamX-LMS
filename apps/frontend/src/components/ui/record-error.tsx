@@ -27,6 +27,8 @@ export function RecordError({ resource, error, backTo, backLabel, onRetry }: Rec
     return (
       <EmptyState
         icon={SearchX}
+        iconClass="bg-neutral-100 text-neutral-700"
+        plain
         title={`${resource} not found`}
         description="It may have been deleted, or the link is not correct."
         action={backLink}
@@ -35,8 +37,8 @@ export function RecordError({ resource, error, backTo, backLabel, onRetry }: Rec
   }
   return (
     <div className="space-y-4">
-      <ErrorState error={error} onRetry={onRetry} />
-      {backLink}
+      <ErrorState error={error} onRetry={onRetry} block />
+      <div className="flex justify-center">{backLink}</div>
     </div>
   );
 }

@@ -1,10 +1,11 @@
 /** Adds a class without leaving the student form. */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { UsersRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { FormActions } from '@/components/form/FormActions';
 import { FormRenderer } from '@/components/form/FormRenderer';
+import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { Modal } from '@/components/ui/modal';
 import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
@@ -29,6 +30,7 @@ export function CreateClassDialog({
   onClose,
   onCreated,
 }: CreateClassDialogProps) {
+  const formId = useId();
   const create = useCreateClassSection();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   const {
@@ -66,12 +68,25 @@ export function CreateClassDialog({
   return (
     <Modal
       open
+      size="sm"
+      icon={UsersRound}
       title="Create a class"
       description={schoolName && `In ${schoolName}`}
       locked={isSubmitting}
       onClose={onClose}
+      footer={
+        <>
+          <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} loading={isSubmitting}>
+            {isSubmitting ? 'Saving…' : 'Create class'}
+          </Button>
+        </>
+      }
     >
       <form
+        id={formId}
         noValidate
         onSubmit={(event) => {
           void onSubmit(event);
@@ -85,7 +100,6 @@ export function CreateClassDialog({
           errors={errors}
           disabled={isSubmitting}
         />
-        <FormActions busy={isSubmitting} submitLabel="Create class" onCancel={onClose} />
       </form>
     </Modal>
   );

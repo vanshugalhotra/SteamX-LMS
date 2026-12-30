@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
-import { FormAccentBar } from '@/components/form/FormAccentBar';
+import { cardClass } from '@/components/ui/card-styles';
+import { cn } from '@/lib/utils';
 import { FormActions } from '@/components/form/FormActions';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { FormSection } from '@/components/form/FormSection';
@@ -179,13 +180,12 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
           onSubmit={(e) => {
             void onSubmit(e);
           }}
-          className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
+          className={cn(cardClass, 'min-w-0')}
         >
-          <FormAccentBar />
           {formError && <ActionError failure={formError} className="mb-5" />}
 
           {getAdminFieldGroups(Boolean(admin)).map((group) => (
-            <FormSection key={group.id} title={group.title}>
+            <FormSection key={group.id} title={group.title} icon={group.icon}>
               <FormRenderer
                 fields={group.fields}
                 register={register}
@@ -195,7 +195,7 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
               />
               {admin && group.id === 'account' && (
                 <>
-                  <div className="mt-4 mb-4.5">
+                  <div className="mb-5">
                     <Button
                       type="button"
                       variant="secondary"
@@ -208,7 +208,7 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
                     </Button>
                   </div>
                   {isSelf ? (
-                    <p className="text-xs text-gray-600">
+                    <p className="text-sm text-neutral-600">
                       This is your own account. Another admin must change its status, reset its
                       password or delete it.
                     </p>
@@ -278,6 +278,7 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
       <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <UserLivePreview
           singular="admin"
+          userId={admin?.id}
           name={values.name ?? ''}
           idLine={(values.steamxId ?? '').trim().toUpperCase() || 'SteamX ID'}
           details={(values.email ?? '').trim()}

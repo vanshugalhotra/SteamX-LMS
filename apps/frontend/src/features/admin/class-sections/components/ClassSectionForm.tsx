@@ -2,9 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
+import { UsersRound } from 'lucide-react';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FormActions } from '@/components/form/FormActions';
+import { FormSection } from '@/components/form/FormSection';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
@@ -137,16 +139,18 @@ export function ClassSectionForm({
         }}
       >
         {formError && <ActionError failure={formError} className="mb-5" />}
-        <FormRenderer
-          fields={getClassSectionFields(Boolean(section), presetSchool?.name)}
-          register={register}
-          control={control}
-          errors={errors}
-          disabled={busy}
-          onAsyncSelectOption={(fieldName, option) => {
-            if (fieldName === 'schoolId') setSelectedSchool(option);
-          }}
-        />
+        <FormSection title="Class details" icon={UsersRound}>
+          <FormRenderer
+            fields={getClassSectionFields(Boolean(section), presetSchool?.name)}
+            register={register}
+            control={control}
+            errors={errors}
+            disabled={busy}
+            onAsyncSelectOption={(fieldName, option) => {
+              if (fieldName === 'schoolId') setSelectedSchool(option);
+            }}
+          />
+        </FormSection>
         <FormActions
           busy={busy}
           submitLabel={section ? 'Save changes' : 'Add class section'}

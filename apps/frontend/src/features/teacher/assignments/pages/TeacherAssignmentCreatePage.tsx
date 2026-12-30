@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { BookOpen } from 'lucide-react';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { FormSection } from '@/components/form/FormSection';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
@@ -219,7 +220,7 @@ function CreateForm({
           errors={errors}
           disabled={saving}
         />
-        <FormSection title="Attached to">
+        <FormSection icon={BookOpen} title="Attached to">
           <FormField
             label="Attach to"
             help="Can't be changed after you save."

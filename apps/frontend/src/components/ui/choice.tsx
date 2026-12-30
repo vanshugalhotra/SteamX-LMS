@@ -27,7 +27,7 @@ export function Checkbox({
     >
       <input
         type="checkbox"
-        className="mt-0.5 size-4 shrink-0 cursor-[inherit] accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="mt-px size-4.5 shrink-0 cursor-[inherit] accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         ref={(input) => {
           if (input) input.indeterminate = indeterminate;
         }}
@@ -35,7 +35,7 @@ export function Checkbox({
       />
       <span className={cn(hideLabel && 'sr-only')}>
         {label}
-        {description && <span className="block text-neutral-500">{description}</span>}
+        {description && <span className="mt-0.5 block text-neutral-600">{description}</span>}
       </span>
     </label>
   );

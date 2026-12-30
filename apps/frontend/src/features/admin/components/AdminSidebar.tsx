@@ -61,14 +61,14 @@ function SidebarItem({
             navItemClass,
             'flex-1',
             compact &&
-              'lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
+              'lg:mx-auto lg:size-13 lg:min-h-13 lg:flex-none lg:justify-center lg:gap-0 lg:px-0 lg:py-0 lg:before:hidden',
             active ? navActiveClass : navIdleClass,
           )}
           aria-current={active && !current ? 'page' : undefined}
         >
           <PortalIcon
             name={item.icon}
-            className={compact ? 'lg:size-12 lg:[&>svg]:size-6' : undefined}
+            className={cn('[&>svg]:size-6', compact && 'lg:[&>svg]:size-6.5')}
           />
           <span className={cn(compact && 'lg:sr-only')}>{item.label}</span>
         </Link>
@@ -117,7 +117,7 @@ function SidebarItem({
                   title={compact ? child.label : undefined}
                   aria-current={isCurrent ? 'page' : undefined}
                   className={cn(
-                    'group relative flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] outline-none transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-4 focus-visible:ring-ring/40',
+                    'group relative flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-4 focus-visible:ring-ring/40',
                     compact && 'lg:justify-center lg:px-1',
                     isCurrent
                       ? 'font-semibold text-brand-navy'
@@ -195,20 +195,20 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
         aria-modal={isOpen ? true : undefined}
         aria-label="Admin navigation"
         className={cn(
-          'fixed inset-y-0 left-0 z-30 flex w-72 flex-col border-r border-gray-200 bg-white shadow-xl transition-[transform,visibility,width] duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:h-svh lg:w-72 lg:shrink-0 lg:translate-x-0 lg:visible lg:shadow-none',
+          'fixed inset-y-0 left-0 z-30 flex w-72 flex-col border-r border-gray-200 bg-white shadow-xl transition-[transform,visibility,width] duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:h-svh lg:w-68 lg:shrink-0 lg:translate-x-0 lg:visible lg:shadow-none',
           isOpen ? 'visible translate-x-0' : 'invisible -translate-x-full',
-          compact && 'lg:w-21',
+          compact && 'lg:w-20',
         )}
       >
         <div
           className={cn(
-            'flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto [scrollbar-color:var(--color-gray-400)_transparent] scrollbar-thin p-3 lg:p-4',
+            'flex min-h-0 flex-1 flex-col gap-2.5 px-3 pt-3 lg:px-4 lg:pt-4',
             compact && 'lg:px-0',
           )}
         >
           <div
             className={cn(
-              'flex min-h-19 items-center justify-between gap-2',
+              'flex min-h-19 shrink-0 items-center justify-between gap-2',
               compact && 'lg:justify-center',
             )}
           >
@@ -228,7 +228,11 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
           <nav
             id="admin-navigation-list"
             aria-label="Admin"
-            className={cn('flex flex-col gap-1.5 pb-1 lg:mt-1', compact && 'lg:gap-1')}
+            className={cn(
+              // Reaches the sidebar's edges, so the scrollbar sits on the border, not next to the items.
+              'scrollbar-subtle -mx-3 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1 pb-3 pl-3 [scrollbar-gutter:stable] lg:-mx-4 lg:mt-1 lg:pr-2 lg:pl-4',
+              compact && 'lg:mx-0 lg:gap-1 lg:px-0 lg:[scrollbar-gutter:stable_both-edges]',
+            )}
           >
             {ADMIN_NAV.map((group) => {
               const hasCurrent = group.items.some((item) => isNavItemActive(pathname, item));

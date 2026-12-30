@@ -4,5 +4,9 @@ import type { Delivery } from '../model/types';
 
 export function DeliveryStatusBadge(props: Pick<Delivery, 'status' | 'subscriptionActive'>) {
   const { label, variant } = getDeliveryStatus(props);
-  return <Badge variant={variant}>{label}</Badge>;
+  return (
+    <Badge dot variant={variant}>
+      {label}
+    </Badge>
+  );
 }

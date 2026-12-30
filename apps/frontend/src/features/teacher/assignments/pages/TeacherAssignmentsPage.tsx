@@ -1,4 +1,5 @@
 import { useParams } from 'react-router';
+import { ClipboardList } from 'lucide-react';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
@@ -81,6 +82,7 @@ export function TeacherAssignmentsPage() {
           </div>
         ) : (
           <ListEmptyState
+            icon={ClipboardList}
             plural="assignments"
             description="Create one from scratch, or start from a template."
             hasFilters={view !== 'ALL' || list.q !== ''}
@@ -116,12 +118,7 @@ export function TeacherAssignmentsPage() {
             >
               Use template
             </ButtonLink>
-            <ButtonLink
-              to={PATHS.teacher.deliveryAssignmentNew(id)}
-              state={returnState}
-              variant="brand"
-              size="sm"
-            >
+            <ButtonLink to={PATHS.teacher.deliveryAssignmentNew(id)} state={returnState} size="sm">
               Create assignment
             </ButtonLink>
           </div>

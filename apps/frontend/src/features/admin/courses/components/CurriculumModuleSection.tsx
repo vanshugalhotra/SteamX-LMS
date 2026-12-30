@@ -105,13 +105,7 @@ export function CurriculumModuleSection({
           <div className="mt-2 flex flex-wrap items-center gap-2 sm:mt-0 sm:shrink-0">
             <CourseStatusBadge status={module.status} />
             {module.status !== 'ARCHIVED' && (
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={onAddLesson}
-                className="rounded-full"
-              >
+              <Button type="button" size="sm" variant="secondary" onClick={onAddLesson}>
                 <Plus className="size-3.5" aria-hidden="true" />
                 Add lesson
               </Button>
@@ -169,7 +163,7 @@ export function CurriculumModuleSection({
         className="mt-2 space-y-2 px-2 pt-2"
       >
         {module.lessons.length === 0 ? (
-          <li className="rounded-2xl border-2 border-dashed border-brand-line bg-white px-4 py-6 text-center text-xs text-gray-600">
+          <li className="rounded-lg border border-dashed border-neutral-300 bg-white px-4 py-6 text-center text-sm text-neutral-600">
             No lessons in this module yet.
           </li>
         ) : (

@@ -1,3 +1,5 @@
+import { School, UsersRound } from 'lucide-react';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
@@ -42,7 +44,7 @@ export function ClassSectionsPage() {
         tips={TIPS}
       />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterBar>
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
@@ -50,11 +52,11 @@ export function ClassSectionsPage() {
           label="Search class sections"
           maxLength={CLASS_SECTIONS_SEARCH_MAX_LENGTH}
           className="min-w-60"
-          iconPosition="start"
         />
-        <div className="w-full sm:max-w-64">
+        <div className="w-full sm:max-w-56">
           <AsyncSelect
             aria-label="Filter by school"
+            icon={School}
             value={schoolId}
             onChange={setSchoolId}
             useSearch={useAnySchoolSearch}
@@ -62,7 +64,7 @@ export function ClassSectionsPage() {
             placeholder="All schools"
           />
         </div>
-      </div>
+      </FilterBar>
 
       <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
         <DataTable
@@ -77,6 +79,7 @@ export function ClassSectionsPage() {
           }}
           emptyMessage={
             <ListEmptyState
+              icon={UsersRound}
               plural="class sections"
               description="A school needs at least one class section before students can be added."
               add={{ label: 'Add first class section', to: PATHS.admin.classSectionNew }}

@@ -1,9 +1,10 @@
 import { PageTips } from '@/components/ui/page-tips';
-import { Plus } from 'lucide-react';
+import { Plus, Presentation, School } from 'lucide-react';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
@@ -119,7 +120,17 @@ export function DeliveriesPage() {
           </Button>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterBar
+        tabs={
+          <ListToolbar
+            variant="tabs"
+            filters={DELIVERY_STATUS_FILTERS}
+            filter={status}
+            onFilterChange={setStatus}
+            filterLabel="Filter by delivery status"
+          />
+        }
+      >
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
@@ -127,9 +138,10 @@ export function DeliveriesPage() {
           placeholder="Search by delivery, course or school"
           maxLength={LIST_SEARCH_MAX_LENGTH}
         />
-        <div className="w-full sm:max-w-64">
+        <div className="w-full sm:max-w-56">
           <AsyncSelect
             aria-label="Filter by school"
+            icon={School}
             value={schoolId}
             onChange={setSchoolId}
             useSearch={useAnySchoolSearch}
@@ -137,15 +149,8 @@ export function DeliveriesPage() {
             placeholder="All schools"
           />
         </div>
-        <ListToolbar
-          variant="segmented"
-          filters={DELIVERY_STATUS_FILTERS}
-          filter={status}
-          onFilterChange={setStatus}
-          filterLabel="Filter by delivery status"
-        />
         <SortSelect options={DELIVERY_SORT_OPTIONS} value={sort} onChange={setSort} />
-      </div>
+      </FilterBar>
 
       <ListResults
         label="Delivery results"
@@ -173,6 +178,7 @@ export function DeliveriesPage() {
           </div>
         ) : (
           <ListEmptyState
+            icon={Presentation}
             plural="deliveries"
             description="A delivery runs one course for a class, with its teachers and students."
             add={{ label: 'Create first delivery', to: createPath }}

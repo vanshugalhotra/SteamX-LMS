@@ -1,5 +1,7 @@
+import { KeyRound, School } from 'lucide-react';
 import { PageTips } from '@/components/ui/page-tips';
 import { useState } from 'react';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
@@ -63,14 +65,17 @@ export function CredentialResetsPage() {
             Reset login credentials for teachers and students to enforce password changes
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <ListToolbar
-            variant="segmented"
-            filters={[...RESET_ROLES]}
-            filter={role}
-            onFilterChange={setRole}
-            filterLabel="Show teachers or students"
-          />
+        <FilterBar
+          tabs={
+            <ListToolbar
+              variant="tabs"
+              filters={[...RESET_ROLES]}
+              filter={role}
+              onFilterChange={setRole}
+              filterLabel="Show teachers or students"
+            />
+          }
+        >
           <SearchBox
             value={list.search}
             onChange={list.setSearch}
@@ -82,7 +87,6 @@ export function CredentialResetsPage() {
             label="Search users"
             maxLength={CREDENTIAL_RESETS_SEARCH_MAX_LENGTH}
             className="min-w-60"
-            iconPosition="start"
           />
           <ListToolbar
             variant="segmented"
@@ -91,9 +95,10 @@ export function CredentialResetsPage() {
             onFilterChange={setStatus}
             filterLabel="Filter by status"
           />
-          <div className="w-full sm:max-w-64">
+          <div className="w-full sm:max-w-56">
             <AsyncSelect
               aria-label="Filter by school"
+              icon={School}
               value={schoolId}
               onChange={setSchoolId}
               useSearch={useAnySchoolSearch}
@@ -102,7 +107,7 @@ export function CredentialResetsPage() {
             />
           </div>
           <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />
-        </div>
+        </FilterBar>
         <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
           <DataTable
             columns={columns}
@@ -113,6 +118,7 @@ export function CredentialResetsPage() {
             onRetry={() => void refetch()}
             emptyMessage={
               <ListEmptyState
+                icon={KeyRound}
                 plural={`${role}s`}
                 description="Teachers and students appear here once they are added."
                 hasFilters={list.q !== '' || status !== 'ALL' || schoolId !== ''}

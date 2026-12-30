@@ -15,10 +15,9 @@ interface FormPageLayoutProps {
   backLabel: string;
   tag?: string;
   tagVariant?: 'success' | 'warning' | 'neutral';
-  /** Kept for callers that ask for a tighter header; the header is now always compact. */
-  compactHeader?: boolean;
   className?: string;
-  contentClassName?: string;
+  /** The content brings its own cards, e.g. a form beside its live preview. */
+  bare?: boolean;
   /** Things to know about this page, behind an "i" button. */
   tips?: string[];
   children: ReactNode;
@@ -28,7 +27,7 @@ interface FormPageLayoutProps {
   below?: ReactNode;
 }
 
-/** Form page template: breadcrumb, title, one-line description, then the form in one card. */
+/** Form page template: breadcrumb, title, one-line description, then the form. */
 export function FormPageLayout({
   title,
   subtitle,
@@ -38,14 +37,14 @@ export function FormPageLayout({
   tag,
   tagVariant = 'success',
   className,
-  contentClassName,
+  bare = false,
   tips,
   children,
   tabs,
   below,
 }: FormPageLayoutProps) {
   return (
-    <div className={cn('max-w-4xl space-y-6', className)}>
+    <div className={cn('space-y-6', bare ? 'max-w-7xl' : 'max-w-4xl', className)}>
       <header>
         <Breadcrumb
           items={[{ label: backLabel, to: backTo, state: backState }, { label: title }]}
@@ -60,7 +59,7 @@ export function FormPageLayout({
         <p className="mt-1 max-w-[70ch] text-sm text-neutral-600">{subtitle}</p>
       </header>
       {tabs}
-      <Card className={contentClassName}>{children}</Card>
+      {bare ? children : <Card>{children}</Card>}
       {below}
     </div>
   );

@@ -1,6 +1,7 @@
 /** The student's courses as cards, shared by the dashboard and the Courses page. */
 import { useId } from 'react';
 import { BookOpen } from 'lucide-react';
+import { EmptyState } from '@/components/ui/empty-state';
 import type { StudentDashboardCourse } from '../model/dashboard-types';
 import type { StudentLearningCourse } from '../model/types';
 import { StudentCourseCard } from './StudentCourseCard';
@@ -30,13 +31,13 @@ export function StudentCourseCards({
 
   if (courses.length === 0) {
     return (
-      <div className="grid justify-items-center gap-3 rounded-lg border border-dashed border-neutral-300 bg-white px-6 py-12 text-center">
-        <span className="grid size-14 place-items-center rounded-full bg-yellow-100 text-neutral-900">
-          <BookOpen className="size-7" aria-hidden="true" />
-        </span>
-        <Heading className="text-lg font-semibold">You&apos;re not in any course yet</Heading>
-        <p className="text-sm text-neutral-600">Ask your teacher to add you.</p>
-      </div>
+      <EmptyState
+        icon={BookOpen}
+        iconClass="bg-yellow-100 text-yellow-900"
+        heading={Heading}
+        title="You're not in any course yet"
+        description="Ask your teacher to add you."
+      />
     );
   }
 

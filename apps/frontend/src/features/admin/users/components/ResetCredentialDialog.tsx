@@ -1,15 +1,15 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { KeyRound } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { useNativeDialog } from '@/components/ui/use-native-dialog';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
+import { Modal } from '@/components/ui/modal';
 import { NewPasswordInput } from '@/components/ui/new-password-input';
-import { Spinner } from '@/components/ui/spinner';
 import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import { newPasswordSchema } from '@/lib/password-policy';
 import { useResetUserPassword } from '../queries';
@@ -36,7 +36,7 @@ export function ResetCredentialDialog({
   onClose,
   onSuccess,
 }: ResetCredentialDialogProps) {
-  const { dialogRef } = useNativeDialog(open);
+  const formId = useId();
   const resetPassword = useResetUserPassword();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   const [slip, setSlip] = useState<CredentialSlipData | null>(null);
@@ -82,43 +82,53 @@ export function ResetCredentialDialog({
   });
 
   return (
-    <dialog
-      ref={dialogRef}
-      onClose={(event) => {
-        // React also reports the `close` of a dialog inside this one.
-        if (event.target === event.currentTarget) handleClose();
-      }}
-      onCancel={(event) => {
-        if (busy) event.preventDefault();
-      }}
-      aria-labelledby="reset-credential-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-gray-200 bg-white p-6 text-foreground shadow-2xl backdrop:bg-ink/40"
-    >
-      <h2 id="reset-credential-title" className="text-lg font-semibold">
-        Reset password
-      </h2>
-      {slip ? (
-        <div className="mt-1.5">
-          <CredentialSlip data={slip} onDone={handleClose} />
-        </div>
-      ) : (
-        <>
-          <p className="mt-1.5 text-sm text-gray-600">
+    <Modal
+      open={open}
+      size="sm"
+      icon={KeyRound}
+      title="Reset password"
+      description={
+        slip ? undefined : (
+          <>
             Set a new password for <span className="font-semibold">{user.steamxId}</span> (
             {user.name}). They will need to change it after their next login.
-          </p>
-          <Alert variant="warning" className="mt-4">
+          </>
+        )
+      }
+      locked={busy}
+      // The slip asks before it closes: its password can't be shown again.
+      closeButton={slip === null}
+      onClose={handleClose}
+      footer={
+        slip ? undefined : (
+          <>
+            <Button type="button" variant="secondary" disabled={busy} onClick={handleClose}>
+              Cancel
+            </Button>
+            <Button type="submit" form={formId} loading={busy}>
+              {busy ? 'Resetting…' : 'Reset password'}
+            </Button>
+          </>
+        )
+      }
+    >
+      {slip ? (
+        <CredentialSlip data={slip} onDone={handleClose} />
+      ) : (
+        <>
+          <Alert variant="warning">
             The old password stops working and the user is signed out on every device.
           </Alert>
 
-          {formError && <ActionError failure={formError} className="mt-4 mb-4" />}
+          {formError && <ActionError failure={formError} className="mt-4" />}
 
           <form
+            id={formId}
             noValidate
             onSubmit={(e) => {
               void onSubmit(e);
             }}
-            className="mt-4 space-y-4"
+            className="mt-4"
           >
             <FormField label="New password" error={errors.newPassword?.message}>
               {(aria) => (
@@ -141,25 +151,9 @@ export function ResetCredentialDialog({
                 />
               )}
             </FormField>
-
-            <div className="mt-5 flex justify-end gap-3">
-              <Button type="button" variant="secondary" disabled={busy} onClick={handleClose}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? (
-                  <>
-                    <Spinner />
-                    Resetting…
-                  </>
-                ) : (
-                  'Reset password'
-                )}
-              </Button>
-            </div>
           </form>
         </>
       )}
-    </dialog>
+    </Modal>
   );
 }

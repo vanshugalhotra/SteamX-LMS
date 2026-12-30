@@ -416,8 +416,8 @@ describe('Teachers pages', () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.teacherEdit(teacher.id));
 
-    const directory = screen.getByRole('region', { name: 'Teacher Directory' });
-    expect(screen.getAllByRole('region', { name: 'Teacher Directory' })).toHaveLength(1);
+    const directory = screen.getByRole('region', { name: 'Teacher directory' });
+    expect(screen.getAllByRole('region', { name: 'Teacher directory' })).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'Live preview' })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Required fields completed' })).toHaveAttribute(
       'aria-valuemax',

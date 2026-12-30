@@ -414,7 +414,8 @@ export function AssignmentTemplateForm({
               ) : (
                 <>
                   <FormField
-                    label="Course *"
+                    label="Course"
+                    required
                     help="Can't be changed after you save."
                     error={errors.courseId?.message}
                   >
@@ -488,7 +489,7 @@ export function AssignmentTemplateForm({
                   )}
                 </>
               )}
-              <FormField label="Title *" error={errors.title?.message}>
+              <FormField label="Title" required error={errors.title?.message}>
                 {(aria) => (
                   <Input
                     {...aria}
@@ -620,7 +621,7 @@ export function AssignmentTemplateForm({
                 Cancel
               </Button>
               {!archived && (
-                <Button type="submit" disabled={formUnavailable} className="min-w-32 rounded-full">
+                <Button type="submit" disabled={formUnavailable} className="min-w-32">
                   {isEdit ? 'Save changes' : 'Save draft'}
                 </Button>
               )}
@@ -628,7 +629,7 @@ export function AssignmentTemplateForm({
                 <Button
                   type="button"
                   disabled={formUnavailable}
-                  className="min-w-32 rounded-full"
+                  className="min-w-32"
                   onClick={() => {
                     runOnce(async () => {
                       if (await check(true)) setNextStatus('ACTIVE');
@@ -643,7 +644,7 @@ export function AssignmentTemplateForm({
                 <Button
                   type="button"
                   disabled={busy}
-                  className="min-w-32 rounded-full"
+                  className="min-w-32"
                   onClick={() => {
                     setNextStatus('ACTIVE');
                   }}
@@ -657,7 +658,6 @@ export function AssignmentTemplateForm({
                   type="button"
                   variant="secondary"
                   disabled={busy}
-                  className="rounded-full"
                   onClick={() => {
                     setNextStatus('ARCHIVED');
                   }}

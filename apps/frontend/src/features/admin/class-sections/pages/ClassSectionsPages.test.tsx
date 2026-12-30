@@ -172,8 +172,8 @@ describe('Class section pages', () => {
   it('renders one responsive directory on edit and filters it by school', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.classSectionEdit(section.id));
-    const directory = screen.getByRole('region', { name: 'Class Section Directory' });
-    expect(screen.getAllByRole('region', { name: 'Class Section Directory' })).toHaveLength(1);
+    const directory = screen.getByRole('region', { name: 'Class section directory' });
+    expect(screen.getAllByRole('region', { name: 'Class section directory' })).toHaveLength(1);
     const form = screen.getByRole('textbox', { name: /Class \(required\)/ }).closest('form');
     const card = form?.parentElement;
     const preview = screen.getByRole('complementary', { name: 'Live preview' });
@@ -276,7 +276,7 @@ describe('Class section pages', () => {
       refetch: refetchMock,
     });
     renderPage(PATHS.admin.classSectionEdit('missing'));
-    expect(screen.getByRole('region', { name: 'Class Section Directory' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Class section directory' })).toBeInTheDocument();
     if (state === 'loading')
       expect(screen.getByLabelText('Loading class section')).toBeInTheDocument();
     if (state === 'not found')

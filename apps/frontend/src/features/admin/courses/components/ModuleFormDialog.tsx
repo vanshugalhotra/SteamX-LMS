@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { SyntheticEvent } from 'react';
+import { Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { useNativeDialog } from '@/components/ui/use-native-dialog';
+import { Modal } from '@/components/ui/modal';
 import { COURSE_MODULE_TITLE_MAX_LENGTH } from '@/features/admin/modules/config/modules.config';
 import type { CourseOutlineModule } from '../model/types';
 
@@ -15,7 +17,8 @@ interface ModuleFormDialogProps {
 }
 
 export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFormDialogProps) {
-  const { dialogRef, close: closeDialog } = useNativeDialog();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const formId = useId();
   const [title, setTitle] = useState(module?.title ?? '');
   const [titleError, setTitleError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<ActionFailure | null>(null);
@@ -24,8 +27,7 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
   const isEditing = module !== null;
 
   const close = () => {
-    if (dialogRef.current?.open) closeDialog();
-    else onClose();
+    dialogRef.current?.close();
   };
 
   const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
@@ -51,73 +53,56 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
   };
 
   return (
-    <dialog
-      ref={dialogRef}
+    <Modal
+      open
+      dialogRef={dialogRef}
+      size="sm"
+      icon={Layers}
+      title={isEditing ? 'Edit module' : 'Add module'}
+      description={
+        isEditing
+          ? undefined
+          : 'New modules start as drafts and can be published when they are ready. A module can’t be moved to another course later.'
+      }
+      locked={pending}
       onClose={onClose}
-      onCancel={(event) => {
-        if (pending) event.preventDefault();
-      }}
-      aria-labelledby="module-dialog-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border-0 bg-white p-6 text-brand-navy shadow-2xl backdrop:bg-ink/40"
-    >
-      <form onSubmit={(event) => void submit(event)} noValidate>
-        <h2 id="module-dialog-title" className="text-lg font-semibold">
-          {isEditing ? 'Edit module' : 'Add module'}
-        </h2>
-        {!isEditing && (
-          <p className="mt-1 text-xs text-gray-600">
-            New modules start as drafts and can be published when they are ready. A module can’t be
-            moved to another course later.
-          </p>
-        )}
-        {submitError && <ActionError failure={submitError} className="mt-4" />}
-        <label htmlFor="module-title" className="mb-1 mt-5 block text-sm font-medium">
-          Title <span aria-hidden="true">*</span>
-        </label>
-        <Input
-          id="module-title"
-          value={title}
-          maxLength={COURSE_MODULE_TITLE_MAX_LENGTH}
-          autoComplete="off"
-          autoFocus
-          required
-          placeholder="e.g. Robot Design and Sensors"
-          aria-invalid={titleError !== null}
-          aria-describedby={titleError ? 'module-title-error' : undefined}
-          disabled={pending}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            setTitleError(null);
-            setSubmitError(null);
-          }}
-        />
-        {titleError && (
-          <p
-            id="module-title-error"
-            role="alert"
-            className="mt-1 text-[11px] font-medium text-danger"
-          >
-            {titleError}
-          </p>
-        )}
-        <p className="mt-1 text-right text-[11px] text-gray-600">
-          {title.length}/{COURSE_MODULE_TITLE_MAX_LENGTH}
-        </p>
-        <div className="mt-6 flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={pending}
-            onClick={close}
-            className="rounded-full border border-brand-line bg-white px-5 text-brand-navy hover:bg-brand-chip"
-          >
+      footer={
+        <>
+          <Button type="button" variant="secondary" disabled={pending} onClick={close}>
             Cancel
           </Button>
-          <Button type="submit" disabled={pending} className="rounded-full px-5">
+          <Button type="submit" form={formId} loading={pending}>
             {pending ? 'Saving…' : isEditing ? 'Save changes' : 'Add module'}
           </Button>
-        </div>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={(event) => void submit(event)} noValidate>
+        {submitError && <ActionError failure={submitError} className="mb-4" />}
+        <FormField label="Title" required error={titleError ?? undefined}>
+          {(aria) => (
+            <>
+              <Input
+                {...aria}
+                value={title}
+                maxLength={COURSE_MODULE_TITLE_MAX_LENGTH}
+                autoComplete="off"
+                autoFocus
+                placeholder="e.g. Robot Design and Sensors"
+                disabled={pending}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  setTitleError(null);
+                  setSubmitError(null);
+                }}
+              />
+              <p className="mt-1 text-right text-xs text-neutral-600">
+                {title.length} / {COURSE_MODULE_TITLE_MAX_LENGTH}
+              </p>
+            </>
+          )}
+        </FormField>
       </form>
-    </dialog>
+    </Modal>
   );
 }

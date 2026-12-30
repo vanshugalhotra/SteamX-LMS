@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { BookOpen } from 'lucide-react';
 import { useParams } from 'react-router';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { PATHS } from '@/lib/paths';
 import { StudentCourseAssignments } from '../components/StudentAssignments';
@@ -53,15 +54,13 @@ export function StudentCoursePage() {
           deliveryId={deliveryId}
         />
       ) : (
-        <div className="grid justify-items-center gap-3 rounded-lg border border-dashed border-gray-300 bg-white px-6 py-12 text-center">
-          <span className="grid size-12 place-items-center rounded-full bg-teal-100 text-brand-navy">
-            <BookOpen className="size-6" aria-hidden="true" />
-          </span>
-          <h2 className="text-base font-semibold">No lessons yet</h2>
-          <p className="text-sm text-gray-600">
-            Your teacher hasn&apos;t released any lessons yet.
-          </p>
-        </div>
+        <EmptyState
+          icon={BookOpen}
+          iconClass="bg-teal-100 text-teal-900"
+          heading="h2"
+          title="No lessons yet"
+          description="Your teacher hasn't released any lessons yet."
+        />
       )}
     </section>
   );

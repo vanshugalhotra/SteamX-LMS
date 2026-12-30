@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { cardClass } from '@/components/ui/card-styles';
 import { ErrorState } from '@/components/ui/error-state';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -63,11 +64,8 @@ export function TeacherDeliveriesPanel({ teacherId }: { teacherId: string }) {
   }
 
   return (
-    <section
-      aria-labelledby="teacher-deliveries-title"
-      className="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
-    >
-      <h2 id="teacher-deliveries-title" className="mb-3 text-lg font-semibold">
+    <section aria-labelledby="teacher-deliveries-title" className={cardClass}>
+      <h2 id="teacher-deliveries-title" className="mb-3 text-base font-semibold">
         Assigned deliveries
       </h2>
       {content}

@@ -25,7 +25,9 @@ export function FormSection({
     <div
       role="group"
       aria-labelledby={titleId}
-      className="min-w-0 border-b border-border pb-2 not-first:pt-6 last:border-b-0"
+      data-form-section
+      // The line only separates two sections: the save bar below draws its own.
+      className="min-w-0 border-border pb-2 [[data-form-section]+&]:border-t [[data-form-section]+&]:pt-6"
     >
       <div className={cn('flex items-center gap-3', Icon ? 'mb-5' : 'mb-4')}>
         {Icon && (

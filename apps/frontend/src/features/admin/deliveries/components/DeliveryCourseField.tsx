@@ -48,7 +48,7 @@ export function DeliveryCourseField({
 
   return (
     <div className="mb-4">
-      <FormField label="Course *" error={error}>
+      <FormField label="Course" required error={error}>
         {(aria) => (
           <Controller
             control={control}

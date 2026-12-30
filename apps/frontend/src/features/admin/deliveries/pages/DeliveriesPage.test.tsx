@@ -142,7 +142,7 @@ describe('DeliveriesPage', () => {
     // Query results reach the screen a tick later.
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-    expect(screen.getByRole('textbox', { name: 'Name *' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Name (required)' })).toBeInTheDocument();
     expect(screen.getByText('Grade 5 Blue · 2026-27')).toBeInTheDocument();
   });
 });

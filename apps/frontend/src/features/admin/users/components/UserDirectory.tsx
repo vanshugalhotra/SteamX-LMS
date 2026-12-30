@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { cardClass } from '@/components/ui/card-styles';
 import { DirectoryList } from '@/components/list/DirectoryList';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { Pagination } from '@/components/ui/pagination';
@@ -88,22 +89,19 @@ export function UserDirectory({
   );
 
   return (
-    <section
-      aria-labelledby={titleId}
-      className="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
-    >
+    <section aria-labelledby={titleId} className={cardClass}>
       <div className="space-y-4">
         <div className="min-w-0 shrink-0">
-          <h2 id={titleId} className="text-lg font-semibold">
-            {singular.charAt(0).toUpperCase() + singular.slice(1)} Directory
+          <h2 id={titleId} className="text-base font-semibold">
+            {singular.charAt(0).toUpperCase() + singular.slice(1)} directory
           </h2>
-          <p className="mt-0.5 text-xs text-gray-600">Search and browse registered {plural}.</p>
+          <p className="mt-0.5 text-sm text-neutral-600">Search and browse registered {plural}.</p>
         </div>
         {searchBox}
         {statusFilters}
       </div>
 
-      <div className="mt-4 rounded-2xl bg-gray-50 p-3">
+      <div className="mt-4">
         <DirectoryList
           rows={data?.items}
           toCard={toCard}

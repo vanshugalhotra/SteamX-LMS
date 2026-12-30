@@ -104,11 +104,11 @@ describe('DeliveryForm', () => {
       wrapper: TestRouter,
     });
 
-    await user.click(screen.getByRole('combobox', { name: 'School *' }));
+    await user.click(screen.getByRole('combobox', { name: 'School (required)' }));
     await user.click(screen.getByRole('option', { name: 'North School' }));
-    await user.selectOptions(screen.getByLabelText('Course *'), 'course-1');
-    await user.type(screen.getByLabelText('Academic year *'), '2026-27');
-    await user.type(screen.getByLabelText('Delivery name *'), 'Grade 5 Blue');
+    await user.selectOptions(screen.getByLabelText(/^Course \*/), 'course-1');
+    await user.type(screen.getByLabelText(/^Academic year \*/), '2026-27');
+    await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
     await user.click(screen.getByRole('button', { name: 'Create delivery' }));
 
     await waitFor(() => {
@@ -141,8 +141,8 @@ describe('DeliveryForm', () => {
   it('starts with the preset school and course, and shows the room left', () => {
     renderPreset();
 
-    expect(screen.getByRole('combobox', { name: 'School *' })).toHaveValue('North School');
-    expect(screen.getByLabelText('Course *')).toHaveValue('course-1');
+    expect(screen.getByRole('combobox', { name: 'School (required)' })).toHaveValue('North School');
+    expect(screen.getByLabelText(/^Course \*/)).toHaveValue('course-1');
     expect(
       screen.getByRole('option', { name: 'Robotics · 2 of 5 used · until 24 Dec 2026' }),
     ).toBeEnabled();
@@ -158,8 +158,8 @@ describe('DeliveryForm', () => {
     ).toBeDisabled();
     expect(screen.getByRole('link', { name: /Edit limit/ })).toHaveAttribute('target', '_blank');
 
-    await user.type(screen.getByLabelText('Academic year *'), '2026-27');
-    await user.type(screen.getByLabelText('Delivery name *'), 'Grade 5 Blue');
+    await user.type(screen.getByLabelText(/^Academic year \*/), '2026-27');
+    await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
     await user.click(screen.getByRole('button', { name: 'Create delivery' }));
 
     expect(await screen.findByText('Choose a course.')).toBeInTheDocument();
@@ -181,8 +181,8 @@ describe('DeliveryForm', () => {
     const user = userEvent.setup();
     renderPreset();
 
-    await user.type(screen.getByLabelText('Academic year *'), '2026-2027');
-    await user.type(screen.getByLabelText('Delivery name *'), 'Grade 5 Blue');
+    await user.type(screen.getByLabelText(/^Academic year \*/), '2026-2027');
+    await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
     await user.click(screen.getByRole('button', { name: 'Create delivery' }));
 
     expect(
@@ -198,12 +198,12 @@ describe('DeliveryForm', () => {
     );
     renderPreset();
 
-    await user.type(screen.getByLabelText('Academic year *'), '2026-27');
-    await user.type(screen.getByLabelText('Delivery name *'), 'Grade 5 Blue');
+    await user.type(screen.getByLabelText(/^Academic year \*/), '2026-27');
+    await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
     await user.click(screen.getByRole('button', { name: 'Create delivery' }));
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Delivery name *')).toHaveAccessibleDescription(
+      expect(screen.getByLabelText(/^Delivery name \*/)).toHaveAccessibleDescription(
         'A delivery with this name already exists for this school, course and year.',
       );
     });
@@ -215,11 +215,11 @@ describe('DeliveryForm', () => {
       wrapper: TestRouter,
     });
 
-    await user.click(screen.getByRole('combobox', { name: 'School *' }));
+    await user.click(screen.getByRole('combobox', { name: 'School (required)' }));
     await user.click(screen.getByRole('option', { name: 'North School' }));
-    await user.selectOptions(screen.getByLabelText('Course *'), 'course-1');
-    await user.type(screen.getByLabelText('Academic year *'), '2026/27');
-    await user.type(screen.getByLabelText('Delivery name *'), 'Grade 5 Blue');
+    await user.selectOptions(screen.getByLabelText(/^Course \*/), 'course-1');
+    await user.type(screen.getByLabelText(/^Academic year \*/), '2026/27');
+    await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
     await user.click(screen.getByRole('button', { name: 'Create delivery' }));
 
     expect(
@@ -242,7 +242,7 @@ describe('DeliveryForm', () => {
       { wrapper: TestRouter },
     );
 
-    const name = screen.getByLabelText('Name *');
+    const name = screen.getByLabelText(/^Name \*/);
     await user.clear(name);
     await user.type(name, 'Grade 5 Green');
     await user.click(screen.getByRole('button', { name: 'Save name' }));

@@ -14,9 +14,13 @@ export function LogoutButton({ className, iconOnly = false }: LogoutButtonProps)
   return (
     <>
       <Button
-        variant="secondary"
+        variant="ghost"
         aria-label={iconOnly ? 'Sign out' : undefined}
-        className={cn(iconOnly && 'size-11 p-0', className)}
+        className={cn(
+          'bg-danger-tint text-danger-ink hover:bg-danger hover:text-white',
+          iconOnly && 'size-11 p-0',
+          className,
+        )}
         disabled={isPending}
         onClick={signOut}
       >
@@ -27,7 +31,7 @@ export function LogoutButton({ className, iconOnly = false }: LogoutButtonProps)
           </>
         ) : (
           <>
-            {iconOnly && <LogOut className="size-4" strokeWidth={1.75} aria-hidden="true" />}
+            <LogOut className="size-4" strokeWidth={1.75} aria-hidden="true" />
             <span className={cn(iconOnly && 'sr-only')}>Sign out</span>
           </>
         )}

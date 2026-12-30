@@ -18,8 +18,5 @@ export function useStatusFilterCounts(
     ACTIVE: useUsers({ ...params, status: 'ACTIVE' }).data?.total,
     INACTIVE: useUsers({ ...params, status: 'INACTIVE' }).data?.total,
   };
-  return filters.map((filter) => {
-    const total = totals[filter.value];
-    return total === undefined ? filter : { ...filter, label: `${filter.label} ${String(total)}` };
-  });
+  return filters.map((filter) => ({ ...filter, count: totals[filter.value] }));
 }

@@ -41,7 +41,7 @@ export function AssignmentContent({
       <section aria-label="Questions" className="space-y-3">
         <h2 className="text-sm font-semibold">Questions</h2>
         {items.length === 0 && (
-          <p className="rounded-xl bg-gray-50 p-5 text-center text-sm text-gray-600">
+          <p className="rounded-lg bg-neutral-50 p-5 text-center text-sm text-neutral-600">
             No questions yet.
           </p>
         )}

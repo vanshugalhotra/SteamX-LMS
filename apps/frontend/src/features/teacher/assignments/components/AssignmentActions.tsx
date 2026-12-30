@@ -100,7 +100,7 @@ export function AssignmentActions({
             state: toGrade > 0 ? 'SUBMITTED' : undefined,
           })}
           state={{ from }}
-          variant={toGrade > 0 ? 'brand' : 'secondary'}
+          variant={toGrade > 0 ? 'default' : 'secondary'}
           size="sm"
           aria-label={toGrade > 0 ? `Grade ${String(toGrade)} for ${title}` : undefined}
         >
@@ -109,7 +109,6 @@ export function AssignmentActions({
       )}
       {status !== 'PUBLISHED' && (
         <Button
-          variant="brand"
           size="sm"
           disabled={blocked}
           onClick={() => {

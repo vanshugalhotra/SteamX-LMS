@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { GraduationCap, SearchX, CircleCheck } from 'lucide-react';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ListToolbar, SearchBox, type FilterOption } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { Alert } from '@/components/ui/alert';
@@ -147,20 +149,34 @@ export function TeacherSubmissionRosterPage() {
     );
   } else if (rows.length === 0) {
     students = (
-      <div className="px-6 py-10 text-center text-sm">
-        <p className="font-semibold">No students enrolled yet</p>
-        <Link
-          to={PATHS.teacher.deliveryStudents(id)}
-          className="mt-2 inline-block underline underline-offset-2"
-        >
-          Go to students
-        </Link>
-      </div>
+      <EmptyState
+        compact
+        icon={GraduationCap}
+        title="No students enrolled yet"
+        action={
+          <ButtonLink to={PATHS.teacher.deliveryStudents(id)} variant="secondary" size="sm">
+            Go to students
+          </ButtonLink>
+        }
+      />
     );
   } else if (visibleRows.length === 0) {
-    let message = 'No students match.';
-    if (filter === 'SUBMITTED' && !list.q) message = graded > 0 ? 'All graded' : 'Nothing to grade';
-    students = <p className="px-6 py-10 text-center text-sm font-semibold">{message}</p>;
+    const waitingForNone = filter === 'SUBMITTED' && !list.q;
+    students = waitingForNone ? (
+      <EmptyState
+        compact
+        icon={CircleCheck}
+        iconClass="bg-teal-100 text-teal-900"
+        title={graded > 0 ? 'All graded' : 'Nothing to grade'}
+      />
+    ) : (
+      <EmptyState
+        compact
+        icon={SearchX}
+        iconClass="bg-neutral-100 text-neutral-700"
+        title="No students match"
+      />
+    );
   } else {
     students = (
       // About four students on small screens, so the answers start close to the top.
@@ -257,7 +273,6 @@ export function TeacherSubmissionRosterPage() {
                 maxLength={LIST_SEARCH_MAX_LENGTH}
                 placeholder="Search name or SteamX ID"
                 label="Search students"
-                iconPosition="start"
               />
               <ListToolbar
                 filters={FILTERS.map((option) => ({

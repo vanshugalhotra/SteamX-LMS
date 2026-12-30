@@ -284,7 +284,6 @@ export function AssetUploadForm() {
             <Button
               type="button"
               variant="secondary"
-              className="border border-gray-200 bg-white text-gray-900 hover:bg-gray-100"
               disabled={busy && !processingOnServer}
               onClick={() => void navigate(PATHS.admin.assets, { replace: true })}
             >

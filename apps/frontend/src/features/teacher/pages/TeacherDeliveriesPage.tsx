@@ -1,5 +1,6 @@
 import { PageTips } from '@/components/ui/page-tips';
-import { Inbox } from 'lucide-react';
+import { Inbox, Presentation } from 'lucide-react';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox, type FilterOption } from '@/components/list/ListToolbar';
@@ -69,7 +70,17 @@ export function TeacherDeliveriesPage() {
         </div>
       </BrandBackdrop>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterBar
+        tabs={
+          <ListToolbar
+            variant="tabs"
+            filters={STATUS_FILTERS}
+            filter={status}
+            onFilterChange={setStatus}
+            filterLabel="Filter by delivery status"
+          />
+        }
+      >
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
@@ -77,14 +88,7 @@ export function TeacherDeliveriesPage() {
           placeholder="Search by course, name or year"
           maxLength={LIST_SEARCH_MAX_LENGTH}
         />
-        <ListToolbar
-          variant="segmented"
-          filters={STATUS_FILTERS}
-          filter={status}
-          onFilterChange={setStatus}
-          filterLabel="Filter by delivery status"
-        />
-      </div>
+      </FilterBar>
 
       <ListResults
         label="Delivery results"
@@ -126,6 +130,7 @@ export function TeacherDeliveriesPage() {
           />
         ) : (
           <ListEmptyState
+            icon={Presentation}
             plural="deliveries"
             description={NOT_ASSIGNED_HELP}
             hasFilters={list.q !== '' || status !== 'ALL'}

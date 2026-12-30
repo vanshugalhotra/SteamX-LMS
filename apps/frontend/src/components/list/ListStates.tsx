@@ -1,16 +1,18 @@
 /** Error and empty blocks shared by every list, whether it shows rows or cards. */
-import { Inbox, SearchX } from 'lucide-react';
+import { Plus, SearchX, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 
-/** Failed list or page load: message, retry and reference id all come from the central mapping. */
+/** Shown instead of a list that failed to load: message, retry and reference id all come from the central mapping. */
 export function ListError({ error, onRetry }: { error?: unknown; onRetry: () => void }) {
-  return <ErrorState error={error} onRetry={onRetry} />;
+  return <ErrorState error={error} onRetry={onRetry} block />;
 }
 
 interface ListEmptyStateProps {
+  /** What the list holds, e.g. `School`. */
+  icon: LucideIcon;
   /** Lower-case plural, e.g. "schools". */
   plural: string;
   /** What the list is for, shown while it has no records at all. */
@@ -22,6 +24,7 @@ interface ListEmptyStateProps {
 }
 
 export function ListEmptyState({
+  icon,
   plural,
   description,
   add,
@@ -32,6 +35,8 @@ export function ListEmptyState({
     return (
       <EmptyState
         icon={SearchX}
+        iconClass="bg-neutral-100 text-neutral-700"
+        plain
         title={`No ${plural} match your filters`}
         description="Try a different search, or clear the filters to see the whole list."
         action={
@@ -44,10 +49,17 @@ export function ListEmptyState({
   }
   return (
     <EmptyState
-      icon={Inbox}
+      icon={icon}
       title={`No ${plural} yet`}
       description={description}
-      action={add && <ButtonLink to={add.to}>{add.label}</ButtonLink>}
+      action={
+        add && (
+          <ButtonLink to={add.to}>
+            <Plus aria-hidden="true" />
+            {add.label}
+          </ButtonLink>
+        )
+      }
     />
   );
 }

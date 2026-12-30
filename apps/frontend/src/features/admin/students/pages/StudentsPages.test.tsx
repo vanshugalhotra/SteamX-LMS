@@ -518,8 +518,8 @@ describe('Students pages', () => {
   it('renders one responsive directory on the edit page', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.studentEdit(student.id));
-    const directory = screen.getByRole('region', { name: 'Student Directory' });
-    expect(screen.getAllByRole('region', { name: 'Student Directory' })).toHaveLength(1);
+    const directory = screen.getByRole('region', { name: 'Student directory' });
+    expect(screen.getAllByRole('region', { name: 'Student directory' })).toHaveLength(1);
     expect(
       within(directory).getByRole('group', { name: 'Filter by account status' }),
     ).toBeVisible();
@@ -558,7 +558,7 @@ describe('Students pages', () => {
         });
       }
       renderPage(PATHS.admin.studentEdit('missing'));
-      const directory = screen.getByRole('region', { name: 'Student Directory' });
+      const directory = screen.getByRole('region', { name: 'Student directory' });
       expect(directory).toBeInTheDocument();
       if (state === 'loading') expect(screen.getByLabelText('Loading student')).toBeInTheDocument();
       if (state === 'not found') expect(screen.getByText('Student not found')).toBeInTheDocument();

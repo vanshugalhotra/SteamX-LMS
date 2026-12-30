@@ -1,4 +1,5 @@
 /** Title, description, due date and resubmission, shared by Create, Use template and Edit. */
+import { ClipboardList } from 'lucide-react';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/choice';
@@ -30,7 +31,7 @@ export function AssignmentDetailsFields({
   disabled,
 }: AssignmentDetailsFieldsProps) {
   return (
-    <FormSection title="Assignment details">
+    <FormSection icon={ClipboardList} title="Assignment details">
       <FormField label="Title" required error={errors.title}>
         {(aria) => (
           <Input

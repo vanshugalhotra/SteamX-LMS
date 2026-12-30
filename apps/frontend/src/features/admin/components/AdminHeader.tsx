@@ -56,9 +56,9 @@ interface AdminHeaderProps {
 
 export function AdminHeader({ menuOpen, menuButtonRef, onMenuOpen }: AdminHeaderProps) {
   return (
-    <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/95 shadow-sm backdrop-blur">
-      <div className="grid min-h-19 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 sm:px-5 lg:gap-4 lg:px-8 2xl:grid-cols-[minmax(0,1fr)_minmax(280px,520px)_minmax(0,1fr)]">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+    <header className="sticky top-0 z-10 border-b border-neutral-200 bg-white">
+      <div className="grid min-h-19 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 sm:px-5 lg:gap-4 lg:px-8 xl:grid-cols-[minmax(max-content,1fr)_minmax(280px,520px)_minmax(max-content,1fr)]">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             ref={menuButtonRef}
             type="button"
@@ -66,9 +66,9 @@ export function AdminHeader({ menuOpen, menuButtonRef, onMenuOpen }: AdminHeader
             aria-expanded={menuOpen}
             aria-controls="admin-navigation"
             onClick={onMenuOpen}
-            className="grid size-9 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 lg:hidden"
+            className="grid size-11 shrink-0 place-items-center rounded-lg border border-neutral-200 bg-white text-neutral-700 outline-none transition-colors hover:bg-neutral-100 focus-visible:ring-4 focus-visible:ring-ring/40 motion-reduce:transition-none lg:hidden"
           >
-            <Menu className="size-4" aria-hidden="true" />
+            <Menu className="size-5" strokeWidth={1.75} aria-hidden="true" />
           </button>
           {/* No room for it next to search on a phone. */}
           <div className="max-sm:hidden">

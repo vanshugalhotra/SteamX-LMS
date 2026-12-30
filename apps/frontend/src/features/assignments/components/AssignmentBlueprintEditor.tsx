@@ -176,7 +176,7 @@ export function AssignmentBlueprintEditor({
                   <Button
                     type="button"
                     variant="secondary"
-                    className="size-9.5 p-0"
+                    size="icon"
                     aria-label={`Move question ${String(index + 1)} up`}
                     disabled={index === 0}
                     onClick={(event) => {
@@ -188,7 +188,7 @@ export function AssignmentBlueprintEditor({
                   <Button
                     type="button"
                     variant="secondary"
-                    className="size-9.5 p-0"
+                    size="icon"
                     aria-label={`Move question ${String(index + 1)} down`}
                     disabled={index === items.length - 1}
                     onClick={(event) => {
@@ -200,7 +200,7 @@ export function AssignmentBlueprintEditor({
                   <Button
                     type="button"
                     variant="secondary"
-                    className="size-9.5 p-0"
+                    size="icon"
                     aria-label={`Remove question ${String(index + 1)}`}
                     onClick={() => {
                       if (hasText(item)) setRemoving(index);
@@ -231,7 +231,6 @@ export function AssignmentBlueprintEditor({
               key={type}
               type="button"
               variant="secondary"
-              className="rounded-full border-gray-200 bg-white px-4.5"
               disabled={
                 busy ||
                 atLimit ||

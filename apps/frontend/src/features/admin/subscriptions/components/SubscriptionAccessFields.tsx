@@ -1,4 +1,5 @@
 import { Controller, type Control, type FieldErrors } from 'react-hook-form';
+import { School } from 'lucide-react';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect } from '@/components/ui/async-select';
@@ -25,9 +26,13 @@ export function SubscriptionAccessFields({
   presetSchoolName,
 }: SubscriptionAccessFieldsProps) {
   return (
-    <FormSection title="Access" description="School, course and start date can't be changed later.">
+    <FormSection
+      icon={School}
+      title="Access"
+      description="School, course and start date can't be changed later."
+    >
       <div className="grid gap-x-4 sm:grid-cols-2">
-        <FormField label="School *" error={errors.schoolId?.message}>
+        <FormField label="School" required error={errors.schoolId?.message}>
           {(aria) => (
             <Controller
               control={control}
@@ -47,7 +52,7 @@ export function SubscriptionAccessFields({
             />
           )}
         </FormField>
-        <FormField label="Course *" error={errors.courseId?.message}>
+        <FormField label="Course" required error={errors.courseId?.message}>
           {(aria) => (
             // Controlled, so a course from the URL is selected once the options load.
             <Controller

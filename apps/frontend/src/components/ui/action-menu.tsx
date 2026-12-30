@@ -15,10 +15,10 @@ export interface MenuAction {
 
 const TRIGGERS = {
   plain:
-    'size-11 rounded-lg text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 data-popup-open:bg-primary-tint data-popup-open:text-primary',
-  // For a coloured card cover. The invisible edge keeps a 44px touch target.
+    'rounded-lg text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 data-popup-open:bg-primary-tint data-popup-open:text-primary-dark',
+  // For a coloured card cover.
   floating:
-    "relative size-9 rounded-full bg-white text-neutral-700 shadow-sm transition-colors after:absolute after:-inset-1 after:content-[''] hover:bg-neutral-900 hover:text-white data-popup-open:bg-neutral-900 data-popup-open:text-white motion-reduce:transition-none",
+    'rounded-full bg-white text-neutral-700 shadow-sm hover:bg-neutral-900 hover:text-white data-popup-open:bg-neutral-900 data-popup-open:text-white',
 } as const;
 
 export function ActionMenu({
@@ -39,7 +39,8 @@ export function ActionMenu({
         type="button"
         aria-label={label}
         className={cn(
-          'grid shrink-0 place-items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          // The invisible edge keeps a 44px touch target.
+          "relative grid size-9 shrink-0 place-items-center transition-colors after:absolute after:-inset-1 after:content-[''] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           TRIGGERS[trigger],
         )}
       >
@@ -47,7 +48,7 @@ export function ActionMenu({
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={6} className="z-50">
-          <Menu.Popup className="min-w-52 origin-(--transform-origin) rounded-lg border border-border bg-white p-1.5 text-neutral-800 shadow-overlay outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none">
+          <Menu.Popup className="max-h-(--available-height) max-w-72 min-w-56 overflow-y-auto origin-(--transform-origin) rounded-lg border border-border bg-white p-1.5 text-neutral-800 shadow-overlay outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none">
             <MenuItems actions={actions} />
             {group && (
               <>
@@ -78,10 +79,10 @@ function MenuItems({ actions }: { actions: MenuAction[] }) {
         disabled={disabled}
         onClick={onSelect}
         className={cn(
-          'group flex h-10 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm font-medium outline-none data-disabled:cursor-default data-disabled:opacity-50',
+          'group flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium outline-none data-disabled:cursor-default data-disabled:opacity-50 pointer-coarse:min-h-11',
           danger
             ? 'text-danger-ink data-highlighted:bg-danger-tint'
-            : 'text-neutral-800 data-highlighted:bg-neutral-100 data-highlighted:text-neutral-900',
+            : 'text-neutral-800 data-highlighted:bg-primary-tint data-highlighted:text-primary-dark',
         )}
       >
         <MenuIcon icon={icon} danger={danger} />
@@ -98,7 +99,7 @@ function MenuIcon({ icon: Icon, danger }: Pick<MenuAction, 'icon' | 'danger'>) {
       <Icon
         className={cn(
           'size-4',
-          !danger && 'text-neutral-500 group-data-highlighted:text-neutral-900',
+          !danger && 'text-neutral-500 group-data-highlighted:text-primary-dark',
         )}
         strokeWidth={1.75}
       />

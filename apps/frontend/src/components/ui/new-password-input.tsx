@@ -1,5 +1,5 @@
 /** Password input for setting a password: live policy checklist and an optional Generate button. */
-import { Check, Circle, X } from 'lucide-react';
+import { Circle, CircleCheck, CircleX, WandSparkles } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { generatePassword, PASSWORD_RULES } from '@/lib/password-policy';
 import { cn } from '@/lib/utils';
@@ -38,31 +38,34 @@ export function NewPasswordInput({
           <Button
             type="button"
             variant="secondary"
-            className="h-auto"
             disabled={disabled}
             onClick={() => {
               onValueChange(generatePassword());
             }}
           >
+            <WandSparkles className="size-4" strokeWidth={1.75} aria-hidden="true" />
             Generate
           </Button>
         )}
       </div>
-      <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2" aria-label="Requirements">
+      <ul
+        className="mt-2.5 grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2"
+        aria-label="Requirements"
+      >
         {PASSWORD_RULES.map((rule) => {
           const met = rule.test(value);
-          // Nothing is wrong yet while the field is empty.
-          const untouched = value === '';
-          const Icon = untouched ? Circle : met ? Check : X;
+          // Red only once the field itself is marked wrong, not while the user is still typing.
+          const failed = !met && value !== '' && Boolean(props['aria-invalid']);
+          const Icon = met ? CircleCheck : failed ? CircleX : Circle;
           return (
             <li
               key={rule.id}
               className={cn(
                 'flex items-center gap-1.5',
-                untouched ? 'text-neutral-600' : met ? 'text-success' : 'text-danger',
+                met ? 'text-success' : failed ? 'text-danger-ink' : 'text-neutral-600',
               )}
             >
-              <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+              <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>
                 {rule.label}
                 <span className="sr-only">{met ? ' (met)' : ' (not met)'}</span>

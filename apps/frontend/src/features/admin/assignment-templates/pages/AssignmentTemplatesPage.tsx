@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
+import { FilterBar } from '@/components/list/FilterBar';
 import { SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { PATHS } from '@/lib/paths';
@@ -97,7 +98,7 @@ export function AssignmentTemplatesPage() {
         </div>
       </BrandBackdrop>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterBar>
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
@@ -105,10 +106,9 @@ export function AssignmentTemplatesPage() {
           label="Search templates"
           maxLength={LIST_SEARCH_MAX_LENGTH}
           className="min-w-60"
-          iconPosition="start"
         />
         <SortSelect options={ASSIGNMENT_TEMPLATE_SORT_OPTIONS} value={sort} onChange={setSort} />
-      </div>
+      </FilterBar>
 
       <AssignmentTemplateFilters
         courseId={courseId}

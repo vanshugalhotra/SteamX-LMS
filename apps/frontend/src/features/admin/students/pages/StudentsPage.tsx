@@ -1,3 +1,5 @@
+import { GraduationCap, Presentation, School } from 'lucide-react';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
@@ -71,7 +73,17 @@ export function StudentsPage() {
         tips={TIPS}
       />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterBar
+        tabs={
+          <ListToolbar
+            variant="tabs"
+            filters={filters}
+            filter={status}
+            onFilterChange={setStatus}
+            filterLabel="Filter by status"
+          />
+        }
+      >
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
@@ -79,18 +91,11 @@ export function StudentsPage() {
           label="Search students"
           maxLength={STUDENTS_SEARCH_MAX_LENGTH}
           className="min-w-60"
-          iconPosition="start"
         />
-        <ListToolbar
-          variant="segmented"
-          filters={filters}
-          filter={status}
-          onFilterChange={setStatus}
-          filterLabel="Filter by status"
-        />
-        <div className="w-full sm:max-w-64">
+        <div className="w-full sm:max-w-56">
           <AsyncSelect
             aria-label="Filter by school"
+            icon={School}
             value={schoolId}
             onChange={(id) => {
               list.update({ schoolId: id, classSectionId: '' });
@@ -103,6 +108,7 @@ export function StudentsPage() {
         <div className="w-full sm:max-w-56">
           <AsyncSelect
             aria-label="Filter by class"
+            icon={Presentation}
             value={classId}
             onChange={setClassId}
             useSearch={useClassSectionSearch}
@@ -113,7 +119,7 @@ export function StudentsPage() {
           />
         </div>
         <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />
-      </div>
+      </FilterBar>
 
       <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
         <DataTable
@@ -126,6 +132,7 @@ export function StudentsPage() {
           onRetry={() => void refetch()}
           emptyMessage={
             <ListEmptyState
+              icon={GraduationCap}
               plural="students"
               description="Students belong to one school and one class section."
               add={{ label: 'Add first student', to: PATHS.admin.studentNew }}

@@ -1,4 +1,5 @@
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
+import { CalendarRange } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { FormSection } from '@/components/form/FormSection';
 import { FormField } from '@/components/ui/form-field';
@@ -32,9 +33,13 @@ export function SubscriptionTermsFields({
   isBelowUse,
 }: SubscriptionTermsFieldsProps) {
   return (
-    <FormSection title="Subscription terms">
+    <FormSection
+      icon={CalendarRange}
+      title="Subscription terms"
+      description="Dates are in India time. The end date is the last day of access."
+    >
       <div className="grid gap-x-4 sm:grid-cols-2">
-        <FormField label="Start date *" error={errors.startDate?.message}>
+        <FormField label="Start date" required error={errors.startDate?.message}>
           {(aria) => (
             <Input
               {...aria}
@@ -48,15 +53,12 @@ export function SubscriptionTermsFields({
             />
           )}
         </FormField>
-        <FormField
-          label="End date *"
-          help="Last day of access, India time."
-          error={errors.endDate?.message}
-        >
+        <FormField label="End date" required error={errors.endDate?.message}>
           {(aria) => <Input {...aria} {...register('endDate')} type="date" disabled={disabled} />}
         </FormField>
         <FormField
-          label="Max deliveries *"
+          label="Max deliveries"
+          required
           help={
             deliveriesInUse === null
               ? LIMIT_HELP

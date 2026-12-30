@@ -41,7 +41,7 @@ export function NewAssignmentButtons({ deliveries }: { deliveries: Delivery[] })
         Use template
       </Button>
       <Button
-        variant="brand"
+        variant="default"
         size="sm"
         disabled={deliveries.length === 0}
         onClick={() => {

@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Check } from 'lucide-react';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 
 export function DashboardPanel({
@@ -66,12 +68,14 @@ export function DashboardEmptyState({
   description: string;
 }) {
   return (
-    <div role="status" className="flex flex-col items-center gap-2 px-5 py-10 text-center">
-      <span aria-hidden="true" className="grid size-11 place-items-center rounded-full bg-teal-100">
-        <span className="text-lg font-semibold text-brand-navy">✓</span>
-      </span>
-      <p className="text-sm font-semibold text-brand-navy">{title}</p>
-      <p className="max-w-lg text-xs leading-relaxed text-gray-600">{description}</p>
+    <div role="status">
+      <EmptyState
+        compact
+        icon={Check}
+        iconClass="bg-teal-100 text-teal-900"
+        title={title}
+        description={description}
+      />
     </div>
   );
 }

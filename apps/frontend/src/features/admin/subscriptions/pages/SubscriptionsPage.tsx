@@ -1,7 +1,8 @@
 import { PageTips } from '@/components/ui/page-tips';
-import { Plus } from 'lucide-react';
+import { CalendarRange, Plus, School } from 'lucide-react';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { AsyncSelect } from '@/components/ui/async-select';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
@@ -118,7 +119,17 @@ export function SubscriptionsPage() {
           </span>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterBar
+        tabs={
+          <ListToolbar
+            variant="tabs"
+            filters={SUBSCRIPTION_STATUS_FILTERS}
+            filter={status}
+            onFilterChange={setStatus}
+            filterLabel="Filter by subscription status"
+          />
+        }
+      >
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
@@ -126,16 +137,10 @@ export function SubscriptionsPage() {
           placeholder="Search by course or school"
           maxLength={LIST_SEARCH_MAX_LENGTH}
         />
-        <ListToolbar
-          variant="segmented"
-          filters={SUBSCRIPTION_STATUS_FILTERS}
-          filter={status}
-          onFilterChange={setStatus}
-          filterLabel="Filter by subscription status"
-        />
-        <div className="w-full sm:max-w-64">
+        <div className="w-full sm:max-w-56">
           <AsyncSelect
             aria-label="Filter by school"
+            icon={School}
             value={schoolId}
             onChange={setSchoolId}
             useSearch={useAnySchoolSearch}
@@ -144,7 +149,7 @@ export function SubscriptionsPage() {
           />
         </div>
         <SortSelect options={SUBSCRIPTION_SORT_OPTIONS} value={sort} onChange={setSort} />
-      </div>
+      </FilterBar>
 
       <ListResults
         label="Subscriptions"
@@ -172,6 +177,7 @@ export function SubscriptionsPage() {
           </div>
         ) : (
           <ListEmptyState
+            icon={CalendarRange}
             // Active is the default view, so other terms may exist even without any filter.
             plural={status === 'ACTIVE' ? 'active subscriptions' : 'subscriptions'}
             description="A subscription lets one school use one course between two dates. Upcoming and expired ones are under All."

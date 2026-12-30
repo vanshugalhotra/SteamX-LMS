@@ -1,5 +1,5 @@
 import { DirectoryList } from '@/components/list/DirectoryList';
-import { FormAccentBar } from '@/components/form/FormAccentBar';
+import { cardClass } from '@/components/ui/card-styles';
 import { SearchBox } from '@/components/list/ListToolbar';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Pagination } from '@/components/ui/pagination';
@@ -40,17 +40,13 @@ export function ClassSectionDirectory({ currentId }: { currentId?: string }) {
   });
 
   return (
-    <section
-      aria-labelledby="class-section-directory-title"
-      className="relative rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
-    >
-      <FormAccentBar />
+    <section aria-labelledby="class-section-directory-title" className={cardClass}>
       <div className="space-y-4">
         <div>
-          <h2 id="class-section-directory-title" className="text-lg font-semibold">
-            Class Section Directory
+          <h2 id="class-section-directory-title" className="text-base font-semibold">
+            Class section directory
           </h2>
-          <p className="mt-0.5 text-xs text-gray-600">Search and browse class sections.</p>
+          <p className="mt-0.5 text-sm text-neutral-600">Search and browse class sections.</p>
         </div>
         <SearchBox
           value={search}
@@ -68,7 +64,7 @@ export function ClassSectionDirectory({ currentId }: { currentId?: string }) {
           placeholder="All schools"
         />
       </div>
-      <div className="mt-4 rounded-2xl bg-gray-50 p-3">
+      <div className="mt-4">
         <DirectoryList
           rows={data?.items}
           toCard={toCard}

@@ -68,7 +68,7 @@ export function getDeliveryEnrollmentColumns(
       width: '1fr',
       cell: (enrollment) => {
         return (
-          <Badge variant={ENROLLMENT_STATUS_VARIANTS[enrollment.status]}>
+          <Badge dot variant={ENROLLMENT_STATUS_VARIANTS[enrollment.status]}>
             {ENROLLMENT_STATUS_LABELS[enrollment.status]}
           </Badge>
         );

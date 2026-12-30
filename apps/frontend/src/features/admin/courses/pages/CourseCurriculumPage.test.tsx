@@ -247,7 +247,7 @@ describe('CourseCurriculumPage', () => {
 
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Add module' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), '  Matter  ');
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), '  Matter  ');
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Add module' }),
     );
@@ -265,7 +265,7 @@ describe('CourseCurriculumPage', () => {
 
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Add module' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Forces');
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Forces');
     await user.dblClick(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Add module' }),
     );
@@ -310,7 +310,10 @@ describe('CourseCurriculumPage', () => {
     );
 
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a module title.');
-    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: 'Title (required)' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     expect(createModuleMutateAsync).not.toHaveBeenCalled();
   });
 
@@ -321,7 +324,7 @@ describe('CourseCurriculumPage', () => {
 
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Add module' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Matter');
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Matter');
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Add module' }),
     );
@@ -340,7 +343,7 @@ describe('CourseCurriculumPage', () => {
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Actions for module Plants & Energy' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Edit module' }));
-    const titleInput = screen.getByRole('textbox', { name: 'Title' });
+    const titleInput = screen.getByRole('textbox', { name: 'Title (required)' });
     await user.clear(titleInput);
     await user.type(titleInput, 'Plant Science');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -480,8 +483,8 @@ describe('CourseCurriculumPage', () => {
       screen.getByRole('button', { name: 'Actions for lesson How plants make food' }),
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Edit lesson' }));
-    await user.clear(screen.getByRole('textbox', { name: 'Title' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Plant energy');
+    await user.clear(screen.getByRole('textbox', { name: 'Title (required)' }));
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Plant energy');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Audience' }), 'TEACHER_ONLY');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(updateLessonMutateAsync).not.toHaveBeenCalled();
@@ -505,8 +508,8 @@ describe('CourseCurriculumPage', () => {
       screen.getByRole('button', { name: 'Actions for lesson How plants make food' }),
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Edit lesson' }));
-    await user.clear(screen.getByRole('textbox', { name: 'Title' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Plant energy');
+    await user.clear(screen.getByRole('textbox', { name: 'Title (required)' }));
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Plant energy');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(updateLessonMutateAsync).toHaveBeenCalledWith({
@@ -527,7 +530,7 @@ describe('CourseCurriculumPage', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(updateLessonMutateAsync).not.toHaveBeenCalled();
-    expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Title (required)' })).not.toBeInTheDocument();
   });
 
   it('warns that a lesson with old releases becomes visible to students at once', async () => {
@@ -570,7 +573,7 @@ describe('CourseCurriculumPage', () => {
 
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Add lesson' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Plant energy');
+    await user.type(screen.getByRole('textbox', { name: 'Title (required)' }), 'Plant energy');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Audience' }), 'TEACHER_ONLY');
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Add lesson' }),

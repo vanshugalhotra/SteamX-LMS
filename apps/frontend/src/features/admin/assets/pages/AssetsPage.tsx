@@ -1,7 +1,8 @@
 import { PageTips } from '@/components/ui/page-tips';
-import { Plus } from 'lucide-react';
+import { Images, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
@@ -91,7 +92,17 @@ export function AssetsPage() {
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterBar
+        tabs={
+          <ListToolbar
+            variant="tabs"
+            filters={ASSET_STATUS_FILTERS}
+            filter={status}
+            onFilterChange={setStatus}
+            filterLabel="Filter by asset status (All statuses is not available)"
+          />
+        }
+      >
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
@@ -99,7 +110,6 @@ export function AssetsPage() {
           label="Search assets by title"
           maxLength={ASSETS_SEARCH_MAX_LENGTH}
           className="min-w-60"
-          iconPosition="start"
         />
         <ListToolbar
           filters={ASSET_TYPE_FILTERS}
@@ -117,15 +127,8 @@ export function AssetsPage() {
           filterLabel="Show only failed files"
           variant="chips"
         />
-        <ListToolbar
-          variant="segmented"
-          filters={ASSET_STATUS_FILTERS}
-          filter={status}
-          onFilterChange={setStatus}
-          filterLabel="Filter by asset status (All statuses is not available)"
-        />
         <SortSelect options={ASSET_SORT_OPTIONS} value={sort} onChange={setSort} />
-      </div>
+      </FilterBar>
 
       <AssetGrid
         data={data}
@@ -137,6 +140,7 @@ export function AssetsPage() {
         emptyState={
           <>
             <ListEmptyState
+              icon={Images}
               plural="assets"
               description="Upload images, PDFs and videos here, then add them to lessons."
               add={{ label: 'Upload first asset', to: PATHS.admin.assetUpload }}
