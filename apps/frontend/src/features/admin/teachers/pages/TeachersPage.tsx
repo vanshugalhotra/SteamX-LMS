@@ -49,8 +49,7 @@ export function TeachersPage() {
       <ListPageHeader
         title="Teachers"
         description="Manage teacher profiles and school assignments."
-        addLabel="Add teacher"
-        addTo={PATHS.admin.teacherNew}
+        add={{ label: 'Add teacher', to: PATHS.admin.teacherNew }}
         tips={TIPS}
       />
 

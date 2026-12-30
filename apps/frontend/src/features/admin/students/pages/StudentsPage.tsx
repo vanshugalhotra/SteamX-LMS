@@ -57,8 +57,7 @@ export function StudentsPage() {
       <ListPageHeader
         title="Students"
         description="Manage student profiles, schools and classes."
-        addLabel="Add student"
-        addTo={PATHS.admin.studentNew}
+        add={{ label: 'Add student', to: PATHS.admin.studentNew }}
         tips={TIPS}
       />
 

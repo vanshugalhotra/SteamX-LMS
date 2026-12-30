@@ -52,7 +52,7 @@ describe('CredentialResetsPage', () => {
   it('keeps the dialog open after a reset until the password slip is closed', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    await user.click(screen.getByRole('button', { name: 'Reset password for Alex Morgan' }));
     const dialog = screen.getByRole('dialog', { name: 'Reset password' });
     expect(within(dialog).getByText(/The old password stops working/)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText(/New password/), 'Password1!');

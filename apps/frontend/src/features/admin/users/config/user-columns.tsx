@@ -12,13 +12,16 @@ interface UserColumnsOptions {
   menu: (user: UserListItem) => ReactNode;
   /** Adds a School column. Leave it out for admins, who have no school. */
   schoolNames?: ReadonlyMap<string, string>;
+  /** The last column holds a button with text, so the name needs more room beside it on a phone. */
+  wideAction?: boolean;
 }
 
-/** Table columns of the admin, teacher and student lists. */
+/** Table columns of the admin, teacher and student lists, and of credential resets. */
 export function getUserColumns({
   role,
   menu,
   schoolNames,
+  wideAction = false,
 }: UserColumnsOptions): DataTableColumn<UserListItem>[] {
   const schoolColumn: DataTableColumn<UserListItem> = {
     key: 'school',
@@ -35,7 +38,12 @@ export function getUserColumns({
       width: '2fr',
       // Students have no email, so they get no second line.
       cell: (user) => (
-        <NameCell id={user.id} name={user.name} detail={user.email} className="@max-3xl:pr-12" />
+        <NameCell
+          id={user.id}
+          name={user.name}
+          detail={user.email}
+          className={wideAction ? '@max-3xl:pr-24' : '@max-3xl:pr-12'}
+        />
       ),
     },
     {

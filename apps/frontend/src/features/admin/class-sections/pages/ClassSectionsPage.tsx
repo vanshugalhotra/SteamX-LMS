@@ -65,8 +65,7 @@ export function ClassSectionsPage() {
       <ListPageHeader
         title="Class sections"
         description="The classes in each school. Add them here before you add students."
-        addLabel="Add class section"
-        addTo={PATHS.admin.classSectionNew}
+        add={{ label: 'Add class section', to: PATHS.admin.classSectionNew }}
       />
 
       <FilterBar>

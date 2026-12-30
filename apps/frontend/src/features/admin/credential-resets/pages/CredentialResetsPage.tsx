@@ -1,33 +1,35 @@
-import { KeyRound, School } from 'lucide-react';
-import { PageTips } from '@/components/ui/page-tips';
 import { useState } from 'react';
+import { KeyRound, School } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
+import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { AsyncSelect } from '@/components/ui/async-select';
+import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
+import { Select } from '@/components/ui/select';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
 import { ResetCredentialDialog } from '../../users/components/ResetCredentialDialog';
+import { getUserColumns } from '../../users/config/user-columns';
 import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import type { UserListItem } from '../../users/model/types';
 import { useUsers } from '../../users/queries';
 import {
-  getCredentialResetColumns,
   CREDENTIAL_RESETS_PAGE_SIZE,
   CREDENTIAL_RESETS_SEARCH_MAX_LENGTH,
   RESET_ROLES,
 } from '../config/credential-resets.config';
 
-const STATUS_FILTERS = USER_STATUS_FILTERS('users');
+const STATUS_FILTERS = USER_STATUS_FILTERS('statuses');
 
-const TIPS = [
-  'Check the SteamX ID first. The old password stops working at once.',
-  'The new password is shown once. Print or copy it before you close the window.',
-  'The system sends no emails. Share the password yourself.',
+const STEPS = [
+  { title: 'Find the person', text: 'Check the SteamX ID before you reset.' },
+  { title: 'Set a new password', text: 'The old one stops working at once.' },
+  { title: 'Share it yourself', text: 'It is shown once, and no email is sent.' },
 ];
 
 export function CredentialResetsPage() {
@@ -47,29 +49,62 @@ export function CredentialResetsPage() {
     sort,
   });
   const schoolNames = useSchoolNames();
-  const columns = getCredentialResetColumns({
+  const columns = getUserColumns({
     role,
-    schoolName: (id) => (id ? (schoolNames.get(id) ?? '-') : '-'),
-    onResetClick: setResetTarget,
+    schoolNames,
+    wideAction: true,
+    menu: (user) => (
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-label={`Reset password for ${user.name}`}
+        onClick={() => {
+          setResetTarget(user);
+        }}
+      >
+        <KeyRound aria-hidden="true" />
+        Reset
+      </Button>
+    ),
   });
+
+  // Tab totals follow the school and status filters but not the search text.
+  const countParams = { page: 1, limit: 1, q: '', status, schoolId: schoolId || undefined };
+  const counts = {
+    teacher: useUsers({ ...countParams, role: 'teacher' }).data?.total,
+    student: useUsers({ ...countParams, role: 'student' }).data?.total,
+  };
+  const roleTabs = RESET_ROLES.map((tab) => ({ ...tab, count: counts[tab.value] }));
 
   return (
     <>
       <div className="space-y-6">
-        <div>
-          <div className="flex items-center gap-1">
-            <h1 className="text-2xl font-semibold">Credential resets</h1>
-            <PageTips tips={TIPS} />
-          </div>
-          <p className="mt-1 text-xs text-gray-600">
-            Reset login credentials for teachers and students to enforce password changes
-          </p>
-        </div>
+        <ListPageHeader
+          title="Credential resets"
+          description="Set a new password for a teacher or student who can’t sign in."
+        >
+          <ol className="flex flex-col gap-x-8 gap-y-3 lg:flex-row">
+            {STEPS.map((step, index) => (
+              <li key={step.title} className="flex items-start gap-3 text-sm">
+                <span
+                  aria-hidden="true"
+                  className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-navy text-xs font-semibold text-white"
+                >
+                  {index + 1}
+                </span>
+                <span>
+                  <span className="block font-semibold">{step.title}</span>
+                  <span className="block text-xs">{step.text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </ListPageHeader>
         <FilterBar
           tabs={
             <ListToolbar
               variant="tabs"
-              filters={[...RESET_ROLES]}
+              filters={roleTabs}
               filter={role}
               onFilterChange={setRole}
               filterLabel="Show teachers or students"
@@ -88,13 +123,23 @@ export function CredentialResetsPage() {
             maxLength={CREDENTIAL_RESETS_SEARCH_MAX_LENGTH}
             className="min-w-60"
           />
-          <ListToolbar
-            variant="segmented"
-            filters={STATUS_FILTERS}
-            filter={status}
-            onFilterChange={setStatus}
-            filterLabel="Filter by status"
-          />
+          <div className="w-full sm:w-40">
+            <Select
+              aria-label="Filter by status"
+              className="w-full"
+              value={status}
+              onChange={(event) => {
+                const next = STATUS_FILTERS.find(({ value }) => value === event.target.value);
+                if (next) setStatus(next.value);
+              }}
+            >
+              {STATUS_FILTERS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
           <div className="w-full sm:max-w-56">
             <AsyncSelect
               aria-label="Filter by school"

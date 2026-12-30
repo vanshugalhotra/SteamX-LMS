@@ -63,8 +63,7 @@ export function SchoolsPage() {
       <ListPageHeader
         title="Schools"
         description="Create and manage school records. Select a school to see its details."
-        addLabel="Add school"
-        addTo={PATHS.admin.schoolNew}
+        add={{ label: 'Add school', to: PATHS.admin.schoolNew }}
       />
 
       <FilterBar

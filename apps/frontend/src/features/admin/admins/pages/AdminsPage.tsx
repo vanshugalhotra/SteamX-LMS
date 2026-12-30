@@ -45,8 +45,7 @@ export function AdminsPage() {
       <ListPageHeader
         title="Admins"
         description="Manage platform administrators and their access."
-        addLabel="Add admin"
-        addTo={PATHS.admin.adminNew}
+        add={{ label: 'Add admin', to: PATHS.admin.adminNew }}
         tips={TIPS}
       />
 
