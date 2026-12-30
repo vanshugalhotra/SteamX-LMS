@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Design tokens. docs/design/DESIGN.md explains every value; change both together.
+/* Design tokens. docs/design/DESIGN.md says when to use them.
    This is the only file allowed to contain colour values. */
 @theme {
   --color-*: initial;
@@ -391,7 +391,7 @@
   padding: 0;
 }
 
-/* Logo spectrum. Still used by the role sidebars; see Open questions in DESIGN.md. */
+/* Logo spectrum. Still used by the role sidebars. */
 @utility bg-spectrum-x {
   background-image: linear-gradient(
     to right,

@@ -19,7 +19,7 @@ export function SchoolBanner({ school }: { school: School }) {
         palette.tint,
       )}
     >
-      <div className="p-5 sm:p-6 xl:min-h-60 xl:max-w-[56%] xl:p-8 xl:pb-12">
+      <div className="p-5 sm:p-6 xl:min-h-60 xl:max-w-1/2 xl:p-8 xl:pb-12">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-sm bg-white px-2 py-0.5 text-xs font-semibold">
             <span className="sr-only">School code </span>
@@ -53,12 +53,13 @@ export function SchoolBanner({ school }: { school: School }) {
           Edit school
         </ButtonLink>
       </div>
-      {/* Below the text until there is room for both side by side. */}
+      {/* Below the text until there is room for both side by side. The fixed height keeps the building
+          clear of a long name. */}
       <SchoolIllustration
         palette={palette}
         active={school.status === 'ACTIVE'}
         scene="banner"
-        className="h-32 xl:absolute xl:inset-0 xl:-z-10 xl:h-full"
+        className="h-32 xl:absolute xl:inset-x-0 xl:bottom-0 xl:-z-10 xl:h-48"
       />
     </header>
   );

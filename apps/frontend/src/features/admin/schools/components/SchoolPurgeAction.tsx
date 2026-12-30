@@ -73,43 +73,41 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
   };
 
   return (
-    <>
-      <section
-        aria-label="Permanently delete school data"
-        className="flex flex-wrap items-center justify-between gap-4 py-5"
+    <section
+      aria-label="Permanently delete school data"
+      className="flex flex-wrap items-center justify-between gap-4 py-5"
+    >
+      <div className="min-w-0 flex-1 basis-64">
+        <h3 className="font-sans text-sm font-semibold text-neutral-900">
+          Delete the school and everything in it
+        </h3>
+        <p className="mt-0.5 text-sm text-neutral-600">
+          Removes its users, deliveries, assignments and submissions. This cannot be undone.
+        </p>
+        {!isInactive && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm font-medium">
+            <p className="text-warning-ink">Deactivate the school first</p>
+            <Link
+              to={PATHS.admin.schoolEdit(school.id)}
+              className="rounded-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Change status
+            </Link>
+          </div>
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="dangerOutline"
+        disabled={!isInactive}
+        onClick={() => {
+          setConfirmSchoolCode('');
+          setFailure(null);
+          setDialogOpen(true);
+        }}
       >
-        <div className="min-w-0 flex-1 basis-64">
-          <h3 className="font-sans text-sm font-semibold text-neutral-900">
-            Delete the school and everything in it
-          </h3>
-          <p className="mt-0.5 text-sm text-neutral-600">
-            Removes its users, deliveries, assignments and submissions. This cannot be undone.
-          </p>
-          {!isInactive && (
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm font-medium">
-              <p className="text-warning-ink">Deactivate the school first</p>
-              <Link
-                to={PATHS.admin.schoolEdit(school.id)}
-                className="rounded-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Change status
-              </Link>
-            </div>
-          )}
-        </div>
-        <Button
-          type="button"
-          variant="dangerOutline"
-          disabled={!isInactive}
-          onClick={() => {
-            setConfirmSchoolCode('');
-            setFailure(null);
-            setDialogOpen(true);
-          }}
-        >
-          Permanently delete school data
-        </Button>
-      </section>
+        Permanently delete school data
+      </Button>
 
       <ConfirmDialog
         open={dialogOpen}
@@ -157,6 +155,6 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
         </div>
         {failure && <ActionError failure={failure} className="mt-4" />}
       </ConfirmDialog>
-    </>
+    </section>
   );
 }

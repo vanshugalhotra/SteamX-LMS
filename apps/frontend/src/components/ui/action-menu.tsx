@@ -96,7 +96,10 @@ function MenuIcon({ icon: Icon, danger }: Pick<MenuAction, 'icon' | 'danger'>) {
   return (
     <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center">
       <Icon
-        className={cn('size-4', !danger && 'text-neutral-500 group-data-highlighted:text-neutral-900')}
+        className={cn(
+          'size-4',
+          !danger && 'text-neutral-500 group-data-highlighted:text-neutral-900',
+        )}
         strokeWidth={1.75}
       />
     </span>

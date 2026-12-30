@@ -34,7 +34,7 @@ export function SchoolCardContent({
   const address = [school.streetAddress, school.postalCode, school.country]
     .filter(Boolean)
     .join(', ');
-  const hasContact = Boolean(school.contactName || school.contactEmail || school.contactPhone);
+  const hasContact = [school.contactName, school.contactEmail, school.contactPhone].some(Boolean);
 
   return (
     <>
