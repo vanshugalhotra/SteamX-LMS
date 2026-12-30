@@ -23,7 +23,6 @@ const base = {
     .max(TEACHER_LIMITS.primaryAssignment, atMost(TEACHER_LIMITS.primaryAssignment)),
   status: z.enum(['ACTIVE', 'INACTIVE']),
   // Read-only on edit, never sent.
-  steamxId: z.string(),
   schoolName: z.string(),
 };
 

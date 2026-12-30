@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router';
 import { PATHS } from '@/lib/paths';
+import { UserFormLayout } from '../../users/components/UserFormLayout';
 import { AdminForm } from '../components/AdminForm';
-import { AdminFormLayout } from '../components/AdminFormLayout';
 
 export function AdminCreatePage() {
   const navigate = useNavigate();
@@ -10,12 +10,13 @@ export function AdminCreatePage() {
   };
 
   return (
-    <AdminFormLayout
+    <UserFormLayout
+      role="admin"
       title="Add new admin"
       subtitle="Create a platform administrator account."
       tag="New"
     >
       <AdminForm onDone={backToList} onCancel={backToList} />
-    </AdminFormLayout>
+    </UserFormLayout>
   );
 }

@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router';
 import { PATHS } from '@/lib/paths';
+import { UserFormLayout } from '../../users/components/UserFormLayout';
 import { StudentForm } from '../components/StudentForm';
-import { StudentFormLayout } from '../components/StudentFormLayout';
 
 export function StudentCreatePage() {
   const navigate = useNavigate();
@@ -10,12 +10,13 @@ export function StudentCreatePage() {
   };
 
   return (
-    <StudentFormLayout
+    <UserFormLayout
+      role="student"
       title="Add new student"
       subtitle="Create a student account for a school."
       tag="New"
     >
       <StudentForm onDone={backToList} onCancel={backToList} />
-    </StudentFormLayout>
+    </UserFormLayout>
   );
 }

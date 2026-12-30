@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button-link';
 import { PageTips } from '@/components/ui/page-tips';
@@ -5,14 +6,16 @@ import { PageTips } from '@/components/ui/page-tips';
 interface ListPageHeaderProps {
   title: string;
   description: string;
-  addLabel: string;
-  addTo: string;
+  /** The add button. Leave it out where records cannot be added from the page. */
+  add?: { label: string; to: string };
   /** Things to know about this page, behind an "i" button. */
   tips?: string[];
+  /** Shown under the description, e.g. the steps of a task. */
+  children?: ReactNode;
 }
 
-/** Banner at the top of a list page: what the list is and the button that adds to it. */
-export function ListPageHeader({ title, description, addLabel, addTo, tips }: ListPageHeaderProps) {
+/** Banner at the top of a list page: what the list is and, usually, the button that adds to it. */
+export function ListPageHeader({ title, description, add, tips, children }: ListPageHeaderProps) {
   return (
     <section className="relative flex min-h-52 flex-col justify-between overflow-hidden rounded-3xl bg-teal-500 p-6 text-brand-navy sm:p-8">
       <div
@@ -30,15 +33,18 @@ export function ListPageHeader({ title, description, addLabel, addTo, tips }: Li
         </div>
         <p className="mt-1 text-sm">{description}</p>
       </div>
-      <div className="relative mt-5 flex flex-wrap items-end gap-4">
-        <ButtonLink
-          to={addTo}
-          className="rounded-full bg-brand-navy text-white hover:bg-brand-navy/90"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          {addLabel}
-        </ButtonLink>
-      </div>
+      {children && <div className="relative mt-6">{children}</div>}
+      {add && (
+        <div className="relative mt-5 flex flex-wrap items-end gap-4">
+          <ButtonLink
+            to={add.to}
+            className="rounded-full bg-brand-navy text-white hover:bg-brand-navy/90"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            {add.label}
+          </ButtonLink>
+        </div>
+      )}
     </section>
   );
 }

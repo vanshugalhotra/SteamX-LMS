@@ -1,10 +1,4 @@
-import type { ReactNode } from 'react';
-import { KeyRound, School, UserRound, type LucideIcon } from 'lucide-react';
-import type { DataTableColumn } from '@/components/ui/data-table';
-import { NameCell } from '@/components/ui/name-cell';
-import { SteamxIdCell } from '../../users/components/SteamxIdCell';
-import { UserAccountBadges } from '../../users/components/UserAccountBadges';
-import type { UserListItem } from '../../users/model/types';
+import { KeyRound, Power, School, UserRound, type LucideIcon } from 'lucide-react';
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import { TEACHER_LIMITS, type TeacherFormValues } from '../model/schemas';
 import { useSchoolSearch } from '../../schools/queries';
@@ -17,61 +11,9 @@ export const TEACHERS_SEARCH_MAX_LENGTH = 100;
 export interface TeacherFieldGroup {
   id: string;
   title: string;
+  description?: string;
   icon: LucideIcon;
   fields: FieldConfig<TeacherFormValues>[];
-}
-
-export function getTeacherColumns(
-  schoolName: (schoolId: string | null) => string,
-  menu: (user: UserListItem) => ReactNode,
-): DataTableColumn<UserListItem>[] {
-  return [
-    {
-      key: 'teacher',
-      header: 'Teacher',
-      width: '2fr',
-      cell: (t) => <NameCell id={t.id} name={t.name} className="@max-3xl:pr-12" />,
-    },
-    {
-      key: 'steamxId',
-      interactive: true,
-      header: 'SteamX ID',
-      width: '1.5fr',
-      mobileLabel: true,
-      cell: (t) => <SteamxIdCell steamxId={t.steamxId} />,
-    },
-    {
-      key: 'school',
-      header: 'School',
-      width: '1.6fr',
-      mobileLabel: true,
-      cell: (t) => schoolName(t.schoolId),
-    },
-    {
-      key: 'email',
-      header: 'Email',
-      width: '1.6fr',
-      mobileLabel: true,
-      className: 'wrap-anywhere',
-      cell: (t) => t.email ?? '-',
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      // Room for the "Temporary password" badge.
-      width: 'minmax(8.5rem, 1.2fr)',
-      cell: (t) => <UserAccountBadges user={t} />,
-    },
-    {
-      key: 'actions',
-      interactive: true,
-      header: '',
-      width: 'auto',
-      // On a phone it sits beside the name.
-      className: '@max-3xl:absolute @max-3xl:top-3.5 @max-3xl:right-3 @3xl:justify-self-end',
-      cell: menu,
-    },
-  ];
 }
 
 export function getTeacherFieldGroups(
@@ -122,13 +64,6 @@ export function getTeacherFieldGroups(
               name: 'schoolName',
               label: 'School (cannot be changed)',
               readOnly: true,
-              width: 'half',
-            },
-            {
-              name: 'steamxId',
-              label: 'SteamX ID',
-              readOnly: true,
-              width: 'half',
             },
           ]
         : [
@@ -146,8 +81,9 @@ export function getTeacherFieldGroups(
     },
     {
       id: 'account',
-      title: 'Account',
-      icon: KeyRound,
+      title: isEdit ? 'Account status' : 'Account',
+      description: isEdit ? 'Changes when you save the form.' : undefined,
+      icon: isEdit ? Power : KeyRound,
       // On edit this section holds the status control (rendered by the form).
       fields: isEdit
         ? []

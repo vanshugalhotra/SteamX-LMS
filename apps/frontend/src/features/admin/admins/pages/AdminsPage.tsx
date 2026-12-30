@@ -7,26 +7,27 @@ import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { Alert } from '@/components/ui/alert';
 import { DataTable } from '@/components/ui/data-table';
+import { useSession } from '@/features/auth/queries';
 import { PATHS } from '@/lib/paths';
 import { useUrlListParams } from '@/lib/use-url-list-params';
+import { getUserColumns } from '../../users/config/user-columns';
 import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
-import { adminColumns, ADMINS_PAGE_SIZE, ADMINS_SEARCH_MAX_LENGTH } from '../config/admins.config';
+import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
+import { useUserRowActions } from '../../users/use-user-row-actions';
+import { ADMINS_PAGE_SIZE, ADMINS_SEARCH_MAX_LENGTH } from '../config/admins.config';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('admins');
 
-const TIPS = [
-  'Keep at least two active admins, so nobody is locked out.',
-  'To block someone, set them to Inactive and reset their password.',
-  'The system sends no emails. Share SteamX IDs and passwords yourself.',
-];
+const TIPS = ['Keep at least two active admins, so nobody is locked out.'];
 
 export function AdminsPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
-  const activeAdmins = useUsers({ page: 1, limit: 1, q: '', role: 'admin', status: 'ACTIVE' });
+  const filters = useStatusFilterCounts(STATUS_FILTERS, { role: 'admin' });
+  const activeCount = filters.find(({ value }) => value === 'ACTIVE')?.count;
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useUsers({
     page: list.page,
     limit: ADMINS_PAGE_SIZE,
@@ -35,14 +36,16 @@ export function AdminsPage() {
     status,
     sort,
   });
+  const session = useSession();
+  const rowActions = useUserRowActions('admin', PATHS.admin.adminEdit, session?.id);
+  const columns = getUserColumns({ role: 'admin', menu: rowActions.menu });
 
   return (
     <div className="space-y-6">
       <ListPageHeader
         title="Admins"
         description="Manage platform administrators and their access."
-        addLabel="Add admin"
-        addTo={PATHS.admin.adminNew}
+        add={{ label: 'Add admin', to: PATHS.admin.adminNew }}
         tips={TIPS}
       />
 
@@ -50,7 +53,7 @@ export function AdminsPage() {
         tabs={
           <ListToolbar
             variant="tabs"
-            filters={STATUS_FILTERS}
+            filters={filters}
             filter={status}
             onFilterChange={setStatus}
             filterLabel="Filter by status"
@@ -67,14 +70,14 @@ export function AdminsPage() {
         />
         <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />
       </FilterBar>
-      {activeAdmins.data?.total === 1 && (
+      {activeCount === 1 && (
         <Alert variant="warning">
           Only one active admin. Add another so you can’t be locked out.
         </Alert>
       )}
       <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
         <DataTable
-          columns={adminColumns}
+          columns={columns}
           rows={data?.items}
           getRowId={(a) => a.id}
           getRowLink={(a) => PATHS.admin.adminEdit(a.id)}
@@ -95,6 +98,7 @@ export function AdminsPage() {
           loadingLabel="Loading admins"
         />
       </ListResults>
+      {rowActions.dialogs}
     </div>
   );
 }

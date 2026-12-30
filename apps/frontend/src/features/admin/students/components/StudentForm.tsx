@@ -3,33 +3,26 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
-import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { cardClass } from '@/components/ui/card-styles';
-import { cn } from '@/lib/utils';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { CopyButton } from '@/components/ui/copy-button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { FormActions } from '@/components/form/FormActions';
+import { Checkbox } from '@/components/ui/choice';
 import type { AsyncOption } from '@/components/ui/async-select';
-import { ActionError, type ActionFailure } from '@/components/ui/error-state';
-import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import type { ActionFailure } from '@/components/ui/error-state';
+import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { meetsPasswordRules } from '@/lib/password-policy';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
+import { getUserFieldErrors } from '../../users/model/form-errors';
 import type { User } from '../../users/model/types';
 import type { CredentialSlipData } from '../../users/model/credential-slip';
-import { CredentialSlipDialog } from '../../users/components/CredentialSlip';
-import { useCreateStudent, useUpdateUser, useUpdateUserStatus } from '../../users/queries';
-import { UserAccountActions } from '../../users/components/UserAccountActions';
+import { useCreateStudent } from '../../users/queries';
+import { useSaveUser } from '../../users/use-save-user';
 import { SameNameWarning } from '../../users/components/SameNameWarning';
-import { DEACTIVATE_DESCRIPTION } from '../../users/model/deactivation';
+import { UserFormShell } from '../../users/components/UserFormShell';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
-import { RenameSteamxIdDialog } from '../../users/components/RenameSteamxIdDialog';
 import { getStudentFieldGroups } from '../config/students.config';
 import { createStudentSchema, editStudentSchema, type StudentFormValues } from '../model/schemas';
-import { PATHS } from '@/lib/paths';
 import { CreateClassDialog } from '../../class-sections/components/CreateClassDialog';
 import { classSectionLabel } from '../../class-sections/model/types';
 import { StudentLivePreview } from './StudentLivePreview';
@@ -42,7 +35,6 @@ function toDefaults(student?: User, schoolName = '', fixedSchoolId = ''): Studen
     guardianName: student?.profile?.guardianName ?? '',
     classSectionId: student?.profile?.classSectionId ?? '',
     status: student?.status ?? 'ACTIVE',
-    steamxId: student?.steamxId ?? '',
     schoolName,
     schoolId: student?.schoolId ?? fixedSchoolId,
     password: '',
@@ -81,8 +73,7 @@ export function StudentForm({
   const create = useCreateStudent();
   const [enroll, setEnroll] = useState(true);
   const canEnroll = delivery?.canEnroll ?? false;
-  const update = useUpdateUser();
-  const updateStatus = useUpdateUserStatus();
+  const { saveUser, isSaving } = useSaveUser();
   const createAttempt = useCreateAttemptId();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
   // Set after create; the page closes only once the slip is dismissed.
@@ -94,7 +85,6 @@ export function StudentForm({
   const [retryingEnroll, setRetryingEnroll] = useState(false);
   // The name as it was when the admin left the field; a duplicate check runs on it.
   const [checkedName, setCheckedName] = useState('');
-  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
   const [selectedSchool, setSelectedSchool] = useState<AsyncOption | null>(null);
   const [creatingClass, setCreatingClass] = useState(false);
@@ -123,7 +113,7 @@ export function StudentForm({
 
   const schoolId = useWatch({ control, name: 'schoolId' });
 
-  const busy = isSubmitting || create.isPending || update.isPending || updateStatus.isPending;
+  const busy = isSubmitting || create.isPending || isSaving;
   // The page behind an open dialog can't take focus either.
   const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>(
     busy || confirmingDeactivation,
@@ -160,25 +150,15 @@ export function StudentForm({
     values.classSectionId !== student.profile?.classSectionId;
 
   const showError = (error: unknown) => {
-    if (
-      hasErrorCode(error, API_ERROR_CODE.SCHOOL_REQUIRED) ||
-      hasErrorCode(error, API_ERROR_CODE.SCHOOL_INACTIVE)
-    ) {
-      setError('schoolId', { message: getErrorMessage(error) });
-      focusFirstError();
+    const fields = Object.keys(toDefaults()) as (keyof StudentFormValues)[];
+    const fieldErrors = getUserFieldErrors(error, fields);
+    if (fieldErrors.length === 0) {
+      // Includes password policy violations, one line per broken rule.
+      setFormError({ error });
       return;
     }
-    const fieldErrors = getFieldErrors(error);
-    const known = Object.keys(fieldErrors).filter((field) => field in toDefaults());
-    if (known.length > 0) {
-      for (const field of known) {
-        setError(field as keyof StudentFormValues, { message: fieldErrors[field] });
-      }
-      focusFirstError();
-      return;
-    }
-    // Includes password policy violations, one line per broken rule.
-    setFormError({ error });
+    for (const { field, message } of fieldErrors) setError(field, { message });
+    focusFirstError();
   };
 
   const retryEnroll = async () => {
@@ -201,25 +181,25 @@ export function StudentForm({
     setFormError(null);
     try {
       if (student) {
-        await update.mutateAsync({
-          id: student.id,
+        const { statusError } = await saveUser(
+          student,
           // No email: the backend rejects it for students (FIELD_NOT_APPLICABLE).
-          body: {
+          {
             name: values.name,
             guardianName: toNull(values.guardianName),
             classSectionId: values.classSectionId,
           },
-        });
-        if (dirtyFields.status && values.status !== student.status) {
-          try {
-            await updateStatus.mutateAsync({ id: student.id, status: values.status });
-          } catch (error) {
-            // Details are already saved; only the status change is still unsaved.
-            reset({ ...values, status: student.status });
-            setValue('status', values.status, { shouldDirty: true });
-            setFormError({ error, context: 'Details saved, but the status was not changed.' });
-            return;
-          }
+          dirtyFields.status ? values.status : student.status,
+        );
+        if (statusError) {
+          // Details are already saved; only the status change is still unsaved.
+          reset({ ...values, status: student.status });
+          setValue('status', values.status, { shouldDirty: true });
+          setFormError({
+            error: statusError,
+            context: 'Details saved, but the status was not changed.',
+          });
+          return;
         }
       } else {
         const created = await create.mutateAsync({
@@ -276,150 +256,31 @@ export function StudentForm({
   });
 
   return (
-    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
-      <div className="min-w-0 space-y-4">
-        <form
-          ref={formRef}
-          noValidate
-          onSubmit={(e) => {
-            void onSubmit(e);
-          }}
-          onBlur={(e) => {
-            if (e.target instanceof HTMLInputElement && e.target.name === 'name') {
-              setCheckedName(e.target.value.trim());
-            }
-          }}
-          className={cn(cardClass, 'min-w-0')}
-        >
-          {formError && <ActionError failure={formError} className="mb-5" />}
-
-          {getStudentFieldGroups(
-            Boolean(student),
-            selectedClass?.label ?? classLabel,
-            Boolean(delivery),
-          )
-            .filter((group) => group.fields.length > 0 || (student && group.id === 'account'))
-            .map((group) => (
-              <FormSection key={group.id} title={group.title} icon={group.icon}>
-                {group.fields.length > 0 && (
-                  <FormRenderer
-                    fields={group.fields}
-                    register={register}
-                    control={control}
-                    errors={errors}
-                    disabled={busy}
-                    onAsyncSelectOption={(fieldName, option) => {
-                      if (fieldName === 'schoolId') {
-                        setSelectedSchool(option);
-                      } else if (fieldName === 'classSectionId') {
-                        setSelectedClass(option);
-                      }
-                    }}
-                    onAsyncSelectChange={(fieldName, value) => {
-                      // A class section belongs to one school.
-                      if (fieldName === 'schoolId' && value !== schoolId) {
-                        setValue('classSectionId', '');
-                      }
-                    }}
-                  />
-                )}
-                {!student && !delivery && schoolId && group.id === 'school' && (
-                  <p className="mb-4 text-xs text-gray-600">
-                    Class not in the list?{' '}
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className="font-medium text-coral-700 underline"
-                      onClick={() => {
-                        setCreatingClass(true);
-                      }}
-                    >
-                      Create a class
-                    </button>
-                  </p>
-                )}
-                {classChanged && group.id === 'school' && (
-                  <Alert variant="warning">This does not change the student’s deliveries.</Alert>
-                )}
-                {student && group.id === 'school' && (
-                  <div className="mb-5 flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        setRenameDialogOpen(true);
-                      }}
-                    >
-                      Rename SteamX ID
-                    </Button>
-                    <CopyButton value={student.steamxId} label="SteamX ID" showText />
-                  </div>
-                )}
-                {!student && !delivery && !busy && group.id === 'basic' && (
-                  <SameNameWarning
-                    role="student"
-                    schoolId={values.schoolId ?? ''}
-                    name={checkedName}
-                  />
-                )}
-                {student && group.id === 'account' && (
-                  <Controller
-                    control={control}
-                    name="status"
-                    render={({ field }) => (
-                      <UserStatusSection
-                        plural="students"
-                        value={field.value}
-                        onChange={field.onChange}
-                        disabled={busy}
-                      />
-                    )}
-                  />
-                )}
-              </FormSection>
-            ))}
-
-          {delivery && (
-            <div className="mb-4">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={enroll && canEnroll}
-                  disabled={busy || !canEnroll}
-                  onChange={(event) => {
-                    setEnroll(event.target.checked);
-                  }}
-                />
-                Enroll in this delivery
-              </label>
-            </div>
-          )}
-
-          <FormActions
-            busy={busy}
-            submitLabel={student ? 'Save changes' : 'Create student'}
-            onCancel={onCancel}
-            showRequiredNote
-          />
-        </form>
-        {student && (
-          <UserAccountActions user={student} resource="Student" listPath={PATHS.admin.students} />
-        )}
-      </div>
-      {student && (
-        <RenameSteamxIdDialog
-          user={student}
-          open={renameDialogOpen}
-          onClose={() => {
-            setRenameDialogOpen(false);
-          }}
-        />
-      )}
-      <CredentialSlipDialog
-        data={slip}
-        note={
-          notEnrolled ? (
+    <>
+      <UserFormShell
+        role="student"
+        user={student}
+        formRef={formRef}
+        formError={formError}
+        busy={busy}
+        hasUnsavedChanges={isDirty && !isSubmitting}
+        onSubmit={onSubmit}
+        onCancel={onCancel}
+        onNameLeave={setCheckedName}
+        deactivation={{
+          open: confirmingDeactivation,
+          onConfirm: () => {
+            void handleSubmit(save)().finally(() => {
+              setConfirmingDeactivation(false);
+            });
+          },
+          onCancel: () => {
+            setConfirmingDeactivation(false);
+          },
+        }}
+        slip={{
+          data: slip,
+          note: notEnrolled ? (
             <Alert
               variant="warning"
               title="Account created, but not enrolled in this delivery."
@@ -439,22 +300,125 @@ export function StudentForm({
             </Alert>
           ) : delivery ? undefined : (
             'Not in any course yet. Add this student to a delivery.'
-          )
+          ),
+          onAddAnother: () => {
+            setSlip(null);
+            setNotEnrolled(null);
+            reset({
+              ...toDefaults(),
+              schoolId: getValues('schoolId'),
+              classSectionId: getValues('classSectionId'),
+            });
+          },
+          onDone: () => {
+            setSlip(null);
+            onDone?.();
+          },
+        }}
+        preview={
+          <StudentLivePreview
+            userId={student?.id}
+            name={values.name ?? ''}
+            steamxId={student?.steamxId ?? ''}
+            schoolName={previewSchoolName}
+            classLabel={previewClassLabel}
+            guardianName={values.guardianName ?? ''}
+            status={student ? values.status : undefined}
+            filledRequired={filledRequired}
+            requiredFieldCount={requiredValues.length}
+          />
         }
-        onAddAnother={() => {
-          setSlip(null);
-          setNotEnrolled(null);
-          reset({
-            ...toDefaults(),
-            schoolId: getValues('schoolId'),
-            classSectionId: getValues('classSectionId'),
-          });
-        }}
-        onDone={() => {
-          setSlip(null);
-          onDone?.();
-        }}
-      />
+      >
+        {getStudentFieldGroups(
+          Boolean(student),
+          selectedClass?.label ?? classLabel,
+          Boolean(delivery),
+        )
+          .filter((group) => group.fields.length > 0 || (student && group.id === 'account'))
+          .map((group) => (
+            <FormSection
+              key={group.id}
+              title={group.title}
+              description={group.description}
+              icon={group.icon}
+            >
+              {group.fields.length > 0 && (
+                <FormRenderer
+                  fields={group.fields}
+                  register={register}
+                  control={control}
+                  errors={errors}
+                  disabled={busy}
+                  onAsyncSelectOption={(fieldName, option) => {
+                    if (fieldName === 'schoolId') {
+                      setSelectedSchool(option);
+                    } else if (fieldName === 'classSectionId') {
+                      setSelectedClass(option);
+                    }
+                  }}
+                  onAsyncSelectChange={(fieldName, value) => {
+                    // A class section belongs to one school.
+                    if (fieldName === 'schoolId' && value !== schoolId) {
+                      setValue('classSectionId', '');
+                    }
+                  }}
+                />
+              )}
+              {!student && !delivery && schoolId && group.id === 'school' && (
+                <p className="-mt-3 mb-5 text-sm text-neutral-600">
+                  Class not in the list?{' '}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    onClick={() => {
+                      setCreatingClass(true);
+                    }}
+                  >
+                    Create a class
+                  </button>
+                </p>
+              )}
+              {classChanged && group.id === 'school' && (
+                <Alert variant="warning" className="mb-4">
+                  This does not change the student’s deliveries.
+                </Alert>
+              )}
+              {!student && !delivery && !busy && group.id === 'basic' && (
+                <SameNameWarning
+                  role="student"
+                  schoolId={values.schoolId ?? ''}
+                  name={checkedName}
+                />
+              )}
+              {student && group.id === 'account' && (
+                <Controller
+                  control={control}
+                  name="status"
+                  render={({ field }) => (
+                    <UserStatusSection
+                      plural="students"
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={busy}
+                    />
+                  )}
+                />
+              )}
+            </FormSection>
+          ))}
+
+        {delivery && (
+          <Checkbox
+            label="Enroll in this delivery"
+            checked={enroll && canEnroll}
+            disabled={busy || !canEnroll}
+            onChange={(event) => {
+              setEnroll(event.target.checked);
+            }}
+          />
+        )}
+      </UserFormShell>
       {creatingClass && (
         <CreateClassDialog
           schoolId={schoolId}
@@ -469,38 +433,6 @@ export function StudentForm({
           }}
         />
       )}
-      {/* Once the slip shows, the account exists and the slip has its own guard. */}
-      {slip === null && <UnsavedChangesGuard when={isDirty && !isSubmitting} />}
-      <ConfirmDialog
-        open={confirmingDeactivation}
-        tone="danger"
-        title={`Deactivate ${student?.name ?? 'this student'}?`}
-        description={DEACTIVATE_DESCRIPTION.student}
-        confirmLabel="Save and deactivate"
-        pending={busy}
-        pendingLabel="Saving…"
-        onConfirm={() => {
-          void handleSubmit(save)().finally(() => {
-            setConfirmingDeactivation(false);
-          });
-        }}
-        onCancel={() => {
-          setConfirmingDeactivation(false);
-        }}
-      />
-      <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
-        <StudentLivePreview
-          userId={student?.id}
-          name={values.name ?? ''}
-          steamxId={values.steamxId ?? ''}
-          schoolName={previewSchoolName}
-          classLabel={previewClassLabel}
-          guardianName={values.guardianName ?? ''}
-          status={student ? values.status : undefined}
-          filledRequired={filledRequired}
-          requiredFieldCount={requiredValues.length}
-        />
-      </div>
-    </div>
+    </>
   );
 }

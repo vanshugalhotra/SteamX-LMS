@@ -1,5 +1,5 @@
 /**
- * The `⋮` menu for the teacher and student lists. The dialogs belong to the page, not the row: a
+ * The `⋮` menu for the teacher, student and admin lists. The dialogs belong to the page, not the row: a
  * refreshed list can drop the row while its dialog is still showing a password.
  */
 import { useState } from 'react';
@@ -11,10 +11,15 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toastError } from '@/lib/toast-error';
 import { ResetCredentialDialog } from './components/ResetCredentialDialog';
 import { DEACTIVATE_DESCRIPTION } from './model/deactivation';
-import type { UserListItem, UserStatus } from './model/types';
+import type { UserListItem, UserRoleKey, UserStatus } from './model/types';
 import { useUpdateUserStatus } from './queries';
 
-export function useUserRowActions(role: 'teacher' | 'student', editPath: (id: string) => string) {
+export function useUserRowActions(
+  role: UserRoleKey,
+  editPath: (id: string) => string,
+  /** The signed-in admin: the backend rejects a reset or status change of yourself. */
+  selfId?: string,
+) {
   const navigate = useNavigate();
   const updateStatus = useUpdateUserStatus();
   const [resetting, setResetting] = useState<UserListItem | null>(null);
@@ -41,30 +46,34 @@ export function useUserRowActions(role: 'teacher' | 'student', editPath: (id: st
             void navigate(editPath(user.id));
           },
         },
-        {
-          label: 'Reset password',
-          icon: KeyRound,
-          onSelect: () => {
-            setResetting(user);
-          },
-        },
-        user.status === 'ACTIVE'
-          ? {
-              label: 'Deactivate',
-              icon: UserX,
-              danger: true,
-              onSelect: () => {
-                setDeactivating(user);
+        ...(user.id === selfId
+          ? []
+          : [
+              {
+                label: 'Reset password',
+                icon: KeyRound,
+                onSelect: () => {
+                  setResetting(user);
+                },
               },
-            }
-          : {
-              label: 'Activate',
-              icon: UserCheck,
-              disabled: updateStatus.isPending,
-              onSelect: () => {
-                void changeStatus(user, 'ACTIVE');
-              },
-            },
+              user.status === 'ACTIVE'
+                ? {
+                    label: 'Deactivate',
+                    icon: UserX,
+                    danger: true,
+                    onSelect: () => {
+                      setDeactivating(user);
+                    },
+                  }
+                : {
+                    label: 'Activate',
+                    icon: UserCheck,
+                    disabled: updateStatus.isPending,
+                    onSelect: () => {
+                      void changeStatus(user, 'ACTIVE');
+                    },
+                  },
+            ]),
       ]}
     />
   );

@@ -1,78 +1,145 @@
-/** Password reset and delete for a teacher or student, shown below the edit form. */
-import { useState } from 'react';
+/** SteamX ID, password and delete for one user, shown below the edit form. */
+import { useState, type ReactNode } from 'react';
+import { IdCard } from 'lucide-react';
 import { useNavigate } from 'react-router';
+import { FormSection } from '@/components/form/FormSection';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { DeleteDialog } from '@/components/ui/delete-dialog';
-import type { User } from '../model/types';
+import { USER_ROLES } from '../model/roles';
+import type { User, UserRoleKey } from '../model/types';
 import { useDeleteUser } from '../queries';
+import { RenameSteamxIdDialog } from './RenameSteamxIdDialog';
 import { ResetCredentialDialog } from './ResetCredentialDialog';
+import { SteamxIdCell } from './SteamxIdCell';
+
+function ActionRow({
+  title,
+  description,
+  action,
+}: {
+  title: ReactNode;
+  description: ReactNode;
+  action: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 max-sm:*:[button]:w-full">
+      <div className="min-w-0 flex-1 basis-64">
+        <h3 className="flex flex-wrap items-center gap-2 font-sans text-sm font-semibold text-neutral-900">
+          {title}
+        </h3>
+        <div className="mt-0.5 text-sm text-neutral-600">{description}</div>
+      </div>
+      {action}
+    </div>
+  );
+}
 
 interface UserAccountActionsProps {
   user: User;
-  resource: 'Teacher' | 'Student';
-  listPath: string;
+  role: UserRoleKey;
+  /** The signed-in admin's own account: the backend rejects a reset or delete of yourself. */
+  isSelf?: boolean;
 }
 
-export function UserAccountActions({ user, resource, listPath }: UserAccountActionsProps) {
+export function UserAccountActions({ user, role, isSelf = false }: UserAccountActionsProps) {
   const navigate = useNavigate();
   const remove = useDeleteUser();
-  const [confirming, setConfirming] = useState(false);
-  const [resetting, setResetting] = useState(false);
-  const noun = resource.toLowerCase();
+  const [open, setOpen] = useState<'rename' | 'reset' | 'delete' | null>(null);
+  const { label, listPath } = USER_ROLES[role];
+  const noun = label.toLowerCase();
+  const close = () => {
+    setOpen(null);
+  };
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-white p-4">
-        <p className="min-w-0 flex-1 basis-64 text-sm text-neutral-600">
-          Resetting the password signs this {noun} out. They choose a new one at their next sign-in.
-        </p>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => {
-            setResetting(true);
-          }}
+    <>
+      <Card>
+        <FormSection
+          title="Sign-in details"
+          description={
+            isSelf
+              ? 'This is your own account. Another admin must change its status, reset its password or delete it.'
+              : 'Changes here apply right away, without saving the form.'
+          }
+          icon={IdCard}
         >
-          Reset password
-        </Button>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-white p-4">
-        <p className="min-w-0 flex-1 basis-64 text-sm text-neutral-600">
-          Deleting is only possible when this {noun} has no activity history. Otherwise, set the
-          account to inactive.
-        </p>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => {
-            setConfirming(true);
-          }}
-        >
-          Delete
-        </Button>
-      </div>
-      {resetting && (
-        <ResetCredentialDialog
-          user={user}
-          open
-          onClose={() => {
-            setResetting(false);
-          }}
-        />
+          <div className="divide-y divide-border *:py-4 *:first:pt-0 *:last:pb-0">
+            <ActionRow
+              title="SteamX ID"
+              description={<SteamxIdCell steamxId={user.steamxId} />}
+              action={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setOpen('rename');
+                  }}
+                >
+                  Rename SteamX ID
+                </Button>
+              }
+            />
+            {!isSelf && (
+              <ActionRow
+                title={
+                  <>
+                    Password
+                    {user.mustChangePassword && <Badge variant="warning">Temporary password</Badge>}
+                  </>
+                }
+                description={`A reset signs this ${noun} out. They choose a new password at their next sign-in.`}
+                action={
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setOpen('reset');
+                    }}
+                  >
+                    Reset password
+                  </Button>
+                }
+              />
+            )}
+          </div>
+        </FormSection>
+      </Card>
+
+      {!isSelf && (
+        <Card>
+          <ActionRow
+            title="Added by mistake?"
+            description={`You can delete this ${noun} only if they have no activity history. Otherwise, set the account to inactive.`}
+            action={
+              <Button
+                type="button"
+                variant="dangerOutline"
+                onClick={() => {
+                  setOpen('delete');
+                }}
+              >
+                Delete {noun}
+              </Button>
+            }
+          />
+        </Card>
       )}
+
+      <RenameSteamxIdDialog user={user} open={open === 'rename'} onClose={close} />
+      {open === 'reset' && <ResetCredentialDialog user={user} open onClose={close} />}
       <DeleteDialog
-        open={confirming}
-        resource={resource}
+        open={open === 'delete'}
+        resource={label}
         name={user.name}
         description={`The ${noun} account will be deleted permanently.`}
         onDelete={() => remove.mutateAsync(user.id)}
         onDeleted={() => {
           void navigate(listPath, { replace: true, state: { discardChanges: true } });
         }}
-        onClose={() => {
-          setConfirming(false);
-        }}
+        onClose={close}
       />
-    </div>
+    </>
   );
 }

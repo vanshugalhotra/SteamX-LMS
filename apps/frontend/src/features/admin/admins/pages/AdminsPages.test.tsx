@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import type { User, UserListParams } from '../../users/model/types';
 
@@ -137,6 +138,24 @@ describe('Admins pages', () => {
     expect(await screen.findByRole('heading', { name: 'Admins' })).toBeInTheDocument();
   });
 
+  it('moves the focus to the field the server refused', async () => {
+    mocks.create.mockRejectedValue(
+      new ApiError(400, 'Validation failed', {
+        code: 'VALIDATION_ERROR',
+        details: [{ field: 'name', errors: ['Use a different name'] }],
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(PATHS.admin.adminNew);
+
+    await fillCreateForm(user);
+
+    expect(await screen.findByText('Use a different name')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveFocus();
+    });
+  });
+
   it('sends only the fields that apply to admins on edit', async () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.adminEdit(admin.id));
@@ -210,6 +229,27 @@ describe('Admins pages', () => {
     });
   });
 
+  it('offers reset and deactivate in the list, but not on your own row', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderPage(PATHS.admin.admins);
+    await user.click(screen.getByRole('button', { name: 'Actions for Priya Admin' }));
+    expect(await screen.findByRole('menuitem', { name: 'Reset password' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Deactivate' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Deactivate Priya Admin?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
+    await waitFor(() => {
+      expect(mocks.status).toHaveBeenCalledWith({ id: admin.id, status: 'INACTIVE' });
+    });
+    unmount();
+
+    mocks.useSession.mockReturnValue({ id: admin.id });
+    renderPage(PATHS.admin.admins);
+    await user.click(screen.getByRole('button', { name: 'Actions for Priya Admin' }));
+    expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Reset password' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Deactivate' })).not.toBeInTheDocument();
+  });
+
   it('hides status, reset and delete on your own account', () => {
     mocks.useSession.mockReturnValue({ id: admin.id });
     renderPage(PATHS.admin.adminEdit(admin.id));
@@ -217,7 +257,7 @@ describe('Admins pages', () => {
     expect(screen.getByText(/This is your own account/)).toBeInTheDocument();
     expect(screen.queryByRole('radiogroup', { name: 'Account status' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset password' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete admin' })).not.toBeInTheDocument();
   });
 
   it('does not open the admin form for a teacher', () => {
