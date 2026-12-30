@@ -189,10 +189,11 @@ export function CurriculumModulesSection({
               numberClass={numberClass}
               index={index}
               count={outline.modules.length}
-              expanded={!collapsedModules.has(module.id)}
+              // Tall open modules are hard to move past each other, so all close during a drag.
+              expanded={moduleDrag.draggedId === null && !collapsedModules.has(module.id)}
               reordering={reordering}
-              isDropTarget={moduleDrag.dropTargetId === module.id}
-              dropProps={moduleDrag.itemProps(module.id)}
+              isDragging={moduleDrag.draggedId === module.id}
+              itemProps={moduleDrag.itemProps}
               handleProps={moduleDrag.handleProps(module.id)}
               onToggle={() => {
                 toggleModule(module.id);

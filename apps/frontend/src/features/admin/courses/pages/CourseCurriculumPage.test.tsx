@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router';
@@ -177,15 +177,25 @@ describe('CourseCurriculumPage', () => {
     expect(createModuleMutateAsync).toHaveBeenCalledOnce();
   });
 
-  it('reorders lessons by dragging, without moving the module', () => {
+  it('reorders lessons by dragging, without moving the module', async () => {
     mockOutline();
     renderPage();
     const [, firstLesson] = screen.getAllByTitle('Drag to reorder');
-    fireEvent.dragStart(firstLesson, { dataTransfer: { setData: vi.fn() } });
-    const target = screen.getByText('Teaching notes: lab setup');
-    fireEvent.dragOver(target);
-    fireEvent.drop(target);
+    // jsdom has no layout: give the two rows a place, 60px each.
+    const rows = ['How plants make food', 'Teaching notes: lab setup'].map((title) =>
+      screen.getByText(title).closest('li'),
+    );
+    rows.forEach((row, index) => {
+      if (row) row.getBoundingClientRect = () => new DOMRect(0, index * 60, 300, 60);
+    });
+    const pointer = { pointerId: 1, isPrimary: true, button: 0 };
+    fireEvent.pointerDown(firstLesson, { ...pointer, clientY: 30 });
+    fireEvent.pointerMove(window, { ...pointer, clientY: 80 });
+    fireEvent.pointerUp(window, { ...pointer, clientY: 80 });
 
+    await waitFor(() => {
+      expect(reorderLessonsMutate).toHaveBeenCalled();
+    });
     expect(reorderLessonsMutate).toHaveBeenCalledWith(
       {
         courseId: 'course-1',

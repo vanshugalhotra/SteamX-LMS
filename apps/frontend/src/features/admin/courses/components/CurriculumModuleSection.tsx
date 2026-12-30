@@ -1,4 +1,4 @@
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
 import { Archive, Check, ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { Button } from '@/components/ui/button';
@@ -35,8 +35,8 @@ interface CurriculumModuleSectionProps {
   expanded: boolean;
   /** An order is being saved, so moving is paused. */
   reordering: boolean;
-  isDropTarget: boolean;
-  dropProps: Pick<ComponentProps<'section'>, 'onDragLeave' | 'onDragOver' | 'onDrop'>;
+  isDragging: boolean;
+  itemProps: { 'data-drag-item': string };
   handleProps: DragHandleProps;
   onToggle: () => void;
   onEdit: () => void;
@@ -54,8 +54,8 @@ export function CurriculumModuleSection({
   count,
   expanded,
   reordering,
-  isDropTarget,
-  dropProps,
+  isDragging,
+  itemProps,
   handleProps,
   onToggle,
   onEdit,
@@ -80,10 +80,10 @@ export function CurriculumModuleSection({
 
   return (
     <section
-      {...dropProps}
+      {...itemProps}
       className={cn(
         'overflow-hidden rounded-lg border border-border bg-white',
-        isDropTarget && 'border-primary ring-1 ring-primary',
+        isDragging && 'relative z-20 border-primary shadow-overlay',
       )}
     >
       <div className="flex items-start gap-2 px-3 py-3 sm:items-center sm:gap-3 sm:px-4">
@@ -193,8 +193,8 @@ export function CurriculumModuleSection({
               index={lessonIndex}
               count={module.lessons.length}
               reordering={reordering}
-              isDropTarget={lessonDrag.dropTargetId === lesson.id}
-              dropProps={lessonDrag.itemProps(lesson.id)}
+              isDragging={lessonDrag.draggedId === lesson.id}
+              itemProps={lessonDrag.itemProps}
               handleProps={lessonDrag.handleProps(lesson.id)}
               onEdit={() => {
                 onEditLesson(lesson);

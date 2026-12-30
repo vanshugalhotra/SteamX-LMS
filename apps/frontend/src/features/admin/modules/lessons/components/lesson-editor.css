@@ -186,8 +186,8 @@
   --k: var(--lx-m7);
   border-color: var(--lx-m7);
 }
-.le-bk.is-drop-target {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--lx-c5) 40%, transparent);
+.le-bk.is-dragging {
+  box-shadow: var(--shadow-overlay);
 }
 .le-bk.is-new {
   animation: le-new 1.4s ease-out;
@@ -236,6 +236,7 @@
 }
 .le-grab {
   cursor: grab;
+  touch-action: none;
 }
 
 /* ---------- block insert divider and pickers ---------- */

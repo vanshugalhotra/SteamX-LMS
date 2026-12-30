@@ -1,4 +1,3 @@
-import type { ComponentProps } from 'react';
 import { Archive, Check, FileText, Pencil, Presentation, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { ActionMenu } from '@/components/ui/action-menu';
@@ -27,8 +26,8 @@ interface CurriculumLessonRowProps {
   index: number;
   count: number;
   reordering: boolean;
-  isDropTarget: boolean;
-  dropProps: Pick<ComponentProps<'li'>, 'onDragLeave' | 'onDragOver' | 'onDrop'>;
+  isDragging: boolean;
+  itemProps: { 'data-drag-item': string };
   handleProps: DragHandleProps;
   onEdit: () => void;
   onMoveTo: (toIndex: number) => void;
@@ -42,8 +41,8 @@ export function CurriculumLessonRow({
   index,
   count,
   reordering,
-  isDropTarget,
-  dropProps,
+  isDragging,
+  itemProps,
   handleProps,
   onEdit,
   onMoveTo,
@@ -54,10 +53,10 @@ export function CurriculumLessonRow({
 
   return (
     <li
-      {...dropProps}
+      {...itemProps}
       className={cn(
         'relative isolate flex items-start gap-2 px-3 py-3 transition-colors hover:bg-neutral-50 motion-reduce:transition-none sm:items-center sm:gap-3 sm:px-4',
-        isDropTarget && 'bg-primary-tint ring-1 ring-primary ring-inset',
+        isDragging && 'z-20 rounded-lg bg-white shadow-overlay ring-1 ring-primary ring-inset',
       )}
     >
       <DragHandle disabled={reordering} {...handleProps} />

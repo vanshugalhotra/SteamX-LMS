@@ -25,9 +25,7 @@ function summarizeStatuses(items: { status: ContentStatus }[]): string {
 }
 
 const TIPS = [
-  'Publish in order: course, module, lesson. Teachers then release lessons to their students.',
   'Archiving a lesson doesn’t hide it from students who already have it. To hide it, ask teachers to unrelease it first.',
-  'Making a lesson “Teachers only” hides it from students in every school at once. Changing it back shows it again.',
   'Published content can’t go back to Draft.',
 ];
 

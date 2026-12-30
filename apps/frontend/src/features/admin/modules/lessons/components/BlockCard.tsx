@@ -1,5 +1,5 @@
 // Frame around one lesson block: type pill, reorder/duplicate/remove actions and the body.
-import type { DragEvent, MouseEvent, ReactNode } from 'react';
+import type { MouseEvent, PointerEvent, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { LessonIcon, type LessonIconName } from '@/components/lesson-content/lesson-icons';
 import { cn } from '@/lib/utils';
@@ -46,11 +46,10 @@ export function BlockCard({
   selected = false,
   invalid = false,
   isNew = false,
-  isDropTarget = false,
+  isDragging = false,
   changed = false,
   onSelect,
-  onDragStart,
-  onDragEnd,
+  onPointerDown,
   onMove,
   onDuplicate,
   duplicateDisabled = false,
@@ -69,12 +68,12 @@ export function BlockCard({
   invalid?: boolean;
   /** Briefly highlights a block that was just added. */
   isNew?: boolean;
-  isDropTarget?: boolean;
+  isDragging?: boolean;
   /** The block differs from the last saved version. */
   changed?: boolean;
   onSelect?: () => void;
-  onDragStart?: (event: DragEvent<HTMLButtonElement>) => void;
-  onDragEnd?: () => void;
+  /** Starts dragging the block by its handle. */
+  onPointerDown?: (event: PointerEvent<HTMLElement>) => void;
   onMove?: (direction: -1 | 1) => void;
   onDuplicate?: () => void;
   duplicateDisabled?: boolean;
@@ -102,7 +101,7 @@ export function BlockCard({
         selected && 'is-selected',
         invalid && 'is-invalid',
         isNew && 'is-new',
-        isDropTarget && 'is-drop-target',
+        isDragging && 'is-dragging',
       )}
       onMouseDown={onSelect}
       onFocus={onSelect}
@@ -113,10 +112,8 @@ export function BlockCard({
             type="button"
             aria-label={`Drag ${label} block to reorder`}
             title="Drag to reorder"
-            draggable={!disabled}
             disabled={disabled}
-            onDragStart={onDragStart}
-            onDragEnd={onDragEnd}
+            onPointerDown={disabled ? undefined : onPointerDown}
             className="le-ib le-grab"
           >
             <LessonIcon name="grip" />
