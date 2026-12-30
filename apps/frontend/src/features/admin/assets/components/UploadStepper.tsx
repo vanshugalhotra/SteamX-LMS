@@ -22,14 +22,14 @@ interface UploadStepperProps {
   retryStep: AssetUploadRetryStep;
 }
 
-/** The way from file to library. Hidden on phones, where the form shows its own progress. */
+/** The way from file to library. Only beside the form: below it, the form's own progress is enough. */
 export function UploadStepper({ phase, retryStep }: UploadStepperProps) {
   const activeStep = getActiveStep(phase, retryStep);
 
   return (
     <section
       aria-labelledby="upload-steps-title"
-      className="relative overflow-hidden rounded-3xl bg-teal-500 p-6 pb-24 text-neutral-900 max-sm:hidden"
+      className="relative overflow-hidden rounded-3xl bg-teal-500 p-6 pb-24 text-neutral-900 max-xl:hidden"
     >
       <span
         aria-hidden="true"
