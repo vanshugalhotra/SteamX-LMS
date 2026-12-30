@@ -1,11 +1,4 @@
-import {
-  BookOpenCheck,
-  CalendarRange,
-  GraduationCap,
-  Layers,
-  Pencil,
-  UserRound,
-} from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { PATHS, withParams } from '@/lib/paths';
@@ -19,32 +12,36 @@ export function SchoolCardMenu({ school }: { school: School }) {
   };
 
   return (
-    <div className="rounded-lg bg-white">
-      <ActionMenu
-        label={`Actions for ${school.name}`}
-        actions={[
-          {
-            label: 'Edit',
-            icon: Pencil,
-            onSelect: () => {
-              void navigate(PATHS.admin.schoolEdit(school.id));
-            },
+    <ActionMenu
+      label={`Actions for ${school.name}`}
+      trigger="floating"
+      actions={[
+        {
+          label: 'Edit school',
+          icon: Pencil,
+          onSelect: () => {
+            void navigate(PATHS.admin.schoolEdit(school.id));
           },
-          { label: 'Classes', icon: Layers, onSelect: openList(PATHS.admin.classSections) },
-          { label: 'Teachers', icon: UserRound, onSelect: openList(PATHS.admin.teachers) },
-          { label: 'Students', icon: GraduationCap, onSelect: openList(PATHS.admin.students) },
-          { label: 'Deliveries', icon: BookOpenCheck, onSelect: openList(PATHS.admin.deliveries) },
+        },
+      ]}
+      group={{
+        title: 'Open for this school',
+        actions: [
+          { label: 'Classes', icon: 'classes', onSelect: openList(PATHS.admin.classSections) },
+          { label: 'Teachers', icon: 'teachers', onSelect: openList(PATHS.admin.teachers) },
+          { label: 'Students', icon: 'students', onSelect: openList(PATHS.admin.students) },
+          { label: 'Deliveries', icon: 'deliveries', onSelect: openList(PATHS.admin.deliveries) },
           {
             label: 'Subscriptions',
-            icon: CalendarRange,
+            icon: 'subscriptions',
             onSelect: () => {
               void navigate(
                 withParams(PATHS.admin.subscriptions, { schoolId: school.id, status: 'ALL' }),
               );
             },
           },
-        ]}
-      />
-    </div>
+        ],
+      }}
+    />
   );
 }

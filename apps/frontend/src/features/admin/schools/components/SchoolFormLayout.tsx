@@ -8,14 +8,14 @@ export function SchoolFormLayout({
   title: string;
   subtitle: string;
   tag?: string;
-  tagVariant?: 'success' | 'warning';
+  tagVariant?: 'success' | 'neutral';
   children: ReactNode;
 }) {
   return (
     <FormPageLayout
       {...props}
-      className="max-w-7xl space-y-3"
-      contentClassName="border-0 bg-transparent p-0"
+      className="max-w-7xl space-y-5"
+      contentClassName="border-0 bg-transparent p-0 sm:p-0"
       backTo={PATHS.admin.schools}
       backLabel="Schools"
     />

@@ -1,3 +1,4 @@
+import { MapPin, School, UserRound, type LucideIcon } from 'lucide-react';
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import { SCHOOL_LIMITS, type SchoolFormValues } from '../model/schemas';
 import type { SchoolSort, SchoolStatusFilter } from '../model/types';
@@ -9,6 +10,8 @@ export const SCHOOLS_SEARCH_MAX_LENGTH = 100;
 export interface SchoolFieldGroup {
   id: string;
   title: string;
+  description: string;
+  icon: LucideIcon;
   fields: FieldConfig<SchoolFormValues>[];
 }
 
@@ -30,6 +33,8 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
     {
       id: 'basic',
       title: 'Basic information',
+      description: 'How the school is named across SteamX.',
+      icon: School,
       fields: [
         {
           name: 'name',
@@ -50,12 +55,15 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           maxLength: SCHOOL_LIMITS.code,
           uppercase: true,
           placeholder: 'e.g. GPS-JPR',
+          width: 'half',
         },
       ],
     },
     {
       id: 'address',
       title: 'School address',
+      description: 'Where the school is.',
+      icon: MapPin,
       fields: [
         {
           name: 'streetAddress',
@@ -66,6 +74,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
         {
           name: 'city',
           label: 'City',
+          placeholder: 'e.g. Jaipur',
           maxLength: SCHOOL_LIMITS.city,
           required: true,
           width: 'half',
@@ -73,6 +82,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
         {
           name: 'state',
           label: 'State',
+          placeholder: 'e.g. Rajasthan',
           maxLength: SCHOOL_LIMITS.state,
           required: true,
           width: 'half',
@@ -80,6 +90,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
         {
           name: 'postalCode',
           label: 'Postal code',
+          placeholder: 'e.g. 302001',
           maxLength: SCHOOL_LIMITS.postalCode,
           required: true,
           width: 'half',
@@ -87,6 +98,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
         {
           name: 'country',
           label: 'Country',
+          placeholder: 'e.g. India',
           maxLength: SCHOOL_LIMITS.country,
           required: true,
           width: 'half',
@@ -96,12 +108,13 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
     {
       id: 'contact',
       title: 'Contact information',
+      description: 'Who to reach at the school. You can add this later.',
+      icon: UserRound,
       fields: [
         {
           name: 'contactName',
           label: 'Contact person name',
           maxLength: SCHOOL_LIMITS.contactName,
-          width: 'third',
           placeholder: 'e.g. Asha Sharma',
         },
         {
@@ -109,7 +122,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           label: 'Contact email',
           type: 'email',
           maxLength: SCHOOL_LIMITS.contactEmail,
-          width: 'third',
+          width: 'half',
           placeholder: 'e.g. name@school.edu',
         },
         {
@@ -117,7 +130,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           label: 'Contact phone',
           type: 'tel',
           maxLength: SCHOOL_LIMITS.contactPhone,
-          width: 'third',
+          width: 'half',
           placeholder: 'e.g. +91 98765 43210',
         },
       ],

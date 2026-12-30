@@ -1,22 +1,22 @@
 import { useState } from 'react';
+import { Power } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { FormAccentBar } from '@/components/form/FormAccentBar';
 import { FormSection } from '@/components/form/FormSection';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
+import { NEW_SCHOOL_PALETTE, schoolPalette } from '../config/school-palettes';
 import { getSchoolFieldGroups } from '../config/schools.config';
 import { createSchoolSchema, editSchoolSchema, type SchoolFormValues } from '../model/schemas';
 import type { School, SchoolInput } from '../model/types';
 import { useCreateSchool, useUpdateSchool, useUpdateSchoolStatus } from '../queries';
 import { SchoolDeactivationImpact } from './SchoolDeactivationImpact';
-import { SchoolDirectory } from './SchoolDirectory';
 import { SchoolLivePreview } from './SchoolLivePreview';
 import { SchoolStatusSection } from './SchoolStatusSection';
 
@@ -85,15 +85,10 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
     resetOptions: { keepDirtyValues: true },
   });
   const values = useWatch({ control, defaultValue: toDefaults(school) });
-  const previewValues = {
-    name: values.name ?? '',
-    code: values.code ?? '',
-    city: values.city ?? '',
-    state: values.state ?? '',
-    postalCode: values.postalCode ?? '',
-    country: values.country ?? '',
-    status: values.status ?? 'ACTIVE',
-  };
+  const previewValues: SchoolFormValues = { ...toDefaults(school), ...values };
+  const palette = school
+    ? schoolPalette({ id: school.id, status: previewValues.status })
+    : NEW_SCHOOL_PALETTE;
   const requiredValues = [
     previewValues.name,
     ...(school ? [] : [previewValues.code]),
@@ -190,14 +185,19 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
         onSubmit={(e) => {
           void onSubmit(e);
         }}
-        className="relative min-w-0 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6"
+        className="min-w-0 rounded-lg border border-border bg-white p-5 lg:p-6"
       >
-        <FormAccentBar />
         {formError && <ActionError failure={formError} className="mb-5" />}
 
-        <div className="min-w-0">
-          {getSchoolFieldGroups(Boolean(school)).map((group, index) => (
-            <FormSection key={group.id} title={group.title}>
+        <div>
+          {getSchoolFieldGroups(Boolean(school)).map((group) => (
+            <FormSection
+              key={group.id}
+              title={group.title}
+              description={group.description}
+              icon={group.icon}
+              iconClass={palette.tint}
+            >
               <FormRenderer
                 fields={group.fields}
                 register={register}
@@ -205,29 +205,36 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
                 disabled={busy}
                 control={control}
               />
-              {index === 0 && school && (
-                <Controller
-                  control={control}
-                  name="status"
-                  render={({ field }) => (
-                    <SchoolStatusSection
-                      value={field.value}
-                      onChange={field.onChange}
-                      disabled={busy}
-                    />
-                  )}
-                />
-              )}
             </FormSection>
           ))}
-
-          <FormActions
-            busy={busy}
-            submitLabel={school ? 'Save changes' : 'Create school'}
-            onCancel={onCancel}
-            showRequiredNote
-          />
+          {school && (
+            <FormSection
+              title="School status"
+              description="Changes when you save the form."
+              icon={Power}
+              iconClass={palette.tint}
+            >
+              <Controller
+                control={control}
+                name="status"
+                render={({ field }) => (
+                  <SchoolStatusSection
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={busy}
+                  />
+                )}
+              />
+            </FormSection>
+          )}
         </div>
+
+        <FormActions
+          busy={busy}
+          submitLabel={school ? 'Save changes' : 'Create school'}
+          onCancel={onCancel}
+          showRequiredNote
+        />
       </form>
       <UnsavedChangesGuard when={isDirty && !isSubmitting} />
       <ConfirmDialog
@@ -256,17 +263,14 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
         )}
       </ConfirmDialog>
 
-      <div className="min-w-0 space-y-5 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
+      <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
         <SchoolLivePreview
-          name={previewValues.name}
-          code={previewValues.code}
-          city={previewValues.city}
-          state={previewValues.state}
-          status={school ? previewValues.status : undefined}
+          values={previewValues}
+          isNew={!school}
+          palette={palette}
           filledRequired={filledRequired}
           requiredFieldCount={requiredValues.length}
         />
-        {school && <SchoolDirectory currentId={school.id} />}
       </div>
     </div>
   );

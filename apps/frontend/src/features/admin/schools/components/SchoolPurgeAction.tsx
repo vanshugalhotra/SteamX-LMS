@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { ERROR_TOAST_DURATION_MS } from '@/lib/toast-error';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -8,6 +9,7 @@ import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { getErrorKind, isStatus404 } from '@/lib/api-errors';
 import { ApiError } from '@/lib/api-client';
+import { PATHS } from '@/lib/paths';
 import { useQueryClient } from '@tanstack/react-query';
 import type { School } from '../model/types';
 import { schoolKeys, usePurgeSchool } from '../queries';
@@ -71,35 +73,41 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
   };
 
   return (
-    <>
-      <section
-        aria-labelledby="school-danger-zone-title"
-        className="mt-8 rounded-2xl border border-danger-line bg-danger-soft/30 p-5 lg:p-6"
-      >
-        <h2 id="school-danger-zone-title" className="text-lg font-semibold text-danger">
-          Danger zone
-        </h2>
-        <p className="mt-1 text-sm text-gray-700">
-          Permanently delete all operational data belonging to this school.
+    <section
+      aria-label="Permanently delete school data"
+      className="flex flex-wrap items-center justify-between gap-4 py-5"
+    >
+      <div className="min-w-0 flex-1 basis-64">
+        <h3 className="font-sans text-sm font-semibold text-neutral-900">
+          Delete the school and everything in it
+        </h3>
+        <p className="mt-0.5 text-sm text-neutral-600">
+          Removes its users, deliveries, assignments and submissions. This cannot be undone.
         </p>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-danger-line pt-4">
-          <p className="text-sm text-gray-700">
-            {isInactive ? 'This action cannot be undone.' : 'Deactivate the school first'}
-          </p>
-          <Button
-            type="button"
-            variant="dangerOutline"
-            disabled={!isInactive}
-            onClick={() => {
-              setConfirmSchoolCode('');
-              setFailure(null);
-              setDialogOpen(true);
-            }}
-          >
-            Permanently delete school data
-          </Button>
-        </div>
-      </section>
+        {!isInactive && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm font-medium">
+            <p className="text-warning-ink">Deactivate the school first</p>
+            <Link
+              to={PATHS.admin.schoolEdit(school.id)}
+              className="rounded-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Change status
+            </Link>
+          </div>
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="dangerOutline"
+        disabled={!isInactive}
+        onClick={() => {
+          setConfirmSchoolCode('');
+          setFailure(null);
+          setDialogOpen(true);
+        }}
+      >
+        Permanently delete school data
+      </Button>
 
       <ConfirmDialog
         open={dialogOpen}
@@ -147,6 +155,6 @@ export function SchoolPurgeAction({ school, onPurged }: SchoolPurgeActionProps) 
         </div>
         {failure && <ActionError failure={failure} className="mt-4" />}
       </ConfirmDialog>
-    </>
+    </section>
   );
 }

@@ -39,9 +39,6 @@ vi.mock('@/features/deliveries/api/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchDeliveries: fetchDeliveriesMock,
 }));
-vi.mock('./SchoolDirectory', () => ({
-  SchoolDirectory: () => <section aria-label="School Directory" />,
-}));
 
 import { SchoolForm } from './SchoolForm';
 
@@ -105,7 +102,6 @@ describe('SchoolForm', () => {
       'aria-valuenow',
       '0',
     );
-    expect(screen.queryByRole('region', { name: 'School Directory' })).not.toBeInTheDocument();
     expect(screen.queryByText('Active', { selector: 'span' })).not.toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox', { name: /School name/ }), 'River Valley School');
@@ -114,7 +110,8 @@ describe('SchoolForm', () => {
     expect(screen.getByRole('textbox', { name: /School code/ })).toHaveValue('RVS');
     expect(screen.getByText('19 / 120')).toBeInTheDocument();
     expect(screen.getByText('River Valley School')).toBeInTheDocument();
-    expect(screen.getByText('RVS · City, State')).toBeInTheDocument();
+    expect(screen.getByText('RVS')).toBeInTheDocument();
+    expect(screen.getByText('City, State')).toBeInTheDocument();
     expect(screen.getByText('2 of 6 required fields filled')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Required fields completed' })).toHaveAttribute(
       'aria-valuenow',

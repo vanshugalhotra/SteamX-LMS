@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 import { TestRouter } from '@/test/TestRouter';
@@ -8,12 +9,21 @@ import type { School } from '../model/types';
 
 const mocks = vi.hoisted(() => ({
   useSchool: vi.fn(),
+  useSession: vi.fn(),
+  remove: vi.fn(),
   useUsers: vi.fn(),
   useClassSections: vi.fn(),
   useSubscriptions: vi.fn(),
   useDeliveries: vi.fn(),
 }));
-vi.mock('../queries', () => ({ useSchool: mocks.useSchool }));
+vi.mock('../queries', () => ({
+  useSchool: mocks.useSchool,
+  useDeleteSchool: () => ({ mutateAsync: mocks.remove }),
+}));
+vi.mock('@/features/auth/queries', () => ({ useSession: mocks.useSession }));
+vi.mock('../components/SchoolPurgeAction', () => ({
+  SchoolPurgeAction: () => <button>Permanently delete school data</button>,
+}));
 vi.mock('@/features/admin/users/queries', () => ({ useUsers: mocks.useUsers }));
 vi.mock('@/features/admin/class-sections/queries', () => ({
   useClassSections: mocks.useClassSections,
@@ -43,10 +53,12 @@ const school: School = {
 };
 const total = (count: number) => ({ data: { total: count }, isError: false });
 
-function renderPage() {
-  render(
+function renderPage(roleKey = 'admin') {
+  mocks.useSession.mockReturnValue({ roleKey });
+  return render(
     <TestRouter initialEntries={[PATHS.admin.schoolView(school.id)]}>
       <Routes>
+        <Route path={PATHS.admin.schools} element={<h1>Schools</h1>} />
         <Route path={PATHS.admin.schoolView(':id')} element={<SchoolPage />} />
       </Routes>
     </TestRouter>,
@@ -114,4 +126,51 @@ it('explains when the school does not exist', () => {
 
   expect(screen.getByRole('link', { name: 'Back to schools' })).toBeInTheDocument();
   expect(mocks.useUsers).not.toHaveBeenCalledWith(expect.objectContaining({ schoolId: '' }));
+});
+
+describe('SchoolPage unused school delete', () => {
+  it('deletes after confirmation and returns to the list', async () => {
+    const user = userEvent.setup();
+    mocks.remove.mockResolvedValue(null);
+    renderPage('admin');
+
+    await user.click(screen.getByRole('button', { name: 'Delete unused school' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete “Greenfield Public School”?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByRole('heading', { name: 'Schools' })).toBeInTheDocument();
+    expect(mocks.remove).toHaveBeenCalledWith(school.id);
+  });
+
+  it('stays on the page and explains when the school has data', async () => {
+    const user = userEvent.setup();
+    mocks.remove.mockRejectedValue(
+      new ApiError(409, 'x', {
+        code: 'RESOURCE_IN_USE',
+        details: { blockers: ['users', 'deliveries'] },
+      }),
+    );
+    renderPage('admin');
+
+    await user.click(screen.getByRole('button', { name: 'Delete unused school' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete “Greenfield Public School”?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'This school has users and deliveries, so',
+    );
+  });
+});
+
+describe('SchoolPage purge access', () => {
+  it('shows the delete actions only to admins', () => {
+    renderPage('teacher');
+    expect(screen.queryByRole('button', { name: 'Delete unused school' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Permanently delete school data' })).toBeNull();
+
+    const adminView = renderPage('admin');
+    expect(
+      adminView.getByRole('button', { name: 'Permanently delete school data' }),
+    ).toBeInTheDocument();
+  });
 });

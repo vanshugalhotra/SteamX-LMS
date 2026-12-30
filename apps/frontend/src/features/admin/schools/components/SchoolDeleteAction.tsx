@@ -28,11 +28,14 @@ export function SchoolDeleteAction({ school, onDeleted }: SchoolDeleteActionProp
   return (
     <section
       aria-label="Delete unused school"
-      className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-gray-50 p-4"
+      className="flex flex-wrap items-center justify-between gap-4 py-5"
     >
-      <p className="text-sm text-gray-700">
-        Added by mistake? A school with no users, subscriptions or deliveries can be deleted.
-      </p>
+      <div className="min-w-0 flex-1 basis-64">
+        <h3 className="font-sans text-sm font-semibold text-neutral-900">Added by mistake?</h3>
+        <p className="mt-0.5 text-sm text-neutral-600">
+          A school with no users, subscriptions or deliveries can be deleted.
+        </p>
+      </div>
       <Button
         type="button"
         variant="secondary"

@@ -1,75 +1,84 @@
-import type { SchoolStatus } from '../model/types';
-import { SchoolStatusBadge } from './SchoolStatusBadge';
+import { CircleCheck } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import type { SchoolPalette } from '../config/school-palettes';
+import type { SchoolFormValues } from '../model/schemas';
+import { SchoolCardContent } from './SchoolCardContent';
 
 interface SchoolLivePreviewProps {
-  name: string;
-  code: string;
-  city: string;
-  state: string;
-  status?: SchoolStatus;
+  values: SchoolFormValues;
+  /** A new school has no status or colour of its own yet. */
+  isNew: boolean;
+  palette: SchoolPalette;
   filledRequired: number;
   requiredFieldCount: number;
 }
 
+/** The school's card as it will look in the list, updated while typing. */
 export function SchoolLivePreview({
-  name,
-  code,
-  city,
-  state,
-  status,
+  values,
+  isNew,
+  palette,
   filledRequired,
   requiredFieldCount,
 }: SchoolLivePreviewProps) {
-  const schoolName = name.trim();
+  const complete = filledRequired === requiredFieldCount;
 
   return (
-    <aside
-      aria-labelledby="school-live-preview-title"
-      className="relative h-fit overflow-hidden rounded-3xl bg-brand-navy p-5 text-white sm:p-6"
-    >
-      <span
-        aria-hidden="true"
-        className="absolute -right-10 -top-12 z-0 size-40 rounded-full bg-linear-to-br from-teal-500 via-coral-500 to-blue-500"
-      />
-      <div className="relative z-10">
-        <h2 id="school-live-preview-title" className="text-sm font-semibold text-white/75">
+    <aside aria-labelledby="school-live-preview-title">
+      <div className="overflow-hidden rounded-lg border border-border bg-white">
+        <h2
+          id="school-live-preview-title"
+          className="px-5 py-3 font-sans text-sm font-medium text-neutral-600"
+        >
           Live preview
         </h2>
-        <div className="mt-5 flex min-w-0 items-center gap-4">
-          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-magenta-500 text-xl font-bold text-brand-navy">
-            {schoolName.charAt(0).toUpperCase() || '?'}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="wrap-break-word text-base font-semibold">
-              {schoolName || 'Your new school'}
-            </p>
-            <p className="mt-1 wrap-break-word text-xs text-white/70">
-              {code.trim() || 'CODE'} · {city.trim() || 'City'}, {state.trim() || 'State'}
+        <SchoolCardContent
+          palette={palette}
+          school={{
+            ...values,
+            name: values.name.trim() || 'Your new school',
+            code: values.code.trim() || 'CODE',
+            city: values.city.trim() || 'City',
+            state: values.state.trim() || 'State',
+            status: isNew ? undefined : values.status,
+          }}
+        />
+        <div className="border-t border-border px-5 py-4">
+          <div
+            role="progressbar"
+            aria-label="Required fields completed"
+            aria-valuemin={0}
+            aria-valuemax={requiredFieldCount}
+            aria-valuenow={filledRequired}
+            className="grid gap-1.5"
+            style={{ gridTemplateColumns: `repeat(${String(requiredFieldCount)}, minmax(0, 1fr))` }}
+          >
+            {Array.from({ length: requiredFieldCount }, (_, index) => (
+              <span
+                key={index}
+                aria-hidden="true"
+                className={cn(
+                  'h-1.5 rounded-full transition-colors motion-reduce:transition-none',
+                  index < filledRequired ? 'bg-teal-500' : 'bg-neutral-200',
+                )}
+              />
+            ))}
+          </div>
+          <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-neutral-700">
+            {complete && (
+              <CircleCheck className="size-4 text-success" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <p>
+              {filledRequired} of {requiredFieldCount} required fields filled
             </p>
           </div>
-          {status && <SchoolStatusBadge status={status} />}
         </div>
-        <div
-          role="progressbar"
-          aria-label="Required fields completed"
-          aria-valuemin={0}
-          aria-valuemax={requiredFieldCount}
-          aria-valuenow={filledRequired}
-          className="mt-5 grid gap-1.5"
-          style={{ gridTemplateColumns: `repeat(${String(requiredFieldCount)}, minmax(0, 1fr))` }}
-        >
-          {Array.from({ length: requiredFieldCount }, (_, index) => (
-            <span
-              key={index}
-              aria-hidden="true"
-              className={`h-1.5 rounded-full ${index < filledRequired ? 'bg-teal-400' : 'bg-white/20'}`}
-            />
-          ))}
-        </div>
-        <p className="mt-2 text-xs font-semibold text-white">
-          {filledRequired} of {requiredFieldCount} required fields filled
-        </p>
       </div>
+      {isNew && (
+        <p className="mt-2 text-xs text-neutral-600">
+          The school gets its own cover colour when you create it.
+        </p>
+      )}
     </aside>
   );
 }
