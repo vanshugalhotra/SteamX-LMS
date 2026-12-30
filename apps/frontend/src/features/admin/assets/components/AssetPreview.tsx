@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { CircleAlert } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Skeleton } from '@/components/ui/skeleton';
 import { getErrorMessage } from '@/lib/api-errors';
-import { cn } from '@/lib/utils';
 import { getAssetPresentation } from '../config/assets.config';
 import { canPreview, previewUnavailableMessage } from '../model/asset-rules';
 import type { AssetDetail } from '../model/types';
@@ -39,21 +41,17 @@ export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; upload
     };
   }, [expiresAt, refetch]);
 
-  const presentation = getAssetPresentation(asset.type, asset.file?.mimeType);
-  const Icon = presentation.icon;
-
   if (!ready) {
+    const failed = !uploading && asset.file?.status === 'FAILED';
     return (
-      <div
-        className={cn('grid min-h-56 place-items-center rounded-3xl p-6', presentation.className)}
-      >
-        <div className="text-center">
-          <Icon className="mx-auto size-10" aria-hidden="true" />
-          <p className="mt-2 text-xs font-semibold">
-            {uploading ? 'Upload in progress.' : previewUnavailableMessage(asset.file, asset.type)}
-          </p>
-        </div>
-      </div>
+      <EmptyState
+        compact
+        className="min-h-56 justify-center rounded-lg bg-neutral-50"
+        icon={failed ? CircleAlert : getAssetPresentation(asset.type, asset.file?.mimeType).icon}
+        iconClass={failed ? 'bg-danger-tint text-danger-ink' : undefined}
+        title={uploading ? 'Upload in progress' : 'No preview yet'}
+        description={uploading ? undefined : previewUnavailableMessage(asset.file, asset.type)}
+      />
     );
   }
 
@@ -62,7 +60,7 @@ export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; upload
       <Suspense
         fallback={
           <div
-            className="grid min-h-64 place-items-center rounded-2xl bg-brand-side"
+            className="grid min-h-64 place-items-center rounded-lg bg-neutral-50"
             role="status"
             aria-label="Loading protected PDF viewer"
           />
@@ -80,15 +78,7 @@ export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; upload
 
   if (asset.type === 'VIDEO') {
     return (
-      <Suspense
-        fallback={
-          <div
-            className="h-56 animate-pulse rounded-3xl bg-gray-100"
-            role="status"
-            aria-label="Loading preview"
-          />
-        }
-      >
+      <Suspense fallback={<PreviewSkeleton />}>
         <LazyProtectedVideoPlayer
           // The player asks for access once per file, so a replaced file needs a new one.
           key={asset.file?.id}
@@ -105,7 +95,7 @@ export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; upload
   // A failed renewal keeps the preview: the link on screen still works.
   if ((access.isError && !access.data) || mediaFailed) {
     return (
-      <div className="space-y-3 rounded-3xl bg-gray-50 p-5">
+      <div className="space-y-3">
         <Alert>
           {access.isError ? getErrorMessage(access.error) : "The preview couldn't be loaded."}
         </Alert>
@@ -117,17 +107,11 @@ export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; upload
   }
 
   if (url === undefined) {
-    return (
-      <div
-        className="h-56 animate-pulse rounded-3xl bg-gray-100"
-        role="status"
-        aria-label="Loading preview"
-      />
-    );
+    return <PreviewSkeleton />;
   }
 
   return (
-    <div className="overflow-hidden rounded-3xl bg-gray-50 p-3">
+    <div className="overflow-hidden rounded-lg bg-neutral-100 p-3">
       <img
         key={url}
         src={url}
@@ -135,8 +119,16 @@ export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; upload
         onError={() => {
           setFailedUrl(url);
         }}
-        className="mx-auto max-h-96 w-auto max-w-full rounded-2xl object-contain"
+        className="mx-auto max-h-112 w-auto max-w-full rounded-sm object-contain"
       />
+    </div>
+  );
+}
+
+function PreviewSkeleton() {
+  return (
+    <div role="status" aria-label="Loading preview">
+      <Skeleton className="h-56" />
     </div>
   );
 }

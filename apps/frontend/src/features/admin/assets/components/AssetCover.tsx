@@ -75,25 +75,34 @@ const ART: Record<AssetType, Art> = {
   PPTX: Document,
 };
 
+// Both scenes are wider than the space they get, so only the sides are cut. The banner scene keeps
+// the picture on the right and leaves room for text on the left.
+const SCENES = {
+  card: { viewBox: '0 0 800 128', preserveAspectRatio: 'xMidYMax slice' },
+  banner: { viewBox: '-1200 0 1800 128', preserveAspectRatio: 'xMaxYMax slice' },
+} as const;
+
 interface AssetCoverProps {
   asset: Pick<Asset, 'id' | 'type' | 'status'>;
+  scene?: keyof typeof SCENES;
   /** Set the height here; the width fills the parent. */
   className?: string;
 }
 
 /** Decorative: the picture shows the type, so always write the type next to it as well. */
-export function AssetCover({ asset, className }: AssetCoverProps) {
+export function AssetCover({ asset, scene = 'card', className }: AssetCoverProps) {
   const { sky, hill, solid } = assetPalette(asset);
   const Art = ART[asset.type];
 
   return (
     <svg
-      viewBox="0 0 800 128"
-      preserveAspectRatio="xMidYMax slice"
+      {...SCENES[scene]}
       aria-hidden="true"
       className={cn('block w-full', sky, asset.status === 'ARCHIVED' && 'grayscale', className)}
     >
       <g className={hill}>
+        <ellipse cx="-900" cy="156" rx="360" ry="58" />
+        <ellipse cx="-330" cy="160" rx="370" ry="72" />
         <ellipse cx="210" cy="152" rx="230" ry="62" />
         <ellipse cx="600" cy="156" rx="240" ry="78" />
       </g>
@@ -103,7 +112,7 @@ export function AssetCover({ asset, className }: AssetCoverProps) {
         <circle cx="488" cy="70" r="4" />
         <circle cx="502" cy="44" r="2.5" />
       </g>
-      <rect y="116" width="800" height="12" className={solid} />
+      <rect x="-1200" y="116" width="2000" height="12" className={solid} />
       <Art solid={solid} />
     </svg>
   );

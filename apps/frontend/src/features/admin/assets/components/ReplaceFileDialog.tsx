@@ -27,7 +27,7 @@ function LocalImage({ file }: { file: File }) {
     <img
       ref={image}
       alt={`New file: ${file.name}`}
-      className="mx-auto max-h-48 max-w-full rounded-2xl object-contain"
+      className="mx-auto max-h-48 max-w-full rounded-lg object-contain"
     />
   );
 }

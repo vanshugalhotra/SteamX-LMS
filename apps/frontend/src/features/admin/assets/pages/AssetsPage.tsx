@@ -29,7 +29,6 @@ import { useAssets } from '../queries';
 const TIPS = [
   'Replacing a file changes it in every lesson and every school. Keep your own copy of the old file.',
   'Archiving a file doesn’t remove it from lessons. It only stops new use.',
-  'PowerPoint is not supported. Save it as a PDF.',
   'Videos can take up to 2 hours to process.',
 ];
 
