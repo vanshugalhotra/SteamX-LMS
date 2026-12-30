@@ -113,10 +113,11 @@ export function DataTable<T>({
             <li
               key={getRowId(row)}
               className={cn(
-                'grid gap-y-2 px-5 py-3 last:rounded-b-lg @max-3xl:first:rounded-t-lg',
+                // A cell can pin itself to a corner of its row on a phone.
+                'relative grid gap-y-2 px-5 py-3 last:rounded-b-lg @max-3xl:first:rounded-t-lg',
                 subgrid,
                 getRowLink &&
-                  'relative isolate transition-colors hover:bg-primary-tint/50 motion-reduce:transition-none',
+                  'isolate transition-colors hover:bg-primary-tint/50 motion-reduce:transition-none',
               )}
             >
               {columns.map((c, index) => (

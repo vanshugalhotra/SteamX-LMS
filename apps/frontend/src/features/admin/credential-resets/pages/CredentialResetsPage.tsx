@@ -27,9 +27,9 @@ import {
 const STATUS_FILTERS = USER_STATUS_FILTERS('statuses');
 
 const STEPS = [
-  { title: 'Find the person', text: 'Check the SteamX ID before you reset.' },
-  { title: 'Set a new password', text: 'The old one stops working at once.' },
-  { title: 'Share it yourself', text: 'It is shown once, and no email is sent.' },
+  { title: 'Find the person', text: 'Check their SteamX ID first.' },
+  { title: 'Set a new password', text: 'The old one stops working.' },
+  { title: 'Share it yourself', text: 'Shown once. No email is sent.' },
 ];
 
 export function CredentialResetsPage() {
@@ -83,7 +83,7 @@ export function CredentialResetsPage() {
           title="Credential resets"
           description="Set a new password for a teacher or student who can’t sign in."
         >
-          <ol className="flex flex-col gap-x-8 gap-y-3 lg:flex-row">
+          <ol className="flex flex-col gap-x-8 gap-y-3 xl:flex-row">
             {STEPS.map((step, index) => (
               <li key={step.title} className="flex items-start gap-3 text-sm">
                 <span

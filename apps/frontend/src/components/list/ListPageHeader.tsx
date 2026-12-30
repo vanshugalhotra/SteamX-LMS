@@ -15,13 +15,7 @@ interface ListPageHeaderProps {
 }
 
 /** Banner at the top of a list page: what the list is and, usually, the button that adds to it. */
-export function ListPageHeader({
-  title,
-  description,
-  add,
-  tips,
-  children,
-}: ListPageHeaderProps) {
+export function ListPageHeader({ title, description, add, tips, children }: ListPageHeaderProps) {
   return (
     <section className="relative flex min-h-52 flex-col justify-between overflow-hidden rounded-3xl bg-teal-500 p-6 text-brand-navy sm:p-8">
       <div
