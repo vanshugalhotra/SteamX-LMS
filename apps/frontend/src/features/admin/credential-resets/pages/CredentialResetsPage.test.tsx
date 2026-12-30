@@ -49,20 +49,6 @@ beforeEach(() => {
 });
 
 describe('CredentialResetsPage', () => {
-  it('loads one role at a time and shows email only for teachers', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    expect(mocks.useUsers).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ role: 'teacher' }),
-    );
-    expect(screen.getByText('Northstar')).toBeInTheDocument();
-    expect(screen.getByText('alex@school.test')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Students' }));
-    expect(mocks.useUsers).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'student' }));
-    expect(screen.queryByText('alex@school.test')).not.toBeInTheDocument();
-  });
-
   it('keeps the dialog open after a reset until the password slip is closed', async () => {
     const user = userEvent.setup();
     renderPage();

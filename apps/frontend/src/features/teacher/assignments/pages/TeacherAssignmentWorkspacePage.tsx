@@ -174,6 +174,7 @@ export function TeacherAssignmentWorkspacePage() {
           label="Search classes and assignments"
           placeholder="Search classes and assignments"
           maxLength={LIST_SEARCH_MAX_LENGTH}
+          className="min-w-64"
         />
         <ListToolbar
           variant="segmented"

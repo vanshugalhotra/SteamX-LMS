@@ -139,7 +139,7 @@ export function AssignmentTemplateResults({
           setSelected({ template, status });
         };
         return (
-          <div className="flex items-center gap-1.5 md:justify-end">
+          <div className="flex items-center gap-1.5 @3xl:justify-end">
             <ButtonLink
               to={PATHS.admin.assignmentTemplateEdit(template.id)}
               state={returnState}

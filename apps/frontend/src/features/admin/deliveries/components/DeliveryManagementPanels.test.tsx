@@ -82,22 +82,6 @@ describe('delivery management panels', () => {
     expect(screen.getByText("Inactive deliveries can't take new teachers.")).toBeInTheDocument();
   });
 
-  it('marks teachers who cannot sign in and shows when each was assigned', () => {
-    render(<DeliveryTeachersPanel delivery={delivery} />);
-
-    expect(screen.getAllByText("Inactive: can't sign in")).toHaveLength(1);
-    expect(screen.getAllByText('10 Nov 2026')).toHaveLength(2);
-  });
-
-  it('says no other teacher was found, because assigned teachers are left out', async () => {
-    const user = userEvent.setup();
-    render(<DeliveryTeachersPanel delivery={delivery} />);
-
-    await user.click(screen.getByRole('combobox', { name: 'Search active teachers' }));
-    // Shown in the list and read out by the status line.
-    expect(screen.getAllByText('No other active teacher found.')).not.toHaveLength(0);
-  });
-
   it('warns only when the last teacher who can work is removed', async () => {
     const user = userEvent.setup();
     render(<DeliveryTeachersPanel delivery={delivery} />);

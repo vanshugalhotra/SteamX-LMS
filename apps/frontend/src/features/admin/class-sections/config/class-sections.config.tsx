@@ -72,7 +72,7 @@ export function getClassSectionColumns(
       interactive: true,
       header: '',
       width: 'auto',
-      className: 'md:justify-self-end',
+      className: '@3xl:justify-self-end',
       cell: (c) => (
         <ButtonLink to={PATHS.admin.classSectionEdit(c.id)} variant="ghostPrimary" size="sm">
           <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />

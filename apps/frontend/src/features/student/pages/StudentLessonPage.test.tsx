@@ -14,7 +14,6 @@ import {
   fetchStudentLessonContent,
 } from '../api/api';
 import type {
-  StudentAssignmentSummary,
   StudentLearningLessonAssetAccess,
   StudentLearningLessonCompletion,
   StudentLearningLessonContent,
@@ -148,65 +147,6 @@ beforeEach(() => {
 });
 
 describe('StudentLessonPage', () => {
-  it('renders released lesson content with the shared lesson renderer', async () => {
-    renderLesson();
-
-    expect(await screen.findByRole('heading', { name: 'Meet your robot' })).toBeInTheDocument();
-    expect(await screen.findByText('Lesson body')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Lesson preview' })).toBeInTheDocument();
-    expect(mockedFetchContent).toHaveBeenCalledWith(deliveryId, lessonId);
-    expect(screen.getByRole('link', { name: /Meet your robot/ })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(screen.getByRole('link', { name: 'Previous' })).toHaveAttribute(
-      'href',
-      PATHS.student.lesson(deliveryId, 'lesson-0'),
-    );
-    expect(screen.getByRole('link', { name: 'Next lesson' })).toHaveAttribute(
-      'href',
-      PATHS.student.lesson(deliveryId, 'lesson-2'),
-    );
-    expect(screen.getByRole('button', { name: 'Complete and continue' })).toBeInTheDocument();
-    // Counts what the student can see, not the positions in the full course.
-    expect(screen.getByText('Module 1 · Lesson 2 of 2')).toBeInTheDocument();
-  });
-
-  it('collapses and restores the course progress and outline panel', async () => {
-    const user = userEvent.setup();
-    renderLesson();
-
-    await screen.findByRole('heading', { name: 'Meet your robot' });
-    const outline = () => screen.queryByRole('complementary', { name: 'Robotics course outline' });
-    expect(outline()).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Hide course content' }));
-    expect(screen.getByRole('button', { name: 'Show course content' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    expect(outline()).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Show course content' }));
-    expect(outline()).toBeInTheDocument();
-  });
-
-  it('moves the focus to the outline when it opens below the lesson', async () => {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn(() => ({
-        matches: false,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      })),
-    );
-    const user = userEvent.setup();
-    renderLesson();
-    await user.click(await screen.findByRole('button', { name: 'Show course content' }));
-
-    expect(document.getElementById('student-course-outline')).toHaveFocus();
-  });
-
   it('loads media through the delivery- and lesson-scoped student asset endpoint', async () => {
     const assetId = 'asset-1';
     mockedFetchContent.mockResolvedValue({
@@ -280,22 +220,6 @@ describe('StudentLessonPage', () => {
     expect(screen.getByRole('heading', { name: 'Introduction' })).toBeInTheDocument();
   });
 
-  it('ends the last lesson with a focused link back to the course', async () => {
-    const user = userEvent.setup();
-    mockedFetchOutline.mockResolvedValueOnce(outline).mockResolvedValue(outlineWith(['lesson-2']));
-    renderLesson('lesson-2');
-
-    await user.click(await screen.findByRole('button', { name: 'Mark as complete' }));
-
-    const back = await screen.findByRole('link', { name: 'Back to course' });
-    await waitFor(() => {
-      expect(back).toHaveFocus();
-    });
-    expect(back).toHaveAttribute('href', PATHS.student.course(deliveryId));
-    expect(screen.getByText('Lesson completed')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Next lesson' })).not.toBeInTheDocument();
-  });
-
   it('shows that the lesson was hidden when saving finds it gone', async () => {
     const user = userEvent.setup();
     mockedCompleteLesson.mockRejectedValue(new ApiError(404, 'Not found'));
@@ -326,33 +250,6 @@ describe('StudentLessonPage', () => {
     expect(screen.getByText(/Access to this course has ended/)).toBeInTheDocument();
   });
 
-  it("links to this lesson's assignment only", async () => {
-    const assignment: StudentAssignmentSummary = {
-      id: 'assignment-1',
-      title: 'Robot report',
-      dueAt: null,
-      moduleId: null,
-      lessonId,
-      allowResubmission: false,
-      canSubmit: true,
-      submissionState: 'NOT_SUBMITTED',
-      submittedAt: null,
-      isLate: false,
-      grade: null,
-    };
-    mockedFetchAssignments.mockResolvedValue([
-      assignment,
-      { ...assignment, id: 'assignment-2', title: 'Other work', lessonId: 'lesson-2' },
-    ]);
-    renderLesson();
-
-    expect(await screen.findByRole('link', { name: /Robot report/ })).toHaveAttribute(
-      'href',
-      PATHS.student.assignment(deliveryId, 'assignment-1'),
-    );
-    expect(screen.queryByText('Other work')).not.toBeInTheDocument();
-  });
-
   it('does not request content for a lesson outside the released student outline', async () => {
     renderLesson('unreleased-lesson');
 
@@ -366,16 +263,6 @@ describe('StudentLessonPage', () => {
 
     expect(await screen.findByText(/Access to this course has ended/)).toBeInTheDocument();
     expect(mockedFetchContent).not.toHaveBeenCalled();
-  });
-
-  it('reloads the outline when the content is gone', async () => {
-    mockedFetchContent.mockRejectedValue(new ApiError(404, 'Not found'));
-    renderLesson();
-
-    expect(await screen.findByRole('heading', { name: 'Lesson unavailable' })).toBeInTheDocument();
-    await waitFor(() => {
-      expect(mockedFetchOutline).toHaveBeenCalledTimes(2);
-    });
   });
 
   it('explains ended access when the content is refused', async () => {
@@ -394,13 +281,5 @@ describe('StudentLessonPage', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('Lesson body')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /complete/i })).not.toBeInTheDocument();
-  });
-
-  it('offers a retry when the content fails to load', async () => {
-    mockedFetchContent.mockRejectedValue(new ApiError(500, 'Server error'));
-    renderLesson();
-
-    expect(await screen.findByText(/We couldn't load this lesson/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 });

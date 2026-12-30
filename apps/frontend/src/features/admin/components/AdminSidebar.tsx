@@ -59,7 +59,7 @@ function SidebarItem({
           title={compact ? item.label : undefined}
           className={cn(
             navItemClass,
-            'flex-1',
+            'flex-1 scroll-my-3',
             compact &&
               'lg:mx-auto lg:size-13 lg:min-h-13 lg:flex-none lg:justify-center lg:gap-0 lg:px-0 lg:py-0 lg:before:hidden',
             active ? navActiveClass : navIdleClass,
@@ -117,7 +117,7 @@ function SidebarItem({
                   title={compact ? child.label : undefined}
                   aria-current={isCurrent ? 'page' : undefined}
                   className={cn(
-                    'group relative flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-4 focus-visible:ring-ring/40',
+                    'group relative flex scroll-my-3 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-4 focus-visible:ring-ring/40',
                     compact && 'lg:justify-center lg:px-1',
                     isCurrent
                       ? 'font-semibold text-brand-navy'
@@ -163,6 +163,14 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [compact, setCompact] = useState(readCompact);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+
+  // On a short screen the current page can be below the visible part of the list.
+  useEffect(() => {
+    // jsdom has no scrollIntoView.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [pathname, compact, isOpen]);
 
   useEffect(() => {
     if (isOpen) closeButtonRef.current?.focus();
@@ -226,6 +234,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
             </div>
           </div>
           <nav
+            ref={navRef}
             id="admin-navigation-list"
             aria-label="Admin"
             className={cn(

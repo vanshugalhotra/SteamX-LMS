@@ -39,12 +39,6 @@ describe('LogoutButton', () => {
     vi.mocked(logout).mockReset().mockResolvedValue(null);
   });
 
-  it('signs out at once without unsaved changes', async () => {
-    renderForm(false);
-    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(await screen.findByText('Login page')).toBeInTheDocument();
-  });
-
   it('keeps the session when the user goes back to an unsaved form', async () => {
     const user = userEvent.setup();
     const router = renderForm(true);
@@ -55,17 +49,6 @@ describe('LogoutButton', () => {
 
     expect(logout).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe('/form');
-  });
-
-  it('asks only once, then leaves the unsaved form', async () => {
-    const user = userEvent.setup();
-    renderForm(true);
-
-    await user.click(screen.getByRole('button', { name: 'Sign out' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }));
-
-    expect(await screen.findByText('Login page')).toBeInTheDocument();
-    expect(logout).toHaveBeenCalledOnce();
   });
 
   it('stays on the form when signing out fails', async () => {

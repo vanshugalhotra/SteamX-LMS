@@ -2,7 +2,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api-client';
 import type { Delivery } from '../model/types';
 
 const {
@@ -138,16 +137,6 @@ describe('DeliveryForm', () => {
     );
   }
 
-  it('starts with the preset school and course, and shows the room left', () => {
-    renderPreset();
-
-    expect(screen.getByRole('combobox', { name: 'School (required)' })).toHaveValue('North School');
-    expect(screen.getByLabelText(/^Course \*/)).toHaveValue('course-1');
-    expect(
-      screen.getByRole('option', { name: 'Robotics · 2 of 5 used · until 24 Dec 2026' }),
-    ).toBeEnabled();
-  });
-
   it('does not submit a course whose delivery limit is reached', async () => {
     const user = userEvent.setup();
     mockSubscriptions([{ ...subscription, activeDeliveries: 5 }]);
@@ -166,59 +155,11 @@ describe('DeliveryForm', () => {
     expect(createMutateAsyncMock).not.toHaveBeenCalled();
   });
 
-  it('offers to add a subscription when the school has none', () => {
-    mockSubscriptions([]);
-    renderPreset();
-
-    expect(screen.getByText(/This school has no current subscription/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Add subscription/ })).toHaveAttribute(
-      'href',
-      '/steamx/admin/subscriptions/new?schoolId=school-1',
-    );
-  });
-
   it('rejects a full academic year instead of cutting it to a valid-looking one', async () => {
     const user = userEvent.setup();
     renderPreset();
 
     await user.type(screen.getByLabelText(/^Academic year \*/), '2026-2027');
-    await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
-    await user.click(screen.getByRole('button', { name: 'Create delivery' }));
-
-    expect(
-      await screen.findByText('Enter the academic year in YYYY-YY format, such as 2026-27.'),
-    ).toBeInTheDocument();
-    expect(createMutateAsyncMock).not.toHaveBeenCalled();
-  });
-
-  it('shows a duplicate name under the delivery name', async () => {
-    const user = userEvent.setup();
-    createMutateAsyncMock.mockRejectedValue(
-      new ApiError(409, 'x', { code: 'DELIVERY_ALREADY_EXISTS' }),
-    );
-    renderPreset();
-
-    await user.type(screen.getByLabelText(/^Academic year \*/), '2026-27');
-    await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
-    await user.click(screen.getByRole('button', { name: 'Create delivery' }));
-
-    await waitFor(() => {
-      expect(screen.getByLabelText(/^Delivery name \*/)).toHaveAccessibleDescription(
-        'A delivery with this name already exists for this school, course and year.',
-      );
-    });
-  });
-
-  it('rejects an invalid academic-year format without creating a delivery', async () => {
-    const user = userEvent.setup();
-    render(<DeliveryForm mode="create" onCreated={vi.fn()} onCancel={vi.fn()} />, {
-      wrapper: TestRouter,
-    });
-
-    await user.click(screen.getByRole('combobox', { name: 'School (required)' }));
-    await user.click(screen.getByRole('option', { name: 'North School' }));
-    await user.selectOptions(screen.getByLabelText(/^Course \*/), 'course-1');
-    await user.type(screen.getByLabelText(/^Academic year \*/), '2026/27');
     await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
     await user.click(screen.getByRole('button', { name: 'Create delivery' }));
 

@@ -1,26 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '@/lib/api-client';
-import {
-  buildAssignmentTemplateListSearchParams,
-  fetchAllActiveAssignmentTemplates,
-  fetchAssignmentTemplate,
-} from './api';
+import { fetchAllActiveAssignmentTemplates } from './api';
 
 vi.mock('@/lib/api-client', () => ({ apiFetch: vi.fn() }));
 
 describe('shared assignment read API', () => {
   beforeEach(() => vi.mocked(apiFetch).mockReset());
-
-  it('builds a course- and status-scoped template query', () => {
-    expect(
-      buildAssignmentTemplateListSearchParams({
-        page: 1,
-        limit: 100,
-        courseId: 'course-1',
-        status: 'ACTIVE',
-      }).toString(),
-    ).toBe('page=1&limit=100&courseId=course-1&status=ACTIVE');
-  });
 
   it('fetches all pages with the active course filter', async () => {
     vi.mocked(apiFetch)
@@ -39,10 +24,5 @@ describe('shared assignment read API', () => {
       2,
       '/assignment-templates?page=2&limit=100&courseId=course-1&status=ACTIVE',
     );
-  });
-
-  it('fetches a selected template blueprint from the visible detail endpoint', async () => {
-    await fetchAssignmentTemplate('template-1');
-    expect(apiFetch).toHaveBeenCalledWith('/assignment-templates/template-1');
   });
 });

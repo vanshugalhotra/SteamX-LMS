@@ -19,6 +19,7 @@ interface ModuleFormDialogProps {
 export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFormDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const formId = useId();
+  const titleRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState(module?.title ?? '');
   const [titleError, setTitleError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<ActionFailure | null>(null);
@@ -36,6 +37,8 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
     const normalizedTitle = title.trim();
     if (!normalizedTitle) {
       setTitleError('Enter a module title.');
+      // Screen readers read the error with the field.
+      titleRef.current?.focus();
       return;
     }
 
@@ -84,6 +87,7 @@ export function ModuleFormDialog({ module, pending, onSave, onClose }: ModuleFor
             <>
               <Input
                 {...aria}
+                ref={titleRef}
                 value={title}
                 maxLength={COURSE_MODULE_TITLE_MAX_LENGTH}
                 autoComplete="off"

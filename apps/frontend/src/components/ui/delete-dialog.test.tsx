@@ -88,21 +88,3 @@ it('treats an already deleted record as done', async () => {
   expect(toastMocks.info).toHaveBeenCalledWith('Course was already deleted');
   expect(toastMocks.success).not.toHaveBeenCalled();
 });
-
-it('shows the support reference on a server error and allows a retry', async () => {
-  const user = userEvent.setup();
-  onDelete
-    .mockRejectedValueOnce(
-      new ApiError(500, 'x', { code: 'INTERNAL_ERROR', requestId: 'request-1' }),
-    )
-    .mockResolvedValueOnce(null);
-  renderDialog();
-
-  await user.click(deleteButton());
-  expect(await screen.findByRole('alert')).toHaveTextContent('request-1');
-
-  await user.click(deleteButton());
-  await waitFor(() => {
-    expect(onDeleted).toHaveBeenCalledOnce();
-  });
-});

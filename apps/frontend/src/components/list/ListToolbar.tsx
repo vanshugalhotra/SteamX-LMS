@@ -53,8 +53,8 @@ export function SearchBox({
 const GROUP_CLASSES = {
   chips: 'flex flex-wrap gap-2',
   segmented:
-    'inline-flex min-h-11 max-w-full gap-1 overflow-x-auto rounded-lg border border-input bg-white p-0.75',
-  tabs: 'flex gap-6 overflow-x-auto',
+    'inline-flex min-h-11 max-w-full gap-1 overflow-x-auto [scrollbar-width:none] rounded-lg border border-input bg-white p-0.75',
+  tabs: 'flex gap-6 overflow-x-auto [scrollbar-width:none]',
 } as const;
 
 const BUTTON_CLASSES = {

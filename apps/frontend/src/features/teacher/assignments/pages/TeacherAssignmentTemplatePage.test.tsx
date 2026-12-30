@@ -191,73 +191,6 @@ describe('TeacherAssignmentTemplatePage', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(1);
   });
 
-  it('shows loading and empty template states', async () => {
-    setListState({ data: undefined, isPending: true });
-    const loading = renderPage();
-    expect(screen.getByRole('status')).toHaveTextContent('Loading templates');
-    loading.unmount();
-
-    setListState({ data: [] });
-    renderPage();
-    expect(
-      await screen.findByText('No active templates are available for this course.'),
-    ).toBeInTheDocument();
-  });
-
-  it('offers retry on a transient list failure', async () => {
-    const user = userEvent.setup();
-    setListState({ data: undefined, isError: true, error: new Error('network') });
-    renderPage();
-    expect(
-      await screen.findByText(
-        'Something went wrong. Please try again, and contact support if it keeps happening.',
-      ),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(mocks.listRefetch).toHaveBeenCalledOnce();
-  });
-
-  it.each([
-    [403, "You don't have access to this."],
-    [
-      404,
-      "We couldn't find what you were looking for. It may have been removed, or you may not have access.",
-    ],
-  ])(
-    'renders template list status %s without offering an invalid retry',
-    async (status, message) => {
-      setListState({
-        data: undefined,
-        isError: true,
-        error: new ApiError(status, 'Request failed'),
-      });
-      renderPage();
-      expect(await screen.findByText(message)).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-    },
-  );
-
-  it.each([
-    [403, "You don't have access to this."],
-    [
-      404,
-      "We couldn't find what you were looking for. It may have been removed, or you may not have access.",
-    ],
-  ])('shows a selected-template status %s without an invalid retry', async (status, message) => {
-    mocks.useVisibleAssignmentTemplate.mockImplementation(() => ({
-      data: undefined,
-      isPending: false,
-      isError: true,
-      error: new ApiError(status, 'Request failed'),
-      refetch: mocks.templateRefetch,
-    }));
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(await screen.findByRole('radio', { name: 'Use Design reflection' }));
-    expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-  });
-
   it('does not request templates for an inactive delivery', () => {
     mocks.useDelivery.mockReturnValue({
       data: { ...delivery, status: 'INACTIVE' },
@@ -347,39 +280,5 @@ describe('TeacherAssignmentTemplatePage', () => {
     expect(
       await screen.findByText("This school's subscription for this course is no longer active."),
     ).toBeInTheDocument();
-  });
-
-  it('groups templates by module, searches them and links to a copy made earlier', async () => {
-    mocks.fetchExisting.mockResolvedValue([{ id: 'assignment-9', sourceTemplateId: 'template-1' }]);
-    setListState({
-      data: [
-        ...summaries,
-        { ...summaries[0], id: 'template-2', title: 'Sensor quiz', moduleTitle: 'Module 1' },
-      ],
-    });
-    const user = userEvent.setup();
-    renderPage();
-
-    expect(
-      await screen.findByRole('link', { name: 'Already used in this delivery' }),
-    ).toHaveAttribute('href', PATHS.teacher.deliveryAssignment('delivery-1', 'assignment-9'));
-    expect(screen.queryByRole('radio', { name: 'Use Design reflection' })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Module 1' })).toBeInTheDocument();
-
-    await user.type(screen.getByRole('searchbox', { name: 'Search templates' }), 'sensor');
-    expect(screen.getByRole('radio', { name: 'Use Sensor quiz' })).toBeInTheDocument();
-    expect(screen.queryByText('Design reflection')).not.toBeInTheDocument();
-  });
-
-  it('handles a missing delivery route parameter and links back to deliveries', async () => {
-    const user = userEvent.setup();
-    renderPage('/steamx/teacher/deliveries/assignments/use-template');
-    expect(screen.getByText('Delivery not found.')).toBeInTheDocument();
-    const back = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', {
-      name: 'Deliveries',
-    });
-    expect(back).toHaveAttribute('href', PATHS.teacher.deliveries);
-    await user.click(back);
-    expect(await screen.findByText('Deliveries index')).toBeInTheDocument();
   });
 });

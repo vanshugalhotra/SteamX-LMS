@@ -19,6 +19,7 @@ export interface DataTableColumn<T> {
   interactive?: boolean;
 }
 
+/** Rows stack when the table itself is narrow, so an open sidebar counts too. */
 interface DataTableProps<T> {
   columns: DataTableColumn<T>[];
   rows: T[] | undefined;
@@ -53,11 +54,11 @@ export function DataTable<T>({
   if (isPending) {
     return (
       <div
-        className="divide-y divide-neutral-200 overflow-hidden rounded-lg border border-border bg-white"
+        className="@container divide-y divide-neutral-200 overflow-hidden rounded-lg border border-border bg-white"
         role="status"
         aria-label={loadingLabel}
       >
-        <div className="h-10 bg-neutral-50 max-md:hidden" />
+        <div className="h-10 bg-neutral-50 @max-3xl:hidden" />
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} className="flex h-16 items-center gap-4 px-5">
             <Skeleton className="size-10 shrink-0 rounded-full" />
@@ -85,16 +86,16 @@ export function DataTable<T>({
   const template = columns.map((c) => c.width ?? '1fr').join(' ');
   const style = { '--table-cols': template } as CSSProperties;
   // The header and every row share the columns of the outer grid, so they always line up.
-  const subgrid = 'md:col-span-full md:grid md:grid-cols-subgrid md:items-center';
+  const subgrid = '@3xl:col-span-full @3xl:grid @3xl:grid-cols-subgrid @3xl:items-center';
 
   return (
-    <div style={style}>
+    <div className="@container" style={style}>
       {isError && (
         <div className="mb-3">
           <ErrorState error={error} onRetry={onRetry} />
         </div>
       )}
-      <div className="rounded-lg border border-border bg-white md:grid md:grid-cols-[var(--table-cols)] md:gap-x-6">
+      <div className="rounded-lg border border-border bg-white @3xl:grid @3xl:grid-cols-[var(--table-cols)] @3xl:gap-x-6">
         {/* Visual only: every cell carries its own column name for screen readers. */}
         <div
           aria-hidden="true"
@@ -112,7 +113,7 @@ export function DataTable<T>({
             <li
               key={getRowId(row)}
               className={cn(
-                'grid gap-y-2 px-5 py-3 last:rounded-b-lg max-md:first:rounded-t-lg',
+                'grid gap-y-2 px-5 py-3 last:rounded-b-lg @max-3xl:first:rounded-t-lg',
                 subgrid,
                 getRowLink &&
                   'relative isolate transition-colors hover:bg-primary-tint/50 motion-reduce:transition-none',
@@ -128,7 +129,7 @@ export function DataTable<T>({
                   )}
                 >
                   {c.header && (
-                    <span className={c.mobileLabel ? 'text-neutral-600 md:sr-only' : 'sr-only'}>
+                    <span className={c.mobileLabel ? 'text-neutral-600 @3xl:sr-only' : 'sr-only'}>
                       {c.header}:{' '}
                     </span>
                   )}

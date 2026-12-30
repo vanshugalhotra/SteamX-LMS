@@ -25,7 +25,7 @@ export function getStudentColumns(
       header: 'Student',
       width: '2fr',
       cell: (s) => (
-        <div className="flex min-w-0 items-center gap-3 max-md:pr-12">
+        <div className="flex min-w-0 items-center gap-3 @max-3xl:pr-12">
           <AvatarInitial name={s.name} seed={s.id} />
           <p className="truncate text-sm font-semibold text-neutral-900">{s.name}</p>
         </div>
@@ -58,7 +58,7 @@ export function getStudentColumns(
       header: '',
       width: 'auto',
       // On a phone it sits beside the name.
-      className: 'max-md:absolute max-md:top-3.5 max-md:right-3 md:justify-self-end',
+      className: '@max-3xl:absolute @max-3xl:top-3.5 @max-3xl:right-3 @3xl:justify-self-end',
       cell: menu,
     },
   ];

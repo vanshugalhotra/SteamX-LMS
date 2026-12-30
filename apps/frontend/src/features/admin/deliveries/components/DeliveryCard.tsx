@@ -76,6 +76,7 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
       <DeliveryCardArtwork delivery={delivery}>
         <div className="absolute right-3 top-3 z-10">
           <ActionMenu
+            trigger="floating"
             label={`Actions for ${delivery.displayName}`}
             actions={[
               {

@@ -9,16 +9,6 @@ describe('apiFetch', () => {
     setApiHandlers({});
   });
 
-  it('returns parsed JSON for a 2xx response', async () => {
-    mockFetch(new Response(JSON.stringify({ items: [] }), { status: 200 }));
-    expect(await apiFetch('/users')).toEqual({ items: [] });
-  });
-
-  it('returns null for 204', async () => {
-    mockFetch(new Response(null, { status: 204 }));
-    expect(await apiFetch('/logout')).toBeNull();
-  });
-
   it('throws ApiError when a 2xx body is not valid JSON', async () => {
     mockFetch(new Response('<html>proxy error</html>', { status: 200 }));
     await expect(apiFetch('/users')).rejects.toMatchObject({

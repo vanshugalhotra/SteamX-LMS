@@ -26,6 +26,7 @@ export function LessonFormDialog({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const formId = useId();
+  const titleRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState(lesson?.title ?? '');
   const [audience, setAudience] = useState<LessonAudience>(lesson?.audience ?? 'STUDENT');
   const [titleError, setTitleError] = useState<string | null>(null);
@@ -57,6 +58,8 @@ export function LessonFormDialog({
     event.preventDefault();
     if (!title.trim()) {
       setTitleError('Enter a lesson title.');
+      // Screen readers read the error with the field.
+      titleRef.current?.focus();
       return;
     }
 
@@ -98,6 +101,7 @@ export function LessonFormDialog({
           {(aria) => (
             <Input
               {...aria}
+              ref={titleRef}
               value={title}
               maxLength={LESSON_TITLE_MAX_LENGTH}
               autoComplete="off"

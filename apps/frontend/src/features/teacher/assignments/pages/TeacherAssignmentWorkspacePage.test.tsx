@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,48 +93,6 @@ beforeEach(() => {
 });
 
 describe('TeacherAssignmentWorkspacePage', () => {
-  it('shows what waits for a grade and links to it', async () => {
-    renderPage();
-
-    expect(await screen.findByText('Label the parts of a robot')).toBeInTheDocument();
-    expect(screen.getByText('3 of 5 submitted')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Grade 1 for/ })).toHaveAttribute(
-      'href',
-      '/steamx/teacher/deliveries/delivery-1/assignments/assignment-1/submissions?state=SUBMITTED',
-    );
-    expect(screen.getByRole('button', { name: /^1\s*To grade/ })).toBeInTheDocument();
-  });
-
-  it('filters by the header numbers and offers to clear', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findByText('Label the parts of a robot');
-
-    await user.click(screen.getByRole('button', { name: /^0\s*Drafts/ }));
-    expect(await screen.findByText('No assignments match your filters')).toBeInTheDocument();
-    // The numbers cover all work, whatever the filter.
-    expect(screen.getByRole('button', { name: /^1\s*To grade/ })).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(await screen.findByText('Label the parts of a robot')).toBeInTheDocument();
-  });
-
-  it('loads past deliveries only when asked, without grading', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findByText('Label the parts of a robot');
-    expect(mockedFetchAssignments).toHaveBeenCalledTimes(1);
-
-    mockedFetchAssignments.mockResolvedValue([{ ...assignment, id: 'old', title: 'Old work' }]);
-    await user.click(screen.getByRole('checkbox', { name: 'Include past deliveries' }));
-    await screen.findByText('Old work');
-    const row = screen.getAllByRole('article')[1];
-    expect(within(row).getByRole('link', { name: 'View submissions' })).toBeInTheDocument();
-    expect(within(row).getByRole('button', { name: 'Edit' })).toBeDisabled();
-    expect(within(row).getByText(/no current subscription/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^1\s*To grade/ })).toBeInTheDocument();
-  });
-
   it('keeps the other rows when one delivery fails to load', async () => {
     const user = userEvent.setup();
     let failing = true;

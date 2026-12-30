@@ -6,7 +6,7 @@
 | Database   | `pnpm test:db`         | `apps/backend/test/db/`         | Constraints, triggers, SQL functions              |
 | End-to-end | `pnpm test:e2e`        | `apps/backend/test/e2e/`        | HTTP through the Nest app: guards, scope, flows   |
 | Invariants | `pnpm test:invariants` | `apps/backend/test/invariants/` | Rules that span modules and every route           |
-| Frontend   | `pnpm test:frontend`   | `apps/frontend/src/**/*.test.*` | Components and utilities with a mocked API        |
+| Frontend   | `pnpm test:frontend`   | `apps/frontend/src/**/*.test.*` | Business rules and user flows with a mocked API   |
 
 `pnpm test` runs all of them. Lint and typecheck: `pnpm lint`, `pnpm typecheck`.
 
@@ -23,6 +23,9 @@ end in `_test`. They apply migrations themselves. S3 is the only fake (`test/sup
   reasoned `NO_RECORD_SCOPE` entry. `route-policy-coverage.spec.ts` fails without one
   ([Access matrix](../access.md#access-matrix)).
 - Every bug fix gets a test that fails without the fix.
+- Frontend: test a rule or a result the user depends on (access, saving, submitting, grading, lost work).
+  No tests for looks, wording, layout, focus, or loading and empty screens, and no second test for a
+  shared component's behaviour on each page.
 - Must stay covered: login, cross-school isolation, role permissions, subscription gating, and
   submit-and-grade.
 - Guard specs (`*-boundary.spec.ts`, `entitlement-guard.spec.ts`, `sql-status-literal-guard.spec.ts`)

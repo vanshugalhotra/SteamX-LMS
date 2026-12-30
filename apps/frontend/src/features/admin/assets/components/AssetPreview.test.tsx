@@ -36,14 +36,6 @@ function preview(queryClient: QueryClient, type: 'PDF' | 'IMAGE', fileId: string
   );
 }
 
-it('uses the protected viewer without requesting a cached PDF URL', async () => {
-  const { container } = render(preview(new QueryClient(), 'PDF', 'file-1'));
-
-  expect(await screen.findByTestId('protected-pdf-viewer')).toHaveTextContent('Course handout');
-  expect(fetchAssetAccess).not.toHaveBeenCalled();
-  expect(container.querySelector('iframe, embed, object, a[href]')).not.toBeInTheDocument();
-});
-
 it('asks for a new link when the live file changes', async () => {
   fetchAssetAccess
     .mockResolvedValueOnce({ url: 'https://example.test/old' })

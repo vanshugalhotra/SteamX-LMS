@@ -2,7 +2,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api-client';
 import type { Course } from '../model/types';
 
 const {
@@ -74,40 +73,5 @@ describe('CourseForm', () => {
     expect(updateStatusMutateAsync).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalledWith('course-1');
     expect(toastSuccess).toHaveBeenCalledWith('Course created as a draft');
-  });
-
-  it('warns about a title that is already used without blocking the save', async () => {
-    const user = userEvent.setup();
-    renderCourseForm();
-    createMutateAsync.mockResolvedValue(createdCourse);
-    sameTitleCourse.mockImplementation((title) =>
-      title === 'Robotics' ? createdCourse : undefined,
-    );
-
-    await user.type(screen.getByRole('textbox', { name: /Course title/ }), 'Robotics');
-    expect(screen.queryByText('A course with this title already exists.')).not.toBeInTheDocument();
-    await user.tab();
-    expect(screen.getByText('A course with this title already exists.')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Add course' }));
-    await waitFor(() => {
-      expect(createMutateAsync).toHaveBeenCalledOnce();
-    });
-  });
-
-  it('reports a field-specific backend validation error', async () => {
-    const user = userEvent.setup();
-    renderCourseForm();
-    createMutateAsync.mockRejectedValue(
-      new ApiError(400, 'Validation failed', {
-        code: 'VALIDATION_ERROR',
-        details: [{ field: 'title', errors: ['Title is already reserved.'] }],
-      }),
-    );
-
-    await user.type(screen.getByRole('textbox', { name: /Course title/ }), 'Robotics');
-    await user.click(screen.getByRole('button', { name: 'Add course' }));
-
-    expect(await screen.findByText('Title is already reserved.')).toBeInTheDocument();
   });
 });

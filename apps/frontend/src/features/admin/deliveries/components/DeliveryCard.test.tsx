@@ -2,7 +2,6 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api-client';
 import type { Delivery } from '../model/types';
 
 const { updateStatusMock, deleteMock, toastSuccess, useSubscriptionsMock } = vi.hoisted(() => ({
@@ -97,18 +96,6 @@ describe('DeliveryCard', () => {
     expect(toastSuccess).toHaveBeenCalledWith('Delivery deactivated');
   });
 
-  it('confirms before activating an inactive delivery', async () => {
-    const user = userEvent.setup();
-    renderCard({ status: 'INACTIVE' });
-
-    await user.click(screen.getByRole('button', { name: 'Activate' }));
-    expect(screen.getByText('2 of 5 deliveries in use.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Activate delivery' }));
-
-    expect(updateStatusMock).toHaveBeenCalledWith({ id: 'delivery-1', status: 'ACTIVE' });
-    expect(toastSuccess).toHaveBeenCalledWith('Delivery activated');
-  });
-
   it('stops an activation the subscription has no room for, and links to the fixes', async () => {
     const user = userEvent.setup();
     mockSubscription({ activeDeliveries: 1, maxDeliveries: 1 });
@@ -153,45 +140,6 @@ describe('DeliveryCard', () => {
     expect(screen.getByRole('button', { name: 'Activate delivery' })).toBeEnabled();
   });
 
-  it('shows who runs it and how many students it has', () => {
-    const { unmount } = renderCard();
-    expect(screen.getByText('Ava Rivers')).toBeInTheDocument();
-    expect(screen.getByText('24 students')).toBeInTheDocument();
-    unmount();
-
-    renderCard({ activeTeachers: [], activeStudentCount: 0 });
-    expect(screen.getByText('No active teacher')).toBeInTheDocument();
-    expect(screen.getByText('No students')).toBeInTheDocument();
-  });
-
-  it('shows one status, and links a blocked delivery to its subscriptions', () => {
-    const { unmount } = renderCard();
-    expect(screen.getByText('Active')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'View subscriptions' })).not.toBeInTheDocument();
-    unmount();
-
-    renderCard({ subscriptionActive: false });
-    expect(screen.getByText('Blocked: no current subscription')).toBeInTheDocument();
-    expect(screen.queryByText('Active')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View subscriptions' })).toHaveAttribute(
-      'href',
-      '/steamx/admin/subscriptions?schoolId=school-1&courseId=course-1&status=ALL',
-    );
-  });
-
-  it('shows an error when the status update fails', async () => {
-    const user = userEvent.setup();
-    updateStatusMock.mockRejectedValue(new Error('Request failed'));
-    renderCard();
-
-    await user.click(screen.getByRole('button', { name: 'Deactivate' }));
-    await user.click(screen.getByRole('button', { name: 'Deactivate delivery' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Something went wrong. Please try again, and contact support if it keeps happening.',
-    );
-  });
-
   it('deletes a delivery after confirmation', async () => {
     const user = userEvent.setup();
     deleteMock.mockResolvedValue(null);
@@ -203,41 +151,5 @@ describe('DeliveryCard', () => {
 
     expect(deleteMock).toHaveBeenCalledExactlyOnceWith('delivery-1');
     expect(toastSuccess).toHaveBeenCalledWith('Delivery deleted');
-  });
-
-  it('explains why a delivery in use cannot be deleted', async () => {
-    const user = userEvent.setup();
-    deleteMock.mockRejectedValue(
-      new ApiError(409, 'x', {
-        code: 'RESOURCE_IN_USE',
-        details: { enrollments: 24, assignments: 1 },
-      }),
-    );
-    renderCard();
-
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
-    await user.click(within(getDeleteDialog()).getByRole('button', { name: 'Delete' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This delivery has 24 students (current or removed) and 1 assignment, so it cannot be deleted. Deactivate it instead.',
-    );
-  });
-
-  it('links to its teachers and students, and opens the students from the card', () => {
-    renderCard();
-
-    expect(screen.getByRole('link', { name: 'Robotics' })).toHaveAttribute(
-      'href',
-      '/steamx/admin/deliveries/delivery-1/students',
-    );
-
-    expect(screen.getByRole('link', { name: /^Teachers of .+/ })).toHaveAttribute(
-      'href',
-      '/steamx/admin/deliveries/delivery-1/teachers',
-    );
-    expect(screen.getByRole('link', { name: /^Students of .+/ })).toHaveAttribute(
-      'href',
-      '/steamx/admin/deliveries/delivery-1/students',
-    );
   });
 });

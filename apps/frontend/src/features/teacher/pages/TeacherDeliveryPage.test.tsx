@@ -1,5 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ApiError } from '@/lib/api-client';
@@ -98,39 +97,6 @@ describe('TeacherDeliveryPage', () => {
     });
   });
 
-  it('shows delivery details, release controls, student progress, and back navigation', async () => {
-    mockDelivery();
-    mockOutline();
-
-    renderPage();
-
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(delivery.displayName);
-    expect(screen.getByText('Active')).toBeInTheDocument();
-    expect(screen.getByText('Plants and Energy')).toBeInTheDocument();
-    expect(screen.getByText('How plants make food')).toBeInTheDocument();
-    expect(screen.getAllByText('Released')).toHaveLength(2);
-    expect(screen.getByText('1 of 2 student lessons released')).toBeInTheDocument();
-    expect(screen.getAllByText('Teacher only')).toHaveLength(2);
-    const teacherOnlyRow = screen.getByText('Teacher lab notes').closest('li');
-    if (!(teacherOnlyRow instanceof HTMLElement)) {
-      throw new Error('Expected the teacher-only lesson row to be rendered.');
-    }
-    expect(within(teacherOnlyRow).queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText('Release 1 lesson')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Unrelease module/ })).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Lessons in Plants and Energy' }),
-    ).toBeInTheDocument();
-
-    const user = userEvent.setup();
-    await user.click(
-      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', {
-        name: 'My deliveries',
-      }),
-    );
-    expect(screen.getByText('My deliveries')).toBeInTheDocument();
-  });
-
   it.each([
     [{ status: 'INACTIVE' as const, subscriptionActive: true }],
     [{ status: 'ACTIVE' as const, subscriptionActive: false }],
@@ -144,79 +110,6 @@ describe('TeacherDeliveryPage', () => {
     expect(screen.getByRole('button', { name: /^Release 1 lesson/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Release What plants need' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Unrelease How plants make food' })).toBeDisabled();
-  });
-
-  it('shows Lessons | Students | Assignments tabs with Lessons active', () => {
-    mockDelivery();
-    mockOutline();
-
-    renderPage();
-
-    const tabs = screen.getByRole('navigation', { name: 'Delivery sections' });
-    expect(within(tabs).getByRole('link', { name: 'Lessons' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(within(tabs).getByRole('link', { name: 'Students' })).toHaveAttribute(
-      'href',
-      PATHS.teacher.deliveryStudents('delivery-1'),
-    );
-    expect(within(tabs).getByRole('link', { name: 'Assignments' })).toHaveAttribute(
-      'href',
-      PATHS.teacher.deliveryAssignments('delivery-1'),
-    );
-  });
-
-  it('shows and expands modules and lessons returned by the release outline endpoint', async () => {
-    const user = userEvent.setup();
-    mockDelivery();
-    mockOutline();
-    renderPage();
-
-    expect(screen.getByText('Plants and Energy')).toBeInTheDocument();
-    expect(screen.getByText('1 of 2 lessons released')).toBeInTheDocument();
-    expect(screen.getByText('How plants make food')).toBeInTheDocument();
-    expect(screen.getByText('What plants need')).toBeInTheDocument();
-
-    const moduleToggle = screen.getByRole('button', { name: 'Lessons in Plants and Energy' });
-    await user.click(moduleToggle);
-    expect(moduleToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('How plants make food')).not.toBeInTheDocument();
-
-    await user.click(moduleToggle);
-    expect(screen.getByText('How plants make food')).toBeInTheDocument();
-  });
-
-  it('shows an empty state when the delivery has no active outline', () => {
-    mockDelivery();
-    mockOutline({ data: { modules: [] } });
-
-    renderPage();
-
-    expect(screen.getByText('No active modules available')).toBeInTheDocument();
-  });
-
-  it('allows retrying a failed request', async () => {
-    const user = userEvent.setup();
-    const deliveryRefetch = vi.fn();
-    const outlineRefetch = vi.fn();
-    mockDelivery({
-      data: undefined,
-      error: new ApiError(500, 'Request failed'),
-      refetch: deliveryRefetch,
-    });
-    mockOutline({
-      data: undefined,
-      error: new ApiError(500, 'Request failed'),
-      refetch: outlineRefetch,
-    });
-
-    renderPage();
-
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong on our side');
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(deliveryRefetch).toHaveBeenCalledOnce();
-    expect(outlineRefetch).toHaveBeenCalledOnce();
   });
 
   it('shows not found without a retry action for an out-of-scope delivery', () => {

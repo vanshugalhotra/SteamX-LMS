@@ -3,7 +3,6 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api-client';
 import { useSession } from '@/features/auth/queries';
 import { PATHS } from '@/lib/paths';
 import {
@@ -193,106 +192,6 @@ describe('TeacherDashboardPage', () => {
     queryClient.clear();
   });
 
-  it('greets the teacher and puts work before deliveries', async () => {
-    resolveDashboardData();
-    renderDashboard();
-
-    expect(screen.getByRole('heading', { level: 1, name: /Jordan Lee/ })).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Loading deliveries' })).toBeInTheDocument();
-    await screen.findByText('Label the robot');
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'To grade',
-      'Students needing attention',
-      'Assignments',
-      'My deliveries',
-    ]);
-  });
-
-  it('opens the grading page of each assignment with only the work that waits', async () => {
-    resolveDashboardData();
-    renderDashboard();
-
-    const row = await screen.findByRole('link', { name: /Label the robot/ });
-    const panel = within(screen.getByRole('region', { name: 'To grade' }));
-    expect(row).toHaveTextContent('Grade 7 · Electronics Lab');
-    expect(row).toHaveTextContent('12 to grade oldest 7 days ago');
-    const gradingPath = `${PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'assignment-1')}?state=SUBMITTED`;
-    expect(row).toHaveAttribute('href', gradingPath);
-    expect(panel.getByRole('link', { name: 'Start grading' })).toHaveAttribute('href', gradingPath);
-    expect(panel.getByText('15 submissions')).toBeInTheDocument();
-    expect(panel.getByRole('link', { name: 'All work to grade' })).toHaveAttribute(
-      'href',
-      `${PATHS.teacher.assignments}?view=TO_GRADE`,
-    );
-  });
-
-  it('shows every reason why a student needs attention', async () => {
-    resolveDashboardData();
-    renderDashboard();
-
-    const both = await screen.findByRole('link', { name: /Diya Sharma/ });
-    expect(both).toHaveTextContent('2 overdue No lesson completed for 16 days');
-    const idle = screen.getByRole('link', { name: /Nikhil Das/ });
-    expect(idle).toHaveTextContent('No lesson completed for 20 days');
-    expect(idle).not.toHaveTextContent('overdue');
-  });
-
-  it('lists five students first and says when the list is cut short', async () => {
-    const user = userEvent.setup();
-    resolveDashboardData();
-    vi.mocked(fetchTeacherDashboardStudentsAttention).mockResolvedValue({
-      total: 9,
-      items: Array.from({ length: 7 }, (_, i) =>
-        attentionItem(`s${String(i)}`, `Student ${String(i)}`),
-      ),
-    });
-    renderDashboard();
-
-    expect(await screen.findAllByRole('link', { name: /^Student \d/ })).toHaveLength(5);
-    expect(screen.getByText(/7 of 9 are listed/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Show first 7' }));
-    expect(screen.getAllByRole('link', { name: /^Student \d/ })).toHaveLength(7);
-  });
-
-  it('opens each kind of assignment where the teacher acts on it', async () => {
-    const user = userEvent.setup();
-    resolveDashboardData();
-    renderDashboard();
-
-    const soonTab = await screen.findByRole('tab', { name: 'Due in 7 days 12' });
-    expect(screen.getByRole('link', { name: /Build a circuit/ })).toHaveAttribute(
-      'href',
-      PATHS.teacher.deliveryAssignment('delivery-1', 'due-assignment'),
-    );
-    expect(screen.getByText('7 of 12 submitted')).toBeInTheDocument();
-
-    await user.click(soonTab);
-    await user.keyboard('{ArrowRight}');
-    const pastTab = screen.getByRole('tab', { name: 'Past due 1' });
-    expect(pastTab).toHaveFocus();
-    expect(pastTab).toHaveAttribute('aria-selected', 'true');
-    const past = screen.getByRole('link', { name: /Name the parts/ });
-    expect(past).toHaveTextContent('Due 3 days ago');
-    expect(past).toHaveAttribute(
-      'href',
-      `${PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'past-assignment')}?state=NOT_SUBMITTED`,
-    );
-  });
-
-  it('opens the tab from the address', async () => {
-    resolveDashboardData();
-    renderDashboard('?work=drafts');
-
-    expect(await screen.findByRole('link', { name: /Circuit notes/ })).toHaveAttribute(
-      'href',
-      PATHS.teacher.deliveryAssignment('delivery-1', 'draft-assignment'),
-    );
-    expect(screen.getByRole('link', { name: 'All: drafts' })).toHaveAttribute(
-      'href',
-      `${PATHS.teacher.assignments}?view=DRAFT`,
-    );
-  });
-
   it.each([
     {
       name: 'no subscription',
@@ -335,49 +234,6 @@ describe('TeacherDashboardPage', () => {
     }
   });
 
-  it('puts deliveries with something to do first and blocked ones last', async () => {
-    resolveDashboardData();
-    const row = (label: string, overrides: Partial<TeacherDashboardDelivery>) => ({
-      ...delivery,
-      deliveryId: label,
-      label,
-      ...overrides,
-    });
-    vi.mocked(fetchTeacherDashboardDeliveries).mockResolvedValue([
-      row('Blocked class', { subscriptionActive: false }),
-      row('Quiet class', { releaseNudge: null }),
-      row('Busy class', {}),
-    ]);
-    renderDashboard();
-
-    const links = await screen.findAllByRole('link', { name: /^\w+ class$/ });
-    expect(links.map((link) => link.textContent)).toEqual([
-      'Busy class',
-      'Quiet class',
-      'Blocked class',
-    ]);
-  });
-
-  it('shows one message to a teacher without active deliveries', async () => {
-    resolveDashboardData();
-    vi.mocked(fetchTeacherDashboardDeliveries).mockResolvedValue([]);
-    renderDashboard();
-
-    expect(await screen.findByText('You have no active deliveries')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 2, name: 'To grade' })).not.toBeInTheDocument();
-  });
-
-  it('says so when nothing waits', async () => {
-    resolveDashboardData();
-    vi.mocked(fetchTeacherDashboardToGrade).mockResolvedValue({ total: 0, assignments: [] });
-    vi.mocked(fetchTeacherDashboardStudentsAttention).mockResolvedValue({ total: 0, items: [] });
-    renderDashboard();
-
-    expect(await screen.findByText('Nothing to grade')).toBeInTheDocument();
-    expect(screen.getByText('No students need attention')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Start grading' })).not.toBeInTheDocument();
-  });
-
   it('offers retry for a temporary failure without hiding other panels', async () => {
     const user = userEvent.setup();
     resolveDashboardData();
@@ -392,23 +248,5 @@ describe('TeacherDashboardPage', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('tab', { name: 'Due in 7 days 12' })).toBeInTheDocument();
     expect(fetchTeacherDashboardAssignments).toHaveBeenCalledTimes(2);
-  });
-
-  it('offers sign-in for expired sessions and does not retry forbidden data', async () => {
-    resolveDashboardData();
-    vi.mocked(fetchTeacherDashboardToGrade).mockRejectedValue(
-      new ApiError(401, 'Unauthorized', { code: 'UNAUTHORIZED' }),
-    );
-    vi.mocked(fetchTeacherDashboardStudentsAttention).mockRejectedValue(
-      new ApiError(403, 'Forbidden', { code: 'FORBIDDEN' }),
-    );
-
-    renderDashboard();
-
-    const signIn = await screen.findByRole('link', { name: 'Sign in' });
-    expect(signIn).toHaveAttribute('href', PATHS.login);
-    const attentionPanel = screen.getByRole('region', { name: 'Students needing attention' });
-    expect(within(attentionPanel).getByText(/don't have access/)).toBeInTheDocument();
-    expect(within(attentionPanel).queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 });

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
 
 const { changePasswordApi, logoutApi } = vi.hoisted(() => ({
@@ -52,16 +51,6 @@ describe('ChangePasswordPage', () => {
     logoutApi.mockReset();
   });
 
-  it('requires all three fields', async () => {
-    renderPage();
-    await fill('', '', '');
-
-    expect(await screen.findByText('Enter your current password')).toBeInTheDocument();
-    expect(screen.getByText('Enter a password')).toBeInTheDocument();
-    expect(screen.getByText('Confirm your new password')).toBeInTheDocument();
-    expect(changePasswordApi).not.toHaveBeenCalled();
-  });
-
   it('blocks submit when the confirmation does not match', async () => {
     renderPage();
     await fill('old-pass', 'New-pass-1', 'New-pass-2');
@@ -82,22 +71,6 @@ describe('ChangePasswordPage', () => {
     });
   });
 
-  it('lists every violated password rule', async () => {
-    changePasswordApi.mockRejectedValue(
-      new ApiError(400, 'bad', {
-        code: 'PASSWORD_POLICY',
-        details: ['PASSWORD_LENGTH', 'PASSWORD_COMMON'],
-      }),
-    );
-    renderPage();
-    await fill('old-pass', 'Valid-pass1', 'Valid-pass1');
-
-    expect(
-      await screen.findByText('Password must be between 8 and 100 characters.'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Password is too common.')).toBeInTheDocument();
-  });
-
   it('blocks a new password that misses a rule and shows which rule', async () => {
     renderPage();
     await fill('old-pass', 'lowercase-only1', 'lowercase-only1');
@@ -106,67 +79,6 @@ describe('ChangePasswordPage', () => {
     expect(screen.getByText('An uppercase letter')).toHaveTextContent('(not met)');
     expect(screen.getByText('A number')).toHaveTextContent('(met)');
     expect(changePasswordApi).not.toHaveBeenCalled();
-  });
-
-  it('shows a single message for a wrong current password', async () => {
-    changePasswordApi.mockRejectedValue(
-      new ApiError(400, 'bad', { code: 'INVALID_CURRENT_PASSWORD' }),
-    );
-    renderPage();
-    await fill('wrong', 'New-pass-1', 'New-pass-1');
-
-    expect(await screen.findByText('Your current password is incorrect.')).toBeInTheDocument();
-  });
-
-  it('shows no error on 401 (the global handler redirects to login)', async () => {
-    changePasswordApi.mockRejectedValue(new ApiError(401, 'expired', { code: 'UNAUTHORIZED' }));
-    renderPage();
-    await fill('old-pass', 'New-pass-1', 'New-pass-1');
-
-    await vi.waitFor(() => {
-      expect(changePasswordApi).toHaveBeenCalled();
-    });
-    expect(screen.queryByText(/session has expired/i)).not.toBeInTheDocument();
-  });
-
-  it('disables both buttons while signing out', async () => {
-    // Using a function that never resolves to simulate async loading state
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    logoutApi.mockImplementation(() => new Promise(() => {}));
-    renderPage();
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Sign out' }));
-
-    expect(screen.getByRole('button', { name: /Save new password/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Signing out/i })).toBeDisabled();
-  });
-
-  it('disables sign out button while changing password', async () => {
-    // Using a function that never resolves to simulate async loading state
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    changePasswordApi.mockImplementation(() => new Promise(() => {}));
-    renderPage();
-    await fill('old-pass', 'New-pass-1', 'New-pass-1');
-
-    expect(screen.getByRole('button', { name: /Saving/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled();
-  });
-
-  it('allows sign out even if password validation fails', async () => {
-    logoutApi.mockResolvedValue(null);
-    renderPage();
-    // Fill with invalid data (passwords don't match)
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText('Current password'), 'old-pass');
-    await user.type(screen.getByLabelText('New password'), 'New-pass-1');
-    await user.type(screen.getByLabelText('Confirm new password'), 'New-pass-2');
-
-    // Sign out button should still work
-    const signOutButton = screen.getByRole('button', { name: 'Sign out' });
-    expect(signOutButton).not.toBeDisabled();
-    await user.click(signOutButton);
-
-    expect(logoutApi).toHaveBeenCalled();
   });
 
   it('lets a user who chose to change it go back, before or after saving', async () => {

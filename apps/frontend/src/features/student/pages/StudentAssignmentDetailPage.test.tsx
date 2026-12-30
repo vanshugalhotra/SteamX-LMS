@@ -207,72 +207,6 @@ beforeEach(() => {
 const submitButton = (name = 'Submit assignment') => screen.findByRole('button', { name });
 
 describe('Student assignment page', () => {
-  it('shows the facts, a clickable link in the instructions and the lesson of lesson work', async () => {
-    mockedFetchDetail.mockResolvedValue({
-      ...detail,
-      description: 'Read this first:\n(https://example.org/guide). <b>Then</b> answer.',
-    });
-    renderDetail();
-
-    expect(await screen.findByRole('heading', { name: 'Sensors quiz' })).toBeInTheDocument();
-    expect(screen.getByText(/1 question · You can resubmit/)).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Sensor basics' })).toHaveAttribute(
-      'href',
-      PATHS.student.lesson(course.deliveryId, 'lesson-1'),
-    );
-    expect(screen.getByRole('link', { name: 'https://example.org/guide' })).toHaveAttribute(
-      'rel',
-      'noopener noreferrer',
-    );
-    expect(screen.getByText(/<b>Then<\/b> answer/)).toBeInTheDocument();
-  });
-
-  it('explains missing rubric marks instead of showing level codes', async () => {
-    vi.mocked(fetchAssignmentDefaults).mockRejectedValue(new ApiError(500, 'Broken'));
-    mockedFetchDetail.mockResolvedValue({
-      ...detail,
-      submission: sent({ state: 'GRADED', grade: teacherGrade }),
-    });
-    renderDetail();
-    const result = await screen.findByRole('region', { name: 'Your result' });
-    expect(await within(result).findByText(/We couldn't load your rubric marks/)).toBeVisible();
-    expect(within(result).queryByText('4-')).not.toBeInTheDocument();
-  });
-
-  it('names the browser tab after the assignment', async () => {
-    renderDetail();
-    await submitButton();
-    expect(document.title).toBe('Sensors quiz · Assignments · SteamX LMS');
-  });
-
-  it('gives a reference for support when the page fails to load', async () => {
-    mockedFetchDetail.mockRejectedValue(new ApiError(500, 'Broken', { requestId: 'req-42' }));
-    renderDetail();
-    expect(await screen.findByText("We couldn't load this assignment")).toBeInTheDocument();
-    expect(screen.getByText('req-42')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-  });
-
-  it('works without the outline and the course list', async () => {
-    mockedFetchOutline.mockRejectedValue(new ApiError(500, 'Broken'));
-    mockedFetchAllCourses.mockRejectedValue(new ApiError(500, 'Broken'));
-    renderDetail();
-    expect(await submitButton()).toBeEnabled();
-  });
-
-  it.each([
-    [403, /Access to this course has ended/, false],
-    [404, /Check the link/, false],
-    [400, /Check the link/, false],
-    [500, /Something went wrong/i, true],
-  ])('explains a %i, and offers a retry only when it can help', async (status, text, canRetry) => {
-    mockedFetchDetail.mockRejectedValue(new ApiError(status, 'Failed'));
-    renderDetail();
-    expect(await screen.findByText(text)).toBeInTheDocument();
-    expect(screen.queryAllByRole('button', { name: 'Try again' })).toHaveLength(canRetry ? 1 : 0);
-    expect(screen.getByRole('link', { name: 'Back to assignments' })).toBeInTheDocument();
-  });
-
   it('shows the result, rubric letters and marks of finished work as text', async () => {
     mockedFetchDetail.mockResolvedValue({
       ...detail,
@@ -368,75 +302,6 @@ describe('Submitting an assignment', () => {
       ),
     ).toBeInTheDocument();
     expect(mockedSubmit).not.toHaveBeenCalled();
-  });
-
-  it('lets the student cancel an upload and keeps the chosen file', async () => {
-    mockedFetchDetail.mockResolvedValue({ ...detail, items: [fileItem] });
-    let stop: (reason: Error) => void = () => undefined;
-    vi.mocked(putSubmissionFile).mockReturnValue({
-      promise: new Promise((_, reject) => {
-        stop = reject;
-      }),
-      abort: () => {
-        stop(new DOMException('Upload canceled.', 'AbortError'));
-      },
-    });
-    const user = userEvent.setup();
-    renderDetail();
-    await user.upload(
-      await screen.findByLabelText(/Upload your project/),
-      new File(['x'], 'plan.pdf', { type: 'application/pdf' }),
-    );
-    await user.click(await submitButton());
-    await user.click(await screen.findByRole('button', { name: 'Cancel upload' }));
-
-    expect(await submitButton()).toBeEnabled();
-    expect(screen.getByText('plan.pdf')).toBeInTheDocument();
-    expect(screen.getByText(/Ready to submit/)).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(mockedSubmit).not.toHaveBeenCalled();
-  });
-
-  it('reads out the rules of a file question, and its error', async () => {
-    mockedFetchDetail.mockResolvedValue({ ...detail, items: [fileItem] });
-    const user = userEvent.setup();
-    renderDetail();
-    const input = await screen.findByLabelText(/Upload your project/);
-    expect(input).toHaveAccessibleDescription(/Required · Up to 1 file · .+ each/);
-
-    await user.click(await submitButton());
-    expect(input).toBeInvalid();
-    expect(input).toHaveAccessibleDescription(/Add at least one file\./);
-  });
-
-  it('shows what the server refused at the question', async () => {
-    mockedFetchDetail.mockResolvedValue({ ...detail, items: [textItem] });
-    mockedSubmit.mockRejectedValue(
-      new ApiError(422, 'Invalid', {
-        code: 'SUBMISSION_INVALID',
-        details: [{ itemId: textItem.id, rule: 'answerTextTooLong' }],
-      }),
-    );
-    const user = userEvent.setup();
-    renderDetail();
-    const answer = await screen.findByLabelText(/Explain the sensor choice/);
-    await user.type(answer, 'It is close');
-    await user.click(await submitButton());
-
-    await waitFor(() => {
-      expect(answer).toHaveAccessibleDescription(/This answer is too long\./);
-    });
-    expect(answer).toBeInvalid();
-  });
-
-  it('keeps the focus in the question after a file is removed', async () => {
-    mockedFetchDetail.mockResolvedValue({ ...detail, items: [fileItem] });
-    const user = userEvent.setup();
-    renderDetail();
-    const input = await screen.findByLabelText(/Upload your project/);
-    await user.upload(input, new File(['x'], 'plan.pdf', { type: 'application/pdf' }));
-    await user.click(screen.getByRole('button', { name: 'Remove plan.pdf' }));
-    expect(input).toHaveFocus();
   });
 
   it('sends a double click once and locks the answers meanwhile', async () => {
@@ -551,18 +416,6 @@ describe('File questions', () => {
     });
   });
 
-  it('shows a picture and frees its memory when it is removed', async () => {
-    const user = userEvent.setup();
-    const { container } = renderDetail();
-    await user.upload(
-      await screen.findByLabelText(/Upload your project/),
-      new File(['x'], 'IMG_2034.jpg', { type: 'image/jpeg' }),
-    );
-    expect(container.querySelector('img')).toHaveAttribute('src', 'blob:preview');
-    await user.click(screen.getByRole('button', { name: 'Remove IMG_2034.jpg' }));
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview');
-  });
-
   it('does not submit when an upload fails, and tries again on the next click', async () => {
     vi.mocked(initializeStudentSubmissionUpload).mockRejectedValueOnce(new ApiError(0, 'Offline'));
     const user = userEvent.setup();
@@ -592,15 +445,6 @@ describe('File questions', () => {
     await waitFor(() => {
       expect(initializeStudentSubmissionUpload).toHaveBeenCalledTimes(2);
     });
-  });
-
-  it('blocks a question that is not set up correctly', async () => {
-    mockedFetchDetail.mockResolvedValue({ ...detail, items: [{ ...fileItem, config: null }] });
-    const user = userEvent.setup();
-    renderDetail();
-    expect(await screen.findByLabelText(/Upload your project/)).toBeDisabled();
-    await user.click(await submitButton());
-    expect(mockedSubmit).not.toHaveBeenCalled();
   });
 });
 

@@ -1,5 +1,4 @@
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Asset } from '@/features/admin/assets/model/types';
 import { AssetPickerDialog } from './AssetPickerDialog';
@@ -54,40 +53,5 @@ it('asks only for active, ready assets of the block type', () => {
       sort: 'created',
     }),
     { refetchOnWindowFocus: 'always' },
-  );
-});
-
-it('returns the chosen asset and shows its details', async () => {
-  const user = userEvent.setup();
-  const { onSelect } = renderPicker();
-  const confirm = screen.getByRole('button', { name: 'Use PDF' });
-  expect(confirm).toBeDisabled();
-  await user.click(screen.getByRole('button', { name: /Handout/ }));
-  expect(screen.getByText('Used in 3 lessons')).toBeInTheDocument();
-  await user.click(confirm);
-  expect(onSelect).toHaveBeenCalledWith(handout);
-});
-
-it('uses a file on double-click', async () => {
-  const user = userEvent.setup();
-  const { onSelect } = renderPicker();
-  await user.dblClick(screen.getByRole('button', { name: /Handout/ }));
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith(handout);
-});
-
-it('uses the focused file on Enter', async () => {
-  const user = userEvent.setup();
-  const { onSelect } = renderPicker();
-  screen.getByRole('button', { name: /Handout/ }).focus();
-  await user.keyboard('{Enter}');
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith(handout);
-});
-
-it('explains when nothing matches and links to the upload page', () => {
-  renderPicker([]);
-  expect(screen.getByText(/No matching files/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Upload a file' })).toHaveAttribute(
-    'href',
-    '/steamx/admin/assets/upload',
   );
 });

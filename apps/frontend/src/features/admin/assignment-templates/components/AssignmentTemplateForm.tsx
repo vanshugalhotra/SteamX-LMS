@@ -621,7 +621,13 @@ export function AssignmentTemplateForm({
                 Cancel
               </Button>
               {!archived && (
-                <Button type="submit" disabled={formUnavailable} className="min-w-32">
+                <Button
+                  type="submit"
+                  // On a draft, "Activate" is the main action.
+                  variant={status === 'DRAFT' ? 'secondary' : 'default'}
+                  disabled={formUnavailable}
+                  className="min-w-32"
+                >
                   {isEdit ? 'Save changes' : 'Save draft'}
                 </Button>
               )}

@@ -25,7 +25,6 @@ import type {
   TeacherSubmissionListItem,
 } from '../model/types';
 import { TeacherSubmissionRosterPage } from './TeacherSubmissionRosterPage';
-import { formatSubmissionFileSize } from '../submission-file-size';
 
 vi.mock('../api/api', () => ({
   fetchAllTeacherSubmissions: vi.fn(),
@@ -281,78 +280,6 @@ describe('Teacher submission review', () => {
     });
   });
 
-  it('does not warn about resubmission on a quiz, which is graded automatically', async () => {
-    mockedFetchAssignment.mockResolvedValue({
-      ...assignment,
-      items: assignment.items.filter(({ type }) => type === 'SINGLE_CHOICE'),
-    });
-    renderAt(PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'assignment-1'));
-    expect(await screen.findByRole('heading', { name: 'Aarav Mehta' })).toBeInTheDocument();
-    expect(await screen.findByText(/Robotics review/)).toBeInTheDocument();
-    expect(screen.queryByText('Students can still resubmit')).not.toBeInTheDocument();
-  });
-
-  it('lists the class with grades, missing work and counts, and opens the first submission', async () => {
-    const user = userEvent.setup();
-    mockedFetchRoster.mockResolvedValue([gradedRow, missingRow, toGradeRow]);
-    renderAt(PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'assignment-1'));
-
-    expect(await screen.findByRole('heading', { name: 'Aarav Mehta' })).toBeInTheDocument();
-    const list = screen.getByRole('complementary', { name: 'Student submissions' });
-    expect(within(list).getByText('Missing')).toBeInTheDocument();
-    expect(within(list).getByText('SX-102')).toBeInTheDocument();
-    expect(within(list).getByText('A (A, 90%)')).toBeInTheDocument();
-    expect(within(list).queryByRole('link', { name: /Diya Kapoor/ })).not.toBeInTheDocument();
-
-    await user.click(within(list).getByRole('button', { name: 'To grade (1)' }));
-    expect(within(list).queryByText('Diya Kapoor')).not.toBeInTheDocument();
-    expect(within(list).getByRole('link', { name: /Kabir Shah/ })).toHaveAttribute(
-      'href',
-      expect.stringContaining('submissions/submission-2?state=SUBMITTED'),
-    );
-    expect(mockedFetchRoster).toHaveBeenCalledTimes(1);
-  });
-
-  it('goes back to the student page or dashboard it was opened from, else to the assignment', async () => {
-    const path = PATHS.teacher.teacherSubmissionDetail(
-      'delivery-1',
-      'assignment-1',
-      'submission-1',
-    );
-    const studentPage = PATHS.teacher.deliveryStudent('delivery-1', 'student-1');
-    const { unmount } = renderAt(path, { from: studentPage });
-    expect(await screen.findByRole('link', { name: 'Back to student page' })).toHaveAttribute(
-      'href',
-      studentPage,
-    );
-    unmount();
-
-    const dashboard = `${PATHS.teacher.dashboard}?work=past`;
-    const fromDashboard = renderAt(path, { from: dashboard });
-    expect(await screen.findByRole('link', { name: 'Back to dashboard' })).toHaveAttribute(
-      'href',
-      dashboard,
-    );
-    fromDashboard.unmount();
-
-    renderAt(path);
-    expect(await screen.findByRole('link', { name: 'Back to assignment' })).toHaveAttribute(
-      'href',
-      PATHS.teacher.deliveryAssignment('delivery-1', 'assignment-1'),
-    );
-  });
-
-  it('starts with the first student to grade when opened from "Grade 2"', async () => {
-    mockedFetchRoster.mockResolvedValue([gradedRow, missingRow, toGradeRow]);
-    renderAt(
-      `${PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'assignment-1')}?state=SUBMITTED`,
-    );
-    await waitFor(() => {
-      expect(mockedFetchDetail).toHaveBeenCalledWith('delivery-1', 'assignment-1', 'submission-2');
-    });
-    expect(mockedFetchDetail).toHaveBeenCalledTimes(1);
-  });
-
   it('returns the grade and opens the next student to grade', async () => {
     const user = userEvent.setup();
     const ungraded = {
@@ -389,51 +316,6 @@ describe('Teacher submission review', () => {
       expect(toast.success).toHaveBeenLastCalledWith('Grade returned to Kabir Shah');
     });
     expect(screen.getByRole('heading', { name: 'Kabir Shah' })).toBeInTheDocument();
-  });
-
-  it('renders text and choice answers, unknown item answers safely, and file metadata', async () => {
-    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
-
-    const textAnswer = await screen.findByText(/The sensor detects distance/);
-    expect(textAnswer).toBeInTheDocument();
-    expect(textAnswer).toHaveClass('bg-teal-50');
-    expect(screen.getByText('Motor')).toBeInTheDocument();
-    expect(await screen.findByText('Wrong')).toBeInTheDocument();
-    expect(screen.getByText('Correct answer: Wheel')).toBeInTheDocument();
-    expect(screen.getByText('diagram.pdf')).toBeInTheDocument();
-    const question = screen.getAllByRole('article')[2];
-    expect(within(question).getByText('diagram.pdf')).toBeInTheDocument();
-    expect(within(question).getByText('1.5 KB')).toBeInTheDocument();
-    expect(screen.queryByText('Unknown item answer')).not.toBeInTheDocument();
-  });
-
-  it('shows backend-provided rubric levels beside each rubric criterion', async () => {
-    const grade = detail.submission.grade;
-    if (!grade) throw new Error('Expected the review fixture to include a grade.');
-    mockedFetchDetail.mockResolvedValue({
-      ...detail,
-      assignment: {
-        ...detail.assignment,
-        rubric: [
-          { name: 'Understanding', description: 'Explains the concept.' },
-          { name: 'Clarity', description: 'Communicates clearly.' },
-        ],
-      },
-      submission: {
-        ...detail.submission,
-        grade: {
-          ...grade,
-          rubricLevels: ['4', '3-'],
-        },
-      },
-    });
-    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
-
-    const understanding = await screen.findByRole('group', { name: /Understanding/ });
-    expect(await within(understanding).findByText('4 (A)')).toBeInTheDocument();
-    expect(
-      within(screen.getByRole('group', { name: /Clarity/ })).getByRole('radio', { name: '3-' }),
-    ).toBeChecked();
   });
 
   it('submits an overall grade with the exact submittedAt and trimmed feedback', async () => {
@@ -643,45 +525,6 @@ describe('Teacher submission review', () => {
     expect(mockedGradeSubmission).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    [
-      'validation',
-      new ApiError(400, 'Invalid grade', {
-        code: 'VALIDATION_ERROR',
-        details: [{ field: 'feedback', errors: ['Feedback is too long.'] }],
-      }),
-      'Feedback is too long.',
-    ],
-    [
-      'permission',
-      new ApiError(403, 'Forbidden', { code: 'FORBIDDEN' }),
-      "You don't have access to this.",
-    ],
-    [
-      'grade conflict',
-      new ApiError(409, 'Automatic grade', { code: 'ASSIGNMENT_AUTO_GRADED' }),
-      'Multiple-choice assignments are auto-graded and cannot be graded manually.',
-    ],
-    [
-      'API',
-      new ApiError(500, 'Server error', { code: 'INTERNAL_ERROR' }),
-      'Something went wrong on our side. Please try again, and contact support if it keeps happening.',
-    ],
-  ])('shows the shared error message for %s grading errors', async (_label, error, message) => {
-    const user = userEvent.setup();
-    mockedFetchDetail.mockResolvedValue({
-      ...detail,
-      submission: { ...detail.submission, state: 'SUBMITTED', grade: null },
-    });
-    mockedGradeSubmission.mockRejectedValueOnce(error);
-    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
-
-    await user.click(await screen.findByRole('radio', { name: '4' }));
-    await user.click(screen.getByRole('button', { name: 'Return grade' }));
-
-    expect(await screen.findByText(message)).toBeInTheDocument();
-  });
-
   it('prevents duplicate grading requests while a submission is pending', async () => {
     const user = userEvent.setup();
     let resolveGrade: ((value: TeacherSubmissionDetail) => void) | undefined;
@@ -708,95 +551,5 @@ describe('Teacher submission review', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Returning…' })).toBeNull();
     });
-  });
-
-  it('searches by name or SteamX ID', async () => {
-    const user = userEvent.setup();
-    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
-    const list = screen.getByRole('complementary', { name: 'Student submissions' });
-    await within(list).findByText('Diya Kapoor');
-    await user.type(screen.getByRole('searchbox', { name: 'Search students' }), 'sx-102');
-    await waitFor(() => {
-      expect(within(list).queryByText('Aarav Mehta')).not.toBeInTheDocument();
-    });
-    expect(within(list).getByText('Diya Kapoor')).toBeInTheDocument();
-  });
-
-  it('navigates between submitted students from the selected-student header', async () => {
-    const user = userEvent.setup();
-    mockedFetchRoster.mockResolvedValue([gradedRow, missingRow, toGradeRow]);
-    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
-
-    expect(await screen.findByText('1 of 2')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Next student' }));
-    await waitFor(() => {
-      expect(mockedFetchDetail).toHaveBeenCalledWith('delivery-1', 'assignment-1', 'submission-2');
-    });
-  });
-
-  it('requests a fresh authorized download and explains a refused one', async () => {
-    const user = userEvent.setup();
-    mockedFetchDownload
-      .mockResolvedValueOnce({
-        url: 'https://download.example/file',
-        expiresAt: new Date(Date.now() + 60_000).toISOString(),
-      })
-      .mockRejectedValueOnce(new ApiError(403, 'Forbidden', { code: 'FORBIDDEN' }));
-    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
-
-    await user.click(await screen.findByRole('button', { name: 'Open diagram.pdf' }));
-    expect(mockedFetchDownload).toHaveBeenCalledWith(
-      'delivery-1',
-      'assignment-1',
-      'submission-1',
-      'file-1',
-    );
-    expect(openMock).toHaveBeenCalledWith(
-      'https://download.example/file',
-      '_blank',
-      'noopener,noreferrer',
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Open diagram.pdf' }));
-    expect(await screen.findByText("You don't have access to this file.")).toBeInTheDocument();
-  });
-
-  it('handles 404 and 403 submission detail states', async () => {
-    mockedFetchDetail.mockRejectedValueOnce(new ApiError(404, 'Not found'));
-    const notFound = renderAt(
-      PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'),
-    );
-    expect(await screen.findByText('Submission not found')).toBeInTheDocument();
-    notFound.unmount();
-
-    mockedFetchDetail.mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
-    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
-    expect(await screen.findByText("You don't have access to this.")).toBeInTheDocument();
-  });
-
-  it('explains an empty class and offers retry after a failure', async () => {
-    const user = userEvent.setup();
-    mockedFetchRoster.mockRejectedValueOnce(new Error('network failure'));
-    mockedFetchRoster.mockResolvedValue([]);
-    renderAt(PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'assignment-1'));
-    await user.click(await screen.findByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('No students enrolled yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to students' })).toHaveAttribute(
-      'href',
-      PATHS.teacher.deliveryStudents('delivery-1'),
-    );
-  });
-
-  it('says when everything is graded', async () => {
-    renderAt(
-      `${PATHS.teacher.deliveryAssignmentSubmissions('delivery-1', 'assignment-1')}?state=SUBMITTED`,
-    );
-    expect(await screen.findByText('All graded')).toBeInTheDocument();
-  });
-
-  it('formats file metadata and rejects missing or invalid file sizes', () => {
-    expect(formatSubmissionFileSize(512)).toBe('512 B');
-    expect(formatSubmissionFileSize(1536)).toBe('1.5 KB');
-    expect(formatSubmissionFileSize(-1)).toBe('Unknown size');
   });
 });

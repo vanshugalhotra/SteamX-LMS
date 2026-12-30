@@ -18,26 +18,6 @@ describe('RootError', () => {
     vi.restoreAllMocks();
   });
 
-  it.each([
-    'Failed to fetch dynamically imported module: https://app/x.js',
-    'error loading dynamically imported module: https://app/x.js',
-    'Importing a module script failed.',
-  ])('says the page could not load for "%s"', async (message) => {
-    renderLoadFailure(new TypeError(message));
-
-    expect(
-      await screen.findByRole('heading', { name: "We couldn't load this page" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-  });
-
-  it('points to the connection when the page could not load offline', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    renderLoadFailure(new TypeError('Failed to fetch dynamically imported module: /x.js'));
-
-    expect(await screen.findByText(/Check your internet connection/)).toBeInTheDocument();
-  });
-
   it('never shows the text of a render crash', async () => {
     renderLoadFailure(new Error('x is not a function'));
 

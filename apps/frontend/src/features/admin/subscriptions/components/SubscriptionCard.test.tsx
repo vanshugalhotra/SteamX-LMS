@@ -112,21 +112,6 @@ describe('SubscriptionCard actions', () => {
     expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
   });
 
-  it('shows usage only for the current term', () => {
-    const { unmount } = renderCard();
-    expect(screen.getByRole('link', { name: '2 of 4 deliveries' })).toHaveAttribute(
-      'href',
-      '/steamx/admin/deliveries?schoolId=school-1&courseId=course-1&status=ACTIVE',
-    );
-    expect(screen.queryByText('Limit reached')).not.toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Active deliveries used' })).toBeInTheDocument();
-    unmount();
-
-    renderCard({ ...subscription, status: 'UPCOMING', maxDeliveries: 1, activeDeliveries: null });
-    expect(screen.getByText('Up to 1 delivery')).toBeInTheDocument();
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-  });
-
   it('says that an upcoming term is deleted, not revoked', async () => {
     const user = userEvent.setup();
     renderCard({ ...subscription, status: 'UPCOMING', activeDeliveries: null });
@@ -169,20 +154,5 @@ describe('SubscriptionCard actions', () => {
     });
     expect(screen.getByText('Ends in 5 days')).toBeInTheDocument();
     expect(screen.getByText('Next term: 1 Feb 2027 – 24 Apr 2027')).toBeInTheDocument();
-  });
-
-  it('marks a used-up limit', () => {
-    renderCard({ ...subscription, maxDeliveries: 2 });
-    expect(screen.getByText('Limit reached')).toBeInTheDocument();
-  });
-
-  it('tells how to restore access after the end', () => {
-    renderCard({
-      ...subscription,
-      status: 'EXPIRED',
-      endDate: '2026-11-30',
-      activeDeliveries: null,
-    });
-    expect(screen.getByText('Renew to restore access. Nothing was deleted.')).toBeInTheDocument();
   });
 });

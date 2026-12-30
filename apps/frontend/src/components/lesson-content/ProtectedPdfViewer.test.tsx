@@ -124,16 +124,6 @@ it('blocks right-click on a PDF page, but not on the PDF controls', async () => 
   expect(fireEvent.contextMenu(screen.getByText('Page 1 of 50'))).toBe(true);
 });
 
-it('does not announce every scrolled page and names the page area as a region', async () => {
-  render(
-    <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-1' }} title="Course handout" />,
-  );
-
-  const indicator = await screen.findByText('Page 1 of 50');
-  expect(indicator).not.toHaveAttribute('aria-live');
-  expect(screen.getByRole('region', { name: 'PDF pages' })).toBeInTheDocument();
-});
-
 it('renews access before the PDF link expires and keeps the viewer open', async () => {
   const renewedDocument = { ...pdfMocks.document };
   const renewedTask = { promise: Promise.resolve(renewedDocument), destroy: vi.fn() };

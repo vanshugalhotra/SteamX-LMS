@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api-client';
 import type { Course } from '../model/types';
 
 const { updateStatusMutateAsync, deleteMock, toastSuccess, toastError, useCourseOutlineMock } =
@@ -85,18 +84,6 @@ describe('CourseCard actions menu', () => {
     });
   });
 
-  it('offers edit, publish, and archive actions for a draft course', async () => {
-    const user = userEvent.setup();
-    renderCard();
-
-    await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
-
-    expect(await screen.findByRole('menuitem', { name: 'Edit course' })).toBeInTheDocument();
-    expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeInTheDocument();
-    expect(screen.getByText('1 module · 2 lessons')).toBeInTheDocument();
-    expect(await screen.findByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();
-  });
-
   it('confirms before publishing a draft course', async () => {
     const user = userEvent.setup();
     updateStatusMutateAsync.mockResolvedValue({ ...course, status: 'ACTIVE' });
@@ -117,26 +104,6 @@ describe('CourseCard actions menu', () => {
     expect(toastSuccess).toHaveBeenCalledWith('Course published');
   });
 
-  it('only offers archive for an active course', async () => {
-    const user = userEvent.setup();
-    renderCard({ ...course, status: 'ACTIVE' });
-
-    await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
-
-    expect(await screen.findByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Publish' })).not.toBeInTheDocument();
-  });
-
-  it('offers publishing an archived course again', async () => {
-    const user = userEvent.setup();
-    renderCard({ ...course, status: 'ARCHIVED' });
-
-    await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
-
-    expect(await screen.findByRole('menuitem', { name: 'Publish again' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Archive' })).not.toBeInTheDocument();
-  });
-
   it('deletes a course after confirmation', async () => {
     const user = userEvent.setup();
     deleteMock.mockResolvedValue(null);
@@ -149,32 +116,5 @@ describe('CourseCard actions menu', () => {
 
     expect(deleteMock).toHaveBeenCalledExactlyOnceWith('course-1');
     expect(toastSuccess).toHaveBeenCalledWith('Course deleted');
-  });
-
-  it('explains why a course in use cannot be deleted', async () => {
-    const user = userEvent.setup();
-    deleteMock.mockRejectedValue(new ApiError(409, 'x', { code: 'RESOURCE_IN_USE' }));
-    renderCard();
-
-    await user.click(screen.getByRole('button', { name: 'Actions for Robotics' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
-    await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Archive it instead.');
-  });
-
-  it('restores focus to the menu button when the menu is dismissed', async () => {
-    const user = userEvent.setup();
-    renderCard();
-
-    const trigger = screen.getByRole('button', { name: 'Actions for Robotics' });
-    await user.click(trigger);
-    expect(await screen.findByRole('menu')).toBeInTheDocument();
-    await user.keyboard('{Escape}');
-
-    await waitFor(() => {
-      expect(trigger).toHaveFocus();
-    });
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

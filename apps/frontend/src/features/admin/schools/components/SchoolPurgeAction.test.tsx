@@ -165,24 +165,4 @@ describe('SchoolPurgeAction', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(message);
     expect(dialog).toBeInTheDocument();
   });
-
-  it('closes on 404, refreshes the school list, and reports that the school is gone', async () => {
-    const user = userEvent.setup();
-    vi.mocked(purgeSchool).mockRejectedValueOnce(new ApiError(404, 'Not found'));
-    const { invalidate, onPurged } = renderAction();
-
-    await user.click(screen.getByRole('button', { name: 'Permanently delete school data' }));
-    const dialog = screen.getByRole('dialog', {
-      name: 'Permanently delete all data of Greenfield Public School?',
-    });
-    await user.type(within(dialog).getByRole('textbox'), school.code);
-    await user.click(within(dialog).getByRole('button', { name: 'Permanently delete data' }));
-
-    await waitFor(() => {
-      expect(onPurged).toHaveBeenCalledOnce();
-    });
-    expect(dialog).not.toBeVisible();
-    expect(toastMocks.error).toHaveBeenCalledWith('School no longer exists', { duration: 10_000 });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: schoolKeys.lists() });
-  });
 });

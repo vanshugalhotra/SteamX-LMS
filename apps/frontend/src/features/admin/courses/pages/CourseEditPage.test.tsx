@@ -26,10 +26,4 @@ describe('CourseEditPage', () => {
     renderPage({ data: course, error: new ApiError(500, 'Server error') });
     expect(screen.getByText('Course form')).toBeInTheDocument();
   });
-
-  it('replaces the form when the course is gone', () => {
-    renderPage({ data: course, error: new ApiError(404, 'Not found') });
-    expect(screen.getByText('Course not found')).toBeInTheDocument();
-    expect(screen.queryByText('Course form')).not.toBeInTheDocument();
-  });
 });

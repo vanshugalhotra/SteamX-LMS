@@ -42,7 +42,7 @@ export const adminColumns: DataTableColumn<UserListItem>[] = [
     interactive: true,
     header: '',
     width: 'auto',
-    className: 'md:justify-self-end',
+    className: '@3xl:justify-self-end',
     cell: (a) => (
       <ButtonLink to={PATHS.admin.adminEdit(a.id)} variant="ghostPrimary" size="sm">
         <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />

@@ -72,7 +72,7 @@ export const getCredentialResetColumns = ({
     key: 'actions',
     header: '',
     width: 'auto',
-    className: 'md:justify-self-end',
+    className: '@3xl:justify-self-end',
     cell: (user) => (
       <Button
         variant="ghostPrimary"

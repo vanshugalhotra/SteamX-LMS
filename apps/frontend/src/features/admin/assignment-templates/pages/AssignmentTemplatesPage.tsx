@@ -1,8 +1,7 @@
 import { PageTips } from '@/components/ui/page-tips';
 import { useMemo } from 'react';
 import { Plus } from 'lucide-react';
-import { Link } from 'react-router';
-import { Button } from '@/components/ui/button';
+import { ButtonLink } from '@/components/ui/button-link';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { FilterBar } from '@/components/list/FilterBar';
@@ -85,15 +84,16 @@ export function AssignmentTemplatesPage() {
             <p className="mt-1 text-xs">
               A library of reusable templates that teachers can copy into their own courses.
             </p>
-            <Button
+            <ButtonLink
               variant="brand"
-              render={<Link to={PATHS.admin.assignmentTemplateNew} state={returnState} />}
+              to={PATHS.admin.assignmentTemplateNew}
+              state={returnState}
               aria-label="Create assignment template"
-              className="mt-5 rounded-full disabled:opacity-100"
+              className="mt-5 rounded-full"
             >
               <Plus className="size-4" aria-hidden="true" />
               Create template
-            </Button>
+            </ButtonLink>
           </div>
         </div>
       </BrandBackdrop>

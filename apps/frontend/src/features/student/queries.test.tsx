@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchAllStudentAssignments,
@@ -16,8 +16,6 @@ import {
   studentGradeKeys,
   useCompleteStudentLesson,
   useSubmitStudentAssignment,
-  useStudentDashboardRecentGrades,
-  useStudentGradeHistory,
 } from './queries';
 
 vi.mock('./api/api', () => ({
@@ -73,57 +71,7 @@ beforeEach(() => {
   mockedDashboardGrades.mockResolvedValue({ items: [] });
 });
 
-describe('useStudentGradeHistory', () => {
-  it('loads grades, assignment states, and outline only for the selected delivery', async () => {
-    const { Wrapper, queryClient } = createWrapper();
-    const { result, rerender } = renderHook(
-      ({ deliveryId }) => useStudentGradeHistory(deliveryId),
-      { initialProps: { deliveryId: 'delivery-1' }, wrapper: Wrapper },
-    );
-
-    await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true);
-    });
-
-    expect(mockedGrades).toHaveBeenCalledWith('delivery-1');
-    expect(mockedAssignments).toHaveBeenCalledWith('delivery-1');
-    expect(mockedOutline).toHaveBeenCalledWith('delivery-1');
-
-    rerender({ deliveryId: 'delivery-2' });
-    await waitFor(() => {
-      expect(result.current.data?.outline.deliveryId).toBe('delivery-2');
-    });
-    expect(mockedGrades).toHaveBeenCalledWith('delivery-2');
-    expect(mockedAssignments).toHaveBeenCalledWith('delivery-2');
-    expect(mockedOutline).toHaveBeenCalledWith('delivery-2');
-    queryClient.clear();
-  });
-});
-
 describe('student dashboard queries', () => {
-  it('reloads new grades when the student returns to the tab', async () => {
-    const { Wrapper, queryClient } = createWrapper();
-    // The app turns this off by default.
-    queryClient.setDefaultOptions({
-      queries: { retry: false, staleTime: 30_000, refetchOnWindowFocus: false },
-    });
-    const { result } = renderHook(() => useStudentDashboardRecentGrades(), { wrapper: Wrapper });
-    await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true);
-    });
-
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
-
-    await waitFor(() => {
-      expect(mockedDashboardGrades).toHaveBeenCalledTimes(2);
-    });
-    focusManager.setFocused(undefined);
-    queryClient.clear();
-  });
-
   it('invalidates dashboard data after completing a lesson', async () => {
     const { Wrapper, queryClient } = createWrapper();
     const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');

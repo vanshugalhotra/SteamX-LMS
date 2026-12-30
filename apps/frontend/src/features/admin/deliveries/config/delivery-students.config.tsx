@@ -79,7 +79,7 @@ export function getDeliveryEnrollmentColumns(
       header: '',
       // A fixed width keeps the columns in line, since each row has different buttons.
       width: '15rem',
-      className: 'md:justify-self-end',
+      className: '@3xl:justify-self-end',
       cell: (enrollment) =>
         enrollment.status === 'ACTIVE' ? (
           <div className="flex gap-2">

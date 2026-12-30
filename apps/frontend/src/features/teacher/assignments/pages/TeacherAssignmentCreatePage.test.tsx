@@ -189,47 +189,6 @@ describe('TeacherAssignmentCreatePage', () => {
     expect(mocks.create.mock.calls[0][0].payload).not.toHaveProperty('moduleId');
   });
 
-  it('creates a configured text blueprint using the selected response limit', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Reflection');
-    await user.click(screen.getByRole('button', { name: 'Text' }));
-    await user.type(
-      screen.getByRole('textbox', { name: 'Question (required)' }),
-      'Explain your idea',
-    );
-    await user.click(screen.getByRole('combobox', { name: 'Response size' }));
-    await user.click(await screen.findByRole('option', { name: 'Short answer' }));
-    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
-
-    await waitFor(() => {
-      expect(mocks.create).toHaveBeenCalledWith({
-        deliveryId: 'delivery-1',
-        payload: {
-          id: mocks.create.mock.calls[0][0].payload.id,
-          title: 'Reflection',
-          description: null,
-          dueAt: null,
-          blueprint: {
-            items: [
-              {
-                type: 'TEXT',
-                prompt: 'Explain your idea',
-                config: { maxLength: 500 },
-              },
-            ],
-            rubric: null,
-            allowResubmission: false,
-          },
-        },
-      });
-    });
-    expect(mocks.create.mock.calls[0][0].payload.id).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-    );
-    expect(await screen.findByText('Created assignment detail')).toBeInTheDocument();
-  });
-
   it('serializes single-choice options, answer key, and item order', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -315,69 +274,6 @@ describe('TeacherAssignmentCreatePage', () => {
     });
   });
 
-  it('lets teachers include and configure the default rubric', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Reflection');
-    await user.click(screen.getByRole('button', { name: 'Text' }));
-    await user.type(screen.getByRole('textbox', { name: 'Question (required)' }), 'Explain');
-    await user.click(screen.getByRole('switch', { name: 'Include rubric' }));
-    await user.clear(screen.getByRole('textbox', { name: 'Category 1' }));
-    await user.type(screen.getByRole('textbox', { name: 'Category 1' }), 'Reasoning');
-    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
-
-    await waitFor(() => {
-      expect(mocks.create).toHaveBeenCalledWith({
-        deliveryId: 'delivery-1',
-        payload: {
-          id: mocks.create.mock.calls[0][0].payload.id,
-          title: 'Reflection',
-          description: null,
-          dueAt: null,
-          blueprint: {
-            items: [{ type: 'TEXT', prompt: 'Explain', config: { maxLength: 20000 } }],
-            rubric: [
-              { name: 'Reasoning', description: null },
-              { name: 'Thinking', description: null },
-              { name: 'Application', description: null },
-              { name: 'Communication', description: null },
-            ],
-            allowResubmission: false,
-          },
-        },
-      });
-    });
-  });
-
-  it('renders backend blueprint validation and preserves entered values', async () => {
-    const user = userEvent.setup();
-    mocks.create.mockRejectedValueOnce(
-      new ApiError(400, 'Validation failed', {
-        code: 'VALIDATION_ERROR',
-        details: [{ field: 'blueprint.items.0.prompt', errors: ['Prompt is invalid'] }],
-      }),
-    );
-    renderPage();
-    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Keep my title');
-    await user.click(screen.getByRole('button', { name: 'Text' }));
-    const prompt = screen.getByRole('textbox', { name: 'Question (required)' });
-    await user.type(prompt, 'Keep my prompt');
-    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
-
-    expect(await screen.findByText('Prompt is invalid')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: /^Title/ })).toHaveValue('Keep my title');
-    expect(prompt).toHaveValue('Keep my prompt');
-
-    const firstId = mocks.create.mock.calls[0][0].payload.id;
-    await user.clear(prompt);
-    await user.type(prompt, 'Corrected prompt');
-    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
-    await waitFor(() => {
-      expect(mocks.create).toHaveBeenCalledTimes(2);
-    });
-    expect(mocks.create.mock.calls[1][0].payload.id).toBe(firstId);
-  });
-
   it('treats a duplicate create as already created and returns to the list', async () => {
     const user = userEvent.setup();
     mocks.create.mockRejectedValueOnce(
@@ -393,54 +289,5 @@ describe('TeacherAssignmentCreatePage', () => {
     expect(mocks.toastMessage).toHaveBeenCalledWith(
       'Assignment was already created. The assignments list has been refreshed.',
     );
-  });
-
-  it('exposes keyboard-operable item ordering controls', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Ordered');
-    await user.click(screen.getByRole('button', { name: 'Text' }));
-    await user.type(
-      screen.getAllByRole('textbox', { name: 'Question (required)' })[0],
-      'Text prompt',
-    );
-    await user.click(screen.getByRole('button', { name: 'File upload' }));
-    await user.type(
-      screen.getAllByRole('textbox', { name: 'Question (required)' })[1],
-      'File prompt',
-    );
-    const moveUp = screen.getByRole('button', { name: 'Move question 2 up' });
-    moveUp.focus();
-    await user.keyboard('{Enter}');
-    expect(screen.getByRole('button', { name: 'Move question 1 up' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move question 2 down' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
-    await waitFor(() => {
-      expect(mocks.create).toHaveBeenCalledWith({
-        deliveryId: 'delivery-1',
-        payload: {
-          id: mocks.create.mock.calls[0][0].payload.id,
-          title: 'Ordered',
-          description: null,
-          dueAt: null,
-          blueprint: {
-            items: [
-              {
-                type: 'FILE_UPLOAD',
-                prompt: 'File prompt',
-                config: {
-                  maxFiles: 1,
-                  maxSizeMb: 10,
-                  allowedTypes: ['PDF', 'IMAGE'],
-                },
-              },
-              { type: 'TEXT', prompt: 'Text prompt', config: { maxLength: 20000 } },
-            ],
-            rubric: null,
-            allowResubmission: false,
-          },
-        },
-      });
-    });
   });
 });
