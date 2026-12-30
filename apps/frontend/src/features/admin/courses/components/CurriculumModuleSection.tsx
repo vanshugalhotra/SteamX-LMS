@@ -19,9 +19,17 @@ import { getMoveActions } from './move-actions';
 
 type NextStatus = 'ACTIVE' | 'ARCHIVED';
 
+function moduleInfo({ lessons }: CourseOutlineModule): string {
+  if (lessons.length === 0) return 'No lessons';
+  const published = lessons.filter((lesson) => lesson.status === 'ACTIVE').length;
+  return `${plural(lessons.length, 'lesson')} · ${String(published)} published`;
+}
+
 interface CurriculumModuleSectionProps {
   module: CourseOutlineModule;
   courseStatus: ContentStatus;
+  /** Background of the module number, in the colour of the course. */
+  numberClass: string;
   index: number;
   count: number;
   expanded: boolean;
@@ -41,6 +49,7 @@ interface CurriculumModuleSectionProps {
 export function CurriculumModuleSection({
   module,
   courseStatus,
+  numberClass,
   index,
   count,
   expanded,
@@ -73,40 +82,49 @@ export function CurriculumModuleSection({
     <section
       {...dropProps}
       className={cn(
-        'rounded-3xl bg-brand-side p-2',
-        module.status === 'ARCHIVED' && 'opacity-80',
-        isDropTarget && 'ring-2 ring-ring',
+        'overflow-hidden rounded-lg border border-border bg-white',
+        isDropTarget && 'border-primary ring-1 ring-primary',
       )}
     >
-      <div className="flex items-start gap-2 px-2 py-1.5 sm:items-center">
+      <div className="flex items-start gap-2 px-3 py-3 sm:items-center sm:gap-3 sm:px-4">
         <DragHandle disabled={reordering} {...handleProps} />
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           aria-expanded={expanded}
           aria-controls={`module-lessons-${module.id}`}
           aria-label={`Lessons in ${module.title}`}
           onClick={onToggle}
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-brand-navy shadow-sm outline-none hover:bg-gray-100 focus-visible:ring-4 focus-visible:ring-ring/40"
         >
           <ChevronDown
-            className={cn('size-4 transition-transform', !expanded && '-rotate-90')}
+            className={cn(
+              'transition-transform motion-reduce:transition-none',
+              !expanded && '-rotate-90',
+            )}
             aria-hidden="true"
           />
-        </button>
-        <span className="mt-1 grid size-6 shrink-0 place-items-center rounded-full bg-brand-sun text-[10px] font-semibold text-brand-navy sm:mt-0">
+        </Button>
+        <span
+          className={cn(
+            'grid size-9 shrink-0 place-items-center rounded-lg text-sm font-semibold text-neutral-900 tabular-nums max-sm:hidden',
+            module.status === 'ARCHIVED' ? 'bg-neutral-200' : numberClass,
+          )}
+        >
+          <span className="sr-only">Module </span>
           {index + 1}
         </span>
         {/* On phones the badge and button move below the title. */}
-        <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-2">
+        <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="text-[13px] font-semibold break-words">{module.title}</h3>
-            <p className="text-[11px] text-gray-600">{plural(module.lessons.length, 'lesson')}</p>
+            <h3 className="font-sans text-base font-semibold wrap-anywhere">{module.title}</h3>
+            <p className="text-xs text-neutral-600">{moduleInfo(module)}</p>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2 sm:mt-0 sm:shrink-0">
+          <div className="mt-2 flex flex-wrap items-center gap-3 sm:mt-0 sm:shrink-0">
             <CourseStatusBadge status={module.status} />
             {module.status !== 'ARCHIVED' && (
               <Button type="button" size="sm" variant="secondary" onClick={onAddLesson}>
-                <Plus className="size-3.5" aria-hidden="true" />
+                <Plus aria-hidden="true" />
                 Add lesson
               </Button>
             )}
@@ -160,10 +178,10 @@ export function CurriculumModuleSection({
       <ol
         id={`module-lessons-${module.id}`}
         hidden={!expanded}
-        className="mt-2 space-y-2 px-2 pt-2"
+        className="divide-y divide-border border-t border-border"
       >
         {module.lessons.length === 0 ? (
-          <li className="rounded-lg border border-dashed border-neutral-300 bg-white px-4 py-6 text-center text-sm text-neutral-600">
+          <li className="px-4 py-6 text-center text-sm text-neutral-600">
             No lessons in this module yet.
           </li>
         ) : (

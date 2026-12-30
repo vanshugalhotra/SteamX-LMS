@@ -15,13 +15,8 @@ import { CourseStatusDialog } from './CourseStatusDialog';
 
 const statusIcon = { ACTIVE: Check, ARCHIVED: Archive } as const;
 
-interface CourseStatusSectionProps {
-  course: Pick<Course, 'id' | 'title' | 'status'>;
-  /** Only the buttons, for the curriculum header. */
-  compact?: boolean;
-}
-
-export function CourseStatusSection({ course, compact = false }: CourseStatusSectionProps) {
+/** On the edit page, below the form: a status change applies at once, without saving the form. */
+export function CourseStatusSection({ course }: { course: Course }) {
   const [nextStatus, setNextStatus] = useState<CourseStatusTransition | null>(null);
 
   const actionButtons = getAllowedCourseStatusTransitions(course.status).map((status) => {
@@ -31,11 +26,6 @@ export function CourseStatusSection({ course, compact = false }: CourseStatusSec
         key={status}
         type="button"
         variant="secondary"
-        className={
-          compact
-            ? 'rounded-full border border-white bg-white text-brand-navy hover:border-white hover:bg-gray-100 hover:text-brand-navy'
-            : undefined
-        }
         onClick={() => {
           setNextStatus(status);
         }}
@@ -55,19 +45,6 @@ export function CourseStatusSection({ course, compact = false }: CourseStatusSec
       }}
     />
   );
-
-  if (compact) {
-    return (
-      <div
-        role="group"
-        aria-label="Course status actions"
-        className="flex flex-wrap items-center gap-2"
-      >
-        {actionButtons}
-        {dialog}
-      </div>
-    );
-  }
 
   return (
     <section

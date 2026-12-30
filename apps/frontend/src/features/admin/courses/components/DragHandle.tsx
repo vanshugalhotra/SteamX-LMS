@@ -8,7 +8,7 @@ export function DragHandle({ disabled, ...handlers }: DragHandleProps & { disabl
       aria-hidden="true"
       title="Drag to reorder"
       draggable={!disabled}
-      className="hidden shrink-0 cursor-grab text-gray-400 hover:text-gray-600 sm:block"
+      className="relative z-10 hidden shrink-0 cursor-grab text-neutral-400 hover:text-neutral-700 sm:block"
       {...handlers}
     >
       <GripVertical className="size-4" />

@@ -68,6 +68,6 @@ export interface CourseOutlineModule {
 }
 
 export interface CourseOutline {
-  course: Pick<Course, 'id' | 'title' | 'description' | 'status'>;
+  course: Pick<Course, 'id' | 'title' | 'description' | 'thumbnail' | 'status'>;
   modules: CourseOutlineModule[];
 }

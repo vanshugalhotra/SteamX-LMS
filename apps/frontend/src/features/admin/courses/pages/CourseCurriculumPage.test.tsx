@@ -77,6 +77,7 @@ const outline: CourseOutline = {
     id: 'course-1',
     title: 'Science Grade 6',
     description: 'Plants, matter, forces and energy.',
+    thumbnail: { key: 'plant' },
     status: 'ACTIVE',
   },
   modules: [

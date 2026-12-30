@@ -22,7 +22,13 @@ it('shows the new module order at once and restores the old one when saving fail
   const client = new QueryClient();
   const key = courseKeys.outline('course');
   client.setQueryData<CourseOutline>(key, {
-    course: { id: 'course', title: 'Robotics', description: null, status: 'DRAFT' },
+    course: {
+      id: 'course',
+      title: 'Robotics',
+      description: null,
+      thumbnail: { key: 'robot' },
+      status: 'DRAFT',
+    },
     modules: [module('a'), module('b')],
   });
   const order = () => client.getQueryData<CourseOutline>(key)?.modules.map(({ id }) => id);
