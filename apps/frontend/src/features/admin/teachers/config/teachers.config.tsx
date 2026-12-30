@@ -58,7 +58,8 @@ export function getTeacherColumns(
     {
       key: 'status',
       header: 'Status',
-      width: '1.2fr',
+      // Room for the "Temporary password" badge.
+      width: 'minmax(8.5rem, 1.2fr)',
       cell: (t) => <UserAccountBadges user={t} />,
     },
     {

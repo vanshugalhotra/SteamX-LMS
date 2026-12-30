@@ -41,7 +41,7 @@ export function getStudentProgressColumns({
       key: 'student',
       header: 'Student',
       // Room for the avatar and the "Temporary password" badge.
-      width: 'minmax(12rem, 2fr)',
+      width: 'minmax(12.5rem, 2fr)',
       cell: (student) => (
         <NameCell
           id={student.id}
