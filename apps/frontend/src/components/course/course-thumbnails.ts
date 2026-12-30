@@ -20,71 +20,71 @@ export interface CourseThumbnail {
 
 export interface CourseThumbnailStyle {
   label: string;
-  /** Light background for the icons on the course card. */
-  tint: string;
   sky: string;
   hill: string;
   /** Main colour of the picture and of the ground. */
   solid: string;
+  /** The main colour as a background, for the progress bar on the course card. */
+  bar: string;
 }
 
 /** Each picture has its own colour, so students can spot a course by either one. */
 export const COURSE_THUMBNAILS: Record<CourseThumbnailKey, CourseThumbnailStyle> = {
   robot: {
     label: 'Robot',
-    tint: 'bg-teal-100',
     sky: 'bg-teal-200',
     hill: 'fill-teal-300',
     solid: 'fill-teal-500',
+    bar: 'bg-teal-500',
   },
   rocket: {
     label: 'Rocket',
-    tint: 'bg-red-100',
     sky: 'bg-red-200',
     hill: 'fill-red-300',
     solid: 'fill-red-500',
+    bar: 'bg-red-500',
   },
   flask: {
     label: 'Flask',
-    tint: 'bg-coral-100',
     sky: 'bg-coral-200',
     hill: 'fill-coral-300',
     solid: 'fill-coral-500',
+    bar: 'bg-coral-500',
   },
   plant: {
     label: 'Plant',
-    tint: 'bg-green-100',
     sky: 'bg-green-200',
     hill: 'fill-green-300',
     solid: 'fill-green-500',
+    bar: 'bg-green-500',
   },
   planet: {
     label: 'Planet',
-    tint: 'bg-purple-100',
     sky: 'bg-purple-200',
     hill: 'fill-purple-300',
     solid: 'fill-purple-500',
+    bar: 'bg-purple-500',
   },
   palette: {
     label: 'Palette',
-    tint: 'bg-magenta-100',
     sky: 'bg-magenta-200',
     hill: 'fill-magenta-300',
     solid: 'fill-magenta-500',
+    bar: 'bg-magenta-500',
   },
   laptop: {
     label: 'Laptop',
-    tint: 'bg-blue-100',
     sky: 'bg-blue-200',
     hill: 'fill-blue-300',
     solid: 'fill-blue-500',
+    bar: 'bg-blue-500',
   },
   bulb: {
     label: 'Light bulb',
-    tint: 'bg-yellow-100',
     sky: 'bg-yellow-200',
     hill: 'fill-yellow-300',
     solid: 'fill-yellow-500',
+    bar: 'bg-yellow-500',
   },
 };
 

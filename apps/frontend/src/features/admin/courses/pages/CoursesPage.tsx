@@ -20,8 +20,7 @@ import type { Course, CourseStatusFilter } from '../model/types';
 import { useCourses } from '../queries';
 
 const TIPS = [
-  'Publish in order: course, module, lesson.',
-  'To stop offering a course, don’t create new subscriptions. Don’t archive a course while schools are using it.',
+  'Don’t archive a course while schools are using it.',
   'Every school shares the same course. Changes reach all of them at once.',
 ];
 

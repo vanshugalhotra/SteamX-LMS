@@ -114,7 +114,8 @@ const Planet: Art = ({ solid }) => (
 );
 
 const Palette: Art = ({ solid }) => (
-  <>
+  // Moved left, so the brush stays clear of the menu button on narrow cards.
+  <g transform="translate(-14 0)">
     <g transform="rotate(24 480 80)">
       <rect x="477" y="52" width="7" height="62" rx="3" className="fill-neutral-800" />
       <path d="M476 52c-3-12 2-18 4.5-26 3 8 7.5 14 4.5 26z" className={solid} />
@@ -128,7 +129,7 @@ const Palette: Art = ({ solid }) => (
     <circle cx="414" cy="37" r="8.5" className="fill-teal-500" />
     <circle cx="437" cy="53" r="8.5" className="fill-blue-500" />
     <circle cx="362" cy="78" r="8.5" className="fill-coral-500" />
-  </>
+  </g>
 );
 
 const Laptop: Art = ({ solid }) => (
