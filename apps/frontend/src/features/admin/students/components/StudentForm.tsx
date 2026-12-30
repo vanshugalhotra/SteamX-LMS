@@ -280,28 +280,27 @@ export function StudentForm({
         }}
         slip={{
           data: slip,
-          note:
-            notEnrolled ? (
-              <Alert
-                variant="warning"
-                title="Account created, but not enrolled in this delivery."
-                action={
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    loading={retryingEnroll}
-                    onClick={() => void retryEnroll()}
-                  >
-                    Try again
-                  </Button>
-                }
-              >
-                {getErrorMessage(notEnrolled.error)}
-              </Alert>
-            ) : delivery ? undefined : (
-              'Not in any course yet. Add this student to a delivery.'
-            ),
+          note: notEnrolled ? (
+            <Alert
+              variant="warning"
+              title="Account created, but not enrolled in this delivery."
+              action={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={retryingEnroll}
+                  onClick={() => void retryEnroll()}
+                >
+                  Try again
+                </Button>
+              }
+            >
+              {getErrorMessage(notEnrolled.error)}
+            </Alert>
+          ) : delivery ? undefined : (
+            'Not in any course yet. Add this student to a delivery.'
+          ),
           onAddAnother: () => {
             setSlip(null);
             setNotEnrolled(null);
@@ -408,7 +407,7 @@ export function StudentForm({
               )}
             </FormSection>
           ))}
-  
+
         {delivery && (
           <Checkbox
             label="Enroll in this delivery"

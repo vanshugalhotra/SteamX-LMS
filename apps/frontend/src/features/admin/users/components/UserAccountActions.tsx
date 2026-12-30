@@ -43,11 +43,7 @@ interface UserAccountActionsProps {
   isSelf?: boolean;
 }
 
-export function UserAccountActions({
-  user,
-  role,
-  isSelf = false,
-}: UserAccountActionsProps) {
+export function UserAccountActions({ user, role, isSelf = false }: UserAccountActionsProps) {
   const navigate = useNavigate();
   const remove = useDeleteUser();
   const [open, setOpen] = useState<'rename' | 'reset' | 'delete' | null>(null);

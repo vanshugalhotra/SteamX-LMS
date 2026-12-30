@@ -16,16 +16,11 @@ import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
 import { useUserRowActions } from '../../users/use-user-row-actions';
-import {
-  ADMINS_PAGE_SIZE,
-  ADMINS_SEARCH_MAX_LENGTH,
-} from '../config/admins.config';
+import { ADMINS_PAGE_SIZE, ADMINS_SEARCH_MAX_LENGTH } from '../config/admins.config';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('admins');
 
-const TIPS = [
-  'Keep at least two active admins, so nobody is locked out.',
-];
+const TIPS = ['Keep at least two active admins, so nobody is locked out.'];
 
 export function AdminsPage() {
   const list = useUrlListParams();

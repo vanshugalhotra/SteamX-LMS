@@ -259,11 +259,7 @@ export function TeacherForm({
               />
             )}
             {!teacher && !busy && group.id === 'basic' && (
-              <SameNameWarning
-                role="teacher"
-                schoolId={values.schoolId ?? ''}
-                name={checkedName}
-              />
+              <SameNameWarning role="teacher" schoolId={values.schoolId ?? ''} name={checkedName} />
             )}
             {teacher && group.id === 'account' && (
               <Controller

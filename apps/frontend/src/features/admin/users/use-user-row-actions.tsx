@@ -49,30 +49,30 @@ export function useUserRowActions(
         ...(user.id === selfId
           ? []
           : [
-            {
-              label: 'Reset password',
-              icon: KeyRound,
-              onSelect: () => {
-                setResetting(user);
-              },
-            },
-            user.status === 'ACTIVE'
-              ? {
-                  label: 'Deactivate',
-                  icon: UserX,
-                  danger: true,
-                  onSelect: () => {
-                    setDeactivating(user);
-                  },
-                }
-              : {
-                  label: 'Activate',
-                  icon: UserCheck,
-                  disabled: updateStatus.isPending,
-                  onSelect: () => {
-                    void changeStatus(user, 'ACTIVE');
-                  },
+              {
+                label: 'Reset password',
+                icon: KeyRound,
+                onSelect: () => {
+                  setResetting(user);
                 },
+              },
+              user.status === 'ACTIVE'
+                ? {
+                    label: 'Deactivate',
+                    icon: UserX,
+                    danger: true,
+                    onSelect: () => {
+                      setDeactivating(user);
+                    },
+                  }
+                : {
+                    label: 'Activate',
+                    icon: UserCheck,
+                    disabled: updateStatus.isPending,
+                    onSelect: () => {
+                      void changeStatus(user, 'ACTIVE');
+                    },
+                  },
             ]),
       ]}
     />
