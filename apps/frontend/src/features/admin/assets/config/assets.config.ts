@@ -39,23 +39,26 @@ export type AssetTypeFilter = Exclude<AssetType, 'PPTX'> | 'ALL';
 
 export const ASSET_TYPE_FILTERS = [
   { value: 'ALL', label: 'All types' },
-  { value: 'IMAGE', label: 'Images', indicatorClassName: 'bg-teal-500' },
-  { value: 'VIDEO', label: 'Videos', indicatorClassName: 'bg-gray-900' },
-  { value: 'PDF', label: 'PDF', indicatorClassName: 'bg-magenta-800' },
-] satisfies {
-  value: AssetTypeFilter;
-  label: string;
-  indicatorClassName?: string;
-}[];
+  { value: 'IMAGE', label: 'Images' },
+  { value: 'VIDEO', label: 'Videos' },
+  { value: 'PDF', label: 'PDFs' },
+] satisfies { value: AssetTypeFilter; label: string }[];
 
-export const ASSET_FILE_STATUS_FILTERS: { value: 'ALL' | 'FAILED'; label: string }[] = [
-  { value: 'ALL', label: 'All files' },
-  { value: 'FAILED', label: 'Failed' },
+/** UPLOADED is left out: a file passes through it within one request, so it is almost always empty. */
+export type AssetFileStatusFilter = Exclude<AssetFileStatus, 'UPLOADED'> | 'ALL';
+
+/** The words match the badges on the cards. */
+export const ASSET_FILE_STATUS_FILTERS: { value: AssetFileStatusFilter; label: string }[] = [
+  { value: 'ALL', label: 'All assets' },
+  { value: 'READY', label: FILE_STATUS_PRESENTATION.READY.label },
+  { value: 'PROCESSING', label: FILE_STATUS_PRESENTATION.PROCESSING.label },
+  { value: 'UPLOADING', label: FILE_STATUS_PRESENTATION.UPLOADING.label },
+  { value: 'FAILED', label: FILE_STATUS_PRESENTATION.FAILED.label },
 ];
 
 export const ASSET_STATUS_FILTERS: { value: AssetStatus; label: string }[] = [
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'ARCHIVED', label: 'Archived' },
+  { value: 'ACTIVE', label: 'Active assets' },
+  { value: 'ARCHIVED', label: 'Archived assets' },
 ];
 
 /** The backend sorts each key in its natural direction. */

@@ -44,6 +44,41 @@ export function replacementNotice(replacement: AssetReplacement | null): string 
   return null;
 }
 
+/**
+ * What needs attention on a library card, or null when all is well. A live file can have a newer
+ * attempt behind it, which is also why a Ready asset can show up under Processing or Failed.
+ */
+export function libraryNote(
+  asset: Pick<Asset, 'file' | 'replacement'>,
+): { text: string; failed: boolean } | null {
+  const { file, replacement } = asset;
+  if (replacement?.status === 'FAILED') {
+    return { text: 'The new file failed. The current file is still live.', failed: true };
+  }
+  if (replacement?.status === 'UPLOADING') {
+    return {
+      text: 'The new file did not finish uploading. The current file is still live.',
+      failed: false,
+    };
+  }
+  if (isProcessing(replacement?.status)) {
+    return {
+      text: 'A new file is processing. The current file stays live until it is ready.',
+      failed: false,
+    };
+  }
+  if (file?.status === 'FAILED') {
+    return { text: fileFailureMessage(file.lastError), failed: true };
+  }
+  if (file?.status === 'UPLOADING') {
+    return { text: 'The upload did not finish. Open the asset to try again.', failed: false };
+  }
+  if (isProcessing(file?.status)) {
+    return { text: 'You can add it to lessons once it is ready.', failed: false };
+  }
+  return null;
+}
+
 /** Why delete is not offered, or null when it is. The API still has the final say. */
 export function deleteBlockedReason(input: {
   usedInTotal: number;

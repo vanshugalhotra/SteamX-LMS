@@ -8,6 +8,8 @@ interface CardData {
   id: string;
   /** Page the whole card opens. */
   to: string;
+  /** Link state, e.g. from `useReturnState` so the page can link back to this exact list. */
+  state?: unknown;
   content: ReactNode;
   /** Actions shown over the top-right corner, outside the card's link. */
   menu?: ReactNode;
@@ -24,6 +26,8 @@ interface CardListProps<T> {
   /** The query error; drives the message, retry and reference id. */
   error?: unknown;
   loadingLabel: string;
+  /** Height of a loading card. Match it to the real card, so the page does not jump. */
+  skeletonClass?: string;
 }
 
 const gridClass = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3';
@@ -38,12 +42,13 @@ export function CardList<T>({
   empty,
   error,
   loadingLabel,
+  skeletonClass = 'h-92',
 }: CardListProps<T>) {
   if (isPending) {
     return (
       <div className={gridClass} role="status" aria-label={loadingLabel}>
         {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="h-92" />
+          <Skeleton key={i} className={skeletonClass} />
         ))}
       </div>
     );
@@ -68,6 +73,7 @@ export function CardList<T>({
             <li key={card.id} className="relative min-w-0">
               <Link
                 to={card.to}
+                state={card.state}
                 className="group block h-full overflow-hidden rounded-lg border border-border bg-white transition-colors hover:border-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
               >
                 {card.content}
