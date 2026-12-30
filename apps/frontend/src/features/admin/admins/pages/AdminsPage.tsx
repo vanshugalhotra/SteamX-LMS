@@ -7,20 +7,24 @@ import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { Alert } from '@/components/ui/alert';
 import { DataTable } from '@/components/ui/data-table';
+import { useSession } from '@/features/auth/queries';
 import { PATHS } from '@/lib/paths';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
-import { adminColumns, ADMINS_PAGE_SIZE, ADMINS_SEARCH_MAX_LENGTH } from '../config/admins.config';
+import { useUserRowActions } from '../../users/use-user-row-actions';
+import {
+  ADMINS_PAGE_SIZE,
+  ADMINS_SEARCH_MAX_LENGTH,
+  getAdminColumns,
+} from '../config/admins.config';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('admins');
 
 const TIPS = [
   'Keep at least two active admins, so nobody is locked out.',
-  'To block someone, set them to Inactive and reset their password.',
-  'The system sends no emails. Share SteamX IDs and passwords yourself.',
 ];
 
 export function AdminsPage() {
@@ -37,6 +41,9 @@ export function AdminsPage() {
     status,
     sort,
   });
+  const session = useSession();
+  const rowActions = useUserRowActions('admin', PATHS.admin.adminEdit, session?.id);
+  const columns = getAdminColumns(rowActions.menu);
 
   return (
     <div className="space-y-6">
@@ -76,7 +83,7 @@ export function AdminsPage() {
       )}
       <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
         <DataTable
-          columns={adminColumns}
+          columns={columns}
           rows={data?.items}
           getRowId={(a) => a.id}
           getRowLink={(a) => PATHS.admin.adminEdit(a.id)}
@@ -97,6 +104,7 @@ export function AdminsPage() {
           loadingLabel="Loading admins"
         />
       </ListResults>
+      {rowActions.dialogs}
     </div>
   );
 }

@@ -5,4 +5,5 @@ const DEACTIVATE_USER =
 export const DEACTIVATE_DESCRIPTION = {
   teacher: `${DEACTIVATE_USER} They stay on their deliveries. Add another teacher so lessons can be released and work graded.`,
   student: DEACTIVATE_USER,
+  admin: DEACTIVATE_USER,
 } as const;

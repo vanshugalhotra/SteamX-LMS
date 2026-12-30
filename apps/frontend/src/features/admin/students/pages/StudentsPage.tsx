@@ -27,8 +27,6 @@ const STATUS_FILTERS = USER_STATUS_FILTERS('students');
 
 const TIPS = [
   'Search before you add a student. Duplicate accounts can’t be merged.',
-  'A new student has no courses until you add them to a delivery.',
-  'Changing a student’s class doesn’t change their deliveries.',
   'To block someone, set them to Inactive and reset their password.',
 ];
 

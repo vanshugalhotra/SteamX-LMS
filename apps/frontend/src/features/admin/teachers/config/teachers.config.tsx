@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { KeyRound, Power, School, UserRound, type LucideIcon } from 'lucide-react';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { NameCell } from '@/components/ui/name-cell';
+import { formatDate } from '@/lib/date-helper';
 import { SteamxIdCell } from '../../users/components/SteamxIdCell';
 import { UserAccountBadges } from '../../users/components/UserAccountBadges';
 import type { UserListItem } from '../../users/model/types';
@@ -31,7 +32,7 @@ export function getTeacherColumns(
       key: 'teacher',
       header: 'Teacher',
       width: '2fr',
-      cell: (t) => <NameCell id={t.id} name={t.name} className="@max-3xl:pr-12" />,
+      cell: (t) => <NameCell id={t.id} name={t.name} detail={t.email} className="@max-3xl:pr-12" />,
     },
     {
       key: 'steamxId',
@@ -49,19 +50,18 @@ export function getTeacherColumns(
       cell: (t) => schoolName(t.schoolId),
     },
     {
-      key: 'email',
-      header: 'Email',
-      width: '1.6fr',
-      mobileLabel: true,
-      className: 'wrap-anywhere',
-      cell: (t) => t.email ?? '-',
-    },
-    {
       key: 'status',
       header: 'Status',
       // Room for the "Temporary password" badge.
       width: 'minmax(8.5rem, 1.2fr)',
       cell: (t) => <UserAccountBadges user={t} />,
+    },
+    {
+      key: 'createdAt',
+      header: 'Added',
+      width: 'minmax(6.5rem, .8fr)',
+      mobileLabel: true,
+      cell: (t) => formatDate(t.createdAt, 'en-GB'),
     },
     {
       key: 'actions',

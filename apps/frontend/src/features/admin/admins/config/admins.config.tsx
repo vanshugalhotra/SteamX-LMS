@@ -1,9 +1,9 @@
-import { KeyRound, Pencil, Power, UserRound, type LucideIcon } from 'lucide-react';
-import { ButtonLink } from '@/components/ui/button-link';
+import type { ReactNode } from 'react';
+import { KeyRound, Power, UserRound, type LucideIcon } from 'lucide-react';
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { NameCell } from '@/components/ui/name-cell';
-import { PATHS } from '@/lib/paths';
+import { formatDate } from '@/lib/date-helper';
 import { SteamxIdCell } from '../../users/components/SteamxIdCell';
 import { UserAccountBadges } from '../../users/components/UserAccountBadges';
 import {
@@ -16,50 +16,49 @@ import { ADMIN_LIMITS, type AdminFormValues } from '../model/schemas';
 export const ADMINS_PAGE_SIZE = 10;
 export const ADMINS_SEARCH_MAX_LENGTH = 100;
 
-export const adminColumns: DataTableColumn<UserListItem>[] = [
-  {
-    key: 'admin',
-    header: 'Admin',
-    width: '2fr',
-    cell: (a) => <NameCell id={a.id} name={a.name} />,
-  },
-  {
-    key: 'steamxId',
-    interactive: true,
-    header: 'SteamX ID',
-    width: '1.5fr',
-    mobileLabel: true,
-    cell: (a) => <SteamxIdCell steamxId={a.steamxId} />,
-  },
-  {
-    key: 'email',
-    header: 'Email',
-    width: '1.6fr',
-    mobileLabel: true,
-    className: 'wrap-anywhere',
-    cell: (a) => a.email ?? '-',
-  },
-  {
-    key: 'status',
-    header: 'Status',
-    // Room for the "Temporary password" badge.
-    width: 'minmax(8.5rem, 1.2fr)',
-    cell: (a) => <UserAccountBadges user={a} />,
-  },
-  {
-    key: 'actions',
-    interactive: true,
-    header: '',
-    width: 'auto',
-    className: '@3xl:justify-self-end',
-    cell: (a) => (
-      <ButtonLink to={PATHS.admin.adminEdit(a.id)} variant="ghostPrimary" size="sm">
-        <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
-        Edit
-      </ButtonLink>
-    ),
-  },
-];
+export function getAdminColumns(
+  menu: (user: UserListItem) => ReactNode,
+): DataTableColumn<UserListItem>[] {
+  return [
+    {
+      key: 'admin',
+      header: 'Admin',
+      width: '2fr',
+      cell: (a) => <NameCell id={a.id} name={a.name} detail={a.email} className="@max-3xl:pr-12" />,
+    },
+    {
+      key: 'steamxId',
+      interactive: true,
+      header: 'SteamX ID',
+      width: '1.5fr',
+      mobileLabel: true,
+      cell: (a) => <SteamxIdCell steamxId={a.steamxId} />,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      // Room for the "Temporary password" badge.
+      width: 'minmax(8.5rem, 1.2fr)',
+      cell: (a) => <UserAccountBadges user={a} />,
+    },
+    {
+      key: 'createdAt',
+      header: 'Added',
+      width: 'minmax(6.5rem, .8fr)',
+      mobileLabel: true,
+      cell: (a) => formatDate(a.createdAt, 'en-GB'),
+    },
+    {
+      key: 'actions',
+      interactive: true,
+      header: '',
+      width: 'auto',
+      // On a phone it sits beside the name.
+      className: '@max-3xl:absolute @max-3xl:top-3.5 @max-3xl:right-3 @3xl:justify-self-end',
+      cell: menu,
+    },
+  ];
+}
 
 interface AdminFieldGroup {
   id: 'basic' | 'account';

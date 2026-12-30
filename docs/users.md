@@ -56,6 +56,7 @@ trigger). Students have no email. Email is stored lower-case, and email and Stea
   Teachers adding a student don't get it, because they can't list users.
 - **Edit pages**: the form saves details and status. Rename, password reset and delete sit in cards
   below it and apply at once. On your own account only rename is offered.
+- **Row menu** on the lists: edit, reset password, activate or deactivate. Your own row has only edit.
 - **Status counts** on the teacher, student and admin lists follow the school and class filters, not the search.
 - **Class filter** on Students works only together with a school.
 

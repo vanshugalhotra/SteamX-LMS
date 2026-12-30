@@ -210,6 +210,27 @@ describe('Admins pages', () => {
     });
   });
 
+  it('offers reset and deactivate in the list, but not on your own row', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderPage(PATHS.admin.admins);
+    await user.click(screen.getByRole('button', { name: 'Actions for Priya Admin' }));
+    expect(await screen.findByRole('menuitem', { name: 'Reset password' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Deactivate' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Deactivate Priya Admin?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
+    await waitFor(() => {
+      expect(mocks.status).toHaveBeenCalledWith({ id: admin.id, status: 'INACTIVE' });
+    });
+    unmount();
+
+    mocks.useSession.mockReturnValue({ id: admin.id });
+    renderPage(PATHS.admin.admins);
+    await user.click(screen.getByRole('button', { name: 'Actions for Priya Admin' }));
+    expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Reset password' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Deactivate' })).not.toBeInTheDocument();
+  });
+
   it('hides status, reset and delete on your own account', () => {
     mocks.useSession.mockReturnValue({ id: admin.id });
     renderPage(PATHS.admin.adminEdit(admin.id));

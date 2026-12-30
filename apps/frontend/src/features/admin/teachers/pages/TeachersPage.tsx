@@ -25,7 +25,6 @@ const STATUS_FILTERS = USER_STATUS_FILTERS('teachers');
 
 const TIPS = [
   'Search before you add a teacher. Duplicate accounts can’t be merged.',
-  'A teacher sees a course only after you add them to its delivery.',
   'Before you deactivate a teacher, add a replacement to their deliveries.',
 ];
 

@@ -3,6 +3,7 @@ import { KeyRound, Power, School, UserRound, type LucideIcon } from 'lucide-reac
 import type { FieldConfig } from '@/components/form/FormRenderer';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { NameCell } from '@/components/ui/name-cell';
+import { formatDate } from '@/lib/date-helper';
 import { useClassSectionSearch } from '../../class-sections/queries';
 import { useSchoolSearch } from '../../schools/queries';
 import { SteamxIdCell } from '../../users/components/SteamxIdCell';
@@ -46,6 +47,13 @@ export function getStudentColumns(
       header: 'Status',
       width: '1.2fr',
       cell: (s) => <UserAccountBadges user={s} />,
+    },
+    {
+      key: 'createdAt',
+      header: 'Added',
+      width: 'minmax(6.5rem, .8fr)',
+      mobileLabel: true,
+      cell: (s) => formatDate(s.createdAt, 'en-GB'),
     },
     {
       key: 'actions',

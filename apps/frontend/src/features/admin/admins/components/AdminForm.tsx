@@ -21,6 +21,7 @@ import { UserAccountActions } from '../../users/components/UserAccountActions';
 import { UserLivePreview } from '../../users/components/UserLivePreview';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
 import type { CredentialSlipData } from '../../users/model/credential-slip';
+import { DEACTIVATE_DESCRIPTION } from '../../users/model/deactivation';
 import type { User } from '../../users/model/types';
 import { useCreateAdmin, useUpdateUser, useUpdateUserStatus } from '../../users/queries';
 import { getAdminFieldGroups } from '../config/admins.config';
@@ -246,7 +247,7 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
         open={confirmingDeactivation}
         tone="danger"
         title={`Deactivate ${admin?.name ?? 'this admin'}?`}
-        description="They will not be able to sign in until you activate the account again. Nothing is deleted."
+        description={DEACTIVATE_DESCRIPTION.admin}
         confirmLabel="Save and deactivate"
         pending={busy}
         pendingLabel="Saving…"
