@@ -66,6 +66,8 @@ export interface ReleaseLesson {
   released: boolean;
   releasedAt: string | null;
   releasable: boolean;
+  /** When a teacher marked it as taught to the class. Says nothing about each student. */
+  taughtAt: string | null;
 }
 
 export interface ReleaseModule {
@@ -75,6 +77,8 @@ export interface ReleaseModule {
   releaseState: ModuleReleaseState;
   releasedCount: number;
   releasableLessonCount: number;
+  /** Of all `lessons`, also the teacher-only ones. */
+  taughtCount: number;
   lessons: ReleaseLesson[];
 }
 

@@ -13,6 +13,7 @@ describe('getStudentLessonReleaseProgress', () => {
           releaseState: 'PARTIAL',
           releasedCount: 2,
           releasableLessonCount: 2,
+          taughtCount: 0,
           lessons: [
             {
               id: 'student-released',
@@ -22,6 +23,7 @@ describe('getStudentLessonReleaseProgress', () => {
               released: true,
               releasedAt: '2026-11-18T12:00:00.000Z',
               releasable: true,
+              taughtAt: null,
             },
             {
               id: 'student-unreleased',
@@ -31,6 +33,7 @@ describe('getStudentLessonReleaseProgress', () => {
               released: false,
               releasedAt: null,
               releasable: true,
+              taughtAt: null,
             },
             {
               id: 'teacher-only',
@@ -40,6 +43,7 @@ describe('getStudentLessonReleaseProgress', () => {
               released: true,
               releasedAt: '2026-11-18T12:00:00.000Z',
               releasable: false,
+              taughtAt: null,
             },
             {
               id: 'inactive-student',
@@ -49,6 +53,7 @@ describe('getStudentLessonReleaseProgress', () => {
               released: false,
               releasedAt: null,
               releasable: false,
+              taughtAt: null,
             },
           ],
         },

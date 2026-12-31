@@ -536,7 +536,7 @@ describe('Deliveries API (e2e)', () => {
 
   // -------------------- Delete --------------------
 
-  it('deletes an unused delivery together with its teacher stints and lesson releases', async () => {
+  it('deletes an unused delivery together with its teacher stints, lesson releases and taught marks', async () => {
     const { courseId } = await createSubscribedCourse(prisma, schoolA);
     const deliveryId = await createDeliveryRow(prisma, { schoolId: schoolA, courseId });
     await assignTeacherRow(prisma, {
@@ -560,12 +560,16 @@ describe('Deliveries API (e2e)', () => {
     await prisma.deliveryLessonRelease.create({
       data: { schoolId: schoolA, deliveryId, lessonId: lesson.id, courseId },
     });
+    await prisma.deliveryLessonTeaching.create({
+      data: { schoolId: schoolA, deliveryId, lessonId: lesson.id, courseId },
+    });
 
     expect((await call('delete', `/${deliveryId}`)).status).toBe(204);
 
     expect(await prisma.delivery.count({ where: { id: deliveryId } })).toBe(0);
     expect(await prisma.deliveryTeacher.count({ where: { deliveryId } })).toBe(0);
     expect(await prisma.deliveryLessonRelease.count({ where: { deliveryId } })).toBe(0);
+    expect(await prisma.deliveryLessonTeaching.count({ where: { deliveryId } })).toBe(0);
   });
 
   it.each([

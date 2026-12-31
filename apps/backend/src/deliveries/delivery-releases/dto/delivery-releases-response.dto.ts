@@ -24,6 +24,14 @@ export class DeliveryReleaseLessonDto {
 
   @ApiProperty()
   releasable!: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the lesson was marked as taught; null when it is not.',
+  })
+  taughtAt!: Date | null;
 }
 
 export class DeliveryReleaseModuleDto {
@@ -44,6 +52,12 @@ export class DeliveryReleaseModuleDto {
 
   @ApiProperty({ minimum: 0 })
   releasableLessonCount!: number;
+
+  @ApiProperty({
+    minimum: 0,
+    description: 'Listed lessons marked as taught, including teacher-only ones.',
+  })
+  taughtCount!: number;
 
   @ApiProperty({ type: () => [DeliveryReleaseLessonDto] })
   lessons!: DeliveryReleaseLessonDto[];

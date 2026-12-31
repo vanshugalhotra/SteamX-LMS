@@ -287,6 +287,18 @@ CREATE TABLE "delivery_lesson_releases" (
 );
 
 -- CreateTable
+CREATE TABLE "delivery_lesson_teachings" (
+    "delivery_id" UUID NOT NULL,
+    "lesson_id" UUID NOT NULL,
+    "school_id" UUID NOT NULL,
+    "course_id" UUID NOT NULL,
+    "taught_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "taught_by_id" UUID,
+
+    CONSTRAINT "delivery_lesson_teachings_pkey" PRIMARY KEY ("delivery_id","lesson_id")
+);
+
+-- CreateTable
 CREATE TABLE "delivery_enrollments" (
     "id" UUID NOT NULL,
     "school_id" UUID NOT NULL,
@@ -556,6 +568,12 @@ CREATE INDEX "delivery_lesson_releases_lesson_id_idx" ON "delivery_lesson_releas
 CREATE INDEX "delivery_lesson_releases_school_id_idx" ON "delivery_lesson_releases"("school_id");
 
 -- CreateIndex
+CREATE INDEX "delivery_lesson_teachings_lesson_id_idx" ON "delivery_lesson_teachings"("lesson_id");
+
+-- CreateIndex
+CREATE INDEX "delivery_lesson_teachings_school_id_idx" ON "delivery_lesson_teachings"("school_id");
+
+-- CreateIndex
 CREATE INDEX "delivery_enrollments_student_id_status_idx" ON "delivery_enrollments"("student_id", "status");
 
 -- CreateIndex
@@ -725,6 +743,15 @@ ALTER TABLE "delivery_lesson_releases" ADD CONSTRAINT "delivery_lesson_releases_
 
 -- AddForeignKey
 ALTER TABLE "delivery_lesson_releases" ADD CONSTRAINT "delivery_lesson_releases_released_by_id_fkey" FOREIGN KEY ("released_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- AddForeignKey
+ALTER TABLE "delivery_lesson_teachings" ADD CONSTRAINT "delivery_lesson_teachings_delivery_id_school_id_course_id_fkey" FOREIGN KEY ("delivery_id", "school_id", "course_id") REFERENCES "deliveries"("id", "school_id", "course_id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- AddForeignKey
+ALTER TABLE "delivery_lesson_teachings" ADD CONSTRAINT "delivery_lesson_teachings_lesson_id_course_id_fkey" FOREIGN KEY ("lesson_id", "course_id") REFERENCES "lessons"("id", "course_id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- AddForeignKey
+ALTER TABLE "delivery_lesson_teachings" ADD CONSTRAINT "delivery_lesson_teachings_taught_by_id_fkey" FOREIGN KEY ("taught_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 -- AddForeignKey
 ALTER TABLE "delivery_enrollments" ADD CONSTRAINT "delivery_enrollments_delivery_id_school_id_fkey" FOREIGN KEY ("delivery_id", "school_id") REFERENCES "deliveries"("id", "school_id") ON DELETE RESTRICT ON UPDATE RESTRICT;

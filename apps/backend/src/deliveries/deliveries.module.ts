@@ -16,6 +16,9 @@ import { DeliveryEnrollmentsService } from './enrollments/delivery-enrollments.s
 import { DeliveryReleasesController } from './delivery-releases/delivery-releases.controller.js';
 import { DeliveryReleasesRepository } from './delivery-releases/delivery-releases.repository.js';
 import { DeliveryReleasesService } from './delivery-releases/delivery-releases.service.js';
+import { DeliveryTeachingsController } from './delivery-teachings/delivery-teachings.controller.js';
+import { DeliveryTeachingsRepository } from './delivery-teachings/delivery-teachings.repository.js';
+import { DeliveryTeachingsService } from './delivery-teachings/delivery-teachings.service.js';
 
 @Module({
   imports: [PrismaModule, AuditModule, AccessModule, EntitlementModule, SchoolsModule],
@@ -24,6 +27,7 @@ import { DeliveryReleasesService } from './delivery-releases/delivery-releases.s
     DeliveryTeachersController,
     DeliveryEnrollmentsController,
     DeliveryReleasesController,
+    DeliveryTeachingsController,
   ],
   providers: [
     DeliveriesRepository,
@@ -34,6 +38,8 @@ import { DeliveryReleasesService } from './delivery-releases/delivery-releases.s
     DeliveryEnrollmentsService,
     DeliveryReleasesRepository,
     DeliveryReleasesService,
+    DeliveryTeachingsRepository,
+    DeliveryTeachingsService,
   ],
 })
 export class DeliveriesModule {}

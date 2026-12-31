@@ -233,11 +233,12 @@ model User {
   studentProfile StudentProfile?
   teacherProfile TeacherProfile?
 
-  teacherAssignmentsMade    DeliveryTeacher[]       @relation("DeliveryTeacherAssignedBy")
-  teacherAssignmentsRemoved DeliveryTeacher[]       @relation("DeliveryTeacherRemovedBy")
-  enrollmentsMade           DeliveryEnrollment[]    @relation("EnrollmentEnrolledBy")
-  enrollmentsEnded          DeliveryEnrollment[]    @relation("EnrollmentEndedBy")
+  teacherAssignmentsMade    DeliveryTeacher[]        @relation("DeliveryTeacherAssignedBy")
+  teacherAssignmentsRemoved DeliveryTeacher[]        @relation("DeliveryTeacherRemovedBy")
+  enrollmentsMade           DeliveryEnrollment[]     @relation("EnrollmentEnrolledBy")
+  enrollmentsEnded          DeliveryEnrollment[]     @relation("EnrollmentEndedBy")
   releasesMade              DeliveryLessonRelease[]
+  lessonsMarkedTaught       DeliveryLessonTeaching[]
   assignmentsCreated        Assignment[]
   templatesCreated          AssignmentTemplate[]
   submissionsGraded         Submission[]
@@ -388,6 +389,7 @@ model Lesson {
   assignments         Assignment[]
   assignmentTemplates AssignmentTemplate[]
   releases            DeliveryLessonRelease[]
+  teachings           DeliveryLessonTeaching[]
   completions         LessonCompletion[]
   // [CHECK] length(btrim(title)) > 0; position >= 1
   // [CHECK] content_version >= 0.
@@ -534,10 +536,11 @@ model Delivery {
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
-  school      School                  @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  course      Course                  @relation(fields: [courseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  school      School                   @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  course      Course                   @relation(fields: [courseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   teachers    DeliveryTeacher[]
   releases    DeliveryLessonRelease[]
+  teachings   DeliveryLessonTeaching[]
   enrollments DeliveryEnrollment[]
   assignments Assignment[]
   completions LessonCompletion[]
@@ -598,6 +601,27 @@ model DeliveryLessonRelease {
   @@index([lessonId])
   @@index([schoolId])
   @@map("delivery_lesson_releases")
+}
+
+/// A lesson the class was taught. Separate from releases and from each student's completions.
+model DeliveryLessonTeaching {
+  deliveryId String   @map("delivery_id") @db.Uuid
+  lessonId   String   @map("lesson_id") @db.Uuid
+  schoolId   String   @map("school_id") @db.Uuid
+  courseId   String   @map("course_id") @db.Uuid
+  taughtAt   DateTime @default(now()) @map("taught_at") @db.Timestamptz
+  taughtById String?  @map("taught_by_id") @db.Uuid
+
+  delivery Delivery @relation(fields: [deliveryId, schoolId, courseId], references: [id, schoolId, courseId], onDelete: Restrict, onUpdate: Restrict)
+  lesson   Lesson   @relation(fields: [lessonId, courseId], references: [id, courseId], onDelete: Restrict, onUpdate: Restrict)
+  taughtBy User?    @relation(fields: [taughtById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  // [TRG]   BEFORE INSERT: lesson ACTIVE (any audience, released or not); its module ACTIVE; delivery ACTIVE; has_course_access(today); G2 on taught_by.
+  // [RULE]  Undo = delete row.
+
+  @@id([deliveryId, lessonId])
+  @@index([lessonId])
+  @@index([schoolId])
+  @@map("delivery_lesson_teachings")
 }
 
 // ============================================================================

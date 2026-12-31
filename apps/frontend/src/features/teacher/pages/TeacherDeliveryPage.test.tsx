@@ -22,6 +22,7 @@ vi.mock('@/features/deliveries/queries', () => ({
   useUnreleaseDeliveryLesson: () => ({ mutateAsync: mocks.unreleaseLesson, isPending: false }),
   useUnreleaseDeliveryModule: () => ({ mutateAsync: mocks.unreleaseModule, isPending: false }),
   useReleaseDeliveryModule: () => ({ mutateAsync: mocks.releaseModule, isPending: false }),
+  useSetLessonTaught: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 import { TeacherDeliveryPage } from './TeacherDeliveryPage';

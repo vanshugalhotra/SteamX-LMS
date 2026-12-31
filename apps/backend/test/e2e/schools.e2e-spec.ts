@@ -417,6 +417,7 @@ describe('Schools endpoints (e2e)', () => {
         assignments: 0,
         lesson_completions: 0,
         delivery_lesson_releases: 0,
+        delivery_lesson_teachings: 0,
         delivery_enrollments: 0,
         delivery_teachers: 0,
         deliveries: 0,

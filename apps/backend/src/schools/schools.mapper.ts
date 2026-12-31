@@ -13,6 +13,7 @@ export function toSchoolPurgeResponse(counts: Record<string, number>): SchoolPur
     assignments: counts.assignments ?? 0,
     lesson_completions: counts.lesson_completions ?? 0,
     delivery_lesson_releases: counts.delivery_lesson_releases ?? 0,
+    delivery_lesson_teachings: counts.delivery_lesson_teachings ?? 0,
     delivery_enrollments: counts.delivery_enrollments ?? 0,
     delivery_teachers: counts.delivery_teachers ?? 0,
     deliveries: counts.deliveries ?? 0,

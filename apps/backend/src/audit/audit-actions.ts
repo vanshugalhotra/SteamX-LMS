@@ -32,6 +32,8 @@ export const AUDIT_ACTIONS = [
   'delivery.lesson_released',
   'delivery.lesson_unreleased',
   'delivery.module_released',
+  'delivery.lesson_taught',
+  'delivery.lesson_untaught',
   'course.created',
   'course.updated',
   'course.status_changed',

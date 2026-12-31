@@ -14,6 +14,7 @@ const lesson = (
   released: false,
   releasedAt: null,
   releasable: true,
+  taughtAt: null,
   ...over,
 });
 const mod = (id: string, position: number, lessons: ReleaseLesson[]): ReleaseModule => ({
@@ -23,6 +24,7 @@ const mod = (id: string, position: number, lessons: ReleaseLesson[]): ReleaseMod
   releaseState: 'NONE',
   releasedCount: 0,
   releasableLessonCount: lessons.length,
+  taughtCount: 0,
   lessons,
 });
 

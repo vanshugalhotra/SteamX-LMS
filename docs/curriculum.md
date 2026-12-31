@@ -62,7 +62,7 @@ or another one. The lesson and its blocks are written in one transaction, so a f
   one lesson do not change the other.
 - Assets are shared, not duplicated: replacing a file changes it in both lessons. Archived assets are
   copied too, because the source lesson still shows them.
-- Assignments, templates, releases and completions are not copied.
+- Assignments, templates, releases, taught marks and completions are not copied.
 - A missing lesson or module returns `404`. An archived module is accepted, as in create; the admin
   page does not offer it.
 
@@ -72,7 +72,7 @@ or another one. The lesson and its blocks are written in one transaction, so a f
   still references the row:
   - a course: modules, subscriptions, deliveries or templates
   - a module: lessons, assignments or templates
-  - a lesson: blocks, releases, completions, assignments or templates
+  - a lesson: blocks, releases, taught marks, completions, assignments or templates
 - The message does not say which dependency blocked the delete.
 - Deleting leaves a position gap and touches no S3 objects (assets are separate).
 

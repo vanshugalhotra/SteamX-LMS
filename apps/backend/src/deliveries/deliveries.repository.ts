@@ -263,6 +263,7 @@ export class DeliveriesRepository {
 
       await tx.deliveryTeacher.deleteMany({ where: { deliveryId: id } });
       await tx.deliveryLessonRelease.deleteMany({ where: { deliveryId: id } });
+      await tx.deliveryLessonTeaching.deleteMany({ where: { deliveryId: id } });
       await tx.delivery.delete({ where: { id }, select: { id: true } });
       return { id, enrollments: 0, assignments: 0 };
     });

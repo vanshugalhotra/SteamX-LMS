@@ -28,7 +28,8 @@ at `/api/docs`.
   same checks as create. Setting the current status again is a no-op 200.
 - **Delete** (`DELETE /deliveries/:id`): only when the delivery has no enrollments and no
   assignments. Otherwise the response is 409 `RESOURCE_IN_USE`, with the counts in `details`; set the
-  delivery INACTIVE instead. Deleting also removes its teacher stints and lesson releases.
+  delivery INACTIVE instead. Deleting also removes its teacher stints, lesson
+  releases and taught marks.
 
 `guard_delivery_subscription` repeats the course, subscription and cap checks on insert and on
 INACTIVE -> ACTIVE. It locks the current subscription row, so concurrent creates cannot exceed the
@@ -76,6 +77,20 @@ first `releasedAt`. Module release (`POST .../modules/:moduleId`) counts only AC
 (`DELETE .../lessons/:lessonId`) is ungated and keeps completions. Release writes need a usable
 delivery, as enroll does.
 
+## Taught lessons
+
+A teacher or admin (`release.manage`) marks a lesson as taught to the class with
+`PUT /deliveries/:id/teachings/lessons/:lessonId` and undoes it with `DELETE`.
+
+- There is one mark per lesson and delivery, shared by its teachers. A repeat keeps the first date and teacher.
+- Any ACTIVE lesson in an ACTIVE module can be marked, even unreleased or teacher-only (else 409
+  `LESSON_NOT_ACTIVE` or `MODULE_NOT_ACTIVE`). Marking needs a usable delivery; undo is ungated.
+- It is only a record for staff. Students never see it, and it changes no release, progress or grade.
+  Unreleasing a lesson keeps its mark.
+- The release outline returns `taughtAt` per lesson and `taughtCount` per module. Archived lessons are not
+  listed there, so they leave the count.
+- DB: `guard_delivery_lesson_teaching` repeats these checks.
+
 ## Lists
 
 - `GET /deliveries`: `q` matches label, academic year, course title, school name or school code; filters `schoolId`
@@ -109,6 +124,8 @@ Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/ar
   active deliveries only, so inactive cards have none.
 - **Lessons tab**: a switch releases or unreleases one lesson; unreleasing asks first. Only the first module with
   lessons left to release gets the primary button. "Unrelease module" is in the module's menu.
+  "Mark as taught" records that the class was taught the lesson, then shows the date; the lesson page has the same
+  control below the content. Undo asks first, because the date is shared by the delivery's teachers and is lost.
 - **Students tab**: Enrolled shows progress, and a row opens the student. The other tabs show enrollments, as for
   admins. Reset password shows only while the delivery is ACTIVE, the same rule as the API.
 - **Assignments tab**: tab counts are assignments, not submissions, and don't follow the search. A row says when an

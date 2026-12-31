@@ -86,6 +86,7 @@ export const API_ERROR_CODE = {
   LAST_ADMIN_CANNOT_BE_DEACTIVATED: 'LAST_ADMIN_CANNOT_BE_DEACTIVATED',
   LAST_ADMIN_CANNOT_BE_DELETED: 'LAST_ADMIN_CANNOT_BE_DELETED',
   LESSON_ANCHORS_PUBLISHED_ASSIGNMENT: 'LESSON_ANCHORS_PUBLISHED_ASSIGNMENT',
+  LESSON_NOT_ACTIVE: 'LESSON_NOT_ACTIVE',
   LESSON_NOT_RELEASABLE: 'LESSON_NOT_RELEASABLE',
   MODULE_NOT_ACTIVE: 'MODULE_NOT_ACTIVE',
   RELATED_DATA_CONFLICT: 'RELATED_DATA_CONFLICT',
@@ -203,6 +204,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   LAST_ADMIN_CANNOT_BE_DELETED: 'This is the last active admin, so it cannot be deleted.',
   LESSON_ANCHORS_PUBLISHED_ASSIGNMENT:
     'A published assignment is attached to this lesson, so it can’t be teachers only. To hide its content now, keep a copy, then clear the lesson and save.',
+  LESSON_NOT_ACTIVE: 'This lesson is not active.',
   LESSON_NOT_RELEASABLE: 'This lesson cannot be released yet.',
   MODULE_NOT_ACTIVE: 'This module is not active.',
   RELATED_DATA_CONFLICT: 'This change conflicts with related records. Review them and try again.',
