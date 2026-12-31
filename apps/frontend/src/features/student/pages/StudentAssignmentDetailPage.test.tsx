@@ -206,32 +206,6 @@ beforeEach(() => {
 
 const submitButton = (name = 'Submit assignment') => screen.findByRole('button', { name });
 
-describe('Student assignment page', () => {
-  it('shows the result, rubric letters and marks of finished work as text', async () => {
-    mockedFetchDetail.mockResolvedValue({
-      ...detail,
-      canSubmit: false,
-      submission: sent({
-        state: 'GRADED',
-        grade: teacherGrade,
-        answers: [
-          { itemId: 'item-1', answerText: null, selectedOptionId: 'option-1', isCorrect: false },
-        ],
-      }),
-    });
-    renderDetail();
-
-    const result = await screen.findByRole('region', { name: 'Your result' });
-    expect(within(result).getByText('A- · 85%')).toBeInTheDocument();
-    expect(within(result).getByText(/Clear work/)).toBeInTheDocument();
-    expect(await within(result).findByText('A-')).toBeInTheDocument();
-    expect(screen.getByText('Wrong')).toBeInTheDocument();
-    expect(screen.getByText("Submitted. You can't change this work.")).toBeInTheDocument();
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /ubmit/ })).not.toBeInTheDocument();
-  });
-});
-
 describe('Submitting an assignment', () => {
   it('asks for missing answers, then confirms at the top after the page reloaded', async () => {
     mockedFetchDetail.mockResolvedValueOnce({

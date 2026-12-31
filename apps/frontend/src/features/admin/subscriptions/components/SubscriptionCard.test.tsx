@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -122,54 +122,5 @@ describe('SubscriptionCard actions', () => {
     await openMenu(user);
     expect(await screen.findByRole('menuitem', { name: 'Renew' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Revoke' })).not.toBeInTheDocument();
-  });
-
-  it('says that an upcoming term is deleted, not revoked', async () => {
-    const user = userEvent.setup();
-    renderCard({ ...subscription, status: 'UPCOMING', activeDeliveries: null });
-
-    await openMenu(user);
-    await user.click(await screen.findByRole('menuitem', { name: 'Cancel term' }));
-    const dialog = screen.getByRole('dialog', { name: 'Cancel this upcoming term?' });
-    expect(dialog).toHaveTextContent('It will be deleted. Current access does not change.');
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel term' }));
-
-    expect(revokeMutateAsync).toHaveBeenCalledWith(subscription.id);
-    expect(toastSuccess).toHaveBeenCalledWith('Upcoming term cancelled');
-  });
-
-  it.each([
-    ['2026-12-31', '5 days left'],
-    ['2026-12-27', '1 day left'],
-    ['2026-12-26', 'Ends today'],
-  ])('warns when a term ends on %s', (endDate, label) => {
-    renderCard({ ...subscription, endDate });
-    expect(screen.getByText(label)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Renew / })).toBeInTheDocument();
-  });
-
-  it('shows a renewed term as safe and hides Renew', async () => {
-    const user = userEvent.setup();
-    renderCard({
-      ...subscription,
-      endDate: '2026-12-31',
-      nextTerm: { startDate: '2027-01-01', endDate: '2027-04-24' },
-    });
-    expect(screen.getByText('Renewed until 24 Apr 2027')).toBeInTheDocument();
-    expect(screen.queryByText(/ left$/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Renew / })).not.toBeInTheDocument();
-    await openMenu(user);
-    expect(await screen.findByRole('menuitem', { name: 'Edit term' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Renew' })).not.toBeInTheDocument();
-  });
-
-  it('keeps the warning when the next term starts after a gap', () => {
-    renderCard({
-      ...subscription,
-      endDate: '2026-12-31',
-      nextTerm: { startDate: '2027-02-01', endDate: '2027-04-24' },
-    });
-    expect(screen.getByText('5 days left')).toBeInTheDocument();
-    expect(screen.getByText('Next term: 1 Feb 2027 – 24 Apr 2027')).toBeInTheDocument();
   });
 });

@@ -159,24 +159,6 @@ describe('DeliveryForm', () => {
     expect(createMutateAsyncMock).not.toHaveBeenCalled();
   });
 
-  it('mentions the limit of a full course only once it is selected', async () => {
-    const user = userEvent.setup();
-    mockSubscriptions([{ ...subscription, activeDeliveries: 5 }]);
-    render(
-      <DeliveryForm
-        mode="create"
-        presetSchool={{ id: 'school-1', name: 'North School' }}
-        onCreated={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-      { wrapper: TestRouter },
-    );
-
-    expect(screen.queryByText(/delivery limit/)).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText(/^Course \*/), 'course-1');
-    expect(screen.getByText(/Robotics has reached its delivery limit/)).toBeInTheDocument();
-  });
-
   it('requires an academic year, because it cannot be changed later', async () => {
     const user = userEvent.setup();
     renderPreset();

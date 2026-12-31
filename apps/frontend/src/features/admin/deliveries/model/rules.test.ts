@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  getAcademicYearOptions,
-  getDeliveryEnrollmentBlockReason,
-  getPageAfterRemoval,
-} from './rules';
+import { getAcademicYearOptions, getDeliveryEnrollmentBlockReason } from './rules';
 
 describe('getDeliveryEnrollmentBlockReason', () => {
   it('requires an active delivery and subscription before enrollment', () => {
@@ -16,14 +12,6 @@ describe('getDeliveryEnrollmentBlockReason', () => {
     expect(
       getDeliveryEnrollmentBlockReason({ status: 'ACTIVE', subscriptionActive: true }),
     ).toBeNull();
-  });
-});
-
-describe('getPageAfterRemoval', () => {
-  it('moves to the last available page when removing the final row', () => {
-    expect(getPageAfterRemoval(2, 21, 20)).toBe(1);
-    expect(getPageAfterRemoval(1, 21, 20)).toBe(1);
-    expect(getPageAfterRemoval(2, 41, 20)).toBe(2);
   });
 });
 

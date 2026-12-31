@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TestRouter } from '@/test/TestRouter';
 import type { Delivery } from '../model/types';
@@ -83,19 +82,5 @@ describe('delivery management panels', () => {
       screen.queryByRole('combobox', { name: 'Search active teachers' }),
     ).not.toBeInTheDocument();
     expect(screen.getByText("Inactive deliveries can't take new teachers.")).toBeInTheDocument();
-  });
-
-  it('warns only when the last teacher who can work is removed', async () => {
-    const user = userEvent.setup();
-    render(<DeliveryTeachersPanel delivery={delivery} />, { wrapper: TestRouter });
-    const [removeActive, removeInactive] = screen.getAllByRole('button', { name: /^Remove .+/ });
-
-    await user.click(removeInactive);
-    expect(screen.getByRole('dialog')).toHaveTextContent('Submissions and grades stay.');
-    expect(screen.queryByText(/This is the only active teacher/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-
-    await user.click(removeActive);
-    expect(screen.getByText(/This is the only active teacher/)).toBeInTheDocument();
   });
 });

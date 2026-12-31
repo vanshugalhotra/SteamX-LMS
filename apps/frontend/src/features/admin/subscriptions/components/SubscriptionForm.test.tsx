@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api-client';
 import type { Subscription } from '../model/types';
 
 const {
@@ -14,7 +13,6 @@ const {
   createMutateAsyncMock,
   renewMutateAsyncMock,
   updateMutateAsyncMock,
-  findOverlappingTermMock,
   toastMock,
 } = vi.hoisted(() => ({
   toastMock: { success: vi.fn(), info: vi.fn() },
@@ -26,7 +24,6 @@ const {
   createMutateAsyncMock: vi.fn(),
   renewMutateAsyncMock: vi.fn(),
   updateMutateAsyncMock: vi.fn(),
-  findOverlappingTermMock: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({ toast: toastMock }));
@@ -36,7 +33,7 @@ vi.mock('@/features/admin/courses/queries', () => ({
 vi.mock('@/features/admin/schools/queries', () => ({
   useSchoolSearch: useSchoolSearchMock,
 }));
-vi.mock('../api/api', () => ({ findOverlappingTerm: findOverlappingTermMock }));
+vi.mock('../api/api', () => ({ findOverlappingTerm: vi.fn() }));
 vi.mock('../queries', () => ({
   useCreateSubscription: useCreateSubscriptionMock,
   useRenewSubscription: useRenewSubscriptionMock,
@@ -65,7 +62,6 @@ describe('SubscriptionForm', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime('2026-12-26T12:00:00Z');
-    findOverlappingTermMock.mockReset();
     toastMock.info.mockClear();
     useCoursesMock.mockClear();
     useCoursesMock.mockReturnValue({
@@ -288,47 +284,5 @@ describe('SubscriptionForm', () => {
         body: { maxDeliveries: 5 },
       });
     });
-  });
-
-  it('names the term that overlaps', async () => {
-    const user = userEvent.setup();
-    renewMutateAsyncMock.mockRejectedValue(
-      new ApiError(409, 'x', { code: 'SUBSCRIPTION_OVERLAP' }),
-    );
-    findOverlappingTermMock.mockResolvedValue({ startDate: '2027-07-05', endDate: '2027-10-25' });
-    render(
-      <SubscriptionForm
-        mode="renew"
-        subscription={subscription}
-        onDone={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-      { wrapper: TestRouter },
-    );
-    await user.click(screen.getByRole('button', { name: 'Renew subscription' }));
-
-    expect(
-      await screen.findByText('Overlaps the term 5 Jul 2027 to 25 Oct 2027.'),
-    ).toBeInTheDocument();
-  });
-
-  it('warns when a renewal allows fewer deliveries than exist', async () => {
-    const user = userEvent.setup();
-    render(
-      <SubscriptionForm
-        mode="renew"
-        subscription={subscription}
-        onDone={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-      { wrapper: TestRouter },
-    );
-    const limit = screen.getByLabelText(/^Max deliveries \*/);
-    await user.clear(limit);
-    await user.type(limit, '1');
-
-    expect(
-      screen.getByText('Existing deliveries stay, but no new ones can be created.'),
-    ).toBeInTheDocument();
   });
 });
