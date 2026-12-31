@@ -15,6 +15,7 @@ const {
   reorderModulesMutate,
   updateLessonMutateAsync,
   createLessonMutateAsync,
+  copyLessonMutateAsync,
   updateLessonStatusMutateAsync,
   reorderLessonsMutate,
   deleteModuleMock,
@@ -32,6 +33,7 @@ const {
   reorderModulesMutate: vi.fn(),
   updateLessonMutateAsync: vi.fn(),
   createLessonMutateAsync: vi.fn(),
+  copyLessonMutateAsync: vi.fn(),
   updateLessonStatusMutateAsync: vi.fn(),
   reorderLessonsMutate: vi.fn(),
   toastSuccess: vi.fn(),
@@ -40,6 +42,16 @@ const {
 
 vi.mock('../queries', () => ({
   useCourseOutline: useCourseOutlineMock,
+  useCourses: () => ({
+    data: {
+      items: [
+        { id: 'course-1', title: 'Science Grade 6', status: 'ACTIVE' },
+        { id: 'course-2', title: 'Science Grade 7', status: 'DRAFT' },
+      ],
+    },
+    isPending: false,
+    isError: false,
+  }),
   useUpdateCourseStatus: () => ({ mutateAsync: updateStatusMutateAsync, isPending: false }),
 }));
 vi.mock('sonner', () => ({ toast: { success: toastSuccess, error: toastErrorMock } }));
@@ -56,6 +68,7 @@ vi.mock('@/features/admin/modules/queries', () => ({
 vi.mock('@/features/admin/modules/lessons/queries', () => ({
   useDeleteLesson: () => ({ mutateAsync: deleteLessonMock }),
   useCreateLesson: () => ({ mutateAsync: createLessonMutateAsync, isPending: false }),
+  useCopyLesson: () => ({ mutateAsync: copyLessonMutateAsync, isPending: false }),
   useUpdateLesson: () => ({ mutateAsync: updateLessonMutateAsync, isPending: false }),
   useUpdateLessonStatus: () => ({
     mutateAsync: updateLessonStatusMutateAsync,
@@ -157,6 +170,7 @@ describe('CourseCurriculumPage', () => {
     reorderModulesMutate.mockReset();
     updateLessonMutateAsync.mockReset();
     createLessonMutateAsync.mockReset();
+    copyLessonMutateAsync.mockReset();
     updateLessonStatusMutateAsync.mockReset();
     reorderLessonsMutate.mockReset();
     toastSuccess.mockReset();
@@ -271,6 +285,47 @@ describe('CourseCurriculumPage', () => {
     expect(updateLessonMutateAsync).toHaveBeenCalledWith({
       id: 'lesson-1',
       body: { title: 'Plant energy' },
+    });
+  });
+
+  it('copies a lesson into a module of another course', async () => {
+    const user = userEvent.setup();
+    mockOutline();
+    const otherOutline: CourseOutline = {
+      course: { ...outline.course, id: 'course-2', title: 'Science Grade 7' },
+      modules: [
+        { id: 'module-7', title: 'Forces', position: 1, status: 'DRAFT', lessons: [] },
+        { id: 'module-8', title: 'Old module', position: 2, status: 'ARCHIVED', lessons: [] },
+      ],
+    };
+    useCourseOutlineMock.mockImplementation((id: string) => ({
+      data: id === 'course-2' ? otherOutline : outline,
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    }));
+    copyLessonMutateAsync.mockResolvedValue({});
+
+    renderPage();
+    await user.click(
+      screen.getByRole('button', { name: 'Actions for lesson How plants make food' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Copy to a module' }));
+    await user.click(screen.getByRole('combobox', { name: 'Course (required)' }));
+    await user.click(screen.getByRole('option', { name: /Science Grade 7/ }));
+
+    // The module of the first course must not stay chosen.
+    await user.click(screen.getByRole('button', { name: 'Copy lesson' }));
+    expect(copyLessonMutateAsync).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('combobox', { name: 'Module (required)' }));
+    expect(screen.queryByRole('option', { name: /Old module/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: /Forces/ }));
+    await user.click(screen.getByRole('button', { name: 'Copy lesson' }));
+
+    expect(copyLessonMutateAsync).toHaveBeenCalledExactlyOnceWith({
+      id: 'lesson-1',
+      moduleId: 'module-7',
     });
   });
 

@@ -18,6 +18,9 @@ import { API_ERROR } from '../../common/errors/api-errors.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
 import { changeContentStatus } from '../content-status.js';
+import { LessonContentRepository } from '../lesson-content/lesson-content.repository.js';
+import { buildBlockTree } from '../lesson-content/tree/build-block-tree.js';
+import { withNewBlockIds } from '../lesson-content/tree/walk-blocks.js';
 import type { CreateLessonDto } from './dto/create-lesson.dto.js';
 import type { LessonResponseDto } from './dto/lesson-response.dto.js';
 import type { ReorderLessonsDto } from './dto/reorder-lessons.dto.js';
@@ -27,9 +30,10 @@ import { LessonsRepository } from './lessons.repository.js';
 
 @Injectable()
 export class LessonsService {
-  /** Injects lesson persistence and the structured logger. */
+  /** Injects lesson persistence, lesson content reads and the structured logger. */
   constructor(
     private readonly lessons: LessonsRepository,
+    private readonly content: LessonContentRepository,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(LessonsService.name);
@@ -90,6 +94,41 @@ export class LessonsService {
       throw new BadRequestException(API_ERROR.INVALID_ORDER);
     }
     return result.lessons.map((lesson) => toLessonResponse(lesson));
+  }
+
+  // ─────────────────────────────────────────
+  // POST /lessons/:id/copy — Copy a lesson
+  // ─────────────────────────────────────────
+
+  /**
+   * Copies a lesson and its content into a module as a draft.
+   * Archived assets stay in the copy, because the source lesson still shows them too.
+   */
+  async copy(actor: AuthContext, id: string, moduleId: string): Promise<LessonResponseDto> {
+    assertPlatformStaff(actor);
+    // One snapshot, so a save running at the same time is copied fully or not at all.
+    const { lessonVersion: source, blocks } = await this.content.findSnapshot(id);
+    if (!source) {
+      throw new NotFoundException(API_ERROR.NOT_FOUND);
+    }
+    const lesson = await this.lessons.createWithBlocks(
+      moduleId,
+      { title: source.title, audience: source.audience },
+      withNewBlockIds(buildBlockTree(blocks)),
+    );
+    if (!lesson) {
+      throw new NotFoundException(API_ERROR.NOT_FOUND);
+    }
+    this.logger.info(
+      {
+        actorId: actor.userId,
+        sourceLessonId: id,
+        lessonId: lesson.id,
+        moduleId: lesson.moduleId,
+      },
+      'Lesson copied',
+    );
+    return toLessonResponse(lesson);
   }
 
   // ─────────────────────────────────────────

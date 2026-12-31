@@ -103,6 +103,7 @@ Only unused records can be deleted, and a delete can't be undone.
   quickly, keep a copy of its content, then clear the lesson and save.
 - Changing a lesson back to Students shows it at once wherever it was released before.
 - The lesson editor has no autosave. Only one person should edit a lesson at a time.
+- A copied lesson starts as a draft and uses the same files. Replacing a file changes it in both lessons.
 - A lesson can have up to 100 blocks. Checklist ticks are not saved for students.
 
 ## Assets

@@ -43,6 +43,7 @@ interface CurriculumModuleSectionProps {
   onAddLesson: () => void;
   onMoveTo: (toIndex: number) => void;
   onEditLesson: (lesson: CourseOutlineLesson) => void;
+  onCopyLesson: (lesson: CourseOutlineLesson) => void;
   onMoveLesson: (fromIndex: number, toIndex: number) => void;
 }
 
@@ -62,6 +63,7 @@ export function CurriculumModuleSection({
   onAddLesson,
   onMoveTo,
   onEditLesson,
+  onCopyLesson,
   onMoveLesson,
 }: CurriculumModuleSectionProps) {
   const [nextStatus, setNextStatus] = useState<NextStatus | null>(null);
@@ -198,6 +200,9 @@ export function CurriculumModuleSection({
               handleProps={lessonDrag.handleProps(lesson.id)}
               onEdit={() => {
                 onEditLesson(lesson);
+              }}
+              onCopy={() => {
+                onCopyLesson(lesson);
               }}
               onMoveTo={(toIndex) => {
                 onMoveLesson(lessonIndex, toIndex);

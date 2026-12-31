@@ -3,6 +3,7 @@ import { assetKeys } from '@/features/admin/assets/queries';
 import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
 import {
+  copyLesson,
   createLesson,
   deleteLesson,
   fetchLesson,
@@ -64,6 +65,15 @@ export function useCreateLesson() {
   return useMutation({
     mutationFn: ({ moduleId, body }: { moduleId: string; body: CreateLessonPayload }) =>
       createLesson(moduleId, body),
+    onSuccess: invalidate,
+    onError: refreshAfterRefusal(invalidate),
+  });
+}
+
+export function useCopyLesson() {
+  const invalidate = useInvalidateLessons();
+  return useMutation({
+    mutationFn: ({ id, moduleId }: { id: string; moduleId: string }) => copyLesson(id, moduleId),
     onSuccess: invalidate,
     onError: refreshAfterRefusal(invalidate),
   });

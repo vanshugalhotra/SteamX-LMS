@@ -1,4 +1,5 @@
 // Helpers for walking the block tree and turning it into database rows.
+import { randomUUID } from 'node:crypto';
 import type { NormalizedBlock } from '../validation/types.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 
@@ -17,6 +18,21 @@ export function walkBlocks(blocks: NormalizedBlock[], visit: (entry: BlockWithPa
   }
 
   blocks.forEach((block, index) => walk(block, `blocks[${index}]`));
+}
+
+/** Copy the tree with a new ID for every block, because block IDs are unique across all lessons. */
+export function withNewBlockIds(blocks: NormalizedBlock[]): NormalizedBlock[] {
+  const copy = (block: NormalizedBlock): NormalizedBlock => ({
+    ...block,
+    id: randomUUID(),
+    ...(block.columns && {
+      columns: [
+        block.columns[0] && copy(block.columns[0]),
+        block.columns[1] && copy(block.columns[1]),
+      ],
+    }),
+  });
+  return blocks.map(copy);
 }
 
 export type LessonBlockCreateData = {

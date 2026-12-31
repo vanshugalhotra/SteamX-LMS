@@ -1,4 +1,4 @@
-import { Archive, Check, FileText, Pencil, Presentation, Trash2 } from 'lucide-react';
+import { Archive, Check, Copy, FileText, Pencil, Presentation, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +30,7 @@ interface CurriculumLessonRowProps {
   itemProps: { 'data-drag-item': string };
   handleProps: DragHandleProps;
   onEdit: () => void;
+  onCopy: () => void;
   onMoveTo: (toIndex: number) => void;
   onRequestStatus: (status: 'ACTIVE' | 'ARCHIVED') => void;
   onRequestDelete: () => void;
@@ -45,6 +46,7 @@ export function CurriculumLessonRow({
   itemProps,
   handleProps,
   onEdit,
+  onCopy,
   onMoveTo,
   onRequestStatus,
   onRequestDelete,
@@ -114,6 +116,7 @@ export function CurriculumLessonRow({
                 void navigate(PATHS.admin.lessonEdit(lesson.id));
               },
             },
+            { label: 'Copy to a module', icon: Copy, onSelect: onCopy },
             ...(lesson.status !== 'ACTIVE'
               ? [
                   {
