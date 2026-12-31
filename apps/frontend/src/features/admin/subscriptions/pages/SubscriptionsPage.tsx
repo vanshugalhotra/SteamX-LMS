@@ -6,6 +6,7 @@ import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { AsyncSelect } from '@/components/ui/async-select';
+import { cardGridClass } from '@/components/ui/card-styles';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CourseFilter } from '@/features/admin/courses/components/CourseFilter';
 import { useAnySchoolSearch, useSchoolNames } from '@/features/admin/schools/queries';
@@ -26,8 +27,6 @@ const TIPS = [
   'Renew instead of creating a new delivery. Students, work and grades continue.',
   'Revoking is not a pause. Access ends at once.',
 ];
-
-const gridClass = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3';
 
 /** Adds totals to the status tabs. They follow the school and course but not the search text. */
 function useStatusTabs(scope: Pick<SubscriptionListParams, 'schoolId' | 'courseId'>) {
@@ -74,7 +73,6 @@ export function SubscriptionsPage() {
       <FilterBar
         tabs={
           <ListToolbar
-            variant="tabs"
             filters={tabs}
             filter={status}
             onFilterChange={setStatus}
@@ -114,7 +112,7 @@ export function SubscriptionsPage() {
         onPageChange={list.setPage}
       >
         {isPending ? (
-          <div role="status" aria-label="Loading subscriptions" className={gridClass}>
+          <div role="status" aria-label="Loading subscriptions" className={cardGridClass}>
             {Array.from({ length: 6 }, (_, index) => (
               <Skeleton key={index} className="h-88" />
             ))}
@@ -122,7 +120,7 @@ export function SubscriptionsPage() {
         ) : !data ? (
           <ListError error={error} onRetry={() => void refetch()} />
         ) : data.items.length ? (
-          <ul className={gridClass}>
+          <ul className={cardGridClass}>
             {data.items.map((subscription) => (
               <li key={subscription.id} className="min-w-0">
                 <SubscriptionCard subscription={subscription} />

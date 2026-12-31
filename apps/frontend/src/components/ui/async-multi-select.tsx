@@ -4,9 +4,9 @@ import { X } from 'lucide-react';
 import { AsyncSelect, type AsyncOption, type AsyncSelectProps } from './async-select';
 import { Button } from './button';
 
-interface AsyncMultiSelectProps extends Omit<
+interface AsyncMultiSelectProps extends Pick<
   AsyncSelectProps,
-  'value' | 'onChange' | 'initialLabel' | 'onSelectOption'
+  'useSearch' | 'searchContext' | 'placeholder' | 'emptyText' | 'disabled' | 'aria-label'
 > {
   selectedOptions: readonly AsyncOption[];
   onChange: (options: AsyncOption[]) => void;
@@ -21,7 +21,6 @@ export function AsyncMultiSelect({
   selectedLabel = 'Selected options',
   maxSelected,
   disableRemove,
-  excludeValues = [],
   disabled,
   ...selectProps
 }: AsyncMultiSelectProps) {
@@ -53,7 +52,7 @@ export function AsyncMultiSelect({
         value={selectedValue}
         onChange={setSelectedValue}
         onSelectOption={addOption}
-        excludeValues={[...excludeValues, ...selectedIds]}
+        excludeValues={selectedIds}
         disabled={(disabled ?? false) || selectionLimitReached}
       />
       {selectedOptions.length > 0 && (

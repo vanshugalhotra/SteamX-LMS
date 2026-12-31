@@ -11,7 +11,7 @@ import { PATHS } from '@/lib/paths';
 import { DeliverySetupHint } from '../components/DeliverySetupHint';
 import { DeliveryStudentsPanel } from '../components/DeliveryStudentsPanel';
 import { DeliveryTeachersPanel } from '../components/DeliveryTeachersPanel';
-import { useDelivery } from '../queries';
+import { useDelivery } from '@/features/deliveries/queries';
 
 export function DeliveryManagementPage() {
   const { id = '', kind = '' } = useParams();

@@ -24,16 +24,6 @@ export function formatDayMonthYear(value: string): string {
     : formatDate(dateTime, 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-/** For example "25 Dec, 3:05 pm" (en-IN, no year). */
-export function formatDayMonthTime(date: string): string {
-  return formatDate(date, 'en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
-
 const DAY_MS = 86_400_000;
 
 /** Calendar days between two local midnights, negative when `to` is earlier. */

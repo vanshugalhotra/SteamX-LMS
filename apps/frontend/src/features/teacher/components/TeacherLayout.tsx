@@ -116,8 +116,6 @@ export function TeacherLayout() {
               items={[...PAGES, ...deliveryPages(deliveries)]}
               quickActions={PAGES}
               listSearches={listSearches(deliveries)}
-              placeholder="Search or jump to a page"
-              ariaLabel="Search or jump to a page"
               className="min-w-0 justify-self-center"
             />
             <AccountMenu />

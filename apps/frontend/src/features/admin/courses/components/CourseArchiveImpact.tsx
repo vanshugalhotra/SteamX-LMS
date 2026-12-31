@@ -1,6 +1,6 @@
 /** Shows what archiving a course affects. Mount it only while the archive dialog is open. */
 import { Alert } from '@/components/ui/alert';
-import { useDeliveries } from '@/features/admin/deliveries/queries';
+import { useDeliveries } from '@/features/deliveries/queries';
 import { useSubscriptions } from '@/features/admin/subscriptions/queries';
 import { useCourseOutline } from '../queries';
 

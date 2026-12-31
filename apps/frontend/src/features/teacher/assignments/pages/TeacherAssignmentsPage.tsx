@@ -110,7 +110,6 @@ export function TeacherAssignmentsPage() {
         <FilterBar
           tabs={
             <ListToolbar
-              variant="tabs"
               filters={tabs}
               filter={view}
               onFilterChange={setView}

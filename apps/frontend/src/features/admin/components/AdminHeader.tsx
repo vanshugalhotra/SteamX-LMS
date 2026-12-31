@@ -79,9 +79,6 @@ export function AdminHeader({ menuOpen, menuButtonRef, onMenuOpen }: AdminHeader
           items={PAGES}
           quickActions={QUICK_ACTIONS}
           listSearches={LIST_SEARCHES}
-          placeholder="Search or jump to a page"
-          ariaLabel="Search or jump to a page"
-          currentPageLabel="Current page"
           className="min-w-0 max-w-130 justify-self-center"
         />
         <div className="flex shrink-0 items-center justify-self-end">

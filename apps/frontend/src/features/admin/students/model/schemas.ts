@@ -1,10 +1,9 @@
 import { z } from 'zod';
+import { atMost } from '@/lib/form-values';
 import { newPasswordSchema } from '@/lib/password-policy';
 
 /** Longest value per field; mirrors the backend CreateStudentDto. */
 export const STUDENT_LIMITS = { name: 120, guardianName: 120 } as const;
-
-const atMost = (max: number) => `Use at most ${String(max)} characters`;
 
 const base = {
   name: z

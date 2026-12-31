@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, X } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { Logo } from '@/components/Logo';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
+import { PortalSidebar, SidebarCloseButton } from '@/components/PortalSidebar';
 import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
-import { keepFocusInside } from '@/lib/use-portal-drawer';
 import { cn } from '@/lib/utils';
 import { ADMIN_NAV, isNavItemActive, matchesPath, type NavChild, type NavItem } from '../nav';
 import { PortalIcon } from '@/components/PortalIcon';
@@ -162,7 +162,6 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [compact, setCompact] = useState(readCompact);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
 
   // On a short screen the current page can be below the visible part of the list.
@@ -171,10 +170,6 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' });
   }, [pathname, compact, isOpen]);
-
-  useEffect(() => {
-    if (isOpen) closeButtonRef.current?.focus();
-  }, [isOpen]);
 
   const toggle = (id: string) => {
     setCollapsed((prev) => {
@@ -186,156 +181,117 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
   };
 
   return (
-    <>
-      {isOpen && (
-        <button
-          type="button"
-          aria-label="Close navigation menu"
-          onClick={onClose}
-          tabIndex={-1}
-          className="fixed inset-0 z-20 bg-black/45 lg:hidden"
-        />
-      )}
-      <aside
-        onKeyDown={isOpen ? keepFocusInside : undefined}
-        id="admin-navigation"
-        role={isOpen ? 'dialog' : undefined}
-        aria-modal={isOpen ? true : undefined}
-        aria-label="Admin navigation"
+    <PortalSidebar
+      id="admin-navigation"
+      label="Admin navigation"
+      isOpen={isOpen}
+      onClose={onClose}
+      compact={compact}
+      onCompactChange={(next) => {
+        setCompact(next);
+        saveCompact(next);
+      }}
+      className={cn('shadow-xl lg:w-68 lg:shadow-none', compact && 'lg:w-20')}
+    >
+      <div
         className={cn(
-          'fixed inset-y-0 left-0 z-30 flex w-72 flex-col border-r border-gray-200 bg-white shadow-xl transition-[transform,visibility,width] duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:h-svh lg:w-68 lg:shrink-0 lg:translate-x-0 lg:visible lg:shadow-none',
-          isOpen ? 'visible translate-x-0' : 'invisible -translate-x-full',
-          compact && 'lg:w-20',
+          'flex min-h-0 flex-1 flex-col gap-2.5 px-3 pt-3 lg:px-4 lg:pt-4',
+          compact && 'lg:px-0',
         )}
       >
         <div
           className={cn(
-            'flex min-h-0 flex-1 flex-col gap-2.5 px-3 pt-3 lg:px-4 lg:pt-4',
-            compact && 'lg:px-0',
+            'flex min-h-19 shrink-0 items-center justify-between gap-2',
+            compact && 'lg:justify-center',
           )}
         >
-          <div
-            className={cn(
-              'flex min-h-19 shrink-0 items-center justify-between gap-2',
-              compact && 'lg:justify-center',
-            )}
-          >
-            <Logo collapsed={compact} className="w-52" />
-            <div className={cn('flex shrink-0 items-center gap-2', compact && 'lg:hidden')}>
-              <button
-                ref={closeButtonRef}
-                type="button"
-                aria-label="Close menu"
-                onClick={onClose}
-                className="grid size-9 shrink-0 place-items-center rounded-lg text-gray-900 outline-none hover:bg-gray-200 focus-visible:ring-4 focus-visible:ring-ring/40 lg:hidden"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-          <nav
-            ref={navRef}
-            id="admin-navigation-list"
-            aria-label="Admin"
-            className={cn(
-              // Reaches the sidebar's edges, so the scrollbar sits on the border, not next to the items.
-              'scrollbar-subtle -mx-3 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1 pb-3 pl-3 [scrollbar-gutter:stable] lg:-mx-4 lg:mt-1 lg:pr-2 lg:pl-4',
-              compact && 'lg:mx-0 lg:gap-1 lg:px-0 lg:[scrollbar-gutter:stable_both-edges]',
-            )}
-          >
-            {ADMIN_NAV.map((group) => {
-              const hasCurrent = group.items.some((item) => isNavItemActive(pathname, item));
-              // Keep the current section visible on desktop, and every icon in the compact rail.
-              const isCollapsed = !compact && !hasCurrent && collapsed.has(group.id);
-              const panelId = `admin-nav-${group.id}`;
+          <Logo collapsed={compact} className="w-52" />
+          <SidebarCloseButton isOpen={isOpen} onClose={onClose} />
+        </div>
+        <nav
+          ref={navRef}
+          aria-label="Admin"
+          className={cn(
+            // Reaches the sidebar's edges, so the scrollbar sits on the border, not next to the items.
+            'scrollbar-subtle -mx-3 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1 pb-3 pl-3 [scrollbar-gutter:stable] lg:-mx-4 lg:mt-1 lg:pr-2 lg:pl-4',
+            compact && 'lg:mx-0 lg:gap-1 lg:px-0 lg:[scrollbar-gutter:stable_both-edges]',
+          )}
+        >
+          {ADMIN_NAV.map((group) => {
+            const hasCurrent = group.items.some((item) => isNavItemActive(pathname, item));
+            // Keep the current section visible on desktop, and every icon in the compact rail.
+            const isCollapsed = !compact && !hasCurrent && collapsed.has(group.id);
+            const panelId = `admin-nav-${group.id}`;
 
-              return (
-                <div
-                  key={group.id}
-                  className={cn(
-                    group.label && 'lg:mt-4',
-                    compact && group.label && 'lg:border-t lg:border-gray-200 lg:pt-2',
-                  )}
-                >
-                  {group.label && (
-                    <>
-                      <p className="px-3 pt-2.5 pb-1 text-[15px] font-bold text-brand-navy lg:hidden">
-                        {group.label}
-                      </p>
-                      <button
-                        type="button"
-                        aria-expanded={!isCollapsed}
-                        aria-controls={panelId}
-                        disabled={hasCurrent}
-                        onClick={() => {
-                          toggle(group.id);
-                        }}
+            return (
+              <div
+                key={group.id}
+                className={cn(
+                  group.label && 'lg:mt-4',
+                  compact && group.label && 'lg:border-t lg:border-gray-200 lg:pt-2',
+                )}
+              >
+                {group.label && (
+                  <>
+                    <p className="px-3 pt-2.5 pb-1 text-[15px] font-bold text-brand-navy lg:hidden">
+                      {group.label}
+                    </p>
+                    <button
+                      type="button"
+                      aria-expanded={!isCollapsed}
+                      aria-controls={panelId}
+                      disabled={hasCurrent}
+                      onClick={() => {
+                        toggle(group.id);
+                      }}
+                      className={cn(
+                        'hidden w-full items-center justify-between rounded-lg px-3 pt-2.5 pb-1 text-[15px] font-bold text-brand-navy outline-none focus-visible:ring-4 focus-visible:ring-ring/40 lg:flex',
+                        compact && 'lg:hidden',
+                      )}
+                    >
+                      <span className={cn(compact && 'lg:sr-only')}>{group.label}</span>
+                      <span className="mx-2 h-px flex-1 bg-gray-200" aria-hidden="true" />
+                      <ChevronDown
                         className={cn(
-                          'hidden w-full items-center justify-between rounded-lg px-3 pt-2.5 pb-1 text-[15px] font-bold text-brand-navy outline-none focus-visible:ring-4 focus-visible:ring-ring/40 lg:flex',
+                          'size-3 transition-transform motion-reduce:transition-none',
+                          isCollapsed && '-rotate-90',
                           compact && 'lg:hidden',
                         )}
-                      >
-                        <span className={cn(compact && 'lg:sr-only')}>{group.label}</span>
-                        <span className="mx-2 h-px flex-1 bg-gray-200" aria-hidden="true" />
-                        <ChevronDown
-                          className={cn(
-                            'size-3 transition-transform motion-reduce:transition-none',
-                            isCollapsed && '-rotate-90',
-                            compact && 'lg:hidden',
-                          )}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </>
-                  )}
-                  <div
-                    id={panelId}
-                    className={cn('flex flex-col gap-0.5', isCollapsed && 'lg:hidden')}
-                  >
-                    {group.items.map((item) => (
-                      <SidebarItem
-                        key={item.label}
-                        item={item}
-                        pathname={pathname}
-                        compact={compact}
+                        aria-hidden="true"
                       />
-                    ))}
-                  </div>
+                    </button>
+                  </>
+                )}
+                <div
+                  id={panelId}
+                  className={cn('flex flex-col gap-0.5', isCollapsed && 'lg:hidden')}
+                >
+                  {group.items.map((item) => (
+                    <SidebarItem
+                      key={item.label}
+                      item={item}
+                      pathname={pathname}
+                      compact={compact}
+                    />
+                  ))}
                 </div>
-              );
-            })}
-          </nav>
-        </div>
-        <div
-          role="group"
-          aria-label="Admin account actions"
-          className={cn('shrink-0 border-t border-border p-3 lg:px-4', compact && 'lg:px-0')}
-        >
-          {compact ? (
-            <LogoutButton iconOnly className="mx-auto hidden lg:grid" />
-          ) : (
-            <PortalSidebarAccount className="hidden lg:flex" />
-          )}
-          <LogoutButton className="w-full lg:hidden" />
-        </div>
-        <button
-          type="button"
-          aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-          aria-expanded={!compact}
-          aria-controls="admin-navigation-list"
-          title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-          onClick={() => {
-            setCompact(!compact);
-            saveCompact(!compact);
-          }}
-          className="absolute top-9 -right-3.5 z-50 hidden size-7 place-items-center rounded-full border border-gray-200 bg-white text-brand-navy shadow-md outline-none transition-colors hover:border-brand-coral hover:text-brand-coral focus-visible:ring-4 focus-visible:ring-ring/40 lg:grid"
-        >
-          <ChevronLeft
-            className={cn('size-3.5 transition-transform', compact && 'rotate-180')}
-            aria-hidden="true"
-          />
-        </button>
-      </aside>
-    </>
+              </div>
+            );
+          })}
+        </nav>
+      </div>
+      <div
+        role="group"
+        aria-label="Admin account actions"
+        className={cn('shrink-0 border-t border-border p-3 lg:px-4', compact && 'lg:px-0')}
+      >
+        {compact ? (
+          <LogoutButton iconOnly className="mx-auto hidden lg:grid" />
+        ) : (
+          <PortalSidebarAccount className="hidden lg:flex" />
+        )}
+        <LogoutButton className="w-full lg:hidden" />
+      </div>
+    </PortalSidebar>
   );
 }

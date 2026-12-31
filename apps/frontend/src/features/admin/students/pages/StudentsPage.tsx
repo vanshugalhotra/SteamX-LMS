@@ -64,7 +64,6 @@ export function StudentsPage() {
       <FilterBar
         tabs={
           <ListToolbar
-            variant="tabs"
             filters={filters}
             filter={status}
             onFilterChange={setStatus}

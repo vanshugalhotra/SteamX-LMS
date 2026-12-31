@@ -1,11 +1,10 @@
 import { z } from 'zod';
+import { atMost } from '@/lib/form-values';
 import { newPasswordSchema } from '@/lib/password-policy';
 import { adminSteamxIdSchema } from '../../users/model/admin-steamx-id';
 
 /** Longest value per field; mirrors the backend CreateAdminDto. */
 export const ADMIN_LIMITS = { name: 120, email: 254 } as const;
-
-const atMost = (max: number) => `Use at most ${String(max)} characters`;
 
 const base = {
   name: z

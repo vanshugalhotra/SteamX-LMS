@@ -1,0 +1,130 @@
+/* ---------- sidebar ---------- */
+.le-cd {
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: var(--lx-side);
+  padding: 14px;
+}
+.le-cd header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.le-cd h2 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+/* On wide screens the panel stays next to the block being edited. */
+@media (min-width: 1001px) {
+  .le-side {
+    position: sticky;
+    top: calc(var(--lx-sticky-offset, 0px) + 18px);
+  }
+  .le-cd-outline nav {
+    max-height: max(180px, calc(100vh - var(--lx-sticky-offset, 0px) - 400px));
+    overflow-y: auto;
+  }
+}
+.le-cd-outline nav {
+  margin: 0 -6px;
+  padding: 2px;
+}
+.le-ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.le-ol a {
+  --k: var(--lx-mute);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  padding: 5px 8px 5px 5px;
+  color: var(--color-neutral-700);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.le-ol a:hover {
+  background: var(--lx-chip);
+}
+.le-ol a[aria-current] {
+  background: var(--lx-app);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--lx-ink) 12%, transparent);
+  color: var(--lx-ink);
+  font-weight: 600;
+}
+.le-ol .le-tp {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  color: var(--lx-ink);
+}
+.le-ol .le-tp .lx-i {
+  width: 14px;
+  height: 14px;
+}
+.le-ol-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.le-ol a > .lx-i {
+  flex: none;
+  margin-left: auto;
+  color: var(--lx-erc);
+}
+.le-toc {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+  border-top: 1px solid var(--lx-line);
+  padding-top: 12px;
+  color: var(--color-neutral-600);
+  font-size: 11px;
+}
+.le-toc p {
+  margin: 0;
+}
+.le-toc b {
+  display: block;
+  color: var(--lx-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.le-toc > .lx-i {
+  flex: none;
+  margin-top: 1px;
+}
+.le-toc[data-on='true'] > .lx-i {
+  color: var(--color-success);
+}
+.le-tips {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  color: var(--color-neutral-600);
+  font-size: 12px;
+  list-style: none;
+}
+.le-tips li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.le-tips .lx-i {
+  flex: none;
+  margin-top: 1px;
+  color: var(--lx-mute);
+}

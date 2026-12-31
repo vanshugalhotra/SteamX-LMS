@@ -103,7 +103,6 @@ export function CredentialResetsPage() {
         <FilterBar
           tabs={
             <ListToolbar
-              variant="tabs"
               filters={roleTabs}
               filter={role}
               onFilterChange={setRole}
@@ -182,7 +181,6 @@ export function CredentialResetsPage() {
       {resetTarget && (
         <ResetCredentialDialog
           user={resetTarget}
-          open
           onClose={() => {
             setResetTarget(null);
           }}

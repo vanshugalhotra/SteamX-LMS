@@ -1,6 +1,6 @@
 /** Shows what is still running in a school. Mount it only while the deactivate dialog is open. */
 import { useQuery } from '@tanstack/react-query';
-import { deliveriesQueryOptions } from '@/features/admin/deliveries/queries';
+import { deliveriesQueryOptions } from '@/features/deliveries/queries';
 import { subscriptionsQueryOptions } from '@/features/admin/subscriptions/queries';
 import { usersQueryOptions } from '@/features/admin/users/queries';
 

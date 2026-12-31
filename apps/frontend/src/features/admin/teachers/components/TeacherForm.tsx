@@ -5,16 +5,11 @@ import { toast } from 'sonner';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { FormSection } from '@/components/form/FormSection';
-import type { ActionFailure } from '@/components/ui/error-state';
-import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
-import { useFocusFirstError } from '@/lib/use-focus-first-error';
+import { toNull } from '@/lib/form-values';
 import { meetsPasswordRules } from '@/lib/password-policy';
-import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
-import { getUserFieldErrors } from '../../users/model/form-errors';
 import type { User } from '../../users/model/types';
-import type { CredentialSlipData } from '../../users/model/credential-slip';
 import { useCreateTeacher } from '../../users/queries';
-import { useSaveUser } from '../../users/use-save-user';
+import { useUserFormSave } from '../../users/use-user-form-save';
 import { SameNameWarning } from '../../users/components/SameNameWarning';
 import { UserFormShell } from '../../users/components/UserFormShell';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
@@ -22,8 +17,6 @@ import { TeacherDeliveriesPanel } from './TeacherDeliveriesPanel';
 import { TeacherLivePreview } from './TeacherLivePreview';
 import { getTeacherFieldGroups } from '../config/teachers.config';
 import { createTeacherSchema, editTeacherSchema, type TeacherFormValues } from '../model/schemas';
-
-const toNull = (value: string) => (value === '' ? null : value);
 
 function toDefaults(teacher?: User, schoolName = '', presetSchoolId = ''): TeacherFormValues {
   return {
@@ -56,30 +49,22 @@ export function TeacherForm({
   onCancel,
 }: TeacherFormProps) {
   const create = useCreateTeacher();
-  const { saveUser, isSaving } = useSaveUser();
-  const createAttempt = useCreateAttemptId();
-  const [formError, setFormError] = useState<ActionFailure | null>(null);
-  // Set after create; the page closes only once the slip is dismissed.
-  const [slip, setSlip] = useState<CredentialSlipData | null>(null);
   const [selectedSchool, setSelectedSchool] = useState(presetSchool);
   // The name as it was when the admin left the field; a duplicate check runs on it.
   const [checkedName, setCheckedName] = useState('');
-  const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
 
-  const {
-    register,
-    control,
-    handleSubmit,
-    reset,
-    setError,
-    setValue,
-    getValues,
-    formState: { errors, dirtyFields, isDirty, isSubmitting },
-  } = useForm<TeacherFormValues>({
+  const form = useForm<TeacherFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(teacher ? editTeacherSchema : createTeacherSchema),
     defaultValues: toDefaults(teacher, schoolName, presetSchool?.id),
   });
+  const {
+    register,
+    control,
+    reset,
+    getValues,
+    formState: { errors, dirtyFields, isDirty, isSubmitting },
+  } = form;
 
   // Newer server data (refetch, rename, late school name) updates only the untouched fields.
   // Not the `resetOptions` option: that would also keep edits through every other reset().
@@ -87,11 +72,38 @@ export function TeacherForm({
     if (teacher) reset(toDefaults(teacher, schoolName), { keepDirtyValues: true });
   }, [teacher, schoolName, reset]);
 
-  const busy = isSubmitting || create.isPending || isSaving;
-  // The page behind an open dialog can't take focus either.
-  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>(
-    busy || confirmingDeactivation,
-  );
+  const { busy, formRef, formError, onSubmit, slip, closeSlip, deactivation } = useUserFormSave({
+    user: teacher,
+    form,
+    fields: Object.keys(toDefaults()) as (keyof TeacherFormValues)[],
+    statusChanged: Boolean(dirtyFields.status),
+    isCreating: create.isPending,
+    toUpdate: (values) => ({
+      name: values.name,
+      email: toNull(values.email),
+      primaryAssignment: toNull(values.primaryAssignment),
+    }),
+    create: (values, id) =>
+      create.mutateAsync({
+        id,
+        name: values.name,
+        password: values.password,
+        email: toNull(values.email),
+        primaryAssignment: toNull(values.primaryAssignment),
+        schoolId: values.schoolId,
+      }),
+    onCreated: () => {
+      toast.success('Teacher created');
+      // The new account would match its own name.
+      setCheckedName('');
+    },
+    onDuplicate: () => {
+      toast.message(
+        'Teacher was already created. The list has been refreshed. If you did not see the temporary password, reset the teacher’s password from the teachers list.',
+      );
+      onDone?.();
+    },
+  });
   const values = useWatch({
     control,
     defaultValue: toDefaults(teacher, schoolName, presetSchool?.id),
@@ -109,81 +121,6 @@ export function TeacherForm({
       ? selectedSchool.name
       : (schoolName ?? '');
 
-  const showError = (error: unknown) => {
-    const fields = Object.keys(toDefaults()) as (keyof TeacherFormValues)[];
-    const fieldErrors = getUserFieldErrors(error, fields);
-    if (fieldErrors.length === 0) {
-      // Includes password policy violations, one line per broken rule.
-      setFormError({ error });
-      return;
-    }
-    for (const { field, message } of fieldErrors) setError(field, { message });
-    focusFirstError();
-  };
-
-  const save = async (values: TeacherFormValues) => {
-    if (busy) return;
-    setFormError(null);
-    try {
-      if (teacher) {
-        const { statusError } = await saveUser(
-          teacher,
-          {
-            name: values.name,
-            email: toNull(values.email),
-            primaryAssignment: toNull(values.primaryAssignment),
-          },
-          dirtyFields.status ? values.status : teacher.status,
-        );
-        if (statusError) {
-          // Details are already saved; only the status change is still unsaved.
-          reset({ ...values, status: teacher.status });
-          setValue('status', values.status, { shouldDirty: true });
-          setFormError({
-            error: statusError,
-            context: 'Details saved, but the status was not changed.',
-          });
-          return;
-        }
-      } else {
-        const created = await create.mutateAsync({
-          id: createAttempt.id,
-          name: values.name,
-          password: values.password,
-          email: toNull(values.email),
-          primaryAssignment: toNull(values.primaryAssignment),
-          schoolId: values.schoolId,
-        });
-        createAttempt.renew();
-        toast.success('Teacher created');
-        // The new account would match its own name.
-        setCheckedName('');
-        setSlip({ name: created.name, steamxId: created.steamxId, password: values.password });
-        return;
-      }
-      reset(values);
-      toast.success('Changes saved');
-    } catch (error) {
-      if (!teacher && hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
-        createAttempt.renew();
-        toast.message(
-          'Teacher was already created. The list has been refreshed. If you did not see the temporary password, reset the teacher’s password from the teachers list.',
-        );
-        onDone?.();
-        return;
-      }
-      showError(error);
-    }
-  };
-
-  const onSubmit = handleSubmit(async (values) => {
-    if (teacher?.status === 'ACTIVE' && values.status === 'INACTIVE') {
-      setConfirmingDeactivation(true);
-      return;
-    }
-    await save(values);
-  });
-
   return (
     <UserFormShell
       role="teacher"
@@ -195,28 +132,18 @@ export function TeacherForm({
       onSubmit={onSubmit}
       onCancel={onCancel}
       onNameLeave={setCheckedName}
-      deactivation={{
-        open: confirmingDeactivation,
-        onConfirm: () => {
-          void handleSubmit(save)().finally(() => {
-            setConfirmingDeactivation(false);
-          });
-        },
-        onCancel: () => {
-          setConfirmingDeactivation(false);
-        },
-      }}
+      deactivation={deactivation}
       slip={{
         data: slip,
         onAddAnother: () => {
-          setSlip(null);
+          closeSlip();
           reset({
             ...toDefaults(),
             schoolId: getValues('schoolId'),
           });
         },
         onDone: () => {
-          setSlip(null);
+          closeSlip();
           onDone?.();
         },
       }}

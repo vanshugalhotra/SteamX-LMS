@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import { COURSE_THUMBNAIL_KEYS } from '@/components/course/course-thumbnails';
+import { atMost } from '@/lib/form-values';
 
 /** Longest value per field; mirrors the backend course DTOs. */
 export const COURSE_LIMITS = { title: 200, description: 2000 } as const;
-
-const atMost = (max: number) => `Use at most ${String(max)} characters`;
 
 export const courseSchema = z.object({
   title: z

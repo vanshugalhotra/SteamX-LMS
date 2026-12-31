@@ -1,28 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { FormSection } from '@/components/form/FormSection';
-import type { ActionFailure } from '@/components/ui/error-state';
 import { useSession } from '@/features/auth/queries';
-import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
+import { toNull } from '@/lib/form-values';
 import { meetsPasswordRules } from '@/lib/password-policy';
-import { useFocusFirstError } from '@/lib/use-focus-first-error';
-import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import { UserLivePreview } from '../../users/components/UserLivePreview';
 import { UserFormShell } from '../../users/components/UserFormShell';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
-import type { CredentialSlipData } from '../../users/model/credential-slip';
-import { getUserFieldErrors } from '../../users/model/form-errors';
 import type { User } from '../../users/model/types';
 import { useCreateAdmin } from '../../users/queries';
-import { useSaveUser } from '../../users/use-save-user';
+import { useUserFormSave } from '../../users/use-user-form-save';
 import { getAdminFieldGroups } from '../config/admins.config';
 import { createAdminSchema, editAdminSchema, type AdminFormValues } from '../model/schemas';
-
-const toNull = (value: string) => (value === '' ? null : value);
 
 function toDefaults(admin?: User): AdminFormValues {
   return {
@@ -45,28 +38,20 @@ interface AdminFormProps {
 export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
   const session = useSession();
   const create = useCreateAdmin();
-  const { saveUser, isSaving } = useSaveUser();
-  const createAttempt = useCreateAttemptId();
-  const [formError, setFormError] = useState<ActionFailure | null>(null);
-  // Set after create; the page closes only once the slip is dismissed.
-  const [slip, setSlip] = useState<CredentialSlipData | null>(null);
-  const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
   // The backend rejects changing your own status, resetting your own password and deleting yourself.
   const isSelf = admin !== undefined && admin.id === session?.id;
 
-  const {
-    register,
-    control,
-    handleSubmit,
-    reset,
-    setError,
-    setValue,
-    formState: { errors, dirtyFields, isDirty, isSubmitting },
-  } = useForm<AdminFormValues>({
+  const form = useForm<AdminFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(admin ? editAdminSchema : createAdminSchema),
     defaultValues: toDefaults(admin),
   });
+  const {
+    register,
+    control,
+    reset,
+    formState: { errors, dirtyFields, isDirty, isSubmitting },
+  } = form;
 
   // Newer server data (refetch, rename) updates only the untouched fields.
   // Not the `resetOptions` option: that would also keep edits through every other reset().
@@ -74,11 +59,31 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
     if (admin) reset(toDefaults(admin), { keepDirtyValues: true });
   }, [admin, reset]);
 
-  const busy = isSubmitting || create.isPending || isSaving;
-  // The page behind an open dialog can't take focus either.
-  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>(
-    busy || confirmingDeactivation,
-  );
+  const { busy, formRef, formError, onSubmit, slip, closeSlip, deactivation } = useUserFormSave({
+    user: admin,
+    form,
+    fields: Object.keys(toDefaults()) as (keyof AdminFormValues)[],
+    statusChanged: Boolean(dirtyFields.status),
+    isCreating: create.isPending,
+    toUpdate: (values) => ({ name: values.name, email: toNull(values.email) }),
+    create: (values, id) =>
+      create.mutateAsync({
+        id,
+        steamxId: values.steamxId,
+        name: values.name,
+        password: values.password,
+        email: toNull(values.email),
+      }),
+    onCreated: () => {
+      toast.success('Admin created');
+    },
+    onDuplicate: () => {
+      toast.message(
+        'Admin was already created. The list has been refreshed. If you did not see the temporary password, reset it from the admin’s edit page.',
+      );
+      onDone?.();
+    },
+  });
   const values = useWatch({ control, defaultValue: toDefaults(admin) });
   const requiredValues = admin
     ? [values.name ?? '']
@@ -88,74 +93,6 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
         meetsPasswordRules(values.password ?? '') ? 'valid' : '',
       ];
   const filledRequired = requiredValues.filter((value) => value.trim().length > 0).length;
-
-  const showError = (error: unknown) => {
-    const fields = Object.keys(toDefaults()) as (keyof AdminFormValues)[];
-    const fieldErrors = getUserFieldErrors(error, fields);
-    if (fieldErrors.length === 0) {
-      // Includes password policy violations, one line per broken rule.
-      setFormError({ error });
-      return;
-    }
-    for (const { field, message } of fieldErrors) setError(field, { message });
-    focusFirstError();
-  };
-
-  const save = async (values: AdminFormValues) => {
-    if (busy) return;
-    setFormError(null);
-    try {
-      if (admin) {
-        const { statusError } = await saveUser(
-          admin,
-          { name: values.name, email: toNull(values.email) },
-          dirtyFields.status ? values.status : admin.status,
-        );
-        if (statusError) {
-          // Details are already saved; only the status change is still unsaved.
-          reset({ ...values, status: admin.status });
-          setValue('status', values.status, { shouldDirty: true });
-          setFormError({
-            error: statusError,
-            context: 'Details saved, but the status was not changed.',
-          });
-          return;
-        }
-      } else {
-        const created = await create.mutateAsync({
-          id: createAttempt.id,
-          steamxId: values.steamxId,
-          name: values.name,
-          password: values.password,
-          email: toNull(values.email),
-        });
-        createAttempt.renew();
-        toast.success('Admin created');
-        setSlip({ name: created.name, steamxId: created.steamxId, password: values.password });
-        return;
-      }
-      reset(values);
-      toast.success('Changes saved');
-    } catch (error) {
-      if (!admin && hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
-        createAttempt.renew();
-        toast.message(
-          'Admin was already created. The list has been refreshed. If you did not see the temporary password, reset it from the admin’s edit page.',
-        );
-        onDone?.();
-        return;
-      }
-      showError(error);
-    }
-  };
-
-  const onSubmit = handleSubmit(async (values) => {
-    if (admin?.status === 'ACTIVE' && values.status === 'INACTIVE') {
-      setConfirmingDeactivation(true);
-      return;
-    }
-    await save(values);
-  });
 
   return (
     <UserFormShell
@@ -168,21 +105,11 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
       hasUnsavedChanges={isDirty && !isSubmitting}
       onSubmit={onSubmit}
       onCancel={onCancel}
-      deactivation={{
-        open: confirmingDeactivation,
-        onConfirm: () => {
-          void handleSubmit(save)().finally(() => {
-            setConfirmingDeactivation(false);
-          });
-        },
-        onCancel: () => {
-          setConfirmingDeactivation(false);
-        },
-      }}
+      deactivation={deactivation}
       slip={{
         data: slip,
         onDone: () => {
-          setSlip(null);
+          closeSlip();
           onDone?.();
         },
       }}

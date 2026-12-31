@@ -15,9 +15,7 @@
   --color-logo-purple: #5d13d8;
   --color-logo-blue: #0063e9;
   --color-logo-cyan: #02bcfd;
-  --color-logo-teal: #02d1b7;
   --color-logo-yellow: #fde304;
-  --color-logo-ink: #061222;
 
   /* Brand roles, mirroring the lockup: navy (wordmark) for structure, logo blue for actions. */
   --color-primary: #0057d1;
@@ -73,13 +71,10 @@
   --color-category-teal: #12a594;
   --color-category-yellow: #f2b705;
   --color-category-magenta: #e05aad;
-  --color-coral-50: color-mix(in srgb, var(--color-category-coral) 6%, var(--color-white));
   --color-coral-100: color-mix(in srgb, var(--color-category-coral) 14%, var(--color-white));
   --color-coral-200: color-mix(in srgb, var(--color-category-coral) 26%, var(--color-white));
   --color-coral-300: color-mix(in srgb, var(--color-category-coral) 42%, var(--color-white));
-  --color-coral-400: color-mix(in srgb, var(--color-category-coral) 65%, var(--color-white));
   --color-coral-500: var(--color-category-coral);
-  --color-coral-600: color-mix(in srgb, var(--color-category-coral) 85%, var(--color-black));
   --color-coral-700: color-mix(in srgb, var(--color-category-coral) 62%, var(--color-black));
   --color-coral-800: color-mix(in srgb, var(--color-category-coral) 48%, var(--color-black));
   --color-coral-900: color-mix(in srgb, var(--color-category-coral) 35%, var(--color-black));
@@ -95,18 +90,14 @@
   --color-teal-800: color-mix(in srgb, var(--color-category-teal) 48%, var(--color-black));
   --color-teal-900: color-mix(in srgb, var(--color-category-teal) 35%, var(--color-black));
 
-  --color-yellow-50: color-mix(in srgb, var(--color-category-yellow) 6%, var(--color-white));
   --color-yellow-100: color-mix(in srgb, var(--color-category-yellow) 14%, var(--color-white));
   --color-yellow-200: color-mix(in srgb, var(--color-category-yellow) 26%, var(--color-white));
   --color-yellow-300: color-mix(in srgb, var(--color-category-yellow) 42%, var(--color-white));
-  --color-yellow-400: color-mix(in srgb, var(--color-category-yellow) 65%, var(--color-white));
   --color-yellow-500: var(--color-category-yellow);
   --color-yellow-600: color-mix(in srgb, var(--color-category-yellow) 85%, var(--color-black));
-  --color-yellow-700: color-mix(in srgb, var(--color-category-yellow) 62%, var(--color-black));
   --color-yellow-800: color-mix(in srgb, var(--color-category-yellow) 48%, var(--color-black));
   --color-yellow-900: color-mix(in srgb, var(--color-category-yellow) 35%, var(--color-black));
 
-  --color-magenta-50: color-mix(in srgb, var(--color-category-magenta) 6%, var(--color-white));
   --color-magenta-100: color-mix(in srgb, var(--color-category-magenta) 14%, var(--color-white));
   --color-magenta-200: color-mix(in srgb, var(--color-category-magenta) 26%, var(--color-white));
   --color-magenta-300: color-mix(in srgb, var(--color-category-magenta) 42%, var(--color-white));
@@ -146,44 +137,22 @@
   --color-brand-navy: var(--color-neutral-900);
   --color-brand-coral: var(--color-coral-500);
   --color-brand-teal: var(--color-teal-500);
-  --color-brand-sun: var(--color-yellow-500);
   --color-brand-secondary: var(--color-teal-500);
   --color-brand-accent: var(--color-yellow-500);
   --color-brand-tertiary: var(--color-magenta-500);
   --color-brand-active-ink: var(--color-success-ink);
   --color-brand-side: var(--color-neutral-50);
   --color-brand-chip: var(--color-neutral-100);
-  --color-brand-line: var(--color-neutral-200);
-  --color-brand-tint: var(--color-primary-tint);
-  --color-brand-student: var(--color-magenta-50);
-  --color-brand-student-ink: var(--color-neutral-900);
-  --color-brand-draft: var(--color-warning-tint);
-  --color-brand-draft-ink: var(--color-warning-ink);
-  --color-danger-soft: var(--color-danger-tint);
-  --color-danger-line: var(--color-danger);
-  --color-success-soft: var(--color-success-tint);
-  --color-success-line: var(--color-success);
   --color-gray-50: var(--color-neutral-50);
   --color-gray-100: var(--color-neutral-100);
   --color-gray-200: var(--color-neutral-200);
   --color-gray-300: var(--color-neutral-300);
-  --color-gray-400: var(--color-neutral-400);
   --color-gray-500: var(--color-neutral-500);
   --color-gray-600: var(--color-neutral-600);
   --color-gray-700: var(--color-neutral-700);
-  --color-gray-800: var(--color-neutral-800);
   --color-gray-900: var(--color-neutral-900);
 
-  /* Rich-text palette: the lesson whitelist stores these names, never CSS values. Text colors keep
-     at least 4.5:1 contrast on white. */
-  --color-rt-gray: #4f4e66;
-  --color-rt-red: #b42318;
-  --color-rt-orange: #9a4b00;
-  --color-rt-green: #1d6b5b;
-  --color-rt-blue: #1d4ed8;
-  --color-rt-mark-yellow: #fce7a6;
-  --color-rt-mark-green: #cdebe3;
-  --color-rt-mark-pink: #fad4dc;
+  /* Text colours of the lesson callouts, at least 4.5:1 on white. */
   --color-rt-note: #1d6b5b;
   --color-rt-tip: #8a5a00;
   --color-rt-warning: #b42318;
@@ -271,7 +240,6 @@
   /* Elevation: one overlay shadow (modals, menus, toasts). Pages put shadow-sm/md/lg on cards, so
      those all map to a barely-there card lift; only xl, 2xl and shadow-overlay mean "overlay". */
   --shadow-overlay: 0 6px 20px rgb(15 27 45 / 0.1);
-  --shadow-2xs: 0 1px 2px rgb(15 27 45 / 0.04);
   --shadow-xs: 0 1px 2px rgb(15 27 45 / 0.04);
   --shadow-sm: 0 1px 2px rgb(15 27 45 / 0.04);
   --shadow-md: 0 1px 2px rgb(15 27 45 / 0.04);
@@ -451,7 +419,6 @@
   padding: 0;
 }
 
-/* Logo spectrum. Still used by the role sidebars. */
 /* A slim rounded scrollbar without arrows or track. It gets darker while the area is in use. */
 @utility scrollbar-subtle {
   &::-webkit-scrollbar {
@@ -476,17 +443,7 @@
   }
 }
 
-@utility bg-spectrum-x {
-  background-image: linear-gradient(
-    to right,
-    var(--color-logo-orange),
-    var(--color-logo-red),
-    var(--color-logo-purple),
-    var(--color-logo-blue),
-    var(--color-logo-cyan)
-  );
-}
-
+/* Logo spectrum, for the current page in the admin sidebar. */
 @utility bg-spectrum-y {
   background-image: linear-gradient(
     to bottom,
@@ -532,12 +489,6 @@
 
 .watermark-container:fullscreen .protected-pdf-shell,
 .watermark-expanded .protected-pdf-shell {
-  height: 100%;
-  min-height: 0;
-}
-
-.watermark-container:fullscreen .watermark-pdf-frame,
-.watermark-expanded .watermark-pdf-frame {
   height: 100%;
   min-height: 0;
 }
@@ -590,22 +541,6 @@
 .watermark-position-3 {
   right: 6%;
   bottom: 25%;
-}
-
-.watermark-pdf .watermark-position-0 {
-  top: 20%;
-}
-
-.watermark-pdf .watermark-position-1 {
-  top: 34%;
-}
-
-.watermark-pdf .watermark-position-2 {
-  bottom: 18%;
-}
-
-.watermark-pdf .watermark-position-3 {
-  bottom: 32%;
 }
 
 /* Video frame: the video's own shape (--r, set once metadata loads), at most 420px tall.

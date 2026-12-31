@@ -91,7 +91,6 @@ export function AssignmentTemplatesPage() {
       <FilterBar
         tabs={
           <ListToolbar
-            variant="tabs"
             filters={tabs}
             filter={status}
             onFilterChange={setStatus}

@@ -24,18 +24,13 @@ type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 
 interface ResetCredentialDialogProps {
   user: Pick<User, 'id' | 'name' | 'steamxId'>;
-  open: boolean;
   onClose: () => void;
   /** Called when the password was changed. Keep the dialog mounted: it shows the slip next. */
   onSuccess?: () => void;
 }
 
-export function ResetCredentialDialog({
-  user,
-  open,
-  onClose,
-  onSuccess,
-}: ResetCredentialDialogProps) {
+/** Mount it to open it: the password and errors go away when the parent unmounts it. */
+export function ResetCredentialDialog({ user, onClose, onSuccess }: ResetCredentialDialogProps) {
   const formId = useId();
   const resetPassword = useResetUserPassword();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
@@ -44,7 +39,6 @@ export function ResetCredentialDialog({
   const {
     control,
     handleSubmit,
-    reset,
     formState: { errors, isSubmitting },
   } = useForm<ResetPasswordValues>({
     resolver: zodResolver(resetPasswordSchema),
@@ -52,15 +46,6 @@ export function ResetCredentialDialog({
   });
 
   const busy = isSubmitting || resetPassword.isPending;
-
-  // The dialog stays mounted between opens, so drop the password and errors on every close.
-  const handleClose = () => {
-    setSlip(null);
-    setFormError(null);
-    reset();
-    resetPassword.reset();
-    onClose();
-  };
 
   const onSubmit = handleSubmit(async ({ newPassword }) => {
     setFormError(null);
@@ -83,7 +68,7 @@ export function ResetCredentialDialog({
 
   return (
     <Modal
-      open={open}
+      open
       size="sm"
       icon={KeyRound}
       title="Reset password"
@@ -98,11 +83,11 @@ export function ResetCredentialDialog({
       locked={busy}
       // The slip asks before it closes: its password can't be shown again.
       closeButton={slip === null}
-      onClose={handleClose}
+      onClose={onClose}
       footer={
         slip ? undefined : (
           <>
-            <Button type="button" variant="secondary" disabled={busy} onClick={handleClose}>
+            <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" form={formId} loading={busy}>
@@ -113,7 +98,7 @@ export function ResetCredentialDialog({
       }
     >
       {slip ? (
-        <CredentialSlip data={slip} onDone={handleClose} />
+        <CredentialSlip data={slip} onDone={onClose} />
       ) : (
         <>
           <Alert variant="warning">

@@ -39,7 +39,6 @@ vi.mock('./api/api', () => ({
   createDelivery: vi.fn(),
   removeDeliveryTeacher: vi.fn(),
   enrollDeliveryStudents: vi.fn(),
-  fetchDelivery: vi.fn(),
   updateDeliveryLabel: vi.fn(),
   updateDeliveryStatus: vi.fn(),
 }));
@@ -107,7 +106,7 @@ function createWrapper() {
 }
 
 function seedDeliveryQueries(queryClient: QueryClient) {
-  queryClient.setQueryData(deliveryKeys.list({ page: 1, limit: 20 }), {
+  queryClient.setQueryData(deliveryReadKeys.list({ page: 1, limit: 20 }), {
     items: [],
     page: 1,
     limit: 20,
@@ -117,9 +116,9 @@ function seedDeliveryQueries(queryClient: QueryClient) {
 }
 
 function expectDeliveryQueriesInvalidated(queryClient: QueryClient) {
-  expect(queryClient.getQueryState(deliveryKeys.list({ page: 1, limit: 20 }))?.isInvalidated).toBe(
-    true,
-  );
+  expect(
+    queryClient.getQueryState(deliveryReadKeys.list({ page: 1, limit: 20 }))?.isInvalidated,
+  ).toBe(true);
   expect(queryClient.getQueryState(deliveryKeys.detail('delivery-id'))?.isInvalidated).toBe(true);
 }
 

@@ -7,8 +7,9 @@ import { ListToolbar, SearchBox, type FilterOption } from '@/components/list/Lis
 import { SortSelect } from '@/components/list/SortSelect';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { cardGridClass } from '@/components/ui/card-styles';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useDeliveries } from '@/features/admin/deliveries/queries';
+import { useDeliveries } from '@/features/deliveries/queries';
 import {
   DELIVERIES_PAGE_SIZE,
   DELIVERY_SORT_OPTIONS,
@@ -32,8 +33,6 @@ const TIPS = [
   'Finish grading before the subscription ends. After that you can look, but not grade or release.',
   'The system sends no emails. Tell students about new work and date changes yourself.',
 ];
-
-const gridClass = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3';
 
 /** Adds totals to the status tabs. They don't follow the search text. */
 function useStatusTabs() {
@@ -74,7 +73,6 @@ export function TeacherDeliveriesPage() {
       <FilterBar
         tabs={
           <ListToolbar
-            variant="tabs"
             filters={tabs}
             filter={status}
             onFilterChange={setStatus}
@@ -99,7 +97,7 @@ export function TeacherDeliveriesPage() {
         onPageChange={list.setPage}
       >
         {isPending ? (
-          <div role="status" aria-label="Loading deliveries" className={gridClass}>
+          <div role="status" aria-label="Loading deliveries" className={cardGridClass}>
             {Array.from({ length: 3 }, (_, index) => (
               <Skeleton key={index} className="h-88" />
             ))}
@@ -107,7 +105,7 @@ export function TeacherDeliveriesPage() {
         ) : isError ? (
           <ListError error={error} onRetry={() => void refetch()} />
         ) : data.items.length > 0 ? (
-          <ul className={gridClass}>
+          <ul className={cardGridClass}>
             {data.items.map((delivery) => (
               <li key={delivery.id} className="min-w-0">
                 <TeacherDeliveryCard delivery={delivery} summary={summaryById.get(delivery.id)} />

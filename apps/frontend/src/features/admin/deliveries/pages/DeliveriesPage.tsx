@@ -6,6 +6,7 @@ import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { AsyncSelect } from '@/components/ui/async-select';
+import { cardGridClass } from '@/components/ui/card-styles';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CourseFilter } from '@/features/admin/courses/components/CourseFilter';
 import { useAnySchoolSearch, useSchoolNames } from '@/features/admin/schools/queries';
@@ -20,15 +21,13 @@ import {
   type DeliveryStatusFilter,
 } from '../config/deliveries.config';
 import type { DeliveryListParams } from '../model/types';
-import { useDeliveries } from '../queries';
+import { useDeliveries } from '@/features/deliveries/queries';
 
 const TIPS = [
   'A delivery is one school’s run of one course in one academic year. The school needs a subscription first.',
   'When you change teachers, add the new one before you remove the old one.',
   'Deactivating a delivery hides the course from its students. Their work and grades are kept.',
 ];
-
-const gridClass = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3';
 
 /** Adds totals to the status tabs. They follow the school and course but not the search text. */
 function useStatusTabs(scope: Pick<DeliveryListParams, 'schoolId' | 'courseId'>) {
@@ -74,7 +73,6 @@ export function DeliveriesPage() {
       <FilterBar
         tabs={
           <ListToolbar
-            variant="tabs"
             filters={tabs}
             filter={status}
             onFilterChange={setStatus}
@@ -114,7 +112,7 @@ export function DeliveriesPage() {
         onPageChange={list.setPage}
       >
         {isPending ? (
-          <div role="status" aria-label="Loading deliveries" className={gridClass}>
+          <div role="status" aria-label="Loading deliveries" className={cardGridClass}>
             {Array.from({ length: 6 }, (_, index) => (
               <Skeleton key={index} className="h-80" />
             ))}
@@ -122,7 +120,7 @@ export function DeliveriesPage() {
         ) : !data ? (
           <ListError error={error} onRetry={() => void refetch()} />
         ) : data.items.length ? (
-          <ul className={gridClass}>
+          <ul className={cardGridClass}>
             {data.items.map((delivery) => (
               <li key={delivery.id} className="min-w-0">
                 <DeliveryCard delivery={delivery} schoolName={schoolNames.get(delivery.schoolId)} />

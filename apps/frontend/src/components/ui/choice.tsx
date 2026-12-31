@@ -5,15 +5,12 @@ import { cn } from '@/lib/utils';
 type ChoiceProps = Omit<ComponentProps<'input'>, 'type'> & {
   label: ReactNode;
   description?: string;
-  /** Keep the label for screen readers only, e.g. a row checkbox in a table. */
-  hideLabel?: boolean;
 };
 
 export function Checkbox({
   indeterminate = false,
   label,
   description,
-  hideLabel = false,
   className,
   ...props
 }: ChoiceProps & { indeterminate?: boolean }) {
@@ -33,7 +30,7 @@ export function Checkbox({
         }}
         {...props}
       />
-      <span className={cn(hideLabel && 'sr-only')}>
+      <span>
         {label}
         {description && <span className="mt-0.5 block text-neutral-600">{description}</span>}
       </span>

@@ -8,16 +8,12 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/choice';
 import type { AsyncOption } from '@/components/ui/async-select';
-import type { ActionFailure } from '@/components/ui/error-state';
-import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
-import { useFocusFirstError } from '@/lib/use-focus-first-error';
+import { getErrorMessage } from '@/lib/api-errors';
+import { toNull } from '@/lib/form-values';
 import { meetsPasswordRules } from '@/lib/password-policy';
-import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
-import { getUserFieldErrors } from '../../users/model/form-errors';
 import type { User } from '../../users/model/types';
-import type { CredentialSlipData } from '../../users/model/credential-slip';
 import { useCreateStudent } from '../../users/queries';
-import { useSaveUser } from '../../users/use-save-user';
+import { useUserFormSave } from '../../users/use-user-form-save';
 import { SameNameWarning } from '../../users/components/SameNameWarning';
 import { UserFormShell } from '../../users/components/UserFormShell';
 import { UserStatusSection } from '../../users/components/UserStatusSection';
@@ -26,8 +22,6 @@ import { createStudentSchema, editStudentSchema, type StudentFormValues } from '
 import { CreateClassDialog } from '../../class-sections/components/CreateClassDialog';
 import { classSectionLabel } from '../../class-sections/model/types';
 import { StudentLivePreview } from './StudentLivePreview';
-
-const toNull = (value: string) => (value === '' ? null : value);
 
 function toDefaults(student?: User, schoolName = '', fixedSchoolId = ''): StudentFormValues {
   return {
@@ -73,11 +67,6 @@ export function StudentForm({
   const create = useCreateStudent();
   const [enroll, setEnroll] = useState(true);
   const canEnroll = delivery?.canEnroll ?? false;
-  const { saveUser, isSaving } = useSaveUser();
-  const createAttempt = useCreateAttemptId();
-  const [formError, setFormError] = useState<ActionFailure | null>(null);
-  // Set after create; the page closes only once the slip is dismissed.
-  const [slip, setSlip] = useState<CredentialSlipData | null>(null);
   // The account exists but enrolling it failed; the slip offers to try only that again.
   const [notEnrolled, setNotEnrolled] = useState<{ studentId: string; error: unknown } | null>(
     null,
@@ -85,25 +74,23 @@ export function StudentForm({
   const [retryingEnroll, setRetryingEnroll] = useState(false);
   // The name as it was when the admin left the field; a duplicate check runs on it.
   const [checkedName, setCheckedName] = useState('');
-  const [confirmingDeactivation, setConfirmingDeactivation] = useState(false);
   const [selectedSchool, setSelectedSchool] = useState<AsyncOption | null>(null);
   const [creatingClass, setCreatingClass] = useState(false);
   const [selectedClass, setSelectedClass] = useState<AsyncOption | null>(null);
 
-  const {
-    register,
-    control,
-    handleSubmit,
-    reset,
-    setError,
-    setValue,
-    getValues,
-    formState: { errors, dirtyFields, isDirty, isSubmitting },
-  } = useForm<StudentFormValues>({
+  const form = useForm<StudentFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(student ? editStudentSchema : createStudentSchema),
     defaultValues: toDefaults(student, schoolName, delivery?.schoolId),
   });
+  const {
+    register,
+    control,
+    reset,
+    setValue,
+    getValues,
+    formState: { errors, dirtyFields, isDirty, isSubmitting },
+  } = form;
 
   // Newer server data (refetch, rename, late school name) updates only the untouched fields.
   // Not the `resetOptions` option: that would also keep edits through every other reset().
@@ -113,11 +100,59 @@ export function StudentForm({
 
   const schoolId = useWatch({ control, name: 'schoolId' });
 
-  const busy = isSubmitting || create.isPending || isSaving;
-  // The page behind an open dialog can't take focus either.
-  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>(
-    busy || confirmingDeactivation,
-  );
+  /** Teacher mode only. A failure is kept for the slip, because the account already exists. */
+  const enrollCreated = async (studentId: string) => {
+    if (!delivery) return false;
+    let enrolled = false;
+    if (enroll && canEnroll) {
+      try {
+        await delivery.enrollStudent(studentId);
+        enrolled = true;
+      } catch (error) {
+        setNotEnrolled({ studentId, error });
+      }
+    }
+    delivery.onChanged();
+    return enrolled;
+  };
+
+  const { busy, formRef, formError, onSubmit, slip, closeSlip, deactivation } = useUserFormSave({
+    user: student,
+    form,
+    fields: Object.keys(toDefaults()) as (keyof StudentFormValues)[],
+    statusChanged: Boolean(dirtyFields.status),
+    isCreating: create.isPending,
+    // No email: the backend rejects it for students (FIELD_NOT_APPLICABLE).
+    toUpdate: (values) => ({
+      name: values.name,
+      guardianName: toNull(values.guardianName),
+      classSectionId: values.classSectionId,
+    }),
+    create: (values, id) =>
+      create.mutateAsync({
+        id,
+        name: values.name,
+        password: values.password,
+        classSectionId: values.classSectionId,
+        guardianName: toNull(values.guardianName),
+        schoolId: delivery?.schoolId ?? values.schoolId,
+      }),
+    onCreated: async (created) => {
+      const enrolled = await enrollCreated(created.id);
+      toast.success(enrolled ? 'Student created and enrolled' : 'Student created');
+      // The new account would match its own name.
+      setCheckedName('');
+    },
+    onDuplicate: () => {
+      delivery?.onChanged();
+      toast.message(
+        delivery
+          ? 'Student was already created, but may not be enrolled. Find them under “Add students” and enroll them. If you did not see the temporary password, reset it after enrolling.'
+          : 'Student was already created. The list has been refreshed. If you did not see the temporary password, reset the student’s password from the students list.',
+      );
+      onDone?.();
+    },
+  });
   const values = useWatch({
     control,
     defaultValue: toDefaults(student, schoolName, delivery?.schoolId),
@@ -149,18 +184,6 @@ export function StudentForm({
     Boolean(values.classSectionId) &&
     values.classSectionId !== student.profile?.classSectionId;
 
-  const showError = (error: unknown) => {
-    const fields = Object.keys(toDefaults()) as (keyof StudentFormValues)[];
-    const fieldErrors = getUserFieldErrors(error, fields);
-    if (fieldErrors.length === 0) {
-      // Includes password policy violations, one line per broken rule.
-      setFormError({ error });
-      return;
-    }
-    for (const { field, message } of fieldErrors) setError(field, { message });
-    focusFirstError();
-  };
-
   const retryEnroll = async () => {
     if (!delivery || !notEnrolled) return;
     const { studentId } = notEnrolled;
@@ -176,85 +199,6 @@ export function StudentForm({
     }
   };
 
-  const save = async (values: StudentFormValues) => {
-    if (busy) return;
-    setFormError(null);
-    try {
-      if (student) {
-        const { statusError } = await saveUser(
-          student,
-          // No email: the backend rejects it for students (FIELD_NOT_APPLICABLE).
-          {
-            name: values.name,
-            guardianName: toNull(values.guardianName),
-            classSectionId: values.classSectionId,
-          },
-          dirtyFields.status ? values.status : student.status,
-        );
-        if (statusError) {
-          // Details are already saved; only the status change is still unsaved.
-          reset({ ...values, status: student.status });
-          setValue('status', values.status, { shouldDirty: true });
-          setFormError({
-            error: statusError,
-            context: 'Details saved, but the status was not changed.',
-          });
-          return;
-        }
-      } else {
-        const created = await create.mutateAsync({
-          id: createAttempt.id,
-          name: values.name,
-          password: values.password,
-          classSectionId: values.classSectionId,
-          guardianName: toNull(values.guardianName),
-          schoolId: delivery?.schoolId ?? values.schoolId,
-        });
-        createAttempt.renew();
-        let result = 'Student created';
-        if (delivery) {
-          if (enroll && canEnroll) {
-            try {
-              await delivery.enrollStudent(created.id);
-              result = 'Student created and enrolled';
-            } catch (error) {
-              setNotEnrolled({ studentId: created.id, error });
-            }
-          }
-          delivery.onChanged();
-        }
-        toast.success(result);
-        // The new account would match its own name.
-        setCheckedName('');
-        setSlip({ name: created.name, steamxId: created.steamxId, password: values.password });
-        return;
-      }
-      reset(values);
-      toast.success('Changes saved');
-    } catch (error) {
-      if (!student && hasErrorCode(error, API_ERROR_CODE.DUPLICATE_REQUEST)) {
-        createAttempt.renew();
-        delivery?.onChanged();
-        toast.message(
-          delivery
-            ? 'Student was already created, but may not be enrolled. Find them under “Add students” and enroll them. If you did not see the temporary password, reset it after enrolling.'
-            : 'Student was already created. The list has been refreshed. If you did not see the temporary password, reset the student’s password from the students list.',
-        );
-        onDone?.();
-        return;
-      }
-      showError(error);
-    }
-  };
-
-  const onSubmit = handleSubmit(async (values) => {
-    if (student?.status === 'ACTIVE' && values.status === 'INACTIVE') {
-      setConfirmingDeactivation(true);
-      return;
-    }
-    await save(values);
-  });
-
   return (
     <>
       <UserFormShell
@@ -267,17 +211,7 @@ export function StudentForm({
         onSubmit={onSubmit}
         onCancel={onCancel}
         onNameLeave={setCheckedName}
-        deactivation={{
-          open: confirmingDeactivation,
-          onConfirm: () => {
-            void handleSubmit(save)().finally(() => {
-              setConfirmingDeactivation(false);
-            });
-          },
-          onCancel: () => {
-            setConfirmingDeactivation(false);
-          },
-        }}
+        deactivation={deactivation}
         slip={{
           data: slip,
           note: notEnrolled ? (
@@ -302,7 +236,7 @@ export function StudentForm({
             'Not in any course yet. Add this student to a delivery.'
           ),
           onAddAnother: () => {
-            setSlip(null);
+            closeSlip();
             setNotEnrolled(null);
             reset({
               ...toDefaults(),
@@ -311,7 +245,7 @@ export function StudentForm({
             });
           },
           onDone: () => {
-            setSlip(null);
+            closeSlip();
             onDone?.();
           },
         }}

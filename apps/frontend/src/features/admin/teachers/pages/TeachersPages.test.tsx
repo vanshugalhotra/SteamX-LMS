@@ -49,7 +49,7 @@ vi.mock('../../users/queries', () => ({
   useResetUserPassword: () => ({ mutateAsync: resetMock, reset: vi.fn(), isPending: false }),
   useSameNameUser: sameNameMock,
 }));
-vi.mock('../../deliveries/queries', () => ({ useDeliveries: deliveriesMock }));
+vi.mock('@/features/deliveries/queries', () => ({ useDeliveries: deliveriesMock }));
 vi.mock('../../schools/queries', () => ({
   useSchool: (id: string) => ({
     data: id ? { id, name: 'Greenfield', status: 'ACTIVE' } : undefined,
