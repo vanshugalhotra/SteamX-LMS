@@ -1,9 +1,13 @@
 import { useLocation, useNavigate, useParams } from 'react-router';
+import { CourseTint } from '@/components/course/CourseTint';
+import { COURSE_THUMBNAILS, courseThumbnailKey } from '@/components/course/course-thumbnails';
+import { DateTile } from '@/components/DateTile';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { Alert } from '@/components/ui/alert';
+import { cardClass } from '@/components/ui/card-styles';
 import { RecordError } from '@/components/ui/record-error';
-import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
 import { AssignmentContent } from '@/features/assignments/components/AssignmentContent';
+import { AssignmentEditorColumns } from '@/features/assignments/components/AssignmentEditorLayout';
 import { normalizeRubric } from '@/features/assignments/model/blueprint';
 import { getReturnPath } from '@/features/auth/model/redirects';
 import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
@@ -14,12 +18,56 @@ import { formatDateTime } from '@/lib/date-helper';
 import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { AssignmentActions } from '../components/AssignmentActions';
+import { AssignmentDeliveryCard } from '../components/AssignmentDeliveryCard';
+import { AssignmentFormSkeleton } from '../components/AssignmentFormSkeleton';
 import { AssignmentVisibility } from '../components/AssignmentVisibility';
 import { ASSIGNMENT_STATUS } from '../config';
-import { anchorLabel, contentLockReason, toBlueprintItems } from '../model/assignment';
+import {
+  anchorLabel,
+  contentLockReason,
+  countToGrade,
+  toBlueprintItems,
+} from '../model/assignment';
 import { describeDueDate } from '@/lib/due-date';
+import { cn } from '@/lib/utils';
 import type { DeliveryAssignmentDetail } from '../model/types';
 import { useDeliveryAssignment } from '../queries';
+
+/** A number out of a total, with a bar in the course colour. */
+function Progress({
+  label,
+  value,
+  total,
+  note,
+  barClass,
+}: {
+  label: string;
+  value: number;
+  total: number;
+  note?: string;
+  barClass: string;
+}) {
+  const percent = total === 0 ? 0 : Math.min(100, (value / total) * 100);
+
+  return (
+    <div>
+      <dt className="text-sm text-neutral-600">{label}</dt>
+      <dd className="mt-0.5 text-sm text-neutral-700">
+        <span className="text-lg font-semibold text-neutral-900">{value}</span> of {total}
+        {note && <span className="font-medium text-neutral-900"> · {note}</span>}
+        <span
+          aria-hidden="true"
+          className="mt-2 block h-1.5 overflow-hidden rounded-full bg-neutral-200"
+        >
+          <span
+            className={cn('block h-full rounded-full', barClass)}
+            style={{ width: `${String(percent)}%` }}
+          />
+        </span>
+      </dd>
+    </div>
+  );
+}
 
 function AssignmentDetails({
   delivery,
@@ -32,58 +80,109 @@ function AssignmentDetails({
 }) {
   const navigate = useNavigate();
   const outline = useDeliveryReleaseOutline(delivery.id);
+  const { status, description, dueAt, submittedCount, gradedCount } = assignment;
+  const colors = COURSE_THUMBNAILS[courseThumbnailKey(delivery.course)];
   const lockReason = contentLockReason(assignment);
-  const facts = [
-    {
-      label: 'Due date',
-      value: assignment.dueAt
-        ? `${formatDateTime(assignment.dueAt)} (${describeDueDate(assignment.dueAt)})`
-        : 'No due date',
-    },
-    {
-      label: 'Submitted',
-      value: `${String(assignment.submittedCount)} of ${String(delivery.activeStudentCount)}`,
-    },
-    { label: 'Graded', value: String(assignment.gradedCount) },
-    { label: 'Resubmission', value: assignment.allowResubmission ? 'Allowed' : 'Not allowed' },
+  const toGrade = countToGrade(assignment);
+  const settings = [
     { label: 'Attached to', value: anchorLabel(assignment, outline.data) },
+    { label: 'Resubmission', value: assignment.allowResubmission ? 'Allowed' : 'Not allowed' },
+    {
+      label: 'Made from',
+      value: assignment.sourceTemplateId ? 'A SteamX template' : 'Your own questions',
+    },
   ];
 
   return (
     <div className="space-y-6">
-      <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
-        <div className="relative max-w-3xl">
-          <p className="text-sm font-semibold">{delivery.displayName}</p>
-          <h2 className="mt-2 text-2xl font-semibold">{assignment.title}</h2>
-          {assignment.description && (
-            <p className="mt-1 text-sm whitespace-pre-wrap">{assignment.description}</p>
-          )}
+      <section
+        aria-label="Overview"
+        className="overflow-hidden rounded-lg border border-border bg-white"
+      >
+        <div className="relative isolate flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+          <CourseTint className={colors.sky} />
+          <p className="text-sm text-neutral-700">
+            <AssignmentVisibility delivery={delivery} assignment={assignment} />
+          </p>
+          <AssignmentActions
+            delivery={delivery}
+            assignment={assignment}
+            from={backTo}
+            onDeleted={() => void navigate(backTo, { replace: true })}
+          />
         </div>
-      </BrandBackdrop>
-      <div className="space-y-4">
-        <AssignmentActions
-          delivery={delivery}
-          assignment={assignment}
-          from={backTo}
-          onDeleted={() => void navigate(backTo, { replace: true })}
-        />
-        <p className="text-sm text-gray-600">
-          <AssignmentVisibility delivery={delivery} assignment={assignment} />
-        </p>
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {facts.map(({ label, value }) => (
-            <div key={label} className="rounded-xl bg-gray-50 p-3">
-              <dt className="text-xs text-gray-600">{label}</dt>
-              <dd className="mt-1 text-sm font-semibold">{value}</dd>
+        <dl className="grid gap-6 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
+          <div className="flex items-center gap-3">
+            {dueAt && <DateTile date={new Date(dueAt)} />}
+            <div className="min-w-0">
+              <dt className="text-sm text-neutral-600">Due date</dt>
+              <dd className="mt-0.5 text-sm">
+                <span className="block font-semibold text-neutral-900">
+                  {describeDueDate(dueAt)}
+                </span>
+                <span className="text-neutral-600">
+                  {dueAt ? formatDateTime(dueAt) : 'Needed before you can publish.'}
+                </span>
+              </dd>
             </div>
-          ))}
+          </div>
+          {(status === 'PUBLISHED' || submittedCount > 0) && (
+            <>
+              <Progress
+                label="Submitted"
+                value={submittedCount}
+                total={delivery.activeStudentCount}
+                barClass={colors.bar}
+              />
+              <Progress
+                label="Graded"
+                value={gradedCount}
+                total={submittedCount}
+                note={toGrade > 0 ? `${String(toGrade)} to grade` : undefined}
+                barClass={colors.bar}
+              />
+            </>
+          )}
         </dl>
-        {lockReason && <Alert variant="info">{lockReason}</Alert>}
-      </div>
-      <AssignmentContent
-        items={toBlueprintItems(assignment.items)}
-        rubric={normalizeRubric(assignment.rubric)}
-      />
+      </section>
+      <AssignmentEditorColumns
+        aside={
+          <>
+            <AssignmentDeliveryCard delivery={delivery} />
+            <section aria-label="Settings" className={cn(cardClass, 'sm:p-5')}>
+              <h2 className="font-sans text-base font-semibold text-neutral-900">Settings</h2>
+              <dl className="mt-3 divide-y divide-border text-sm">
+                {settings.map(({ label, value }) => (
+                  <div key={label} className="flex justify-between gap-4 py-2.5 last:pb-0">
+                    <dt className="shrink-0 text-neutral-600">{label}</dt>
+                    <dd className="min-w-0 text-right font-medium wrap-anywhere text-neutral-900">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          </>
+        }
+      >
+        {description && (
+          <section aria-label="Instructions for students" className={cardClass}>
+            <h2 className="font-sans text-base font-semibold text-neutral-900">
+              Instructions for students
+            </h2>
+            <p className="mt-2 text-sm wrap-anywhere whitespace-pre-wrap text-neutral-700">
+              {description}
+            </p>
+          </section>
+        )}
+        <div className={cn(cardClass, 'space-y-6')}>
+          {lockReason && <Alert variant="info">{lockReason}</Alert>}
+          <AssignmentContent
+            items={toBlueprintItems(assignment.items)}
+            rubric={normalizeRubric(assignment.rubric)}
+          />
+        </div>
+      </AssignmentEditorColumns>
     </div>
   );
 }
@@ -114,11 +213,7 @@ export function TeacherAssignmentDetailPage() {
       />
     );
   } else if (!assignment.data || !delivery.data) {
-    content = (
-      <p role="status" aria-label="Loading assignment" className="p-8 text-center text-sm">
-        Loading assignment…
-      </p>
-    );
+    content = <AssignmentFormSkeleton />;
   } else {
     content = (
       <AssignmentDetails delivery={delivery.data} assignment={assignment.data} backTo={backTo} />
@@ -127,13 +222,13 @@ export function TeacherAssignmentDetailPage() {
 
   return (
     <FormPageLayout
+      bare
       title={assignment.data?.title ?? 'Assignment details'}
-      subtitle="Assignment details"
+      subtitle={delivery.data ? `In ${delivery.data.displayName}` : 'Assignment details'}
       backTo={backTo}
       backLabel={fromDashboard ? 'Dashboard' : 'Assignments'}
       tag={status?.label}
       tagVariant={status?.variant}
-      className="max-w-5xl"
       tabs={delivery.data && <DeliveryBlockedNotice delivery={delivery.data} />}
     >
       {content}

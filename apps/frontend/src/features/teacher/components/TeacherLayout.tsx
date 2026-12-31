@@ -91,7 +91,7 @@ export function TeacherLayout() {
       >
         Skip to main content
       </a>
-      <TeacherSidebar isOpen={menuOpen} onClose={closeMenu} deliveries={deliveries} />
+      <TeacherSidebar isOpen={menuOpen} onClose={closeMenu} />
       <div id="teacher-content" className="min-w-0 flex-1" inert={menuOpen}>
         <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/95 px-3 py-3 shadow-sm backdrop-blur sm:px-5 lg:px-8">
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">

@@ -1,12 +1,17 @@
+import { cn } from '@/lib/utils';
+
 /** How many of the lessons that can be released to students are released. */
 export function DeliveryStudentLessonProgress({
   released,
   total,
   compact = false,
+  barClass = 'bg-teal-500',
 }: {
   released: number;
   total: number;
   compact?: boolean;
+  /** Colour of the bar, e.g. the course's own. */
+  barClass?: string;
 }) {
   const progress = total === 0 ? 0 : Math.round((released / total) * 100);
 
@@ -24,10 +29,10 @@ export function DeliveryStudentLessonProgress({
           aria-valuemin={0}
           aria-valuemax={total}
           aria-valuenow={released}
-          className="h-2 overflow-hidden rounded-full bg-neutral-100"
+          className="h-2 overflow-hidden rounded-full bg-neutral-200"
         >
           <div
-            className="h-full rounded-full bg-teal-500 transition-[width]"
+            className={cn('h-full rounded-full transition-[width]', barClass)}
             style={{ width: `${String(progress)}%` }}
           />
         </div>

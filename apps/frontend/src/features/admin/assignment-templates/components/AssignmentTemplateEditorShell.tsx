@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { Eye, PencilLine } from 'lucide-react';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import {
+  AssignmentViewSwitch,
+  type AssignmentEditorView,
+} from '@/features/assignments/components/AssignmentEditorLayout';
 import type { AssignmentTemplateStatus } from '@/features/assignments/model/types';
 
 const TIPS = [
@@ -15,11 +17,6 @@ const STATUS_TAGS = {
   ACTIVE: { label: 'Active', variant: 'success' },
   ARCHIVED: { label: 'Archived', variant: 'neutral' },
 } as const;
-
-const VIEW_OPTIONS = [
-  { value: 'build', label: 'Build', icon: PencilLine },
-  { value: 'preview', label: 'Student preview', icon: Eye },
-] as const;
 
 /** Page frame of Add and Edit: breadcrumb, title and the Build / Student preview switch. */
 export function AssignmentTemplateEditorShell({
@@ -36,8 +33,8 @@ export function AssignmentTemplateEditorShell({
   /** The list, with its search, filters and page. */
   backTo: string;
   children: ReactNode;
-  activeView: 'build' | 'preview';
-  onViewChange: (view: 'build' | 'preview') => void;
+  activeView: AssignmentEditorView;
+  onViewChange: (view: AssignmentEditorView) => void;
 }) {
   return (
     <FormPageLayout
@@ -49,16 +46,7 @@ export function AssignmentTemplateEditorShell({
       backTo={backTo}
       backLabel="Assignments"
       tips={TIPS}
-      tabs={
-        <SegmentedControl
-          label="View"
-          hideLabel
-          inline
-          options={[...VIEW_OPTIONS]}
-          value={activeView}
-          onChange={onViewChange}
-        />
-      }
+      tabs={<AssignmentViewSwitch value={activeView} onChange={onViewChange} />}
     >
       {children}
     </FormPageLayout>

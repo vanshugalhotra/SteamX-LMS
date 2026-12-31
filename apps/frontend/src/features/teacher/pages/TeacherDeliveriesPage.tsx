@@ -1,15 +1,17 @@
-import { PageTips } from '@/components/ui/page-tips';
 import { Inbox, Presentation } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
+import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox, type FilterOption } from '@/components/list/ListToolbar';
+import { SortSelect } from '@/components/list/SortSelect';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useDeliveries } from '@/features/admin/deliveries/queries';
 import {
   DELIVERIES_PAGE_SIZE,
+  DELIVERY_SORT_OPTIONS,
   type DeliveryStatusFilter,
 } from '@/features/deliveries/config/deliveries.config';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
@@ -23,12 +25,6 @@ const STATUS_FILTERS: FilterOption<DeliveryStatusFilter>[] = [
   { value: 'ALL', label: 'All' },
 ];
 
-const COUNT_LABELS: Record<DeliveryStatusFilter, string> = {
-  ACTIVE: 'Active deliveries',
-  INACTIVE: 'Inactive deliveries',
-  ALL: 'Assigned deliveries',
-};
-
 const NOT_ASSIGNED_HELP = 'Ask your SteamX admin to add you to a delivery.';
 
 const TIPS = [
@@ -37,44 +33,49 @@ const TIPS = [
   'The system sends no emails. Tell students about new work and date changes yourself.',
 ];
 
+const gridClass = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3';
+
+/** Adds totals to the status tabs. They don't follow the search text. */
+function useStatusTabs() {
+  const params = { page: 1, limit: 1 };
+  // The counts are a bonus: a tab whose count fails to load simply shows none.
+  const totals: Record<DeliveryStatusFilter, number | undefined> = {
+    ACTIVE: useDeliveries({ ...params, status: 'ACTIVE' }).data?.total,
+    INACTIVE: useDeliveries({ ...params, status: 'INACTIVE' }).data?.total,
+    ALL: useDeliveries(params).data?.total,
+  };
+  return STATUS_FILTERS.map((filter) => ({ ...filter, count: totals[filter.value] }));
+}
+
 export function TeacherDeliveriesPage() {
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
+  const [sort, setSort] = list.option('sort', DELIVERY_SORT_OPTIONS);
+  const tabs = useStatusTabs();
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useDeliveries({
     page: list.page,
     limit: DELIVERIES_PAGE_SIZE,
     q: list.q,
     status: status === 'ALL' ? undefined : status,
+    sort,
   });
   // One request for every active delivery. The cards work without it.
   const summaries = useTeacherDashboardDeliveries();
   const summaryById = new Map(summaries.data?.map((summary) => [summary.deliveryId, summary]));
 
   return (
-    <section className="space-y-6" aria-labelledby="teacher-deliveries-title">
-      <BrandBackdrop className="rounded-3xl p-6 text-brand-navy lg:p-8">
-        <div className="relative max-w-2xl">
-          <div className="flex items-center gap-1">
-            <h1 id="teacher-deliveries-title" className="text-2xl font-semibold">
-              My deliveries
-            </h1>
-            <PageTips tips={TIPS} />
-          </div>
-          <p className="mt-1 text-sm">The classes you teach.</p>
-          <div className="mt-6">
-            <p className="text-2xl font-semibold">
-              {data && !isPlaceholderData ? data.total : '—'}
-            </p>
-            <p className="mt-1 text-xs">{list.q ? 'Matching deliveries' : COUNT_LABELS[status]}</p>
-          </div>
-        </div>
-      </BrandBackdrop>
+    <div className="space-y-6">
+      <ListPageHeader
+        title="My deliveries"
+        description="Open a class to release lessons, follow its students and grade their work."
+        tips={TIPS}
+      />
 
       <FilterBar
         tabs={
           <ListToolbar
             variant="tabs"
-            filters={STATUS_FILTERS}
+            filters={tabs}
             filter={status}
             onFilterChange={setStatus}
             filterLabel="Filter by delivery status"
@@ -88,6 +89,7 @@ export function TeacherDeliveriesPage() {
           placeholder="Search by course, name or year"
           maxLength={LIST_SEARCH_MAX_LENGTH}
         />
+        <SortSelect options={DELIVERY_SORT_OPTIONS} value={sort} onChange={setSort} />
       </FilterBar>
 
       <ListResults
@@ -97,21 +99,21 @@ export function TeacherDeliveriesPage() {
         onPageChange={list.setPage}
       >
         {isPending ? (
-          <p role="status" aria-label="Loading deliveries" className="p-8 text-center text-sm">
-            Loading deliveries…
-          </p>
+          <div role="status" aria-label="Loading deliveries" className={gridClass}>
+            {Array.from({ length: 3 }, (_, index) => (
+              <Skeleton key={index} className="h-88" />
+            ))}
+          </div>
         ) : isError ? (
           <ListError error={error} onRetry={() => void refetch()} />
         ) : data.items.length > 0 ? (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ul className={gridClass}>
             {data.items.map((delivery) => (
-              <TeacherDeliveryCard
-                key={delivery.id}
-                delivery={delivery}
-                summary={summaryById.get(delivery.id)}
-              />
+              <li key={delivery.id} className="min-w-0">
+                <TeacherDeliveryCard delivery={delivery} summary={summaryById.get(delivery.id)} />
+              </li>
             ))}
-          </div>
+          </ul>
         ) : status === 'ACTIVE' && !list.q ? (
           <EmptyState
             icon={Inbox}
@@ -138,6 +140,6 @@ export function TeacherDeliveriesPage() {
           />
         )}
       </ListResults>
-    </section>
+    </div>
   );
 }

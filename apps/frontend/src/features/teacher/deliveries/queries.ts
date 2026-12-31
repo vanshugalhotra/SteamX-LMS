@@ -15,7 +15,7 @@ export function useTeacherDeliverySearch(status: DeliveryStatus | undefined, ena
 }
 
 /** By name, with the deliveries the teacher can't work in last. */
-function sortForMenu(deliveries: Delivery[]) {
+function sortByName(deliveries: Delivery[]) {
   return [...deliveries].sort(
     (a, b) =>
       Number(isDeliveryBlocked(a)) - Number(isDeliveryBlocked(b)) ||
@@ -24,11 +24,11 @@ function sortForMenu(deliveries: Delivery[]) {
   );
 }
 
-/** For the menu, the page search, tab titles and the dashboard. */
+/** For the page search, tab titles and the dashboard. */
 export function useActiveTeacherDeliveries() {
   return useQuery({
     queryKey: teacherDeliverySearchKey('ACTIVE'),
     queryFn: () => fetchAllTeacherDeliveries('ACTIVE'),
-    select: sortForMenu,
+    select: sortByName,
   });
 }

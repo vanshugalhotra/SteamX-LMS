@@ -1,7 +1,7 @@
 import type { CourseThumbnailKey } from '@/components/course/course-thumbnails';
 import { LivePreviewCard } from '@/components/form/LivePreviewCard';
 import { cn } from '@/lib/utils';
-import { DeliveryCover } from './DeliveryCover';
+import { DeliveryCover } from '@/features/deliveries/components/DeliveryCover';
 
 interface DeliveryLivePreviewProps {
   label: string;

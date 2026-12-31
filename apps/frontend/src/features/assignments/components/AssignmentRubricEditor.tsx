@@ -16,6 +16,7 @@ interface Props {
   disabled: boolean;
   blockedByChoice: boolean;
   errors: Record<string, string>;
+  title?: string;
   toggleLabel?: string;
   description?: string;
 }
@@ -28,6 +29,7 @@ export function AssignmentRubricEditor({
   disabled,
   blockedByChoice,
   errors,
+  title = 'Rubric',
   toggleLabel = 'Include rubric',
   description = 'Optional. Four categories used to review Text and File upload work.',
 }: Props) {
@@ -54,7 +56,7 @@ export function AssignmentRubricEditor({
         </span>
         <div className="-ml-1 min-w-0 flex-1 basis-56">
           <h2 id={titleId} className="font-sans text-base font-semibold text-neutral-900">
-            Rubric
+            {title}
           </h2>
           <p className="mt-0.5 text-sm text-neutral-600">
             {blockedByChoice

@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
 import type { Delivery } from '@/features/deliveries/model/types';
 import { formatDateTime } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
@@ -98,14 +98,12 @@ export function PublishAssignmentDialog({
       {askDueDate && (
         <FormField label="Due date" required>
           {(aria) => (
-            <Input
+            <DateTimePicker
               {...aria}
-              type="datetime-local"
+              timeLabel="Due time"
               value={dueAt}
               disabled={pending}
-              onChange={(event) => {
-                setDueAt(event.target.value);
-              }}
+              onChange={setDueAt}
             />
           )}
         </FormField>

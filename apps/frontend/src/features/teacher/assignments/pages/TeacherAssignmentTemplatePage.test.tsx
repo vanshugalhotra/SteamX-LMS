@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
+import { inOneWeek } from '@/test/in-one-week';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
@@ -45,7 +46,8 @@ import { TeacherAssignmentTemplatePage } from './TeacherAssignmentTemplatePage';
 
 const delivery = {
   id: 'delivery-1',
-  course: { id: 'course-1', title: 'Robotics' },
+  course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
+  activeStudentCount: 24,
   displayName: 'Robotics - Grade 5',
   status: 'ACTIVE',
   subscriptionActive: true,
@@ -188,7 +190,7 @@ describe('TeacherAssignmentTemplatePage', () => {
     renderPage();
     expect(await screen.findByText('Design reflection')).toBeInTheDocument();
     expect(mocks.useActiveAssignmentTemplates).toHaveBeenCalledWith('course-1');
-    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Use / })).toHaveLength(1);
   });
 
   it('does not request templates for an inactive delivery', () => {
@@ -211,18 +213,19 @@ describe('TeacherAssignmentTemplatePage', () => {
         name: 'Assignments',
       }),
     ).toHaveAttribute('href', PATHS.teacher.deliveryAssignments('delivery-1'));
-    await user.click(await screen.findByRole('radio', { name: 'Use Design reflection' }));
+    await user.click(await screen.findByRole('button', { name: 'Use Design reflection' }));
     expect(await screen.findByText('1. Explain your approach')).toBeInTheDocument();
     const title = screen.getByRole('textbox', { name: /^Title/ });
     expect(title).toHaveValue('Design reflection');
     await user.clear(title);
     await user.type(title, 'My reflection');
-    const description = screen.getByRole('textbox', { name: 'Description' });
+    const description = screen.getByRole('textbox', { name: 'Instructions for students' });
     expect(description).toHaveValue('Explain your process.');
     await user.clear(description);
-    const due = screen.getByLabelText('Due date');
-    await user.type(due, '2026-12-24T10:00');
-    await user.click(screen.getByRole('checkbox', { name: /^Allow resubmission/ }));
+    await user.click(screen.getByLabelText(/^Due date/));
+    await user.click(await screen.findByRole('button', { name: 'In 1 week' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Due time' }), '10:00');
+    await user.click(screen.getByRole('switch', { name: /^Allow resubmission/ }));
     await user.click(screen.getByRole('switch', { name: 'Customize rubric' }));
     await user.clear(screen.getByRole('textbox', { name: 'Category 1' }));
     await user.type(screen.getByRole('textbox', { name: 'Category 1' }), 'Reasoning');
@@ -235,7 +238,7 @@ describe('TeacherAssignmentTemplatePage', () => {
           templateId: 'template-1',
           title: 'My reflection',
           description: null,
-          dueAt: new Date('2026-12-24T10:00').toISOString(),
+          dueAt: new Date(new Date(inOneWeek()).setHours(10, 0)).toISOString(),
           allowResubmission: false,
           rubric: [
             { name: 'Reasoning', description: null },
@@ -249,6 +252,26 @@ describe('TeacherAssignmentTemplatePage', () => {
     expect(await screen.findByText('Copied assignment detail')).toBeInTheDocument();
   });
 
+  it('links a used template to its copy instead of offering it again', async () => {
+    mocks.fetchExisting.mockResolvedValue([{ id: 'assignment-9', sourceTemplateId: 'template-1' }]);
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'Open Design reflection' })).toHaveAttribute(
+      'href',
+      PATHS.teacher.deliveryAssignment('delivery-1', 'assignment-9'),
+    );
+    expect(screen.queryByRole('button', { name: /^Use / })).not.toBeInTheDocument();
+  });
+
+  it('keeps what was typed when the teacher looks at the templates and comes back', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Use Design reflection' }));
+    await user.type(await screen.findByRole('textbox', { name: /^Title/ }), ' 2');
+    await user.click(screen.getByRole('button', { name: 'Change template' }));
+    await user.click(screen.getByRole('button', { name: 'Use Design reflection' }));
+    expect(screen.getByRole('textbox', { name: /^Title/ })).toHaveValue('Design reflection 2');
+  });
+
   it('explains duplicate-copy and subscription errors without clearing form state', async () => {
     const user = userEvent.setup();
     mocks.copy.mockRejectedValueOnce(
@@ -257,7 +280,7 @@ describe('TeacherAssignmentTemplatePage', () => {
       }),
     );
     renderPage();
-    await user.click(await screen.findByRole('radio', { name: 'Use Design reflection' }));
+    await user.click(await screen.findByRole('button', { name: 'Use Design reflection' }));
     const titleInput = await screen.findByRole('textbox', { name: /^Title/ });
     await user.clear(titleInput);
     await user.type(titleInput, 'Keep this override');

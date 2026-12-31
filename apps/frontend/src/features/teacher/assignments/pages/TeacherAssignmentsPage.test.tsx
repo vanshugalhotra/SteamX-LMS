@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PATHS } from '@/lib/paths';
+import { inOneWeek } from '@/test/in-one-week';
 import { fetchDelivery, fetchDeliveryReleaseOutline } from '@/features/deliveries/api/api';
 import {
   deleteDeliveryAssignment,
@@ -207,14 +208,15 @@ describe('TeacherAssignmentDetailPage', () => {
     expect(within(dialog).getByText('24 students will see this now.')).toBeInTheDocument();
     expect(within(dialog).getByText(/^Resubmission is on/)).toBeInTheDocument();
     expect(publish).toBeDisabled();
-    await user.type(within(dialog).getByLabelText(/^Due date/), '2099-12-24T10:00');
+    await user.click(within(dialog).getByLabelText(/^Due date/));
+    await user.click(await within(dialog).findByRole('button', { name: 'In 1 week' }));
     await user.click(publish);
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Design challenge published');
     });
     expect(mockedUpdateAssignment).toHaveBeenCalledWith(delivery.id, summary.id, {
-      dueAt: new Date('2099-12-24T10:00').toISOString(),
+      dueAt: inOneWeek(),
     });
     expect(mockedUpdateAssignment.mock.invocationCallOrder[0]).toBeLessThan(
       mockedPublishAssignment.mock.invocationCallOrder[0],

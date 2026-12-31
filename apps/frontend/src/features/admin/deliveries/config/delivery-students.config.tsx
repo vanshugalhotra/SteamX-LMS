@@ -1,4 +1,6 @@
+import { KeyRound, UserMinus } from 'lucide-react';
 import type { FilterOption } from '@/components/list/ListToolbar';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
@@ -41,7 +43,7 @@ export function getDeliveryEnrollmentColumns(
   removingId: string | null,
   reactivatingId: string | null,
   enrollmentWritesBlocked: boolean,
-  /** Teacher-only: shown for ACTIVE rows when provided. */
+  /** Teacher-only: ACTIVE rows then get a menu with both actions. */
   onResetPassword?: (studentId: string) => void,
 ): DataTableColumn<DeliveryEnrollment>[] {
   return [
@@ -84,21 +86,30 @@ export function getDeliveryEnrollmentColumns(
       className: '@3xl:justify-self-end',
       cell: (enrollment) =>
         enrollment.status === 'ACTIVE' ? (
-          <div className="flex gap-2">
-            {onResetPassword && (
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={pending}
-                aria-label={`Reset password for ${enrollment.name}`}
-                onClick={() => {
-                  onResetPassword(enrollment.studentId);
-                }}
-              >
-                Reset password
-              </Button>
-            )}
+          onResetPassword ? (
+            <ActionMenu
+              label={`Actions for ${enrollment.name}`}
+              actions={[
+                {
+                  label: 'Reset password',
+                  icon: KeyRound,
+                  disabled: pending,
+                  onSelect: () => {
+                    onResetPassword(enrollment.studentId);
+                  },
+                },
+                {
+                  label: 'Remove from delivery',
+                  icon: UserMinus,
+                  danger: true,
+                  disabled: pending,
+                  onSelect: () => {
+                    onRemove(enrollment.studentId);
+                  },
+                },
+              ]}
+            />
+          ) : (
             <Button
               type="button"
               size="sm"
@@ -110,7 +121,7 @@ export function getDeliveryEnrollmentColumns(
             >
               {removingId === enrollment.studentId ? 'Removing…' : 'Remove'}
             </Button>
-          </div>
+          )
         ) : (
           <Button
             type="button"

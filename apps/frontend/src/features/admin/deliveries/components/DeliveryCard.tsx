@@ -16,7 +16,7 @@ import { plural } from '@/lib/plural';
 import { useReturnState } from '@/lib/use-return-state';
 import { cn } from '@/lib/utils';
 import { ActivateDeliveryDialog } from './ActivateDeliveryDialog';
-import { DeliveryCover } from './DeliveryCover';
+import { DeliveryCover } from '@/features/deliveries/components/DeliveryCover';
 import { DeliveryFormDialog } from './DeliveryFormDialog';
 import { useDeleteDelivery, useUpdateDeliveryStatus } from '../queries';
 import type { Delivery, DeliveryStatus } from '../model/types';

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, ClipboardList, Lock } from 'lucide-react';
-import { flushSync } from 'react-dom';
+import { Check, ClipboardList } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormSection } from '@/components/form/FormSection';
+import { LockedField } from '@/components/form/LockedField';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
@@ -20,13 +20,16 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCourseOutline, useCourses } from '@/features/admin/courses/queries';
 import type { CourseOutlineModule } from '@/features/admin/courses/model/types';
 import { AssignmentBlueprintEditor } from '@/features/assignments/components/AssignmentBlueprintEditor';
+import {
+  AssignmentEditorColumns,
+  AssignmentSaveBar,
+  type AssignmentEditorView,
+} from '@/features/assignments/components/AssignmentEditorLayout';
 import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
 import { AssignmentStudentPreview } from '@/features/assignments/components/AssignmentStudentPreview';
-import {
-  normalizeBlueprintItems,
-  normalizeRubric,
-  questionAnchorId,
-} from '@/features/assignments/model/blueprint';
+import { QuestionOutline } from '@/features/assignments/components/QuestionOutline';
+import { ReadyChecklist } from '@/features/assignments/components/ReadyChecklist';
+import { normalizeBlueprintItems, normalizeRubric } from '@/features/assignments/model/blueprint';
 import {
   mapServerBlueprintErrors,
   toBlueprintItemsPayload,
@@ -34,14 +37,13 @@ import {
   validateBlueprint,
   type BlueprintErrors,
 } from '@/features/assignments/model/blueprint-form';
+import { attachedToLabel } from '@/features/assignments/model/labels';
 import { getFieldErrors } from '@/lib/api-errors';
 import { CONTENT_STATUS_PRESENTATION, type ContentStatus } from '@/lib/content-status';
-import { scrollToElement } from '@/lib/scroll';
 import { toastError } from '@/lib/toast-error';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { assignmentTemplateFormSchema, type AssignmentTemplateFormValues } from '../model/schemas';
-import { attachedToLabel } from '../model/template-display';
 import type { AssignmentTemplate } from '@/features/assignments/model/types';
 import {
   useAssignmentDefaults,
@@ -50,9 +52,7 @@ import {
   useUpdateAssignmentTemplate,
   useUpdateAssignmentTemplateStatus,
 } from '../queries';
-import { ActivationChecklist } from './ActivationChecklist';
 import { AssignmentTemplateStatusCard } from './AssignmentTemplateStatusCard';
-import { QuestionOutline } from './QuestionOutline';
 import { TemplateStatusDialog } from './TemplateStatusDialog';
 
 const ACTIVE_EDIT_NOTE = "New copies use your changes. Copies teachers already made don't change.";
@@ -65,8 +65,8 @@ interface AssignmentTemplateFormProps {
   /** Called after a create. Saving an edit stays on the page. */
   onDone?: (createdId: string) => void;
   onCancel: () => void;
-  activeView?: 'build' | 'preview';
-  onViewChange?: (view: 'build' | 'preview') => void;
+  activeView?: AssignmentEditorView;
+  onViewChange?: (view: AssignmentEditorView) => void;
 }
 
 function toFormValues(source?: AssignmentTemplate): AssignmentTemplateFormValues {
@@ -99,24 +99,6 @@ function attachOptions(modules: CourseOutlineModule[]): AsyncOption[] {
         })),
     ]),
   ];
-}
-
-/** Course and lesson of a saved assignment. */
-function LockedField({ label, value }: { label: string; value: string }) {
-  return (
-    <FormField label={label}>
-      {(aria) => (
-        <div className="relative">
-          <Input {...aria} value={value} title={value} readOnly className="truncate pr-10" />
-          <Lock
-            className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-neutral-500"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-        </div>
-      )}
-    </FormField>
-  );
 }
 
 export function AssignmentTemplateForm({
@@ -349,17 +331,6 @@ export function AssignmentTemplateForm({
     // Until the copied lesson has been checked.
     Boolean(copyFrom && values.lessonId && outline.isPending);
 
-  const goToQuestion = (clientId: string) => {
-    // The questions are hidden during the preview.
-    flushSync(() => {
-      onViewChange?.('build');
-    });
-    const question = document.getElementById(questionAnchorId(clientId));
-    if (!question) return;
-    question.focus({ preventScroll: true });
-    scrollToElement(question);
-  };
-
   const steps = [
     { label: 'Choose a course', done: Boolean(courseId) },
     { label: 'Enter a title', done: Boolean(title.trim()) },
@@ -369,12 +340,38 @@ export function AssignmentTemplateForm({
 
   return (
     <>
-      <form
-        noValidate
-        onSubmit={submitForm}
-        className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]"
-      >
-        <div className="min-w-0 space-y-6">
+      <form noValidate onSubmit={submitForm}>
+        <AssignmentEditorColumns
+          aside={
+            <>
+              {status === 'DRAFT' && (
+                <ReadyChecklist
+                  title="Before you activate"
+                  readyTitle="Ready to activate"
+                  steps={steps}
+                  note="Teachers can't see drafts. You can save one once every question and option has text."
+                />
+              )}
+              {missing && items.length > 0 && (
+                <QuestionOutline
+                  items={items}
+                  isFinished={(index) =>
+                    !missing.some((key) => key.startsWith(`item-${String(index)}-`))
+                  }
+                  onShowQuestions={() => onViewChange?.('build')}
+                />
+              )}
+              {template && (
+                <AssignmentTemplateStatusCard
+                  template={template}
+                  canReactivate={!unfinishedArchive}
+                  disabled={busy}
+                  onStatusChange={setNextStatus}
+                />
+              )}
+            </>
+          }
+        >
           {archived && (
             <Alert variant={unfinishedArchive ? 'warning' : 'info'}>
               {unfinishedArchive
@@ -597,69 +594,35 @@ export function AssignmentTemplateForm({
           {archived ? (
             formError && <ActionError failure={formError} />
           ) : (
-            <div className="sticky bottom-0 z-10 -mx-1 space-y-3 rounded-t-lg border border-border bg-white p-3 sm:px-4">
-              {formError && <ActionError failure={formError} />}
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="text-sm text-neutral-600 max-sm:hidden">
-                  <span aria-hidden="true" className="text-danger">
-                    *
-                  </span>{' '}
-                  Required field
-                </p>
-                <div className="ml-auto flex flex-wrap gap-3 max-sm:w-full max-sm:*:flex-1">
-                  <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    // On a draft, "Activate" is the main action.
-                    variant={status === 'DRAFT' ? 'secondary' : 'default'}
-                    disabled={formUnavailable}
-                  >
-                    {isEdit ? 'Save changes' : 'Save draft'}
-                  </Button>
-                  {status === 'DRAFT' && (
-                    <Button
-                      type="button"
-                      disabled={formUnavailable}
-                      onClick={() => {
-                        runOnce(async () => {
-                          if (await check(true)) setNextStatus('ACTIVE');
-                        });
-                      }}
-                    >
-                      <Check aria-hidden="true" />
-                      Activate
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
+            <AssignmentSaveBar error={formError}>
+              <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                // On a draft, "Activate" is the main action.
+                variant={status === 'DRAFT' ? 'secondary' : 'default'}
+                disabled={formUnavailable}
+              >
+                {isEdit ? 'Save changes' : 'Save draft'}
+              </Button>
+              {status === 'DRAFT' && (
+                <Button
+                  type="button"
+                  disabled={formUnavailable}
+                  onClick={() => {
+                    runOnce(async () => {
+                      if (await check(true)) setNextStatus('ACTIVE');
+                    });
+                  }}
+                >
+                  <Check aria-hidden="true" />
+                  Activate
+                </Button>
+              )}
+            </AssignmentSaveBar>
           )}
-        </div>
-        <aside
-          aria-label="Assignment overview"
-          className="min-w-0 space-y-4 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto"
-        >
-          {status === 'DRAFT' && <ActivationChecklist steps={steps} />}
-          {missing && items.length > 0 && (
-            <QuestionOutline
-              items={items}
-              isFinished={(index) =>
-                !missing.some((key) => key.startsWith(`item-${String(index)}-`))
-              }
-              onSelect={goToQuestion}
-            />
-          )}
-          {template && (
-            <AssignmentTemplateStatusCard
-              template={template}
-              canReactivate={!unfinishedArchive}
-              disabled={busy}
-              onStatusChange={setNextStatus}
-            />
-          )}
-        </aside>
+        </AssignmentEditorColumns>
       </form>
       <TemplateStatusDialog
         nextStatus={nextStatus}

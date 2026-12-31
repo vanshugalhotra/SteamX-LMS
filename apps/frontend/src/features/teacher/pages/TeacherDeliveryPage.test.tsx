@@ -108,8 +108,9 @@ describe('TeacherDeliveryPage', () => {
 
     expect(screen.getByText(/Ask your SteamX admin to/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Release 1 lesson/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Release What plants need' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Unrelease How plants make food' })).toBeDisabled();
+    for (const name of [/^What plants need/, /^How plants make food/]) {
+      expect(screen.getByRole('switch', { name })).toHaveAttribute('aria-disabled', 'true');
+    }
   });
 
   it('shows not found without a retry action for an out-of-scope delivery', () => {

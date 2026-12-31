@@ -1,19 +1,23 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { BookOpen } from 'lucide-react';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
-import { FormSection } from '@/components/form/FormSection';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { Button } from '@/components/ui/button';
-import { ActionError, ErrorState, type ActionFailure } from '@/components/ui/error-state';
+import { ErrorState, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { RecordError } from '@/components/ui/record-error';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import {
+  AssignmentEditorColumns,
+  AssignmentViewSwitch,
+  type AssignmentEditorView,
+} from '@/features/assignments/components/AssignmentEditorLayout';
 import { AssignmentStudentPreview } from '@/features/assignments/components/AssignmentStudentPreview';
+import { QuestionOutline } from '@/features/assignments/components/QuestionOutline';
+import { ReadyChecklist } from '@/features/assignments/components/ReadyChecklist';
 import {
   mapServerBlueprintErrors,
   toBlueprintItemsPayload,
@@ -36,7 +40,9 @@ import {
   AssignmentContentFields,
   type AssignmentContentValues,
 } from '../components/AssignmentContentFields';
+import { AssignmentDeliveryCard } from '../components/AssignmentDeliveryCard';
 import { AssignmentDetailsFields } from '../components/AssignmentDetailsFields';
+import { AssignmentFormSkeleton } from '../components/AssignmentFormSkeleton';
 import { CreateAssignmentButtons } from '../components/CreateAssignmentButtons';
 import { hasSingleChoice } from '../model/assignment';
 import {
@@ -46,6 +52,12 @@ import {
 } from '../model/details-form';
 import { useCreateDeliveryAssignment } from '../queries';
 import { useFinishCreate } from '../use-finish-create';
+
+const TIPS = [
+  'Use only Single choice questions, or any mix of Text and File upload.',
+  'An assignment attached to a lesson appears when that lesson is released.',
+  'Questions can’t be changed after the first student submits.',
+];
 
 const EMPTY_DETAILS: AssignmentDetailsValues = {
   title: '',
@@ -75,10 +87,14 @@ function CreateForm({
   delivery,
   defaults,
   from,
+  view,
+  onViewChange,
 }: {
   delivery: Delivery;
   defaults: AssignmentDefaults;
   from: string;
+  view: AssignmentEditorView;
+  onViewChange: (view: AssignmentEditorView) => void;
 }) {
   const navigate = useNavigate();
   const outline = useDeliveryReleaseOutline(delivery.id);
@@ -86,7 +102,6 @@ function CreateForm({
   const createAttempt = useCreateAttemptId();
   const finish = useFinishCreate(delivery.id, from);
   const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>();
-  const [view, setView] = useState<'build' | 'preview'>('build');
   const [details, setDetails] = useState(EMPTY_DETAILS);
   const [content, setContent] = useState(EMPTY_CONTENT);
   const [attachedTo, setAttachedTo] = useState('');
@@ -106,6 +121,8 @@ function CreateForm({
     ),
     ...validateBlueprint(content.items, content.rubric, defaults, level === 'publish'),
   });
+  /** What the questions still miss before they can be published. */
+  const missing = Object.keys(validateBlueprint(content.items, null, defaults, true));
   // Checked again on every change, so an error goes away as soon as it is fixed.
   const errors = { ...serverErrors, ...(failedCheck && check(failedCheck)) };
 
@@ -115,7 +132,7 @@ function CreateForm({
     setServerErrors({});
     if (Object.keys(check(level)).length > 0) {
       setFailedCheck(level);
-      setView('build');
+      onViewChange('build');
       focusFirstError();
       return;
     }
@@ -148,7 +165,7 @@ function CreateForm({
       const { metadata, blueprint } = mapServerBlueprintErrors(getFieldErrors(error));
       setServerErrors({ ...metadata, ...blueprint });
       setFormError({ error });
-      setView('build');
+      onViewChange('build');
       focusFirstError();
     } finally {
       setSaving(false);
@@ -159,7 +176,6 @@ function CreateForm({
     <form
       ref={formRef}
       noValidate
-      className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
         void save(false);
@@ -176,70 +192,79 @@ function CreateForm({
           attachedTo !== ''
         }
       />
-      <SegmentedControl
-        label="View"
-        hideLabel
-        inline
-        options={[
-          { value: 'build', label: 'Build' },
-          { value: 'preview', label: 'Student preview' },
-        ]}
-        value={view}
-        onChange={setView}
-      />
-      {view === 'preview' && (
-        <AssignmentStudentPreview
-          title={details.title}
-          description={details.description}
-          courseName={delivery.course.title}
-          items={content.items}
-          rubric={content.rubric}
-          dueAt={details.dueAt}
-          allowResubmission={details.allowResubmission}
-        />
-      )}
-      {/* Hidden, not removed, so switched-off rubric text survives a look at the preview. */}
-      <div hidden={view === 'preview'} className="space-y-5">
-        <AssignmentDetailsFields
-          values={details}
-          onChange={(change) => {
-            setDetails({ ...details, ...change });
-            setServerErrors({});
-          }}
-          errors={errors}
-          limits={defaults.limits}
-          isQuiz={hasSingleChoice(content.items)}
-          dueAtHelp="Needed before you can publish."
-          disabled={saving}
-        />
-        <AssignmentContentFields
-          values={content}
-          onChange={(next) => {
-            setContent(next);
-            setServerErrors({});
-          }}
-          defaults={defaults}
-          errors={errors}
-          disabled={saving}
-        />
-        <FormSection icon={BookOpen} title="Attached to">
-          <FormField
-            label="Attach to"
-            help="Can't be changed after you save."
-            error={errors.moduleId || errors.lessonId}
-          >
-            {(aria) => (
-              <AsyncSelect
-                {...aria}
-                value={attachedTo}
-                initialLabel={options.find((option) => option.value === attachedTo)?.label}
-                onChange={setAttachedTo}
-                useSearch={(search) => staticOptionSearch(options, search)}
-                placeholder={outline.isPending ? 'Loading lessons…' : 'Whole course'}
-                disabled={saving || !outline.data}
+      <AssignmentEditorColumns
+        aside={
+          <>
+            <AssignmentDeliveryCard delivery={delivery} />
+            <ReadyChecklist
+              title="Before you publish"
+              readyTitle="Ready to publish"
+              steps={[
+                { label: 'Enter a title', done: details.title.trim() !== '' },
+                { label: 'Set a due date', done: details.dueAt !== '' },
+                { label: 'Add at least one question', done: content.items.length > 0 },
+                { label: 'Complete every question', done: missing.length === 0 },
+              ]}
+              note="Students can't see drafts. You can save one with only a title."
+            />
+            {content.items.length > 0 && (
+              <QuestionOutline
+                items={content.items}
+                isFinished={(index) =>
+                  !missing.some((key) => key.startsWith(`item-${String(index)}-`))
+                }
+                onShowQuestions={() => {
+                  onViewChange('build');
+                }}
               />
             )}
-          </FormField>
+          </>
+        }
+      >
+        {view === 'preview' && (
+          <AssignmentStudentPreview
+            title={details.title}
+            description={details.description}
+            courseName={delivery.course.title}
+            items={content.items}
+            rubric={content.rubric}
+            dueAt={details.dueAt}
+            allowResubmission={details.allowResubmission}
+          />
+        )}
+        {/* Hidden, not removed, so switched-off rubric text survives a look at the preview. */}
+        <div hidden={view === 'preview'} className="space-y-6">
+          <AssignmentDetailsFields
+            values={details}
+            onChange={(change) => {
+              setDetails({ ...details, ...change });
+              setServerErrors({});
+            }}
+            errors={errors}
+            limits={defaults.limits}
+            isQuiz={hasSingleChoice(content.items)}
+            dueAtHelp="Needed before you can publish."
+            attachedTo={
+              <FormField
+                label="Attach to"
+                help="Can't be changed after you save."
+                error={errors.moduleId || errors.lessonId}
+              >
+                {(aria) => (
+                  <AsyncSelect
+                    {...aria}
+                    value={attachedTo}
+                    initialLabel={options.find((option) => option.value === attachedTo)?.label}
+                    onChange={setAttachedTo}
+                    useSearch={(search) => staticOptionSearch(options, search)}
+                    placeholder={outline.isPending ? 'Loading lessons…' : 'Whole course'}
+                    disabled={saving || !outline.data}
+                  />
+                )}
+              </FormField>
+            }
+            disabled={saving}
+          />
           {outline.isError && (
             <Alert
               action={
@@ -256,14 +281,24 @@ function CreateForm({
               We couldn&apos;t load the modules and lessons.
             </Alert>
           )}
-        </FormSection>
-      </div>
-      {formError && <ActionError failure={formError} />}
-      <CreateAssignmentButtons
-        saving={saving}
-        onCancel={() => void navigate(from, { replace: true })}
-        onPublish={() => void save(true)}
-      />
+          <AssignmentContentFields
+            values={content}
+            onChange={(next) => {
+              setContent(next);
+              setServerErrors({});
+            }}
+            defaults={defaults}
+            errors={errors}
+            disabled={saving}
+          />
+        </div>
+        <CreateAssignmentButtons
+          error={formError}
+          saving={saving}
+          onCancel={() => void navigate(from, { replace: true })}
+          onPublish={() => void save(true)}
+        />
+      </AssignmentEditorColumns>
     </form>
   );
 }
@@ -273,6 +308,7 @@ export function TeacherAssignmentCreatePage() {
   const location = useLocation();
   const delivery = useDelivery(id);
   const defaults = useAssignmentDefaults();
+  const [view, setView] = useState<AssignmentEditorView>('build');
   const backTo =
     getReturnPath(location.state) ??
     (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);
@@ -280,6 +316,7 @@ export function TeacherAssignmentCreatePage() {
   const deliveryError = getLoadError(delivery);
   const defaultsError = getLoadError(defaults);
 
+  let tabs;
   let content;
   if (!id) {
     content = <Alert>Delivery not found.</Alert>;
@@ -296,24 +333,31 @@ export function TeacherAssignmentCreatePage() {
   } else if (defaultsError) {
     content = <ErrorState error={defaultsError} onRetry={() => void defaults.refetch()} />;
   } else if (!delivery.data || !defaults.data) {
-    content = (
-      <p role="status" className="p-8 text-center text-sm">
-        Loading…
-      </p>
-    );
+    content = <AssignmentFormSkeleton />;
   } else if (isDeliveryBlocked(delivery.data)) {
     content = <DeliveryBlockedNotice delivery={delivery.data} />;
   } else {
-    content = <CreateForm delivery={delivery.data} defaults={defaults.data} from={backTo} />;
+    tabs = <AssignmentViewSwitch value={view} onChange={setView} />;
+    content = (
+      <CreateForm
+        delivery={delivery.data}
+        defaults={defaults.data}
+        from={backTo}
+        view={view}
+        onViewChange={setView}
+      />
+    );
   }
 
   return (
     <FormPageLayout
+      bare
       title="Create assignment"
       subtitle={delivery.data ? `For ${delivery.data.displayName}` : 'Set new work for a delivery'}
       backTo={backTo}
       backLabel={isTeacherDashboard(backTo) ? 'Dashboard' : 'Assignments'}
-      className="max-w-4xl"
+      tips={TIPS}
+      tabs={tabs}
     >
       {content}
     </FormPageLayout>
