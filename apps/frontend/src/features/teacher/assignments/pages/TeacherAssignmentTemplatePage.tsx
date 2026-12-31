@@ -63,7 +63,7 @@ import { useFinishCreate } from '../use-finish-create';
 const TIPS = [
   'You can use each template once per delivery.',
   'You can change the title, instructions, due date and rubric of your copy, but not its questions.',
-  'Your copy stays the same if SteamX changes the template later.',
+  'Your copy stays the same if STEAMX changes the template later.',
 ];
 
 const COPY_ERRORS: ErrorOverrides = {
@@ -268,7 +268,7 @@ function UseTemplate({ delivery, from }: { delivery: Delivery; from: string }) {
         icon={LayoutTemplate}
         title="No templates yet"
         heading="h2"
-        description="SteamX hasn't added ready-made assignments to this course. You can write your own."
+        description="STEAMX hasn't added ready-made assignments to this course. You can write your own."
         action={
           <ButtonLink to={PATHS.teacher.deliveryAssignmentNew(delivery.id)} state={{ from }}>
             <Plus aria-hidden="true" />

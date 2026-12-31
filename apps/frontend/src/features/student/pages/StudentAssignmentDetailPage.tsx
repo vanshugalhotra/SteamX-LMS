@@ -76,7 +76,7 @@ function AssignmentDetail({
   const title = detail?.title;
   // No dependencies: the layout resets the title on every navigation.
   useEffect(() => {
-    if (title) document.title = `${title} · Assignments · SteamX LMS`;
+    if (title) document.title = `${title} · Assignments · STEAMX LMS`;
   });
 
   const problem = error ? getCourseProblem(error) : null;

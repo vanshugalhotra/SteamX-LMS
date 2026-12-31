@@ -11,7 +11,7 @@ import { usePortalDrawer } from '@/lib/use-portal-drawer';
 import { PortalIcon } from '@/components/PortalIcon';
 import { useStudentDashboardAssignments, useStudentDashboardCourses } from '../queries';
 
-const APP_TITLE = 'SteamX LMS';
+const APP_TITLE = 'STEAMX LMS';
 
 const PAGES: PortalSearchItem[] = [
   {

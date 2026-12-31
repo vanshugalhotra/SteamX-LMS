@@ -10,6 +10,7 @@ import { AsyncSelect } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { Select } from '@/components/ui/select';
+import { useSession } from '@/features/auth/queries';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
 import { ResetCredentialDialog } from '../../users/components/ResetCredentialDialog';
@@ -27,17 +28,20 @@ import {
 const STATUS_FILTERS = USER_STATUS_FILTERS('statuses');
 
 const STEPS = [
-  { title: 'Find the person', text: 'Check their SteamX ID first.' },
+  { title: 'Find the person', text: 'Check their STEAMX ID first.' },
   { title: 'Set a new password', text: 'The old one stops working.' },
   { title: 'Share it yourself', text: 'Shown once. No email is sent.' },
 ];
 
 export function CredentialResetsPage() {
   const [resetTarget, setResetTarget] = useState<UserListItem | null>(null);
+  const session = useSession();
   const list = useUrlListParams();
   const [role, setRole] = list.option('role', RESET_ROLES);
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
-  const [schoolId, setSchoolId] = list.id('schoolId');
+  const [schoolParam, setSchoolId] = list.id('schoolId');
+  // Admins have no school. The filter stays in the URL for the other tabs.
+  const schoolId = role === 'admin' ? '' : schoolParam;
   const [sort, setSort] = list.option('sort', USER_SORT_OPTIONS);
   const { data, isPending, isError, error, isPlaceholderData, refetch } = useUsers({
     page: list.page,
@@ -51,28 +55,33 @@ export function CredentialResetsPage() {
   const schoolNames = useSchoolNames();
   const columns = getUserColumns({
     role,
-    schoolNames,
+    schoolNames: role === 'admin' ? undefined : schoolNames,
     wideAction: true,
-    menu: (user) => (
-      <Button
-        variant="secondary"
-        size="sm"
-        aria-label={`Reset password for ${user.name}`}
-        onClick={() => {
-          setResetTarget(user);
-        }}
-      >
-        <KeyRound aria-hidden="true" />
-        Reset
-      </Button>
-    ),
+    // The backend rejects a reset of your own password.
+    menu: (user) =>
+      user.id === session?.id ? (
+        <span className="text-sm text-neutral-600">Your account</span>
+      ) : (
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={`Reset password for ${user.name}`}
+          onClick={() => {
+            setResetTarget(user);
+          }}
+        >
+          <KeyRound aria-hidden="true" />
+          Reset
+        </Button>
+      ),
   });
 
   // Tab totals follow the school and status filters but not the search text.
-  const countParams = { page: 1, limit: 1, q: '', status, schoolId: schoolId || undefined };
+  const countParams = { page: 1, limit: 1, q: '', status, schoolId: schoolParam || undefined };
   const counts = {
     teacher: useUsers({ ...countParams, role: 'teacher' }).data?.total,
     student: useUsers({ ...countParams, role: 'student' }).data?.total,
+    admin: useUsers({ ...countParams, role: 'admin', schoolId: undefined }).data?.total,
   };
   const roleTabs = RESET_ROLES.map((tab) => ({ ...tab, count: counts[tab.value] }));
 
@@ -81,7 +90,7 @@ export function CredentialResetsPage() {
       <div className="space-y-6">
         <ListPageHeader
           title="Credential resets"
-          description="Set a new password for a teacher or student who can’t sign in."
+          description="Set a new password for a teacher, student or admin who can’t sign in."
         >
           <ol className="flex flex-col gap-x-8 gap-y-3 xl:flex-row">
             {STEPS.map((step, index) => (
@@ -106,7 +115,7 @@ export function CredentialResetsPage() {
               filters={roleTabs}
               filter={role}
               onFilterChange={setRole}
-              filterLabel="Show teachers or students"
+              filterLabel="Show teachers, students or admins"
             />
           }
         >
@@ -114,9 +123,9 @@ export function CredentialResetsPage() {
             value={list.search}
             onChange={list.setSearch}
             placeholder={
-              role === 'teacher'
-                ? 'Search by name, SteamX ID or email'
-                : 'Search by name or SteamX ID'
+              role === 'student'
+                ? 'Search by name or STEAMX ID'
+                : 'Search by name, STEAMX ID or email'
             }
             label="Search users"
             maxLength={CREDENTIAL_RESETS_SEARCH_MAX_LENGTH}
@@ -139,17 +148,19 @@ export function CredentialResetsPage() {
               ))}
             </Select>
           </div>
-          <div className="w-full sm:max-w-56">
-            <AsyncSelect
-              aria-label="Filter by school"
-              icon={School}
-              value={schoolId}
-              onChange={setSchoolId}
-              useSearch={useAnySchoolSearch}
-              initialLabel={schoolNames.get(schoolId)}
-              placeholder="All schools"
-            />
-          </div>
+          {role !== 'admin' && (
+            <div className="w-full sm:max-w-56">
+              <AsyncSelect
+                aria-label="Filter by school"
+                icon={School}
+                value={schoolId}
+                onChange={setSchoolId}
+                useSearch={useAnySchoolSearch}
+                initialLabel={schoolNames.get(schoolId)}
+                placeholder="All schools"
+              />
+            </div>
+          )}
           <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />
         </FilterBar>
         <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
@@ -164,7 +175,7 @@ export function CredentialResetsPage() {
               <ListEmptyState
                 icon={KeyRound}
                 plural={`${role}s`}
-                description="Teachers and students appear here once they are added."
+                description="Teachers, students and admins appear here once they are added."
                 hasFilters={list.q !== '' || status !== 'ALL' || schoolId !== ''}
                 // Not list.clear: that would also switch back to Teachers.
                 onClearFilters={() => {

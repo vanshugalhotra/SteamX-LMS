@@ -24,7 +24,7 @@ const base = {
 export const createStudentSchema = z.object({
   ...base,
   schoolId: z.string().min(1, 'Choose a school'),
-  // The backend also checks the blocklist and SteamX ID; those come back from its response.
+  // The backend also checks the blocklist and STEAMX ID; those come back from its response.
   password: newPasswordSchema,
 });
 

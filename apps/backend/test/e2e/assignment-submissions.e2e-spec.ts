@@ -42,6 +42,7 @@ import { loginAsCookie } from '../support/login.js';
 const FUTURE_DUE = '2099-12-31T23:59:59.000Z';
 const PDF_BYTES = Buffer.from('%PDF-1.4 submission');
 const PDF_UPLOAD = { filename: 'report.pdf', mimeType: 'application/pdf', sizeBytes: 32 };
+const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const RUBRIC = [
   { name: 'Knowledge', description: null },
   { name: 'Thinking', description: null },
@@ -76,13 +77,17 @@ const choiceBlueprint = (questions: number, allowResubmission = false): Blueprin
   rubric: null,
 });
 
-const fileBlueprint = (maxFiles: number, allowResubmission = false): Blueprint => ({
+const fileBlueprint = (
+  maxFiles: number,
+  allowResubmission = false,
+  allowedTypes = ['PDF'],
+): Blueprint => ({
   allowResubmission,
   items: [
     {
       type: 'FILE_UPLOAD',
-      prompt: 'Upload a PDF.',
-      config: { maxFiles, maxSizeMb: 1, allowedTypes: ['PDF'] },
+      prompt: 'Upload a file.',
+      config: { maxFiles, maxSizeMb: 1, allowedTypes },
     },
   ],
   rubric: null,
@@ -627,6 +632,7 @@ describe('Assignment submissions and grading (e2e)', () => {
     for (const body of [
       { ...PDF_UPLOAD, sizeBytes: 1024 * 1024 + 1 },
       { ...PDF_UPLOAD, mimeType: 'image/png' },
+      { ...PDF_UPLOAD, filename: 'slides.pptx', mimeType: PPTX_MIME },
     ]) {
       expectError(await initUpload(assignment.id, itemId, body), 422, 'SUBMISSION_INVALID');
     }
@@ -758,6 +764,48 @@ describe('Assignment submissions and grading (e2e)', () => {
       disposition: 'inline',
     });
     expectError(await teacherDownload(otherDeliveryId), 404, 'NOT_FOUND');
+  });
+
+  it('accepts a PPTX where the item allows it and gives it to the teacher as a download', async () => {
+    const assignment = await publishAssignment(fileBlueprint(1, false, ['PPTX']));
+    const itemId = assignment.items[0]!.id;
+    const uploadAndSubmit = async (bytes: Buffer, filename: string) => {
+      const upload = await initUpload(assignment.id, itemId, {
+        filename,
+        mimeType: PPTX_MIME,
+        sizeBytes: 32,
+      }).expect(201);
+      const pendingKey = upload.body.pendingKey as string;
+      storage.simulateUpload(pendingKey, { bytes, contentType: PPTX_MIME });
+      return submit(assignment.id, [], [{ itemId, files: [{ pendingKey, filename }] }]);
+    };
+    const zipBytes = Buffer.from('PK\x03\x04 presentation');
+
+    // Any other Office file or archive has the same magic bytes, so the name is checked too.
+    for (const [bytes, filename] of [
+      [PDF_BYTES, 'slides.pptx'],
+      [zipBytes, 'slides.docm'],
+    ] as const) {
+      const response = await uploadAndSubmit(bytes, filename);
+      expectError(response, 422, 'SUBMISSION_INVALID');
+      expect(response.body.details).toContainEqual({
+        itemId,
+        rule: 'uploadedFileTypeOrSizeInvalid',
+      });
+    }
+    expect((await uploadAndSubmit(zipBytes, 'slides.pptx')).status).toBe(200);
+
+    const { id, files } = await storedSubmission(assignment.id);
+    await send(
+      'get',
+      `${reviewPath(assignment.id, id)}/files/${files[0]!.id}/download`,
+      teacherCookie,
+    ).expect(200);
+    expect(storage.downloadRequests.at(-1)).toMatchObject({
+      contentType: PPTX_MIME,
+      disposition: 'attachment',
+      filename: 'slides.pptx',
+    });
   });
 
   it('queues the replaced file for cleanup when a student resubmits', async () => {

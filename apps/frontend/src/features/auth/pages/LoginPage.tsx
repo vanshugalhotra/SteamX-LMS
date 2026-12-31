@@ -18,8 +18,8 @@ import { env } from '@/lib/env';
 
 const LOGIN_ERRORS: ErrorOverrides = {
   AUTHENTICATION_FAILED:
-    'We couldn’t sign you in. Check your SteamX ID and password, or ask your teacher.',
-  UNAUTHORIZED: 'We couldn’t sign you in. Check your SteamX ID and password, or ask your teacher.',
+    'We couldn’t sign you in. Check your STEAMX ID and password, or ask your teacher.',
+  UNAUTHORIZED: 'We couldn’t sign you in. Check your STEAMX ID and password, or ask your teacher.',
 };
 
 function isSessionExpired(state: unknown) {
@@ -89,7 +89,7 @@ export function LoginPage() {
   return (
     <AuthLayout>
       <h1 className="auth-title">Sign in</h1>
-      <p className="auth-lead">Use the SteamX ID and password you were given.</p>
+      <p className="auth-lead">Use the STEAMX ID and password you were given.</p>
 
       <form
         noValidate
@@ -99,7 +99,7 @@ export function LoginPage() {
       >
         <div className="auth-field">
           <FormField
-            label="SteamX ID"
+            label="STEAMX ID"
             help="Example: NORTH-ADAL042"
             error={errors.steamxId?.message}
           >
@@ -163,10 +163,10 @@ export function LoginPage() {
 
       <div className="auth-help">
         <p>
-          <strong>Forgot your password or SteamX ID?</strong>
+          <strong>Forgot your password or STEAMX ID?</strong>
         </p>
         <p>Students: ask your teacher.</p>
-        <p>Teachers: contact your SteamX admin.</p>
+        <p>Teachers: contact your STEAMX admin.</p>
       </div>
 
       {marketingUrl && (

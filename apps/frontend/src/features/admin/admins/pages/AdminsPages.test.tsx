@@ -83,7 +83,7 @@ function renderPage(path: string) {
 
 async function fillCreateForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Priya Admin');
-  await user.type(screen.getByRole('textbox', { name: /SteamX ID/ }), 'adm-priya');
+  await user.type(screen.getByRole('textbox', { name: /STEAMX ID/ }), 'adm-priya');
   await user.type(screen.getByLabelText(/Password/), 'Password1!');
   await user.click(screen.getByRole('button', { name: 'Create admin' }));
 }
@@ -186,10 +186,10 @@ describe('Admins pages', () => {
     const user = userEvent.setup();
     renderPage(PATHS.admin.adminEdit(admin.id));
 
-    await user.click(screen.getByRole('button', { name: 'Rename SteamX ID' }));
-    const dialog = screen.getByRole('dialog', { name: 'Rename SteamX ID' });
+    await user.click(screen.getByRole('button', { name: 'Rename STEAMX ID' }));
+    const dialog = screen.getByRole('dialog', { name: 'Rename STEAMX ID' });
     await user.type(within(dialog).getByRole('textbox'), 'priya.rao');
-    await user.click(within(dialog).getByRole('button', { name: 'Rename SteamX ID' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Rename STEAMX ID' }));
 
     await waitFor(() => {
       expect(mocks.rename).toHaveBeenCalledWith({ id: admin.id, steamxId: 'PRIYA.RAO' });

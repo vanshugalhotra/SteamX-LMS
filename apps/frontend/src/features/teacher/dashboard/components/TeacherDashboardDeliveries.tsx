@@ -20,7 +20,7 @@ function getNextStep(delivery: TeacherDashboardDelivery): NextStep | null {
     const waiting =
       ungradedSubmissions > 0 ? ` ${plural(ungradedSubmissions, 'submission')} waiting.` : '';
     return {
-      note: `No current subscription. You can't grade or release. Ask your SteamX admin to renew it.${waiting}`,
+      note: `No current subscription. You can't grade or release. Ask your STEAMX admin to renew it.${waiting}`,
     };
   }
   if (delivery.enrolledStudents === 0) {

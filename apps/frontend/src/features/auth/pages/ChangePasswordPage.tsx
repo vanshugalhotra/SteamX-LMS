@@ -133,7 +133,7 @@ export function ChangePasswordPage() {
         <div className="auth-field auth-new-password">
           <FormField
             label="New password"
-            help="Remember it. If you forget it, only your teacher or SteamX admin can reset it."
+            help="Remember it. If you forget it, only your teacher or STEAMX admin can reset it."
             error={errors.newPassword?.message}
           >
             {(aria) => (

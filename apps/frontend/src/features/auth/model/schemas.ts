@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 // Only "required" checks on login: the server owns credential and password-policy rules.
 export const loginSchema = z.object({
-  steamxId: z.string().trim().min(1, 'Enter your SteamX ID.'),
+  steamxId: z.string().trim().min(1, 'Enter your STEAMX ID.'),
   password: z.string().min(1, 'Enter your password.'),
 });
 

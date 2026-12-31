@@ -8,7 +8,7 @@ interface NameCellProps {
   name: string;
   /** Replaces the first letter of the name, e.g. "8A" for a class. */
   initials?: string;
-  /** Under the name, e.g. the SteamX ID. */
+  /** Under the name, e.g. the STEAMX ID. */
   detail?: ReactNode;
   className?: string;
 }

@@ -126,9 +126,9 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   SCHOOL_CONFIRMATION_MISMATCH: 'The school code did not match. Enter the exact code to continue.',
   SCHOOL_NOT_INACTIVE: 'Deactivate the school first, then try again.',
   SCHOOL_HAS_ACTIVE_SUBSCRIPTION: 'This school still has a current or future subscription.',
-  STEAMX_ID_UNAVAILABLE: "We couldn't generate a SteamX ID. Please try again.",
-  INVALID_STEAMX_ID: 'This SteamX ID does not match the school format.',
-  STEAMX_ID_TAKEN: 'This SteamX ID is already in use.',
+  STEAMX_ID_UNAVAILABLE: "We couldn't generate a STEAMX ID. Please try again.",
+  INVALID_STEAMX_ID: 'This STEAMX ID does not match the school format.',
+  STEAMX_ID_TAKEN: 'This STEAMX ID is already in use.',
   CLASS_SECTION_EXISTS: 'This class section already exists.',
   ROLE_CONFIGURATION_ERROR: 'This account is not set up correctly. Please contact support.',
   PASSWORD_POLICY: 'Password does not meet the policy.',
@@ -232,7 +232,7 @@ const PASSWORD_POLICY_MESSAGES: Record<string, string> = {
   PASSWORD_NUMBER: 'Password must contain a number.',
   PASSWORD_SPECIAL: 'Password must contain a special character.',
   PASSWORD_COMMON: 'Password is too common.',
-  PASSWORD_CONTAINS_STEAMX_ID: 'Password must not contain your SteamX ID.',
+  PASSWORD_CONTAINS_STEAMX_ID: 'Password must not contain your STEAMX ID.',
 };
 
 /** Used when the code is missing or unknown. */

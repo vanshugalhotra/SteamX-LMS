@@ -158,7 +158,7 @@ export function TeacherAssignmentWorkspacePage() {
         description={
           currentDeliveries.length > 0
             ? 'Create one from scratch, or start from a template.'
-            : 'You have no active deliveries. Ask your SteamX admin to add you to one.'
+            : 'You have no active deliveries. Ask your STEAMX admin to add you to one.'
         }
         hasFilters={view !== 'ALL' || list.q !== '' || deliveryId !== ''}
         onClearFilters={list.clear}

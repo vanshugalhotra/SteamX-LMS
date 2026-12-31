@@ -13,7 +13,7 @@ interface UserLivePreviewProps {
   userId?: string;
   name: string;
   steamxId: string;
-  /** Shown while there is no SteamX ID. */
+  /** Shown while there is no STEAMX ID. */
   steamxIdPlaceholder?: string;
   details: PreviewDetail[];
   status?: UserStatus;
@@ -27,7 +27,7 @@ export function UserLivePreview({
   userId = singular,
   name,
   steamxId,
-  steamxIdPlaceholder = 'The SteamX ID is made when you save',
+  steamxIdPlaceholder = 'The STEAMX ID is made when you save',
   details,
   status,
   filledRequired,

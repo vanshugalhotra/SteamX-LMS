@@ -52,7 +52,7 @@ export function getAdminFieldGroups(isEdit: boolean): AdminFieldGroup[] {
         : [
             {
               name: 'steamxId',
-              label: 'SteamX ID',
+              label: 'STEAMX ID',
               help: ADMIN_STEAMX_ID_HELP,
               maxLength: ADMIN_STEAMX_ID_MAX_LENGTH,
               required: true,

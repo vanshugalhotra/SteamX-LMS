@@ -23,7 +23,7 @@ const renameSchoolSteamxIdSchema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .min(1, 'Enter a new SteamX ID')
+    .min(1, 'Enter a new STEAMX ID')
     .regex(/^[A-Z]{4,8}[0-9]{3}$/, `Use ${SCHOOL_ID_FORMAT}`),
 });
 
@@ -72,7 +72,7 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
         id: user.id,
         steamxId: prefix + steamxId,
       });
-      toast.success('SteamX ID renamed successfully');
+      toast.success('STEAMX ID renamed successfully');
       handleClose();
     } catch (error) {
       setFormError({ error });
@@ -84,10 +84,10 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
       open={open}
       size="sm"
       icon={IdCard}
-      title="Rename SteamX ID"
+      title="Rename STEAMX ID"
       description={
         <>
-          Change the SteamX ID for <span className="font-semibold">{user.name}</span> (current ID:{' '}
+          Change the STEAMX ID for <span className="font-semibold">{user.name}</span> (current ID:{' '}
           <span className="font-mono">{user.steamxId}</span>).
         </>
       }
@@ -99,7 +99,7 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
             Cancel
           </Button>
           <Button type="submit" form={formId} loading={busy}>
-            {busy ? 'Renaming…' : 'Rename SteamX ID'}
+            {busy ? 'Renaming…' : 'Rename STEAMX ID'}
           </Button>
         </>
       }
@@ -117,7 +117,7 @@ export function RenameSteamxIdDialog({ user, open, onClose }: RenameSteamxIdDial
         className="mt-4"
       >
         <FormField
-          label="New SteamX ID"
+          label="New STEAMX ID"
           help={isAdmin ? ADMIN_STEAMX_ID_HELP : `After the school code: ${SCHOOL_ID_FORMAT}.`}
           error={errors.steamxId?.message}
         >

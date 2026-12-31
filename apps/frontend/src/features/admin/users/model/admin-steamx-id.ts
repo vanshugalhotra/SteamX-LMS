@@ -9,5 +9,5 @@ export const adminSteamxIdSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .min(1, 'Enter a SteamX ID')
+  .min(1, 'Enter a STEAMX ID')
   .regex(/^[A-Z0-9][A-Z0-9._-]{2,31}$/, `Use ${ADMIN_STEAMX_ID_HELP}`);

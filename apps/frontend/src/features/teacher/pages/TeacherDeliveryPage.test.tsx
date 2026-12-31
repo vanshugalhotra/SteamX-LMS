@@ -106,7 +106,7 @@ describe('TeacherDeliveryPage', () => {
 
     renderPage();
 
-    expect(screen.getByText(/Ask your SteamX admin to/)).toBeInTheDocument();
+    expect(screen.getByText(/Ask your STEAMX admin to/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Release 1 lesson/ })).toBeDisabled();
     for (const name of [/^What plants need/, /^How plants make food/]) {
       expect(screen.getByRole('switch', { name })).toHaveAttribute('aria-disabled', 'true');

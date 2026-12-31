@@ -29,8 +29,8 @@ describe('getErrorMessage', () => {
 
   it('prefers a feature-specific override for the code', () => {
     const error = apiError(401, 'UNAUTHORIZED');
-    expect(getErrorMessage(error, { UNAUTHORIZED: 'Wrong SteamX ID or password.' })).toBe(
-      'Wrong SteamX ID or password.',
+    expect(getErrorMessage(error, { UNAUTHORIZED: 'Wrong STEAMX ID or password.' })).toBe(
+      'Wrong STEAMX ID or password.',
     );
   });
 

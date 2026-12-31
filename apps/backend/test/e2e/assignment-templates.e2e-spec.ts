@@ -622,7 +622,7 @@ describe('Assignment template endpoints (e2e)', () => {
           maxFiles: 5,
           minSizeMb: 1,
           maxSizeMb: 25,
-          allowedTypes: ['PDF', 'IMAGE'],
+          allowedTypes: ['PDF', 'IMAGE', 'PPTX'],
         },
       },
     });

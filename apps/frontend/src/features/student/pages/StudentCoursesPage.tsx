@@ -9,7 +9,7 @@ import { courseGridClass, loadingClass, pageClass } from '../components/student-
 const TIPS = [
   'You see only the lessons your teacher has released.',
   'Is something missing, or does it say “Access ended”? Ask your teacher. Your work is kept.',
-  'Your name and SteamX ID appear on PDFs and videos, so don’t share them.',
+  'Your name and STEAMX ID appear on PDFs and videos, so don’t share them.',
 ];
 
 function describeCourses(courses: StudentDashboardCourse[]) {

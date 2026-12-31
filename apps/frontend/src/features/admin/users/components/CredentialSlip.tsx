@@ -144,7 +144,7 @@ export function CredentialSlip({ data, note, onDone, onAddAnother }: CredentialS
       </p>
       <dl className="mt-4 space-y-3 rounded-lg border border-dashed border-primary/40 bg-primary-tint/50 p-4">
         <div>
-          <dt className="text-xs text-neutral-600">SteamX ID</dt>
+          <dt className="text-xs text-neutral-600">STEAMX ID</dt>
           <dd className="font-mono text-base font-semibold break-all">{data.steamxId}</dd>
         </div>
         <div>

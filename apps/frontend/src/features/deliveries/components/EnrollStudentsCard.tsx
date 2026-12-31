@@ -70,7 +70,7 @@ export function EnrollStudentsCard({
             useSearch={useEnrollableStudentSearch}
             searchContext={deliveryId}
             maxSelected={MAX_DELIVERY_ENROLLMENT_BATCH_SIZE}
-            placeholder="Search students by name or SteamX ID"
+            placeholder="Search students by name or STEAMX ID"
             emptyText="No student to add. Inactive and already enrolled students are not listed."
             disabled={disabled}
             disableRemove={pending}

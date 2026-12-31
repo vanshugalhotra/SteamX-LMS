@@ -58,8 +58,8 @@ trigger). Students have no email. Email is stored lower-case, and email and Stea
   below it and apply at once. On your own account only rename is offered.
 - **Row menu** on the lists: edit, reset password, activate or deactivate. Your own row has only edit.
 - **Status counts** on the teacher, student and admin lists follow the school and class filters, not the search.
-- **Credential resets** lists teachers or students, one tab each. The tab counts follow the school and
-  status filters, not the search.
+- **Credential resets** lists teachers, students or admins, one tab each. The tab counts follow the
+  school and status filters, not the search. Admins have no school filter, and your own row has no reset.
 - **Class filter** on Students works only together with a school.
 
 ## List

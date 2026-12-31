@@ -44,6 +44,7 @@ import {
   fileSizeLimit,
   fileUploadConfig,
   hasExpectedFileMagic,
+  hasExpectedFilename,
   MIME_TYPES,
   normalizeContentType,
   SubmissionFileConfigError,
@@ -365,7 +366,8 @@ export class StudentSubmissionsService {
           !fileType ||
           !config.allowedTypes.includes(fileType.category) ||
           head.sizeBytes <= 0 ||
-          head.sizeBytes > fileSizeLimit(config.maxSizeMb)
+          head.sizeBytes > fileSizeLimit(config.maxSizeMb) ||
+          !hasExpectedFilename(mimeType, file.filename)
         ) {
           problems.push({ itemId: item.id, rule: 'uploadedFileTypeOrSizeInvalid' });
           continue;

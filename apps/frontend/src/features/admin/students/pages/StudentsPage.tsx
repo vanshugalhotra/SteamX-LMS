@@ -74,7 +74,7 @@ export function StudentsPage() {
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
-          placeholder="Search by name or SteamX ID"
+          placeholder="Search by name or STEAMX ID"
           label="Search students"
           maxLength={STUDENTS_SEARCH_MAX_LENGTH}
           className="min-w-60"

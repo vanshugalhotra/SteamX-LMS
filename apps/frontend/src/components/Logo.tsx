@@ -26,7 +26,7 @@ export function Logo({ className, collapsed = false }: LogoProps) {
     >
       <img
         src={logoLockup}
-        alt="SteamX, Curiosity to Creation"
+        alt="STEAMX, Curiosity to Creation"
         width={1086}
         height={362}
         className={cn(

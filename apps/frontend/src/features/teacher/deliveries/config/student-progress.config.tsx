@@ -56,7 +56,7 @@ export function getStudentProgressColumns({
     },
     {
       key: 'steamxId',
-      header: 'SteamX ID',
+      header: 'STEAMX ID',
       width: '1.3fr',
       mobileLabel: true,
       interactive: true,

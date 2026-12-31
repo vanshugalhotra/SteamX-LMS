@@ -193,7 +193,7 @@ export function TeacherSubmissionRosterPage() {
                   value={list.search}
                   onChange={list.setSearch}
                   label="Search students"
-                  placeholder="Search by name or SteamX ID"
+                  placeholder="Search by name or STEAMX ID"
                   maxLength={LIST_SEARCH_MAX_LENGTH}
                   className="min-w-60 xl:max-w-none"
                 />

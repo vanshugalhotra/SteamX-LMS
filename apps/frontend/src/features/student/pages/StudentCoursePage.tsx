@@ -20,7 +20,7 @@ export function StudentCoursePage() {
   const courseTitle = outline?.course.title;
   // No dependencies: the layout resets the title on every navigation.
   useEffect(() => {
-    if (courseTitle) document.title = `${courseTitle} · SteamX LMS`;
+    if (courseTitle) document.title = `${courseTitle} · STEAMX LMS`;
   });
 
   // A failed background reload keeps the page; lost access does not.

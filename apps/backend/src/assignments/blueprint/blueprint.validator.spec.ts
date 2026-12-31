@@ -259,7 +259,7 @@ describe('assignment blueprint shape validation', () => {
           {
             type: 'FILE_UPLOAD',
             prompt: 'Upload a file.',
-            config: { maxFiles: 1, maxSizeMb: 1, allowedTypes: ['PDF', 'IMAGE'] },
+            config: { maxFiles: 1, maxSizeMb: 1, allowedTypes: ['PDF', 'IMAGE', 'PPTX'] },
           },
         ]),
       ),

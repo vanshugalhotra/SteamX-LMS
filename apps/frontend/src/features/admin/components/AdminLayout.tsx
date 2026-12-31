@@ -5,7 +5,7 @@ import { findNavItem } from '../nav';
 import { AdminHeader } from './AdminHeader';
 import { AdminSidebar } from './AdminSidebar';
 
-const APP_TITLE = 'SteamX LMS';
+const APP_TITLE = 'STEAMX LMS';
 
 export function AdminLayout() {
   const { menuOpen, openMenu, closeMenu, menuButtonRef, mainRef } = usePortalDrawer();

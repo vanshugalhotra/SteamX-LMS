@@ -84,8 +84,8 @@ client-generated primary key. See [Retry safety](../api/retry-safety.md).
 
 ## Out of scope
 
-- PPTX lessons and uploads. The enum value remains, but uploads are rejected (decided with the
-  client).
+- PPTX assets and lesson blocks. The enum values remain, but asset uploads are rejected (decided with
+  the client). Students can submit PPTX files; teachers download them, with no in-browser viewer.
 - A persistent audit log. Admin actions are only written to application logs.
 - Content version history. Partial reorder, and moving lessons between modules.
 - A School Admin role. Subscriptions are per school per course.

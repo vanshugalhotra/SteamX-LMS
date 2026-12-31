@@ -237,7 +237,7 @@ PowerPoint is not supported. Save it as a PDF.
 ## Assignments and grades
 
 - Answer every question. You can't submit with one empty.
-- Upload PDF, JPG, PNG or WebP files only. Save Word and PowerPoint files as PDF.
+- Upload only the file types the question lists: PDF, JPG, PNG, WebP or PowerPoint (.pptx). Save Word files as PDF.
 - Wait until you see "Submitted" with the date and time.
 - Work sent after the due date is marked Late. If you joined late, ask your teacher which older work to do.
 - When you resubmit, add all your files again. Give a changed file a new name.

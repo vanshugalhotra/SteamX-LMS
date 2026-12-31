@@ -13,6 +13,7 @@ import { CourseEntitlementService } from '../../entitlement/course-entitlement.s
 import { StorageService } from '../../storage/storage.service.js';
 import { paginate } from '../../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
+import { PPTX_MIME_TYPE } from '../blueprint/constants.js';
 import { toTeacherSubmissionDetail, toTeacherSubmissionListItem } from './grading.mapper.js';
 import type { GradingQueryDto } from './dto/grading-query.dto.js';
 import type { GradeSubmissionRequestDto } from './dto/grade-submission-request.dto.js';
@@ -104,8 +105,8 @@ export class GradingService {
       expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS,
       contentType: file.mimeType,
       filename: file.filename,
-      // PDF or image, checked on upload, so the teacher can read it in a browser tab.
-      disposition: 'inline',
+      // Type checked on upload: a PDF or image opens in a browser tab, a PPTX can only be saved.
+      disposition: file.mimeType === PPTX_MIME_TYPE ? 'attachment' : 'inline',
     });
   }
 

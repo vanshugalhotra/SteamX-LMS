@@ -10,6 +10,7 @@ vi.mock('../../users/queries', () => ({
   useUsers: mocks.useUsers,
   useResetUserPassword: () => ({ mutateAsync: mocks.reset, reset: vi.fn(), isPending: false }),
 }));
+vi.mock('@/features/auth/queries', () => ({ useSession: () => ({ id: 'admin-self' }) }));
 vi.mock('../../schools/queries', () => ({
   useSchoolNames: () => new Map([['school-1', 'Northstar']]),
   useAnySchoolSearch: () => ({ options: [], isPending: false, isError: false }),
@@ -30,9 +31,9 @@ const alex: UserListItem = {
   mustChangePassword: false,
 };
 
-function renderPage() {
+function renderPage(path = '/') {
   render(
-    <TestRouter>
+    <TestRouter initialEntries={[path]}>
       <CredentialResetsPage />
     </TestRouter>,
   );
@@ -63,5 +64,38 @@ describe('CredentialResetsPage', () => {
     expect(within(dialog).getByText(/Close without saving the password/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Close anyway' }));
     expect(screen.queryByText('Password1!')).not.toBeInTheDocument();
+  });
+
+  it('lists admins without a school filter and offers no reset on your own row', () => {
+    const admin: UserListItem = {
+      ...alex,
+      role: { key: 'admin', name: 'Admin' },
+      userType: 'PLATFORM_STAFF',
+      schoolId: null,
+    };
+    mocks.useUsers.mockReturnValue({
+      data: {
+        items: [
+          { ...admin, id: 'admin-2', name: 'Priya Rao' },
+          { ...admin, id: 'admin-self', name: 'Sam Lee' },
+        ],
+        page: 1,
+        limit: 20,
+        total: 2,
+      },
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    renderPage('/?role=admin&schoolId=00000000-0000-4000-8000-000000000001');
+
+    // The list request is the first one of a render; tab counts follow.
+    expect(mocks.useUsers.mock.calls[0]?.[0]).toMatchObject({ role: 'admin', schoolId: undefined });
+    expect(
+      screen.getByRole('button', { name: 'Reset password for Priya Rao' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Reset password for Sam Lee' }),
+    ).not.toBeInTheDocument();
   });
 });

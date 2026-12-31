@@ -8,7 +8,7 @@ const COPIED_FEEDBACK_MS = 2000;
 
 interface CopyButtonProps {
   value: string;
-  /** What is being copied, e.g. "SteamX ID". Used in the accessible name and messages. */
+  /** What is being copied, e.g. "STEAMX ID". Used in the accessible name and messages. */
   label: string;
   className?: string;
 }
