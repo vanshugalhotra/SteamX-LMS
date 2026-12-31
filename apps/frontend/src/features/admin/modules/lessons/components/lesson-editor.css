@@ -3,9 +3,6 @@
 
 /* ---------- header ---------- */
 .le-head {
-  position: sticky;
-  top: 0;
-  z-index: 6;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -14,6 +11,15 @@
   border-bottom: 1px solid var(--lx-line);
   background: var(--lx-app);
   padding: 8px 0 14px;
+}
+/* Sticks below the admin top bar (77px). The breadcrumb row (36px) slides under it, so the title and
+   Save stay visible without taking more height. On phones the header is too tall to stick. */
+@media (min-width: 768px) {
+  .le-head {
+    position: sticky;
+    top: calc(77px - 36px);
+    z-index: 6;
+  }
 }
 .le-crumbs {
   margin: 0;
@@ -45,7 +51,7 @@
   line-height: 1.5;
 }
 .le-title[aria-invalid='true'] {
-  outline: 2px solid var(--lx-m7);
+  outline: 2px solid var(--color-danger);
 }
 .le-mt {
   color: var(--lx-mute);
@@ -81,7 +87,7 @@
 }
 .le-seg button[aria-checked='true'] {
   background: var(--lx-app);
-  box-shadow: 0 1px 3px rgba(35, 29, 84, 0.18);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--lx-ink) 18%, transparent);
 }
 .le-seg button:disabled {
   cursor: not-allowed;
@@ -116,7 +122,7 @@
 
 /* Banners */
 .le-banner {
-  --k: var(--lx-m5);
+  --k: color-mix(in srgb, var(--color-danger) 50%, var(--lx-app));
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -151,6 +157,7 @@
 /* ---------- block card ---------- */
 .le-bk {
   --k: var(--lx-mute);
+  scroll-margin-top: calc(var(--lx-sticky-offset, 0px) + 18px);
   position: relative;
   border: 1.5px solid var(--lx-line);
   border-radius: 18px;
@@ -183,8 +190,8 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--k) 22%, transparent);
 }
 .le-bk.is-invalid {
-  --k: var(--lx-m7);
-  border-color: var(--lx-m7);
+  --k: var(--color-danger);
+  border-color: var(--color-danger);
 }
 .le-bk.is-dragging {
   box-shadow: var(--shadow-overlay);
@@ -277,7 +284,7 @@
 .le-ins.is-open > button {
   border-color: var(--lx-c6);
   background: var(--lx-c6);
-  color: #fff;
+  color: var(--color-white);
 }
 .le-pop {
   display: flex;
@@ -286,7 +293,7 @@
   border-radius: 18px;
   background: var(--lx-app);
   padding: 8px;
-  box-shadow: 0 12px 32px rgba(35, 29, 84, 0.2);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--lx-ink) 20%, transparent);
 }
 .le-pop .le-tl {
   width: 76px;
@@ -387,7 +394,7 @@
   border-radius: 16px;
   background: var(--lx-app);
   padding: 10px;
-  box-shadow: 0 12px 32px rgba(35, 29, 84, 0.2);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--lx-ink) 20%, transparent);
   outline: 0;
 }
 .le-h5 {
@@ -506,7 +513,7 @@
   border-color: var(--lx-t5);
 }
 .le-in[aria-invalid='true'] {
-  border-color: var(--lx-m7);
+  border-color: var(--color-danger);
 }
 .le-f2 {
   display: grid;
@@ -560,7 +567,7 @@
   place-items: center;
   border-radius: 10px;
   background: linear-gradient(135deg, var(--k), color-mix(in srgb, var(--k) 45%, var(--lx-y5)));
-  color: #fff;
+  color: var(--color-white);
 }
 .le-th-video {
   background: var(--lx-t5);
@@ -572,7 +579,11 @@
 /* Editor media frame: teal stand-in while there is nothing to show. */
 .le-vf {
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--lx-t5), color-mix(in srgb, var(--lx-t5) 70%, #fff));
+  background: linear-gradient(
+    135deg,
+    var(--lx-t5),
+    color-mix(in srgb, var(--lx-t5) 70%, var(--color-white))
+  );
 }
 .le-pg {
   display: grid;
@@ -869,7 +880,7 @@
   border-radius: 12px;
   background: var(--lx-app);
   padding: 4px;
-  box-shadow: 0 8px 24px rgba(35, 29, 84, 0.16);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--lx-ink) 16%, transparent);
   font-size: 11px;
 }
 .le-cx button {
@@ -923,7 +934,7 @@
 .le-cx [aria-pressed='true'] .le-chk {
   border-color: var(--lx-t5);
   background: var(--lx-t5);
-  color: #fff;
+  color: var(--color-white);
 }
 .le-cx .le-chk .lx-i {
   width: 10px;
@@ -942,7 +953,7 @@
   border-radius: 16px;
   background: var(--lx-app);
   padding: 6px 6px 0;
-  box-shadow: 0 12px 32px rgba(35, 29, 84, 0.22);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--lx-ink) 22%, transparent);
 }
 .le-slm .le-h5 {
   margin: 8px 8px 4px;
@@ -1020,14 +1031,35 @@
 /* ---------- sidebar ---------- */
 .le-cd {
   margin-bottom: 12px;
-  border-radius: 20px;
+  border-radius: 18px;
   background: var(--lx-side);
   padding: 14px;
 }
+.le-cd header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
 .le-cd h2 {
-  margin: 0 0 8px;
-  font-size: 13px;
+  margin: 0 0 10px;
+  font-size: 14px;
   font-weight: 600;
+}
+/* On wide screens the panel stays next to the block being edited. */
+@media (min-width: 1001px) {
+  .le-side {
+    position: sticky;
+    top: calc(var(--lx-sticky-offset, 0px) + 18px);
+  }
+  .le-cd-outline nav {
+    max-height: max(180px, calc(100vh - var(--lx-sticky-offset, 0px) - 400px));
+    overflow-y: auto;
+  }
+}
+.le-cd-outline nav {
+  margin: 0 -6px;
+  padding: 2px;
 }
 .le-ol {
   display: grid;
@@ -1041,38 +1073,90 @@
   --k: var(--lx-mute);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   border-radius: 10px;
-  padding: 7px 10px;
-  color: inherit;
+  padding: 5px 8px 5px 5px;
+  color: var(--color-neutral-700);
   font-size: 12px;
+  font-weight: 500;
   text-decoration: none;
   cursor: pointer;
 }
 .le-ol a:hover {
-  background: color-mix(in srgb, var(--lx-app) 60%, transparent);
+  background: var(--lx-chip);
 }
 .le-ol a[aria-current] {
   background: var(--lx-app);
-  box-shadow: 0 1px 4px rgba(35, 29, 84, 0.1);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--lx-ink) 12%, transparent);
+  color: var(--lx-ink);
   font-weight: 600;
 }
-.le-ol a > i {
-  width: 8px;
-  height: 8px;
+.le-ol .le-tp {
+  width: 28px;
+  height: 28px;
   flex: none;
-  border-radius: 3px;
-  background: var(--k);
+  border-radius: 8px;
+  color: var(--lx-ink);
 }
-.le-ol a > span {
+.le-ol .le-tp .lx-i {
+  width: 14px;
+  height: 14px;
+}
+.le-ol-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .le-ol a > .lx-i {
+  flex: none;
   margin-left: auto;
   color: var(--lx-erc);
+}
+.le-toc {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+  border-top: 1px solid var(--lx-line);
+  padding-top: 12px;
+  color: var(--color-neutral-600);
+  font-size: 11px;
+}
+.le-toc p {
+  margin: 0;
+}
+.le-toc b {
+  display: block;
+  color: var(--lx-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.le-toc > .lx-i {
+  flex: none;
+  margin-top: 1px;
+}
+.le-toc[data-on='true'] > .lx-i {
+  color: var(--color-success);
+}
+.le-tips {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  color: var(--color-neutral-600);
+  font-size: 12px;
+  list-style: none;
+}
+.le-tips li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.le-tips .lx-i {
+  flex: none;
+  margin-top: 1px;
+  color: var(--lx-mute);
 }
 
 /* ---------- toast ---------- */

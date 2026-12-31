@@ -233,8 +233,8 @@ export function CurriculumModuleSection({
         open={deletingModule}
         resource="Module"
         name={module.title}
-        description="Only a module with no lessons, assignments or templates can be deleted."
-        inUseMessage="This module has lessons, assignments or templates, so it cannot be deleted. Remove them first, or archive the module instead."
+        description="Only a module with no lessons or assignments can be deleted."
+        inUseMessage="This module has lessons or assignments, so it cannot be deleted. Remove them first, or archive the module instead."
         onDelete={() => deleteModule.mutateAsync(module.id)}
         onClose={() => {
           setDeletingModule(false);
@@ -246,7 +246,7 @@ export function CurriculumModuleSection({
           resource="Lesson"
           name={lessonToDelete.title}
           description="Only an empty lesson that was never used can be deleted."
-          inUseMessage="This lesson still has content, or is used by a release, student progress, an assignment or a template. If it only has content, clear and save it first. Otherwise, archive the lesson."
+          inUseMessage="This lesson still has content, or is used by a release, student progress or an assignment. If it only has content, clear and save it first. Otherwise, archive the lesson."
           onDelete={() => deleteLesson.mutateAsync(lessonToDelete.id)}
           onClose={() => {
             setLessonToDelete(null);

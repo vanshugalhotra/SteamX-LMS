@@ -1,29 +1,28 @@
 /* Lesson content styles shared by the lesson editor and the student view.
-   Colours are copied from the lesson editor reference design and kept local on purpose;
-   moving them into the global theme is a later refactor. */
+   Every colour comes from the theme tokens in index.css. */
 
 .lesson-ui {
-  --lx-app: #fff;
-  --lx-side: #f8f8fa;
-  --lx-ink: #231d54;
-  --lx-mute: #7d7c98;
-  --lx-chip: #f3f4f6;
-  --lx-line: #e4e5ee;
-  --lx-erc: #a83255;
-  --lx-c3: #f6b5a8;
-  --lx-c5: #ee7b65;
-  --lx-c6: #dc6550;
-  --lx-c7: #c9503a;
-  --lx-c8: #a33b26;
-  --lx-t5: #6db8a8;
-  --lx-y5: #f2b93b;
-  --lx-m5: #ee9aaa;
-  --lx-m7: #c94a6b;
-  --lx-tc-coral: #b53a24;
-  --lx-tc-teal: #1d6b5b;
-  --lx-tc-indigo: #4338a8;
-  --lx-tc-berry: #a3294f;
-  --lx-tc-cmt: #6b6a85;
+  --lx-app: var(--color-white);
+  --lx-side: var(--color-neutral-50);
+  --lx-ink: var(--color-secondary);
+  --lx-mute: var(--color-neutral-500);
+  --lx-chip: var(--color-neutral-100);
+  --lx-line: var(--color-neutral-200);
+  --lx-erc: var(--color-danger-ink);
+  --lx-c3: var(--color-coral-300);
+  --lx-c5: var(--color-coral-500);
+  --lx-c6: var(--color-accent);
+  --lx-c7: var(--color-accent-ink);
+  --lx-c8: var(--color-coral-800);
+  --lx-t5: var(--color-teal-500);
+  --lx-y5: var(--color-yellow-500);
+  --lx-m5: var(--color-magenta-400);
+  --lx-m7: var(--color-magenta-600);
+  --lx-tc-coral: var(--color-coral-700);
+  --lx-tc-teal: var(--color-teal-700);
+  --lx-tc-indigo: var(--color-primary-dark);
+  --lx-tc-berry: var(--color-magenta-700);
+  --lx-tc-cmt: var(--color-neutral-500);
   color: var(--lx-ink);
   font-size: 13px;
   line-height: 1.5;
@@ -50,7 +49,7 @@
 }
 .lx-btn-pr {
   background: var(--lx-c6);
-  color: #fff;
+  color: var(--color-white);
 }
 .lx-btn-pr:hover {
   background: var(--lx-c7);
@@ -246,31 +245,31 @@
 
 /* Text colours (palette names come from the backend whitelist) and highlights */
 .lesson-rich-text [data-text-color='gray'] {
-  color: #4f4e66;
+  color: var(--color-neutral-600);
 }
 .lesson-rich-text [data-text-color='red'] {
-  color: #b42318;
+  color: var(--color-danger);
 }
 .lesson-rich-text [data-text-color='orange'] {
-  color: #9a4b00;
+  color: var(--color-accent-ink);
 }
 .lesson-rich-text [data-text-color='green'] {
-  color: #1d6b5b;
+  color: var(--color-success-ink);
 }
 .lesson-rich-text [data-text-color='blue'] {
-  color: #1d4ed8;
+  color: var(--color-primary);
 }
 .lesson-rich-text mark {
   border-radius: 3px;
-  background: #fce7a6;
+  background: var(--color-yellow-200);
   padding: 0 2px;
   color: inherit;
 }
 .lesson-rich-text mark[data-color='green'] {
-  background: #cdebe3;
+  background: var(--color-teal-200);
 }
 .lesson-rich-text mark[data-color='pink'] {
-  background: #fad4dc;
+  background: var(--color-magenta-200);
 }
 
 /* Callouts */
@@ -290,7 +289,7 @@
 .lesson-rich-text [data-callout='tip'],
 .lx-co-tone[data-k='tip'] {
   --k: var(--lx-y5);
-  --kc: #8a5a00;
+  --kc: var(--color-yellow-800);
 }
 .lesson-rich-text [data-callout='warning'],
 .lx-co-tone[data-k='warning'] {
@@ -427,10 +426,18 @@
   background:
     linear-gradient(90deg, var(--lx-app) 30%, transparent) left / 40px 100% no-repeat local,
     linear-gradient(270deg, var(--lx-app) 30%, transparent) right / 40px 100% no-repeat local,
-    radial-gradient(farthest-side at 0 50%, rgba(35, 29, 84, 0.16), transparent) left / 12px 100%
-      no-repeat scroll,
-    radial-gradient(farthest-side at 100% 50%, rgba(35, 29, 84, 0.16), transparent) right / 12px
-      100% no-repeat scroll;
+    radial-gradient(
+        farthest-side at 0 50%,
+        color-mix(in srgb, var(--lx-ink) 16%, transparent),
+        transparent
+      )
+      left / 12px 100% no-repeat scroll,
+    radial-gradient(
+        farthest-side at 100% 50%,
+        color-mix(in srgb, var(--lx-ink) 16%, transparent),
+        transparent
+      )
+      right / 12px 100% no-repeat scroll;
   font-size: 13px;
 }
 .lesson-rich-text :is(th, td) {
@@ -520,7 +527,7 @@ button.lx-mf::after {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(35, 29, 84, 0.72)
+  background: color-mix(in srgb, var(--lx-ink) 72%, transparent)
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'><circle cx='10.5' cy='10.5' r='6'/><path d='m15 15 5 5M10.5 8v5M8 10.5h5'/></svg>")
     center / 16px no-repeat;
   content: '';
@@ -550,7 +557,7 @@ button.lx-mf:is(:hover, :focus-visible)::after {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--color-white) 92%, transparent);
 }
 .lx-play::after {
   position: absolute;
@@ -584,14 +591,14 @@ button.lx-mf:is(:hover, :focus-visible)::after {
   border: 0;
   background: transparent;
   padding: 0;
-  color: #fff;
+  color: var(--color-white);
 }
 .lx-zoom[open] {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
 }
 .lx-zoom::backdrop {
-  background: rgba(12, 14, 20, 0.92);
+  background: color-mix(in srgb, var(--color-black) 92%, transparent);
 }
 .lx-zoom-close {
   position: absolute;
@@ -603,12 +610,12 @@ button.lx-mf:is(:hover, :focus-visible)::after {
   height: 44px;
   place-items: center;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
+  background: color-mix(in srgb, var(--color-white) 16%, transparent);
+  color: var(--color-white);
   cursor: pointer;
 }
 .lx-zoom-close:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: color-mix(in srgb, var(--color-white) 28%, transparent);
 }
 .lx-zoom-close .lx-i {
   width: 20px;
@@ -624,14 +631,14 @@ button.lx-mf:is(:hover, :focus-visible)::after {
   max-height: 100%;
   margin: auto;
   border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  background: var(--color-white);
+  box-shadow: 0 20px 60px color-mix(in srgb, var(--color-black) 50%, transparent);
   object-fit: contain;
 }
 .lx-zoom-caption {
   margin: 0;
   padding: 4px 24px 24px;
-  color: rgba(255, 255, 255, 0.86);
+  color: color-mix(in srgb, var(--color-white) 86%, transparent);
   font-size: 13px;
   text-align: center;
 }

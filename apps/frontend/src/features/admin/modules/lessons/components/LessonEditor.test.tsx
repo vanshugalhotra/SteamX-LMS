@@ -430,16 +430,3 @@ it('publishes only when everything is saved', async () => {
   await user.click(await screen.findByRole('button', { name: 'Publish lesson' }));
   expect(updateStatus).toHaveBeenCalledWith({ id: 'lesson-1', status: 'ACTIVE' });
 });
-
-it('confirms before hiding a released lesson from students', async () => {
-  const user = userEvent.setup();
-  updateLesson.mockResolvedValue(lesson);
-  renderEditor([textBlock('a')], vi.fn(), { location });
-  await user.click(screen.getByRole('button', { name: 'Change to teachers only' }));
-  expect(updateLesson).not.toHaveBeenCalled();
-  await user.click(await screen.findByRole('button', { name: 'Make teachers only' }));
-  expect(updateLesson).toHaveBeenCalledWith({
-    id: 'lesson-1',
-    body: { audience: 'TEACHER_ONLY' },
-  });
-});

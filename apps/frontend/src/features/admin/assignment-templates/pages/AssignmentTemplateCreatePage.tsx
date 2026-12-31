@@ -21,18 +21,18 @@ export function AssignmentTemplateCreatePage() {
   let content;
   if (copyFromId && copyFrom.isPending) {
     content = (
-      <div role="status" aria-label="Loading assignment template">
-        <Skeleton className="h-48" />
+      <div role="status" aria-label="Loading assignment">
+        <Skeleton className="h-150" />
       </div>
     );
     // A failed background refetch keeps the form that was filled in from the loaded copy.
   } else if (copyFromId && copyFrom.isError && !copyFrom.data) {
     content = (
       <RecordError
-        resource="Assignment template"
+        resource="Assignment"
         error={copyFrom.error}
         backTo={from}
-        backLabel="Back to templates"
+        backLabel="Back to assignments"
         onRetry={() => void copyFrom.refetch()}
       />
     );
@@ -54,7 +54,7 @@ export function AssignmentTemplateCreatePage() {
   }
   return (
     <AssignmentTemplateEditorShell
-      title="Create template"
+      title="Add assignment"
       backTo={from}
       activeView={activeView}
       onViewChange={setActiveView}

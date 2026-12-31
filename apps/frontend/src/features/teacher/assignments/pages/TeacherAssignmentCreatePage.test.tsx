@@ -242,8 +242,7 @@ describe('TeacherAssignmentCreatePage', () => {
     const maxFiles = screen.getByRole('spinbutton', { name: 'Maximum files' });
     await user.clear(maxFiles);
     await user.type(maxFiles, '2');
-    await user.click(screen.getByRole('combobox', { name: 'Accepted files' }));
-    await user.click(await screen.findByRole('option', { name: 'PDF only' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Accepted files' }), 'PDF only');
     await user.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     await waitFor(() => {

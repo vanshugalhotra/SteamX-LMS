@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertTriangle, Archive, Check, Info, RotateCcw } from 'lucide-react';
+import { Check, ClipboardList, Lock } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
+import { FormSection } from '@/components/form/FormSection';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { Button } from '@/components/ui/button';
-import { ButtonLink } from '@/components/ui/button-link';
+import { cardClass } from '@/components/ui/card-styles';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useCourseOutline, useCourses } from '@/features/admin/courses/queries';
@@ -19,7 +22,11 @@ import type { CourseOutlineModule } from '@/features/admin/courses/model/types';
 import { AssignmentBlueprintEditor } from '@/features/assignments/components/AssignmentBlueprintEditor';
 import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
 import { AssignmentStudentPreview } from '@/features/assignments/components/AssignmentStudentPreview';
-import { normalizeBlueprintItems, normalizeRubric } from '@/features/assignments/model/blueprint';
+import {
+  normalizeBlueprintItems,
+  normalizeRubric,
+  questionAnchorId,
+} from '@/features/assignments/model/blueprint';
 import {
   mapServerBlueprintErrors,
   toBlueprintItemsPayload,
@@ -29,7 +36,7 @@ import {
 } from '@/features/assignments/model/blueprint-form';
 import { getFieldErrors } from '@/lib/api-errors';
 import { CONTENT_STATUS_PRESENTATION, type ContentStatus } from '@/lib/content-status';
-import { PATHS } from '@/lib/paths';
+import { scrollToElement } from '@/lib/scroll';
 import { toastError } from '@/lib/toast-error';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
@@ -43,6 +50,9 @@ import {
   useUpdateAssignmentTemplate,
   useUpdateAssignmentTemplateStatus,
 } from '../queries';
+import { ActivationChecklist } from './ActivationChecklist';
+import { AssignmentTemplateStatusCard } from './AssignmentTemplateStatusCard';
+import { QuestionOutline } from './QuestionOutline';
 import { TemplateStatusDialog } from './TemplateStatusDialog';
 
 const ACTIVE_EDIT_NOTE = "New copies use your changes. Copies teachers already made don't change.";
@@ -91,19 +101,21 @@ function attachOptions(modules: CourseOutlineModule[]): AsyncOption[] {
   ];
 }
 
-function ChecklistItem({ complete, children }: { complete: boolean; children: string }) {
-  const Icon = complete ? Check : AlertTriangle;
+/** Course and lesson of a saved assignment. */
+function LockedField({ label, value }: { label: string; value: string }) {
   return (
-    <li className="flex items-start gap-3">
-      <span
-        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ${
-          complete ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'
-        }`}
-      >
-        <Icon className="size-3.5" aria-label={complete ? 'Done' : 'To do'} />
-      </span>
-      <span className="font-medium text-gray-700">{children}</span>
-    </li>
+    <FormField label={label}>
+      {(aria) => (
+        <div className="relative">
+          <Input {...aria} value={value} title={value} readOnly className="truncate pr-10" />
+          <Lock
+            className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-neutral-500"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        </div>
+      )}
+    </FormField>
   );
 }
 
@@ -154,9 +166,9 @@ export function AssignmentTemplateForm({
   const sameTitle = useSameTitleTemplate(useDebouncedValue(title.trim()), courseId);
   const busy = create.isPending || update.isPending || updateStatus.isPending;
   const hasChoice = items.some((item) => item.type === 'SINGLE_CHOICE');
-  const questionsComplete =
-    defaults.data !== undefined &&
-    Object.keys(validateBlueprint(items, null, defaults.data, true)).length === 0;
+  /** What is still missing before it can be activated. */
+  const missing = defaults.data && Object.keys(validateBlueprint(items, null, defaults.data, true));
+  const questionsComplete = missing?.length === 0;
   const courseOptions = useMemo<AsyncOption[]>(
     () =>
       (courses.data?.items ?? [])
@@ -277,11 +289,11 @@ export function AssignmentTemplateForm({
     try {
       const id = await save();
       if (template) {
-        toast.success('Template changes saved', {
+        toast.success('Assignment changes saved', {
           description: status === 'ACTIVE' ? ACTIVE_EDIT_NOTE : undefined,
         });
       } else {
-        toast.success('Template created as a draft');
+        toast.success('Assignment created as a draft');
         onDone?.(id);
       }
     } catch (error) {
@@ -293,7 +305,7 @@ export function AssignmentTemplateForm({
     setFormError(null);
     try {
       await updateStatus.mutateAsync({ id: saved.id, status: next });
-      toast.success(next === 'ACTIVE' ? 'Template reactivated' : 'Template archived');
+      toast.success(next === 'ACTIVE' ? 'Assignment reactivated' : 'Assignment archived');
     } catch (error) {
       setFormError({ error });
     }
@@ -304,7 +316,7 @@ export function AssignmentTemplateForm({
       const id = await save();
       try {
         await updateStatus.mutateAsync({ id, status: 'ACTIVE' });
-        toast.success('Template activated');
+        toast.success('Assignment activated');
       } catch (error) {
         if (template) throw error;
         // The draft exists now: open it below, so that retrying cannot create a second one.
@@ -337,218 +349,214 @@ export function AssignmentTemplateForm({
     // Until the copied lesson has been checked.
     Boolean(copyFrom && values.lessonId && outline.isPending);
 
+  const goToQuestion = (clientId: string) => {
+    // The questions are hidden during the preview.
+    flushSync(() => {
+      onViewChange?.('build');
+    });
+    const question = document.getElementById(questionAnchorId(clientId));
+    if (!question) return;
+    question.focus({ preventScroll: true });
+    scrollToElement(question);
+  };
+
+  const steps = [
+    { label: 'Choose a course', done: Boolean(courseId) },
+    { label: 'Enter a title', done: Boolean(title.trim()) },
+    { label: 'Add at least one question', done: items.length > 0 },
+    { label: 'Complete every question', done: questionsComplete },
+  ];
+
   return (
     <>
-      <form noValidate onSubmit={submitForm} className="space-y-5">
-        {archived && <Alert variant="info">This archived template is read-only.</Alert>}
-        {unfinishedArchive && (
-          <Alert
-            variant="warning"
-            action={
-              <ButtonLink
-                to={`${PATHS.admin.assignmentTemplateNew}?copyFrom=${template?.id ?? ''}`}
-                variant="secondary"
-                size="sm"
-              >
-                Duplicate
-              </ButtonLink>
-            }
-          >
-            This template isn&apos;t finished, so it can&apos;t be reactivated. Duplicate it to
-            finish it.
-          </Alert>
-        )}
-        {lessonUnavailable && (isEdit || !attachedTo) && (
-          <Alert variant="warning">
-            {isEdit
-              ? 'The attached lesson is teacher only or no longer in the course, so teachers can’t publish copies of this template. Duplicate it to attach it elsewhere.'
-              : 'The original lesson is teacher only or no longer in the course, so this copy is attached to the whole course.'}
-          </Alert>
-        )}
-        {activeView === 'preview' && (
-          <AssignmentStudentPreview
-            title={title}
-            description={values.description}
-            courseName={courseName}
-            items={items}
-            rubric={rubric}
-          />
-        )}
-        {/* Hidden, not removed, so switched-off rubric text survives a look at the preview. */}
-        <div
-          ref={buildView}
-          hidden={activeView === 'preview'}
-          className={`grid items-start gap-5 ${
-            status === 'DRAFT' ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : ''
-          }`}
-        >
-          <div className="space-y-5">
-            <section className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6">
-              <h2 className="mb-5 text-xl font-bold text-brand-navy">Details</h2>
-              {template ? (
-                <>
-                  <FormField label="Course">
-                    {(aria) => (
-                      <Input
-                        {...aria}
-                        value={template.courseTitle}
-                        disabled
-                        className="bg-brand-tint"
-                      />
-                    )}
-                  </FormField>
-                  <FormField
-                    label="Attached to"
-                    help="Course and lesson can't be changed. To use this template elsewhere, duplicate it."
-                  >
-                    {(aria) => (
-                      <Input
-                        {...aria}
-                        value={attachedToLabel(template)}
-                        disabled
-                        className="bg-brand-tint"
-                      />
-                    )}
-                  </FormField>
-                </>
-              ) : (
-                <>
-                  <FormField
-                    label="Course"
-                    required
-                    help="Can't be changed after you save."
-                    error={errors.courseId?.message}
-                  >
-                    {(aria) => (
-                      <AsyncSelect
-                        {...aria}
-                        value={courseId}
-                        initialLabel={courseName}
-                        onChange={(value) => {
-                          setValue('courseId', value, { shouldDirty: true, shouldValidate: true });
-                          setValue('moduleId', '', { shouldDirty: true });
-                          setValue('lessonId', '', { shouldDirty: true });
-                        }}
-                        disabled={busy || !courses.data}
-                        placeholder={courses.isPending ? 'Loading courses…' : 'Select a course'}
-                        useSearch={(search) => staticOptionSearch(courseOptions, search)}
-                      />
-                    )}
-                  </FormField>
-                  {courses.isError && (
-                    <Alert
-                      className="mb-4"
-                      action={
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => void courses.refetch()}
-                        >
-                          Retry courses
-                        </Button>
-                      }
-                    >
-                      We couldn&apos;t load the courses.
-                    </Alert>
-                  )}
-                  <FormField label="Attach to" help="Can't be changed after you save.">
-                    {(aria) => (
-                      <AsyncSelect
-                        {...aria}
-                        value={attachedTo}
-                        initialLabel={
-                          attachToOptions.find((option) => option.value === attachedTo)?.label ??
-                          (copyFrom && attachedToLabel(copyFrom))
+      <form
+        noValidate
+        onSubmit={submitForm}
+        className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]"
+      >
+        <div className="min-w-0 space-y-6">
+          {archived && (
+            <Alert variant={unfinishedArchive ? 'warning' : 'info'}>
+              {unfinishedArchive
+                ? "This archived assignment isn't finished, so it can't be reactivated. Duplicate it to finish it."
+                : 'This archived assignment is read-only.'}
+            </Alert>
+          )}
+          {lessonUnavailable && (isEdit || !attachedTo) && (
+            <Alert variant="warning">
+              {isEdit
+                ? 'The attached lesson is teacher only or no longer in the course, so teachers can’t publish copies of this assignment. Duplicate it to attach it elsewhere.'
+                : 'The original lesson is teacher only or no longer in the course, so this copy is attached to the whole course.'}
+            </Alert>
+          )}
+          {activeView === 'preview' && (
+            <AssignmentStudentPreview
+              title={title}
+              description={values.description}
+              courseName={courseName}
+              items={items}
+              rubric={rubric}
+              allowResubmission={values.allowResubmission}
+            />
+          )}
+          {/* Hidden, not removed, so switched-off rubric text survives a look at the preview. */}
+          <div ref={buildView} hidden={activeView === 'preview'} className="space-y-6">
+            <div className={cardClass}>
+              <FormSection title="Details" icon={ClipboardList} iconClass="bg-teal-100">
+                {template ? (
+                  <div className="grid gap-x-6 sm:grid-cols-2">
+                    <LockedField label="Course" value={template.courseTitle} />
+                    <LockedField label="Attached to" value={attachedToLabel(template)} />
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid gap-x-6 sm:grid-cols-2">
+                      <FormField
+                        label="Course"
+                        required
+                        help="Can't be changed after you save."
+                        error={errors.courseId?.message}
+                      >
+                        {(aria) => (
+                          <AsyncSelect
+                            {...aria}
+                            value={courseId}
+                            initialLabel={courseName}
+                            onChange={(value) => {
+                              setValue('courseId', value, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                              setValue('moduleId', '', { shouldDirty: true });
+                              setValue('lessonId', '', { shouldDirty: true });
+                            }}
+                            disabled={busy || !courses.data}
+                            placeholder={courses.isPending ? 'Loading courses…' : 'Select a course'}
+                            useSearch={(search) => staticOptionSearch(courseOptions, search)}
+                          />
+                        )}
+                      </FormField>
+                      <FormField label="Attach to" help="Can't be changed after you save.">
+                        {(aria) => (
+                          <AsyncSelect
+                            {...aria}
+                            value={attachedTo}
+                            initialLabel={
+                              attachToOptions.find((option) => option.value === attachedTo)
+                                ?.label ??
+                              (copyFrom && attachedToLabel(copyFrom))
+                            }
+                            onChange={(value) => {
+                              const isModule = outline.data?.modules.some(({ id }) => id === value);
+                              setValue('moduleId', isModule ? value : '', { shouldDirty: true });
+                              setValue('lessonId', isModule ? '' : value, { shouldDirty: true });
+                            }}
+                            disabled={busy || !courseId || !outline.data}
+                            placeholder={courseId ? 'Whole course' : 'Choose a course first'}
+                            useSearch={(search) => staticOptionSearch(attachToOptions, search)}
+                          />
+                        )}
+                      </FormField>
+                    </div>
+                    {courses.isError && (
+                      <Alert
+                        className="mb-4"
+                        action={
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => void courses.refetch()}
+                          >
+                            Retry courses
+                          </Button>
                         }
-                        onChange={(value) => {
-                          const isModule = outline.data?.modules.some(({ id }) => id === value);
-                          setValue('moduleId', isModule ? value : '', { shouldDirty: true });
-                          setValue('lessonId', isModule ? '' : value, { shouldDirty: true });
-                        }}
-                        disabled={busy || !courseId || !outline.data}
-                        placeholder={courseId ? 'Whole course' : 'Choose a course first'}
-                        useSearch={(search) => staticOptionSearch(attachToOptions, search)}
-                      />
+                      >
+                        We couldn&apos;t load the courses.
+                      </Alert>
                     )}
-                  </FormField>
-                  {outline.isError && (
-                    <Alert
-                      className="mb-4"
-                      action={
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => void outline.refetch()}
-                        >
-                          Retry outline
-                        </Button>
-                      }
-                    >
-                      We couldn&apos;t load the course outline.
-                    </Alert>
+                    {outline.isError && (
+                      <Alert
+                        className="mb-4"
+                        action={
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => void outline.refetch()}
+                          >
+                            Retry outline
+                          </Button>
+                        }
+                      >
+                        We couldn&apos;t load the course outline.
+                      </Alert>
+                    )}
+                  </>
+                )}
+                <FormField label="Title" required error={errors.title?.message}>
+                  {(aria) => (
+                    <Input
+                      {...aria}
+                      {...register('title')}
+                      maxLength={200}
+                      disabled={busy || archived}
+                      placeholder="e.g. Line-following bot build log"
+                    />
                   )}
-                </>
-              )}
-              <FormField label="Title" required error={errors.title?.message}>
-                {(aria) => (
-                  <Input
-                    {...aria}
-                    {...register('title')}
-                    maxLength={200}
-                    disabled={busy || archived}
-                    placeholder="e.g. Line-following bot build log"
-                  />
+                </FormField>
+                {sameTitle && sameTitle.id !== template?.id && (
+                  <Alert variant="warning" className="mb-4">
+                    Another assignment has this title. Teachers see only the title when choosing.
+                  </Alert>
                 )}
-              </FormField>
-              {sameTitle && sameTitle.id !== template?.id && (
-                <Alert variant="warning" className="mb-4">
-                  Another template has this title. Teachers see only the title when choosing.
-                </Alert>
-              )}
-              <FormField label="Instructions for students" error={errors.description?.message}>
-                {(aria) => (
-                  <Textarea
-                    {...aria}
-                    {...register('description')}
-                    maxLength={2000}
-                    rows={4}
+                <FormField label="Instructions for students" error={errors.description?.message}>
+                  {(aria) => (
+                    <Textarea
+                      {...aria}
+                      {...register('description')}
+                      maxLength={2000}
+                      rows={4}
+                      disabled={busy || archived}
+                      placeholder="Explain what students should do and how it will be reviewed."
+                    />
+                  )}
+                </FormField>
+                <div className="rounded-lg border border-border px-4 pt-1 pb-3">
+                  <Switch
+                    label="Allow resubmission"
+                    className="font-medium"
+                    checked={values.allowResubmission}
                     disabled={busy || archived}
-                    placeholder="Explain what students should do and how it will be reviewed."
+                    onCheckedChange={(checked) => {
+                      setValue('allowResubmission', checked, { shouldDirty: true });
+                    }}
                   />
-                )}
-              </FormField>
-              <Switch
-                label="Allow resubmission"
-                checked={values.allowResubmission}
-                disabled={busy || archived}
-                onCheckedChange={(checked) => {
-                  setValue('allowResubmission', checked, { shouldDirty: true });
-                }}
-              />
-              <p className="text-sm text-muted-foreground">
-                A new submission replaces the old one and clears its grade. Teachers can change this
-                for their own copy.
-              </p>
-            </section>
+                  <p className="text-sm text-neutral-600 sm:pl-13">
+                    A new submission replaces the old one and clears its grade. Teachers can change
+                    this for their own copy.
+                  </p>
+                </div>
+              </FormSection>
+            </div>
             {defaults.isPending && (
-              <div
-                role="status"
-                aria-label="Loading assignment defaults"
-                className="h-48 animate-pulse rounded-[20px] bg-gray-100"
-              />
+              <div role="status" aria-label="Loading questions">
+                <Skeleton className="h-64" />
+              </div>
             )}
             {defaults.isError && (
-              <section className="rounded-[20px] border border-gray-200 bg-white p-5.5">
-                <Alert>We couldn&apos;t load assignment defaults.</Alert>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="mt-3"
-                  onClick={() => void defaults.refetch()}
-                >
-                  Retry defaults
-                </Button>
-              </section>
+              <Alert
+                action={
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void defaults.refetch()}
+                  >
+                    Try again
+                  </Button>
+                }
+              >
+                We couldn&apos;t load the question settings.
+              </Alert>
             )}
             {defaults.data && (
               <>
@@ -586,95 +594,72 @@ export function AssignmentTemplateForm({
               </>
             )}
           </div>
-          {status === 'DRAFT' && (
-            <aside className="rounded-3xl border border-gray-200 bg-white p-5 lg:sticky lg:top-24">
-              <h2 className="font-bold text-brand-navy">Before you activate</h2>
-              <ul className="mt-5 space-y-4 text-sm">
-                <ChecklistItem complete={Boolean(courseId)}>
-                  Select a course for this template
-                </ChecklistItem>
-                <ChecklistItem complete={Boolean(title.trim())}>Enter a title</ChecklistItem>
-                <ChecklistItem complete={items.length > 0}>Add at least one question</ChecklistItem>
-                <ChecklistItem complete={questionsComplete}>
-                  Every question is complete
-                </ChecklistItem>
-              </ul>
-              <p className="mt-5 text-sm leading-relaxed text-gray-500">
-                You can save a draft once every question and option has text.
-              </p>
-            </aside>
+          {archived ? (
+            formError && <ActionError failure={formError} />
+          ) : (
+            <div className="sticky bottom-0 z-10 -mx-1 space-y-3 rounded-t-lg border border-border bg-white p-3 sm:px-4">
+              {formError && <ActionError failure={formError} />}
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-neutral-600 max-sm:hidden">
+                  <span aria-hidden="true" className="text-danger">
+                    *
+                  </span>{' '}
+                  Required field
+                </p>
+                <div className="ml-auto flex flex-wrap gap-3 max-sm:w-full max-sm:*:flex-1">
+                  <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    // On a draft, "Activate" is the main action.
+                    variant={status === 'DRAFT' ? 'secondary' : 'default'}
+                    disabled={formUnavailable}
+                  >
+                    {isEdit ? 'Save changes' : 'Save draft'}
+                  </Button>
+                  {status === 'DRAFT' && (
+                    <Button
+                      type="button"
+                      disabled={formUnavailable}
+                      onClick={() => {
+                        runOnce(async () => {
+                          if (await check(true)) setNextStatus('ACTIVE');
+                        });
+                      }}
+                    >
+                      <Check aria-hidden="true" />
+                      Activate
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
           )}
         </div>
-        <div className="sticky bottom-3 z-10 space-y-3 rounded-3xl border border-gray-200 bg-white/95 p-3 pl-4 shadow-xl backdrop-blur">
-          {formError && <ActionError failure={formError} />}
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <p className="flex min-w-56 flex-1 items-start gap-2 text-xs leading-relaxed text-gray-500">
-              {!archived && (
-                <>
-                  <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  {status === 'ACTIVE' ? ACTIVE_EDIT_NOTE : "Teachers can't see drafts."}
-                </>
-              )}
-            </p>
-            <div className="flex flex-wrap justify-end gap-3">
-              <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
-                Cancel
-              </Button>
-              {!archived && (
-                <Button
-                  type="submit"
-                  // On a draft, "Activate" is the main action.
-                  variant={status === 'DRAFT' ? 'secondary' : 'default'}
-                  disabled={formUnavailable}
-                  className="min-w-32"
-                >
-                  {isEdit ? 'Save changes' : 'Save draft'}
-                </Button>
-              )}
-              {status === 'DRAFT' && (
-                <Button
-                  type="button"
-                  disabled={formUnavailable}
-                  className="min-w-32"
-                  onClick={() => {
-                    runOnce(async () => {
-                      if (await check(true)) setNextStatus('ACTIVE');
-                    });
-                  }}
-                >
-                  <Check className="size-4" aria-hidden="true" />
-                  Activate
-                </Button>
-              )}
-              {archived && (
-                <Button
-                  type="button"
-                  disabled={busy}
-                  className="min-w-32"
-                  onClick={() => {
-                    setNextStatus('ACTIVE');
-                  }}
-                >
-                  <RotateCcw className="size-4" aria-hidden="true" />
-                  Reactivate
-                </Button>
-              )}
-              {template && !archived && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    setNextStatus('ARCHIVED');
-                  }}
-                >
-                  <Archive className="size-4" aria-hidden="true" />
-                  Archive
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
+        <aside
+          aria-label="Assignment overview"
+          className="min-w-0 space-y-4 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto"
+        >
+          {status === 'DRAFT' && <ActivationChecklist steps={steps} />}
+          {missing && items.length > 0 && (
+            <QuestionOutline
+              items={items}
+              isFinished={(index) =>
+                !missing.some((key) => key.startsWith(`item-${String(index)}-`))
+              }
+              onSelect={goToQuestion}
+            />
+          )}
+          {template && (
+            <AssignmentTemplateStatusCard
+              template={template}
+              canReactivate={!unfinishedArchive}
+              disabled={busy}
+              onStatusChange={setNextStatus}
+            />
+          )}
+        </aside>
       </form>
       <TemplateStatusDialog
         nextStatus={nextStatus}

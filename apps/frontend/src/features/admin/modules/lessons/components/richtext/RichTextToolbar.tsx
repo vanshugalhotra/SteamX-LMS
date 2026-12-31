@@ -319,7 +319,7 @@ export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled
           >
             <b style={{ color: 'var(--lx-ink)' }}>A</b>
           </Swatch>
-          {Object.entries(TEXT_COLOR_SWATCHES).map(([name, hex]) => (
+          {Object.entries(TEXT_COLOR_SWATCHES).map(([name, color]) => (
             <Swatch
               key={name}
               label={name[0].toUpperCase() + name.slice(1)}
@@ -329,7 +329,7 @@ export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled
                 setOpen(null);
               }}
             >
-              <b style={{ color: hex }}>A</b>
+              <b style={{ color }}>A</b>
             </Swatch>
           ))}
         </div>
@@ -340,7 +340,7 @@ export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled
         trigger={<LessonIcon name="highlight" />}
       >
         <div className="le-sw" role="group" aria-label="Highlight options">
-          {Object.entries(HIGHLIGHT_SWATCHES).map(([name, hex]) => (
+          {Object.entries(HIGHLIGHT_SWATCHES).map(([name, color]) => (
             <Swatch
               key={name}
               label={name[0].toUpperCase() + name.slice(1)}
@@ -350,7 +350,7 @@ export function RichTextToolbar({ editor, disabled }: { editor: Editor; disabled
                 setOpen(null);
               }}
             >
-              <b style={{ background: hex, borderColor: 'transparent' }} />
+              <b style={{ background: color, borderColor: 'transparent' }} />
             </Swatch>
           ))}
           <Swatch

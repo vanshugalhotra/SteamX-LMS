@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { Star } from 'lucide-react';
+import { cardClass } from '@/components/ui/card-styles';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -29,6 +31,7 @@ export function AssignmentRubricEditor({
   toggleLabel = 'Include rubric',
   description = 'Optional. Four categories used to review Text and File upload work.',
 }: Props) {
+  const titleId = useId();
   // Kept while the switch is off, so switching it back on restores the text.
   const [kept, setKept] = useState(rubric ?? initialCategories);
   // Follows the rubric on screen, which a reload of the form can change from outside.
@@ -41,11 +44,19 @@ export function AssignmentRubricEditor({
   };
 
   return (
-    <section className="grid gap-4 rounded-[20px] border border-gray-200 bg-white p-5.5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-[17px] font-bold text-brand-navy">Rubric</h2>
-          <p className="mt-1 text-[13px] text-gray-500">
+    <section aria-labelledby={titleId} className={cardClass}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span
+          aria-hidden="true"
+          className="grid size-10 shrink-0 place-items-center rounded-lg bg-magenta-100"
+        >
+          <Star className="size-5 text-neutral-800" strokeWidth={1.75} />
+        </span>
+        <div className="-ml-1 min-w-0 flex-1 basis-56">
+          <h2 id={titleId} className="font-sans text-base font-semibold text-neutral-900">
+            Rubric
+          </h2>
+          <p className="mt-0.5 text-sm text-neutral-600">
             {blockedByChoice
               ? 'Single choice questions are graded automatically, so there is no rubric.'
               : description}
@@ -64,17 +75,14 @@ export function AssignmentRubricEditor({
         )}
       </div>
       {errors.rubric && (
-        <p data-invalid className="text-xs text-danger">
+        <p data-invalid className="mt-4 text-sm text-danger-ink">
           {errors.rubric}
         </p>
       )}
       {rubric && (
-        <div className="grid gap-3.5">
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
           {rubric.map((category, index) => (
-            <div
-              key={index}
-              className="grid gap-2.5 md:grid-cols-[minmax(180px,1fr)_minmax(260px,2fr)]"
-            >
+            <div key={index} className="rounded-lg border border-border bg-neutral-50 px-4 pt-4">
               <FormField
                 label={`Category ${String(index + 1)}`}
                 error={errors[`rubric-${String(index)}-name`]}

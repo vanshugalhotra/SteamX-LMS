@@ -1,10 +1,27 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft, Eye, PencilLine } from 'lucide-react';
-import { BrandBackdrop } from '@/features/admin/components/BrandBackdrop';
-import { ButtonLink } from '@/components/ui/button-link';
+import { Eye, PencilLine } from 'lucide-react';
+import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { AssignmentTemplateStatus } from '@/features/assignments/model/types';
-import { TemplateStatusBadge } from './TemplateStatusBadge';
 
+const TIPS = [
+  'Use only Single choice questions, or any mix of Text and File upload.',
+  'Mark the correct answer of every Single choice question. None is selected by default.',
+  'The course and lesson can’t be changed after you save. Duplicate the assignment to use it elsewhere.',
+];
+
+const STATUS_TAGS = {
+  DRAFT: { label: 'Draft', variant: 'warning' },
+  ACTIVE: { label: 'Active', variant: 'success' },
+  ARCHIVED: { label: 'Archived', variant: 'neutral' },
+} as const;
+
+const VIEW_OPTIONS = [
+  { value: 'build', label: 'Build', icon: PencilLine },
+  { value: 'preview', label: 'Student preview', icon: Eye },
+] as const;
+
+/** Page frame of Add and Edit: breadcrumb, title and the Build / Student preview switch. */
 export function AssignmentTemplateEditorShell({
   title,
   status,
@@ -14,6 +31,7 @@ export function AssignmentTemplateEditorShell({
   onViewChange,
 }: {
   title: string;
+  /** Leave out for a new assignment. */
   status?: AssignmentTemplateStatus;
   /** The list, with its search, filters and page. */
   backTo: string;
@@ -22,58 +40,27 @@ export function AssignmentTemplateEditorShell({
   onViewChange: (view: 'build' | 'preview') => void;
 }) {
   return (
-    <div className="mx-auto max-w-300 space-y-5 pb-24">
-      <BrandBackdrop className="rounded-3xl p-6 text-brand-navy sm:p-8">
-        <div className="relative max-w-2xl">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="min-w-0 text-3xl font-bold tracking-tight wrap-anywhere">{title}</h1>
-            {status && <TemplateStatusBadge status={status} />}
-          </div>
-          <p className="mt-1.5 text-sm leading-relaxed">
-            Build a reusable assignment. When it&apos;s active, Teachers can copy it into their own
-            courses.
-          </p>
-          <ButtonLink to={backTo} variant="brand" className="mt-6 rounded-full">
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            All templates
-          </ButtonLink>
-        </div>
-      </BrandBackdrop>
-      <div
-        role="tablist"
-        aria-label="Template editor views"
-        className="inline-flex gap-1 rounded-full border border-gray-200 bg-brand-tint p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeView === 'build'}
-          onClick={() => {
-            onViewChange('build');
-          }}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold ${
-            activeView === 'build' ? 'bg-brand-navy text-white' : 'text-gray-500'
-          }`}
-        >
-          <PencilLine className="size-4" aria-hidden="true" />
-          Build
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeView === 'preview'}
-          onClick={() => {
-            onViewChange('preview');
-          }}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold ${
-            activeView === 'preview' ? 'bg-brand-navy text-white' : 'text-gray-500'
-          }`}
-        >
-          <Eye className="size-4" aria-hidden="true" />
-          Student preview
-        </button>
-      </div>
+    <FormPageLayout
+      bare
+      title={title}
+      subtitle="Teachers can copy active assignments into their own deliveries."
+      tag={status ? STATUS_TAGS[status].label : 'New'}
+      tagVariant={status && STATUS_TAGS[status].variant}
+      backTo={backTo}
+      backLabel="Assignments"
+      tips={TIPS}
+      tabs={
+        <SegmentedControl
+          label="View"
+          hideLabel
+          inline
+          options={[...VIEW_OPTIONS]}
+          value={activeView}
+          onChange={onViewChange}
+        />
+      }
+    >
       {children}
-    </div>
+    </FormPageLayout>
   );
 }
