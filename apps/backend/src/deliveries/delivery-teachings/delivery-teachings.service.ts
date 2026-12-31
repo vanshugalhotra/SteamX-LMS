@@ -1,20 +1,14 @@
 /**
  * Marks lessons as taught to a delivery's class. A record for teachers only: it changes no release,
- * student progress or grade.
+ * student progress or grade. No DB trigger repeats these checks, because a mark gives nobody access.
  */
-import {
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { DeliveryAccessService } from '../../access/delivery-access.service.js';
 import type { AuditAction } from '../../audit/audit-actions.js';
 import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
-import { getPrismaReason, isDbGuardViolation } from '../../common/errors/prisma-error.js';
 import { DeliveryEntitlementService } from '../../entitlement/delivery-entitlement.service.js';
 import { ContentStatus } from '../../generated/prisma/client.js';
 import type { DeliveryLessonTeachingResponseDto } from './delivery-teaching-response.dto.js';
@@ -52,19 +46,13 @@ export class DeliveryTeachingsService {
       throw new ConflictException(API_ERROR.LESSON_NOT_ACTIVE);
     }
 
-    let result: { taughtAt: Date; created: boolean };
-    try {
-      result = await this.teachings.create({
-        deliveryId: delivery.id,
-        lessonId,
-        schoolId: delivery.schoolId,
-        courseId: delivery.courseId,
-        taughtById: actor.userId,
-      });
-    } catch (error) {
-      this.throwIfNoLongerAllowed(error);
-      throw error;
-    }
+    const result = await this.teachings.create({
+      deliveryId: delivery.id,
+      lessonId,
+      schoolId: delivery.schoolId,
+      courseId: delivery.courseId,
+      taughtById: actor.userId,
+    });
     if (result.created) {
       await this.recordChange(actor, 'delivery.lesson_taught', delivery, {
         id: lessonId,
@@ -115,25 +103,5 @@ export class DeliveryTeachingsService {
       schoolId: delivery.schoolId,
       details: { lesson },
     });
-  }
-
-  /** The trigger repeats the checks above; it rejects when something changed after them. */
-  private throwIfNoLongerAllowed(error: unknown): void {
-    if (!isDbGuardViolation(error)) {
-      return;
-    }
-    const reason = getPrismaReason(error).toLowerCase();
-    if (reason.includes('delivery_lesson_teachings require an active module')) {
-      throw new ConflictException(API_ERROR.MODULE_NOT_ACTIVE);
-    }
-    if (reason.includes('delivery_lesson_teachings require an active lesson')) {
-      throw new ConflictException(API_ERROR.LESSON_NOT_ACTIVE);
-    }
-    if (reason.includes('delivery_lesson_teachings require an active delivery')) {
-      throw new ConflictException(API_ERROR.DELIVERY_NOT_ACTIVE);
-    }
-    if (reason.includes('delivery_lesson_teachings require current course access')) {
-      throw new ForbiddenException(API_ERROR.SUBSCRIPTION_EXPIRED);
-    }
   }
 }

@@ -1,6 +1,6 @@
 /**
  * Marking a delivery's lessons as taught, over HTTP on a real database. Role and scope status codes
- * live in the access matrix; the trigger rules are in test/db/subscription-delivery.db-spec.ts.
+ * live in the access matrix.
  */
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -9,7 +9,6 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import type { Env } from '../../src/config/env.schema.js';
 import type { DeliveryReleasesResponseDto } from '../../src/deliveries/delivery-releases/dto/delivery-releases-response.dto.js';
-import { DeliveryTeachingsRepository } from '../../src/deliveries/delivery-teachings/delivery-teachings.repository.js';
 import {
   ContentStatus,
   DeliveryStatus,
@@ -59,10 +58,6 @@ describe('Delivery teachings API (e2e)', () => {
       loginAsCookie(app, fixture.admin),
       loginAsCookie(app, fixture.schoolA.teacher),
     ]);
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
   });
 
   afterAll(async () => {
@@ -206,7 +201,7 @@ describe('Delivery teachings API (e2e)', () => {
     );
   });
 
-  // -------------------- Delivery, subscription and lesson state --------------------
+  // -------------------- Delivery and subscription state --------------------
 
   const setInactive = async ({ delivery }: Setup) => {
     await prisma.delivery.update({
@@ -215,12 +210,6 @@ describe('Delivery teachings API (e2e)', () => {
     });
   };
   const expire = ({ subscriptionId }: Setup) => endSubscription(prisma, subscriptionId);
-  const archiveLessons = async ({ moduleId }: Setup) => {
-    await prisma.lesson.updateMany({
-      where: { moduleId },
-      data: { status: ContentStatus.ARCHIVED },
-    });
-  };
 
   it.each([
     ['the delivery is INACTIVE', setInactive, 409, 'DELIVERY_NOT_ACTIVE'],
@@ -236,28 +225,6 @@ describe('Delivery teachings API (e2e)', () => {
 
       expectError(await mark(setup.delivery, other), status, code);
       expect((await undo(setup.delivery, taught)).status).toBe(204);
-      expect(await stored(setup.delivery)).toEqual([]);
-    },
-  );
-
-  it.each([
-    ['the delivery is set INACTIVE', setInactive, 409, 'DELIVERY_NOT_ACTIVE'],
-    ['the subscription ends', expire, 403, 'SUBSCRIPTION_EXPIRED'],
-    ['the lesson is archived', archiveLessons, 409, 'LESSON_NOT_ACTIVE'],
-  ] as const)(
-    'returns a domain error, not 500, when %s after the pre-checks',
-    async (_case, change, status, code) => {
-      const setup = await newDelivery();
-      const lessonId = await newLesson(setup);
-      const repository = app.get(DeliveryTeachingsRepository);
-      const create = repository.create.bind(repository);
-      // The change commits after the app's checks, so only the DB trigger sees it.
-      vi.spyOn(repository, 'create').mockImplementationOnce(async (data) => {
-        await change(setup);
-        return create(data);
-      });
-
-      expectError(await mark(setup.delivery, lessonId), status, code);
       expect(await stored(setup.delivery)).toEqual([]);
     },
   );

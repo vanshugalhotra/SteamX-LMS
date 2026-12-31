@@ -89,7 +89,7 @@ A teacher or admin (`release.manage`) marks a lesson as taught to the class with
   Unreleasing a lesson keeps its mark.
 - The release outline returns `taughtAt` per lesson and `taughtCount` per module. Archived lessons are not
   listed there, so they leave the count.
-- DB: `guard_delivery_lesson_teaching` repeats these checks.
+- These checks are in the API only, with no DB trigger: a mark gives nobody access, so a race is harmless.
 
 ## Lists
 
