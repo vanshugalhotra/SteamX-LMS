@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect } from 'react';
 import { Menu } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 import { AccountMenu } from '@/components/AccountMenu';
@@ -72,7 +72,6 @@ export function StudentLayout() {
   const { menuOpen, openMenu, closeMenu, menuButtonRef, mainRef } = usePortalDrawer({
     focusHeading: true,
   });
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const { pathname } = useLocation();
   const searchableWork = useSearchableWork();
 
@@ -94,7 +93,7 @@ export function StudentLayout() {
       >
         Skip to main content
       </a>
-      <StudentSidebar isOpen={menuOpen} onClose={closeMenu} closeButtonRef={closeButtonRef} />
+      <StudentSidebar isOpen={menuOpen} onClose={closeMenu} />
       <div inert={menuOpen} className="min-w-0 flex-1">
         <header className="sticky top-0 z-15 grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-white px-4 py-2 sm:gap-3 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,32.5rem)_minmax(0,1fr)] lg:gap-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
@@ -117,8 +116,6 @@ export function StudentLayout() {
           <PortalSearch
             items={[...PAGES, ...searchableWork]}
             quickActions={PAGES}
-            placeholder="Search or jump to a page"
-            ariaLabel="Search or jump to a page"
             className="mx-0 min-w-0 max-sm:w-full max-sm:max-w-none lg:mx-auto lg:w-full"
           />
           <div className="min-w-0 lg:justify-self-end">

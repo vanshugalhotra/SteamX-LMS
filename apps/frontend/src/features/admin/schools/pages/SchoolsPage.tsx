@@ -73,7 +73,6 @@ export function SchoolsPage() {
             filter={status}
             onFilterChange={setStatus}
             filterLabel="Filter by school status"
-            variant="tabs"
           />
         }
       >

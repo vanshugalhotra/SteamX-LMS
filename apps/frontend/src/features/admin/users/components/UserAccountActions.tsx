@@ -128,7 +128,7 @@ export function UserAccountActions({ user, role, isSelf = false }: UserAccountAc
       )}
 
       <RenameSteamxIdDialog user={user} open={open === 'rename'} onClose={close} />
-      {open === 'reset' && <ResetCredentialDialog user={user} open onClose={close} />}
+      {open === 'reset' && <ResetCredentialDialog user={user} onClose={close} />}
       <DeleteDialog
         open={open === 'delete'}
         resource={label}

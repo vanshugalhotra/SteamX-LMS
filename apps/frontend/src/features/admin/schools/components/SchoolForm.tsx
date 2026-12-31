@@ -13,6 +13,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
 import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import { toNull } from '@/lib/form-values';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { NEW_SCHOOL_PALETTE, schoolPalette } from '../config/school-palettes';
 import { getSchoolFieldGroups } from '../config/schools.config';
@@ -22,8 +23,6 @@ import { useCreateSchool, useUpdateSchool, useUpdateSchoolStatus } from '../quer
 import { SchoolDeactivationImpact } from './SchoolDeactivationImpact';
 import { SchoolLivePreview } from './SchoolLivePreview';
 
-const toNull = (value: string) => (value === '' ? null : value);
-
 function toInput(values: SchoolFormValues): SchoolInput {
   return {
     name: values.name,
@@ -31,7 +30,6 @@ function toInput(values: SchoolFormValues): SchoolInput {
     state: values.state,
     postalCode: values.postalCode,
     country: values.country,
-    // The API rejects empty strings for optional fields; null clears them.
     streetAddress: toNull(values.streetAddress),
     contactName: toNull(values.contactName),
     contactPhone: toNull(values.contactPhone),
@@ -222,7 +220,6 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
                 render={({ field }) => (
                   <StatusChoice
                     label="School status"
-                    hideLabel
                     descriptions={{
                       ACTIVE: 'Its teachers and students can sign in.',
                       INACTIVE: 'Nobody from this school can sign in. Nothing is deleted.',

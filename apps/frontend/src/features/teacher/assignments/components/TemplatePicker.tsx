@@ -64,7 +64,6 @@ export function TemplatePicker({
         tabs={
           usedPaths && (
             <ListToolbar<UsageFilter>
-              variant="tabs"
               filterLabel="Filter templates"
               filters={[
                 { value: 'ALL', label: 'All', count: templates.length },

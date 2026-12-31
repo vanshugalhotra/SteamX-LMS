@@ -1,16 +1,9 @@
-import {
-  keepPreviousData,
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import {
   assignDeliveryTeacher,
   createDelivery,
   deleteDelivery,
-  fetchDelivery,
   fetchDeliveryTeachers,
   fetchDeliveryEnrollments,
   enrollDeliveryStudents,
@@ -19,14 +12,12 @@ import {
   updateDeliveryLabel,
   updateDeliveryStatus,
 } from './api/api';
-import { fetchDeliveries } from '@/features/deliveries/api/api';
 import { subscriptionKeys } from '@/features/admin/subscriptions/queries';
 import { deliveryReadKeys, useRefreshAfterRefusal } from '@/features/deliveries/queries';
 import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import type {
   CreateDeliveryPayload,
   DeliveryEnrollmentListParams,
-  DeliveryListParams,
   DeliveryStatus,
   DeliveryTeacherListParams,
   EnrollDeliveryStudentsPayload,
@@ -35,33 +26,12 @@ import type {
 
 export const deliveryKeys = {
   all: deliveryReadKeys.all,
-  list: (params: DeliveryListParams) => [...deliveryKeys.all, 'list', params] as const,
   detail: deliveryReadKeys.detail,
   teachers: (params: DeliveryTeacherListParams) =>
     [...deliveryKeys.all, 'teachers', params] as const,
   enrollments: (params: DeliveryEnrollmentListParams) =>
     [...deliveryKeys.all, 'enrollments', params] as const,
 };
-
-export function deliveriesQueryOptions(params: DeliveryListParams) {
-  return queryOptions({
-    queryKey: deliveryKeys.list(params),
-    queryFn: () => fetchDeliveries(params),
-    placeholderData: keepPreviousData,
-  });
-}
-
-export function useDeliveries(params: DeliveryListParams) {
-  return useQuery(deliveriesQueryOptions(params));
-}
-
-export function useDelivery(id: string) {
-  return useQuery({
-    queryKey: deliveryKeys.detail(id),
-    queryFn: () => fetchDelivery(id),
-    enabled: id !== '',
-  });
-}
 
 export function useDeliveryTeachers(params: DeliveryTeacherListParams) {
   return useQuery({

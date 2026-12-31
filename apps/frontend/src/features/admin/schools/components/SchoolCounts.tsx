@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { PortalIcon } from '@/components/PortalIcon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useClassSections } from '@/features/admin/class-sections/queries';
-import { useDeliveries } from '@/features/admin/deliveries/queries';
+import { useDeliveries } from '@/features/deliveries/queries';
 import { useSubscriptions } from '@/features/admin/subscriptions/queries';
 import { useUsers } from '@/features/admin/users/queries';
 import { PATHS, withParams } from '@/lib/paths';

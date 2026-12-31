@@ -1,24 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, ClipboardList } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormSection } from '@/components/form/FormSection';
-import { LockedField } from '@/components/form/LockedField';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
-import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
-import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { Button } from '@/components/ui/button';
 import { cardClass } from '@/components/ui/card-styles';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
-import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
-import { useCourseOutline, useCourses } from '@/features/admin/courses/queries';
-import type { CourseOutlineModule } from '@/features/admin/courses/model/types';
 import { AssignmentBlueprintEditor } from '@/features/assignments/components/AssignmentBlueprintEditor';
 import {
   AssignmentEditorColumns,
@@ -37,22 +28,20 @@ import {
   validateBlueprint,
   type BlueprintErrors,
 } from '@/features/assignments/model/blueprint-form';
-import { attachedToLabel } from '@/features/assignments/model/labels';
 import { getFieldErrors } from '@/lib/api-errors';
-import { CONTENT_STATUS_PRESENTATION, type ContentStatus } from '@/lib/content-status';
 import { toastError } from '@/lib/toast-error';
-import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { assignmentTemplateFormSchema, type AssignmentTemplateFormValues } from '../model/schemas';
 import type { AssignmentTemplate } from '@/features/assignments/model/types';
 import {
   useAssignmentDefaults,
   useCreateAssignmentTemplate,
-  useSameTitleTemplate,
   useUpdateAssignmentTemplate,
   useUpdateAssignmentTemplateStatus,
 } from '../queries';
+import { useTemplateAttachment } from '../use-template-attachment';
 import { AssignmentTemplateStatusCard } from './AssignmentTemplateStatusCard';
+import { TemplateDetailsFields } from './TemplateDetailsFields';
 import { TemplateStatusDialog } from './TemplateStatusDialog';
 
 const ACTIVE_EDIT_NOTE = "New copies use your changes. Copies teachers already made don't change.";
@@ -82,25 +71,6 @@ function toFormValues(source?: AssignmentTemplate): AssignmentTemplateFormValues
   };
 }
 
-const withStatus = (title: string, status: ContentStatus) =>
-  status === 'ACTIVE' ? title : `${title} (${CONTENT_STATUS_PRESENTATION[status].label})`;
-
-/** Each module, then its lessons. Copies attached to a teacher-only lesson could never be published. */
-function attachOptions(modules: CourseOutlineModule[]): AsyncOption[] {
-  return [
-    { value: '', label: 'Whole course' },
-    ...modules.flatMap((module) => [
-      { value: module.id, label: withStatus(module.title, module.status) },
-      ...module.lessons
-        .filter((lesson) => lesson.audience === 'STUDENT')
-        .map((lesson) => ({
-          value: lesson.id,
-          label: withStatus(`${module.title} › ${lesson.title}`, lesson.status),
-        })),
-    ]),
-  ];
-}
-
 export function AssignmentTemplateForm({
   template,
   copyFrom,
@@ -112,7 +82,6 @@ export function AssignmentTemplateForm({
   const isEdit = Boolean(template);
   const status = template?.status ?? 'DRAFT';
   const archived = status === 'ARCHIVED';
-  const courses = useCourses({ page: 1, limit: 100, q: '' }, { enabled: !isEdit });
   const create = useCreateAssignmentTemplate();
   const update = useUpdateAssignmentTemplate();
   const updateStatus = useUpdateAssignmentTemplateStatus();
@@ -122,17 +91,7 @@ export function AssignmentTemplateForm({
   const [nextStatus, setNextStatus] = useState<'ACTIVE' | 'ARCHIVED' | null>(null);
   const submissionLock = useRef(false);
   const [buildView, focusFirstError] = useFocusFirstError<HTMLDivElement>();
-  const {
-    control,
-    register,
-    trigger,
-    getValues,
-    setError,
-    setValue,
-    reset,
-    getFieldState,
-    formState: { errors, isDirty },
-  } = useForm<AssignmentTemplateFormValues>({
+  const form = useForm<AssignmentTemplateFormValues>({
     mode: 'onTouched',
     resolver: zodResolver(assignmentTemplateFormSchema),
     defaultValues: {
@@ -140,32 +99,26 @@ export function AssignmentTemplateForm({
       ...(copyFrom ? { title: `Copy of ${copyFrom.title}`.slice(0, 200) } : {}),
     },
   });
+  const {
+    control,
+    trigger,
+    getValues,
+    setError,
+    setValue,
+    reset,
+    getFieldState,
+    formState: { isDirty },
+  } = form;
   const values = useWatch({ control }) as AssignmentTemplateFormValues;
   const { courseId, title, items, rubric } = values;
+  const attachment = useTemplateAttachment(form, { template, copyFrom });
+  const { courses, outline, courseName, lessonUnavailable } = attachment;
   const attachedTo = values.lessonId || values.moduleId;
-  // An existing template needs the outline only to check its lesson.
-  const outline = useCourseOutline(isEdit && !template?.lessonId ? '' : courseId);
-  const sameTitle = useSameTitleTemplate(useDebouncedValue(title.trim()), courseId);
   const busy = create.isPending || update.isPending || updateStatus.isPending;
   const hasChoice = items.some((item) => item.type === 'SINGLE_CHOICE');
   /** What is still missing before it can be activated. */
   const missing = defaults.data && Object.keys(validateBlueprint(items, null, defaults.data, true));
   const questionsComplete = missing?.length === 0;
-  const courseOptions = useMemo<AsyncOption[]>(
-    () =>
-      (courses.data?.items ?? [])
-        .filter((course) => course.status !== 'ARCHIVED')
-        .map((course) => ({ value: course.id, label: withStatus(course.title, course.status) })),
-    [courses.data?.items],
-  );
-  const attachToOptions = useMemo(
-    () => attachOptions(outline.data?.modules ?? []),
-    [outline.data?.modules],
-  );
-  const source = template ?? copyFrom;
-  const courseName =
-    courseOptions.find((option) => option.value === courseId)?.label ??
-    (source?.courseId === courseId ? source.courseTitle : '');
   const unfinishedArchive = archived && defaults.data !== undefined && !questionsComplete;
 
   // Newer server data replaces only the untouched fields. An edited field is kept whole:
@@ -185,20 +138,6 @@ export function AssignmentTemplateForm({
     reset(next);
     for (const field of edited) setValue(field, current[field], { shouldDirty: true });
   }, [getFieldState, getValues, reset, setValue, template]);
-
-  // Teachers can't publish a copy attached to a teacher-only lesson, so it isn't carried over.
-  const sourceLessonId = source?.lessonId;
-  const lessonUnavailable = Boolean(
-    sourceLessonId &&
-    outline.data &&
-    courseId === source.courseId &&
-    !attachToOptions.some((option) => option.value === sourceLessonId),
-  );
-  useEffect(() => {
-    if (!isEdit && lessonUnavailable && values.lessonId === sourceLessonId) {
-      setValue('lessonId', '');
-    }
-  }, [isEdit, lessonUnavailable, sourceLessonId, setValue, values.lessonId]);
 
   const showFieldErrors = () => {
     setFormError('Fix the highlighted fields.');
@@ -400,138 +339,14 @@ export function AssignmentTemplateForm({
           <div ref={buildView} hidden={activeView === 'preview'} className="space-y-6">
             <div className={cardClass}>
               <FormSection title="Details" icon={ClipboardList} iconClass="bg-teal-100">
-                {template ? (
-                  <div className="grid gap-x-6 sm:grid-cols-2">
-                    <LockedField label="Course" value={template.courseTitle} />
-                    <LockedField label="Attached to" value={attachedToLabel(template)} />
-                  </div>
-                ) : (
-                  <>
-                    <div className="grid gap-x-6 sm:grid-cols-2">
-                      <FormField
-                        label="Course"
-                        required
-                        help="Can't be changed after you save."
-                        error={errors.courseId?.message}
-                      >
-                        {(aria) => (
-                          <AsyncSelect
-                            {...aria}
-                            value={courseId}
-                            initialLabel={courseName}
-                            onChange={(value) => {
-                              setValue('courseId', value, {
-                                shouldDirty: true,
-                                shouldValidate: true,
-                              });
-                              setValue('moduleId', '', { shouldDirty: true });
-                              setValue('lessonId', '', { shouldDirty: true });
-                            }}
-                            disabled={busy || !courses.data}
-                            placeholder={courses.isPending ? 'Loading courses…' : 'Select a course'}
-                            useSearch={(search) => staticOptionSearch(courseOptions, search)}
-                          />
-                        )}
-                      </FormField>
-                      <FormField label="Attach to" help="Can't be changed after you save.">
-                        {(aria) => (
-                          <AsyncSelect
-                            {...aria}
-                            value={attachedTo}
-                            initialLabel={
-                              attachToOptions.find((option) => option.value === attachedTo)
-                                ?.label ??
-                              (copyFrom && attachedToLabel(copyFrom))
-                            }
-                            onChange={(value) => {
-                              const isModule = outline.data?.modules.some(({ id }) => id === value);
-                              setValue('moduleId', isModule ? value : '', { shouldDirty: true });
-                              setValue('lessonId', isModule ? '' : value, { shouldDirty: true });
-                            }}
-                            disabled={busy || !courseId || !outline.data}
-                            placeholder={courseId ? 'Whole course' : 'Choose a course first'}
-                            useSearch={(search) => staticOptionSearch(attachToOptions, search)}
-                          />
-                        )}
-                      </FormField>
-                    </div>
-                    {courses.isError && (
-                      <Alert
-                        className="mb-4"
-                        action={
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => void courses.refetch()}
-                          >
-                            Retry courses
-                          </Button>
-                        }
-                      >
-                        We couldn&apos;t load the courses.
-                      </Alert>
-                    )}
-                    {outline.isError && (
-                      <Alert
-                        className="mb-4"
-                        action={
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => void outline.refetch()}
-                          >
-                            Retry outline
-                          </Button>
-                        }
-                      >
-                        We couldn&apos;t load the course outline.
-                      </Alert>
-                    )}
-                  </>
-                )}
-                <FormField label="Title" required error={errors.title?.message}>
-                  {(aria) => (
-                    <Input
-                      {...aria}
-                      {...register('title')}
-                      maxLength={200}
-                      disabled={busy || archived}
-                      placeholder="e.g. Line-following bot build log"
-                    />
-                  )}
-                </FormField>
-                {sameTitle && sameTitle.id !== template?.id && (
-                  <Alert variant="warning" className="mb-4">
-                    Another assignment has this title. Teachers see only the title when choosing.
-                  </Alert>
-                )}
-                <FormField label="Instructions for students" error={errors.description?.message}>
-                  {(aria) => (
-                    <Textarea
-                      {...aria}
-                      {...register('description')}
-                      maxLength={2000}
-                      rows={4}
-                      disabled={busy || archived}
-                      placeholder="Explain what students should do and how it will be reviewed."
-                    />
-                  )}
-                </FormField>
-                <div className="rounded-lg border border-border px-4 pt-1 pb-3">
-                  <Switch
-                    label="Allow resubmission"
-                    className="font-medium"
-                    checked={values.allowResubmission}
-                    disabled={busy || archived}
-                    onCheckedChange={(checked) => {
-                      setValue('allowResubmission', checked, { shouldDirty: true });
-                    }}
-                  />
-                  <p className="text-sm text-neutral-600 sm:pl-13">
-                    A new submission replaces the old one and clears its grade. Teachers can change
-                    this for their own copy.
-                  </p>
-                </div>
+                <TemplateDetailsFields
+                  form={form}
+                  attachment={attachment}
+                  template={template}
+                  copyFrom={copyFrom}
+                  busy={busy}
+                  archived={archived}
+                />
               </FormSection>
             </div>
             {defaults.isPending && (

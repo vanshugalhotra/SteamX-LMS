@@ -1,10 +1,17 @@
 import { useMemo } from 'react';
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { AsyncSearchResult } from '@/components/ui/async-select';
 import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import { ApiError } from '@/lib/api-client';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
+  fetchDeliveries,
   fetchEnrollableClass,
   fetchEnrollableStudents,
   fetchDelivery,
@@ -15,10 +22,11 @@ import {
   releaseDeliveryModule,
   unreleaseDeliveryLesson,
 } from './api/api';
-import type { StudentProgressListParams } from './model/types';
+import type { DeliveryListParams, StudentProgressListParams } from './model/types';
 
 export const deliveryReadKeys = {
   all: ['deliveries'] as const,
+  list: (params: DeliveryListParams) => ['deliveries', 'list', params] as const,
   detail: (id: string) => ['deliveries', 'detail', id] as const,
   enrollableStudents: (deliveryId: string) =>
     ['deliveries', 'enrollable-students', deliveryId] as const,
@@ -27,6 +35,19 @@ export const deliveryReadKeys = {
   assignments: ['teacher-delivery-assignments'] as const,
   releaseOutline: (deliveryId: string) => ['deliveries', 'release-outline', deliveryId] as const,
 };
+
+export function deliveriesQueryOptions(params: DeliveryListParams) {
+  return queryOptions({
+    queryKey: deliveryReadKeys.list(params),
+    queryFn: () => fetchDeliveries(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The API returns only deliveries the signed-in admin or teacher may see. */
+export function useDeliveries(params: DeliveryListParams) {
+  return useQuery(deliveriesQueryOptions(params));
+}
 
 export function useDelivery(id: string) {
   return useQuery({

@@ -19,9 +19,8 @@ const OPTIONS = [
 ] satisfies { value: Status; label: string; selectedClass: string; accentClass: string }[];
 
 interface StatusChoiceProps {
+  /** For screen readers only: the section title already shows it. */
   label: string;
-  /** Keep the label for screen readers only, when the section title already says it. */
-  hideLabel?: boolean;
   /** What each status means for this record. */
   descriptions: Record<Status, string>;
   value: Status;
@@ -32,7 +31,6 @@ interface StatusChoiceProps {
 /** Active or inactive, as two cards that say what each one does. */
 export function StatusChoice({
   label,
-  hideLabel = false,
   descriptions,
   value,
   onChange,
@@ -42,10 +40,8 @@ export function StatusChoice({
 
   return (
     <fieldset role="radiogroup" disabled={disabled} className="mb-5">
-      <legend className={cn('text-sm font-medium text-neutral-800', hideLabel && 'sr-only')}>
-        {label}
-      </legend>
-      <div className={cn('grid gap-3 sm:grid-cols-2', !hideLabel && 'mt-1.5')}>
+      <legend className="sr-only">{label}</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
         {OPTIONS.map((option) => {
           const optionId = `${id}-${option.value}`;
           return (

@@ -16,7 +16,7 @@ import { Watermark, type WatermarkIdentity } from './Watermark';
 
 export type ProtectedVideoReference = ProtectedMediaReference;
 
-export interface VideoRendition {
+interface VideoRendition {
   height: number;
   label: string;
 }
@@ -48,13 +48,12 @@ type PlaybackState =
 interface ProtectedVideoPlayerProps {
   reference: ProtectedVideoReference;
   title: string;
-  renditionOptions?: readonly VideoRendition[];
 }
 
 const HLS_MIME_TYPE = 'application/vnd.apple.mpegurl';
 const HLS_MIME_TYPES = new Set([HLS_MIME_TYPE, 'application/x-mpegurl']);
 const ACCESS_REVALIDATION_INTERVAL_MS = 60_000;
-const DEFAULT_RENDITIONS: readonly VideoRendition[] = [
+const RENDITIONS: readonly VideoRendition[] = [
   { height: 1080, label: '1080p' },
   { height: 720, label: '720p' },
   { height: 480, label: '480p' },
@@ -113,27 +112,18 @@ function isSafariBrowser() {
   );
 }
 
-function getConfiguredRenditionHeight(
-  level: HlsLevelInfo,
-  renditionOptions: readonly VideoRendition[],
-) {
+function getConfiguredRenditionHeight(level: HlsLevelInfo) {
   if (level.height > 0) {
-    return renditionOptions.some((option) => option.height === level.height)
-      ? level.height
-      : undefined;
+    return RENDITIONS.some((option) => option.height === level.height) ? level.height : undefined;
   }
 
   const urlTokens = level.url.flatMap((url) =>
     (url.toLowerCase().split(/[?#]/, 1)[0] ?? '').split(/[^a-z0-9]+/),
   );
-  return renditionOptions.find((option) => urlTokens.includes(`${String(option.height)}p`))?.height;
+  return RENDITIONS.find((option) => urlTokens.includes(`${String(option.height)}p`))?.height;
 }
 
-export function ProtectedVideoPlayer({
-  reference,
-  title,
-  renditionOptions = DEFAULT_RENDITIONS,
-}: ProtectedVideoPlayerProps) {
+export function ProtectedVideoPlayer({ reference, title }: ProtectedVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const mediaErrorControllerRef = useRef<AbortController | null>(null);
@@ -297,7 +287,7 @@ export function ProtectedVideoPlayer({
             if (cancelled || !hls) return;
             const availableLevels = new Map<number, number>();
             hls.levels.forEach((level, index) => {
-              const height = getConfiguredRenditionHeight(level, renditionOptions);
+              const height = getConfiguredRenditionHeight(level);
               if (height !== undefined && !availableLevels.has(height)) {
                 availableLevels.set(height, index);
               }
@@ -333,7 +323,7 @@ export function ProtectedVideoPlayer({
       if (hlsRef.current === hls) hlsRef.current = null;
       clearMedia();
     };
-  }, [accessUrl, accessMimeType, renditionOptions]);
+  }, [accessUrl, accessMimeType]);
 
   const onPlayPause = () => {
     const video = videoRef.current;
@@ -510,7 +500,7 @@ export function ProtectedVideoPlayer({
             >
               <option value={-1}>Auto</option>
               {levels.map(({ height, level }) => {
-                const option = renditionOptions.find((rendition) => rendition.height === height);
+                const option = RENDITIONS.find((rendition) => rendition.height === height);
                 return (
                   <option key={height} value={level}>
                     {option?.label ?? `${String(height)}p`}

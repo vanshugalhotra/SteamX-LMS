@@ -15,11 +15,6 @@ import type {
   UpdateDeliveryLabelPayload,
 } from '../model/types';
 
-/** GET /deliveries/:id */
-export function fetchDelivery(id: string) {
-  return apiFetch<Delivery>(DELIVERY_ENDPOINTS.byId(id));
-}
-
 /** POST /deliveries */
 export function createDelivery(payload: CreateDeliveryPayload) {
   return apiFetch<Delivery>(DELIVERY_ENDPOINTS.list, {

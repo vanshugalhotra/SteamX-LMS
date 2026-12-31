@@ -9,7 +9,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DeliveryStatusBadge } from '@/features/deliveries/components/DeliveryStatusBadge';
 import { PATHS } from '@/lib/paths';
-import { useDeliveries } from '../../deliveries/queries';
+import { useDeliveries } from '@/features/deliveries/queries';
 
 const PAGE_SIZE = 5;
 

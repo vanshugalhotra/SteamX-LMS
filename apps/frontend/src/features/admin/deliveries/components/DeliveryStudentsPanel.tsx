@@ -150,7 +150,6 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
         <FilterBar
           tabs={
             <ListToolbar
-              variant="tabs"
               filters={tabs}
               filter={status}
               onFilterChange={(next) => {

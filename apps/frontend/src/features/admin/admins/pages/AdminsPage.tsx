@@ -52,7 +52,6 @@ export function AdminsPage() {
       <FilterBar
         tabs={
           <ListToolbar
-            variant="tabs"
             filters={filters}
             filter={status}
             onFilterChange={setStatus}

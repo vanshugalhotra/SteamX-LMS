@@ -240,7 +240,6 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
         <FilterBar
           tabs={
             <ListToolbar
-              variant="tabs"
               filters={tabs}
               filter={statusFilter}
               onFilterChange={(filter) => {
@@ -296,7 +295,6 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
       {resetTarget && (
         <ResetCredentialDialog
           user={resetTarget}
-          open
           onSuccess={() => void invalidateProgress()}
           onClose={() => {
             setResetTarget(null);

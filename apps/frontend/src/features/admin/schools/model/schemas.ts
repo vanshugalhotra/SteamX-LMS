@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { atMost } from '@/lib/form-values';
 
 /** Longest value per field; mirrors the backend CreateSchoolDto. */
 export const SCHOOL_LIMITS = {
@@ -15,17 +16,9 @@ export const SCHOOL_LIMITS = {
 } as const;
 
 const required = (label: string, max: number) =>
-  z
-    .string()
-    .trim()
-    .min(1, `Enter the ${label}`)
-    .max(max, `Use at most ${String(max)} characters`);
+  z.string().trim().min(1, `Enter the ${label}`).max(max, atMost(max));
 
-const optional = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `Use at most ${String(max)} characters`);
+const optional = (max: number) => z.string().trim().max(max, atMost(max));
 
 const PHONE = /^[\d\s+()-]*$/;
 

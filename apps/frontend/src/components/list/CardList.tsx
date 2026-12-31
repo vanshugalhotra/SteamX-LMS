@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { cardGridClass } from '@/components/ui/card-styles';
 import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListError } from './ListStates';
@@ -30,8 +31,6 @@ interface CardListProps<T> {
   skeletonClass?: string;
 }
 
-const gridClass = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3';
-
 /** A list shown as cards, with its loading, empty and error states. */
 export function CardList<T>({
   rows,
@@ -46,7 +45,7 @@ export function CardList<T>({
 }: CardListProps<T>) {
   if (isPending) {
     return (
-      <div className={gridClass} role="status" aria-label={loadingLabel}>
+      <div className={cardGridClass} role="status" aria-label={loadingLabel}>
         {Array.from({ length: 6 }, (_, i) => (
           <Skeleton key={i} className={skeletonClass} />
         ))}
@@ -66,7 +65,7 @@ export function CardList<T>({
           <ErrorState error={error} onRetry={onRetry} />
         </div>
       )}
-      <ul className={gridClass}>
+      <ul className={cardGridClass}>
         {rows.map((row) => {
           const card = toCard(row);
           return (

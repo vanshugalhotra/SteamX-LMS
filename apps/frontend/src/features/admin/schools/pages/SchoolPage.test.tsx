@@ -30,7 +30,7 @@ vi.mock('@/features/admin/class-sections/queries', () => ({
 vi.mock('@/features/admin/subscriptions/queries', () => ({
   useSubscriptions: mocks.useSubscriptions,
 }));
-vi.mock('@/features/admin/deliveries/queries', () => ({ useDeliveries: mocks.useDeliveries }));
+vi.mock('@/features/deliveries/queries', () => ({ useDeliveries: mocks.useDeliveries }));
 
 import { SchoolPage } from './SchoolPage';
 

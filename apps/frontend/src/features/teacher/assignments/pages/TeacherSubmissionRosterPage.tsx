@@ -182,7 +182,6 @@ export function TeacherSubmissionRosterPage() {
                 inline
                 tabs={
                   <ListToolbar
-                    variant="tabs"
                     filters={FILTERS.map((option) => ({ ...option, count: count(option.value) }))}
                     filter={filter}
                     onFilterChange={setFilter}

@@ -5,3 +5,7 @@ export const navActiveClass =
   'bg-primary-tint text-primary-dark before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-sm before:bg-primary';
 
 export const navIdleClass = 'hover:bg-neutral-100 hover:text-neutral-900';
+
+/** The icon-only link of the shrunken student and teacher sidebars. */
+export const navCompactClass =
+  'lg:mx-auto lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:p-0 lg:before:hidden';

@@ -99,7 +99,6 @@ export function AssetsPage() {
       <FilterBar
         tabs={
           <ListToolbar
-            variant="tabs"
             filters={tabs}
             filter={fileStatus}
             onFilterChange={setFileStatus}

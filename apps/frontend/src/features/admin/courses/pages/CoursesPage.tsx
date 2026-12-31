@@ -79,7 +79,6 @@ export function CoursesPage() {
             filter={status}
             onFilterChange={setStatus}
             filterLabel="Filter by course status"
-            variant="tabs"
           />
         }
       >

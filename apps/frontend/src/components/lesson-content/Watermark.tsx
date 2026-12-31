@@ -13,11 +13,11 @@ interface WatermarkProps {
   className?: string;
   showWatermark?: boolean;
   showFullscreenButton?: boolean;
-  timestampIntervalMs?: number;
-  driftIntervalMs?: number;
 }
 
 const WATERMARK_POSITIONS = 4;
+const TIMESTAMP_INTERVAL_MS = 60_000;
+const DRIFT_INTERVAL_MS = 25_000;
 
 function isIOSFullscreenFallback() {
   return (
@@ -32,8 +32,6 @@ export function Watermark({
   className = '',
   showWatermark = true,
   showFullscreenButton = true,
-  timestampIntervalMs = 60_000,
-  driftIntervalMs = 25_000,
 }: WatermarkProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => new Date());
@@ -44,20 +42,20 @@ export function Watermark({
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(new Date());
-    }, timestampIntervalMs);
+    }, TIMESTAMP_INTERVAL_MS);
     return () => {
       window.clearInterval(timer);
     };
-  }, [timestampIntervalMs]);
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setPosition((current) => (current + 1) % WATERMARK_POSITIONS);
-    }, driftIntervalMs);
+    }, DRIFT_INTERVAL_MS);
     return () => {
       window.clearInterval(timer);
     };
-  }, [driftIntervalMs]);
+  }, []);
 
   useEffect(() => {
     const syncFullscreenState = () => {

@@ -83,7 +83,6 @@ export function useUserRowActions(
       {resetting && (
         <ResetCredentialDialog
           user={resetting}
-          open
           onClose={() => {
             setResetting(null);
           }}

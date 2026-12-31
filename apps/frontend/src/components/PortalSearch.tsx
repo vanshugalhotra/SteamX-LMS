@@ -6,6 +6,7 @@ import { withParams } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 
 const MAX_RESULTS = 10;
+const LABEL = 'Search or jump to a page';
 
 export interface PortalSearchItem {
   label: string;
@@ -28,24 +29,17 @@ export interface ListSearch {
 
 interface PortalSearchProps {
   items: PortalSearchItem[];
-  placeholder?: string;
-  ariaLabel?: string;
   className?: string;
   quickActions?: PortalSearchItem[];
   /** Offered below the matching pages, to look for the typed text in a list. */
   listSearches?: ListSearch[];
-  /** Hint beside the page the user is already on. */
-  currentPageLabel?: string;
 }
 
 export function PortalSearch({
   items,
-  placeholder = 'Search pages...',
-  ariaLabel = 'Search pages',
   className,
   quickActions,
   listSearches = [],
-  currentPageLabel = 'Current page',
 }: PortalSearchProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -159,7 +153,7 @@ export function PortalSearch({
           aria-activedescendant={
             open && results[selected] ? `portal-search-option-${String(selected)}` : undefined
           }
-          aria-label={ariaLabel}
+          aria-label={LABEL}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -170,7 +164,7 @@ export function PortalSearch({
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder}
+          placeholder={LABEL}
           className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-sm"
         />
         <kbd className="rounded-sm border border-neutral-300 bg-white px-1.5 py-0.5 font-sans text-xs text-neutral-600 max-sm:hidden">
@@ -222,7 +216,7 @@ export function PortalSearch({
                   <span className="min-w-0 wrap-break-word">{item.label}</span>
                 </span>
                 <span className="shrink-0 text-xs font-normal text-neutral-600">
-                  {item.to === pathname ? currentPageLabel : (item.group ?? 'Navigate')}
+                  {item.to === pathname ? 'Current page' : (item.group ?? 'Navigate')}
                 </span>
               </button>
             ))}

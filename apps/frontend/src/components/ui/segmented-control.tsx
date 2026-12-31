@@ -15,11 +15,9 @@ interface SegmentedControlProps<T extends string> {
   options: SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
-  disabled?: boolean;
   hideLabel?: boolean;
   /** Label sits to the left of a content-sized control instead of above a full-width one. */
   inline?: boolean;
-  className?: string;
 }
 
 export function SegmentedControl<T extends string>({
@@ -27,30 +25,28 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
-  disabled,
   hideLabel = false,
   inline = false,
-  className,
 }: SegmentedControlProps<T>) {
   const labelId = useId();
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const isBackward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
     const isForward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
     if (!isBackward && !isForward && event.key !== 'Home' && event.key !== 'End') return;
-    const enabled = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'),
+    const radios = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
     );
-    if (!enabled.length || !(event.target instanceof HTMLButtonElement)) return;
-    const currentIndex = enabled.indexOf(event.target);
+    if (!radios.length || !(event.target instanceof HTMLButtonElement)) return;
+    const currentIndex = radios.indexOf(event.target);
     if (currentIndex < 0) return;
     event.preventDefault();
     const nextIndex =
       event.key === 'Home'
         ? 0
         : event.key === 'End'
-          ? enabled.length - 1
-          : (currentIndex + (isBackward ? -1 : 1) + enabled.length) % enabled.length;
-    const next = enabled[nextIndex];
+          ? radios.length - 1
+          : (currentIndex + (isBackward ? -1 : 1) + radios.length) % radios.length;
+    const next = radios[nextIndex];
     const value = next.dataset.value;
     const option = options.find((candidate) => candidate.value === value);
     if (!option) return;
@@ -59,7 +55,7 @@ export function SegmentedControl<T extends string>({
   };
 
   return (
-    <div className={cn(inline && 'flex flex-wrap items-center gap-3', className)}>
+    <div className={cn(inline && 'flex flex-wrap items-center gap-3')}>
       <p
         id={labelId}
         className={cn(
@@ -94,12 +90,11 @@ export function SegmentedControl<T extends string>({
               aria-checked={selected}
               data-value={option.value}
               tabIndex={selected ? 0 : -1}
-              disabled={disabled}
               onClick={() => {
                 onChange(option.value);
               }}
               className={cn(
-                'flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 font-medium text-neutral-600 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
+                'flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 font-medium text-neutral-600 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-ring',
                 'text-sm',
                 selected && 'bg-white text-neutral-900 shadow-sm',
               )}
