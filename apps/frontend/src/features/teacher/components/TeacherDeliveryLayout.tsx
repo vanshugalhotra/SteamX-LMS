@@ -1,15 +1,18 @@
 /** Shared frame of a delivery's Lessons, Students and Assignments tabs. */
 import type { ReactNode } from 'react';
-import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
+import { PageTips } from '@/components/ui/page-tips';
+import { Skeleton } from '@/components/ui/skeleton';
+import { DeliveryBanner } from '@/features/deliveries/components/DeliveryBanner';
 import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
-import { getDeliveryStatus } from '@/features/deliveries/model/status';
+import { DeliveryTabs } from '@/features/deliveries/components/DeliveryTabs';
 import type { Delivery } from '@/features/deliveries/model/types';
 import { PATHS } from '@/lib/paths';
-import { TeacherDeliveryTabs } from './TeacherDeliveryTabs';
 
 export function TeacherDeliveryLayout({
   deliveryId,
   delivery,
+  isPending,
   subtitle,
   tips,
   children,
@@ -17,32 +20,45 @@ export function TeacherDeliveryLayout({
   deliveryId: string;
   /** Undefined while it loads or when it failed to load. */
   delivery: Delivery | undefined;
+  /** The delivery is still loading. */
+  isPending: boolean;
   subtitle: string;
   tips: string[];
   children: ReactNode;
 }) {
-  const status = delivery && getDeliveryStatus(delivery);
-
   return (
-    <FormPageLayout
-      title={delivery?.displayName ?? 'Delivery'}
-      tag={status?.label}
-      tagVariant={status?.variant}
-      subtitle={subtitle}
-      tips={tips}
-      backTo={PATHS.teacher.deliveries}
-      backLabel="My deliveries"
-      className="max-w-6xl"
-      tabs={
-        deliveryId && (
-          <>
-            <TeacherDeliveryTabs deliveryId={deliveryId} />
-            {delivery && <DeliveryBlockedNotice delivery={delivery} />}
-          </>
-        )
-      }
-    >
+    <div className="max-w-7xl space-y-6">
+      <Breadcrumb
+        items={[
+          { label: 'My deliveries', to: PATHS.teacher.deliveries },
+          { label: delivery?.label ?? 'Delivery' },
+        ]}
+      />
+      {delivery ? (
+        <DeliveryBanner delivery={delivery} />
+      ) : (
+        isPending && <Skeleton className="h-44" />
+      )}
+      {/* A delivery that failed to load has no other tabs to offer. */}
+      {(delivery ?? isPending) && (
+        <DeliveryTabs
+          tabs={[
+            { label: 'Lessons', to: PATHS.teacher.delivery(deliveryId) },
+            { label: 'Students', to: PATHS.teacher.deliveryStudents(deliveryId) },
+            { label: 'Assignments', to: PATHS.teacher.deliveryAssignments(deliveryId) },
+          ]}
+        />
+      )}
+      {delivery && (
+        <>
+          <DeliveryBlockedNotice delivery={delivery} />
+          <div className="flex items-center gap-1">
+            <p className="max-w-[70ch] text-sm text-neutral-600">{subtitle}</p>
+            <PageTips tips={tips} />
+          </div>
+        </>
+      )}
       {children}
-    </FormPageLayout>
+    </div>
   );
 }

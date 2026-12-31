@@ -1,10 +1,10 @@
 import { useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { RecordError } from '@/components/ui/record-error';
+import { Skeleton } from '@/components/ui/skeleton';
+import { courseThumbnailKey, COURSE_THUMBNAILS } from '@/components/course/course-thumbnails';
 import { TeacherDeliveryLayout } from '../components/TeacherDeliveryLayout';
 import { DeliveryReleaseOutline } from '@/features/deliveries/components/DeliveryReleaseOutline';
-import { DeliveryStudentLessonProgress } from '@/features/deliveries/components/DeliveryStudentLessonProgress';
-import { getStudentLessonReleaseProgress } from '@/features/deliveries/model/release-progress';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
@@ -33,9 +33,11 @@ export function TeacherDeliveryPage() {
     content = <Alert>Delivery not found.</Alert>;
   } else if (deliveryQuery.isPending || outlineQuery.isPending) {
     content = (
-      <p role="status" className="p-8 text-center text-sm text-gray-600">
-        Loading delivery details…
-      </p>
+      <div role="status" aria-label="Loading lessons" className="space-y-4">
+        <Skeleton className="h-20" />
+        <Skeleton className="h-64" />
+        <Skeleton className="h-20" />
+      </div>
     );
   } else if (error) {
     content = (
@@ -51,23 +53,14 @@ export function TeacherDeliveryPage() {
     content = <Alert>Delivery details could not be loaded.</Alert>;
   } else {
     content = (
-      <div className="space-y-7">
-        <section
-          aria-label="Student lesson release progress"
-          className="rounded-3xl bg-gray-50 p-5"
-        >
-          <DeliveryStudentLessonProgress {...getStudentLessonReleaseProgress(outline)} />
-        </section>
-        <section aria-label="Course modules">
-          <DeliveryReleaseOutline
-            key={id}
-            deliveryId={id}
-            outline={outline}
-            releaseDisabled={isDeliveryBlocked(delivery)}
-            lessonHref={(lessonId) => PATHS.teacher.deliveryLesson(id, lessonId)}
-          />
-        </section>
-      </div>
+      <DeliveryReleaseOutline
+        key={id}
+        deliveryId={id}
+        outline={outline}
+        colors={COURSE_THUMBNAILS[courseThumbnailKey(delivery.course)]}
+        releaseDisabled={isDeliveryBlocked(delivery)}
+        lessonHref={(lessonId) => PATHS.teacher.deliveryLesson(id, lessonId)}
+      />
     );
   }
 
@@ -75,6 +68,7 @@ export function TeacherDeliveryPage() {
     <TeacherDeliveryLayout
       deliveryId={id}
       delivery={delivery}
+      isPending={deliveryQuery.isPending}
       subtitle="Students see only the lessons you release. Lessons added later must be released too."
       tips={TIPS}
     >

@@ -46,11 +46,14 @@ vi.mock('../queries', () => ({
 
 import { DeliveryReleaseOutline } from './DeliveryReleaseOutline';
 
+const colors = { sky: 'bg-teal-200', bar: 'bg-teal-500' };
+
 function renderOutline(releaseDisabled = false) {
   return render(
     <DeliveryReleaseOutline
       deliveryId="delivery-1"
       outline={releaseOutlineFixture}
+      colors={colors}
       releaseDisabled={releaseDisabled}
     />,
   );
@@ -82,14 +85,16 @@ describe('DeliveryReleaseOutline release controls', () => {
       2,
     );
     expect(screen.getByText('Not released')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Release What plants need' }));
+    await user.click(screen.getByRole('switch', { name: 'What plants need released to students' }));
     expect(mocks.releaseLesson).toHaveBeenCalledWith({
       deliveryId: 'delivery-1',
       lessonId: 'unreleased-lesson',
     });
     expect(mocks.toastSuccess).toHaveBeenCalledWith('What plants need released');
 
-    await user.click(screen.getByRole('button', { name: 'Unrelease How plants make food' }));
+    await user.click(
+      screen.getByRole('switch', { name: 'How plants make food released to students' }),
+    );
     expect(screen.getByText('Unrelease How plants make food?')).toBeInTheDocument();
     expect(screen.getByText(/Students lose this lesson.*Their work is kept/)).toBeInTheDocument();
     expect(mocks.unreleaseLesson).not.toHaveBeenCalled();
@@ -100,7 +105,7 @@ describe('DeliveryReleaseOutline release controls', () => {
     });
     expect(mocks.toastSuccess).toHaveBeenCalledWith('How plants make food unreleased');
     mocks.releaseLesson.mockRejectedValueOnce(new Error('release failed'));
-    await user.click(screen.getByRole('button', { name: 'Release What plants need' }));
+    await user.click(screen.getByRole('switch', { name: 'What plants need released to students' }));
     expect(mocks.toastError).toHaveBeenCalledOnce();
 
     await user.click(screen.getByRole('button', { name: 'Release 1 lesson in Plants and Energy' }));
@@ -111,20 +116,26 @@ describe('DeliveryReleaseOutline release controls', () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith('1 lesson released');
   });
 
-  it('disables release and unrelease while blocked or working', () => {
+  it('disables release and unrelease while blocked or working', async () => {
+    const user = userEvent.setup();
     const { unmount } = renderOutline(true);
     const expectAllDisabled = () => {
-      for (const button of screen.getAllByRole('button', { name: /^(Release|Unrelease) / })) {
-        expect(button).toBeDisabled();
-      }
+      expect(screen.getByRole('button', { name: /^Release 1 lesson/ })).toBeDisabled();
+      const switches = screen.getAllByRole('switch');
+      expect(switches).toHaveLength(3);
+      for (const control of switches) expect(control).toHaveAttribute('aria-disabled', 'true');
     };
-    expect(screen.getAllByRole('button', { name: /^(Release|Unrelease) / })).toHaveLength(5);
     expectAllDisabled();
     unmount();
 
     mocks.releaseModulePending = true;
     renderOutline();
     expectAllDisabled();
+    await user.click(screen.getByRole('button', { name: 'Actions for Plants and Energy' }));
+    expect(await screen.findByRole('menuitem', { name: 'Unrelease module' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('confirms module unrelease for currently released eligible lessons', async () => {
@@ -148,9 +159,12 @@ describe('DeliveryReleaseOutline release controls', () => {
       succeeded: 1,
       failures: [new Error('failed')],
     });
-    render(<DeliveryReleaseOutline deliveryId="delivery-1" outline={partialOutline} />);
+    render(
+      <DeliveryReleaseOutline deliveryId="delivery-1" outline={partialOutline} colors={colors} />,
+    );
 
-    await user.click(screen.getByRole('button', { name: 'Unrelease module Plants and Energy' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for Plants and Energy' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Unrelease module' }));
     expect(screen.getByText('Unrelease 2 lessons in Plants and Energy?')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Unrelease module' }));
     await vi.waitFor(() => {

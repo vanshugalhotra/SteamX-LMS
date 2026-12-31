@@ -128,6 +128,8 @@ describe('TeacherAssignmentEditPage', () => {
       status: 'ACTIVE',
       subscriptionActive: true,
       displayName: 'Robotics',
+      course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
+      activeStudentCount: 24,
     } as Delivery);
   });
 
@@ -184,7 +186,8 @@ describe('TeacherAssignmentEditPage', () => {
   it('keeps open work locked and with a due date', async () => {
     const user = userEvent.setup();
     renderPage({ ...draft, status: 'PUBLISHED', contentEditable: false });
-    await user.clear(await screen.findByLabelText('Due date'));
+    await user.click(await screen.findByLabelText(/^Due date/));
+    await user.click(await screen.findByRole('button', { name: 'Clear date' }));
     expect(screen.queryByRole('textbox', { name: 'Question (required)' })).not.toBeInTheDocument();
     expect(screen.getByText(/unpublish this assignment first/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));

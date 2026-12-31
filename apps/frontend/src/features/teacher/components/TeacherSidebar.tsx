@@ -6,13 +6,10 @@ import { PortalIcon, type IconName } from '@/components/PortalIcon';
 import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
 import { navActiveClass, navIdleClass, navItemClass } from '@/components/portalNavStyles';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
-import type { Delivery } from '@/features/deliveries/model/types';
 import { PATHS } from '@/lib/paths';
 import { keepFocusInside } from '@/lib/use-portal-drawer';
 import { cn } from '@/lib/utils';
-import { useTeacherDashboardToGrade } from '../dashboard/queries';
-
-const MAX_DELIVERIES = 8;
+import { TeacherDeskArt } from './TeacherDeskArt';
 
 const NAV_ITEMS: { label: string; to: string; icon: IconName }[] = [
   { label: 'Dashboard', to: PATHS.teacher.dashboard, icon: 'dashboard' },
@@ -22,60 +19,15 @@ const NAV_ITEMS: { label: string; to: string; icon: IconName }[] = [
 
 const isInside = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
 
-const subItemClass =
-  'block rounded-lg px-2.5 py-1.5 text-[13px] outline-none transition-colors motion-reduce:transition-none focus-visible:ring-4 focus-visible:ring-ring/40';
-const subItemIdleClass = 'text-gray-600 hover:bg-brand-chip hover:text-brand-navy';
-
-function DeliveryLinks({ deliveries, pathname }: { deliveries: Delivery[]; pathname: string }) {
-  return (
-    <ul className="mt-1 mb-1 ml-6 space-y-0.5 border-l border-gray-200 pl-3">
-      {deliveries.slice(0, MAX_DELIVERIES).map(({ id, label, course }) => {
-        const active = isInside(pathname, PATHS.teacher.delivery(id));
-        return (
-          <li key={id}>
-            <Link
-              to={PATHS.teacher.delivery(id)}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                subItemClass,
-                active ? 'bg-brand-chip font-semibold text-brand-navy' : subItemIdleClass,
-              )}
-            >
-              <span className="block truncate">{label}</span>{' '}
-              <span className="block truncate text-xs font-normal text-gray-600">
-                {course.title}
-              </span>
-            </Link>
-          </li>
-        );
-      })}
-      {deliveries.length > MAX_DELIVERIES && (
-        <li>
-          <Link to={PATHS.teacher.deliveries} className={cn(subItemClass, subItemIdleClass)}>
-            All deliveries
-          </Link>
-        </li>
-      )}
-    </ul>
-  );
-}
-
 interface TeacherSidebarProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Active deliveries. Empty while they load or when that failed. */
-  deliveries: Delivery[];
 }
 
-export function TeacherSidebar({ isOpen, onClose, deliveries }: TeacherSidebarProps) {
+export function TeacherSidebar({ isOpen, onClose }: TeacherSidebarProps) {
   const { pathname } = useLocation();
-  // Not remembered: a collapsed menu hides the deliveries.
   const [compact, setCompact] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const toGrade = useTeacherDashboardToGrade().data?.total ?? 0;
-  const isDeliveryListed = deliveries
-    .slice(0, MAX_DELIVERIES)
-    .some(({ id }) => isInside(pathname, PATHS.teacher.delivery(id)));
 
   useEffect(() => {
     if (isOpen) closeButtonRef.current?.focus();
@@ -104,7 +56,12 @@ export function TeacherSidebar({ isOpen, onClose, deliveries }: TeacherSidebarPr
           compact && 'lg:w-21',
         )}
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 [scrollbar-color:var(--color-gray-400)_transparent] scrollbar-thin">
+        <div
+          className={cn(
+            'scrollbar-subtle flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4',
+            compact && 'lg:px-1',
+          )}
+        >
           <div className="flex items-center justify-between gap-3 lg:pt-2">
             <Link
               to={PATHS.teacher.dashboard}
@@ -127,48 +84,34 @@ export function TeacherSidebar({ isOpen, onClose, deliveries }: TeacherSidebarPr
           <nav aria-label="Teacher" className="flex flex-col gap-1 lg:mt-2">
             {NAV_ITEMS.map(({ label, to, icon }) => {
               const active = isInside(pathname, to);
-              const isDeliveries = to === PATHS.teacher.deliveries;
               return (
-                <div key={to}>
-                  <Link
-                    to={to}
-                    title={compact ? label : undefined}
-                    // The delivery's own link is the current page when it is listed below.
-                    aria-current={
-                      active && !(isDeliveries && isDeliveryListed) ? 'page' : undefined
-                    }
-                    onClick={onClose}
-                    className={cn(
-                      navItemClass,
-                      compact &&
-                        'lg:mx-auto lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:rounded-xl lg:px-0 lg:py-0 lg:before:hidden',
-                      active ? navActiveClass : navIdleClass,
-                    )}
-                  >
-                    <PortalIcon name={icon} />
-                    <span className={cn(compact && 'lg:sr-only')}>{label}</span>
-                    {to === PATHS.teacher.assignments && toGrade > 0 && (
-                      <span
-                        className={cn(
-                          'ml-auto rounded-full bg-coral-100 px-2 py-0.5 text-xs font-semibold text-brand-navy',
-                          compact && 'lg:sr-only',
-                        )}
-                      >
-                        <span aria-hidden="true">{toGrade.toLocaleString()}</span>
-                        <span className="sr-only">{toGrade.toLocaleString()} to grade</span>
-                      </span>
-                    )}
-                  </Link>
-                  {isDeliveries && deliveries.length > 0 && (
-                    <div className={cn(compact && 'lg:hidden')}>
-                      <DeliveryLinks deliveries={deliveries} pathname={pathname} />
-                    </div>
+                <Link
+                  key={to}
+                  to={to}
+                  title={compact ? label : undefined}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={onClose}
+                  className={cn(
+                    navItemClass,
+                    compact &&
+                      'lg:mx-auto lg:size-14 lg:min-h-14 lg:justify-center lg:gap-0 lg:p-0 lg:before:hidden',
+                    active ? navActiveClass : navIdleClass,
                   )}
-                </div>
+                >
+                  <PortalIcon name={icon} />
+                  <span className={cn(compact && 'lg:sr-only')}>{label}</span>
+                </Link>
               );
             })}
           </nav>
         </div>
+        {/* Stands on the line above the account. Short screens need the room for the links. */}
+        <TeacherDeskArt
+          className={cn(
+            'mx-auto hidden w-48 shrink-0 [@media(min-height:36rem)]:block',
+            compact && 'lg:hidden!',
+          )}
+        />
         <div className={cn('shrink-0 border-t border-border p-4', compact && 'lg:px-0')}>
           <PortalSidebarAccount compact={compact} className="hidden lg:flex" />
           <LogoutButton className="w-full lg:hidden" />

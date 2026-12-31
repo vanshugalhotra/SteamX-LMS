@@ -1,19 +1,30 @@
 import { CircleAlert, CircleCheck } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { cardClass } from '@/components/ui/card-styles';
-import type { ClientBlueprintItem } from '@/features/assignments/model/blueprint';
-import { ITEM_TYPE_LABELS } from '@/features/assignments/model/labels';
+import { scrollToElement } from '@/lib/scroll';
 import { cn } from '@/lib/utils';
+import { questionAnchorId, type ClientBlueprintItem } from '../model/blueprint';
+import { ITEM_TYPE_LABELS } from '../model/labels';
 
 /** Every question beside the form, with the unfinished ones marked. A click goes to the question. */
 export function QuestionOutline({
   items,
   isFinished,
-  onSelect,
+  onShowQuestions,
 }: {
   items: ClientBlueprintItem[];
   isFinished: (index: number) => boolean;
-  onSelect: (clientId: string) => void;
+  /** Leaves the preview, which hides the questions. */
+  onShowQuestions: () => void;
 }) {
+  const goToQuestion = (clientId: string) => {
+    flushSync(onShowQuestions);
+    const question = document.getElementById(questionAnchorId(clientId));
+    if (!question) return;
+    question.focus({ preventScroll: true });
+    scrollToElement(question);
+  };
+
   const unfinished = items.filter((_, index) => !isFinished(index)).length;
   return (
     <nav
@@ -42,7 +53,7 @@ export function QuestionOutline({
                 type="button"
                 className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 onClick={() => {
-                  onSelect(item.clientId);
+                  goToQuestion(item.clientId);
                 }}
               >
                 <span className="w-5 shrink-0 text-right font-medium text-neutral-600">

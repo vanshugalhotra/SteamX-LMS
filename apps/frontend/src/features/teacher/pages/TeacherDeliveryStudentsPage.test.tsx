@@ -139,6 +139,12 @@ function mockRoster(items: DeliveryEnrollment[] | undefined, over: Record<string
   });
 }
 
+/** Opens the menu of one student and returns the named action. */
+async function menuAction(student: string, action: string) {
+  await userEvent.click(screen.getByRole('button', { name: `Actions for ${student}` }));
+  return screen.findByRole('menuitem', { name: action });
+}
+
 function StudentStub() {
   return <p>Back to {(useLocation().state as { from?: string } | null)?.from}</p>;
 }
@@ -172,7 +178,7 @@ describe('TeacherDeliveryStudentsPage', () => {
   it('asks for confirmation with a warning before removing', async () => {
     mocks.remove.mockResolvedValue(undefined);
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Sam Student' }));
+    await userEvent.click(await menuAction('Sam Student', 'Remove from delivery'));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Their work and grades are kept');
     expect(mocks.remove).not.toHaveBeenCalled();
@@ -217,19 +223,24 @@ describe('TeacherDeliveryStudentsPage', () => {
     });
   });
 
-  it('also blocks enroll and reactivate when the subscription has ended', () => {
+  it('also blocks enroll and reactivate when the subscription has ended', async () => {
     mockDelivery({ data: { ...delivery, subscriptionActive: false } });
     renderPage('?status=ALL');
     expect(screen.getByRole('button', { name: 'Re-enroll' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled();
+    expect(await menuAction('Sam Student', 'Remove from delivery')).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
-  it('offers Reset password only for active enrollments, never removed ones', () => {
+  it('offers Reset password only for active enrollments, never removed ones', async () => {
     renderPage('?status=ALL');
-    expect(screen.getAllByRole('button', { name: /Reset password for/ })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Reset password for Sam Student' })).toBeEnabled();
     expect(
-      screen.queryByRole('button', { name: 'Reset password for Rae Removed' }),
+      screen.queryByRole('button', { name: 'Actions for Rae Removed' }),
     ).not.toBeInTheDocument();
+    expect(await menuAction('Sam Student', 'Reset password')).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 });

@@ -1,10 +1,11 @@
+import { KeyRound, UserMinus } from 'lucide-react';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { NameCell } from '@/components/ui/name-cell';
 import { SteamxIdCell } from '@/features/admin/users/components/SteamxIdCell';
 import type { StudentProgress, StudentProgressSort } from '@/features/deliveries/model/types';
-import { PATHS } from '@/lib/paths';
+import { cn } from '@/lib/utils';
 
 export const STUDENT_PROGRESS_SORT_OPTIONS: { value: StudentProgressSort; label: string }[] = [
   { value: 'name', label: 'Name' },
@@ -18,21 +19,17 @@ function describeAssignments({ notSubmitted, submitted, graded }: StudentProgres
 }
 
 interface StudentProgressColumnOptions {
-  deliveryId: string;
-  /** Lets the student page go back to this search, filter and page. */
-  returnState: { from: string };
+  /** Colour of the progress bar, as a background class. */
+  barClass: string;
   pending: boolean;
-  removingId: string | null;
   onRemove: (student: StudentProgress) => void;
   /** Left out when the password can't be reset from this delivery. */
   onResetPassword?: (student: StudentProgress) => void;
 }
 
 export function getStudentProgressColumns({
-  deliveryId,
-  returnState,
+  barClass,
   pending,
-  removingId,
   onRemove,
   onResetPassword,
 }: StudentProgressColumnOptions): DataTableColumn<StudentProgress>[] {
@@ -41,37 +38,52 @@ export function getStudentProgressColumns({
       key: 'student',
       header: 'Student',
       // Room for the avatar and the "Temporary password" badge.
-      width: 'minmax(12.5rem, 2fr)',
-      cell: (student) => (
+      width: 'minmax(13rem, 2fr)',
+      // The row is a link, so nothing in this cell can be clicked by itself.
+      cell: ({ id, name, classSection, mustChangePassword }) => (
         <NameCell
-          id={student.id}
-          name={student.name}
-          link={{ to: PATHS.teacher.deliveryStudent(deliveryId, student.id), state: returnState }}
+          id={id}
+          name={name}
+          className="@max-3xl:pr-10"
           detail={
-            <>
-              <SteamxIdCell steamxId={student.steamxId} />
-              {student.mustChangePassword && <Badge variant="warning">Temporary password</Badge>}
-            </>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {classSection.className} - {classSection.sectionName}
+              {mustChangePassword && <Badge variant="warning">Temporary password</Badge>}
+            </span>
           }
         />
       ),
     },
     {
-      key: 'class',
-      header: 'Class',
-      width: '1.2fr',
+      key: 'steamxId',
+      header: 'SteamX ID',
+      width: '1.3fr',
       mobileLabel: true,
-      cell: ({ classSection }) => `${classSection.className} - ${classSection.sectionName}`,
+      interactive: true,
+      cell: ({ steamxId }) => <SteamxIdCell steamxId={steamxId} />,
     },
     {
       key: 'lessons',
       header: 'Lessons completed',
-      width: '1.2fr',
+      width: '1.3fr',
       mobileLabel: true,
       cell: ({ lessonsCompleted, lessonsTotal }) =>
-        lessonsTotal === 0
-          ? 'None released'
-          : `${String(lessonsCompleted)} of ${String(lessonsTotal)} lessons`,
+        lessonsTotal === 0 ? (
+          <span className="text-neutral-600">None released</span>
+        ) : (
+          <>
+            {lessonsCompleted} of {lessonsTotal}
+            <span
+              aria-hidden="true"
+              className="mt-1.5 block h-1.5 max-w-32 overflow-hidden rounded-full bg-neutral-200"
+            >
+              <span
+                className={cn('block h-full rounded-full', barClass)}
+                style={{ width: `${String((lessonsCompleted / lessonsTotal) * 100)}%` }}
+              />
+            </span>
+          </>
+        ),
     },
     {
       key: 'assignments',
@@ -88,51 +100,50 @@ export function getStudentProgressColumns({
       // The average leaves out ungraded work, so show how much of the work it covers.
       cell: ({ averageGradePercent, assignments: { notSubmitted, submitted, graded } }) =>
         averageGradePercent === null ? (
-          'No grades yet'
+          <span className="text-neutral-600">No grades yet</span>
         ) : (
-          <div>
-            <p>{averageGradePercent}%</p>
-            <p className="text-xs text-neutral-600">
+          <>
+            <span className="font-semibold text-neutral-900">{averageGradePercent}%</span>
+            <span className="block text-xs text-neutral-600">
               {graded} of {notSubmitted + submitted + graded} graded
-            </p>
-          </div>
+            </span>
+          </>
         ),
     },
     {
       key: 'actions',
       header: '',
-      // A fixed width keeps the header in line with the rows.
-      width: '13.5rem',
-      className: 'md:justify-self-end',
+      width: 'auto',
+      interactive: true,
+      // On a phone it sits beside the name.
+      className: '@max-3xl:absolute @max-3xl:top-3.5 @max-3xl:right-3 @3xl:justify-self-end',
       cell: (student) => (
-        <div className="flex gap-2">
-          {onResetPassword && (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={pending}
-              aria-label={`Reset password for ${student.name}`}
-              onClick={() => {
-                onResetPassword(student);
-              }}
-            >
-              Reset password
-            </Button>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            variant="dangerOutline"
-            disabled={pending}
-            aria-label={`Remove ${student.name}`}
-            onClick={() => {
-              onRemove(student);
-            }}
-          >
-            {removingId === student.id ? 'Removing…' : 'Remove'}
-          </Button>
-        </div>
+        <ActionMenu
+          label={`Actions for ${student.name}`}
+          actions={[
+            ...(onResetPassword
+              ? [
+                  {
+                    label: 'Reset password',
+                    icon: KeyRound,
+                    disabled: pending,
+                    onSelect: () => {
+                      onResetPassword(student);
+                    },
+                  },
+                ]
+              : []),
+            {
+              label: 'Remove from delivery',
+              icon: UserMinus,
+              danger: true,
+              disabled: pending,
+              onSelect: () => {
+                onRemove(student);
+              },
+            },
+          ]}
+        />
       ),
     },
   ];

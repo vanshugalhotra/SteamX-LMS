@@ -1,13 +1,13 @@
 import { CourseCover } from '@/components/course/CourseCover';
 import { COURSE_THUMBNAILS, courseThumbnailKey } from '@/components/course/course-thumbnails';
-import { DeliveryStatusBadge } from '@/features/deliveries/components/DeliveryStatusBadge';
 import { cn } from '@/lib/utils';
 import type { Delivery } from '../model/types';
+import { DeliveryStatusBadge } from './DeliveryStatusBadge';
 
 interface DeliveryBannerProps {
   delivery: Delivery;
-  /** Undefined while the school loads. */
-  schoolName: string | undefined;
+  /** For admins, who work with several schools. Undefined while the school loads. */
+  schoolName?: string;
 }
 
 /** The cover of the delivery's card, so the page is recognisable as the delivery that was clicked. */

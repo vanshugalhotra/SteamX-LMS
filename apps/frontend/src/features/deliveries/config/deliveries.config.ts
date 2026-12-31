@@ -1,5 +1,5 @@
 import type { FilterOption } from '@/components/list/ListToolbar';
-import type { DeliveryStatus } from '../model/types';
+import type { DeliverySort, DeliveryStatus } from '../model/types';
 
 /** Fills the three-column card grid. */
 export const DELIVERIES_PAGE_SIZE = 21;
@@ -12,4 +12,12 @@ export const DELIVERY_STATUS_FILTERS: FilterOption<DeliveryStatusFilter>[] = [
   { value: 'ALL', label: 'All' },
   { value: 'ACTIVE', label: 'Active' },
   { value: 'INACTIVE', label: 'Inactive' },
+];
+
+/** The backend sorts each key in its natural direction. */
+export const DELIVERY_SORT_OPTIONS: { value: DeliverySort; label: string }[] = [
+  { value: 'created', label: 'Newest first' },
+  { value: 'course', label: 'Course (A to Z)' },
+  { value: 'label', label: 'Delivery name (A to Z)' },
+  { value: 'year', label: 'Latest academic year' },
 ];

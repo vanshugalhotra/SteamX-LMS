@@ -2,16 +2,27 @@ import { Circle, CircleCheck } from 'lucide-react';
 import { cardClass } from '@/components/ui/card-styles';
 import { cn } from '@/lib/utils';
 
-/** Beside a draft: what is still missing before teachers can use it. */
-export function ActivationChecklist({ steps }: { steps: { label: string; done: boolean }[] }) {
+/** Beside a draft: what is still missing before others can see it. */
+export function ReadyChecklist({
+  title,
+  readyTitle,
+  steps,
+  note,
+}: {
+  title: string;
+  /** Replaces the title once every step is done. */
+  readyTitle: string;
+  steps: { label: string; done: boolean }[];
+  note: string;
+}) {
   const doneCount = steps.filter(({ done }) => done).length;
   const ready = doneCount === steps.length;
 
   return (
-    <section aria-labelledby="activation-title" className={cn(cardClass, 'sm:p-5')}>
+    <section aria-labelledby="ready-title" className={cn(cardClass, 'sm:p-5')}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="activation-title" className="font-sans text-base font-semibold text-neutral-900">
-          {ready ? 'Ready to activate' : 'Before you activate'}
+        <h2 id="ready-title" className="font-sans text-base font-semibold text-neutral-900">
+          {ready ? readyTitle : title}
         </h2>
         <p className="text-xs font-medium text-neutral-600">
           {doneCount} of {steps.length}
@@ -49,9 +60,7 @@ export function ActivationChecklist({ steps }: { steps: { label: string; done: b
           );
         })}
       </ul>
-      <p className="mt-4 border-t border-border pt-3 text-xs text-neutral-600">
-        Teachers can&apos;t see drafts. You can save one once every question and option has text.
-      </p>
+      <p className="mt-4 border-t border-border pt-3 text-xs text-neutral-600">{note}</p>
     </section>
   );
 }

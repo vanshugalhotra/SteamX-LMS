@@ -1,5 +1,6 @@
 /** Create and Use template for My Assignments, where the teacher first has to say for which class. */
 import { useState } from 'react';
+import { LayoutTemplate, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -8,13 +9,21 @@ import { Select } from '@/components/ui/select';
 import type { Delivery } from '@/features/deliveries/model/types';
 import { PATHS } from '@/lib/paths';
 import { useReturnState } from '@/lib/use-return-state';
+import { cn } from '@/lib/utils';
 
 const START_PATHS = {
   create: PATHS.teacher.deliveryAssignmentNew,
   template: PATHS.teacher.deliveryAssignmentTemplate,
 };
 
-export function NewAssignmentButtons({ deliveries }: { deliveries: Delivery[] }) {
+export function NewAssignmentButtons({
+  deliveries,
+  onBanner = false,
+}: {
+  deliveries: Delivery[];
+  /** In the coloured header of a list page, where every add button is a navy pill. */
+  onBanner?: boolean;
+}) {
   const navigate = useNavigate();
   const returnState = useReturnState();
   const [asking, setAsking] = useState<keyof typeof START_PATHS | null>(null);
@@ -32,22 +41,26 @@ export function NewAssignmentButtons({ deliveries }: { deliveries: Delivery[] })
     <div className="flex flex-wrap gap-2">
       <Button
         variant="secondary"
-        size="sm"
+        size={onBanner ? 'default' : 'sm'}
+        className={cn(onBanner && 'rounded-full border-white')}
         disabled={deliveries.length === 0}
         onClick={() => {
           begin('template');
         }}
       >
+        <LayoutTemplate aria-hidden="true" />
         Use template
       </Button>
       <Button
-        variant="default"
-        size="sm"
+        variant={onBanner ? 'brand' : 'default'}
+        size={onBanner ? 'default' : 'sm'}
+        className={cn(onBanner && 'rounded-full')}
         disabled={deliveries.length === 0}
         onClick={() => {
           begin('create');
         }}
       >
+        <Plus aria-hidden="true" />
         Create assignment
       </Button>
       <ConfirmDialog

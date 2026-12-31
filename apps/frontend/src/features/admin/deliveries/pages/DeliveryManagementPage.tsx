@@ -4,12 +4,12 @@ import { RecordError } from '@/components/ui/record-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSchool } from '@/features/admin/schools/queries';
 import { getReturnPath } from '@/features/auth/model/redirects';
+import { DeliveryBanner } from '@/features/deliveries/components/DeliveryBanner';
+import { DeliveryTabs } from '@/features/deliveries/components/DeliveryTabs';
 import { isNotFoundError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
-import { DeliveryBanner } from '../components/DeliveryBanner';
 import { DeliverySetupHint } from '../components/DeliverySetupHint';
 import { DeliveryStudentsPanel } from '../components/DeliveryStudentsPanel';
-import { DeliveryTabs } from '../components/DeliveryTabs';
 import { DeliveryTeachersPanel } from '../components/DeliveryTeachersPanel';
 import { useDelivery } from '../queries';
 
@@ -47,7 +47,13 @@ export function DeliveryManagementPage() {
     content = (
       <>
         <DeliveryBanner delivery={delivery} schoolName={school.data?.name} />
-        <DeliveryTabs deliveryId={id} state={state} />
+        <DeliveryTabs
+          tabs={[
+            { label: 'Teachers', to: PATHS.admin.deliveryTeachers(id) },
+            { label: 'Students', to: PATHS.admin.deliveryStudents(id) },
+          ]}
+          state={state}
+        />
         <DeliverySetupHint
           delivery={delivery}
           tab={isTeacherPage ? 'teachers' : 'students'}

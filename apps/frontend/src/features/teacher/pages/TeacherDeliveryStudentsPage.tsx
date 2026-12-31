@@ -1,21 +1,22 @@
 import { useState } from 'react';
+import { GraduationCap, UserPlus } from 'lucide-react';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
+import { COURSE_THUMBNAILS, courseThumbnailKey } from '@/components/course/course-thumbnails';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListResults } from '@/components/list/ListResults';
+import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { Alert } from '@/components/ui/alert';
-import { AsyncMultiSelect } from '@/components/ui/async-multi-select';
 import type { AsyncOption } from '@/components/ui/async-select';
-import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Skeleton } from '@/components/ui/skeleton';
 import { AddClassDialog } from '@/features/admin/deliveries/components/AddClassDialog';
-import {
-  DELIVERY_ASSIGNMENTS_PAGE_SIZE,
-  MAX_DELIVERY_ENROLLMENT_BATCH_SIZE,
-} from '@/features/admin/deliveries/config/deliveries.config';
+import { DELIVERY_ASSIGNMENTS_PAGE_SIZE } from '@/features/admin/deliveries/config/deliveries.config';
 import {
   DELIVERY_ENROLLMENT_EMPTY_TEXT,
   DELIVERY_ENROLLMENT_STATUS_FILTERS,
@@ -27,6 +28,8 @@ import {
   useEnrollDeliveryStudents,
   useRemoveDeliveryStudent,
 } from '@/features/admin/deliveries/queries';
+import { useEnrollmentStatusTabs } from '@/features/admin/deliveries/use-enrollment-status-tabs';
+import { EnrollStudentsCard } from '@/features/deliveries/components/EnrollStudentsCard';
 import {
   describeEnrollmentCounts,
   describeEnrollmentFailure,
@@ -35,7 +38,6 @@ import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import type { Delivery } from '@/features/deliveries/model/types';
 import {
   useDelivery,
-  useEnrollableStudentSearch,
   useInvalidateStudentProgress,
   useStudentProgressList,
 } from '@/features/deliveries/queries';
@@ -56,6 +58,7 @@ import { RecordError } from '@/components/ui/record-error';
 function StudentsRoster({ delivery }: { delivery: Delivery }) {
   const deliveryId = delivery.id;
   const locked = isDeliveryBlocked(delivery);
+  const colors = COURSE_THUMBNAILS[courseThumbnailKey(delivery.course)];
   // The backend only lets a teacher reset passwords through an active delivery.
   const canResetPassword = delivery.status === 'ACTIVE';
   const [resetTarget, setResetTarget] = useState<{
@@ -72,6 +75,7 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
   const returnState = useReturnState();
   const { q, page } = list;
   const [statusFilter, setStatusFilter] = list.option('status', DELIVERY_ENROLLMENT_STATUS_FILTERS);
+  const tabs = useEnrollmentStatusTabs(deliveryId, statusFilter);
   const [sort, setSort] = list.option('sort', STUDENT_PROGRESS_SORT_OPTIONS);
   // Progress only matters for students taking the delivery now; the other tabs show enrollments.
   const showProgress = statusFilter === 'ACTIVE';
@@ -161,10 +165,8 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
   );
 
   const progressColumns = getStudentProgressColumns({
-    deliveryId,
-    returnState,
+    barClass: colors.bar,
     pending,
-    removingId,
     onRemove: setRemoveTarget,
     onResetPassword: canResetPassword ? setResetTarget : undefined,
   });
@@ -173,14 +175,33 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
     isError: shown.isError,
     error: shown.error,
     onRetry: () => void shown.refetch(),
-    emptyMessage: q
-      ? 'No students match your search'
-      : DELIVERY_ENROLLMENT_EMPTY_TEXT[statusFilter],
+    emptyMessage: q ? (
+      <ListEmptyState
+        icon={GraduationCap}
+        plural="students"
+        description=""
+        hasFilters
+        onClearFilters={() => {
+          list.setSearch('');
+        }}
+      />
+    ) : (
+      <EmptyState
+        icon={GraduationCap}
+        plain={statusFilter !== 'ACTIVE'}
+        title={DELIVERY_ENROLLMENT_EMPTY_TEXT[statusFilter]}
+        description={
+          statusFilter === 'ACTIVE' && !locked
+            ? 'Add the first ones above. They will see the lessons you release.'
+            : undefined
+        }
+      />
+    ),
     loadingLabel: 'Loading students',
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <UnsavedChangesGuard
         when={selected.length > 0 && !pending}
         title="Leave without enrolling?"
@@ -188,86 +209,60 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
         confirmLabel="Leave"
         cancelLabel="Stay"
       />
-      <section aria-label="Enroll students" className="rounded-2xl bg-gray-50 p-4">
-        <h2 className="text-sm font-semibold">Add students</h2>
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <div className="min-w-0 flex-1">
-            <AsyncMultiSelect
-              aria-label="Search students to enroll"
-              selectedLabel="Selected students"
-              selectedOptions={selected}
-              onChange={(options) => {
-                setSelected(options);
-                setActionError(null);
-              }}
-              useSearch={useEnrollableStudentSearch}
-              searchContext={deliveryId}
-              maxSelected={MAX_DELIVERY_ENROLLMENT_BATCH_SIZE}
-              placeholder="Search students by name or SteamX ID"
-              emptyText="No student to add. Inactive and already enrolled students are not listed."
-              disabled={enrollDisabled}
-              disableRemove={pending}
-            />
-          </div>
-          <Button
-            type="button"
-            disabled={selected.length === 0 || enrollDisabled}
-            onClick={() => void enrollSelected()}
-          >
-            {enrollStudents.isPending
-              ? 'Enrolling…'
-              : selected.length > 0
-                ? `Enroll ${String(selected.length)} student${selected.length === 1 ? '' : 's'}`
-                : 'Enroll students'}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={enrollDisabled}
-            onClick={() => {
-              setAddingClass(true);
-            }}
-          >
-            Add class
-          </Button>
+      <EnrollStudentsCard
+        deliveryId={deliveryId}
+        description="Pick students or add a whole class. Create a student only if they have no account."
+        selected={selected}
+        onSelectedChange={(students) => {
+          setSelected(students);
+          setActionError(null);
+        }}
+        onEnroll={() => void enrollSelected()}
+        onAddClass={() => {
+          setAddingClass(true);
+        }}
+        isEnrolling={enrollStudents.isPending}
+        pending={pending}
+        locked={locked}
+        tint={colors.sky}
+        actions={
           <ButtonLink to={PATHS.teacher.deliveryStudentNew(deliveryId)} variant="secondary">
+            <UserPlus aria-hidden="true" />
             Create student
           </ButtonLink>
-        </div>
-      </section>
+        }
+      />
 
       {actionError && <ActionError failure={actionError} />}
 
-      <section aria-label="Enrolled students" className="space-y-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-sm font-semibold">
-            Students{shown.data ? ` (${String(shown.data.total)})` : ''}
-          </h2>
-          <ListToolbar
-            variant="segmented"
-            filters={DELIVERY_ENROLLMENT_STATUS_FILTERS}
-            filter={statusFilter}
-            onFilterChange={(filter) => {
-              setStatusFilter(filter);
-              setActionError(null);
-            }}
-            filterLabel="Filter by enrollment status"
-          />
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1">
-            <SearchBox
-              value={list.search}
-              onChange={list.setSearch}
-              label="Search enrolled students"
-              placeholder="Search by name or SteamX ID"
-              maxLength={LIST_SEARCH_MAX_LENGTH}
+      <section aria-label="Students in this delivery" className="space-y-4">
+        <h2 className="text-base font-semibold">Students in this delivery</h2>
+        <FilterBar
+          tabs={
+            <ListToolbar
+              variant="tabs"
+              filters={tabs}
+              filter={statusFilter}
+              onFilterChange={(filter) => {
+                setStatusFilter(filter);
+                setActionError(null);
+              }}
+              filterLabel="Filter by enrollment status"
             />
-          </div>
+          }
+        >
+          <SearchBox
+            value={list.search}
+            onChange={list.setSearch}
+            label="Search students in this delivery"
+            placeholder="Search by name or SteamX ID"
+            maxLength={LIST_SEARCH_MAX_LENGTH}
+            className="min-w-60"
+          />
           {showProgress && (
             <SortSelect options={STUDENT_PROGRESS_SORT_OPTIONS} value={sort} onChange={setSort} />
           )}
-        </div>
+        </FilterBar>
         <ListResults data={shown.data} isRefreshing={false} onPageChange={list.setPage}>
           {showProgress ? (
             <DataTable
@@ -275,6 +270,8 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
               columns={progressColumns}
               rows={progress.data?.items}
               getRowId={(student) => student.id}
+              getRowLink={(student) => PATHS.teacher.deliveryStudent(deliveryId, student.id)}
+              rowLinkState={returnState}
             />
           ) : (
             <DataTable
@@ -342,9 +339,10 @@ export function TeacherDeliveryStudentsPage() {
     content = <Alert>Delivery not found.</Alert>;
   } else if (deliveryQuery.isPending) {
     content = (
-      <p role="status" className="p-8 text-center text-sm text-gray-600">
-        Loading delivery details…
-      </p>
+      <div role="status" aria-label="Loading students" className="space-y-6">
+        <Skeleton className="h-40" />
+        <Skeleton className="h-80" />
+      </div>
     );
   } else if (loadError) {
     content = (
@@ -366,6 +364,7 @@ export function TeacherDeliveryStudentsPage() {
     <TeacherDeliveryLayout
       deliveryId={id}
       delivery={delivery}
+      isPending={deliveryQuery.isPending}
       subtitle="See how students are doing, and manage who is enrolled."
       tips={TIPS}
     >

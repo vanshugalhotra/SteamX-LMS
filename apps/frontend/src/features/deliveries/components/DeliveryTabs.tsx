@@ -1,25 +1,22 @@
 import { NavLink } from 'react-router';
-import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 
+/** The pages of one delivery, for admins and teachers. */
 export function DeliveryTabs({
-  deliveryId,
+  tabs,
   state,
 }: {
-  deliveryId: string;
+  tabs: { label: string; to: string }[];
   /** Kept while switching tabs, so the back link still opens the same list view. */
-  state: unknown;
+  state?: unknown;
 }) {
-  const tabs = [
-    { label: 'Teachers', to: PATHS.admin.deliveryTeachers(deliveryId) },
-    { label: 'Students', to: PATHS.admin.deliveryStudents(deliveryId) },
-  ];
   return (
     <nav aria-label="Delivery sections" className="flex gap-6 border-b border-neutral-200">
       {tabs.map(({ label, to }) => (
         <NavLink
           key={to}
           to={to}
+          end
           state={state}
           className={({ isActive }) =>
             cn(

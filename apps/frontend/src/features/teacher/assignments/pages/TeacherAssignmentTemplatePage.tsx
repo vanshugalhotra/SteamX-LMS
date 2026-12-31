@@ -1,14 +1,27 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { LayoutTemplate, Plus } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams } from 'react-router';
+import { CourseTint } from '@/components/course/CourseTint';
+import { COURSE_THUMBNAILS, courseThumbnailKey } from '@/components/course/course-thumbnails';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { LockedField } from '@/components/form/LockedField';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
-import { ActionError, ErrorState, type ActionFailure } from '@/components/ui/error-state';
+import { Button } from '@/components/ui/button';
+import { ButtonLink } from '@/components/ui/button-link';
+import { cardClass } from '@/components/ui/card-styles';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState, type ActionFailure } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
+import { Skeleton } from '@/components/ui/skeleton';
 import { AssignmentContent } from '@/features/assignments/components/AssignmentContent';
+import { AssignmentEditorColumns } from '@/features/assignments/components/AssignmentEditorLayout';
 import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
+import { ReadyChecklist } from '@/features/assignments/components/ReadyChecklist';
 import { toRubricPayload, validateRubric } from '@/features/assignments/model/blueprint-form';
+import { attachedToLabel, contentsLabel } from '@/features/assignments/model/labels';
 import type {
   AssignmentDefaults,
   AssignmentRubricCategory,
@@ -27,8 +40,12 @@ import type { Delivery } from '@/features/deliveries/model/types';
 import { useDelivery } from '@/features/deliveries/queries';
 import { getFieldErrors, getLoadError, type ErrorOverrides } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
+import { scrollToElement } from '@/lib/scroll';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
+import { cn } from '@/lib/utils';
+import { AssignmentDeliveryCard } from '../components/AssignmentDeliveryCard';
 import { AssignmentDetailsFields } from '../components/AssignmentDetailsFields';
+import { AssignmentFormSkeleton } from '../components/AssignmentFormSkeleton';
 import { CreateAssignmentButtons } from '../components/CreateAssignmentButtons';
 import { TemplatePicker } from '../components/TemplatePicker';
 import { hasSingleChoice } from '../model/assignment';
@@ -43,6 +60,12 @@ import {
 } from '../queries';
 import { useFinishCreate } from '../use-finish-create';
 
+const TIPS = [
+  'You can use each template once per delivery.',
+  'You can change the title, instructions, due date and rubric of your copy, but not its questions.',
+  'Your copy stays the same if SteamX changes the template later.',
+];
+
 const COPY_ERRORS: ErrorOverrides = {
   NOT_FOUND: 'This template is no longer available for this delivery.',
   CONFLICT: 'The delivery changed while you were copying. Refresh and try again.',
@@ -56,14 +79,14 @@ function mapCopyErrors(fields: Record<string, string>) {
 }
 
 function CopyForm({
-  deliveryId,
+  delivery,
   template,
   defaults,
   from,
   saving,
   onSavingChange,
 }: {
-  deliveryId: string;
+  delivery: Delivery;
   template: AssignmentTemplate;
   defaults: AssignmentDefaults;
   from: string;
@@ -73,7 +96,7 @@ function CopyForm({
 }) {
   const navigate = useNavigate();
   const copy = useCreateDeliveryAssignmentFromTemplate();
-  const finish = useFinishCreate(deliveryId, from);
+  const finish = useFinishCreate(delivery.id, from);
   const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>();
   const [initialDetails] = useState<AssignmentDetailsValues>(() => ({
     title: template.title,
@@ -113,7 +136,7 @@ function CopyForm({
     onSavingChange(true);
     try {
       const created = await copy.mutateAsync({
-        deliveryId,
+        deliveryId: delivery.id,
         payload: {
           templateId: template.id,
           ...toDetailsPayload(details),
@@ -135,7 +158,6 @@ function CopyForm({
     <form
       ref={formRef}
       noValidate
-      className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
         void save(false);
@@ -144,50 +166,79 @@ function CopyForm({
       <UnsavedChangesGuard
         when={customRubric !== null || JSON.stringify(details) !== JSON.stringify(initialDetails)}
       />
-      <AssignmentDetailsFields
-        values={details}
-        onChange={(change) => {
-          setDetails({ ...details, ...change });
-          setServerErrors({});
-        }}
-        errors={errors}
-        limits={defaults.limits}
-        isQuiz={hasSingleChoice(items)}
-        dueAtHelp="Needed before you can publish."
-        disabled={saving}
-      />
-      <p className="text-sm text-muted-foreground">
-        The questions are copied as they are and can&apos;t be changed.
-      </p>
-      <AssignmentContent items={items} rubric={customRubric ? null : rubric} />
-      {rubric && (
-        <AssignmentRubricEditor
-          rubric={customRubric}
-          initialCategories={rubric}
-          onChange={(next) => {
-            setCustomRubric(next);
+      <AssignmentEditorColumns
+        aside={
+          <>
+            <AssignmentDeliveryCard delivery={delivery} />
+            <ReadyChecklist
+              title="Before you publish"
+              readyTitle="Ready to publish"
+              steps={[
+                { label: 'Enter a title', done: details.title.trim() !== '' },
+                { label: 'Set a due date', done: details.dueAt !== '' },
+              ]}
+              note="Students can't see drafts. You can save one and publish it later."
+            />
+          </>
+        }
+      >
+        <AssignmentDetailsFields
+          values={details}
+          onChange={(change) => {
+            setDetails({ ...details, ...change });
             setServerErrors({});
           }}
-          defaults={defaults}
-          disabled={saving}
-          blockedByChoice={false}
           errors={errors}
-          toggleLabel="Customize rubric"
-          description="Change the rubric for this assignment only."
+          limits={defaults.limits}
+          isQuiz={hasSingleChoice(items)}
+          dueAtHelp="Needed before you can publish."
+          attachedTo={
+            <LockedField
+              label="Attached to"
+              help="Set by the template."
+              value={attachedToLabel(template)}
+            />
+          }
+          disabled={saving}
         />
-      )}
-      {formError && <ActionError failure={formError} />}
-      <CreateAssignmentButtons
-        saving={saving}
-        onCancel={() => void navigate(from, { replace: true })}
-        onPublish={() => void save(true)}
-      />
+        <div className={cn(cardClass, 'space-y-6')}>
+          <Alert variant="info">
+            The questions are copied as they are and can&apos;t be changed.
+          </Alert>
+          <AssignmentContent items={items} rubric={customRubric ? null : rubric} />
+        </div>
+        {rubric && (
+          <AssignmentRubricEditor
+            rubric={customRubric}
+            initialCategories={rubric}
+            onChange={(next) => {
+              setCustomRubric(next);
+              setServerErrors({});
+            }}
+            defaults={defaults}
+            disabled={saving}
+            blockedByChoice={false}
+            errors={errors}
+            toggleLabel="Customize rubric"
+            title="Your own rubric"
+            description="Optional. Changes the rubric for this assignment only."
+          />
+        )}
+        <CreateAssignmentButtons
+          error={formError}
+          saving={saving}
+          onCancel={() => void navigate(from, { replace: true })}
+          onPublish={() => void save(true)}
+        />
+      </AssignmentEditorColumns>
     </form>
   );
 }
 
 function UseTemplate({ delivery, from }: { delivery: Delivery; from: string }) {
   const [templateId, setTemplateId] = useState('');
+  const [picking, setPicking] = useState(true);
+  const areaRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const templates = useActiveAssignmentTemplates(delivery.course.id);
   // Only marks used templates. Without it the API still refuses a second copy.
@@ -204,33 +255,61 @@ function UseTemplate({ delivery, from }: { delivery: Delivery; from: string }) {
   }
   if (!templates.data) {
     return (
-      <p role="status" className="p-8 text-center text-sm">
-        Loading templates…
-      </p>
+      <div role="status" aria-label="Loading templates" className="space-y-6">
+        <Skeleton className="h-11 max-w-md" />
+        <Skeleton className="h-56" />
+        <Skeleton className="h-56" />
+      </div>
     );
   }
   if (templates.data.length === 0) {
-    return <Alert variant="info">No active templates are available for this course.</Alert>;
+    return (
+      <EmptyState
+        icon={LayoutTemplate}
+        title="No templates yet"
+        heading="h2"
+        description="SteamX hasn't added ready-made assignments to this course. You can write your own."
+        action={
+          <ButtonLink to={PATHS.teacher.deliveryAssignmentNew(delivery.id)} state={{ from }}>
+            <Plus aria-hidden="true" />
+            Create assignment
+          </ButtonLink>
+        }
+      />
+    );
   }
 
-  const usedPaths = new Map(
-    (existing.data ?? []).flatMap(({ id, sourceTemplateId }) =>
-      sourceTemplateId
-        ? [[sourceTemplateId, PATHS.teacher.deliveryAssignment(delivery.id, id)] as const]
-        : [],
-    ),
-  );
+  const usedPaths =
+    existing.data &&
+    new Map(
+      existing.data.flatMap(({ id, sourceTemplateId }) =>
+        sourceTemplateId
+          ? [[sourceTemplateId, PATHS.teacher.deliveryAssignment(delivery.id, id)] as const]
+          : [],
+      ),
+    );
+  const colors = COURSE_THUMBNAILS[courseThumbnailKey(delivery.course)];
+  const chosen = templates.data.find(({ id }) => id === templateId);
 
-  let selected = null;
+  /** The clicked button is hidden next, so the focus moves to what replaces it. */
+  const show = (change: () => void) => {
+    flushSync(change);
+    const area = areaRef.current;
+    if (!area) return;
+    area.focus({ preventScroll: true });
+    scrollToElement(area);
+  };
+
+  let form;
   if (templateError) {
-    selected = <ErrorState error={templateError} onRetry={() => void template.refetch()} />;
+    form = <ErrorState error={templateError} onRetry={() => void template.refetch()} />;
   } else if (defaultsError) {
-    selected = <ErrorState error={defaultsError} onRetry={() => void defaults.refetch()} />;
+    form = <ErrorState error={defaultsError} onRetry={() => void defaults.refetch()} />;
   } else if (template.data && defaults.data) {
-    selected = (
+    form = (
       <CopyForm
         key={template.data.id}
-        deliveryId={delivery.id}
+        delivery={delivery}
         template={template.data}
         defaults={defaults.data}
         from={from}
@@ -238,24 +317,69 @@ function UseTemplate({ delivery, from }: { delivery: Delivery; from: string }) {
         onSavingChange={setSaving}
       />
     );
-  } else if (templateId) {
-    selected = (
-      <p role="status" className="text-sm text-gray-600">
-        Loading template…
-      </p>
-    );
+  } else {
+    form = <AssignmentFormSkeleton />;
   }
 
   return (
-    <div className="space-y-6">
-      <TemplatePicker
-        templates={templates.data}
-        selectedId={templateId}
-        usedPaths={usedPaths}
-        disabled={saving}
-        onSelect={setTemplateId}
-      />
-      {selected}
+    <div
+      ref={areaRef}
+      tabIndex={-1}
+      role="group"
+      aria-label={picking ? 'Choose a template' : 'Set up the assignment'}
+      className="scroll-mt-24 outline-none"
+    >
+      {picking && (
+        <TemplatePicker
+          templates={templates.data}
+          selectedId={templateId}
+          usedPaths={usedPaths}
+          tint={colors.sky}
+          onSelect={(id) => {
+            show(() => {
+              setTemplateId(id);
+              setPicking(false);
+            });
+          }}
+        />
+      )}
+      {chosen && (
+        // Hidden, not removed, so going back to the same template keeps what was typed.
+        <div hidden={picking} className="space-y-6">
+          <section
+            aria-label="Chosen template"
+            className={cn(cardClass, 'relative isolate flex flex-wrap items-center gap-4')}
+          >
+            <CourseTint className={colors.sky} />
+            <span
+              aria-hidden="true"
+              className="grid size-10 shrink-0 place-items-center rounded-lg bg-white"
+            >
+              <LayoutTemplate className="size-5 text-neutral-800" strokeWidth={1.75} />
+            </span>
+            <div className="min-w-0 flex-1 basis-56">
+              <p className="text-sm text-neutral-700">Template</p>
+              <h2 className="font-sans text-base font-semibold wrap-anywhere text-neutral-900">
+                {chosen.title}
+              </h2>
+              <p className="mt-0.5 text-sm text-neutral-700">{contentsLabel(chosen)}</p>
+            </div>
+            <Button
+              variant="secondary"
+              className="max-sm:w-full"
+              disabled={saving}
+              onClick={() => {
+                show(() => {
+                  setPicking(true);
+                });
+              }}
+            >
+              Change template
+            </Button>
+          </section>
+          {form}
+        </div>
+      )}
     </div>
   );
 }
@@ -289,9 +413,9 @@ export function TeacherAssignmentTemplatePage() {
     );
   } else if (!delivery.data) {
     content = (
-      <p role="status" className="p-8 text-center text-sm">
-        Loading delivery…
-      </p>
+      <div role="status" aria-label="Loading delivery">
+        <Skeleton className="h-56" />
+      </div>
     );
   } else if (isDeliveryBlocked(delivery.data)) {
     content = <DeliveryBlockedNotice delivery={delivery.data} />;
@@ -301,11 +425,12 @@ export function TeacherAssignmentTemplatePage() {
 
   return (
     <FormPageLayout
+      bare
       title="Use template"
       subtitle={delivery.data ? `For ${delivery.data.displayName}` : 'Copy a ready-made assignment'}
       backTo={backTo}
       backLabel={backLabel}
-      className="max-w-4xl"
+      tips={TIPS}
     >
       {content}
     </FormPageLayout>

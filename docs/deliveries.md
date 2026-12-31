@@ -101,3 +101,22 @@ Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/ar
 - **Students tab**: an ACTIVE enrollment is labelled Enrolled, so it is not read as the account status, which
   the enrollments API does not return. Each student has one status per delivery, so All is the sum of the other counts.
   Completed shows only when there are completed enrollments; nothing in the app sets that status yet.
+
+## Teacher screens
+
+- **My deliveries**: opens on Active. Tab counts don't follow the search. An active delivery without a current
+  subscription shows as Blocked. Lesson and grading numbers come from the teacher dashboard API, which covers
+  active deliveries only, so inactive cards have none.
+- **Lessons tab**: a switch releases or unreleases one lesson; unreleasing asks first. Only the first module with
+  lessons left to release gets the primary button. "Unrelease module" is in the module's menu.
+- **Students tab**: Enrolled shows progress, and a row opens the student. The other tabs show enrollments, as for
+  admins. Reset password shows only while the delivery is ACTIVE, the same rule as the API.
+- **Assignments tab**: tab counts are assignments, not submissions, and don't follow the search. A row says when an
+  open assignment is hidden because its lesson is not released. A blocked delivery offers no new assignment.
+- **Create / Edit assignment / Use template**: the same layout as the admin assignment form, with a checklist of what is
+  missing before publishing. A template used in this delivery links to its copy. "Change template" keeps what was
+  typed until another template is chosen.
+- **Assignment details**: submitted and graded numbers show once the assignment is open or has submissions. They
+  count enrolled students only.
+- **Assignments page** (all classes): lists current deliveries; a filter picks one delivery, and a switch adds past ones.
+  Tab counts are assignments. They follow the chosen delivery, but not the search. "To grade" and "Due this week" leave out blocked deliveries.

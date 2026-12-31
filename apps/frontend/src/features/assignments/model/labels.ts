@@ -23,6 +23,14 @@ export function contentsLabel(
   ].join(' · ');
 }
 
+/** "Module 1 › Lesson 2", "Module 1" or "Whole course". */
+export function attachedToLabel({
+  moduleTitle,
+  lessonTitle,
+}: Pick<AssignmentTemplateSummary, 'moduleTitle' | 'lessonTitle'>) {
+  return [moduleTitle, lessonTitle].filter(Boolean).join(' › ') || 'Whole course';
+}
+
 type FileRules = Extract<AssignmentBlueprintItem, { type: 'FILE_UPLOAD' }>['config'];
 
 /** "PDF or image, up to 2 files, 10 MiB each". */

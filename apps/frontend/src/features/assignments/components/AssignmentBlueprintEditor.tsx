@@ -1,17 +1,6 @@
 import { useId, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
-import {
-  ArrowDown,
-  ArrowUp,
-  CircleDot,
-  Copy,
-  FileUp,
-  GripVertical,
-  ListOrdered,
-  TextCursorInput,
-  Trash2,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, GripVertical, ListOrdered, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cardClass } from '@/components/ui/card-styles';
@@ -29,32 +18,25 @@ import {
   type ClientBlueprintItem,
 } from '../model/blueprint';
 import { AssignmentBlueprintItemFields } from './AssignmentBlueprintItemFields';
+import { QuestionTypeTile } from './QuestionTypeTile';
 
 const DEFAULT_MAX_SIZE_MB = 10;
 
 const QUESTION_TYPES: {
   type: AssignmentItemType;
   description: string;
-  icon: LucideIcon;
-  tone: string;
 }[] = [
   {
     type: 'SINGLE_CHOICE',
     description: 'Pick one answer. Graded automatically.',
-    icon: CircleDot,
-    tone: 'bg-teal-100',
   },
   {
     type: 'TEXT',
     description: 'Students write an answer.',
-    icon: TextCursorInput,
-    tone: 'bg-yellow-100',
   },
   {
     type: 'FILE_UPLOAD',
     description: 'Students upload a PDF or image.',
-    icon: FileUp,
-    tone: 'bg-magenta-100',
   },
 ];
 
@@ -217,8 +199,6 @@ export function AssignmentBlueprintEditor({
       {items.length > 0 && (
         <ol ref={listRef} className="mt-5 space-y-4">
           {items.map((item, index) => {
-            const { icon: TypeIcon, tone } =
-              QUESTION_TYPES.find(({ type }) => type === item.type) ?? QUESTION_TYPES[0];
             const number = String(index + 1);
             return (
               <li
@@ -249,12 +229,7 @@ export function AssignmentBlueprintEditor({
                     >
                       <GripVertical aria-hidden="true" />
                     </Button>
-                    <span
-                      aria-hidden="true"
-                      className={cn('grid size-8 shrink-0 place-items-center rounded-lg', tone)}
-                    >
-                      <TypeIcon className="size-4 text-neutral-800" strokeWidth={1.75} />
-                    </span>
+                    <QuestionTypeTile type={item.type} />
                     <p className="min-w-0 text-sm font-semibold text-neutral-900">
                       Question {number}
                       <span className="font-normal text-neutral-600 max-sm:block sm:ml-2">
@@ -347,7 +322,7 @@ export function AssignmentBlueprintEditor({
           </h3>
           <p className="mt-0.5 text-sm text-neutral-600">{addNote}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            {QUESTION_TYPES.map(({ type, description, icon: Icon, tone }) => (
+            {QUESTION_TYPES.map(({ type, description }) => (
               <button
                 key={type}
                 type="button"
@@ -364,12 +339,7 @@ export function AssignmentBlueprintEditor({
                   addItem(type);
                 }}
               >
-                <span
-                  aria-hidden="true"
-                  className={cn('grid size-9 shrink-0 place-items-center rounded-lg', tone)}
-                >
-                  <Icon className="size-4.5 text-neutral-800" strokeWidth={1.75} />
-                </span>
+                <QuestionTypeTile type={type} className="size-9" />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-neutral-900">
                     {ITEM_TYPE_LABELS[type]}

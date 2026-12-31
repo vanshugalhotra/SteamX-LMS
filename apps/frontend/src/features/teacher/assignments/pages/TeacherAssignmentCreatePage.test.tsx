@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
@@ -28,7 +28,8 @@ vi.mock('@/features/deliveries/queries', () => ({
   useDelivery: () => ({
     data: {
       id: 'delivery-1',
-      course: { id: 'course-1', title: 'Robotics' },
+      course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
+      activeStudentCount: 24,
       status: 'ACTIVE',
       subscriptionActive: true,
     },
@@ -123,15 +124,20 @@ describe('TeacherAssignmentCreatePage', () => {
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Create and publish' }));
 
-    expect(await screen.findByText('Enter a title')).toBeInTheDocument();
-    expect(screen.getByText('Enter a due date to publish')).toBeInTheDocument();
-    expect(screen.getByText('Add at least one question')).toBeInTheDocument();
+    expect(await screen.findByText('Enter a due date to publish')).toBeInTheDocument();
+    // The checklist beside the form uses the same words.
+    expect(
+      within(screen.getByRole('region', { name: 'Questions' })).getByText(
+        'Add at least one question',
+      ),
+    ).toBeInTheDocument();
     expect(mocks.create).not.toHaveBeenCalled();
     const title = screen.getByRole('textbox', { name: /^Title/ });
+    expect(title).toHaveAccessibleDescription('Enter a title');
     expect(title).toHaveFocus();
 
     await user.type(title, 'Reflection');
-    expect(screen.queryByText('Enter a title')).not.toBeInTheDocument();
+    expect(title).not.toHaveAccessibleDescription();
 
     await user.click(screen.getByRole('button', { name: 'Save as draft' }));
     expect(await screen.findByText('Created assignment detail')).toBeInTheDocument();
@@ -143,7 +149,8 @@ describe('TeacherAssignmentCreatePage', () => {
     const user = userEvent.setup();
     renderPage();
     await user.type(screen.getByRole('textbox', { name: /^Title/ }), 'Reflection');
-    await user.type(screen.getByLabelText('Due date'), '2099-12-24T10:00');
+    await user.click(screen.getByLabelText(/^Due date/));
+    await user.click(await screen.findByRole('button', { name: 'In 1 week' }));
     await user.click(screen.getByRole('button', { name: 'Text' }));
     await user.type(screen.getByRole('textbox', { name: 'Question (required)' }), 'Explain');
     await user.click(screen.getByRole('button', { name: 'Create and publish' }));

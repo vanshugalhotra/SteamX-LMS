@@ -1,23 +1,34 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ChevronDown, Layers } from 'lucide-react';
+import { Check, ChevronDown, EyeOff, Layers, Presentation } from 'lucide-react';
 import { toast } from 'sonner';
-import { EmptyState } from '@/components/ui/empty-state';
+import { CourseTint } from '@/components/course/CourseTint';
+import type { CourseThumbnailStyle } from '@/components/course/course-thumbnails';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
+import { stretchedLinkClass } from '@/components/ui/stretched-link';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { formatDate } from '@/lib/date-helper';
 import { plural } from '@/lib/plural';
 import { toastError } from '@/lib/toast-error';
+import { cn } from '@/lib/utils';
+import { getStudentLessonReleaseProgress } from '../model/release-progress';
 import { useReleaseDeliveryModule, useUnreleaseDeliveryModule } from '../queries';
-import type { ReleaseModule, ReleaseOutlineResponse } from '../model/types';
+import type { ReleaseLesson, ReleaseModule, ReleaseOutlineResponse } from '../model/types';
+import { DeliveryStudentLessonProgress } from './DeliveryStudentLessonProgress';
 import { LessonReleaseButton } from './LessonReleaseButton';
 
-function moduleReleaseLabel(module: ReleaseModule) {
-  if (module.releasableLessonCount === 0) return 'No student lessons';
-  if (module.releaseState === 'ALL') return 'Released';
-  if (module.releaseState === 'PARTIAL') return 'Partly released';
-  return 'Not released';
+function describeModuleRelease({ releasedCount, releasableLessonCount }: ReleaseModule) {
+  if (releasableLessonCount === 0) return 'No lessons to release yet';
+  return `${String(releasedCount)} of ${plural(releasableLessonCount, 'lesson')} released`;
+}
+
+function describeLesson({ audience, released, releasedAt, releasable }: ReleaseLesson) {
+  if (audience === 'TEACHER_ONLY') return 'Students never see this lesson';
+  if (released) return releasedAt ? `Released ${formatDate(releasedAt)}` : 'Released';
+  return releasable ? 'Not released' : 'Can’t be released';
 }
 
 function getReleasedEligibleStudentLessons(module: ReleaseModule) {
@@ -58,6 +69,8 @@ function saveOpenModules(deliveryId: string, moduleIds: string[]) {
 interface DeliveryReleaseOutlineProps {
   deliveryId: string;
   outline: ReleaseOutlineResponse;
+  /** The course's own colours, for the numbers and progress bars. */
+  colors: Pick<CourseThumbnailStyle, 'sky' | 'bar'>;
   /** Also stops unreleasing. The page explains why, in DeliveryBlockedNotice. */
   releaseDisabled?: boolean;
   /** When set, lesson titles link to this URL (teacher lesson viewer). */
@@ -67,6 +80,7 @@ interface DeliveryReleaseOutlineProps {
 export function DeliveryReleaseOutline({
   deliveryId,
   outline,
+  colors,
   releaseDisabled = false,
   lessonHref,
 }: DeliveryReleaseOutlineProps) {
@@ -77,6 +91,8 @@ export function DeliveryReleaseOutline({
   const unreleaseModule = useUnreleaseDeliveryModule();
   const releaseModule = useReleaseDeliveryModule();
   const actionsDisabled = releaseDisabled || unreleaseModule.isPending || releaseModule.isPending;
+  /** Only this one gets the blue button, so the next step stands out. */
+  const nextModuleId = outline.modules.find((module) => countLessonsToRelease(module) > 0)?.id;
   const allOpen = outline.modules.every((module) => openModules.includes(module.id));
 
   const changeOpenModules = (moduleIds: string[]) => {
@@ -139,71 +155,108 @@ export function DeliveryReleaseOutline({
 
   return (
     <>
-      {outline.modules.length > 1 && (
-        <div className="mb-3 flex justify-end">
+      <section
+        aria-label="Release progress"
+        className="relative isolate mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 overflow-hidden rounded-lg border border-border p-4 sm:px-5"
+      >
+        <CourseTint className={colors.sky} />
+        <div className="min-w-0 flex-1 basis-60">
+          <DeliveryStudentLessonProgress
+            {...getStudentLessonReleaseProgress(outline)}
+            barClass={colors.bar}
+          />
+        </div>
+        {outline.modules.length > 1 && (
           <Button
             type="button"
             variant="secondary"
+            size="sm"
             onClick={() => {
               changeOpenModules(allOpen ? [] : outline.modules.map((module) => module.id));
             }}
           >
             {allOpen ? 'Collapse all' : 'Expand all'}
           </Button>
-        </div>
-      )}
-      <ol className="space-y-3">
-        {outline.modules.map((module) => {
+        )}
+      </section>
+
+      <ol aria-label="Course modules" className="space-y-4">
+        {outline.modules.map((module, index) => {
           const expanded = openModules.includes(module.id);
           const lessonsId = `module-lessons-${module.id}`;
-          const hasReleasedLessons = module.releasedCount > 0;
           const lessonsToRelease = countLessonsToRelease(module);
+          const allReleased = module.releaseState === 'ALL' && module.releasableLessonCount > 0;
 
           return (
-            <li key={module.id}>
-              <section className="rounded-3xl bg-gray-50 p-2">
-                <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-2 sm:px-3">
-                  <button
-                    type="button"
-                    aria-label={`Lessons in ${module.title}`}
-                    aria-expanded={expanded}
-                    aria-controls={lessonsId}
-                    onClick={() => {
-                      toggleModule(module.id);
-                    }}
-                    className="flex min-w-0 flex-1 flex-wrap items-center gap-3 rounded-xl px-1 py-1 text-left outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
+            <li key={module.id} className="rounded-lg border border-border bg-white">
+              <div
+                className={cn(
+                  'relative isolate flex flex-wrap items-center gap-x-4 gap-y-1 overflow-hidden p-3 sm:flex-nowrap sm:px-4',
+                  expanded ? 'rounded-t-lg' : 'rounded-lg',
+                )}
+              >
+                <CourseTint className={colors.sky} />
+                <button
+                  type="button"
+                  aria-label={`Lessons in ${module.title}`}
+                  aria-expanded={expanded}
+                  aria-controls={expanded ? lessonsId : undefined}
+                  onClick={() => {
+                    toggleModule(module.id);
+                  }}
+                  className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <ChevronDown
+                    className={cn(
+                      'size-5 shrink-0 text-neutral-500 transition-transform group-hover:text-neutral-900 motion-reduce:transition-none',
+                      !expanded && '-rotate-90',
+                    )}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'grid size-10 shrink-0 place-items-center rounded-lg text-sm font-semibold text-neutral-900 tabular-nums',
+                      allReleased ? 'bg-white text-success' : colors.sky,
+                    )}
                   >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gray-50 text-brand-navy">
-                      <ChevronDown
-                        className={`size-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
-                        aria-hidden="true"
+                    {allReleased ? <Check className="size-5" strokeWidth={2.5} /> : index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold wrap-anywhere text-neutral-900">
+                      {module.title}
+                    </span>
+                    <span className="block text-xs text-neutral-600">
+                      {describeModuleRelease(module)}
+                    </span>
+                  </span>
+                  {module.releasableLessonCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-28 shrink-0 overflow-hidden rounded-full bg-white max-md:hidden"
+                    >
+                      <span
+                        className={cn(
+                          'block h-full rounded-full',
+                          allReleased ? 'bg-success' : colors.bar,
+                        )}
+                        style={{
+                          width: `${String((module.releasedCount / module.releasableLessonCount) * 100)}%`,
+                        }}
                       />
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">{module.title}</span>
-                      <span className="block text-xs text-gray-600">
-                        {module.releasableLessonCount === 0
-                          ? 'No lessons to release yet'
-                          : `${String(module.releasedCount)} of ${String(module.releasableLessonCount)} lessons released`}
-                      </span>
-                    </span>
-                    <Badge
-                      variant={
-                        module.releaseState === 'ALL'
-                          ? 'success'
-                          : module.releaseState === 'PARTIAL'
-                            ? 'warning'
-                            : 'neutral'
-                      }
-                    >
-                      {moduleReleaseLabel(module)}
-                    </Badge>
-                  </button>
-                  <div className="flex flex-wrap items-center gap-2 pl-12 sm:pl-0">
-                    {lessonsToRelease > 0 && (
+                  )}
+                </button>
+                {/* A fixed width, so the buttons and bars line up from module to module. On phones the
+                    release button moves below the title. */}
+                <div className="flex shrink-0 items-center gap-2 max-sm:contents sm:w-46 sm:justify-end">
+                  {lessonsToRelease > 0 && (
+                    <div className="max-sm:order-last max-sm:basis-full max-sm:pl-21">
                       <Button
                         type="button"
-                        variant="secondary"
+                        variant={module.id === nextModuleId ? 'default' : 'secondary'}
+                        size="sm"
                         aria-label={`Release ${plural(lessonsToRelease, 'lesson')} in ${module.title}`}
                         disabled={actionsDisabled}
                         onClick={() => {
@@ -212,83 +265,62 @@ export function DeliveryReleaseOutline({
                       >
                         Release {plural(lessonsToRelease, 'lesson')}
                       </Button>
-                    )}
-                    {hasReleasedLessons && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        aria-label={`Unrelease module ${module.title}`}
-                        disabled={actionsDisabled}
-                        onClick={() => {
-                          setModuleToUnrelease(module);
-                        }}
-                      >
-                        Unrelease module
-                      </Button>
-                    )}
-                  </div>
+                    </div>
+                  )}
+                  {module.releasedCount > 0 ? (
+                    <ActionMenu
+                      label={`Actions for ${module.title}`}
+                      actions={[
+                        {
+                          label: 'Unrelease module',
+                          icon: EyeOff,
+                          danger: true,
+                          disabled: actionsDisabled,
+                          onSelect: () => {
+                            setModuleToUnrelease(module);
+                          },
+                        },
+                      ]}
+                    />
+                  ) : (
+                    <span className="size-9 max-sm:hidden" />
+                  )}
                 </div>
-                {expanded && (
-                  <ol id={lessonsId} className="px-3 py-2 sm:px-5">
-                    {module.lessons.length > 0 ? (
-                      module.lessons.map((lesson) => (
-                        <li
-                          key={lesson.id}
-                          className="flex flex-wrap items-center gap-3 border-b border-gray-200 py-3 last:border-b-0"
-                        >
-                          <span className="min-w-0 flex-1">
-                            {lessonHref ? (
-                              <Link
-                                to={lessonHref(lesson.id)}
-                                className="block text-sm font-medium text-brand-navy underline-offset-2 hover:underline"
-                              >
-                                {lesson.title}
-                              </Link>
-                            ) : (
-                              <span className="block text-sm font-medium">{lesson.title}</span>
-                            )}
-                            <span className="block text-xs text-gray-600">
-                              {lesson.audience === 'TEACHER_ONLY'
-                                ? 'Teacher only'
-                                : lesson.releasedAt
-                                  ? `Released ${formatDate(lesson.releasedAt)}`
-                                  : 'Student lesson'}
-                            </span>
-                          </span>
-                          {lesson.audience === 'TEACHER_ONLY' ? (
-                            <Badge variant="neutral">Teacher only</Badge>
-                          ) : (
-                            <>
-                              <Badge
-                                variant={
-                                  lesson.released
-                                    ? 'success'
-                                    : lesson.releasable
-                                      ? 'neutral'
-                                      : 'warning'
-                                }
-                              >
-                                {lesson.released
-                                  ? 'Released'
-                                  : lesson.releasable
-                                    ? 'Not released'
-                                    : 'Not releasable'}
-                              </Badge>
-                              <LessonReleaseButton
-                                deliveryId={deliveryId}
-                                lesson={lesson}
-                                disabled={actionsDisabled}
-                              />
-                            </>
-                          )}
-                        </li>
-                      ))
-                    ) : (
-                      <li className="py-3 text-xs text-gray-600">No lessons in this module.</li>
-                    )}
-                  </ol>
-                )}
-              </section>
+              </div>
+              {expanded && (
+                <div id={lessonsId} className="border-t border-border">
+                  {module.lessons.length === 0 ? (
+                    <p className="px-5 py-4 text-sm text-neutral-600">No lessons in this module.</p>
+                  ) : (
+                    <>
+                      <div
+                        aria-hidden="true"
+                        className="flex justify-between bg-neutral-50 py-2 pr-4 pl-12 text-xs font-medium text-neutral-600 sm:pr-6 sm:pl-25"
+                      >
+                        <span>Lesson</span>
+                        <span>Released</span>
+                      </div>
+                      <ol className="divide-y divide-border border-t border-border">
+                        {module.lessons.map((lesson, lessonIndex) => (
+                          <LessonRow
+                            key={lesson.id}
+                            lesson={lesson}
+                            number={lessonIndex + 1}
+                            href={lessonHref?.(lesson.id)}
+                          >
+                            <LessonReleaseButton
+                              deliveryId={deliveryId}
+                              lesson={lesson}
+                              disabled={actionsDisabled}
+                              asSwitch
+                            />
+                          </LessonRow>
+                        ))}
+                      </ol>
+                    </>
+                  )}
+                </div>
+              )}
             </li>
           );
         })}
@@ -313,5 +345,61 @@ export function DeliveryReleaseOutline({
         }}
       />
     </>
+  );
+}
+
+function LessonRow({
+  lesson,
+  number,
+  href,
+  children,
+}: {
+  lesson: ReleaseLesson;
+  number: number;
+  href: string | undefined;
+  /** The release switch. */
+  children: ReactNode;
+}) {
+  return (
+    <li
+      className={cn(
+        'relative isolate flex min-h-16 items-center gap-3 py-2 pr-4 pl-3 last:rounded-b-lg sm:pr-7 sm:pl-12',
+        href && 'transition-colors hover:bg-neutral-50 motion-reduce:transition-none',
+      )}
+    >
+      {/* Under the module number. */}
+      <span className="w-6 shrink-0 text-center text-sm text-neutral-500 tabular-nums sm:w-10">
+        <span className="sr-only">Lesson </span>
+        {number}
+      </span>
+      <div className="min-w-0 flex-1">
+        {href ? (
+          <Link
+            to={href}
+            className={cn(
+              stretchedLinkClass,
+              'text-sm font-medium wrap-anywhere text-neutral-900 focus-visible:after:-outline-offset-2',
+            )}
+          >
+            {lesson.title}
+          </Link>
+        ) : (
+          <span className="block text-sm font-medium wrap-anywhere">{lesson.title}</span>
+        )}
+        <span
+          className={cn('block text-xs', lesson.released ? 'text-success-ink' : 'text-neutral-600')}
+        >
+          {describeLesson(lesson)}
+        </span>
+      </div>
+      {lesson.audience === 'TEACHER_ONLY' ? (
+        <Badge>
+          <Presentation className="size-3" strokeWidth={1.75} aria-hidden="true" />
+          Teachers only
+        </Badge>
+      ) : (
+        <div className="relative z-10 shrink-0">{children}</div>
+      )}
+    </li>
   );
 }
