@@ -1,4 +1,4 @@
-/** Course progress as a bar with stars on it, for the teal course banner. A star turns gold when the bar reaches it. */
+/** Course progress as a bar with stars on it. A star turns gold when the bar reaches it. */
 import { Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getOutlineProgress, getProgressPercentage } from '../model/course-progress';
@@ -23,9 +23,12 @@ function getStarPositions(modules: StudentLearningModule[], total: number) {
 
 export function StudentStarProgress({
   title,
+  barClass,
   modules,
 }: {
   title: string;
+  /** The course's own colour. */
+  barClass: string;
   modules: StudentLearningModule[];
 }) {
   const { lessons, completed } = getOutlineProgress(modules);
@@ -41,9 +44,9 @@ export function StudentStarProgress({
       // Room on the right for half of the last star, which sits on the end of the bar.
       className="relative mr-6 h-12"
     >
-      <span className="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 overflow-hidden rounded-full bg-white/60">
+      <span className="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 overflow-hidden rounded-full bg-neutral-200">
         <span
-          className="block h-full rounded-full bg-coral-500"
+          className={cn('block h-full rounded-full', barClass)}
           style={{ width: `${String((completed / total) * 100)}%` }}
         />
       </span>
@@ -59,9 +62,7 @@ export function StudentStarProgress({
             className={cn(
               'absolute top-1/2 -translate-x-1/2 -translate-y-1/2',
               position === total ? 'size-10 sm:size-12' : 'size-5 sm:size-7',
-              earned
-                ? 'fill-yellow-500 text-yellow-800 drop-shadow-[0_0_6px_var(--color-yellow-200)]'
-                : 'fill-white text-neutral-600',
+              earned ? 'fill-yellow-500 text-secondary' : 'fill-white text-neutral-600',
             )}
           />
         );

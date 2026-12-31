@@ -24,7 +24,7 @@ const mockedFetchAssignments = vi.mocked(fetchAllStudentAssignments);
 const deliveryId = 'delivery-1';
 const outline: StudentLearningOutline = {
   deliveryId,
-  course: { id: 'course-1', title: 'Robotics' },
+  course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
   modules: [
     {
       id: 'module-1',
@@ -45,7 +45,12 @@ const outline: StudentLearningOutline = {
 };
 const courseDetails: StudentLearningCourse = {
   deliveryId,
-  course: { id: 'course-1', title: 'Robotics', description: 'Build and program robots.' },
+  course: {
+    id: 'course-1',
+    title: 'Robotics',
+    thumbnail: { key: 'robot' },
+    description: 'Build and program robots.',
+  },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
   totalLessons: 3,

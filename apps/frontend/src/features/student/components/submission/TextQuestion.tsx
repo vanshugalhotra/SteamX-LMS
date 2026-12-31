@@ -1,6 +1,6 @@
 import type { StudentAssignmentItem } from '../../model/types';
 import { answerControlId, textMaxLength } from '../../submission-validation';
-import { QuestionCard, QuestionError } from './QuestionCard';
+import { promptClass, QuestionCard, QuestionError, QuestionNumber } from './QuestionCard';
 
 export function TextQuestion({
   item,
@@ -18,12 +18,13 @@ export function TextQuestion({
   const id = answerControlId(item);
   const maxLength = textMaxLength(item);
   return (
-    <QuestionCard>
-      <label htmlFor={id} className="text-sm font-semibold whitespace-pre-wrap wrap-anywhere">
-        {item.position}. {item.prompt}
+    <QuestionCard position={item.position} answered={value.trim() !== ''}>
+      <label htmlFor={id} className={promptClass}>
+        <QuestionNumber position={item.position} />
+        {item.prompt}
       </label>
-      <p id={`${id}-rules`} className="mt-1 text-xs text-gray-600">
-        Written answer · Required
+      <p id={`${id}-rules`} className="mt-1 text-sm text-neutral-600">
+        Write your answer
       </p>
       <textarea
         id={id}
@@ -35,9 +36,9 @@ export function TextQuestion({
         }}
         aria-invalid={Boolean(error)}
         aria-describedby={`${id}-rules ${id}-count${error ? ` ${id}-error` : ''}`}
-        className="mt-3 min-h-32 w-full resize-y rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/30 disabled:bg-gray-100"
+        className="mt-4 block min-h-36 w-full resize-y rounded-lg border border-neutral-300 bg-white px-4 py-3 text-base leading-7 outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/30 disabled:bg-neutral-100 aria-invalid:border-danger"
       />
-      <p id={`${id}-count`} className="mt-2 text-xs text-gray-600">
+      <p id={`${id}-count`} className="mt-2 text-right text-xs text-neutral-600">
         {value.length.toLocaleString()} / {maxLength.toLocaleString()} characters
       </p>
       <QuestionError id={`${id}-error`}>{error}</QuestionError>

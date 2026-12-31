@@ -1,4 +1,6 @@
 import { useCallback, useRef, type ReactNode } from 'react';
+import { CloudUpload, FileText } from 'lucide-react';
+import { plural } from '@/lib/plural';
 import type { StudentAssignmentItem } from '../../model/types';
 import {
   allowedTypesLabel,
@@ -7,7 +9,7 @@ import {
   fileUploadConfig,
   formatFileSize,
 } from '../../submission-validation';
-import { QuestionCard, QuestionError } from './QuestionCard';
+import { promptClass, QuestionCard, QuestionError, QuestionNumber } from './QuestionCard';
 import type { SelectedFile } from './use-submission-files';
 
 const ACCEPT: Record<string, string> = {
@@ -28,7 +30,11 @@ function PicturePreview({ file }: { file: File }) {
     [file],
   );
   return (
-    <img ref={showFile} alt="" className="size-14 shrink-0 rounded-lg bg-gray-100 object-cover" />
+    <img
+      ref={showFile}
+      alt=""
+      className="size-10 shrink-0 sm:size-14 rounded-lg bg-neutral-100 object-cover"
+    />
   );
 }
 
@@ -63,69 +69,93 @@ export function FileQuestion({
   const inputRef = useRef<HTMLInputElement>(null);
   const config = fileUploadConfig(item.config);
   return (
-    <QuestionCard>
-      <label htmlFor={id} className="text-sm font-semibold whitespace-pre-wrap wrap-anywhere">
-        {item.position}. {item.prompt}
+    <QuestionCard position={item.position} answered={files.length > 0}>
+      <label htmlFor={id} className={promptClass}>
+        <QuestionNumber position={item.position} />
+        {item.prompt}
       </label>
-      {config ? (
-        <p id={`${id}-rules`} className="mt-1 text-xs text-gray-600">
-          File upload · Required · Up to {config.maxFiles} file{config.maxFiles === 1 ? '' : 's'} ·{' '}
-          {allowedTypesLabel(config.allowedTypes)} · {formatFileSize(fileSizeLimit(config))} each
-        </p>
-      ) : (
-        <p id={`${id}-rules`} className="mt-1 text-xs text-danger">
+      {!config && (
+        <p id={`${id}-rules`} className="mt-1 text-sm text-danger">
           This question isn&apos;t set up correctly. Tell your teacher.
         </p>
       )}
       {isResubmission && (
-        <p className="mt-2 text-sm text-gray-700">
+        <p className="mt-1 text-sm text-neutral-600">
           Add all your files again. A new submission replaces the old one.
         </p>
       )}
-      <input
-        id={id}
-        type="file"
-        multiple={config !== null && config.maxFiles > 1}
-        disabled={disabled || !config}
-        accept={config?.allowedTypes.map((type) => ACCEPT[type]).join(',')}
-        ref={inputRef}
-        aria-invalid={Boolean(error)}
-        aria-describedby={`${id}-rules${error ? ` ${id}-error` : ''}`}
-        onChange={(event) => {
-          onAdd(Array.from(event.target.files ?? []));
-          // Lets the student choose the same file again after removing it.
-          event.target.value = '';
-        }}
-        className="mt-3 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border file:border-solid file:border-neutral-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-neutral-800 hover:file:bg-neutral-100"
-      />
+      {/* The input covers the whole box, so a click or a dropped file anywhere on it works. */}
+      <div className="relative mt-4 flex flex-col items-center gap-1 rounded-lg border-2 border-dashed border-neutral-300 px-4 py-6 text-center transition-colors hover:border-primary hover:bg-primary-tint has-disabled:pointer-events-none has-disabled:opacity-60 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-aria-invalid:border-danger">
+        <CloudUpload className="size-8 text-primary" strokeWidth={1.5} aria-hidden="true" />
+        <span aria-hidden="true" className="text-base">
+          <span className="font-semibold text-primary">
+            {config && config.maxFiles > 1 ? 'Choose files' : 'Choose a file'}
+          </span>
+          <span className="pointer-coarse:hidden">
+            {' '}
+            or drop {config && config.maxFiles > 1 ? 'them' : 'it'} here
+          </span>
+        </span>
+        {config && (
+          <span id={`${id}-rules`} className="text-sm text-neutral-600">
+            Up to {plural(config.maxFiles, 'file')} · {allowedTypesLabel(config.allowedTypes)} ·{' '}
+            {formatFileSize(fileSizeLimit(config))} each
+          </span>
+        )}
+        <input
+          id={id}
+          type="file"
+          multiple={config !== null && config.maxFiles > 1}
+          disabled={disabled || !config}
+          accept={config?.allowedTypes.map((type) => ACCEPT[type]).join(',')}
+          ref={inputRef}
+          aria-invalid={Boolean(error)}
+          aria-describedby={`${id}-rules${error ? ` ${id}-error` : ''}`}
+          onChange={(event) => {
+            onAdd(Array.from(event.target.files ?? []));
+            // Lets the student choose the same file again after removing it.
+            event.target.value = '';
+          }}
+          className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
+        />
+      </div>
       {files.length > 0 && (
         <ul className="mt-3 grid gap-2">
           {files.map((entry) => (
             <li
               key={entry.id}
-              className="flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 text-sm"
+              className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm"
             >
-              {entry.file.type.startsWith('image/') && <PicturePreview file={entry.file} />}
+              {entry.file.type.startsWith('image/') ? (
+                <PicturePreview file={entry.file} />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="grid size-10 shrink-0 sm:size-14 place-items-center rounded-lg bg-neutral-100 text-neutral-700"
+                >
+                  <FileText className="size-6" strokeWidth={1.5} />
+                </span>
+              )}
               <div className="min-w-0 flex-1">
                 <p className="font-medium wrap-anywhere">{entry.file.name}</p>
-                <p className="text-xs text-gray-600">
+                <p className="text-neutral-600">
                   {formatFileSize(entry.file.size)} · {statusText(entry)}
                 </p>
                 {entry.status === 'uploading' && (
                   <progress
-                    className="mt-1 h-1.5 w-full accent-brand-teal"
+                    className="mt-1 h-1.5 w-full accent-primary"
                     max={100}
                     value={entry.progress}
                     aria-label={`Uploading ${entry.file.name}`}
                   />
                 )}
-                {entry.error && <p className="mt-1 text-xs text-danger">{entry.error}</p>}
+                {entry.error && <p className="mt-1 text-danger">{entry.error}</p>}
               </div>
               {!disabled && (
                 <button
                   type="button"
                   aria-label={`Remove ${entry.file.name}`}
-                  className="min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-danger outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
+                  className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-danger outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/40"
                   onClick={() => {
                     onRemove(entry.id);
                     // This button disappears, so keep the focus in the question.

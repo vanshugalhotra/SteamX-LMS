@@ -1,13 +1,10 @@
-import { PageTips } from '@/components/ui/page-tips';
 import { ErrorState } from '@/components/ui/error-state';
+import { plural } from '@/lib/plural';
 import { StudentCourseCards } from '../components/StudentCourseCards';
+import { StudentPageBanner } from '../components/StudentPageBanner';
+import type { StudentDashboardCourse } from '../model/dashboard-types';
 import { useAllStudentCourses, useStudentDashboardCourses } from '../queries';
-import {
-  courseGridClass,
-  loadingClass,
-  pageClass,
-  pageTitleClass,
-} from '../components/student-styles';
+import { courseGridClass, loadingClass, pageClass } from '../components/student-styles';
 
 const TIPS = [
   'You see only the lessons your teacher has released.',
@@ -15,23 +12,28 @@ const TIPS = [
   'Your name and SteamX ID appear on PDFs and videos, so don’t share them.',
 ];
 
+function describeCourses(courses: StudentDashboardCourse[]) {
+  const open = courses.filter(({ state }) => state !== 'ACCESS_ENDED');
+  const released = open.reduce((sum, course) => sum + course.releasedLessons, 0);
+  if (released === 0) return 'Your lessons show here when your teacher releases them.';
+  const done = open.reduce((sum, course) => sum + course.completedLessons, 0);
+  return `${plural(open.length, 'course')}, ${String(done)} of ${plural(released, 'lesson')} done`;
+}
+
 export function StudentCoursesPage() {
   const coursesQuery = useStudentDashboardCourses();
   const detailsQuery = useAllStudentCourses();
 
   return (
     <section className={pageClass} aria-labelledby="student-courses-title">
-      <header>
-        <div className="flex items-center gap-1">
-          <h1 id="student-courses-title" tabIndex={-1} className={pageTitleClass}>
-            Courses
-          </h1>
-          <PageTips tips={TIPS} />
-        </div>
-        <p className="mt-1 text-sm text-neutral-600">
-          Open a course or carry on where you stopped.
-        </p>
-      </header>
+      <StudentPageBanner
+        scene="courses"
+        titleId="student-courses-title"
+        title="Courses"
+        tips={TIPS}
+      >
+        {coursesQuery.data && describeCourses(coursesQuery.data)}
+      </StudentPageBanner>
       {coursesQuery.data ? (
         <StudentCourseCards
           courses={coursesQuery.data}
@@ -52,7 +54,7 @@ export function StudentCoursesPage() {
           className={courseGridClass}
         >
           {[0, 1, 2].map((item) => (
-            <div key={item} aria-hidden="true" className={`${loadingClass} min-h-96`} />
+            <div key={item} aria-hidden="true" className={`${loadingClass} min-h-72`} />
           ))}
         </div>
       )}

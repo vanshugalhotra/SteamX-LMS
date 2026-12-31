@@ -1,8 +1,11 @@
+import type { CourseThumbnail } from '@/components/course/course-thumbnails';
+
 export interface StudentLearningCourse {
   deliveryId: string;
   course: {
     id: string;
     title: string;
+    thumbnail: CourseThumbnail;
     description: string | null;
   };
   label: string;
@@ -31,6 +34,7 @@ export interface StudentLearningOutline {
   course: {
     id: string;
     title: string;
+    thumbnail: CourseThumbnail;
   };
   modules: StudentLearningModule[];
 }

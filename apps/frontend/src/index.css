@@ -59,8 +59,6 @@
 
   /* Roles used by shared components */
   --color-background: var(--color-neutral-50);
-  /* Warm page background of the student portal. */
-  --color-canvas: #f8f5f4;
   --color-foreground: var(--color-neutral-800);
   --color-heading: var(--color-neutral-900);
   --color-muted: var(--color-neutral-100);
@@ -194,9 +192,6 @@
   /* Type: Inter for UI and body, Poppins for headings. Six sizes only. */
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-heading: 'Poppins', 'Inter', system-ui, sans-serif;
-  /* The circles of the student course banner. */
-  --animate-drift: drift 9s ease-in-out infinite alternate;
-  --animate-drift-back: drift 7s ease-in-out infinite alternate-reverse;
   --animate-dialog-in: dialog-in 150ms ease-out;
 
   @keyframes dialog-in {
@@ -206,18 +201,23 @@
     }
   }
 
-  @keyframes drift {
-    from {
-      transform: translate(0, 0);
-    }
-    to {
-      transform: translate(-1.5rem, 1.25rem);
-    }
-  }
-  /* The robot of the student assignments page. Each runs once. */
+  /* The student portal's robot. Each runs once. */
   --animate-robot-arrive: robot-arrive 800ms ease-out;
   --animate-robot-rattle: robot-rattle 500ms ease-in-out;
   --animate-robot-finish: robot-finish 950ms ease-in-out;
+  --animate-robot-wave: robot-wave 2400ms ease-in-out 400ms;
+  @keyframes robot-wave {
+    15%,
+    45%,
+    75% {
+      transform: rotate(-22deg);
+    }
+    30%,
+    60%,
+    90% {
+      transform: rotate(14deg);
+    }
+  }
   @keyframes robot-arrive {
     from {
       transform: translateY(-8rem);

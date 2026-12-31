@@ -1,11 +1,12 @@
-/** The line-following robot of the assignments page, and its finish line. Decorative. */
+/** The student portal's robot, and the line it follows on the assignments page. Decorative. */
 import { useEffect, useState, type RefObject } from 'react';
 import { Flag } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-function Robot({ lit = false, className }: { lit?: boolean; className?: string }) {
+/** The drawing itself, 44 by 48, for use inside an `svg`. */
+export function RobotShapes({ lit = false }: { lit?: boolean }) {
   return (
-    <svg viewBox="0 0 44 48" aria-hidden="true" className={cn('h-auto w-9 sm:w-11', className)}>
+    <>
       <path d="M22 13V7" strokeWidth="2.5" className="stroke-secondary" />
       <circle
         cx="22"
@@ -30,6 +31,14 @@ function Robot({ lit = false, className }: { lit?: boolean; className?: string }
         <circle cx="17" cy="25" r="3" />
         <circle cx="27" cy="25" r="3" />
       </g>
+    </>
+  );
+}
+
+export function Robot({ lit = false, className }: { lit?: boolean; className?: string }) {
+  return (
+    <svg viewBox="0 0 44 48" aria-hidden="true" className={cn('h-auto w-9 sm:w-11', className)}>
+      <RobotShapes lit={lit} />
     </svg>
   );
 }

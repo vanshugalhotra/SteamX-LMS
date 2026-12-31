@@ -22,11 +22,11 @@ import type { StudentAssignmentDetail, StudentAssignmentItem } from '../../model
 import { studentAssignmentKeys, useSubmitStudentAssignment } from '../../queries';
 import { answerControlId, toAnswerPayload, validateSubmission } from '../../submission-validation';
 import { ChoiceQuestion } from './ChoiceQuestion';
+import { questionListClass } from './QuestionCard';
 import { FileQuestion } from './FileQuestion';
 import { SubmittedFiles } from './SubmittedFiles';
 import { TextQuestion } from './TextQuestion';
 import { useSubmissionFiles } from './use-submission-files';
-import { cardClass } from '@/components/ui/card-styles';
 import { sectionTitleClass } from '../student-styles';
 
 /** An option id, which means nothing to a student. */
@@ -254,7 +254,7 @@ export function SubmissionForm({
       >
         {oldFiles.length > 0 && (
           <div className="mt-3">
-            <p className="text-xs font-semibold text-gray-600">Files you submitted</p>
+            <p className="text-sm font-semibold">Files you submitted</p>
             <SubmittedFiles deliveryId={deliveryId} assignmentId={detail.id} files={oldFiles} />
           </div>
         )}
@@ -262,6 +262,8 @@ export function SubmissionForm({
     );
   };
 
+  const missing = validateSubmission(detail.items, answers, uploads.files);
+  const ready = detail.items.filter(({ id }) => !missing[id]).length;
   const verb = submission ? 'Resubmit' : 'Submit';
   const hint = canSend
     ? storageKey && 'Your answers are kept in this tab until you submit.'
@@ -270,7 +272,7 @@ export function SubmissionForm({
   return (
     <form
       aria-labelledby="assignment-questions-title"
-      className={cardClass}
+      className="rounded-lg border border-border bg-white"
       onSubmit={(event) => {
         event.preventDefault();
         void handleSubmit();
@@ -288,16 +290,23 @@ export function SubmissionForm({
         confirmLabel="Leave"
         cancelLabel="Stay"
       />
-      <h2 id="assignment-questions-title" className={sectionTitleClass}>
-        Questions
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-border px-4 py-3 sm:px-6">
+        <h2 id="assignment-questions-title" className={sectionTitleClass}>
+          Questions
+        </h2>
+        {canSend && (
+          <p className="text-sm text-neutral-600">
+            {ready} of {detail.items.length} answered
+          </p>
+        )}
+      </div>
       {submission && !detail.canSubmit && !isSending && (
-        <Alert variant="warning" className="mt-4">
+        <Alert variant="warning" className="m-4 sm:mx-6">
           This work was already submitted. What you added is still here.
         </Alert>
       )}
       {leftOver.length > 0 && (
-        <Alert variant="warning" className="mt-4" title="Your teacher changed the questions">
+        <Alert variant="warning" className="m-4 sm:mx-6" title="Your teacher changed the questions">
           <p>This is kept from before. Add it to the questions below.</p>
           <ul className="mt-2 grid gap-1">
             {leftOver.map(({ id, text }) => (
@@ -308,14 +317,14 @@ export function SubmissionForm({
           </ul>
         </Alert>
       )}
-      <ol className="mt-4 grid gap-4">{detail.items.map(renderQuestion)}</ol>
+      <ol className={questionListClass}>{detail.items.map(renderQuestion)}</ol>
       <p role="status" className="sr-only">
         {announcement}
       </p>
 
-      {failure && <ActionError failure={failure} className="mt-5" />}
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p id="submit-hint" className="text-sm text-gray-600">
+      {failure && <ActionError failure={failure} className="mx-4 mb-4 sm:mx-6" />}
+      <div className="flex flex-col gap-3 border-t border-border p-4 sm:flex-row sm:px-6 sm:items-center sm:justify-between">
+        <p id="submit-hint" className="text-sm text-neutral-600">
           {hint}
         </p>
         <div className="flex flex-col gap-3 sm:flex-row-reverse">

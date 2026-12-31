@@ -1,8 +1,13 @@
 /** Finished work that can't be changed any more: answers as text, no form. */
 import type { StudentAssignmentDetail, StudentAssignmentItem } from '../../model/types';
-import { AnswerMark, QuestionCard } from './QuestionCard';
+import {
+  AnswerMark,
+  promptClass,
+  QuestionCard,
+  questionListClass,
+  QuestionNumber,
+} from './QuestionCard';
 import { SubmittedFiles } from './SubmittedFiles';
-import { cardClass } from '@/components/ui/card-styles';
 import { sectionTitleClass } from '../student-styles';
 
 type Submission = NonNullable<StudentAssignmentDetail['submission']>;
@@ -11,7 +16,7 @@ function Answer({ item, submission }: { item: StudentAssignmentItem; submission:
   const answer = submission.answers.find(({ itemId }) => itemId === item.id);
   const chosen = item.options.find(({ id }) => id === answer?.selectedOptionId)?.text;
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 px-4 py-3 text-sm">
+    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-neutral-100 px-4 py-3 text-base">
       <p className="min-w-0 whitespace-pre-wrap wrap-anywhere">
         {answer?.answerText ?? chosen ?? 'No answer'}
       </p>
@@ -30,16 +35,22 @@ export function SubmittedAnswers({
   submission: Submission;
 }) {
   return (
-    <section aria-labelledby="submitted-answers-title" className={cardClass}>
-      <h2 id="submitted-answers-title" className={sectionTitleClass}>
-        Your answers
-      </h2>
-      <p className="mt-1 text-sm text-gray-600">Submitted. You can&apos;t change this work.</p>
-      <ol className="mt-4 grid gap-4">
+    <section
+      aria-labelledby="submitted-answers-title"
+      className="rounded-lg border border-border bg-white"
+    >
+      <div className="border-b border-border px-4 py-3 sm:px-6">
+        <h2 id="submitted-answers-title" className={sectionTitleClass}>
+          Your answers
+        </h2>
+        <p className="text-sm text-neutral-600">Submitted. You can&apos;t change this work.</p>
+      </div>
+      <ol className={questionListClass}>
         {detail.items.map((item) => (
-          <QuestionCard key={item.id}>
-            <h3 className="text-sm font-semibold whitespace-pre-wrap wrap-anywhere">
-              {item.position}. {item.prompt}
+          <QuestionCard key={item.id} position={item.position} answered>
+            <h3 className={promptClass}>
+              <QuestionNumber position={item.position} />
+              {item.prompt}
             </h3>
             {item.type === 'FILE_UPLOAD' ? (
               <SubmittedFiles

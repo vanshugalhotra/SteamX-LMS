@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useParams } from 'react-router';
+import { courseThumbnailKey } from '@/components/course/course-thumbnails';
 import { Alert } from '@/components/ui/alert';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { ErrorState } from '@/components/ui/error-state';
-import { Spinner } from '@/components/ui/spinner';
 import { PATHS } from '@/lib/paths';
 import { scrollToElement } from '@/lib/scroll';
 import { StudentLessonAssignments } from '../components/StudentAssignments';
@@ -16,7 +16,6 @@ import { StudentLessonViewer } from '../components/StudentLessonViewer';
 import { StudentPageNotice } from '../components/StudentPageNotice';
 import { getCourseProblem, LESSON_HIDDEN_MESSAGE } from '../model/course-problem';
 import { useStudentDeliveryOutline, useStudentLessonContent } from '../queries';
-import { cardClass } from '@/components/ui/card-styles';
 import { loadingClass, pageClass } from '../components/student-styles';
 
 /** True where the outline fits beside the lesson (Tailwind `lg`). */
@@ -68,7 +67,12 @@ export function StudentLessonPage() {
   }
 
   if (!outline) {
-    return <div role="status" aria-label="Loading lesson" className={`${loadingClass} h-64`} />;
+    return (
+      <div role="status" aria-label="Loading lesson" className={pageClass}>
+        <div className={`${loadingClass} h-5 w-64 max-w-full`} />
+        <div className={`${loadingClass} h-96`} />
+      </div>
+    );
   }
 
   const contentProblem = contentQuery.error ? getCourseProblem(contentQuery.error) : undefined;
@@ -93,6 +97,7 @@ export function StudentLessonPage() {
   }
 
   const { course } = outline;
+  const thumbnail = courseThumbnailKey(course);
   const module = modules[moduleIndex];
   const lessonNumber = module.lessons.findIndex((item) => item.id === lessonId) + 1;
   const lesson = module.lessons[lessonNumber - 1];
@@ -119,13 +124,15 @@ export function StudentLessonPage() {
         <div className="min-w-0 space-y-6">
           <StudentLessonViewer
             title={lesson.title}
-            place={`Module ${String(moduleIndex + 1)} · Lesson ${String(lessonNumber)} of ${String(module.lessons.length)}`}
+            thumbnail={thumbnail}
+            completed={lesson.completed}
+            place={`Module ${String(moduleIndex + 1)}: ${module.title} · Lesson ${String(lessonNumber)} of ${String(module.lessons.length)}`}
             outlineOpen={outlineOpen}
             onToggleOutline={toggleOutline}
           >
             {content && contentMatches ? (
               // The offset is the sticky header's height. Jumps and contents stay below it.
-              <div className={`${cardClass} min-w-0 [--lx-sticky-offset:65px]`}>
+              <div className="min-w-0 [--lx-sticky-offset:65px]">
                 <StudentLessonContent
                   deliveryId={deliveryId}
                   lessonId={lessonId}
@@ -141,12 +148,10 @@ export function StudentLessonPage() {
                 onRetry={() => void contentQuery.refetch()}
               />
             ) : (
-              <div
-                role="status"
-                aria-label="Loading lesson content"
-                className={`${cardClass} grid min-h-64 place-items-center`}
-              >
-                <Spinner className="size-8 border-4 text-brand-teal" />
+              <div role="status" aria-label="Loading lesson content" className="min-h-64 space-y-4">
+                <div className={`${loadingClass} h-5 w-2/3`} />
+                <div className={`${loadingClass} h-5 w-full`} />
+                <div className={`${loadingClass} h-40 w-full`} />
               </div>
             )}
           </StudentLessonViewer>
@@ -165,15 +170,10 @@ export function StudentLessonPage() {
           ref={outlineRef}
           hidden={!outlineOpen}
           tabIndex={-1}
-          className="min-w-0 scroll-mt-20 outline-none"
+          // Stays in view beside a long lesson, below the sticky header.
+          className="scrollbar-subtle min-w-0 scroll-mt-20 rounded-lg outline-none lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
         >
-          <StudentLearningOutline
-            heading={course.title}
-            courseTitle={course.title}
-            modules={modules}
-            deliveryId={deliveryId}
-            currentLessonId={lessonId}
-          />
+          <StudentLearningOutline outline={outline} currentLessonId={lessonId} />
         </div>
       </div>
     </section>

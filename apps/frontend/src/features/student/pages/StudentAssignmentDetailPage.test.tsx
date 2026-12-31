@@ -54,7 +54,7 @@ const mockedSubmit = vi.mocked(submitStudentAssignment);
 
 const course: StudentLearningCourse = {
   deliveryId: '11111111-1111-1111-1111-111111111111',
-  course: { id: 'course-1', title: 'Robotics', description: null },
+  course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' }, description: null },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
   totalLessons: 4,
@@ -64,7 +64,7 @@ const course: StudentLearningCourse = {
 
 const outline: StudentLearningOutline = {
   deliveryId: course.deliveryId,
-  course: { id: 'course-1', title: 'Robotics' },
+  course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
   modules: [
     {
       id: 'module-1',

@@ -21,6 +21,7 @@ const course = (
   deliveryLabel: 'Grade 5 Blue',
   courseId: `course-${title}`,
   courseTitle: title,
+  courseThumbnail: { key: 'robot' },
   state: 'IN_PROGRESS',
   completedLessons: 2,
   releasedLessons: 5,
@@ -66,7 +67,12 @@ describe('StudentCoursesPage', () => {
     mockedFetchDetails.mockResolvedValue([
       {
         deliveryId: ended.deliveryId,
-        course: { id: ended.courseId, title: 'Archery', description: null },
+        course: {
+          id: ended.courseId,
+          title: 'Archery',
+          thumbnail: { key: 'robot' },
+          description: null,
+        },
         label: 'Grade 5 Blue',
         academicYear: '2025-26',
         totalLessons: 4,

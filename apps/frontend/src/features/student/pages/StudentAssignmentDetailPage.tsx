@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
+import { courseThumbnailKey } from '@/components/course/course-thumbnails';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { formatDateTime } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
-import { plural } from '@/lib/plural';
 import { StudentCourseProblem } from '../components/StudentCourseProblem';
+import { AssignmentHeader } from '../components/submission/AssignmentHeader';
 import { AssignmentInstructions } from '../components/submission/AssignmentInstructions';
 import { AssignmentResult } from '../components/submission/AssignmentResult';
 import { SubmissionForm } from '../components/submission/SubmissionForm';
@@ -19,10 +19,10 @@ import {
   useStudentAssignmentDetail,
   useStudentDeliveryOutline,
 } from '../queries';
-import { loadingClass, pageClass, pageTitleClass } from '../components/student-styles';
+import { loadingClass, pageClass } from '../components/student-styles';
 
 const linkClass =
-  'font-medium text-brand-navy underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/40';
+  'font-medium text-secondary underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/40';
 
 /** Takes the focus: the Submit button the student pressed is gone or far below. */
 function SubmitNotice({ message }: { message: string }) {
@@ -93,18 +93,20 @@ function AssignmentDetail({
   }
 
   if (!detail) {
-    return <div role="status" aria-label="Loading assignment" className={`${loadingClass} h-72`} />;
+    return (
+      <div role="status" aria-label="Loading assignment" className={pageClass}>
+        <div className={`${loadingClass} h-5 w-48`} />
+        <div className={`${loadingClass} h-48`} />
+        <div className={`${loadingClass} h-40`} />
+        <div className={`${loadingClass} h-72`} />
+      </div>
+    );
   }
 
   const { submission } = detail;
   const status = getAssignmentDetailStatus(detail);
   const { module, lesson } = findAssignmentAnchor(modules, detail);
   const context = [course?.course.title, course?.label, module?.title].filter(Boolean).join(' · ');
-  const facts = [
-    detail.dueAt ? `Due ${formatDateTime(detail.dueAt)}` : 'No due date',
-    plural(detail.items.length, 'question'),
-    detail.allowResubmission ? 'You can resubmit' : 'You can submit once',
-  ];
 
   return (
     <section className={pageClass} aria-labelledby="assignment-detail-title">
@@ -118,12 +120,12 @@ function AssignmentDetail({
           What you added is still here.
         </Alert>
       )}
-      <header className="space-y-2">
-        <h1 id="assignment-detail-title" tabIndex={-1} className={pageTitleClass}>
-          {detail.title}
-        </h1>
-        {(context || lesson) && (
-          <p className="text-sm text-gray-600">
+      <AssignmentHeader
+        titleId="assignment-detail-title"
+        title={detail.title}
+        thumbnail={course && courseThumbnailKey(course.course)}
+        context={
+          <>
             {context}
             {context && lesson && ' · '}
             {lesson && (
@@ -131,14 +133,16 @@ function AssignmentDetail({
                 {lesson.title}
               </Link>
             )}
-          </p>
-        )}
-        <p className="text-sm text-gray-700">{facts.join(' · ')}</p>
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-          <Badge variant={status.variant}>{status.label}</Badge>
-          {status.line}
-        </p>
-      </header>
+          </>
+        }
+        // The grade has its own panel right below.
+        status={submission?.grade ? { ...status, line: undefined } : status}
+        dueAt={detail.dueAt}
+        dueText={detail.dueAt ? formatDateTime(detail.dueAt) : 'No due date'}
+        questionCount={detail.items.length}
+        allowResubmission={detail.allowResubmission}
+        closed={submission !== null && !detail.canSubmit}
+      />
 
       {submission?.grade && <AssignmentResult grade={submission.grade} rubric={detail.rubric} />}
       <AssignmentInstructions description={detail.description} rubric={detail.rubric} />

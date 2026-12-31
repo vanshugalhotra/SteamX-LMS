@@ -1,3 +1,5 @@
+import type { CourseThumbnail } from '@/components/course/course-thumbnails';
+
 export type StudentDashboardCourseState =
   'ACCESS_ENDED' | 'NOTHING_RELEASED' | 'UP_TO_DATE' | 'IN_PROGRESS';
 
@@ -6,6 +8,7 @@ export interface StudentDashboardCourse {
   deliveryLabel: string;
   courseId: string;
   courseTitle: string;
+  courseThumbnail: CourseThumbnail;
   state: StudentDashboardCourseState;
   completedLessons: number;
   releasedLessons: number;

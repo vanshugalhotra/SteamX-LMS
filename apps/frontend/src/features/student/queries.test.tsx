@@ -62,7 +62,11 @@ beforeEach(() => {
   mockedOutline.mockImplementation((deliveryId) =>
     Promise.resolve({
       deliveryId,
-      course: { id: `course-${deliveryId}`, title: `Course ${deliveryId}` },
+      course: {
+        id: `course-${deliveryId}`,
+        title: `Course ${deliveryId}`,
+        thumbnail: { key: null },
+      },
       modules: [],
     }),
   );

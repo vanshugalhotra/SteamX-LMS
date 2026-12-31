@@ -1,57 +1,70 @@
 import { Link } from 'react-router';
-import { stretchedLinkClass } from '@/components/ui/stretched-link';
+import { COURSE_THUMBNAILS, type CourseThumbnailKey } from '@/components/course/course-thumbnails';
+import { PortalIcon } from '@/components/PortalIcon';
 import { formatDate } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
-import { formatStudentGrade } from '../model/assignment-status';
+import { cn } from '@/lib/utils';
 import type { StudentDashboardRecentGrades } from '../model/dashboard-types';
-import { rowClass } from './student-styles';
+import { dashboardRowClass } from './student-styles';
 
 const MAX_ROWS = 3;
 
-export function StudentDashboardGrades({ data }: { data: StudentDashboardRecentGrades }) {
+export function StudentDashboardGrades({
+  data,
+  thumbnails,
+}: {
+  data: StudentDashboardRecentGrades;
+  /** By delivery. Empty until the courses have loaded. */
+  thumbnails: Map<string, CourseThumbnailKey>;
+}) {
   if (data.items.length === 0) {
     return (
-      <p className="mt-3 text-sm text-gray-600">
+      <p className="flex items-center gap-3 p-4 text-sm text-neutral-600">
+        <PortalIcon name="grades" tone="fill-neutral-300" className="size-10 [&>svg]:size-8" />
         No grades yet. They show here when your teacher grades your work.
       </p>
     );
   }
 
   return (
-    <>
-      <ul aria-label="Latest grades" className="mt-4 space-y-3">
-        {data.items.slice(0, MAX_ROWS).map((item) => (
-          <li key={item.submissionId} className={`${rowClass} relative isolate hover:bg-gray-50`}>
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="min-w-0 wrap-break-word text-sm leading-snug font-semibold">
-                <Link
-                  to={PATHS.student.assignment(item.deliveryId, item.assignmentId)}
-                  className={stretchedLinkClass}
-                >
+    <ul aria-label="Latest grades" className="p-2">
+      {data.items.slice(0, MAX_ROWS).map((item) => {
+        const thumbnail = thumbnails.get(item.deliveryId);
+        return (
+          <li key={item.submissionId}>
+            <Link
+              to={PATHS.student.assignment(item.deliveryId, item.assignmentId)}
+              className={dashboardRowClass}
+            >
+              <span
+                className={cn(
+                  'grid w-14 shrink-0 justify-items-center rounded-lg py-1.5 text-neutral-900',
+                  thumbnail ? COURSE_THUMBNAILS[thumbnail].sky : 'bg-neutral-200',
+                )}
+              >
+                <span className="font-heading text-xl leading-7 font-semibold">{item.letter}</span>{' '}
+                {/* Rounded down, like the letter. */}
+                <span className="text-xs font-medium tabular-nums">
+                  {Math.floor(item.gradePercent)}%
+                </span>
+              </span>{' '}
+              <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="wrap-break-word text-base leading-snug font-semibold text-neutral-900">
                   {item.assignmentTitle}
-                </Link>
-              </h3>
-              <strong className="shrink-0 text-sm">
-                {formatStudentGrade({ letter: item.letter, percent: item.gradePercent })}
-              </strong>
-            </div>
-            <p className="mt-1 wrap-break-word text-xs text-gray-600">
-              {item.courseTitle} · Graded {formatDate(item.gradedAt)}
-            </p>
-            {item.feedbackPreview && (
-              <p className="mt-2 line-clamp-2 wrap-break-word text-sm text-gray-700">
-                {item.feedbackPreview}
-              </p>
-            )}
+                </span>{' '}
+                <span className="wrap-break-word text-neutral-600">
+                  {item.courseTitle} · Graded {formatDate(item.gradedAt)}
+                </span>{' '}
+                {item.feedbackPreview && (
+                  <span className="mt-1 line-clamp-2 wrap-break-word text-neutral-800">
+                    {item.feedbackPreview}
+                  </span>
+                )}
+              </span>
+            </Link>
           </li>
-        ))}
-      </ul>
-      <Link
-        to={PATHS.student.grades}
-        className="mt-4 inline-block rounded-lg text-sm font-medium underline decoration-brand-coral decoration-2 underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
-      >
-        See all grades
-      </Link>
-    </>
+        );
+      })}
+    </ul>
   );
 }
