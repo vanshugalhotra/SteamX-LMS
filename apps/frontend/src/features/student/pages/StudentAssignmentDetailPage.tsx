@@ -7,26 +7,19 @@ import { formatDateTime } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
 import { plural } from '@/lib/plural';
 import { StudentCourseProblem } from '../components/StudentCourseProblem';
+import { AssignmentInstructions } from '../components/submission/AssignmentInstructions';
 import { AssignmentResult } from '../components/submission/AssignmentResult';
 import { SubmissionForm } from '../components/submission/SubmissionForm';
 import { SubmittedAnswers } from '../components/submission/SubmittedAnswers';
-import { TextWithLinks } from '../components/TextWithLinks';
 import { findAssignmentAnchor } from '../model/assignment-anchor';
 import { getAssignmentDetailStatus } from '../model/assignment-status';
 import { ACCESS_ENDED_MESSAGE, getCourseProblem } from '../model/course-problem';
-import type { StudentAssignmentDetail } from '../model/types';
 import {
   useAllStudentCourses,
   useStudentAssignmentDetail,
   useStudentDeliveryOutline,
 } from '../queries';
-import { cardClass } from '@/components/ui/card-styles';
-import {
-  loadingClass,
-  pageClass,
-  pageTitleClass,
-  sectionTitleClass,
-} from '../components/student-styles';
+import { loadingClass, pageClass, pageTitleClass } from '../components/student-styles';
 
 const linkClass =
   'font-medium text-brand-navy underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/40';
@@ -50,35 +43,6 @@ function SubmitNotice({ message }: { message: string }) {
         {message}
       </Alert>
     </div>
-  );
-}
-
-function Instructions({ description, rubric }: StudentAssignmentDetail) {
-  if (!description && !rubric?.length) return null;
-  return (
-    <section aria-labelledby="assignment-instructions-title" className={cardClass}>
-      <h2 id="assignment-instructions-title" className={sectionTitleClass}>
-        Instructions
-      </h2>
-      {description && (
-        <p className="mt-2 text-sm leading-6 whitespace-pre-wrap wrap-break-word text-gray-700">
-          <TextWithLinks text={description} />
-        </p>
-      )}
-      {rubric && rubric.length > 0 && (
-        <>
-          <h3 className="mt-5 text-sm font-semibold">Rubric</h3>
-          <ul className="mt-2 grid gap-2">
-            {rubric.map(({ name, description: details }) => (
-              <li key={name} className="text-sm">
-                <span className="font-medium">{name}</span>
-                {details && <span className="block text-xs text-gray-600">{details}</span>}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
   );
 }
 
@@ -177,7 +141,7 @@ function AssignmentDetail({
       </header>
 
       {submission?.grade && <AssignmentResult grade={submission.grade} rubric={detail.rubric} />}
-      <Instructions {...detail} />
+      <AssignmentInstructions description={detail.description} rubric={detail.rubric} />
       {submission && !detail.canSubmit && !hasUnsent ? (
         <SubmittedAnswers deliveryId={deliveryId} detail={detail} submission={submission} />
       ) : (

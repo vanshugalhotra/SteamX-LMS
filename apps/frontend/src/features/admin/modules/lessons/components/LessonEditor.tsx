@@ -20,6 +20,8 @@ import '@/components/lesson-content/lesson-content.css';
 import './lesson-editor.css';
 
 const NOTICE_MS = 2400;
+/** px, including its border. */
+const ADMIN_TOP_BAR_HEIGHT = 77;
 
 const useAdminAssetUrl = (assetId: string) => useAssetAccess(assetId);
 
@@ -75,13 +77,16 @@ export function LessonEditor({
             ? 'empty'
             : 'saved';
 
-  // The header is sticky; the student contents list and heading jumps sit just below it.
+  // The outline, the student contents list and jumps to a block or heading stay below the sticky bars.
   useEffect(() => {
     const header = headerRef.current;
     const root = rootRef.current;
     if (!header || !root || typeof ResizeObserver !== 'function') return;
     const observer = new ResizeObserver(() => {
-      root.style.setProperty('--lx-sticky-offset', `${String(header.offsetHeight)}px`);
+      const { position, top } = getComputedStyle(header);
+      const offset =
+        position === 'sticky' ? parseFloat(top) + header.offsetHeight : ADMIN_TOP_BAR_HEIGHT;
+      root.style.setProperty('--lx-sticky-offset', `${String(offset)}px`);
     });
     observer.observe(header);
     return () => {
@@ -241,9 +246,6 @@ export function LessonEditor({
             selectedId={selectedId}
             invalidAnchorIds={invalidAnchorIds}
             onSelect={setSelectedId}
-            onPreview={() => {
-              setView('preview');
-            }}
           />
         </div>
       ) : (

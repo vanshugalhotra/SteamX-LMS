@@ -1,6 +1,7 @@
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useState } from 'react';
 import { RecordError } from '@/components/ui/record-error';
+import { Skeleton } from '@/components/ui/skeleton';
 import { getReturnPath } from '@/features/auth/model/redirects';
 import { isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
@@ -17,20 +18,18 @@ export function AssignmentTemplateEditPage() {
   let content;
   if (isPending) {
     content = (
-      <div
-        role="status"
-        aria-label="Loading assignment template"
-        className="h-48 animate-pulse rounded-xl bg-gray-100"
-      />
+      <div role="status" aria-label="Loading assignment">
+        <Skeleton className="h-150" />
+      </div>
     );
     // A failed background refetch keeps the loaded form, unless the template is gone.
   } else if (error && (!template || isStatus404(error))) {
     content = (
       <RecordError
-        resource="Assignment template"
+        resource="Assignment"
         error={error}
         backTo={backTo}
-        backLabel="Back to templates"
+        backLabel="Back to assignments"
         onRetry={() => void refetch()}
       />
     );
@@ -47,7 +46,7 @@ export function AssignmentTemplateEditPage() {
   }
   return (
     <AssignmentTemplateEditorShell
-      title={template?.title ?? 'Edit template'}
+      title="Edit assignment"
       status={template?.status}
       backTo={backTo}
       activeView={activeView}

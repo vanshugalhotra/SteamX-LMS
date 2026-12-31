@@ -123,7 +123,7 @@ describe('AssignmentTemplateForm', () => {
     renderForm();
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText('Select a course')).toBeInTheDocument();
-    expect(await screen.findByText('Enter a template title')).toBeInTheDocument();
+    expect(await screen.findByText('Enter an assignment title')).toBeInTheDocument();
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
@@ -163,6 +163,22 @@ describe('AssignmentTemplateForm', () => {
     expect(radios).toHaveLength(3);
     await user.click(radios[1]);
     expect(radios[1]).toBeChecked();
+  });
+
+  it('duplicates a question right below, and changes to the copy leave the original alone', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole('button', { name: 'Single choice' }));
+    await user.type(screen.getByRole('textbox', { name: 'Option 1 text' }), 'Motor');
+    await user.click(screen.getByRole('radio', { name: 'Set option 1 as correct' }));
+    await user.click(screen.getByRole('button', { name: 'Duplicate question 1' }));
+
+    const [original, copy] = screen.getAllByRole('textbox', { name: 'Option 1 text' });
+    expect(copy).toHaveValue('Motor');
+    expect(screen.getAllByRole('radio', { name: 'Set option 1 as correct' })[1]).toBeChecked();
+    await user.type(copy, ' driver');
+    expect(copy).toHaveValue('Motor driver');
+    expect(original).toHaveValue('Motor');
   });
 
   it('creates a template atomically with a text blueprint and no client IDs', async () => {
@@ -480,7 +496,7 @@ describe('AssignmentTemplateForm', () => {
     expect(within(preview).getByText(/Write a response/)).toBeInTheDocument();
     expect(within(preview).getByText(/Upload work/)).toBeInTheDocument();
     expect(
-      within(preview).getByText('PDF or image, up to 2 files, 10 MiB each', { exact: false }),
+      within(preview).getByText(/Up to 2 files · PDF, JPG, PNG, or WebP · 10 MiB each/),
     ).toBeInTheDocument();
     expect(within(preview).getByText('Knowledge')).toBeInTheDocument();
     expect(preview.querySelector('[aria-label*="correct" i]')).not.toBeInTheDocument();

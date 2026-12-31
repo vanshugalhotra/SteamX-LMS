@@ -28,7 +28,7 @@ export function TemplateStatusDialog({
   onConfirm,
   onCancel,
 }: TemplateStatusDialogProps) {
-  const name = template ? `“${template.title}”` : 'this template';
+  const name = template ? `“${template.title}”` : 'this assignment';
   const usedIn = template && usedInLabel(template);
   let reactivateNote = 'You can reactivate it later.';
   if (template?.status === 'DRAFT' && incomplete !== false) {
@@ -38,7 +38,7 @@ export function TemplateStatusDialog({
   }
   let action = 'Activate';
   let description =
-    "Teachers will be able to copy this template. Check the questions and correct answers first. Later edits won't reach copies teachers have already made, and it can't go back to Draft.";
+    "Teachers will be able to copy this assignment. Check the questions and correct answers first. Later edits won't reach copies teachers have already made, and it can't go back to Draft.";
   if (nextStatus === 'ARCHIVED') {
     action = 'Archive';
     description = [
@@ -51,7 +51,7 @@ export function TemplateStatusDialog({
       .join(' ');
   } else if (template?.status === 'ARCHIVED') {
     action = 'Reactivate';
-    description = 'Teachers will be able to copy this template again.';
+    description = 'Teachers will be able to copy this assignment again.';
   }
 
   return (

@@ -1,20 +1,34 @@
-// Editor side panel: block outline, student-view summary and short how-to notes.
-import { useMemo, type CSSProperties } from 'react';
+// Editor side panel: block outline, contents-list progress and a few tips.
+import { useMemo, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
-import { LessonIcon } from '@/components/lesson-content/lesson-icons';
+import { LessonIcon, type LessonIconName } from '@/components/lesson-content/lesson-icons';
 import { MIN_CONTENTS_HEADINGS } from '@/components/lesson-content/LessonContentView';
+import { plural } from '@/lib/plural';
 import { scrollToElement } from '@/lib/scroll';
-import { blockAnchorId, countDocHeadings, getBlockLabel, getRichTextDoc } from '../model/blocks';
+import {
+  BLOCK_META,
+  blockAnchorId,
+  countDocHeadings,
+  getBlockLabel,
+  getRichTextDoc,
+} from '../model/blocks';
 import type { LessonContent, LessonContentBlock } from '../model/types';
 
 const OUTLINE_LABEL_MAX = 48;
 
-const OUTLINE_TONE: Partial<Record<LessonContentBlock['type'], string>> = {
-  ACCORDION: 'var(--lx-t5)',
-  IMAGE: 'var(--lx-c5)',
-  VIDEO: 'var(--lx-m5)',
-  PDF: 'var(--lx-y5)',
-};
+const TIPS: { icon: LessonIconName; text: ReactNode }[] = [
+  {
+    icon: 'plus',
+    text: (
+      <>
+        Type <kbd>/</kbd> in a text block to add anything. Keep typing to search.
+      </>
+    ),
+  },
+  { icon: 'grip', text: 'Drag a block by its handle, or use the arrows, to move it.' },
+  { icon: 'duplicate', text: 'Duplicate places a copy right below the block.' },
+  { icon: 'trash', text: 'Removing a block keeps its file in the Asset Library.' },
+];
 
 function nodeText(node: JSONContent): string {
   return (node.text ?? '') + (node.content ?? []).map(nodeText).join(' ');
@@ -57,7 +71,6 @@ export function LessonEditorSidebar({
   selectedId,
   invalidAnchorIds,
   onSelect,
-  onPreview,
 }: {
   blocks: LessonContentBlock[];
   assets: LessonContent['assets'];
@@ -65,27 +78,26 @@ export function LessonEditorSidebar({
   /** Top-level blocks that hold something blocking the save. */
   invalidAnchorIds: ReadonlySet<string>;
   onSelect: (id: string) => void;
-  onPreview: () => void;
 }) {
   const headingCount = useMemo(() => countDocHeadings(blocks), [blocks]);
 
+  const hasContents = headingCount >= MIN_CONTENTS_HEADINGS;
+
   return (
-    <aside>
-      <section className="le-cd">
-        <h2>Outline</h2>
+    <aside className="le-side" aria-label="Lesson overview">
+      <section className="le-cd le-cd-outline">
+        <header>
+          <h2>Outline</h2>
+          {blocks.length > 0 && <span className="le-mt">{plural(blocks.length, 'block')}</span>}
+        </header>
         {blocks.length ? (
-          <nav aria-label="Block outline">
+          <nav aria-label="Block outline" className="scrollbar-subtle">
             <ol className="le-ol">
               {blocks.map((block) => (
                 <li key={block.id}>
                   <a
                     href={`#${blockAnchorId(block.id)}`}
                     aria-current={selectedId === block.id ? 'location' : undefined}
-                    style={
-                      OUTLINE_TONE[block.type]
-                        ? ({ '--k': OUTLINE_TONE[block.type] } as CSSProperties)
-                        : undefined
-                    }
                     // A plain hash link would add a history entry the router does not know about.
                     onClick={(event) => {
                       event.preventDefault();
@@ -94,8 +106,10 @@ export function LessonEditorSidebar({
                       if (target) scrollToElement(target);
                     }}
                   >
-                    <i aria-hidden="true" />
-                    <span>{outlineLabel(block, assets)}</span>
+                    <span className="le-tp" data-tone={block.type} aria-hidden="true">
+                      <LessonIcon name={BLOCK_META[block.type]?.icon ?? 'text'} />
+                    </span>
+                    <span className="le-ol-name">{outlineLabel(block, assets)}</span>
                     {invalidAnchorIds.has(block.id) && <LessonIcon name="warning" />}
                   </a>
                 </li>
@@ -105,36 +119,26 @@ export function LessonEditorSidebar({
         ) : (
           <p className="le-mt m-0">Blocks you add will be listed here.</p>
         )}
+        <div className="le-toc" data-on={hasContents}>
+          <LessonIcon name={hasContents ? 'check' : 'contents'} />
+          <p>
+            <b>{hasContents ? 'Contents list is on' : 'No contents list yet'}</b>
+            {hasContents
+              ? `Students see it at the top, built from ${plural(headingCount, 'heading')}.`
+              : `Shows from ${String(MIN_CONTENTS_HEADINGS)} headings, ${String(headingCount)} so far.`}
+          </p>
+        </div>
       </section>
       <section className="le-cd">
-        <h2>Student view</h2>
-        <p className="le-mt m-0">
-          A table of contents is built from the lesson’s headings and shown automatically when there
-          are {String(MIN_CONTENTS_HEADINGS)} or more.{' '}
-          <b className="font-semibold text-[var(--lx-ink)]">
-            This lesson has {String(headingCount)} {headingCount === 1 ? 'heading' : 'headings'}
-            {headingCount < MIN_CONTENTS_HEADINGS ? ', so no contents list yet.' : '.'}
-          </b>
-        </p>
-        <button type="button" className="lx-btn lx-btn-gh mt-2.5 w-full" onClick={onPreview}>
-          <LessonIcon name="eye" />
-          Preview
-        </button>
-      </section>
-      <section className="le-cd">
-        <h2>Quick insert</h2>
-        <p className="le-mt m-0">
-          Type <kbd>/</kbd> at the start of a line, or after a space, to insert any block or
-          element. Keep typing to search.
-        </p>
-      </section>
-      <section className="le-cd">
-        <h2>Move, duplicate, remove</h2>
-        <p className="le-mt m-0">
-          Drag the handle or use the arrows to reorder. Duplicate places a copy right below the
-          block. Removing a block takes it out of this lesson only. The file stays in the Asset
-          Library.
-        </p>
+        <h2>Tips</h2>
+        <ul className="le-tips">
+          {TIPS.map(({ icon, text }) => (
+            <li key={icon}>
+              <LessonIcon name={icon} />
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
       </section>
     </aside>
   );

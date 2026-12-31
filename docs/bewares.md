@@ -49,9 +49,9 @@ Except for resubmission, these actions only hide work. They don't delete it.
 | Asset               | File type                       | Upload a new asset                          |
 | Subscription        | School, course, start date      | Revoke it and create a new one              |
 | Delivery            | School, course, academic year   | Deactivate it and create a new one          |
-| Assignment template | Course, linked module or lesson | Archive it and create a new one             |
+| Assignment          | Course, linked module or lesson | Archive it and create a new one             |
 
-Published content and active templates can't go back to Draft.
+Published content and active assignments can't go back to Draft.
 
 ## Deleting
 
@@ -62,10 +62,10 @@ Only unused records can be deleted, and a delete can't be undone.
 | School   | Users, subscriptions or deliveries                    | Set it to Inactive               |
 | Class    | Students, including inactive ones                     | Move the students first          |
 | User     | Any activity                                          | Set them to Inactive             |
-| Course   | Modules, subscriptions, deliveries or templates       | Archive it                       |
-| Module   | Lessons, assignments or templates                     | Remove them first, or archive it |
-| Lesson   | Content, releases, progress, assignments or templates | Clear its content, or archive it |
-| Template | Copies made by teachers                               | Archive it                       |
+| Course   | Modules, subscriptions, deliveries or assignments     | Archive it                       |
+| Module   | Lessons or assignments                                | Remove them first, or archive it |
+| Lesson   | Content, releases, progress or assignments            | Clear its content, or archive it |
+| Assignment | Copies made by teachers                             | Archive it                       |
 | Delivery | Assignments or students, even removed ones            | Deactivate it                    |
 
 - "Permanently delete school data" removes all of a school's users, work and grades.
@@ -130,13 +130,13 @@ PowerPoint is not supported. Save it as a PDF.
 - When you add many students, one failure means none are added.
 - When you change teachers, add the new one before you remove the old one.
 
-## Assignment templates
+## Assignments
 
-- Check everything before you activate a template. Later edits don't reach copies teachers already made.
+- Check everything before you activate an assignment. Later edits don't reach copies teachers already made.
 - Mark the correct answer for every multiple-choice question. None is selected by default.
 - Multiple-choice questions can't be mixed with other types or have a rubric.
 - File questions allow 1 file of 10 MB by default. The maximum is 5 files of 25 MB each.
-- Save your changes before you archive a template.
+- Save your changes before you archive an assignment.
 
 ## Dashboard
 

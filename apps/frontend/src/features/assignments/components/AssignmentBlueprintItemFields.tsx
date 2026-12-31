@@ -1,14 +1,13 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
-import type { AsyncOption } from '@/components/ui/async-select';
-import { AsyncSelect } from '@/components/ui/async-select';
-import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 import type { AssignmentAllowedFileType, AssignmentDefaults } from '../model/types';
-import type { ClientBlueprintItem } from '../model/blueprint';
+import { SHORT_ANSWER_LENGTH, type ClientBlueprintItem } from '../model/blueprint';
 
 function fileTypeSelectionKey(types: AssignmentAllowedFileType[]) {
   const ordered = (['PDF', 'IMAGE'] as const).filter((type) => types.includes(type));
@@ -22,8 +21,10 @@ const FILE_TYPE_OPTIONS: {
 }[] = [
   { value: 'PDF', label: 'PDF only', types: ['PDF'] },
   { value: 'IMAGE', label: 'Image only', types: ['IMAGE'] },
-  { value: 'PDF+IMAGE', label: 'PDF & Image', types: ['PDF', 'IMAGE'] },
+  { value: 'PDF+IMAGE', label: 'PDF or image', types: ['PDF', 'IMAGE'] },
 ];
+
+const errorClass = 'text-sm text-danger-ink';
 
 // An emptied number field stays empty (NaN) instead of turning into 0. Validation rejects it.
 const numberValue = (value: number) => (Number.isNaN(value) ? '' : value);
@@ -50,7 +51,7 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
 
   return (
     <>
-      <FormField label="Question (required)" error={errors[`item-${String(index)}-prompt`]}>
+      <FormField label="Question" required error={errors[`item-${String(index)}-prompt`]}>
         {(aria) =>
           item.type === 'SINGLE_CHOICE' ? (
             <Input
@@ -81,17 +82,18 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
         }
       </FormField>
       {item.type === 'SINGLE_CHOICE' && (
-        <div className="grid gap-2.5">
-          <p className="text-[12.5px] font-semibold text-gray-500">
-            Answer options. Select one correct answer.
-          </p>
+        <div className="space-y-2.5">
+          <div>
+            <p className="text-sm font-medium text-neutral-800">Answer options</p>
+            <p className="text-sm text-neutral-600">Select the circle next to the correct one.</p>
+          </div>
           {item.options.map((option, optionIndex) => (
             <div key={optionIndex}>
-              <div className="grid gap-2.5 sm:grid-cols-[22px_1fr_38px]">
+              <div className="flex items-center gap-2.5">
                 <input
                   type="radio"
                   name={`correct-${item.clientId}`}
-                  className="mt-3 size-5.5 accent-[#2B8F81]"
+                  className="size-5 shrink-0 cursor-pointer accent-success focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
                   aria-label={`Set option ${String(optionIndex + 1)} as correct`}
                   checked={option.isCorrect}
                   onChange={() => {
@@ -102,27 +104,39 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
                     onChange({ ...item, options });
                   }}
                 />
-                <Input
-                  aria-label={`Option ${String(optionIndex + 1)} text`}
-                  aria-invalid={Boolean(
-                    errors[`item-${String(index)}-option-${String(optionIndex)}`],
+                <div className="relative min-w-0 flex-1">
+                  <Input
+                    className={cn(option.isCorrect && 'border-success bg-success-tint pr-20')}
+                    aria-label={`Option ${String(optionIndex + 1)} text`}
+                    aria-invalid={Boolean(
+                      errors[`item-${String(index)}-option-${String(optionIndex)}`],
+                    )}
+                    value={option.text}
+                    placeholder={`Option ${String(optionIndex + 1)}`}
+                    maxLength={limits.options.textMaxLength}
+                    onChange={(event) => {
+                      const options = [...item.options];
+                      options[optionIndex] = {
+                        ...options[optionIndex],
+                        text: event.target.value,
+                      };
+                      onChange({ ...item, options });
+                    }}
+                  />
+                  {option.isCorrect && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-success-ink"
+                    >
+                      Correct
+                    </span>
                   )}
-                  value={option.text}
-                  placeholder={`Option ${String(optionIndex + 1)}`}
-                  maxLength={limits.options.textMaxLength}
-                  onChange={(event) => {
-                    const options = [...item.options];
-                    options[optionIndex] = {
-                      ...options[optionIndex],
-                      text: event.target.value,
-                    };
-                    onChange({ ...item, options });
-                  }}
-                />
+                </div>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="ghost"
                   size="icon"
+                  className="hover:bg-danger-tint hover:text-danger-ink"
                   aria-label={`Remove option ${String(optionIndex + 1)}`}
                   disabled={item.options.length <= limits.options.min}
                   onClick={() => {
@@ -132,23 +146,23 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
                     onChange({ ...item, options });
                   }}
                 >
-                  <Trash2 className="size-4" />
+                  <Trash2 aria-hidden="true" />
                 </Button>
               </div>
               {errors[`item-${String(index)}-option-${String(optionIndex)}`] && (
-                <p className="mt-1 text-xs text-danger">
+                <p className={cn(errorClass, 'mt-1 pl-7.5')}>
                   {errors[`item-${String(index)}-option-${String(optionIndex)}`]}
                 </p>
               )}
             </div>
           ))}
           {errors[`item-${String(index)}-options`] && (
-            <p data-invalid className="text-xs text-danger">
+            <p data-invalid className={errorClass}>
               {errors[`item-${String(index)}-options`]}
             </p>
           )}
           {errors[`item-${String(index)}-correct`] && (
-            <p data-invalid className="text-xs text-danger">
+            <p data-invalid className={errorClass}>
               {errors[`item-${String(index)}-correct`]}
             </p>
           )}
@@ -160,8 +174,9 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
           {item.options.length < limits.options.max && (
             <Button
               type="button"
-              variant="secondary"
-              className="w-fit"
+              variant="ghostPrimary"
+              size="sm"
+              className="ml-5"
               onClick={() => {
                 onChange({
                   ...item,
@@ -169,7 +184,7 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
                 });
               }}
             >
-              <Plus className="size-4" /> Add option
+              <Plus aria-hidden="true" /> Add option
             </Button>
           )}
         </div>
@@ -177,45 +192,60 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
       {item.type === 'TEXT' && (
         <FormField label="Response size" error={errors[`item-${String(index)}-config`]}>
           {(aria) => (
-            <AsyncSelect
+            <Select
               {...aria}
-              value={String(item.config?.maxLength ?? limits.text.maxLength)}
-              initialLabel={
-                (item.config?.maxLength ?? limits.text.maxLength) === 500
-                  ? 'Short answer'
-                  : (item.config?.maxLength ?? limits.text.maxLength) === limits.text.maxLength
-                    ? 'Paragraph'
-                    : `Custom (${String(item.config?.maxLength ?? limits.text.maxLength)} characters)`
+              className="w-full sm:w-80"
+              value={
+                item.config?.maxLength === SHORT_ANSWER_LENGTH
+                  ? SHORT_ANSWER_LENGTH
+                  : limits.text.maxLength
               }
-              placeholder="Select response size"
-              onChange={(value) => {
-                // Clearing or typing in the search box sends '', which is not a size.
-                if (value) onChange({ ...item, config: { maxLength: Number(value) } });
+              onChange={(event) => {
+                onChange({ ...item, config: { maxLength: Number(event.target.value) } });
               }}
-              useSearch={(search) =>
-                staticOptionSearch(
-                  [
-                    { value: '500', label: 'Short answer' },
-                    { value: String(limits.text.maxLength), label: 'Paragraph' },
-                    ...((item.config?.maxLength ?? limits.text.maxLength) !== 500 &&
-                    (item.config?.maxLength ?? limits.text.maxLength) !== limits.text.maxLength
-                      ? [
-                          {
-                            value: String(item.config?.maxLength ?? limits.text.maxLength),
-                            label: `Custom (${String(item.config?.maxLength ?? limits.text.maxLength)} characters)`,
-                          },
-                        ]
-                      : []),
-                  ] satisfies AsyncOption[],
-                  search,
-                )
-              }
-            />
+            >
+              <option value={SHORT_ANSWER_LENGTH}>
+                {`Short answer (up to ${String(SHORT_ANSWER_LENGTH)} characters)`}
+              </option>
+              <option value={limits.text.maxLength}>
+                {`Paragraph (up to ${limits.text.maxLength.toLocaleString()} characters)`}
+              </option>
+            </Select>
           )}
         </FormField>
       )}
       {item.type === 'FILE_UPLOAD' && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-x-4 sm:grid-cols-3">
+          <FormField
+            label="Accepted files"
+            help="What students can upload"
+            error={errors[`item-${String(index)}-types`]}
+          >
+            {(aria) => {
+              const selected = fileTypeSelectionKey(item.config.allowedTypes);
+              return (
+                <Select
+                  {...aria}
+                  className="w-full"
+                  value={selected}
+                  onChange={(event) => {
+                    const option = FILE_TYPE_OPTIONS.find(
+                      ({ value }) => value === event.target.value,
+                    );
+                    if (!option) return;
+                    onChange({ ...item, config: { ...item.config, allowedTypes: option.types } });
+                  }}
+                >
+                  {selected === '' && <option value="">Choose a file type</option>}
+                  {FILE_TYPE_OPTIONS.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              );
+            }}
+          </FormField>
           <FormField
             label="Maximum files"
             help={`Up to ${String(limits.fileUpload.maxFiles)}`}
@@ -258,45 +288,6 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
               />
             )}
           </FormField>
-          <div className="sm:col-span-2">
-            <FormField label="Accepted files" error={errors[`item-${String(index)}-types`]}>
-              {(aria) => {
-                const selectionKey = fileTypeSelectionKey(item.config.allowedTypes);
-                const selectedOption = FILE_TYPE_OPTIONS.find(
-                  (option) => option.value === selectionKey,
-                );
-                return (
-                  <AsyncSelect
-                    {...aria}
-                    value={selectionKey}
-                    initialLabel={selectedOption?.label}
-                    placeholder="Select accepted files"
-                    onChange={(value) => {
-                      const option = FILE_TYPE_OPTIONS.find(
-                        (candidate) => candidate.value === value,
-                      );
-                      onChange({
-                        ...item,
-                        config: {
-                          ...item.config,
-                          allowedTypes: option?.types ?? [],
-                        },
-                      });
-                    }}
-                    useSearch={(search) =>
-                      staticOptionSearch(
-                        FILE_TYPE_OPTIONS.map((option) => ({
-                          value: option.value,
-                          label: option.label,
-                        })),
-                        search,
-                      )
-                    }
-                  />
-                );
-              }}
-            </FormField>
-          </div>
         </div>
       )}
     </>

@@ -17,8 +17,8 @@ export function CourseDeleteDialog({ course, open, onDeleted, onClose }: CourseD
       open={open}
       resource="Course"
       name={course.title}
-      description="Only a course with no modules, subscriptions, deliveries or assignment templates can be deleted."
-      inUseMessage="This course has modules, subscriptions, deliveries or assignment templates, so it cannot be deleted. Archive it instead."
+      description="Only a course with no modules, subscriptions, deliveries or assignments can be deleted."
+      inUseMessage="This course has modules, subscriptions, deliveries or assignments, so it cannot be deleted. Archive it instead."
       onDelete={() => remove.mutateAsync(course.id)}
       onDeleted={onDeleted}
       onClose={onClose}

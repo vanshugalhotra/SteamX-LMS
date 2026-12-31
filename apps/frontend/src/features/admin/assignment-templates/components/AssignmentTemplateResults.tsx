@@ -1,32 +1,24 @@
-import {
-  Archive,
-  Check,
-  ClipboardList,
-  Copy,
-  Eye,
-  FileText,
-  Pencil,
-  RotateCcw,
-  Trash2,
-} from 'lucide-react';
+import { Archive, Check, ClipboardList, Copy, Eye, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
-import { ActionMenu } from '@/components/ui/action-menu';
+import { ActionMenu, type MenuAction } from '@/components/ui/action-menu';
 import { Alert } from '@/components/ui/alert';
 import { ButtonLink } from '@/components/ui/button-link';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { Button } from '@/components/ui/button';
 import { DeleteDialog } from '@/components/ui/delete-dialog';
 import { ErrorState } from '@/components/ui/error-state';
 import type { PageChangeOptions, Paginated } from '@/lib/pagination';
 import { PATHS } from '@/lib/paths';
 import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import { contentsLabel } from '@/features/assignments/model/labels';
+import { getCourseAccent } from '@/lib/course-accent';
+import { plural } from '@/lib/plural';
+import { cn } from '@/lib/utils';
 import { useReturnState } from '@/lib/use-return-state';
-import { attachedToLabel, usedInLabel } from '../model/template-display';
+import { attachedToLabel } from '../model/template-display';
 import type { AssignmentTemplateSummary } from '@/features/assignments/model/types';
 import { useDeleteAssignmentTemplate, useUpdateAssignmentTemplateStatus } from '../queries';
 import { formatDate } from '@/lib/date-helper';
@@ -78,136 +70,148 @@ export function AssignmentTemplateResults({
         status: selected.status,
       });
       const activated =
-        selected.template.status === 'ARCHIVED' ? 'Template reactivated' : 'Template activated';
-      toast.success(selected.status === 'ACTIVE' ? activated : 'Template archived');
+        selected.template.status === 'ARCHIVED' ? 'Assignment reactivated' : 'Assignment activated';
+      toast.success(selected.status === 'ACTIVE' ? activated : 'Assignment archived');
     } catch (error) {
       setStatusFailure({ error, templateId: selected.template.id });
     }
     setSelected(null);
   };
 
+  const menuActions = (template: AssignmentTemplateSummary): MenuAction[] => {
+    const archived = template.status === 'ARCHIVED';
+    const changeStatus = (status: 'ACTIVE' | 'ARCHIVED') => {
+      setStatusFailure(null);
+      setSelected({ template, status });
+    };
+    const actions: MenuAction[] = [
+      {
+        label: archived ? 'View' : 'Edit',
+        icon: archived ? Eye : Pencil,
+        onSelect: () =>
+          void navigate(PATHS.admin.assignmentTemplateEdit(template.id), { state: returnState }),
+      },
+    ];
+    if (template.status !== 'ACTIVE') {
+      actions.push({
+        label: archived ? 'Reactivate' : 'Activate',
+        icon: archived ? RotateCcw : Check,
+        disabled: updateStatus.isPending || template.itemCount === 0,
+        onSelect: () => {
+          changeStatus('ACTIVE');
+        },
+      });
+    }
+    actions.push({
+      label: 'Duplicate',
+      icon: Copy,
+      onSelect: () =>
+        void navigate(`${PATHS.admin.assignmentTemplateNew}?copyFrom=${template.id}`, {
+          state: returnState,
+        }),
+    });
+    if (!archived) {
+      actions.push({
+        label: 'Archive',
+        icon: Archive,
+        danger: true,
+        onSelect: () => {
+          changeStatus('ARCHIVED');
+        },
+      });
+    }
+    if (template.status !== 'ACTIVE' && !template.deliveryCount) {
+      actions.push({
+        label: 'Delete',
+        icon: Trash2,
+        danger: true,
+        onSelect: () => {
+          setTemplateToDelete(template);
+        },
+      });
+    }
+    return actions;
+  };
+
   const columns: DataTableColumn<AssignmentTemplateSummary>[] = [
     {
       key: 'title',
-      header: 'Template',
-      width: 'minmax(12rem, 2fr)',
-      mobileLabel: true,
+      header: 'Assignment',
+      width: 'minmax(14rem, 2.2fr)',
       cell: (template) => (
-        <div className="wrap-anywhere">
-          <p className="font-semibold text-neutral-900">{template.title}</p>
-          <p className="mt-0.5 text-xs text-neutral-600">{attachedToLabel(template)}</p>
-          <p className="mt-0.5 text-xs text-neutral-600">
-            {[contentsLabel(template), usedInLabel(template)].filter(Boolean).join(' · ')}
-          </p>
+        <div className="flex min-w-0 items-center gap-3 @max-3xl:pr-12">
+          {/* The colour of its course, as on the course card. */}
+          <span
+            aria-hidden="true"
+            className={cn(
+              'grid size-10 shrink-0 place-items-center rounded-lg',
+              getCourseAccent(template.courseId),
+            )}
+          >
+            <ClipboardList className="size-5" strokeWidth={1.75} />
+          </span>
+          <div className="min-w-0">
+            <p className="line-clamp-2 font-semibold wrap-anywhere text-neutral-900">
+              {template.title}
+            </p>
+            <p className="mt-0.5 text-xs text-neutral-600">{contentsLabel(template)}</p>
+          </div>
         </div>
       ),
     },
     {
       key: 'course',
       header: 'Course',
-      width: 'minmax(9rem, 1.4fr)',
+      width: 'minmax(10rem, 1.6fr)',
       mobileLabel: true,
       className: 'wrap-anywhere',
-      cell: (template) => template.courseTitle,
+      cell: (template) => (
+        <>
+          {template.courseTitle}
+          <span className="mt-0.5 block text-xs text-neutral-600">{attachedToLabel(template)}</span>
+        </>
+      ),
+    },
+    {
+      key: 'usedIn',
+      header: 'Used in',
+      width: 'minmax(6.5rem, .8fr)',
+      mobileLabel: true,
+      cell: ({ deliveryCount = 0 }) =>
+        deliveryCount > 0 ? (
+          plural(deliveryCount, 'delivery', 'deliveries')
+        ) : (
+          <span className="text-neutral-600">Not used yet</span>
+        ),
     },
     {
       key: 'status',
       header: 'Status',
-      width: '7rem',
-      mobileLabel: true,
+      width: 'minmax(5.5rem, .6fr)',
       cell: (template) => <TemplateStatusBadge status={template.status} />,
     },
     {
       key: 'updated',
-      header: 'Last updated',
-      width: '8rem',
+      header: 'Updated',
+      width: 'minmax(6.5rem, .7fr)',
       mobileLabel: true,
-      cell: (template) => formatDate(template.updatedAt, 'en'),
+      cell: (template) => formatDate(template.updatedAt, 'en-GB'),
     },
     {
-      key: 'action',
+      key: 'actions',
       interactive: true,
       header: '',
-      width: '15rem',
-      mobileLabel: false,
-      cell: (template) => {
-        const archived = template.status === 'ARCHIVED';
-        const OpenIcon = archived ? Eye : Pencil;
-        const ActivateIcon = archived ? RotateCcw : Check;
-        const changeStatus = (status: 'ACTIVE' | 'ARCHIVED') => {
-          setStatusFailure(null);
-          setSelected({ template, status });
-        };
-        return (
-          <div className="flex items-center gap-1.5 @3xl:justify-end">
-            <ButtonLink
-              to={PATHS.admin.assignmentTemplateEdit(template.id)}
-              state={returnState}
-              variant="secondary"
-              size="sm"
-              aria-label={`${archived ? 'View' : 'Edit'} ${template.title}`}
-            >
-              <OpenIcon className="size-3.5" aria-hidden="true" />
-              {archived ? 'View' : 'Edit'}
-            </ButtonLink>
-            {template.status !== 'ACTIVE' && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={updateStatus.isPending || template.itemCount === 0}
-                onClick={() => {
-                  changeStatus('ACTIVE');
-                }}
-              >
-                <ActivateIcon className="size-3.5" aria-hidden="true" />
-                {archived ? 'Reactivate' : 'Activate'}
-              </Button>
-            )}
-            <ActionMenu
-              label={`More actions for ${template.title}`}
-              actions={[
-                {
-                  label: 'Duplicate',
-                  icon: Copy,
-                  onSelect: () =>
-                    void navigate(`${PATHS.admin.assignmentTemplateNew}?copyFrom=${template.id}`, {
-                      state: returnState,
-                    }),
-                },
-                ...(archived
-                  ? []
-                  : [
-                      {
-                        label: 'Archive',
-                        icon: Archive,
-                        onSelect: () => {
-                          changeStatus('ARCHIVED');
-                        },
-                      },
-                    ]),
-                ...(template.status === 'ACTIVE' || template.deliveryCount
-                  ? []
-                  : [
-                      {
-                        label: 'Delete',
-                        icon: Trash2,
-                        danger: true,
-                        onSelect: () => {
-                          setTemplateToDelete(template);
-                        },
-                      },
-                    ]),
-              ]}
-            />
-          </div>
-        );
-      },
+      width: 'auto',
+      // On a phone it sits beside the title.
+      className: '@max-3xl:absolute @max-3xl:top-3.5 @max-3xl:right-3 @3xl:justify-self-end',
+      cell: (template) => (
+        <ActionMenu label={`Actions for ${template.title}`} actions={menuActions(template)} />
+      ),
     },
   ];
 
   return (
-    <section aria-label="Assignment template results" className="space-y-3">
+    <div className="space-y-3">
       {statusFailure &&
         (hasErrorCode(statusFailure.error, API_ERROR_CODE.ASSIGNMENT_BLUEPRINT_INVALID) ? (
           <Alert
@@ -218,20 +222,21 @@ export function AssignmentTemplateResults({
                 variant="secondary"
                 size="sm"
               >
-                Open template
+                Open assignment
               </ButtonLink>
             }
           >
-            This template isn&apos;t finished.
+            This assignment isn&apos;t finished. Complete every question, then activate it.
           </Alert>
         ) : (
           <ErrorState error={statusFailure.error} />
         ))}
-      <div className="flex items-center gap-2 text-sm font-semibold text-brand-navy">
-        <FileText className="size-4" aria-hidden="true" />
-        Templates
-      </div>
-      <ListResults data={data} isRefreshing={isRefreshing} onPageChange={onPageChange}>
+      <ListResults
+        label="Assignments"
+        data={data}
+        isRefreshing={isRefreshing}
+        onPageChange={onPageChange}
+      >
         <DataTable
           columns={columns}
           rows={data?.items}
@@ -244,22 +249,17 @@ export function AssignmentTemplateResults({
           emptyMessage={
             <ListEmptyState
               icon={ClipboardList}
-              plural="templates"
-              description="Teachers copy templates into their own deliveries."
-              add={{ label: 'Create first template', to: PATHS.admin.assignmentTemplateNew }}
+              plural="assignments"
+              description="Create quizzes and tasks here. Teachers copy them into their own deliveries."
+              add={{ label: 'Add first assignment', to: PATHS.admin.assignmentTemplateNew }}
               hasFilters={hasFilters}
               onClearFilters={onClearFilters}
             />
           }
           error={error}
-          loadingLabel="Loading assignment templates"
+          loadingLabel="Loading assignments"
         />
       </ListResults>
-      {!isPending && data && data.items.length > 0 ? (
-        <p role="status" className="sr-only">
-          Showing {data.items.length} assignment templates.
-        </p>
-      ) : null}
       <TemplateStatusDialog
         nextStatus={selected?.status ?? null}
         template={selected?.template}
@@ -274,10 +274,10 @@ export function AssignmentTemplateResults({
       {templateToDelete && (
         <DeleteDialog
           open
-          resource="Template"
+          resource="Assignment"
           name={templateToDelete.title}
-          description="Only a template that no teacher has copied can be deleted."
-          inUseMessage={`Teachers have already copied this template, so it can't be deleted.${
+          description="Only an assignment that no teacher has copied can be deleted."
+          inUseMessage={`Teachers have already copied this assignment, so it can't be deleted.${
             templateToDelete.status === 'DRAFT' ? ' Archive it instead.' : ''
           }`}
           onDelete={() => remove.mutateAsync(templateToDelete.id)}
@@ -286,6 +286,6 @@ export function AssignmentTemplateResults({
           }}
         />
       )}
-    </section>
+    </div>
   );
 }

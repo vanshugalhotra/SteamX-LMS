@@ -194,6 +194,8 @@ function CreateForm({
           courseName={delivery.course.title}
           items={content.items}
           rubric={content.rubric}
+          dueAt={details.dueAt}
+          allowResubmission={details.allowResubmission}
         />
       )}
       {/* Hidden, not removed, so switched-off rubric text survives a look at the preview. */}

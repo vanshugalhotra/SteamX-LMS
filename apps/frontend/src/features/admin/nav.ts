@@ -110,7 +110,7 @@ export const ADMIN_NAV: NavGroup[] = [
         label: 'Assignments',
         icon: 'assignments',
         to: PATHS.admin.assignmentTemplates,
-        keywords: 'template quiz',
+        keywords: 'quiz questions homework',
       },
     ],
   },
@@ -146,7 +146,7 @@ export const ADMIN_EXTRA_ACTIONS: { label: string; group: string; icon: IconName
   { label: 'Add course', group: 'Courses & Lessons', icon: 'courses', to: PATHS.admin.courseNew },
   { label: 'Upload asset', group: 'Asset Library', icon: 'assets', to: PATHS.admin.assetUpload },
   {
-    label: 'Add assignment template',
+    label: 'Add assignment',
     group: 'Assignments',
     icon: 'assignments',
     to: PATHS.admin.assignmentTemplateNew,

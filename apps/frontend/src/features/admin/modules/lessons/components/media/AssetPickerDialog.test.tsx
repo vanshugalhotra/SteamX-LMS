@@ -39,7 +39,15 @@ function renderPicker(items: Asset[] = [handout]) {
     error: null,
   });
   const onSelect = vi.fn();
-  render(<AssetPickerDialog assetType="PDF" label="PDF" onSelect={onSelect} onClose={vi.fn()} />);
+  render(
+    <AssetPickerDialog
+      assetType="PDF"
+      title="Choose a PDF"
+      confirmLabel="Use PDF"
+      onSelect={onSelect}
+      onClose={vi.fn()}
+    />,
+  );
   return { onSelect };
 }
 

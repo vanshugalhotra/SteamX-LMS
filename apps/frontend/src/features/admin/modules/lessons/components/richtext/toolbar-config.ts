@@ -80,15 +80,15 @@ export const CALLOUT_ICONS = {
 
 // Swatch colours for the palette names the backend stores; they match lesson-content.css.
 export const TEXT_COLOR_SWATCHES = {
-  gray: '#4f4e66',
-  red: '#b42318',
-  orange: '#9a4b00',
-  green: '#1d6b5b',
-  blue: '#1d4ed8',
+  gray: 'var(--color-neutral-600)',
+  red: 'var(--color-danger)',
+  orange: 'var(--color-accent-ink)',
+  green: 'var(--color-success-ink)',
+  blue: 'var(--color-primary)',
 } as const;
 
 export const HIGHLIGHT_SWATCHES = {
-  yellow: '#fce7a6',
-  green: '#cdebe3',
-  pink: '#fad4dc',
+  yellow: 'var(--color-yellow-200)',
+  green: 'var(--color-teal-200)',
+  pink: 'var(--color-magenta-200)',
 } as const;

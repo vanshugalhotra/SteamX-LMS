@@ -4,11 +4,18 @@ import type {
   AssignmentRubricCategory,
 } from './types';
 
+/** The two sizes of a written answer. A paragraph uses the longest answer the API allows. */
+export const SHORT_ANSWER_LENGTH = 500;
+const PARAGRAPH_LENGTH = 20_000;
+
 export type ClientBlueprintItem = AssignmentBlueprintItem & { clientId: string };
 
 export function temporaryBlueprintId() {
   return `item-${crypto.randomUUID()}`;
 }
+
+/** The element of a question in the editor, to scroll to it. */
+export const questionAnchorId = (clientId: string) => `question-${clientId}`;
 
 export function normalizeRubric(rubric: unknown): AssignmentRubricCategory[] | null {
   if (!Array.isArray(rubric) || rubric.length !== 4) return null;
@@ -58,7 +65,12 @@ export function normalizeBlueprintItems(items: unknown[] = []): ClientBlueprintI
         clientId: temporaryBlueprintId(),
         type: 'TEXT',
         prompt: typeof value.prompt === 'string' ? value.prompt : '',
-        config: { maxLength: typeof config.maxLength === 'number' ? config.maxLength : 20000 },
+        config: {
+          maxLength:
+            typeof config.maxLength === 'number' && config.maxLength <= SHORT_ANSWER_LENGTH
+              ? SHORT_ANSWER_LENGTH
+              : PARAGRAPH_LENGTH,
+        },
       });
     } else if (value.type === 'FILE_UPLOAD') {
       const config =

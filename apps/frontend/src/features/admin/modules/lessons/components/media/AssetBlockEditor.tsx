@@ -398,7 +398,8 @@ export function AssetBlockEditor({
       {picking && (
         <AssetPickerDialog
           assetType={meta.assetType}
-          label={meta.label}
+          title={`Choose ${withArticle}`}
+          confirmLabel={`Use ${noun}`}
           onSelect={onPick}
           onClose={() => {
             flushSync(() => {
