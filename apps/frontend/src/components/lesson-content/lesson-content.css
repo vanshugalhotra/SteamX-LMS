@@ -426,10 +426,18 @@
   background:
     linear-gradient(90deg, var(--lx-app) 30%, transparent) left / 40px 100% no-repeat local,
     linear-gradient(270deg, var(--lx-app) 30%, transparent) right / 40px 100% no-repeat local,
-    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--lx-ink) 16%, transparent), transparent) left / 12px 100%
-      no-repeat scroll,
-    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--lx-ink) 16%, transparent), transparent) right / 12px
-      100% no-repeat scroll;
+    radial-gradient(
+        farthest-side at 0 50%,
+        color-mix(in srgb, var(--lx-ink) 16%, transparent),
+        transparent
+      )
+      left / 12px 100% no-repeat scroll,
+    radial-gradient(
+        farthest-side at 100% 50%,
+        color-mix(in srgb, var(--lx-ink) 16%, transparent),
+        transparent
+      )
+      right / 12px 100% no-repeat scroll;
   font-size: 13px;
 }
 .lesson-rich-text :is(th, td) {

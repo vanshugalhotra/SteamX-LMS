@@ -173,10 +173,8 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   TEACHER_ALREADY_ASSIGNED: 'This teacher is already assigned to this delivery.',
   ASSIGNMENT_BLUEPRINT_INVALID: "This assignment isn't finished. Complete every question first.",
   ASSIGNMENT_TEMPLATE_ARCHIVED: 'Archived assignments are read-only.',
-  ASSIGNMENT_TEMPLATE_COURSE_ARCHIVED:
-    'Assignments cannot be created for archived courses.',
-  ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION:
-    'This assignment status change is not allowed.',
+  ASSIGNMENT_TEMPLATE_COURSE_ARCHIVED: 'Assignments cannot be created for archived courses.',
+  ASSIGNMENT_TEMPLATE_INVALID_STATUS_TRANSITION: 'This assignment status change is not allowed.',
   ASSIGNMENT_AUTO_GRADED:
     'Multiple-choice assignments are auto-graded and cannot be graded manually.',
   ASSIGNMENT_CONTENT_LOCKED: 'This assignment content is locked and cannot be changed.',

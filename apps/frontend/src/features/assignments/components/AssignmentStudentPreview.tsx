@@ -119,7 +119,9 @@ export function AssignmentStudentPreview({
       </Alert>
       <header className="space-y-2">
         <h2 className={pageTitleClass}>{title.trim() || 'Untitled assignment'}</h2>
-        <p className="text-sm text-neutral-600">{courseName?.trim() || 'No course selected'}</p>
+        <p className="text-sm text-neutral-600">
+          {courseName?.trim() ? courseName : 'No course selected'}
+        </p>
         <p className="text-sm text-neutral-700">{facts.join(' · ')}</p>
         <Badge variant="warning">To do</Badge>
       </header>

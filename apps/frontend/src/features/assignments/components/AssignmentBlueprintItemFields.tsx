@@ -190,11 +190,15 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
         </div>
       )}
       {item.type === 'TEXT' && (
-        <FormField label="Response size" error={errors[`item-${String(index)}-config`]}>
+        <FormField
+          label="Response size"
+          help="Longest answer, in characters"
+          error={errors[`item-${String(index)}-config`]}
+        >
           {(aria) => (
             <Select
               {...aria}
-              className="w-full sm:w-80"
+              className="w-full sm:w-64"
               value={
                 item.config?.maxLength === SHORT_ANSWER_LENGTH
                   ? SHORT_ANSWER_LENGTH
@@ -205,10 +209,10 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
               }}
             >
               <option value={SHORT_ANSWER_LENGTH}>
-                {`Short answer (up to ${String(SHORT_ANSWER_LENGTH)} characters)`}
+                {`Short answer (max ${String(SHORT_ANSWER_LENGTH)})`}
               </option>
               <option value={limits.text.maxLength}>
-                {`Paragraph (up to ${limits.text.maxLength.toLocaleString()} characters)`}
+                {`Paragraph (max ${limits.text.maxLength.toLocaleString()})`}
               </option>
             </Select>
           )}

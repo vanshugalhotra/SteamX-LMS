@@ -579,7 +579,11 @@
 /* Editor media frame: teal stand-in while there is nothing to show. */
 .le-vf {
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--lx-t5), color-mix(in srgb, var(--lx-t5) 70%, var(--color-white)));
+  background: linear-gradient(
+    135deg,
+    var(--lx-t5),
+    color-mix(in srgb, var(--lx-t5) 70%, var(--color-white))
+  );
 }
 .le-pg {
   display: grid;

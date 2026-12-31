@@ -39,17 +39,17 @@ Except for resubmission, these actions only hide work. They don't delete it.
 
 ## Cannot be changed later
 
-| Record              | Fixed after creation            | If it is wrong                              |
-| ------------------- | ------------------------------- | ------------------------------------------- |
-| School              | School code                     | Create a new school                         |
-| Class               | School                          | Delete it while empty and create it again   |
-| Teacher, student    | School, role                    | Create a new account, deactivate the old    |
-| Module              | Course                          | Create a new one, delete or archive the old |
-| Lesson              | Module                          | Create a new one, delete or archive the old |
-| Asset               | File type                       | Upload a new asset                          |
-| Subscription        | School, course, start date      | Revoke it and create a new one              |
-| Delivery            | School, course, academic year   | Deactivate it and create a new one          |
-| Assignment          | Course, linked module or lesson | Archive it and create a new one             |
+| Record           | Fixed after creation            | If it is wrong                              |
+| ---------------- | ------------------------------- | ------------------------------------------- |
+| School           | School code                     | Create a new school                         |
+| Class            | School                          | Delete it while empty and create it again   |
+| Teacher, student | School, role                    | Create a new account, deactivate the old    |
+| Module           | Course                          | Create a new one, delete or archive the old |
+| Lesson           | Module                          | Create a new one, delete or archive the old |
+| Asset            | File type                       | Upload a new asset                          |
+| Subscription     | School, course, start date      | Revoke it and create a new one              |
+| Delivery         | School, course, academic year   | Deactivate it and create a new one          |
+| Assignment       | Course, linked module or lesson | Archive it and create a new one             |
 
 Published content and active assignments can't go back to Draft.
 
@@ -57,16 +57,16 @@ Published content and active assignments can't go back to Draft.
 
 Only unused records can be deleted, and a delete can't be undone.
 
-| Record   | Can't be deleted if it has                            | Do this instead                  |
-| -------- | ----------------------------------------------------- | -------------------------------- |
-| School   | Users, subscriptions or deliveries                    | Set it to Inactive               |
-| Class    | Students, including inactive ones                     | Move the students first          |
-| User     | Any activity                                          | Set them to Inactive             |
-| Course   | Modules, subscriptions, deliveries or assignments     | Archive it                       |
-| Module   | Lessons or assignments                                | Remove them first, or archive it |
-| Lesson   | Content, releases, progress or assignments            | Clear its content, or archive it |
-| Assignment | Copies made by teachers                             | Archive it                       |
-| Delivery | Assignments or students, even removed ones            | Deactivate it                    |
+| Record     | Can't be deleted if it has                        | Do this instead                  |
+| ---------- | ------------------------------------------------- | -------------------------------- |
+| School     | Users, subscriptions or deliveries                | Set it to Inactive               |
+| Class      | Students, including inactive ones                 | Move the students first          |
+| User       | Any activity                                      | Set them to Inactive             |
+| Course     | Modules, subscriptions, deliveries or assignments | Archive it                       |
+| Module     | Lessons or assignments                            | Remove them first, or archive it |
+| Lesson     | Content, releases, progress or assignments        | Clear its content, or archive it |
+| Assignment | Copies made by teachers                           | Archive it                       |
+| Delivery   | Assignments or students, even removed ones        | Deactivate it                    |
 
 - "Permanently delete school data" removes all of a school's users, work and grades.
 - If a school delete shows an error, check whether the school is still listed before you try again.

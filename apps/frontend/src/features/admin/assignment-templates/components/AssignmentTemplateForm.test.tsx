@@ -310,8 +310,8 @@ describe('AssignmentTemplateForm', () => {
       itemTypes: ['TEXT'],
       hasRubric: false,
       allowResubmission: true,
-      createdAt: '',
-      updatedAt: '',
+      createdAt: '2026-11-02T00:00:00.000Z',
+      updatedAt: '2026-11-02T00:00:00.000Z',
       createdById: null,
       blueprint: {
         items: [{ type: 'TEXT', prompt: 'Explain', config: { maxLength: 500 } }],
@@ -344,8 +344,8 @@ describe('AssignmentTemplateForm', () => {
       itemTypes: ['TEXT'],
       hasRubric: true,
       allowResubmission: false,
-      createdAt: '',
-      updatedAt: '',
+      createdAt: '2026-11-02T00:00:00.000Z',
+      updatedAt: '2026-11-02T00:00:00.000Z',
       createdById: null,
       deliveryCount,
       blueprint: {
@@ -420,8 +420,8 @@ describe('AssignmentTemplateForm', () => {
       itemTypes: ['TEXT'],
       hasRubric: false,
       allowResubmission: false,
-      createdAt: '',
-      updatedAt: '',
+      createdAt: '2026-11-02T00:00:00.000Z',
+      updatedAt: '2026-11-02T00:00:00.000Z',
       createdById: null,
       blueprint: {
         items: [{ type: 'TEXT', prompt: 'Explain', config: { maxLength: 500 } }],
@@ -457,8 +457,8 @@ describe('AssignmentTemplateForm', () => {
         itemTypes: ['SINGLE_CHOICE', 'TEXT', 'FILE_UPLOAD'],
         hasRubric: true,
         allowResubmission: false,
-        createdAt: '',
-        updatedAt: '',
+        createdAt: '2026-11-02T00:00:00.000Z',
+        updatedAt: '2026-11-02T00:00:00.000Z',
         createdById: null,
         blueprint: {
           items: [
