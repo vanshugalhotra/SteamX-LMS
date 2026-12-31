@@ -12,7 +12,7 @@ const OPEN_STATES = ['IN_PROGRESS', 'NOTHING_RELEASED', 'UP_TO_DATE'] as const;
 /** Ended courses sit under their own heading, so their titles are one level lower. */
 const HEADINGS = { 2: { own: 'h2', nested: 'h3' }, 3: { own: 'h3', nested: 'h4' } } as const;
 
-/** `details` adds the description, year and ended-course progress. Cards also work without it. */
+/** `details` adds the year and ended-course progress. Cards also work without it. */
 export function StudentCourseCards({
   courses,
   details,

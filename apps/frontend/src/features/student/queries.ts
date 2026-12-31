@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { courseThumbnailKey, type CourseThumbnailKey } from '@/components/course/course-thumbnails';
 import {
   completeStudentLesson,
   fetchStudentDeliveryOutline,
@@ -112,7 +113,7 @@ export function useAllStudentCourses() {
   });
 }
 
-export function useStudentGradeHistory(deliveryId: string, enabled = true) {
+export function useStudentGradeHistory(deliveryId: string) {
   return useQuery({
     queryKey: studentGradeKeys.delivery(deliveryId),
     queryFn: async (): Promise<StudentGradeHistory> => {
@@ -123,7 +124,7 @@ export function useStudentGradeHistory(deliveryId: string, enabled = true) {
       ]);
       return { grades, assignments, outline };
     },
-    enabled: Boolean(deliveryId && enabled),
+    enabled: Boolean(deliveryId),
     retry: false,
   });
 }
@@ -131,7 +132,7 @@ export function useStudentGradeHistory(deliveryId: string, enabled = true) {
 export interface StudentAssignmentListItem extends StudentAssignmentSummary {
   deliveryId: string;
   courseTitle: string;
-  sectionLabel: string;
+  thumbnail: CourseThumbnailKey;
   moduleTitle: string | undefined;
   lessonTitle: string | undefined;
 }
@@ -232,7 +233,7 @@ export function useStudentAssignmentList() {
         ...assignment,
         deliveryId: course.deliveryId,
         courseTitle: course.course.title,
-        sectionLabel: course.label,
+        thumbnail: courseThumbnailKey(course.course),
         moduleTitle: module?.title,
         lessonTitle: lesson?.title,
       };

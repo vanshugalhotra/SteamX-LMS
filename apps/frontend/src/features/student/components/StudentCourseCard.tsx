@@ -1,20 +1,15 @@
 /**
- * One course as a card. The progress ring is the thumbnail. The header colour says where the student
- * is: yellow is not started, coral is in progress, teal is all done, grey is nothing to open. Apart
- * from that, blue is what to click and red is late work.
+ * One course as a card. The top has the picture and colour that teachers see for it too, and opens the
+ * course. Below it are the two things a student comes for, each with its own link: the next lesson and
+ * the work that is due.
  */
-import {
-  ArrowRight,
-  BookOpen,
-  CircleCheck,
-  ClipboardList,
-  Hourglass,
-  Lock,
-  type LucideIcon,
-} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ArrowRight, Star } from 'lucide-react';
 import { Link } from 'react-router';
-import { Badge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button-variants';
+import { CourseCover } from '@/components/course/CourseCover';
+import { CourseTint } from '@/components/course/CourseTint';
+import { COURSE_THUMBNAILS, courseThumbnailKey } from '@/components/course/course-thumbnails';
+import { PortalIcon, type IconName } from '@/components/PortalIcon';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
 import { describeDueDate } from '@/lib/due-date';
 import { PATHS } from '@/lib/paths';
@@ -24,171 +19,200 @@ import { getProgressPercentage } from '../model/course-progress';
 import type { StudentDashboardCourse } from '../model/dashboard-types';
 import type { StudentLearningCourse } from '../model/types';
 
-interface CourseLook {
-  label: string;
-  header: string;
-  ring: string;
-  /** Shown instead of the ring when there is nothing to open. */
-  icon?: LucideIcon;
-}
-
-const LOOKS = {
-  notStarted: { label: 'Not started', header: 'bg-yellow-500', ring: 'stroke-yellow-500' },
-  inProgress: { label: 'In progress', header: 'bg-coral-500', ring: 'stroke-coral-500' },
-  upToDate: { label: 'Up to date', header: 'bg-teal-500', ring: 'stroke-teal-500' },
-  noLessons: {
-    label: 'No lessons yet',
-    header: 'bg-neutral-300',
-    ring: 'stroke-neutral-400',
-    icon: Hourglass,
-  },
-  ended: {
-    label: 'Access ended',
-    header: 'bg-neutral-300',
-    ring: 'stroke-neutral-400',
-    icon: Lock,
-  },
-} satisfies Record<string, CourseLook>;
-
-function getLook({ state, completedLessons }: StudentDashboardCourse): CourseLook {
-  if (state === 'ACCESS_ENDED') return LOOKS.ended;
-  if (state === 'NOTHING_RELEASED') return LOOKS.noLessons;
-  if (state === 'UP_TO_DATE') return LOOKS.upToDate;
-  return completedLessons === 0 ? LOOKS.notStarted : LOOKS.inProgress;
-}
-
 const isPastDue = (dueAt: string | null) => dueAt !== null && new Date(dueAt) < new Date();
 
 /** `nextDueAt` is the earliest date only, so late work must not read as if all of it is late. */
-function describeWork({ assignmentsToDo, nextDueAt }: StudentDashboardCourse) {
+function describeDue({ assignmentsToDo, nextDueAt }: StudentDashboardCourse) {
   const due = describeDueDate(nextDueAt);
-  const detail =
-    assignmentsToDo > 1 && isPastDue(nextDueAt) ? `oldest was ${due.replace('Due', 'due')}` : due;
-  return `${plural(assignmentsToDo, 'assignment')} to do · ${detail}`;
+  return assignmentsToDo > 1 && isPastDue(nextDueAt)
+    ? `Oldest was ${due.replace('Due', 'due')}`
+    : due;
 }
 
-/** The thumbnail: same size and place on every card. */
-function CourseThumbnail({
+function CourseProgress({
   title,
+  completed,
+  total,
   percent,
-  look,
+  barClass,
 }: {
   title: string;
+  completed: number;
+  total: number;
   percent: number;
-  look: CourseLook;
+  barClass: string;
 }) {
-  const Icon = look.icon;
-  if (Icon) {
-    return (
-      <span className="grid size-22 shrink-0 sm:size-24 place-items-center rounded-full bg-white text-neutral-700">
-        <Icon className="size-8 sm:size-10" strokeWidth={1.75} aria-hidden="true" />
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <p className="text-neutral-800">
+          {completed} of {total} released lessons done
+        </p>
+        <span
+          aria-hidden="true"
+          className="flex shrink-0 items-center gap-1 font-heading font-semibold text-neutral-900"
+        >
+          {/* The gold star that ends the progress bar on the course page. */}
+          {completed === total && (
+            <Star className="size-5 fill-yellow-500 text-secondary" strokeWidth={1.5} />
+          )}
+          {percent}%
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={`${title} progress`}
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="mt-2 h-2.5 overflow-hidden rounded-full bg-white"
+      >
+        <span
+          className={cn('block h-full rounded-full', barClass)}
+          style={{ width: `${String(percent)}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** The two colours of a course that its rows use. */
+interface CourseColors {
+  sky: string;
+  solid: string;
+}
+
+const NO_COLOR = 'fill-neutral-300';
+
+/** A row below the coloured top. Without `to` it only says something and cannot be opened. */
+function CourseRow({
+  to,
+  icon,
+  tone,
+  arrowClass,
+  children,
+}: {
+  to?: string;
+  icon: IconName;
+  /** The second colour of the icon. */
+  tone: string;
+  arrowClass?: string;
+  children: ReactNode;
+}) {
+  const className = 'flex min-h-16 min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-sm';
+  const content = (
+    <>
+      <PortalIcon name={icon} tone={tone} className="size-10 [&>svg]:size-8" />
+      <span className="min-w-0 flex-1">{children}</span>
+    </>
+  );
+  if (!to) return <div className={className}>{content}</div>;
+  return (
+    <Link
+      to={to}
+      className={cn(
+        className,
+        'group transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none',
+      )}
+    >
+      {content}
+      <span
+        aria-hidden="true"
+        className={cn('grid size-9 shrink-0 place-items-center rounded-full', arrowClass)}
+      >
+        <ArrowRight
+          className="size-4 transition-transform motion-safe:group-hover:translate-x-0.5"
+          strokeWidth={2}
+        />
       </span>
+    </Link>
+  );
+}
+
+const rowTitleClass = 'line-clamp-2 wrap-break-word font-semibold text-neutral-900';
+const rowHintClass = 'block text-xs text-neutral-600';
+
+function LessonRow({
+  course,
+  isNext,
+  colors: { sky, solid },
+}: {
+  course: StudentDashboardCourse;
+  isNext: boolean;
+  colors: CourseColors;
+}) {
+  const { completedLessons, courseTitle, deliveryId, nextLesson, state } = course;
+
+  if (nextLesson) {
+    return (
+      <CourseRow
+        to={PATHS.student.lesson(deliveryId, nextLesson.lessonId)}
+        icon="courses"
+        tone={solid}
+        // Navy, because blue clashes with most course colours.
+        arrowClass={isNext ? 'bg-secondary text-secondary-foreground' : cn(sky, 'text-neutral-900')}
+      >
+        <span className={rowHintClass}>
+          {completedLessons === 0 ? 'Start with' : 'Carry on with'}
+        </span>{' '}
+        <span className={rowTitleClass}>{nextLesson.title}</span>
+        <span className="sr-only"> in {courseTitle}</span>
+      </CourseRow>
+    );
+  }
+  if (state === 'NOTHING_RELEASED') {
+    return (
+      <CourseRow icon="courses" tone={NO_COLOR}>
+        <span className={rowTitleClass}>No lessons yet</span>
+        <span className={rowHintClass}>Your teacher hasn&apos;t released any lessons yet.</span>
+      </CourseRow>
     );
   }
   return (
-    <div
-      role="progressbar"
-      aria-label={`${title} progress`}
-      aria-valuenow={percent}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      className="relative grid size-22 shrink-0 sm:size-24 place-items-center rounded-full bg-white"
-    >
-      <svg viewBox="0 0 88 88" className="absolute inset-0 -rotate-90" aria-hidden="true">
-        <circle cx="44" cy="44" r="35" fill="none" strokeWidth="8" className="stroke-neutral-200" />
-        {percent > 0 && (
-          <circle
-            cx="44"
-            cy="44"
-            r="35"
-            fill="none"
-            strokeWidth="8"
-            strokeLinecap="round"
-            pathLength={100}
-            strokeDasharray={`${String(percent)} 200`}
-            className={look.ring}
-          />
-        )}
-      </svg>
-      <span
-        aria-hidden="true"
-        className="relative font-heading text-base font-semibold text-neutral-900 sm:text-lg"
-      >
-        {percent}%
-      </span>
-    </div>
+    // The medal keeps its own gold.
+    <CourseRow icon="grades" tone="fill-yellow-500">
+      <span className={rowTitleClass}>All lessons done</span>
+      <span className={rowHintClass}>Your teacher may release more.</span>
+    </CourseRow>
   );
 }
 
-/** Same height and place on every card, so a row of cards lines up. */
-function CourseFooter({
+function AssignmentsRow({
   course,
-  completed,
-  isNext,
+  colors: { sky, solid },
 }: {
   course: StudentDashboardCourse;
-  completed: number;
-  isNext: boolean;
+  colors: CourseColors;
 }) {
-  const { courseTitle, deliveryId, nextLesson, state } = course;
-  const action = completed === 0 ? 'Start' : 'Continue';
+  const { assignmentsToDo, courseTitle, deliveryId, nextDueAt } = course;
 
+  if (assignmentsToDo === 0) {
+    return (
+      <CourseRow icon="assignments" tone={NO_COLOR}>
+        <span className="text-neutral-600">No assignments to do</span>
+      </CourseRow>
+    );
+  }
   return (
-    <div className="flex min-h-20 min-w-0 items-center justify-between gap-3 border-t border-border pt-4 text-sm text-neutral-600">
-      {state === 'ACCESS_ENDED' ? (
-        <p className="flex items-center gap-2">
-          <Lock className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          Ask your teacher.
-        </p>
-      ) : nextLesson ? (
-        <>
-          <p className="min-w-0">
-            <span className="block text-xs">Next lesson</span>
-            <span className="line-clamp-2 wrap-break-word font-medium text-neutral-900">
-              {nextLesson.title}
-            </span>
-          </p>
-          <Link
-            to={PATHS.student.lesson(deliveryId, nextLesson.lessonId)}
-            aria-label={`${action} ${courseTitle}: ${nextLesson.title}`}
-            className={cn(
-              buttonVariants({ variant: isNext ? 'default' : 'secondary' }),
-              'relative z-10',
-            )}
-          >
-            {action}
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </>
-      ) : (
-        <>
-          {state === 'UP_TO_DATE' ? (
-            <p className="flex min-w-0 items-center gap-2">
-              <CircleCheck
-                className="size-4 shrink-0 text-teal-700"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              All lessons done
-            </p>
-          ) : (
-            <p className="min-w-0">Your teacher hasn&apos;t released any lessons yet.</p>
-          )}
-          {/* The title link covers the card, so this is only a visual cue. */}
-          <span
-            aria-hidden="true"
-            className="inline-flex shrink-0 items-center gap-1 font-medium text-primary"
-          >
-            Open
-            <ArrowRight className="size-4" />
-          </span>
-        </>
-      )}
-    </div>
+    <CourseRow
+      // The Assignments page, showing only this course.
+      to={`${PATHS.student.assignments}?course=${deliveryId}`}
+      icon="assignments"
+      tone={solid}
+      arrowClass={cn(sky, 'text-neutral-900')}
+    >
+      <span className={rowTitleClass}>
+        {plural(assignmentsToDo, 'assignment')} to do
+        <span className="sr-only"> in {courseTitle}</span>
+      </span>
+      <span className={cn(rowHintClass, isPastDue(nextDueAt) && 'font-medium text-danger-ink')}>
+        {describeDue(course)}
+      </span>
+    </CourseRow>
   );
 }
 
-/** `details` adds the description, year and ended-course progress. The card also works without it. */
+/** `details` adds the year and the progress of an ended course. The card also works without it. */
 export function StudentCourseCard({
   course,
   details,
@@ -198,96 +222,82 @@ export function StudentCourseCard({
   course: StudentDashboardCourse;
   details: StudentLearningCourse | undefined;
   heading: 'h2' | 'h3' | 'h4';
-  /** The one course to carry on with. Only this card gets the primary button. */
+  /** The one course to carry on with. Only its lesson gets the dark arrow. */
   isNext?: boolean;
 }) {
   const { courseTitle, deliveryId } = course;
+  const thumbnail = courseThumbnailKey({ id: course.courseId, thumbnail: course.courseThumbnail });
+  const colors = COURSE_THUMBNAILS[thumbnail];
   const ended = course.state === 'ACCESS_ENDED';
   // The dashboard sends no progress for ended courses; the course list still has it.
   const completed = ended ? (details?.completedLessons ?? 0) : course.completedLessons;
   const total = ended ? (details?.totalLessons ?? 0) : course.releasedLessons;
   const percent = ended ? getProgressPercentage(completed, total) : course.progressPercent;
-  const look = getLook(course);
 
   return (
     <article
       className={cn(
-        'group relative isolate flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white',
-        !ended && 'transition hover:border-primary hover:shadow-sm motion-reduce:transition-none',
+        'flex min-w-0 flex-col rounded-lg border border-border bg-white',
+        !ended && 'transition-colors hover:border-neutral-400 motion-reduce:transition-none',
       )}
     >
-      <div
-        className={cn(
-          'flex h-40 shrink-0 min-w-0 items-center gap-4 p-4 text-neutral-900 sm:h-44 sm:p-5',
-          look.header,
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className="absolute -top-10 -right-8 size-28 rounded-full bg-white/20"
-        />
-        <CourseThumbnail title={courseTitle} percent={percent} look={look} />
-        {/* Not `relative`: the title link must cover the whole card. */}
-        <div className="z-1 min-w-0 flex-1">
-          <div className="flex flex-wrap gap-1">
-            <Badge className="bg-white text-neutral-900">{look.label}</Badge>
-            {isNext && <Badge className="bg-primary-tint text-primary-dark">Up next</Badge>}
-          </div>
-          <Heading
-            title={courseTitle}
-            className="mt-2 line-clamp-3 wrap-break-word text-base leading-snug font-semibold text-heading sm:text-lg sm:leading-snug"
-          >
-            {ended ? (
-              courseTitle
-            ) : (
-              <Link
-                to={PATHS.student.course(deliveryId)}
-                className={cn(
-                  stretchedLinkClass,
-                  'group-hover:underline group-hover:underline-offset-4',
-                )}
-              >
-                {courseTitle}
-              </Link>
-            )}
-          </Heading>
-          <p className="mt-1 wrap-break-word text-xs sm:text-sm">
-            {[course.deliveryLabel, details?.academicYear].filter(Boolean).join(' · ')}
-          </p>
-        </div>
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
-        {details?.course.description && (
-          <p className="line-clamp-2 wrap-break-word text-sm text-neutral-600">
-            {details.course.description}
-          </p>
-        )}
-        <div className="mt-auto space-y-3 text-sm font-medium text-neutral-700">
-          {total > 0 && (
-            <p className="flex items-start gap-2">
-              <BookOpen className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>
-                {completed} of {total} released lessons done
-              </span>
-            </p>
-          )}
-          {course.assignmentsToDo > 0 && (
-            <p
-              className={cn(
-                'flex items-start gap-2',
-                isPastDue(course.nextDueAt) && 'text-danger-ink',
-              )}
+      <div className="group relative isolate flex flex-1 flex-col gap-4 rounded-t-lg p-4">
+        <CourseTint className={cn('opacity-50', ended ? 'bg-neutral-200' : colors.sky)} />
+        <div className="flex min-w-0 items-center gap-4">
+          <CourseCover
+            thumbnail={thumbnail}
+            muted={ended}
+            className="size-20 shrink-0 rounded-lg"
+          />
+          <div className="min-w-0 flex-1">
+            <Heading
+              title={courseTitle}
+              className="line-clamp-2 wrap-break-word text-lg leading-snug font-semibold text-heading"
             >
-              <ClipboardList
-                className="mt-0.5 size-4 shrink-0"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <span className="min-w-0 wrap-break-word">{describeWork(course)}</span>
+              {ended ? (
+                courseTitle
+              ) : (
+                <Link
+                  to={PATHS.student.course(deliveryId)}
+                  className={cn(
+                    stretchedLinkClass,
+                    'group-hover:underline group-hover:underline-offset-4 focus-visible:after:-outline-offset-2',
+                  )}
+                >
+                  {courseTitle}
+                </Link>
+              )}
+            </Heading>
+            <p className="mt-0.5 wrap-break-word text-sm text-neutral-700">
+              {[course.deliveryLabel, details?.academicYear].filter(Boolean).join(' · ')}
             </p>
-          )}
+          </div>
         </div>
-        <CourseFooter course={course} completed={completed} isNext={isNext} />
+        {total > 0 && (
+          // At the bottom, so the bars of a row of cards line up.
+          <div className="mt-auto">
+            <CourseProgress
+              title={courseTitle}
+              completed={completed}
+              total={total}
+              percent={percent}
+              barClass={ended ? 'bg-neutral-400' : colors.bar}
+            />
+          </div>
+        )}
+      </div>
+      <div className="p-2">
+        {ended ? (
+          <CourseRow icon="resets" tone={NO_COLOR}>
+            <span className={rowTitleClass}>Access ended</span>
+            <span className={rowHintClass}>Ask your teacher. Your work is kept.</span>
+          </CourseRow>
+        ) : (
+          <>
+            <LessonRow course={course} isNext={isNext} colors={colors} />
+            <AssignmentsRow course={course} colors={colors} />
+          </>
+        )}
       </div>
     </article>
   );

@@ -48,7 +48,7 @@ folder with a raw-SQL repository. List shapes and caps are in Swagger.
   can't sign in to catch up.
 - **To-grade has two shapes.** `assignments` has one item per assignment. `items` (one per submission)
   is deprecated: remove it once the frontend no longer reads it. `total` counts submissions. The teacher
-  sidebar shows it next to Assignments.
+  sidebar shows it next to Assignments. The student sidebar does the same with the `total` of open work.
 - **Students-attention can carry both reasons.** `lastActivityAt` is also set on an overdue row when the
   student is inactive. It is the last lesson completion or the enrollment date, not a sign-in.
 - **Student courses carry open work.** `assignmentsToDo` and `nextDueAt` use the same rule as the

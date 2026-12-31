@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { fetchStudentSubmissionFileDownload } from '../../api/api';
@@ -41,6 +42,7 @@ export function SubmittedFiles({
               className="h-auto min-h-11 max-w-full py-2 wrap-anywhere whitespace-normal"
               onClick={() => void download(file.id)}
             >
+              <Download aria-hidden="true" />
               Download {file.filename}
             </Button>
           </li>

@@ -173,7 +173,16 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
   },
 };
 
-export function PortalIcon({ name, className }: { name: IconName; className?: string }) {
+export function PortalIcon({
+  name,
+  tone,
+  className,
+}: {
+  name: IconName;
+  /** A `fill-*` class that takes the place of the icon's own colour, e.g. a course's. */
+  tone?: string;
+  className?: string;
+}) {
   const { fill, accent, lines } = ICONS[name];
 
   return (
@@ -186,7 +195,7 @@ export function PortalIcon({ name, className }: { name: IconName; className?: st
         strokeLinejoin="round"
         className="size-5.5 stroke-neutral-900 transition-transform motion-safe:group-hover:-rotate-6 motion-safe:group-hover:scale-110"
       >
-        <g className={cn('stroke-none', fill)} transform="translate(1.8 1.8)">
+        <g className={cn('stroke-none', tone ?? fill)} transform="translate(1.8 1.8)">
           {accent}
         </g>
         {lines}

@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatDate } from '@/lib/date-helper';
@@ -38,7 +37,7 @@ const mockedOutline = vi.mocked(fetchStudentDeliveryOutline);
 
 const robotics: StudentLearningCourse = {
   deliveryId: '11111111-1111-1111-1111-111111111111',
-  course: { id: 'course-1', title: 'Robotics', description: null },
+  course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' }, description: null },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
   totalLessons: 4,
@@ -49,14 +48,19 @@ const robotics: StudentLearningCourse = {
 const creativeCoding: StudentLearningCourse = {
   ...robotics,
   deliveryId: '22222222-2222-2222-2222-222222222222',
-  course: { id: 'course-2', title: 'Creative Coding', description: null },
+  course: {
+    id: 'course-2',
+    title: 'Creative Coding',
+    thumbnail: { key: 'robot' },
+    description: null,
+  },
   label: 'Grade 6 Green',
 };
 
 const inactiveCourse: StudentLearningCourse = {
   ...robotics,
   deliveryId: '33333333-3333-3333-3333-333333333333',
-  course: { id: 'course-3', title: 'Digital Art', description: null },
+  course: { id: 'course-3', title: 'Digital Art', thumbnail: { key: 'robot' }, description: null },
   subscriptionActive: false,
 };
 
@@ -115,7 +119,7 @@ const grades: StudentAssignmentGrades = {
 
 const outline: StudentLearningOutline = {
   deliveryId: robotics.deliveryId,
-  course: { id: robotics.course.id, title: robotics.course.title },
+  course: robotics.course,
   modules: [
     {
       id: 'module-sensors',
@@ -158,15 +162,19 @@ describe('Student grades page', () => {
     mockedGrades.mockResolvedValue(grades);
     renderPage();
 
-    const total = await screen.findByRole('row', { name: /Total average/ });
-    expect(within(total).getByRole('cell', { name: 'Q' })).toBeInTheDocument();
-    expect(within(total).getByRole('cell', { name: '82%' })).toBeInTheDocument();
-    expect(within(total).getByText('1 of 2 graded')).toBeInTheDocument();
-    const row = screen.getByRole('row', { name: /Sensor quiz/ });
-    expect(within(row).getByRole('cell', { name: 'Z' })).toBeInTheDocument();
-    expect(within(row).getByRole('cell', { name: '61%' })).toBeInTheDocument();
-    expect(within(row).getByText(formatDate('2026-12-12T12:00:00.000Z'))).toBeInTheDocument();
-    expect(screen.getByText('Specific feedback from the teacher.')).toBeInTheDocument();
+    const summary = await screen.findByRole('region', { name: 'Robotics' });
+    expect(within(summary).getByText('Q')).toBeInTheDocument();
+    expect(within(summary).getByText('82%')).toBeInTheDocument();
+    expect(within(summary).getByText('1 of 2 graded')).toBeInTheDocument();
+    const row = within(screen.getByRole('row', { name: /Sensor quiz/ }));
+    expect(row.getByRole('cell', { name: 'Z' })).toBeInTheDocument();
+    expect(row.getByRole('cell', { name: '61%' })).toBeInTheDocument();
+    expect(
+      row.getByText(formatDate('2026-12-12T12:00:00.000Z'), { exact: false }),
+    ).toBeInTheDocument();
+    expect(row.getByText('Specific feedback from the teacher.')).toBeInTheDocument();
+    const waiting = within(screen.getByRole('list', { name: 'Not graded yet' }));
+    expect(waiting.getByRole('link', { name: 'Line follower reflection' })).toBeInTheDocument();
     const href = PATHS.student.assignment(robotics.deliveryId, gradedAssignment.id);
     for (const name of ['Sensor quiz', 'Improve and resubmit Sensor quiz']) {
       expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
@@ -187,14 +195,10 @@ describe('Student grades page', () => {
   });
 
   it('explains ended access without asking for its grades', async () => {
-    const user = userEvent.setup();
     mockedCourses.mockResolvedValue([robotics, inactiveCourse]);
-    renderPage();
-    await user.selectOptions(
-      await screen.findByRole('combobox', { name: 'Course' }),
-      inactiveCourse.deliveryId,
-    );
-    expect(await screen.findByText(/Access to this course has ended/)).toBeInTheDocument();
+    renderPage(`/?course=${inactiveCourse.deliveryId}`);
+    expect(await screen.findByText(/Digital Art: access has ended/)).toBeInTheDocument();
+    expect(mockedGrades).toHaveBeenCalledWith(robotics.deliveryId);
     expect(mockedGrades).not.toHaveBeenCalledWith(inactiveCourse.deliveryId);
   });
 });

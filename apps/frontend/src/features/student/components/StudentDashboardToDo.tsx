@@ -1,14 +1,16 @@
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
-import { Badge } from '@/components/ui/badge';
-import { stretchedLinkClass } from '@/components/ui/stretched-link';
+import { CourseCover } from '@/components/course/CourseCover';
+import type { CourseThumbnailKey } from '@/components/course/course-thumbnails';
 import { describeDueDate } from '@/lib/due-date';
 import { PATHS } from '@/lib/paths';
-import { getAssignmentStatus } from '../model/assignment-status';
 import type {
   StudentDashboardAssignment,
   StudentDashboardAssignments,
 } from '../model/dashboard-types';
-import { rowClass } from './student-styles';
+import { StudentDueDate } from './StudentDueDate';
+import { RobotAllDone } from './StudentRobot';
+import { dashboardRowClass } from './student-styles';
 
 const MAX_ROWS = 5;
 
@@ -21,60 +23,61 @@ function describeOverdue({ items, total }: StudentDashboardAssignments) {
   return `${String(overdue)}${mayHaveMore ? '+' : ''} overdue`;
 }
 
-export function StudentDashboardToDo({ data }: { data: StudentDashboardAssignments }) {
-  const { items, total } = data;
-  if (items.length === 0) {
-    return <p className="mt-3 text-sm text-gray-600">All done! Nothing to hand in.</p>;
-  }
+export function StudentDashboardToDo({
+  data,
+  thumbnails,
+}: {
+  data: StudentDashboardAssignments;
+  /** By delivery. Empty until the courses have loaded. */
+  thumbnails: Map<string, CourseThumbnailKey>;
+}) {
+  const { items } = data;
+  if (items.length === 0) return <RobotAllDone title="All done!" />;
 
   return (
     <>
       {items.some(isOverdue) && (
-        <p className="mt-2 text-sm text-gray-600">
-          <strong className="text-danger-ink">{describeOverdue(data)}.</strong> You can still submit
-          late work. It will be marked late.
+        <p className="px-4 pt-3 text-sm text-neutral-600">
+          <strong className="font-semibold text-danger-ink">{describeOverdue(data)}.</strong> You
+          can still submit. It will be marked late.
         </p>
       )}
-      <ul aria-label="Assignments to do" className="mt-4 space-y-3">
+      <ul aria-label="Assignments to do" className="p-2">
         {items.slice(0, MAX_ROWS).map((item) => {
-          const badge = getAssignmentStatus({
-            submissionState: 'NOT_SUBMITTED',
-            dueAt: item.dueAt,
-            submittedAt: null,
-            isLate: isOverdue(item),
-            grade: null,
-          });
+          const thumbnail = thumbnails.get(item.deliveryId);
           return (
-            <li
-              key={item.assignmentId}
-              className={`${rowClass} relative isolate flex items-start justify-between gap-3 hover:bg-gray-50`}
-            >
-              <div className="min-w-0">
-                <h3 className="wrap-break-word text-sm leading-snug font-semibold">
-                  <Link
-                    to={PATHS.student.assignment(item.deliveryId, item.assignmentId)}
-                    className={stretchedLinkClass}
-                  >
+            <li key={item.assignmentId}>
+              <Link
+                to={PATHS.student.assignment(item.deliveryId, item.assignmentId)}
+                className={dashboardRowClass}
+              >
+                <StudentDueDate dueAt={item.dueAt} overdue={isOverdue(item)} />
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="wrap-break-word text-base leading-snug font-semibold text-neutral-900">
                     {item.title}
-                  </Link>
-                </h3>
-                <p className="mt-1 wrap-break-word text-xs text-gray-600">
-                  {item.courseTitle} · {describeDueDate(item.dueAt)}
-                </p>
-              </div>
-              <Badge variant={badge.variant}>{badge.label}</Badge>
+                  </span>{' '}
+                  <span className="flex min-w-0 items-center gap-1.5 text-neutral-600">
+                    {thumbnail && (
+                      <CourseCover thumbnail={thumbnail} className="size-5 shrink-0 rounded-sm" />
+                    )}
+                    <span className="min-w-0 wrap-break-word">{item.courseTitle}</span>
+                  </span>{' '}
+                  <span
+                    className={isOverdue(item) ? 'font-medium text-danger-ink' : 'text-neutral-800'}
+                  >
+                    {describeDueDate(item.dueAt)}
+                  </span>
+                </span>
+                <ArrowRight
+                  className="size-4 shrink-0 self-center text-neutral-900 transition-transform motion-safe:group-hover:translate-x-0.5"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </Link>
             </li>
           );
         })}
       </ul>
-      {total > MAX_ROWS && (
-        <Link
-          to={PATHS.student.assignments}
-          className="mt-4 inline-block rounded-lg text-sm font-medium underline decoration-brand-coral decoration-2 underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
-        >
-          See all {total.toLocaleString()} <span className="sr-only">assignments to do</span>
-        </Link>
-      )}
     </>
   );
 }

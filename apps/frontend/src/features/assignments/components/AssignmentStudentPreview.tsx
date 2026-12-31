@@ -1,17 +1,16 @@
 /** Built from the parts of the real student page, so the preview can't drift away from it. */
 import { useState, type KeyboardEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { cardClass } from '@/components/ui/card-styles';
+import { AssignmentHeader } from '@/features/student/components/submission/AssignmentHeader';
 import { AssignmentInstructions } from '@/features/student/components/submission/AssignmentInstructions';
 import { ChoiceQuestion } from '@/features/student/components/submission/ChoiceQuestion';
 import { FileQuestion } from '@/features/student/components/submission/FileQuestion';
+import { questionListClass } from '@/features/student/components/submission/QuestionCard';
 import { TextQuestion } from '@/features/student/components/submission/TextQuestion';
-import { pageTitleClass, sectionTitleClass } from '@/features/student/components/student-styles';
+import { sectionTitleClass } from '@/features/student/components/student-styles';
 import type { StudentAssignmentItem } from '@/features/student/model/types';
 import { formatDateTime } from '@/lib/date-helper';
-import { plural } from '@/lib/plural';
 import type { ClientBlueprintItem } from '../model/blueprint';
 import type { AssignmentRubricCategory } from '../model/types';
 
@@ -72,13 +71,8 @@ export function AssignmentStudentPreview({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [triedFileId, setTriedFileId] = useState<string | null>(null);
   let due = 'The teacher sets the due date';
-  if (dueAt) due = `Due ${formatDateTime(dueAt)}`;
+  if (dueAt) due = formatDateTime(dueAt);
   else if (dueAt === '') due = 'No due date';
-  const facts = [
-    due,
-    plural(items.length, 'question'),
-    allowResubmission ? 'You can resubmit' : 'You can submit once',
-  ];
 
   const renderQuestion = (item: StudentAssignmentItem) => {
     const shared = { item, disabled: false };
@@ -117,14 +111,16 @@ export function AssignmentStudentPreview({
       <Alert variant="info">
         This is the student&apos;s page. Try the questions if you like: nothing is saved or sent.
       </Alert>
-      <header className="space-y-2">
-        <h2 className={pageTitleClass}>{title.trim() || 'Untitled assignment'}</h2>
-        <p className="text-sm text-neutral-600">
-          {courseName?.trim() ? courseName : 'No course selected'}
-        </p>
-        <p className="text-sm text-neutral-700">{facts.join(' · ')}</p>
-        <Badge variant="warning">To do</Badge>
-      </header>
+      <AssignmentHeader
+        heading="h2"
+        title={title.trim() || 'Untitled assignment'}
+        context={courseName?.trim() ? courseName : 'No course selected'}
+        status={{ label: 'To do', variant: 'warning' }}
+        dueAt={dueAt === '' ? null : (dueAt ?? null)}
+        dueText={due}
+        questionCount={items.length}
+        allowResubmission={allowResubmission}
+      />
       <AssignmentInstructions
         description={description}
         rubric={
@@ -134,16 +130,24 @@ export function AssignmentStudentPreview({
           })) ?? null
         }
       />
-      <section aria-labelledby="preview-questions-title" className={cardClass}>
-        <h2 id="preview-questions-title" className={sectionTitleClass}>
+      <section
+        aria-labelledby="preview-questions-title"
+        className="rounded-lg border border-border bg-white"
+      >
+        <h2
+          id="preview-questions-title"
+          className={`${sectionTitleClass} border-b border-border px-4 py-3 sm:px-6`}
+        >
           Questions
         </h2>
         {items.length > 0 ? (
-          <ol className="mt-4 grid gap-4">{items.map(toStudentItem).map(renderQuestion)}</ol>
+          <ol className={questionListClass}>{items.map(toStudentItem).map(renderQuestion)}</ol>
         ) : (
-          <p className="mt-2 text-sm text-neutral-600">Questions you add will appear here.</p>
+          <p className="p-4 text-sm text-neutral-600 sm:px-6">
+            Questions you add will appear here.
+          </p>
         )}
-        <div className="mt-6 flex sm:justify-end">
+        <div className="flex border-t border-border p-4 sm:justify-end sm:px-6">
           <Button type="button" disabled className="max-sm:w-full">
             Submit assignment
           </Button>

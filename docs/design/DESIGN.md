@@ -24,7 +24,6 @@ Tokens live in `apps/frontend/src/index.css`, the only file with colour values. 
 | `secondary`                            | Brand navy; `brand` buttons on coloured panels                          |
 | `accent`, `-ink`, `-tint`              | Progress and completion moments only                                    |
 | `neutral-50` to `900`                  | Page 50, borders 200, muted text 500 to 600, body 800, headings 900     |
-| `canvas`                               | Page background of the student portal                                   |
 | `success`, `warning`, `danger`, `info` | Status. Solid for icons and borders, `-ink` for text on `-tint`         |
 | `coral`, `teal`, `yellow`, `magenta`   | Category colours that tell things apart. 50 to 200 tints on large areas |
 

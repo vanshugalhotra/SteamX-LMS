@@ -1,34 +1,21 @@
-import { PageTips } from '@/components/ui/page-tips';
 import { ClipboardList } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
-import { Select } from '@/components/ui/select';
 import { useUrlListParams } from '@/lib/use-url-list-params';
+import { StudentCourseFilter } from '../components/StudentCourseFilter';
+import { StudentEndedCourses } from '../components/StudentEndedCourses';
 import { StudentGradeResults } from '../components/StudentGradeResults';
+import { StudentPageBanner } from '../components/StudentPageBanner';
 import { ACCESS_ENDED_MESSAGE, getCourseProblem } from '../model/course-problem';
 import type { StudentLearningCourse } from '../model/types';
 import { useAllStudentCourses, useStudentGradeHistory } from '../queries';
-import { loadingClass, pageClass, pageTitleClass } from '../components/student-styles';
-
-function CourseOptions({ label, courses }: { label: string; courses: StudentLearningCourse[] }) {
-  if (courses.length === 0) return null;
-  return (
-    <optgroup label={label}>
-      {courses.map(({ deliveryId, course, label: section, academicYear }) => (
-        <option key={deliveryId} value={deliveryId}>
-          {course.title} · {section} · {academicYear}
-        </option>
-      ))}
-    </optgroup>
-  );
-}
+import { loadingClass, pageClass } from '../components/student-styles';
 
 function CourseGrades({ course }: { course: StudentLearningCourse }) {
-  const { deliveryId, subscriptionActive } = course;
-  const query = useStudentGradeHistory(deliveryId, subscriptionActive);
+  const query = useStudentGradeHistory(course.deliveryId);
 
-  if (!subscriptionActive || (query.error && getCourseProblem(query.error) === 'ended')) {
+  if (query.error && getCourseProblem(query.error) === 'ended') {
     return (
       <Alert variant="info" title={course.course.title}>
         {ACCESS_ENDED_MESSAGE}
@@ -43,7 +30,10 @@ function CourseGrades({ course }: { course: StudentLearningCourse }) {
         onRetry={() => void query.refetch()}
       />
     ) : (
-      <div role="status" aria-label="Loading grades" className={`${loadingClass} h-44`} />
+      <div role="status" aria-label="Loading grades" className={pageClass}>
+        <div className={`${loadingClass} h-36`} />
+        <div className={`${loadingClass} h-64`} />
+      </div>
     );
   }
   if (query.data.assignments.length === 0) {
@@ -66,51 +56,41 @@ export function StudentGradesPage() {
   const courses = coursesQuery.data ?? [];
   const active = courses.filter((course) => course.subscriptionActive);
   const ended = courses.filter((course) => !course.subscriptionActive);
-  const selected =
-    courses.find(({ deliveryId }) => deliveryId === courseId) ?? active.at(0) ?? ended.at(0);
+  // An old link can name a course that ended or that the student has left.
+  const selected = active.find(({ deliveryId }) => deliveryId === courseId) ?? active.at(0);
 
   return (
     <section className={pageClass} aria-labelledby="student-grades-title">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          {' '}
-          <div className="flex items-center gap-1">
-            <h1 id="student-grades-title" tabIndex={-1} className={pageTitleClass}>
-              Grades
-            </h1>
-            <PageTips tips={TIPS} />
-          </div>
-          <p className="mt-1 text-sm text-neutral-600">
-            Your marks and teacher feedback for each course.
-          </p>
-        </div>
-        {selected && courses.length > 1 && (
-          <Select
-            aria-label="Course"
-            value={selected.deliveryId}
-            onChange={(event) => {
-              setCourseId(event.target.value);
-            }}
-            className="max-w-full max-sm:w-full"
-          >
-            <CourseOptions label="Active" courses={active} />
-            <CourseOptions label="Access ended" courses={ended} />
-          </Select>
-        )}
-      </header>
+      <StudentPageBanner scene="grades" titleId="student-grades-title" title="Grades" tips={TIPS}>
+        Your marks and teacher feedback for each course.
+      </StudentPageBanner>
+      {active.length > 1 && (
+        <StudentCourseFilter
+          courses={active}
+          selectedId={selected?.deliveryId}
+          onSelect={setCourseId}
+        />
+      )}
 
       {coursesQuery.isPending ? (
         <div role="status" aria-label="Loading courses" className={`${loadingClass} h-44`} />
       ) : coursesQuery.isError && !coursesQuery.data ? (
         <ErrorState error={coursesQuery.error} onRetry={() => void coursesQuery.refetch()} />
-      ) : !selected ? (
+      ) : courses.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
           title="You're not in any course yet"
           description="Ask your teacher to add you."
         />
+      ) : selected ? (
+        <>
+          <CourseGrades key={selected.deliveryId} course={selected} />
+          <StudentEndedCourses courses={ended} />
+        </>
       ) : (
-        <CourseGrades course={selected} />
+        <Alert variant="info" title={ended.map(({ course }) => course.title).join(', ')}>
+          {ACCESS_ENDED_MESSAGE}
+        </Alert>
       )}
     </section>
   );

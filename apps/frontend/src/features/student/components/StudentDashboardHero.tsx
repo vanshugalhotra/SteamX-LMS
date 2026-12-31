@@ -1,156 +1,164 @@
 /** Top of the dashboard: greets the student and offers the one thing to do next. */
 import type { ReactNode } from 'react';
-import { ArrowRight, ClipboardList } from 'lucide-react';
-import { Link } from 'react-router';
-import studentHero from '@/assets/student-hero.webp';
+import { ArrowRight } from 'lucide-react';
+import { CourseCover } from '@/components/course/CourseCover';
+import { COURSE_THUMBNAILS, courseThumbnailKey } from '@/components/course/course-thumbnails';
+import { ButtonLink } from '@/components/ui/button-link';
 import { useSession } from '@/features/auth/queries';
 import { describeDueDate } from '@/lib/due-date';
 import { PATHS } from '@/lib/paths';
+import { cn } from '@/lib/utils';
 import type { StudentDashboardAssignments, StudentDashboardCourse } from '../model/dashboard-types';
-import { pageTitleClass } from './student-styles';
+import { StudentDueDate } from './StudentDueDate';
+import { StudentWelcomeScene } from './StudentWelcomeScene';
+import { loadingClass } from './student-styles';
 
-function NextStepLink({
+function NextStep({
   to,
-  leading,
+  picture,
   hint,
   title,
   detail,
+  action,
+  children,
 }: {
   to: string;
-  leading: ReactNode;
+  picture: ReactNode;
   hint: string;
   title: string;
-  detail?: string;
+  detail: string;
+  action: string;
+  /** Extra room between the text and the button, for the progress. */
+  children?: ReactNode;
 }) {
   return (
-    <Link
-      to={to}
-      className="mt-5 inline-flex max-w-full items-center gap-3 rounded-lg bg-white p-2 outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-ring/60 motion-reduce:transition-none"
+    <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:gap-8">
+      <div className="flex min-w-0 flex-1 items-center gap-4">
+        {picture}
+        <div className="min-w-0">
+          <p className="text-sm text-neutral-600">{hint}</p>
+          <h2 className="line-clamp-2 wrap-break-word text-lg leading-snug font-semibold text-heading">
+            {title}
+          </h2>
+          <p className="wrap-break-word text-sm text-neutral-600">{detail}</p>
+        </div>
+      </div>
+      {children}
+      <ButtonLink to={to} aria-label={`${action}: ${title}`} className="shrink-0 lg:min-w-36">
+        {action}
+        <ArrowRight aria-hidden="true" />
+      </ButtonLink>
+    </div>
+  );
+}
+
+function CourseStep({ course }: { course: StudentDashboardCourse }) {
+  const { completedLessons, courseTitle, deliveryId, nextLesson, releasedLessons } = course;
+  const thumbnail = courseThumbnailKey({ id: course.courseId, thumbnail: course.courseThumbnail });
+  const isFirst = completedLessons === 0;
+  return (
+    <NextStep
+      to={
+        nextLesson
+          ? PATHS.student.lesson(deliveryId, nextLesson.lessonId)
+          : PATHS.student.course(deliveryId)
+      }
+      picture={
+        <CourseCover thumbnail={thumbnail} className="size-16 shrink-0 rounded-lg sm:size-20" />
+      }
+      hint={isFirst ? 'Your first lesson' : 'Carry on with'}
+      title={nextLesson?.title ?? courseTitle}
+      detail={nextLesson ? courseTitle : course.deliveryLabel}
+      action={isFirst ? 'Start' : 'Continue'}
     >
-      <span className="relative grid size-12.5 shrink-0 place-items-center">{leading}</span>{' '}
-      <span className="grid min-w-0 pr-1.5 leading-snug">
-        <span className="text-xs font-medium text-gray-600">{hint}</span>{' '}
-        <strong className="wrap-break-word text-base">{title}</strong>{' '}
-        {detail && <span className="wrap-break-word text-xs text-gray-600">{detail}</span>}
-      </span>
-      <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-        <ArrowRight className="size-5" aria-hidden="true" />
-      </span>
-    </Link>
+      <div className="lg:w-56 lg:shrink-0">
+        <p className="text-sm text-neutral-800">
+          {completedLessons} of {releasedLessons} released lessons done
+        </p>
+        {/* The text above says the same. */}
+        <div aria-hidden="true" className="mt-2 h-2.5 overflow-hidden rounded-full bg-neutral-200">
+          <span
+            className={cn('block h-full rounded-full', COURSE_THUMBNAILS[thumbnail].bar)}
+            style={{ width: `${String(course.progressPercent)}%` }}
+          />
+        </div>
+      </div>
+    </NextStep>
   );
 }
 
-function ProgressRing({ percent }: { percent: number }) {
-  return (
-    <>
-      <svg className="absolute inset-0 size-12.5 -rotate-90" viewBox="0 0 50 50" aria-hidden="true">
-        <circle cx="25" cy="25" r="21" fill="none" stroke="#f5f5f5" strokeWidth="5" />
-        <circle
-          cx="25"
-          cy="25"
-          r="21"
-          fill="none"
-          stroke="#ff6955"
-          strokeWidth="5"
-          strokeLinecap="round"
-          pathLength={100}
-          strokeDasharray={`${String(percent)} 200`}
-        />
-      </svg>
-      <strong className="text-xs">{percent}%</strong>
-    </>
-  );
-}
-
-function Message({ children, showCourses = false }: { children: string; showCourses?: boolean }) {
-  return (
-    <>
-      <p className="mt-3 max-w-lg text-sm font-medium">{children}</p>
-      {showCourses && (
-        <Link
-          to={PATHS.student.courses}
-          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/50"
-        >
-          See my courses
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </Link>
-      )}
-    </>
-  );
-}
-
-function CourseLink({ course }: { course: StudentDashboardCourse }) {
-  const { completedLessons, courseTitle, deliveryId, nextLesson, progressPercent } = course;
-  const leading = <ProgressRing percent={progressPercent} />;
-  if (!nextLesson) {
-    return (
-      <NextStepLink
-        to={PATHS.student.course(deliveryId)}
-        leading={leading}
-        hint="Continue where you left off"
-        title={courseTitle}
+/** The sentence under the greeting, and the step it is about. */
+function getNextStep(
+  courses: StudentDashboardCourse[] | undefined,
+  assignments: StudentDashboardAssignments | undefined,
+  isPending: { courses: boolean; assignments: boolean },
+): { sentence?: string; step?: ReactNode } {
+  const loading = {
+    step: (
+      <div
+        role="status"
+        aria-label="Loading your next step"
+        className={`${loadingClass} h-16 sm:h-20`}
       />
-    );
-  }
-  return (
-    <NextStepLink
-      to={PATHS.student.lesson(deliveryId, nextLesson.lessonId)}
-      leading={leading}
-      hint={completedLessons === 0 ? 'Start your first lesson' : 'Continue with your next lesson'}
-      title={nextLesson.title}
-      detail={courseTitle}
-    />
-  );
-}
-
-interface NextStepProps {
-  courses: StudentDashboardCourse[];
-  assignments: StudentDashboardAssignments | undefined;
-  assignmentsPending: boolean;
-}
-
-function NextStep({ courses, assignments, assignmentsPending }: NextStepProps) {
+    ),
+  };
+  if (isPending.courses) return loading;
+  // The courses section shows the error.
+  if (!courses) return {};
   if (courses.length === 0) {
-    return <Message>You&apos;re not in any course yet. Ask your teacher to add you.</Message>;
+    return { sentence: "You're not in any course yet. Ask your teacher to add you." };
   }
   const openCourses = courses.filter(({ state }) => state !== 'ACCESS_ENDED');
   if (openCourses.length === 0) {
-    return <Message showCourses>Access to your courses has ended. Ask your teacher.</Message>;
+    return {
+      sentence: 'Access to your courses has ended. Ask your teacher.',
+      step: (
+        <ButtonLink to={PATHS.student.courses} variant="secondary">
+          See my courses
+          <ArrowRight aria-hidden="true" />
+        </ButtonLink>
+      ),
+    };
   }
   // The API sends the last used course first.
   const current = openCourses.find(({ state }) => state === 'IN_PROGRESS');
-  if (current) return <CourseLink course={current} />;
+  if (current) {
+    return {
+      sentence:
+        current.completedLessons === 0
+          ? 'Your first lesson is ready.'
+          : 'Ready for your next lesson?',
+      step: <CourseStep course={current} />,
+    };
+  }
 
-  // Wait for the list, or "up to date" would flash before the next assignment.
-  if (assignmentsPending) return <Loading />;
+  // Wait for the list, or "all done" would flash before the next assignment.
+  if (isPending.assignments) return loading;
+  const nothingReleased = openCourses.every(({ state }) => state === 'NOTHING_RELEASED');
   const assignment = assignments?.items.at(0);
   if (assignment) {
-    return (
-      <NextStepLink
-        to={PATHS.student.assignment(assignment.deliveryId, assignment.assignmentId)}
-        leading={<ClipboardList className="size-6" aria-hidden="true" />}
-        hint="Next assignment"
-        title={assignment.title}
-        detail={describeDueDate(assignment.dueAt)}
-      />
-    );
+    const { assignmentId, courseTitle, deliveryId, dueAt, status, title } = assignment;
+    return {
+      sentence: nothingReleased
+        ? 'You have work to hand in.'
+        : 'All lessons done. You still have work to hand in.',
+      step: (
+        <NextStep
+          to={PATHS.student.assignment(deliveryId, assignmentId)}
+          picture={<StudentDueDate dueAt={dueAt} overdue={status === 'OVERDUE'} />}
+          hint="Your next assignment"
+          title={title}
+          detail={`${courseTitle} · ${describeDueDate(dueAt)}`}
+          action="Open"
+        />
+      ),
+    };
   }
-  if (openCourses.every(({ state }) => state === 'NOTHING_RELEASED')) {
-    return <Message>Your teacher hasn&apos;t released any lessons yet.</Message>;
-  }
-  return (
-    <Message showCourses>
-      You&apos;ve done all released lessons. Your teacher may release more.
-    </Message>
-  );
-}
-
-function Loading() {
-  return (
-    <p role="status" className="mt-3 text-sm font-medium">
-      Loading your next step…
-    </p>
-  );
+  return {
+    sentence: nothingReleased
+      ? "Your teacher hasn't released any lessons yet."
+      : "You've done all released lessons. Your teacher may release more.",
+  };
 }
 
 export function StudentDashboardHero({
@@ -165,34 +173,29 @@ export function StudentDashboardHero({
   assignmentsPending: boolean;
 }) {
   const firstName = useSession()?.name.trim().split(/\s+/)[0];
+  const { sentence, step } = getNextStep(courses, assignments, {
+    courses: coursesPending,
+    assignments: assignmentsPending,
+  });
 
   return (
-    <section
-      aria-labelledby="student-welcome-title"
-      className="relative flex flex-col justify-center rounded-lg bg-brand-teal p-4 text-brand-navy sm:min-h-56 sm:p-8"
-    >
-      <div className="relative z-10 w-full min-w-0 max-w-2xl sm:max-lg:pr-44 lg:max-w-[calc(100%-250px)]">
-        <h2 id="student-welcome-title" className={pageTitleClass}>
-          Welcome back{firstName ? `, ${firstName}` : ''}
-        </h2>
-        {coursesPending && <Loading />}
-        {courses && (
-          <NextStep
-            courses={courses}
-            assignments={assignments}
-            assignmentsPending={assignmentsPending}
-          />
-        )}
+    <header className="overflow-hidden rounded-lg border border-border bg-white">
+      <div className="relative isolate bg-secondary text-secondary-foreground">
+        <div className="p-4 sm:p-6 lg:flex lg:min-h-56 lg:max-w-1/2 lg:flex-col lg:justify-center lg:pb-14">
+          <h1
+            id="student-dashboard-title"
+            tabIndex={-1}
+            className="text-xl font-semibold wrap-break-word text-white sm:text-2xl"
+          >
+            Welcome back{firstName ? `, ${firstName}` : ''}
+          </h1>
+          {/* Keeps its height while loading, so the page does not jump. */}
+          <p className="mt-2 min-h-6 text-base font-medium">{sentence}</p>
+        </div>
+        {/* Below the text until there is room for both side by side. */}
+        <StudentWelcomeScene className="block h-44 w-full lg:absolute lg:inset-0 lg:-z-10 lg:h-full" />
       </div>
-      {/* Hidden on a phone, so the to-do list is near the top. */}
-      <img
-        src={studentHero}
-        alt=""
-        width={620}
-        height={652}
-        loading="lazy"
-        className="pointer-events-none absolute right-6 bottom-0 h-44 w-auto opacity-90 max-sm:hidden lg:right-8 lg:h-52 xl:right-12"
-      />
-    </section>
+      {step && <div className="p-4 sm:p-6">{step}</div>}
+    </header>
   );
 }

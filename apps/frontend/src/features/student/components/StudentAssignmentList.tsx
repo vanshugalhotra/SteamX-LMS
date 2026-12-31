@@ -2,9 +2,12 @@
 import { useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
+import { CourseCover } from '@/components/course/CourseCover';
+import { COURSE_THUMBNAILS } from '@/components/course/course-thumbnails';
 import { Badge } from '@/components/ui/badge';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
 import { formatDate } from '@/lib/date-helper';
+import { describeDueDate } from '@/lib/due-date';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 import { getAssignmentStatus } from '../model/assignment-status';
@@ -14,6 +17,8 @@ import { RobotFinishLine, RobotTrack } from './StudentRobot';
 
 export interface AssignmentListGroup {
   label: string;
+  /** Said once for the group, next to its label. */
+  note?: string;
   items: StudentAssignmentListItem[];
 }
 
@@ -33,7 +38,6 @@ function AssignmentRow({
   onCall: () => void;
 }) {
   const status = getAssignmentStatus(item);
-  const anchor = [item.moduleTitle, item.lessonTitle].filter(Boolean).join(' · ');
   const overdue = status.label === 'Overdue';
   const graded = status.group === 'GRADED';
   // The tab or the group label already says the status of most rows.
@@ -74,10 +78,12 @@ function AssignmentRow({
               {item.title}
             </Link>
           </h2>
-          <p className="mt-0.5 wrap-break-word text-sm text-neutral-700">
-            {item.courseTitle} · {item.sectionLabel}
+          <p className="mt-1 flex min-w-0 items-center gap-2 text-sm text-neutral-700">
+            <CourseCover thumbnail={item.thumbnail} className="size-6 shrink-0 rounded-sm" />
+            <span className="min-w-0 wrap-break-word">
+              {[item.courseTitle, item.lessonTitle ?? item.moduleTitle].filter(Boolean).join(' · ')}
+            </span>
           </p>
-          {anchor && <p className="mt-0.5 wrap-break-word text-xs text-neutral-600">{anchor}</p>}
         </div>
         <div className="flex min-w-0 flex-col items-start gap-1 text-sm">
           {showBadge && <Badge variant={status.variant}>{status.label}</Badge>}
@@ -90,7 +96,7 @@ function AssignmentRow({
               overdue && 'text-danger-ink',
             )}
           >
-            {status.line}
+            {overdue ? describeDueDate(item.dueAt) : status.line}
           </p>
           {/* The calendar page is hidden from screen readers, and here the line is not about it. */}
           {status.group !== 'TO_DO' && item.dueAt && (
@@ -101,9 +107,15 @@ function AssignmentRow({
       {/* The title link covers the row, so this is only a visual cue. */}
       <span
         aria-hidden="true"
-        className="grid size-11 shrink-0 max-sm:hidden place-items-center self-center rounded-lg bg-primary-tint text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground motion-reduce:transition-none"
+        className={cn(
+          'grid size-9 shrink-0 place-items-center self-center rounded-full text-neutral-900 max-sm:hidden',
+          COURSE_THUMBNAILS[item.thumbnail].sky,
+        )}
       >
-        <ArrowRight className="size-5" strokeWidth={1.75} />
+        <ArrowRight
+          className="size-4 transition-transform motion-safe:group-hover:translate-x-0.5"
+          strokeWidth={2}
+        />
       </span>
     </li>
   );
@@ -154,6 +166,9 @@ export function StudentAssignmentList({
                   }
                 >
                   {group.label}
+                  {group.note && (
+                    <span className="font-normal text-neutral-600"> · {group.note}</span>
+                  )}
                 </p>
                 <ul aria-labelledby={labelId} className="divide-y divide-border">
                   {group.items.map((item) => (

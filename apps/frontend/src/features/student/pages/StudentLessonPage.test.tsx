@@ -40,7 +40,7 @@ const deliveryId = 'delivery-1';
 const lessonId = 'lesson-1';
 const outline: StudentLearningOutline = {
   deliveryId,
-  course: { id: 'course-1', title: 'Robotics' },
+  course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
   modules: [
     {
       id: 'module-1',
@@ -210,7 +210,7 @@ describe('StudentLessonPage', () => {
     renderLesson();
 
     await user.click(await screen.findByRole('button', { name: 'Complete and continue' }));
-    await user.click(screen.getByRole('link', { name: 'Previous' }));
+    await user.click(screen.getByRole('link', { name: /^Previous/ }));
     await screen.findByRole('heading', { name: 'Introduction' });
     finishSaving(completion);
 

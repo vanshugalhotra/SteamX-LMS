@@ -86,7 +86,7 @@ export function StudentLayout() {
   }, [section, pathname]);
 
   return (
-    <div className="flex min-h-svh bg-canvas">
+    <div className="flex min-h-svh bg-white">
       <a
         href="#student-main"
         inert={menuOpen}
