@@ -17,13 +17,14 @@ export function DeliveryCreatePage() {
   return (
     <FormPageLayout
       title="Create delivery"
-      subtitle="Assign a published course to a school for an academic year."
+      subtitle="Start a course for one class of a school."
       backTo={backTo}
       backLabel="Deliveries"
+      bare
     >
       {presetSchool.isLoading || presetCourse.isLoading ? (
         <div role="status" aria-label="Loading form">
-          <Skeleton className="h-64" />
+          <Skeleton className="h-150" />
         </div>
       ) : (
         <DeliveryForm

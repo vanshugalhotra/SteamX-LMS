@@ -1,15 +1,18 @@
 import { useState } from 'react';
+import { UserRound } from 'lucide-react';
 import { toast } from 'sonner';
+import { ListResults } from '@/components/list/ListResults';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
+import { cardClass } from '@/components/ui/card-styles';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
-import { Pagination } from '@/components/ui/pagination';
 import { useActiveTeacherSearch } from '@/features/admin/users/queries';
+import { useUrlListParams } from '@/lib/use-url-list-params';
 import type { Delivery } from '../model/types';
-import { getPageAfterRemoval } from '../model/rules';
 import { DELIVERY_ASSIGNMENTS_PAGE_SIZE } from '../config/deliveries.config';
 import { getDeliveryTeacherColumns } from '../config/delivery-teachers.config';
 import {
@@ -20,7 +23,7 @@ import {
 
 export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
   const [teacherId, setTeacherId] = useState('');
-  const [page, setPage] = useState(1);
+  const { page, setPage } = useUrlListParams();
   const [actionError, setActionError] = useState<ActionFailure | null>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const teachers = useDeliveryTeachers({
@@ -46,14 +49,8 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
 
   const remove = async (id: string) => {
     setActionError(null);
-    const total = teachers.data?.total;
     try {
       await removeTeacher.mutateAsync({ deliveryId: delivery.id, teacherId: id });
-      if (total !== undefined) {
-        setPage((currentPage) =>
-          getPageAfterRemoval(currentPage, total, DELIVERY_ASSIGNMENTS_PAGE_SIZE),
-        );
-      }
       toast.success('Teacher removed');
     } catch (error) {
       setActionError({ error });
@@ -74,30 +71,37 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
     delivery.activeTeachers.length === 1 && delivery.activeTeachers[0].id === removing?.id;
 
   return (
-    <div className="space-y-5">
-      <section aria-label="Assign teacher" className="rounded-2xl bg-gray-50 p-4">
-        <h2 className="text-sm font-semibold">Add a teacher</h2>
+    <div className="space-y-6">
+      <section aria-labelledby="add-teacher-title" className={cardClass}>
+        <h2 id="add-teacher-title" className="text-base font-semibold">
+          Add a teacher
+        </h2>
         {delivery.status === 'ACTIVE' ? (
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <div className="min-w-0 flex-1">
-              <AsyncSelect
-                aria-label="Search active teachers"
-                value={teacherId}
-                onChange={setTeacherId}
-                useSearch={useActiveTeacherSearch}
-                searchContext={delivery.schoolId}
-                excludeValues={teachers.data?.items.map((teacher) => teacher.teacherId) ?? []}
-                placeholder="Search teachers by name or SteamX ID"
-                emptyText="No other active teacher found."
-                disabled={pending}
-              />
+          <>
+            <p className="mt-0.5 text-sm text-neutral-600">
+              Teachers release lessons, set assignments and grade work. A delivery can have several.
+            </p>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+              <div className="min-w-0 flex-1">
+                <AsyncSelect
+                  aria-label="Search active teachers"
+                  value={teacherId}
+                  onChange={setTeacherId}
+                  useSearch={useActiveTeacherSearch}
+                  searchContext={delivery.schoolId}
+                  excludeValues={teachers.data?.items.map((teacher) => teacher.teacherId) ?? []}
+                  placeholder="Search teachers by name or SteamX ID"
+                  emptyText="No other active teacher found."
+                  disabled={pending}
+                />
+              </div>
+              <Button type="button" disabled={!teacherId || pending} onClick={() => void assign()}>
+                {assignTeacher.isPending ? 'Assigning…' : 'Assign teacher'}
+              </Button>
             </div>
-            <Button type="button" disabled={!teacherId || pending} onClick={() => void assign()}>
-              {assignTeacher.isPending ? 'Assigning…' : 'Assign teacher'}
-            </Button>
-          </div>
+          </>
         ) : (
-          <p className="mt-2 text-sm text-gray-600">
+          <p className="mt-0.5 text-sm text-neutral-600">
             Inactive deliveries can&apos;t take new teachers.
           </p>
         )}
@@ -105,29 +109,29 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
 
       {actionError && <ActionError failure={actionError} />}
 
-      <section aria-label="Assigned teachers" className="space-y-3">
-        <h2 className="text-sm font-semibold">
+      <section aria-label="Assigned teachers" className="space-y-4">
+        <h2 className="text-base font-semibold">
           Assigned teachers{teachers.data ? ` (${String(teachers.data.total)})` : ''}
         </h2>
-        <DataTable
-          columns={columns}
-          rows={teachers.data?.items}
-          getRowId={(teacher) => teacher.id}
-          isPending={teachers.isPending}
-          isError={teachers.isError}
-          onRetry={() => void teachers.refetch()}
-          emptyMessage="No teacher yet. Assign one so lessons can be released and work graded."
-          error={teachers.error}
-          loadingLabel="Loading teachers"
-        />
-        {teachers.data && teachers.data.total > 0 && (
-          <Pagination
-            page={teachers.data.page}
-            limit={teachers.data.limit}
-            total={teachers.data.total}
-            onPageChange={setPage}
+        <ListResults data={teachers.data} isRefreshing={false} onPageChange={setPage}>
+          <DataTable
+            columns={columns}
+            rows={teachers.data?.items}
+            getRowId={(teacher) => teacher.id}
+            isPending={teachers.isPending}
+            isError={teachers.isError}
+            onRetry={() => void teachers.refetch()}
+            emptyMessage={
+              <EmptyState
+                icon={UserRound}
+                title="No teacher yet"
+                description="Assign one, so lessons can be released and work graded."
+              />
+            }
+            error={teachers.error}
+            loadingLabel="Loading teachers"
           />
-        )}
+        </ListResults>
       </section>
       <ConfirmDialog
         open={removing !== null}

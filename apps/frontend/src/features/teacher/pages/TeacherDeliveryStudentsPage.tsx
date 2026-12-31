@@ -118,7 +118,7 @@ function StudentsRoster({ delivery }: { delivery: Delivery }) {
     const name =
       enrollments.data?.items.find((item) => item.studentId === studentId)?.name ?? 'Student';
     const counts = await enroll([{ value: studentId, label: name }]);
-    if (counts) toast.success(`${name} is active again`);
+    if (counts) toast.success(`${name} is enrolled again`);
   };
 
   const confirmRemove = async () => {

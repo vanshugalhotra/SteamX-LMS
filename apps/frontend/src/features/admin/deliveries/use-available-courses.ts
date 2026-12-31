@@ -1,6 +1,8 @@
 import { useCourses } from '@/features/admin/courses/queries';
 import { useSubscriptions } from '@/features/admin/subscriptions/queries';
+import { subscriptionThumbnail } from '@/features/admin/subscriptions/model/rules';
 import { formatDayMonthYear } from '@/lib/date-helper';
+import { plural } from '@/lib/plural';
 
 const MAX_ROWS = 100;
 
@@ -25,13 +27,13 @@ export function useAvailableCourses(schoolId: string) {
     .map((subscription) => {
       const used = subscription.activeDeliveries ?? 0;
       const isFull = used >= subscription.maxDeliveries;
-      const room = isFull ? 'limit reached' : `until ${formatDayMonthYear(subscription.endDate)}`;
       return {
         id: subscription.courseId,
         title: subscription.courseTitle,
         subscriptionId: subscription.id,
         isFull,
-        label: `${subscription.courseTitle} · ${String(used)} of ${String(subscription.maxDeliveries)} used · ${room}`,
+        thumbnail: subscriptionThumbnail(subscription),
+        usage: `${String(used)} of ${plural(subscription.maxDeliveries, 'delivery', 'deliveries')} used. The subscription ends on ${formatDayMonthYear(subscription.endDate)}.`,
       };
     });
 

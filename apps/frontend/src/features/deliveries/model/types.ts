@@ -1,3 +1,5 @@
+import type { CourseThumbnail } from '@/components/course/course-thumbnails';
+
 export type DeliveryStatus = 'ACTIVE' | 'INACTIVE';
 
 export interface Delivery {
@@ -6,6 +8,7 @@ export interface Delivery {
   course: {
     id: string;
     title: string;
+    thumbnail: CourseThumbnail;
   };
   label: string;
   academicYear: string;

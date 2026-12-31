@@ -29,7 +29,7 @@ import { TeacherDeliveryPage } from './TeacherDeliveryPage';
 const delivery: Delivery = {
   id: 'delivery-1',
   schoolId: 'school-1',
-  course: { id: 'course-1', title: 'Science Grade 6' },
+  course: { id: 'course-1', title: 'Science Grade 6', thumbnail: { key: 'robot' } },
   label: 'Blue Class',
   academicYear: '2026-27',
   status: 'ACTIVE',

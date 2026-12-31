@@ -89,3 +89,15 @@ delivery, as enroll does.
   enrollment in this delivery, else `null`.
 
 Shared rules for `q`, `sort` and `order` are in [Architecture](./architecture/architecture.md#list-queries).
+
+## Admin screens
+
+- **List**: tab counts follow the school and course filters, not the search. An active delivery without a
+  current subscription shows as Blocked, with a link to its subscriptions. Add teachers and Add students
+  show only when there are none and the API would accept them.
+- **Create**: the academic year is a list of last, this and next year. The API accepts any `YYYY-YY`.
+- **Teachers and Students tabs**: each points to the other while a usable delivery still has no active teacher
+  or no student.
+- **Students tab**: an ACTIVE enrollment is labelled Enrolled, so it is not read as the account status, which
+  the enrollments API does not return. Each student has one status per delivery, so All is the sum of the other counts.
+  Completed shows only when there are completed enrollments; nothing in the app sets that status yet.

@@ -1,25 +1,26 @@
-import { CreditCard, Pencil } from 'lucide-react';
-import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
-import { toastError } from '@/lib/toast-error';
-import { Button } from '@/components/ui/button';
+import { useState } from 'react';
+import { Ban, CalendarPlus, Pencil } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
+import { toast } from 'sonner';
+import { COURSE_THUMBNAILS } from '@/components/course/course-thumbnails';
+import { ActionMenu, type MenuAction } from '@/components/ui/action-menu';
 import { ButtonLink } from '@/components/ui/button-link';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
-import { Badge } from '@/components/ui/badge';
+import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import { formatDayMonthYear } from '@/lib/date-helper';
 import { PATHS, withParams } from '@/lib/paths';
 import { plural } from '@/lib/plural';
+import { toastError } from '@/lib/toast-error';
 import { useReturnState } from '@/lib/use-return-state';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
-import { Link } from 'react-router';
-import { toast } from 'sonner';
-import { SubscriptionStatusBadge } from './SubscriptionStatusBadge';
-import { getDaysLeft, isRenewedWithoutGap } from '../model/rules';
+import { getDaysLeft, subscriptionThumbnail } from '../model/rules';
 import type { Subscription } from '../model/types';
 import { useRevokeSubscription } from '../queries';
-import { getCourseAccent } from '@/lib/course-accent';
+import { DeliverySlots } from './DeliverySlots';
+import { SubscriptionCover } from './SubscriptionCover';
+import { TermTimeline } from './TermTimeline';
 
 /** Revoking a term that has not started deletes it, so nobody loses access. */
 function getRevokeCopy({
@@ -55,34 +56,51 @@ function getRevokeCopy({
   };
 }
 
-/** What the end date means for the school, or null when nothing needs attention. */
-function getEndNote(subscription: Subscription, daysLeft: number | null) {
-  if (daysLeft !== null) {
-    return "After the end date, students lose access and teachers can't grade.";
-  }
-  if (subscription.status === 'EXPIRED' && !subscription.nextTerm) {
-    return 'Renew to restore access. Nothing was deleted.';
-  }
-  return null;
-}
-
 interface SubscriptionCardProps {
   subscription: Subscription;
 }
 
 export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
+  const navigate = useNavigate();
+  const returnState = useReturnState();
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const revoke = useRevokeSubscription();
-  // Only the current term reports usage; other terms' caps don't apply to today's deliveries.
-  const { activeDeliveries, maxDeliveries, nextTerm } = subscription;
-  const usage =
-    activeDeliveries === null ? null : Math.min(100, (activeDeliveries / maxDeliveries) * 100);
-  const term = `${formatDayMonthYear(subscription.startDate)} – ${formatDayMonthYear(subscription.endDate)}`;
-  const daysLeft = getDaysLeft(subscription);
-  const endNote = getEndNote(subscription, daysLeft);
+  const { id, courseTitle, schoolName, status, nextTerm } = subscription;
+  const thumbnail = subscriptionThumbnail(subscription);
+  const expired = status === 'EXPIRED';
+  const endsSoon = getDaysLeft(subscription) !== null;
   const revokeCopy = getRevokeCopy(subscription);
-  const returnState = useReturnState();
+  // A button only when access has stopped or soon will. Otherwise Renew is in the menu.
+  const needsRenewal = !nextTerm && (endsSoon || expired);
+  const barClass = expired ? 'bg-neutral-400' : COURSE_THUMBNAILS[thumbnail].bar;
+
+  const actions: MenuAction[] = [
+    {
+      label: 'Edit term',
+      icon: Pencil,
+      onSelect: () => void navigate(PATHS.admin.subscriptionEdit(id), { state: returnState }),
+    },
+  ];
+  if (!nextTerm) {
+    actions.push({
+      label: 'Renew',
+      icon: CalendarPlus,
+      onSelect: () => void navigate(PATHS.admin.subscriptionRenew(id), { state: returnState }),
+    });
+  }
+  if (!expired) {
+    actions.push({
+      label: revokeCopy.action,
+      icon: Ban,
+      danger: true,
+      disabled: revoke.isPending,
+      onSelect: () => {
+        setRevokeOpen(true);
+      },
+    });
+  }
+
   const confirmRevoke = async () => {
     setFailure(null);
     try {
@@ -105,125 +123,56 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
   };
 
   return (
-    <article className="relative isolate overflow-hidden rounded-3xl bg-white shadow-md transition-shadow hover:shadow-lg">
-      <div
-        className={cn(
-          'relative grid min-h-36 place-items-center overflow-hidden p-4 text-center',
-          getCourseAccent(subscription.courseId),
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className="absolute -left-5 top-8 size-20 rounded-full bg-white/25"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute -right-3 -top-4 size-14 rounded-full bg-white/20"
-        />
-        <div className="relative">
-          <CreditCard className="mx-auto size-9" aria-hidden="true" />
-          <p className="mt-3 text-xs font-semibold">{term}</p>
-        </div>
+    <article className="group relative isolate flex h-full flex-col rounded-lg border border-border bg-white transition-colors hover:border-neutral-400 motion-reduce:transition-none">
+      <div className="overflow-hidden rounded-t-lg">
+        <SubscriptionCover thumbnail={thumbnail} status={status} />
       </div>
-      <div className="space-y-3 p-4">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold">
-            <Link
-              to={PATHS.admin.subscriptionEdit(subscription.id)}
-              state={returnState}
-              className={cn(stretchedLinkClass, 'truncate')}
-            >
-              {subscription.courseTitle}
-            </Link>
-          </h2>
-          <p className="mt-0.5 truncate text-xs text-neutral-600">{subscription.schoolName}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <SubscriptionStatusBadge status={subscription.status} />
-          {daysLeft !== null && (
-            <Badge variant="warning">
-              {daysLeft === 0 ? 'Ends today' : `Ends in ${plural(daysLeft, 'day')}`}
-            </Badge>
-          )}
-          {activeDeliveries === null ? (
-            <Badge>{`Up to ${plural(maxDeliveries, 'delivery', 'deliveries')}`}</Badge>
-          ) : (
-            <Link
-              to={withParams(PATHS.admin.deliveries, {
-                schoolId: subscription.schoolId,
-                courseId: subscription.courseId,
-                status: 'ACTIVE',
-              })}
-              className="relative z-10 text-xs font-medium text-primary-dark underline"
-            >
-              {activeDeliveries} of {plural(maxDeliveries, 'delivery', 'deliveries')}
-            </Link>
-          )}
-          {activeDeliveries !== null && activeDeliveries >= maxDeliveries && (
-            <Badge variant="warning">Limit reached</Badge>
-          )}
-        </div>
-        {endNote && <p className="text-xs text-neutral-600">{endNote}</p>}
-        {nextTerm && (
-          <p className="text-xs text-neutral-600">
-            {isRenewedWithoutGap(subscription)
-              ? `Renewed until ${formatDayMonthYear(nextTerm.endDate)}`
-              : `Next term: ${formatDayMonthYear(nextTerm.startDate)} – ${formatDayMonthYear(nextTerm.endDate)}`}
-          </p>
-        )}
-        {usage !== null && (
-          <div
-            role="progressbar"
-            aria-label="Active deliveries used"
-            aria-valuemin={0}
-            aria-valuemax={maxDeliveries}
-            aria-valuenow={activeDeliveries ?? undefined}
-            className="h-1.5 overflow-hidden rounded-full bg-brand-chip"
+      <div className="absolute top-3 right-3 z-10">
+        <ActionMenu
+          trigger="floating"
+          label={`Actions for ${courseTitle}, ${schoolName}`}
+          actions={actions}
+        />
+      </div>
+
+      <div className="flex-1 px-5 pt-4 pb-5">
+        <h2 className="text-lg leading-snug font-semibold">
+          <Link
+            to={PATHS.admin.subscriptionEdit(id)}
+            state={returnState}
+            className={cn(stretchedLinkClass, 'line-clamp-2 wrap-anywhere')}
           >
-            <div
-              className="h-full rounded-full bg-brand-teal"
-              style={{ width: `${String(usage)}%` }}
-            />
-          </div>
-        )}
-        <div className="relative z-10 flex flex-wrap gap-2">
+            {courseTitle}
+          </Link>
+        </h2>
+        <p className="mt-0.5 truncate text-sm text-neutral-600" title={schoolName}>
+          {schoolName}
+        </p>
+        <TermTimeline term={subscription} barClass={barClass} />
+      </div>
+
+      <div className="flex min-h-16 items-center justify-between gap-3 border-t border-border px-5 py-2">
+        <DeliveryUsage subscription={subscription} />
+        {needsRenewal ? (
           <ButtonLink
-            to={PATHS.admin.subscriptionEdit(subscription.id)}
+            to={PATHS.admin.subscriptionRenew(id)}
             state={returnState}
             variant="secondary"
             size="sm"
-            className="flex-1"
+            className="relative z-10"
+            aria-label={`Renew ${courseTitle} for ${schoolName}`}
           >
-            <Pencil className="size-3.5" aria-hidden="true" />
-            Edit
+            Renew
           </ButtonLink>
-          {!nextTerm && (
-            <ButtonLink
-              to={PATHS.admin.subscriptionRenew(subscription.id)}
-              state={returnState}
-              variant="secondary"
-              size="sm"
-              className="flex-1"
-            >
-              Renew
-            </ButtonLink>
-          )}
-          {subscription.status !== 'EXPIRED' && (
-            <Button
-              type="button"
-              variant="dangerOutline"
-              size="sm"
-              className="flex-1"
-              disabled={revoke.isPending}
-              onClick={() => {
-                setRevokeOpen(true);
-              }}
-            >
-              {revokeCopy.action}
-            </Button>
-          )}
-        </div>
+        ) : (
+          <DeliverySlots
+            used={subscription.activeDeliveries ?? 0}
+            max={subscription.maxDeliveries}
+            barClass={barClass}
+          />
+        )}
       </div>
+
       <ConfirmDialog
         open={revokeOpen}
         tone="danger"
@@ -245,5 +194,30 @@ export function SubscriptionCard({ subscription }: SubscriptionCardProps) {
         {failure && <ActionError failure={failure} />}
       </ConfirmDialog>
     </article>
+  );
+}
+
+/** Only the current term reports usage: the limit of another term doesn't apply to today. */
+function DeliveryUsage({
+  subscription: { schoolId, courseId, activeDeliveries, maxDeliveries },
+}: {
+  subscription: Subscription;
+}) {
+  const allowed = plural(maxDeliveries, 'delivery', 'deliveries');
+  if (activeDeliveries === null) {
+    return <p className="text-sm text-neutral-700">Up to {allowed}</p>;
+  }
+  return (
+    <div>
+      <Link
+        to={withParams(PATHS.admin.deliveries, { schoolId, courseId, status: 'ACTIVE' })}
+        className="relative z-10 text-sm font-medium text-neutral-900 underline decoration-neutral-300 underline-offset-4 hover:text-primary-dark hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {activeDeliveries} of {allowed}
+      </Link>
+      {activeDeliveries >= maxDeliveries && (
+        <p className="mt-0.5 text-xs font-medium text-warning-ink">Limit reached</p>
+      )}
+    </div>
   );
 }

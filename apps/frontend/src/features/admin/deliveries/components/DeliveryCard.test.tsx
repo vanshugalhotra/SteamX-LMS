@@ -39,7 +39,7 @@ import { DeliveryCard } from './DeliveryCard';
 const delivery: Delivery = {
   id: 'delivery-1',
   schoolId: 'school-1',
-  course: { id: 'course-1', title: 'Robotics' },
+  course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
   status: 'ACTIVE',
@@ -76,6 +76,45 @@ describe('DeliveryCard', () => {
     deleteMock.mockReset();
     toastSuccess.mockReset();
     mockSubscription({ activeDeliveries: 2, maxDeliveries: 5 });
+  });
+
+  it('names the class first, and links to its teachers and students', () => {
+    renderCard();
+
+    expect(screen.getByRole('heading', { name: 'Grade 5 Blue' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Ava Rivers, teachers of/ })).toHaveAttribute(
+      'href',
+      '/steamx/admin/deliveries/delivery-1/teachers',
+    );
+    expect(screen.getByRole('link', { name: /^24 students/ })).toHaveAttribute(
+      'href',
+      '/steamx/admin/deliveries/delivery-1/students',
+    );
+  });
+
+  it('says why an active delivery is blocked, and links to its subscriptions', () => {
+    renderCard({ subscriptionActive: false, activeStudentCount: 0 });
+
+    expect(screen.getByText('Blocked')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View subscriptions' })).toHaveAttribute(
+      'href',
+      '/steamx/admin/subscriptions?schoolId=school-1&courseId=course-1&status=ALL',
+    );
+    // The API refuses enrolling without a subscription, so the card does not offer it.
+    expect(screen.queryByRole('link', { name: /^Add students/ })).not.toBeInTheDocument();
+  });
+
+  it('offers to add the first teacher and students', () => {
+    renderCard({ activeTeachers: [], activeStudentCount: 0 });
+
+    expect(screen.getByRole('link', { name: /^Add teachers/ })).toHaveAttribute(
+      'href',
+      '/steamx/admin/deliveries/delivery-1/teachers',
+    );
+    expect(screen.getByRole('link', { name: /^Add students/ })).toHaveAttribute(
+      'href',
+      '/steamx/admin/deliveries/delivery-1/students',
+    );
   });
 
   it('confirms before deactivating a delivery', async () => {

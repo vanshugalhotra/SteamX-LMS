@@ -1,11 +1,12 @@
-import { BookOpen, FileText, Layers } from 'lucide-react';
+import { FileText, Layers } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
-import { useCourseOutline, useCourses } from '@/features/admin/courses/queries';
+import { CourseFilter } from '@/features/admin/courses/components/CourseFilter';
+import { useCourseOutline } from '@/features/admin/courses/queries';
 import type {
   AssignmentTemplateListParams,
   AssignmentTemplateStatusFilter,
@@ -71,11 +72,9 @@ export function AssignmentTemplatesPage() {
     sort,
   });
 
-  const courses = useCourses({ page: 1, limit: 100, q: '' });
   const outline = useCourseOutline(courseId);
   const modules = outline.data?.modules;
   const module = modules?.find(({ id }) => id === moduleId);
-  const courseOptions = toOptions(courses.data?.items);
   const moduleOptions = toOptions(modules);
   const lessonOptions = toOptions(module?.lessons);
   const outlineState = { isPending: outline.isPending, isError: outline.isError };
@@ -109,20 +108,11 @@ export function AssignmentTemplatesPage() {
           className="min-w-60"
         />
         <div className="w-full sm:max-w-56">
-          <AsyncSelect
-            aria-label="Filter by course"
-            icon={BookOpen}
+          <CourseFilter
             value={courseId}
             onChange={(id) => {
               list.update({ courseId: id, moduleId: '', lessonId: '' });
             }}
-            useSearch={(search) => ({
-              ...staticOptionSearch(courseOptions, search),
-              isPending: courses.isPending,
-              isError: courses.isError,
-            })}
-            initialLabel={courseOptions.find(({ value }) => value === courseId)?.label}
-            placeholder="All courses"
           />
         </div>
         {/* Each of these appears once the one before it is chosen. */}

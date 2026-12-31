@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { oneYearTermEnd, todayInIndia } from '@/lib/india-date';
-import { getDaysLeft, getRenewalStart } from './rules';
+import {
+  describeTermTiming,
+  getDaysLeft,
+  getRenewalStart,
+  getTermProgress,
+  getTermStatus,
+} from './rules';
 import type { Subscription } from './types';
 
 const term = (changes: Partial<Subscription>) =>
@@ -35,6 +41,37 @@ describe('getDaysLeft', () => {
     const nextTerm = { startDate: '2027-01-06', endDate: '2028-01-05' };
     expect(getDaysLeft(term({ nextTerm }))).toBeNull();
     expect(getDaysLeft(term({ nextTerm: { ...nextTerm, startDate: '2027-01-07' } }))).toBe(10);
+  });
+});
+
+describe('describeTermTiming', () => {
+  it.each<[Partial<Subscription>, string]>([
+    [{ endDate: '2026-12-26' }, 'Ends today'],
+    [{ endDate: '2027-01-05' }, '10 days left'],
+    [{ status: 'UPCOMING', startDate: '2026-12-27' }, 'Starts in 1 day'],
+    [{ status: 'EXPIRED', endDate: '2026-12-24' }, 'Ended 2 days ago'],
+    [{ nextTerm: { startDate: '2027-01-06', endDate: '2028-01-05' } }, 'Renewed until 5 Jan 2028'],
+  ])('describes %o as %s', (changes, expected) => {
+    expect(describeTermTiming(term(changes))).toBe(expected);
+  });
+});
+
+it.each([
+  ['2026-12-27', '2027-12-26', 'UPCOMING'],
+  ['2026-12-26', '2026-12-26', 'ACTIVE'],
+  ['2025-12-26', '2026-12-25', 'EXPIRED'],
+])('a term from %s to %s is %s', (startDate, endDate, expected) => {
+  expect(getTermStatus(startDate, endDate)).toBe(expected);
+});
+
+describe('getTermProgress', () => {
+  it.each<[Partial<Subscription>, number]>([
+    [{ startDate: '2026-12-16', endDate: '2027-01-05' }, 50],
+    [{ startDate: '2026-12-26', endDate: '2026-12-26' }, 100],
+    [{ status: 'UPCOMING', startDate: '2027-01-01' }, 0],
+    [{ status: 'EXPIRED', startDate: '2026-01-01', endDate: '2026-11-30' }, 100],
+  ])('for %o is %s', (changes, expected) => {
+    expect(getTermProgress(term(changes))).toBe(expected);
   });
 });
 

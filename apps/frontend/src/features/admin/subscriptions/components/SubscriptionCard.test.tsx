@@ -52,6 +52,7 @@ const subscription: Subscription = {
   courseId: 'course-1',
   schoolName: 'Greenfield School',
   courseTitle: 'Robotics',
+  courseThumbnail: { key: 'robot' },
   startDate: '2026-11-01',
   endDate: '2027-06-30',
   maxDeliveries: 4,
@@ -67,6 +68,10 @@ function renderCard(item = subscription) {
       <SubscriptionCard subscription={item} />
     </TestRouter>,
   );
+}
+
+async function openMenu(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Actions for Robotics, Greenfield School' }));
 }
 
 describe('SubscriptionCard actions', () => {
@@ -88,11 +93,12 @@ describe('SubscriptionCard actions', () => {
     const user = userEvent.setup();
     renderCard();
 
-    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Robotics' })).toHaveAttribute(
       'href',
       PATHS.admin.subscriptionEdit(subscription.id),
     );
-    await user.click(screen.getByRole('button', { name: 'Revoke' }));
+    await openMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Revoke' }));
     expect(
       screen.getByRole('dialog', { name: 'Revoke Robotics for Greenfield School?' }),
     ).toHaveTextContent("2 active deliveries lose access right away. This can't be undone.");
@@ -106,17 +112,24 @@ describe('SubscriptionCard actions', () => {
     expect(toastSuccess).toHaveBeenCalledWith('Subscription revoked');
   });
 
-  it('does not offer revoke for expired subscriptions', () => {
+  it('does not offer revoke for expired subscriptions', async () => {
+    const user = userEvent.setup();
     renderCard({ ...subscription, status: 'EXPIRED', activeDeliveries: null });
 
-    expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Renew Robotics for Greenfield School' }),
+    ).toHaveAttribute('href', PATHS.admin.subscriptionRenew(subscription.id));
+    await openMenu(user);
+    expect(await screen.findByRole('menuitem', { name: 'Renew' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Revoke' })).not.toBeInTheDocument();
   });
 
   it('says that an upcoming term is deleted, not revoked', async () => {
     const user = userEvent.setup();
     renderCard({ ...subscription, status: 'UPCOMING', activeDeliveries: null });
 
-    await user.click(screen.getByRole('button', { name: 'Cancel term' }));
+    await openMenu(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Cancel term' }));
     const dialog = screen.getByRole('dialog', { name: 'Cancel this upcoming term?' });
     expect(dialog).toHaveTextContent('It will be deleted. Current access does not change.');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel term' }));
@@ -126,24 +139,28 @@ describe('SubscriptionCard actions', () => {
   });
 
   it.each([
-    ['2026-12-31', 'Ends in 5 days'],
-    ['2026-12-27', 'Ends in 1 day'],
+    ['2026-12-31', '5 days left'],
+    ['2026-12-27', '1 day left'],
     ['2026-12-26', 'Ends today'],
   ])('warns when a term ends on %s', (endDate, label) => {
     renderCard({ ...subscription, endDate });
     expect(screen.getByText(label)).toBeInTheDocument();
-    expect(screen.getByText(/After the end date, students lose access/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Renew / })).toBeInTheDocument();
   });
 
-  it('shows a renewed term as safe and hides Renew', () => {
+  it('shows a renewed term as safe and hides Renew', async () => {
+    const user = userEvent.setup();
     renderCard({
       ...subscription,
       endDate: '2026-12-31',
       nextTerm: { startDate: '2027-01-01', endDate: '2027-04-24' },
     });
     expect(screen.getByText('Renewed until 24 Apr 2027')).toBeInTheDocument();
-    expect(screen.queryByText(/^Ends/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Renew' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/ left$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Renew / })).not.toBeInTheDocument();
+    await openMenu(user);
+    expect(await screen.findByRole('menuitem', { name: 'Edit term' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Renew' })).not.toBeInTheDocument();
   });
 
   it('keeps the warning when the next term starts after a gap', () => {
@@ -152,7 +169,7 @@ describe('SubscriptionCard actions', () => {
       endDate: '2026-12-31',
       nextTerm: { startDate: '2027-02-01', endDate: '2027-04-24' },
     });
-    expect(screen.getByText('Ends in 5 days')).toBeInTheDocument();
+    expect(screen.getByText('5 days left')).toBeInTheDocument();
     expect(screen.getByText('Next term: 1 Feb 2027 – 24 Apr 2027')).toBeInTheDocument();
   });
 });

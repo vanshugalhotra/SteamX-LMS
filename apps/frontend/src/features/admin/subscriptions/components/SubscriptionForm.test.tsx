@@ -51,6 +51,7 @@ const subscription: Subscription = {
   courseId: 'course-1',
   schoolName: 'Greenfield School',
   courseTitle: 'Robotics',
+  courseThumbnail: { key: 'robot' },
   startDate: '2026-11-01',
   endDate: '2027-06-30',
   maxDeliveries: 4,
@@ -68,7 +69,11 @@ describe('SubscriptionForm', () => {
     toastMock.info.mockClear();
     useCoursesMock.mockClear();
     useCoursesMock.mockReturnValue({
-      data: { items: [{ id: 'course-1', title: 'Robotics', status: 'ACTIVE' }] },
+      data: {
+        items: [
+          { id: 'course-1', title: 'Robotics', status: 'ACTIVE', thumbnail: { key: 'robot' } },
+        ],
+      },
       isPending: false,
       isError: false,
       refetch: vi.fn(),

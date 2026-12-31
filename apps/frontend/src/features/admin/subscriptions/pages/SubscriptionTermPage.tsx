@@ -11,11 +11,12 @@ import { useShowSavedTerm } from '../use-show-saved-term';
 const PAGE_COPY = {
   edit: {
     title: 'Edit subscription',
-    subtitle: 'Update the subscription end date or delivery limit.',
+    subtitle: 'Change the end date or the delivery limit.',
   },
   renew: {
     title: 'Renew subscription',
-    subtitle: 'Add a new term for this school and course.',
+    subtitle:
+      'Add a new term for the same school and course. Deliveries, students and grades carry on, so you don’t need a new delivery.',
   },
 } as const;
 
@@ -31,7 +32,7 @@ export function SubscriptionTermPage({ mode }: { mode: 'edit' | 'renew' }) {
   if (isPending) {
     content = (
       <div
-        className="h-48 animate-pulse rounded-xl bg-gray-100"
+        className="h-150 rounded-lg bg-neutral-200 motion-safe:animate-pulse"
         role="status"
         aria-label="Loading subscription"
       />

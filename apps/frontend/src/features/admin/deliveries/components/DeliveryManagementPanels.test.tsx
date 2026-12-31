@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { TestRouter } from '@/test/TestRouter';
 import type { Delivery } from '../model/types';
 import { DeliveryTeachersPanel } from './DeliveryTeachersPanel';
 
@@ -60,7 +61,7 @@ vi.mock('./AddClassDialog', () => ({ AddClassDialog: () => null }));
 const delivery: Delivery = {
   id: 'delivery-id',
   schoolId: 'school-id',
-  course: { id: 'course-id', title: 'Robotics' },
+  course: { id: 'course-id', title: 'Robotics', thumbnail: { key: 'robot' } },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
   status: 'ACTIVE',
@@ -74,7 +75,9 @@ const delivery: Delivery = {
 
 describe('delivery management panels', () => {
   it('prevents teacher assignment when the delivery is inactive', () => {
-    render(<DeliveryTeachersPanel delivery={{ ...delivery, status: 'INACTIVE' }} />);
+    render(<DeliveryTeachersPanel delivery={{ ...delivery, status: 'INACTIVE' }} />, {
+      wrapper: TestRouter,
+    });
 
     expect(
       screen.queryByRole('combobox', { name: 'Search active teachers' }),
@@ -84,7 +87,7 @@ describe('delivery management panels', () => {
 
   it('warns only when the last teacher who can work is removed', async () => {
     const user = userEvent.setup();
-    render(<DeliveryTeachersPanel delivery={delivery} />);
+    render(<DeliveryTeachersPanel delivery={delivery} />, { wrapper: TestRouter });
     const [removeActive, removeInactive] = screen.getAllByRole('button', { name: /^Remove .+/ });
 
     await user.click(removeInactive);
