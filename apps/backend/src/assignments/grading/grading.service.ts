@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { DOWNLOAD_URL_TTL_SECONDS } from '../../config/app-constants.js';
+import { auditChanges, type AuditSnapshot } from '../../audit/audit-changes.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { CourseEntitlementService } from '../../entitlement/course-entitlement.service.js';
@@ -23,13 +25,25 @@ import type {
   TeacherSubmissionFileDownloadDto,
 } from './dto/grading-response.dto.js';
 import { DeliveryAssignmentAccessService } from '../delivery/delivery-assignment-access.service.js';
-import { GradingRepository } from './grading.repository.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { GradingRepository, type TeacherAssignmentDetailRecord } from './grading.repository.js';
 import {
   computeGrade,
   GRADE_MODE,
   resolveGradeMode,
   validateGradePayload,
 } from './grading-rules.js';
+
+function gradeSnapshot({
+  submissions: [submission],
+}: TeacherAssignmentDetailRecord): AuditSnapshot {
+  return {
+    status: submission!.status,
+    gradePercent: submission!.gradePercent === null ? null : Number(submission!.gradePercent),
+    rubricLevels: submission!.rubricLevels as Prisma.InputJsonValue | null,
+    feedback: submission!.overallFeedback,
+  };
+}
 
 /** Provides teacher-only submission review and grade replacement operations. */
 @Injectable()
@@ -39,6 +53,7 @@ export class GradingService {
     private readonly grading: GradingRepository,
     private readonly courseEntitlement: CourseEntitlementService,
     private readonly storage: StorageService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(GradingService.name);
@@ -118,7 +133,7 @@ export class GradingService {
     submissionId: string,
     body: GradeSubmissionRequestDto,
   ): Promise<TeacherSubmissionDetailResponseDto> {
-    await this.access.loadForWrite(actor, deliveryId);
+    const delivery = await this.access.loadForWrite(actor, deliveryId);
     const current = await this.grading.findDetail(deliveryId, assignmentId, submissionId);
     if (!current) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
@@ -164,6 +179,19 @@ export class GradingService {
       },
       'Submission graded',
     );
+    const [submission] = updated.submissions;
+    const student = submission!.enrollment.student.user;
+    await this.audit.record(actor, {
+      action: 'submission.graded',
+      target: { id: submissionId, name: `${student.name} - ${updated.title}` },
+      schoolId: delivery.schoolId,
+      changes: auditChanges(gradeSnapshot(current), gradeSnapshot(updated)),
+      details: {
+        student,
+        assignment: { id: assignmentId, title: updated.title },
+        delivery: { id: delivery.id, name: delivery.name },
+      },
+    });
     return toTeacherSubmissionDetail(updated, new Date());
   }
 }

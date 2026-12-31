@@ -17,6 +17,12 @@ const DELIVERY_TEACHER_SELECT = {
   removedBy: { select: { id: true, name: true } },
 } satisfies Prisma.DeliveryTeacherSelect;
 
+const DELIVERY_NAME_SELECT = {
+  label: true,
+  academicYear: true,
+  course: { select: { title: true } },
+} satisfies Prisma.DeliverySelect;
+
 export type DeliveryTeacherRecord = Prisma.DeliveryTeacherGetPayload<{
   select: typeof DELIVERY_TEACHER_SELECT;
 }>;
@@ -33,13 +39,10 @@ export class DeliveryTeachersRepository {
    * @param scope Resolved school UUID, or undefined for platform-wide access.
    * @returns The delivery summary, or null when missing or out of scope.
    */
-  findForTeacherAssignment(
-    id: string,
-    scope: string | undefined,
-  ): Promise<{ id: string; schoolId: string; status: DeliveryStatus } | null> {
+  findForTeacherAssignment(id: string, scope: string | undefined) {
     return this.prisma.delivery.findFirst({
       where: { id, ...schoolFilter(scope) },
-      select: { id: true, schoolId: true, status: true },
+      select: { id: true, schoolId: true, status: true, ...DELIVERY_NAME_SELECT },
     });
   }
 
@@ -83,14 +86,14 @@ export class DeliveryTeachersRepository {
    * @param teacherId Teacher UUID.
    * @param scope Resolved school UUID, or undefined for platform-wide access.
    * @param removedById Actor UUID recording the removal.
-   * @returns School IDs of updated rows; empty when no active assignment matched.
+   * @returns The ended assignment with names for the audit log; empty when none was active.
    */
   removeActiveTeacherAssignment(
     deliveryId: string,
     teacherId: string,
     scope: string | undefined,
     removedById: string,
-  ): Promise<{ schoolId: string }[]> {
+  ) {
     return this.prisma.deliveryTeacher.updateManyAndReturn({
       where: {
         deliveryId,
@@ -99,7 +102,11 @@ export class DeliveryTeachersRepository {
         ...schoolFilter(scope),
       },
       data: { removedAt: new Date(), removedById },
-      select: { schoolId: true },
+      select: {
+        schoolId: true,
+        teacher: { select: { user: { select: { name: true, steamxId: true } } } },
+        delivery: { select: DELIVERY_NAME_SELECT },
+      },
     });
   }
 

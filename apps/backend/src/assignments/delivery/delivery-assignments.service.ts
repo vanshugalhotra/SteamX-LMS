@@ -1,6 +1,7 @@
 /** Applies assignment creation and read rules for visible deliveries. */
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { isPrimaryKeyConflict } from '../../common/errors/prisma-error.js';
@@ -17,6 +18,7 @@ import type {
   DeliveryAssignmentResponseDto,
   DeliveryAssignmentSummaryDto,
 } from '../dto/delivery-assignment-response.dto.js';
+import { assignmentAuditChanges } from './assignment-audit.js';
 import type { AssignmentDetailRecord } from './delivery-assignments.repository.js';
 import { DeliveryAssignmentAccessService } from './delivery-assignment-access.service.js';
 import { toDeliveryAssignmentDetailResponse } from './delivery-assignment-response.js';
@@ -31,6 +33,7 @@ export class DeliveryAssignmentsService {
     private readonly assignments: DeliveryAssignmentsRepository,
     private readonly modules: CourseModulesService,
     private readonly lessons: LessonsService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveryAssignmentsService.name);
@@ -72,6 +75,13 @@ export class DeliveryAssignmentsService {
       { actorId: actor.userId, deliveryId, assignmentId: assignment.id },
       'Delivery assignment created',
     );
+    await this.audit.record(actor, {
+      action: 'assignment.created',
+      target: { id: assignment.id, name: assignment.title },
+      schoolId: delivery.schoolId,
+      changes: assignmentAuditChanges(null, assignment),
+      details: { delivery: { id: delivery.id, name: delivery.name } },
+    });
     return toDeliveryAssignmentDetailResponse(this.assignments, assignment);
   }
 

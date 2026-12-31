@@ -32,7 +32,8 @@ Module rules (read before you change that module):
 [Assignments](./assignments.md) (templates, submissions, grading) ·
 [Learning](./learning.md) ·
 [Progress](./progress.md) ·
-[Dashboard](./dashboard.md)
+[Dashboard](./dashboard.md) ·
+[Audit log](./audit-logs.md)
 
 ## Operate
 

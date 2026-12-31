@@ -35,14 +35,14 @@ export class LessonContentRepository {
 
   /**
    * Locks the lesson row so concurrent content saves for that lesson serialize.
-   * @returns The locked lesson ID and version, or null when the lesson is missing.
+   * @returns The locked lesson ID, title and version, or null when the lesson is missing.
    */
   async lockLesson(
     tx: Prisma.TransactionClient,
     lessonId: string,
-  ): Promise<{ id: string; content_version: number } | null> {
-    const rows = await tx.$queryRaw<Array<{ id: string; content_version: number }>>`
-      SELECT id, content_version FROM lessons WHERE id = ${lessonId}::uuid FOR UPDATE
+  ): Promise<{ id: string; title: string; content_version: number } | null> {
+    const rows = await tx.$queryRaw<Array<{ id: string; title: string; content_version: number }>>`
+      SELECT id, title, content_version FROM lessons WHERE id = ${lessonId}::uuid FOR UPDATE
     `;
     return rows[0] ?? null;
   }

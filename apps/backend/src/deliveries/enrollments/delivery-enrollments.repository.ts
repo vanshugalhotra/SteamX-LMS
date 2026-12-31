@@ -83,7 +83,7 @@ export class DeliveryEnrollmentsRepository {
       where: { userId: { in: studentIds }, schoolId },
       select: {
         userId: true,
-        user: { select: { status: true } },
+        user: { select: { status: true, name: true, steamxId: true } },
       },
     });
   }
@@ -269,14 +269,9 @@ export class DeliveryEnrollmentsRepository {
    * @param schoolId School that owns the delivery.
    * @param studentId Student ID.
    * @param endedById Acting user ID.
-   * @returns Updated row IDs, or an empty array when no active enrollment exists.
+   * @returns The removed student's name, or an empty array when no active enrollment exists.
    */
-  removeActive(
-    deliveryId: string,
-    schoolId: string,
-    studentId: string,
-    endedById: string,
-  ): Promise<{ id: string }[]> {
+  removeActive(deliveryId: string, schoolId: string, studentId: string, endedById: string) {
     return this.prisma.deliveryEnrollment.updateManyAndReturn({
       where: {
         deliveryId,
@@ -289,7 +284,7 @@ export class DeliveryEnrollmentsRepository {
         endedAt: new Date(),
         endedById,
       },
-      select: { id: true },
+      select: { student: { select: { user: { select: { name: true, steamxId: true } } } } },
     });
   }
 }

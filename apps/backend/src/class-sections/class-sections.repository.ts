@@ -74,7 +74,7 @@ export class ClassSectionsRepository {
   delete(id: string, scope: string | undefined) {
     return this.prisma.classSection.delete({
       where: { id, ...schoolFilter(scope) },
-      select: { id: true, schoolId: true },
+      select: { id: true, schoolId: true, className: true, sectionName: true },
     });
   }
 }

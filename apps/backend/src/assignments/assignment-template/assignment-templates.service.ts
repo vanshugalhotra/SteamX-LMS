@@ -9,6 +9,8 @@ import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus, UserType } from '../../generated/prisma/client.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
 import { templateVisibility } from '../../access/template-visibility.js';
+import { auditChanges, type AuditSnapshot } from '../../audit/audit-changes.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { isForeignKeyViolation, throwNotFoundOnMissing } from '../../common/errors/prisma-error.js';
@@ -18,6 +20,7 @@ import { CourseModulesService } from '../../curriculum/course-modules/course-mod
 import { CoursesService } from '../../curriculum/courses/courses.service.js';
 import { LessonsService } from '../../curriculum/lessons/lessons.service.js';
 import { readAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
+import { auditBlueprintChanges } from '../blueprint/blueprint-audit.js';
 import {
   assertPublishableBlueprint,
   parseAssignmentBlueprint,
@@ -37,6 +40,14 @@ import {
 } from './assignment-templates.mapper.js';
 import { AssignmentTemplatesRepository } from './assignment-templates.repository.js';
 
+function templateSnapshot(template: {
+  title: string;
+  description: string | null;
+  status: ContentStatus;
+}): AuditSnapshot {
+  return { title: template.title, description: template.description, status: template.status };
+}
+
 @Injectable()
 export class AssignmentTemplatesService {
   constructor(
@@ -44,6 +55,7 @@ export class AssignmentTemplatesService {
     private readonly courses: CoursesService,
     private readonly modules: CourseModulesService,
     private readonly lessons: LessonsService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AssignmentTemplatesService.name);
@@ -64,6 +76,16 @@ export class AssignmentTemplatesService {
       { actorId: actor.userId, templateId: template.id },
       'Assignment template created',
     );
+    await this.audit.record(actor, {
+      action: 'assignment_template.created',
+      target: { id: template.id, name: template.title },
+      schoolId: null,
+      changes: {
+        ...auditChanges(null, templateSnapshot(template)),
+        ...auditBlueprintChanges(null, blueprint),
+      },
+      details: { courseId: template.courseId },
+    });
     return toAssignmentTemplateSummary(template);
   }
 
@@ -113,6 +135,15 @@ export class AssignmentTemplatesService {
       throw await this.updatedTemplateConflict(actor, id);
     }
     this.logger.info({ actorId: actor.userId, templateId: id }, 'Assignment template updated');
+    await this.audit.record(actor, {
+      action: 'assignment_template.updated',
+      target: { id: updated.id, name: updated.title },
+      schoolId: null,
+      changes: {
+        ...auditChanges(templateSnapshot(current), templateSnapshot(updated)),
+        ...auditBlueprintChanges(readAssignmentBlueprint(current.blueprint), blueprint),
+      },
+    });
     return toAssignmentTemplateSummary(updated);
   }
 
@@ -141,6 +172,12 @@ export class AssignmentTemplatesService {
       { actorId: actor.userId, templateId: id, oldStatus: current.status, newStatus: status },
       'Assignment template status changed',
     );
+    await this.audit.record(actor, {
+      action: 'assignment_template.status_changed',
+      target: { id: updated.id, name: updated.title },
+      schoolId: null,
+      changes: auditChanges({ status: current.status }, { status }),
+    });
     return toAssignmentTemplateSummary(updated);
   }
 
@@ -153,6 +190,11 @@ export class AssignmentTemplatesService {
         { actorId: actor.userId, templateId: deleted.id },
         'Assignment template deleted',
       );
+      await this.audit.record(actor, {
+        action: 'assignment_template.deleted',
+        target: { id: deleted.id, name: deleted.title },
+        schoolId: null,
+      });
     } catch (error) {
       if (isForeignKeyViolation(error)) {
         throw new ConflictException(API_ERROR.RESOURCE_IN_USE);

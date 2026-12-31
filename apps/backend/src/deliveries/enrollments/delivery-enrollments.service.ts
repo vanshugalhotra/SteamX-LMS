@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { EnrollmentStatus, Prisma } from '../../generated/prisma/client.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { getPrismaReason, isDbGuardViolation } from '../../common/errors/prisma-error.js';
@@ -22,6 +23,12 @@ import type { EnrollmentCountsResponseDto } from './dto/enrollment-counts-respon
 import type { EnrollableStudentQueryDto } from './dto/enrollable-student-query.dto.js';
 import type { EnrollableStudentListResponseDto } from './dto/enrollable-student-response.dto.js';
 
+type EnrollmentResult = {
+  counts: EnrollmentCountsResponseDto;
+  /** Students who were not active before, for the audit log. `oldStatus` is null for a first enrollment. */
+  students: { id: string; name: string; steamxId: string; oldStatus: EnrollmentStatus | null }[];
+};
+
 /** Applies access, validation, and enrollment lifecycle rules for delivery students. */
 @Injectable()
 export class DeliveryEnrollmentsService {
@@ -29,6 +36,7 @@ export class DeliveryEnrollmentsService {
     private readonly deliveryAccess: DeliveryAccessService,
     private readonly enrollments: DeliveryEnrollmentsRepository,
     private readonly deliveryEntitlement: DeliveryEntitlementService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveryEnrollmentsService.name);
@@ -55,14 +63,23 @@ export class DeliveryEnrollmentsService {
   ): Promise<EnrollmentCountsResponseDto> {
     const delivery = await this.deliveryAccess.load(actor, deliveryId);
     await this.deliveryEntitlement.assertDeliveryWritable(delivery);
-    let counts: EnrollmentCountsResponseDto;
+    let result: EnrollmentResult;
     try {
-      counts = await this.enrollStudents(delivery, [...new Set(studentIds)], actor.userId);
+      result = await this.enrollStudents(delivery, [...new Set(studentIds)], actor.userId);
     } catch (error) {
       this.mapEnrollmentWriteError(error);
       throw error;
     }
+    const { counts, students } = result;
     this.logEnrollment(actor, delivery.id, delivery.schoolId, counts);
+    if (students.length > 0) {
+      await this.audit.record(actor, {
+        action: 'delivery.students_enrolled',
+        target: { id: delivery.id, name: delivery.name },
+        schoolId: delivery.schoolId,
+        details: { students },
+      });
+    }
     return counts;
   }
 
@@ -145,7 +162,6 @@ export class DeliveryEnrollmentsService {
       // Already REMOVED: a retry, so nothing new to log.
       return;
     }
-    // Re-enrolling clears ended_by/ended_at, so this log is the lasting record of who removed whom.
     this.logger.info(
       {
         actorId: actor.userId,
@@ -156,6 +172,13 @@ export class DeliveryEnrollmentsService {
       },
       'Delivery enrollment removed',
     );
+    // Re-enrolling clears ended_by/ended_at, so this entry is the lasting record of who removed whom.
+    await this.audit.record(actor, {
+      action: 'delivery.student_removed',
+      target: { id: delivery.id, name: delivery.name },
+      schoolId: delivery.schoolId,
+      details: { student: { id: studentId, ...removed.student.user } },
+    });
   }
 
   // ─────────────────────────────────────────
@@ -168,7 +191,7 @@ export class DeliveryEnrollmentsService {
    * @param delivery Delivery being enrolled.
    * @param studentIds Deduplicated student IDs.
    * @param actorId Authenticated actor ID used as enrollment owner.
-   * @returns Counts of new, reactivated, and already-active enrollments.
+   * @returns The counts, and the students this call enrolled.
    * @throws NotFoundException when any requested student profile is missing in the delivery's school.
    * @throws ConflictException when any student is inactive.
    */
@@ -176,7 +199,7 @@ export class DeliveryEnrollmentsService {
     delivery: { id: string; schoolId: string },
     studentIds: string[],
     actorId: string,
-  ): Promise<EnrollmentCountsResponseDto> {
+  ): Promise<EnrollmentResult> {
     return this.enrollments.transaction(async (tx) => {
       const students = await this.enrollments.findStudents(tx, delivery.schoolId, studentIds);
       const byId = new Map(students.map((student) => [student.userId, student]));
@@ -198,7 +221,23 @@ export class DeliveryEnrollmentsService {
         });
       }
 
-      return this.enrollStudentsInTransaction(tx, delivery, studentIds, actorId);
+      const { counts, oldStatusById } = await this.enrollStudentsInTransaction(
+        tx,
+        delivery,
+        studentIds,
+        actorId,
+      );
+      return {
+        counts,
+        students: students
+          .filter(({ userId }) => oldStatusById.get(userId) !== EnrollmentStatus.ACTIVE)
+          .map(({ userId, user }) => ({
+            id: userId,
+            name: user.name,
+            steamxId: user.steamxId,
+            oldStatus: oldStatusById.get(userId) ?? null,
+          })),
+      };
     });
   }
 
@@ -208,14 +247,17 @@ export class DeliveryEnrollmentsService {
    * @param delivery Delivery being enrolled.
    * @param studentIds Validated student IDs.
    * @param actorId Authenticated actor ID used as enrollment owner.
-   * @returns Counts of new, reactivated, and already-active enrollments.
+   * @returns The counts, and the enrollment status each student had before.
    */
   private async enrollStudentsInTransaction(
     tx: Prisma.TransactionClient,
     delivery: { id: string; schoolId: string },
     studentIds: string[],
     actorId: string,
-  ): Promise<EnrollmentCountsResponseDto> {
+  ): Promise<{
+    counts: EnrollmentCountsResponseDto;
+    oldStatusById: Map<string, EnrollmentStatus>;
+  }> {
     const existing = await this.enrollments.findExisting(
       tx,
       delivery.id,
@@ -253,9 +295,12 @@ export class DeliveryEnrollmentsService {
             )
           ).count;
     return {
-      enrolled,
-      reactivated,
-      alreadyEnrolled: studentIds.length - enrolled - reactivated,
+      counts: {
+        enrolled,
+        reactivated,
+        alreadyEnrolled: studentIds.length - enrolled - reactivated,
+      },
+      oldStatusById: existingByStudent,
     };
   }
 

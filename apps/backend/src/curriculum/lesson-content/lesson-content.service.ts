@@ -9,6 +9,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { PinoLogger } from 'nestjs-pino';
 import { AssetsService } from '../../assets/assets.service.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
+import { auditChanges } from '../../audit/audit-changes.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import type { LessonContentResponseDto } from './dto/lesson-content-response.dto.js';
@@ -19,8 +21,15 @@ import { flattenBlocks, walkBlocks } from './tree/walk-blocks.js';
 import { collectAssetIds, validateLessonContent } from './validation/validate-lesson-content.js';
 import { toLessonContentResponse } from './lesson-content.mapper.js';
 import { LessonContentRepository } from './lesson-content.repository.js';
-import type { Issue } from './validation/types.js';
+import type { Issue, NormalizedBlock } from './validation/types.js';
 import type { LessonContentTree } from './lesson-content.types.js';
+
+/** Counts every block, including the ones inside columns. */
+function countBlocks(blocks: NormalizedBlock[]): number {
+  let count = 0;
+  walkBlocks(blocks, () => count++);
+  return count;
+}
 
 /**
  * Two rare save races are deliberately not handled: another lesson can claim a colliding block
@@ -33,6 +42,7 @@ export class LessonContentService {
   constructor(
     private readonly content: LessonContentRepository,
     private readonly assets: AssetsService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(LessonContentService.name);
@@ -82,21 +92,20 @@ export class LessonContentService {
     const incoming = validation.blocks;
 
     // Keep the lock, checks, replacement, and version update in one transaction.
-    return this.content.transaction(async (tx) => {
+    const { response, saved } = await this.content.transaction(async (tx) => {
       const lesson = await this.content.lockLesson(tx, id);
       if (!lesson) throw new NotFoundException(API_ERROR.NOT_FOUND);
 
       const stored = buildBlockTree(await this.content.findBlocks(id, tx));
       const assetIds = collectAssetIds(incoming);
-      let blockCount = 0;
-      walkBlocks(incoming, () => blockCount++);
+      const blockCount = countBlocks(incoming);
 
       // Check for a retry before the version check, so a successful retry stays safe.
       if (isDeepStrictEqual(incoming, stored)) {
         const summaries = await this.assets.getSummaries(assetIds, tx);
         const response = toLessonContentResponse(lesson.content_version, stored, summaries);
         this.logSave(actor.userId, id, blockCount, assetIds.length, false, lesson.content_version);
-        return response;
+        return { response, saved: null };
       }
 
       if (body.expectedVersion !== lesson.content_version) {
@@ -155,8 +164,25 @@ export class LessonContentService {
       const updated = await this.content.incrementVersion(tx, id);
       const response = toLessonContentResponse(updated.contentVersion, incoming, summaries);
       this.logSave(actor.userId, id, blockCount, assetIds.length, true, updated.contentVersion);
-      return response;
+      return {
+        response,
+        saved: { title: lesson.title, oldVersion: lesson.content_version, oldBlocks: stored },
+      };
     });
+
+    if (saved) {
+      // The content itself is too large to keep, so only its size and version are recorded.
+      await this.audit.record(actor, {
+        action: 'lesson.content_saved',
+        target: { id, name: saved.title },
+        schoolId: null,
+        changes: auditChanges(
+          { version: saved.oldVersion, blocks: countBlocks(saved.oldBlocks) },
+          { version: response.version, blocks: countBlocks(incoming) },
+        ),
+      });
+    }
+    return response;
   }
 
   /** Log save counts and outcome without logging lesson content. */

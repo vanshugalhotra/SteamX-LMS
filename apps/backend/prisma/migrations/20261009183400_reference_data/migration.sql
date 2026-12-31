@@ -18,6 +18,8 @@ VALUES
   ('assignment.manage',          'Create and manage assignments for deliveries'),
   ('assignment.template.manage', 'Create and manage assignment templates'),
   ('assignment.template.read',   'View assignment templates'),
+  -- Audit logs
+  ('audit.read',             'View the audit log'),
   -- Class sections
   ('classsection.manage',    'Create, update, and delete class sections'),
   ('classsection.read',      'View class sections'),
@@ -65,6 +67,7 @@ WHERE roles.key = 'admin'
     'asset.write',
     'assignment.template.manage',
     'assignment.template.read',
+    'audit.read',
     'classsection.manage',
     'classsection.read',
     'curriculum.read',

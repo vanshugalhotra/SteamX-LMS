@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { AccessModule } from '../access/access.module.js';
 import { EntitlementModule } from '../entitlement/entitlement.module.js';
@@ -17,7 +18,7 @@ import { DeliveryReleasesRepository } from './delivery-releases/delivery-release
 import { DeliveryReleasesService } from './delivery-releases/delivery-releases.service.js';
 
 @Module({
-  imports: [PrismaModule, AccessModule, EntitlementModule, SchoolsModule],
+  imports: [PrismaModule, AuditModule, AccessModule, EntitlementModule, SchoolsModule],
   controllers: [
     DeliveriesController,
     DeliveryTeachersController,

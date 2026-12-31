@@ -25,6 +25,7 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "admin:create": "pnpm build && node dist/scripts/admin-create.js",
+    "audit:cleanup": "pnpm build && node dist/scripts/audit-cleanup.js",
     "prisma:generate": "prisma generate",
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",

@@ -79,6 +79,10 @@ A failed write leaves only an object to clean up, never a row that points at not
 idempotent, so tasks need no coordination. Throttle counters are in memory with no Redis, so limits
 are per task. This fits the scale of 2-30 schools.
 
+**Audit entries are written after the change, not with it.** A rare crash can lose an entry, but a
+failed entry never undoes or blocks an admin's work. Entries are kept for at least 2 years and removed
+only by a script run by hand. See [Audit log](../audit-logs.md).
+
 **Client ids, not an idempotency table.** Create routes that must not duplicate accept an optional
 client-generated primary key. See [Retry safety](../api/retry-safety.md).
 
@@ -86,6 +90,5 @@ client-generated primary key. See [Retry safety](../api/retry-safety.md).
 
 - PPTX assets and lesson blocks. The enum values remain, but asset uploads are rejected (decided with
   the client). Students can submit PPTX files; teachers download them, with no in-browser viewer.
-- A persistent audit log. Admin actions are only written to application logs.
 - Content version history. Partial reorder, and moving lessons between modules.
 - A School Admin role. Subscriptions are per school per course.

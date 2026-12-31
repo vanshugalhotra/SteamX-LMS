@@ -2,6 +2,8 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AssignmentStatus, LessonAudience } from '../../generated/prisma/client.js';
+import { auditChanges } from '../../audit/audit-changes.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import {
@@ -38,6 +40,7 @@ export class AssignmentPublishingService {
     private readonly access: DeliveryAssignmentAccessService,
     private readonly assignments: DeliveryAssignmentsRepository,
     private readonly lessons: LessonsService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AssignmentPublishingService.name);
@@ -77,6 +80,13 @@ export class AssignmentPublishingService {
       { actorId: actor.userId, deliveryId, assignmentId },
       'Delivery assignment published',
     );
+    await this.audit.record(actor, {
+      action: 'assignment.published',
+      target: { id: updated.id, name: updated.title },
+      schoolId: delivery.schoolId,
+      changes: auditChanges({ status: current.status }, { status: updated.status }),
+      details: { delivery: { id: delivery.id, name: delivery.name } },
+    });
     return toDeliveryAssignmentDetailResponse(this.assignments, updated);
   }
 
@@ -112,7 +122,7 @@ export class AssignmentPublishingService {
     deliveryId: string,
     assignmentId: string,
   ): Promise<DeliveryAssignmentResponseDto> {
-    await this.access.loadForWrite(actor, deliveryId);
+    const delivery = await this.access.loadForWrite(actor, deliveryId);
     const current = await this.access.requireAssignment(deliveryId, assignmentId);
     if (current.status === AssignmentStatus.UNPUBLISHED) {
       return toDeliveryAssignmentDetailResponse(this.assignments, current);
@@ -132,6 +142,13 @@ export class AssignmentPublishingService {
       { actorId: actor.userId, deliveryId, assignmentId },
       'Delivery assignment unpublished',
     );
+    await this.audit.record(actor, {
+      action: 'assignment.unpublished',
+      target: { id: updated.id, name: updated.title },
+      schoolId: delivery.schoolId,
+      changes: auditChanges({ status: current.status }, { status: updated.status }),
+      details: { delivery: { id: delivery.id, name: delivery.name } },
+    });
     return toDeliveryAssignmentDetailResponse(this.assignments, updated);
   }
 }

@@ -13,6 +13,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { AssetFileStatus } from '../generated/prisma/client.js';
 import type { Asset } from '../generated/prisma/client.js';
 import type { AssetFile } from '../generated/prisma/client.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { ASSET_LIMITS_BYTES } from '../config/app-constants.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
@@ -35,6 +36,7 @@ import type { CreateAssetFileDto } from './dto/create-asset-file.dto.js';
 import type { AssetFileDto, CreateAssetResponseDto } from './dto/asset-response.dto.js';
 import { toAssetFileDto, toCreateAssetResponse } from './assets.mapper.js';
 import { AssetsRepository } from './assets.repository.js';
+import type { AssetFileForCompletion } from './assets.types.js';
 import { AssetProcessorRegistry } from './processing/asset-processor.registry.js';
 import type { AssetProcessingResult } from './processing/asset-processor.js';
 
@@ -48,6 +50,7 @@ export class AssetUploadsService {
   constructor(
     private readonly assets: AssetsRepository,
     private readonly storage: StorageService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
     private readonly processors: AssetProcessorRegistry,
   ) {
@@ -103,7 +106,7 @@ export class AssetUploadsService {
     if (!normalizedAssetId) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
-    const existingAsset = await this.assets.findAssetTypeById(normalizedAssetId);
+    const existingAsset = await this.assets.findAssetById(normalizedAssetId);
     if (!existingAsset) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
@@ -269,6 +272,7 @@ export class AssetUploadsService {
         },
         'Asset processing job submitted',
       );
+      await this.recordUpload(actor, file);
       return this.getCurrentFileState(file.id);
     }
 
@@ -281,7 +285,22 @@ export class AssetUploadsService {
       { actorId: actor.userId, assetId: normalizedAssetId, fileId: file.id },
       'Asset file completed',
     );
+    await this.recordUpload(actor, file);
     return toAssetFileDto(readyFile);
+  }
+
+  /** Recorded once the file is accepted, so an abandoned or rejected upload leaves no entry. */
+  private async recordUpload(actor: AuthContext, file: AssetFileForCompletion): Promise<void> {
+    await this.audit.record(actor, {
+      action: 'asset.file_uploaded',
+      target: { id: file.assetId, name: file.asset.title },
+      schoolId: null,
+      changes: {
+        // Always kept: a replacement can have the same filename.
+        file: { old: file.asset.files[0]?.originalFilename ?? null, new: file.originalFilename },
+      },
+      details: { type: file.asset.type },
+    });
   }
 
   /** Reads the signature bytes; an object removed after the HEAD check is still "not uploaded". */

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AssetsModule } from '../assets/assets.module.js';
+import { AuditModule } from '../audit/audit.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { CoursesController } from './courses/courses.controller.js';
 import { CoursesRepository } from './courses/courses.repository.js';
@@ -18,7 +19,7 @@ import { LessonContentRepository } from './lesson-content/lesson-content.reposit
 import { LessonContentService } from './lesson-content/lesson-content.service.js';
 
 @Module({
-  imports: [PrismaModule, AssetsModule],
+  imports: [PrismaModule, AuditModule, AssetsModule],
   controllers: [
     CoursesController,
     CourseModulesController,

@@ -4,9 +4,11 @@ import { API_ERROR } from '../../common/errors/api-errors.js';
 import { throwConflictOnDuplicate } from '../../common/errors/prisma-error.js';
 import { paginate } from '../../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
+import { deliveryDisplayName } from '../../access/delivery-access.service.js';
 import { resolveSchoolScope } from '../../access/school-scope.js';
 import { assigneeBlocker } from '../../entitlement/account-rules.js';
 import { deliveryStatusBlocker } from '../../entitlement/delivery-entitlement.service.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import type { CreateDeliveryTeacherDto } from './create-delivery-teacher.dto.js';
 import type { DeliveryTeacherListQueryDto } from './delivery-teacher-list-query.dto.js';
@@ -21,6 +23,7 @@ import { DeliveryTeachersRepository } from './delivery-teachers.repository.js';
 export class DeliveryTeachersService {
   constructor(
     private readonly deliveryTeachers: DeliveryTeachersRepository,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveryTeachersService.name);
@@ -78,6 +81,18 @@ export class DeliveryTeachersService {
         },
         'Teacher assigned to delivery',
       );
+      await this.audit.record(actor, {
+        action: 'delivery.teacher_assigned',
+        target: { id: deliveryId, name: deliveryDisplayName(delivery) },
+        schoolId: delivery.schoolId,
+        details: {
+          teacher: {
+            id: body.teacherId,
+            name: assignment.teacher.user.name,
+            steamxId: assignment.teacher.user.steamxId,
+          },
+        },
+      });
       return toDeliveryTeacherResponse(assignment);
     } catch (error) {
       throwConflictOnDuplicate(error, API_ERROR.TEACHER_ALREADY_ASSIGNED);
@@ -114,6 +129,18 @@ export class DeliveryTeachersService {
       },
       'Teacher removed from delivery',
     );
+    await this.audit.record(actor, {
+      action: 'delivery.teacher_removed',
+      target: { id: deliveryId, name: deliveryDisplayName(assignment.delivery) },
+      schoolId: assignment.schoolId,
+      details: {
+        teacher: {
+          id: teacherId,
+          name: assignment.teacher.user.name,
+          steamxId: assignment.teacher.user.steamxId,
+        },
+      },
+    });
   }
 
   /**

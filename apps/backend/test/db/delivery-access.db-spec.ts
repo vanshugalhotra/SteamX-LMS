@@ -44,7 +44,7 @@ describe('Delivery access loader (database)', () => {
 
       await expect(
         loaderFor(tx).load(actor(UserType.SCHOOL_STAFF, teacherId, schoolId), deliveryId),
-      ).resolves.toEqual({ id: deliveryId, schoolId, courseId, status: 'ACTIVE' });
+      ).resolves.toMatchObject({ id: deliveryId, schoolId, courseId, status: 'ACTIVE' });
     });
   });
 

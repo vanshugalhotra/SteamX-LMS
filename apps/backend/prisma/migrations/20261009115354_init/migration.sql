@@ -803,3 +803,35 @@ ALTER TABLE "submission_files" ADD CONSTRAINT "submission_files_submission_id_as
 
 -- AddForeignKey
 ALTER TABLE "submission_files" ADD CONSTRAINT "submission_files_item_id_assignment_id_fkey" FOREIGN KEY ("item_id", "assignment_id") REFERENCES "assignment_items"("id", "assignment_id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- CreateTable
+CREATE TABLE "audit_logs" (
+    "id" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "actor_id" UUID NOT NULL,
+    "actor_name" TEXT NOT NULL,
+    "actor_steamx_id" TEXT NOT NULL,
+    "actor_role" TEXT NOT NULL,
+    "action" TEXT NOT NULL,
+    "target_type" TEXT NOT NULL,
+    "target_id" UUID NOT NULL,
+    "target_name" TEXT NOT NULL,
+    "school_id" UUID,
+    "changes" JSONB,
+    "details" JSONB,
+    "request_id" TEXT,
+
+    CONSTRAINT "audit_logs_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "audit_logs_created_at_idx" ON "audit_logs"("created_at");
+
+-- CreateIndex
+CREATE INDEX "audit_logs_school_id_created_at_idx" ON "audit_logs"("school_id", "created_at");
+
+-- CreateIndex
+CREATE INDEX "audit_logs_actor_id_created_at_idx" ON "audit_logs"("actor_id", "created_at");
+
+-- CreateIndex
+CREATE INDEX "audit_logs_target_id_created_at_idx" ON "audit_logs"("target_id", "created_at");

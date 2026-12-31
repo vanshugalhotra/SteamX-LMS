@@ -19,7 +19,10 @@ import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { SchoolsService } from '../schools/schools.service.js';
 import { resolveSchoolScope } from '../access/school-scope.js';
+import { deliveryDisplayName } from '../access/delivery-access.service.js';
 import { deliveryVisibility } from '../access/delivery-visibility.js';
+import { auditChanges, type AuditSnapshot } from '../audit/audit-changes.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { CourseEntitlementService } from '../entitlement/course-entitlement.service.js';
 import { DeliveryEntitlementService } from '../entitlement/delivery-entitlement.service.js';
@@ -32,6 +35,10 @@ import { toDeliveryResponse } from './deliveries.mapper.js';
 import { DeliveriesRepository, type DeliveryRecord } from './deliveries.repository.js';
 import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 
+function deliverySnapshot(delivery: DeliveryRecord): AuditSnapshot {
+  return { label: delivery.label, academicYear: delivery.academicYear, status: delivery.status };
+}
+
 /**
  * Applies school, subscription, and delivery lifecycle rules before repository writes.
  * The database repeats critical activation checks to protect concurrent requests.
@@ -43,6 +50,7 @@ export class DeliveriesService {
     private readonly schools: SchoolsService,
     private readonly courseEntitlement: CourseEntitlementService,
     private readonly deliveryEntitlement: DeliveryEntitlementService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveriesService.name);
@@ -80,6 +88,12 @@ export class DeliveriesService {
         },
         'Delivery created',
       );
+      await this.audit.record(actor, {
+        action: 'delivery.created',
+        target: { id: delivery.id, name: deliveryDisplayName(delivery) },
+        schoolId: delivery.schoolId,
+        changes: auditChanges(null, deliverySnapshot(delivery)),
+      });
       return this.toResponse(delivery);
     } catch (error) {
       throwConflictOnDuplicate(error, API_ERROR.DELIVERY_ALREADY_EXISTS);
@@ -104,13 +118,14 @@ export class DeliveriesService {
   ): Promise<DeliveryResponseDto> {
     const scope = resolveSchoolScope(actor);
     try {
+      const current = await this.deliveries.findById(id, scope, deliveryVisibility(actor));
       const delivery = await this.deliveries.updateLabel(
         id,
         scope,
         deliveryVisibility(actor),
         body.label,
       );
-      if (!delivery) {
+      if (!current || !delivery) {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }
       this.logger.info(
@@ -123,6 +138,12 @@ export class DeliveriesService {
         },
         'Delivery label changed',
       );
+      await this.audit.record(actor, {
+        action: 'delivery.label_changed',
+        target: { id: delivery.id, name: deliveryDisplayName(delivery) },
+        schoolId: delivery.schoolId,
+        changes: auditChanges(deliverySnapshot(current), deliverySnapshot(delivery)),
+      });
       return this.toResponse(delivery);
     } catch (error) {
       throwConflictOnDuplicate(error, API_ERROR.DELIVERY_ALREADY_EXISTS);
@@ -211,6 +232,12 @@ export class DeliveriesService {
         },
         'Delivery status changed',
       );
+      await this.audit.record(actor, {
+        action: 'delivery.status_changed',
+        target: { id: delivery.id, name: deliveryDisplayName(delivery) },
+        schoolId: delivery.schoolId,
+        changes: auditChanges(deliverySnapshot(current), deliverySnapshot(delivery)),
+      });
       return this.toResponse(delivery);
     } catch (error) {
       await this.mapDeliveryWriteError(error, current.schoolId, current.courseId);
@@ -231,9 +258,10 @@ export class DeliveriesService {
   async delete(actor: AuthContext, id: string): Promise<void> {
     assertPlatformStaff(actor);
     const scope = resolveSchoolScope(actor);
+    const current = await this.deliveries.findById(id, scope, {});
     try {
       const result = await this.deliveries.delete(id, scope);
-      if (!result) {
+      if (!current || !result) {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }
       if (result.enrollments > 0 || result.assignments > 0) {
@@ -262,6 +290,12 @@ export class DeliveriesService {
         },
         'Delivery deleted',
       );
+      await this.audit.record(actor, {
+        action: 'delivery.deleted',
+        target: { id: current.id, name: deliveryDisplayName(current) },
+        schoolId: current.schoolId,
+        changes: auditChanges(deliverySnapshot(current), null),
+      });
     } catch (error) {
       if (isForeignKeyViolation(error)) {
         throw new ConflictException({

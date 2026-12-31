@@ -18,7 +18,8 @@ you need to know before you change either.
 - **SteamX ID changes** are blocked unless the transaction sets `steamx.allow_steamx_id_change`.
   Only the rename route does this.
 - **Purge bypass.** Completions and other history rows are insert-only or delete-guarded. Only
-  `purge_school()` deletes them: it sets `steamx.purge` for its own transaction.
+  `purge_school()` deletes them: it sets `steamx.purge` for its own transaction. `audit_logs` rows can
+  also be deleted once they are 2 years old.
 - **Statement timeout.** The runtime pool has a 15 s `statement_timeout`. A long operation must
   `SET LOCAL statement_timeout` inside its transaction, as purge does (10 min). Migrations use their
   own connection and are not affected.

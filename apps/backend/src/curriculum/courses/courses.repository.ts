@@ -119,10 +119,10 @@ export class CoursesRepository {
   }
 
   /** Deletes a course; foreign-key errors are left for the service to translate. */
-  delete(id: string): Promise<{ id: string }> {
+  delete(id: string): Promise<{ id: string; title: string }> {
     return this.prisma.course.delete({
       where: { id },
-      select: { id: true },
+      select: { id: true, title: true },
     });
   }
 }

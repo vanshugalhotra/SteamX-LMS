@@ -273,6 +273,6 @@ describe('identity foreign keys and indexes', () => {
        JOIN pg_namespace schema_name ON schema_name.oid = table_name.relnamespace
        WHERE schema_name.nspname = 'public' AND indisunique`,
     );
-    expect(db.firstRow(uniqueIndexes.rows)).toEqual({ total: 71, partial: 5, valid: 71 });
+    expect(db.firstRow(uniqueIndexes.rows)).toEqual({ total: 72, partial: 5, valid: 72 });
   });
 });

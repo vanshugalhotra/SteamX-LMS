@@ -602,4 +602,8 @@ export const NO_RECORD_SCOPE: { reason: string; routes: string[] }[] = [
     reason: 'Admin dashboard: platform-wide aggregates; admin-only by dashboard.admin',
     routes: ['GET /dashboard/admin/summary', 'GET /dashboard/admin/attention'],
   },
+  {
+    reason: 'Audit log: platform-wide history; admin-only by audit.read and assertPlatformStaff',
+    routes: ['GET /audit-logs'],
+  },
 ];

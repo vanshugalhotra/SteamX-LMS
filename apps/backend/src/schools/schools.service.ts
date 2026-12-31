@@ -7,7 +7,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { SchoolStatus, UserType } from '../generated/prisma/client.js';
+import { SchoolStatus, UserType, type School } from '../generated/prisma/client.js';
 import {
   isForeignKeyViolation,
   throwConflictOnDuplicate,
@@ -20,6 +20,8 @@ import { resolveSchoolScope } from '../access/school-scope.js';
 import { schoolBlocker } from '../entitlement/account-rules.js';
 import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 import { getPostgresCode, getPrismaReason } from '../common/errors/prisma-error.js';
+import { auditChanges, type AuditSnapshot } from '../audit/audit-changes.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { CreateSchoolDto } from './dto/create-school.dto.js';
 import type { SchoolListQueryDto } from './dto/school-list-query.dto.js';
@@ -29,12 +31,30 @@ import type { UpdateSchoolDto } from './dto/update-school.dto.js';
 import { toSchoolPurgeResponse, toSchoolResponse } from './schools.mapper.js';
 import { SchoolsRepository } from './schools.repository.js';
 
+/** The school fields kept in the audit log. */
+function schoolSnapshot(school: School): AuditSnapshot {
+  return {
+    name: school.name,
+    code: school.code,
+    status: school.status,
+    streetAddress: school.streetAddress,
+    city: school.city,
+    state: school.state,
+    postalCode: school.postalCode,
+    country: school.country,
+    contactName: school.contactName,
+    contactEmail: school.contactEmail,
+    contactPhone: school.contactPhone,
+  };
+}
+
 /** Enforces school access rules, applies school lifecycle behavior, and maps results to API responses. */
 @Injectable()
 export class SchoolsService implements OnModuleInit {
   /** Injects school persistence and the structured logger. */
   constructor(
     private readonly schools: SchoolsRepository,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(SchoolsService.name);
@@ -100,6 +120,12 @@ export class SchoolsService implements OnModuleInit {
     try {
       const school = await this.schools.create(body);
       this.logger.info({ actorId: actor.userId, schoolId: school.id }, 'School created');
+      await this.audit.record(actor, {
+        action: 'school.created',
+        target: { id: school.id, name: school.name },
+        schoolId: school.id,
+        changes: auditChanges(null, schoolSnapshot(school)),
+      });
       return toSchoolResponse(school);
     } catch (error) {
       throwConflictOnDuplicate(error, API_ERROR.SCHOOL_CODE_EXISTS);
@@ -154,12 +180,19 @@ export class SchoolsService implements OnModuleInit {
     }
 
     const scope = resolveSchoolScope(actor);
+    const current = await this.schools.findById(id, scope);
     const school = await this.schools.update(id, scope, body);
-    if (!school) {
+    if (!current || !school) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
 
     this.logger.info({ actorId: actor.userId, schoolId: school.id }, 'School updated');
+    await this.audit.record(actor, {
+      action: 'school.updated',
+      target: { id: school.id, name: school.name },
+      schoolId: school.id,
+      changes: auditChanges(schoolSnapshot(current), schoolSnapshot(school)),
+    });
     return toSchoolResponse(school);
   }
 
@@ -191,6 +224,12 @@ export class SchoolsService implements OnModuleInit {
     }
 
     this.logger.info({ actorId: actor.userId, schoolId: school.id }, 'School status changed');
+    await this.audit.record(actor, {
+      action: 'school.status_changed',
+      target: { id: school.id, name: school.name },
+      schoolId: school.id,
+      changes: auditChanges({ status: current.status }, { status: school.status }),
+    });
     return toSchoolResponse(school);
   }
 
@@ -220,6 +259,13 @@ export class SchoolsService implements OnModuleInit {
         },
         'School purged',
       );
+      // Written after the purge, which deletes the school's earlier entries.
+      await this.audit.record(actor, {
+        action: 'school.purged',
+        target: { id, name: school.name },
+        schoolId: id,
+        details: { code: school.code, deletedRows: counts },
+      });
       return toSchoolPurgeResponse(counts);
     } catch (error) {
       const postgresCode = getPostgresCode(error);
@@ -247,9 +293,10 @@ export class SchoolsService implements OnModuleInit {
   /** Deletes an unused school; users, subscriptions, deliveries, and FK backstops conflict. */
   async delete(actor: AuthContext, id: string): Promise<void> {
     assertPlatformStaff(actor);
+    const current = await this.schools.findById(id, undefined);
     try {
       const result = await this.schools.delete(id);
-      if (!result) {
+      if (!current || !result) {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }
       if (result.blockers.length > 0) {
@@ -261,6 +308,12 @@ export class SchoolsService implements OnModuleInit {
         });
       }
       this.logger.info({ actorId: actor.userId, schoolId: id }, 'School deleted');
+      await this.audit.record(actor, {
+        action: 'school.deleted',
+        target: { id: current.id, name: current.name },
+        schoolId: id,
+        changes: auditChanges(schoolSnapshot(current), null),
+      });
     } catch (error) {
       if (isForeignKeyViolation(error)) {
         throw new ConflictException({
