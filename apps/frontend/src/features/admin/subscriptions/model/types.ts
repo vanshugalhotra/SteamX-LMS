@@ -1,3 +1,5 @@
+import type { CourseThumbnail } from '@/components/course/course-thumbnails';
+
 // Mirrors the backend subscription response and request DTOs.
 export type SubscriptionStatus = 'UPCOMING' | 'ACTIVE' | 'EXPIRED';
 export type SubscriptionStatusFilter = SubscriptionStatus | 'ALL';
@@ -8,6 +10,7 @@ export interface Subscription {
   courseId: string;
   schoolName: string;
   courseTitle: string;
+  courseThumbnail: CourseThumbnail;
   startDate: string;
   endDate: string;
   maxDeliveries: number;

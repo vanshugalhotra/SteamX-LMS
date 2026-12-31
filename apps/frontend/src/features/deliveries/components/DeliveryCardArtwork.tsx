@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { UsersRound } from 'lucide-react';
 import { getCourseAccent } from '@/lib/course-accent';
 
@@ -8,10 +7,9 @@ interface DeliveryCardArtworkProps {
     label: string;
     academicYear: string;
   };
-  children?: ReactNode;
 }
 
-export function DeliveryCardArtwork({ delivery, children }: DeliveryCardArtworkProps) {
+export function DeliveryCardArtwork({ delivery }: DeliveryCardArtworkProps) {
   return (
     <div
       className={`relative grid min-h-36 place-items-center overflow-hidden p-4 text-center ${getCourseAccent(delivery.course.id)}`}
@@ -30,7 +28,6 @@ export function DeliveryCardArtwork({ delivery, children }: DeliveryCardArtworkP
           {delivery.label} · {delivery.academicYear}
         </p>
       </div>
-      {children}
     </div>
   );
 }

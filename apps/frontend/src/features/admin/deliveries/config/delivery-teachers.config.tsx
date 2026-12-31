@@ -46,7 +46,7 @@ export function getDeliveryTeacherColumns(
         <Button
           type="button"
           size="sm"
-          variant="dangerOutline"
+          variant="secondary"
           disabled={pending}
           aria-label={`Remove ${teacher.name}`}
           onClick={() => {

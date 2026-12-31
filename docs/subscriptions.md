@@ -48,6 +48,10 @@ for fields and limits.
 
 ## Admin screens
 
+- **List**: opens on Active terms, ending first. Tab counts follow the school and course filters, not the search.
+  A card shows a Renew button only when the term has expired or ends within 30 days and no next term
+  exists. Otherwise Renew is in the card menu, next to Revoke.
+- **Add, edit and renew** show a live preview of the list card. Its status comes from the typed dates.
 - **Moving the end date earlier** on an active term asks first and names the school, course and new last day.
 
 ## List

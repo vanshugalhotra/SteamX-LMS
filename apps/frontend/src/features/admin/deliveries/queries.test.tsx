@@ -60,7 +60,7 @@ const mockedReleaseDeliveryModule = vi.mocked(releaseDeliveryModule);
 const deliveryResponse: Delivery = {
   id: 'delivery-id',
   schoolId: 'school-id',
-  course: { id: 'course-id', title: 'Robotics' },
+  course: { id: 'course-id', title: 'Robotics', thumbnail: { key: 'robot' } },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
   status: 'ACTIVE',

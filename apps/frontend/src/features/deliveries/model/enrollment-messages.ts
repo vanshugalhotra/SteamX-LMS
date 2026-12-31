@@ -5,7 +5,7 @@ import { ApiError } from '@/lib/api-client';
 import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import { plural } from '@/lib/plural';
 
-/** For example "2 students enrolled, 1 reactivated". Zero counts are left out. */
+/** For example "2 students enrolled, 1 re-enrolled". Zero counts are left out. */
 export function describeEnrollmentCounts(counts: {
   enrolled: number;
   reactivated: number;
@@ -13,7 +13,7 @@ export function describeEnrollmentCounts(counts: {
 }) {
   const parts = [
     { count: counts.enrolled, result: 'enrolled' },
-    { count: counts.reactivated, result: 'reactivated' },
+    { count: counts.reactivated, result: 're-enrolled' },
     { count: counts.alreadyEnrolled, result: 'already enrolled' },
   ].filter(({ count }) => count > 0);
   return parts

@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Delivery } from '../model/types';
 
 const {
@@ -40,7 +40,7 @@ import { DeliveryForm } from './DeliveryForm';
 const delivery: Delivery = {
   id: 'delivery-1',
   schoolId: 'school-1',
-  course: { id: 'course-1', title: 'Robotics' },
+  course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
   status: 'ACTIVE',
@@ -56,6 +56,7 @@ const subscription = {
   id: 'subscription-1',
   courseId: 'course-1',
   courseTitle: 'Robotics',
+  courseThumbnail: { key: 'robot' },
   endDate: '2026-12-24',
   maxDeliveries: 5,
   activeDeliveries: 2,
@@ -73,6 +74,8 @@ function mockSubscriptions(items: (typeof subscription)[]) {
 
 describe('DeliveryForm', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime('2026-11-26T12:00:00Z');
     mockSubscriptions([subscription]);
     useCoursesMock.mockReturnValue({
       data: { items: [{ id: 'course-1', title: 'Robotics' }] },
@@ -96,6 +99,8 @@ describe('DeliveryForm', () => {
     toastSuccess.mockReset();
   });
 
+  afterEach(() => vi.useRealTimers());
+
   it('creates a delivery with the selected school, course, year, and name', async () => {
     const user = userEvent.setup();
     const onCreated = vi.fn();
@@ -106,7 +111,7 @@ describe('DeliveryForm', () => {
     await user.click(screen.getByRole('combobox', { name: 'School (required)' }));
     await user.click(screen.getByRole('option', { name: 'North School' }));
     await user.selectOptions(screen.getByLabelText(/^Course \*/), 'course-1');
-    await user.type(screen.getByLabelText(/^Academic year \*/), '2026-27');
+    await user.selectOptions(screen.getByLabelText(/^Academic year \*/), '2026-27');
     await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
     await user.click(screen.getByRole('button', { name: 'Create delivery' }));
 
@@ -142,30 +147,29 @@ describe('DeliveryForm', () => {
     mockSubscriptions([{ ...subscription, activeDeliveries: 5 }]);
     renderPreset();
 
-    expect(
-      screen.getByRole('option', { name: 'Robotics · 5 of 5 used · limit reached' }),
-    ).toBeDisabled();
     expect(screen.getByRole('link', { name: /Edit limit/ })).toHaveAttribute('target', '_blank');
 
-    await user.type(screen.getByLabelText(/^Academic year \*/), '2026-27');
+    await user.selectOptions(screen.getByLabelText(/^Academic year \*/), '2026-27');
     await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
     await user.click(screen.getByRole('button', { name: 'Create delivery' }));
 
-    expect(await screen.findByText('Choose a course.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Raise the limit or choose another course.'),
+    ).toBeInTheDocument();
     expect(createMutateAsyncMock).not.toHaveBeenCalled();
   });
 
-  it('rejects a full academic year instead of cutting it to a valid-looking one', async () => {
+  it('requires an academic year, because it cannot be changed later', async () => {
     const user = userEvent.setup();
     renderPreset();
 
-    await user.type(screen.getByLabelText(/^Academic year \*/), '2026-2027');
+    expect(
+      screen.getByText('Robotics: 2 of 5 deliveries used. The subscription ends on 24 Dec 2026.'),
+    ).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
     await user.click(screen.getByRole('button', { name: 'Create delivery' }));
 
-    expect(
-      await screen.findByText('Enter the academic year in YYYY-YY format, such as 2026-27.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Choose an academic year.')).toBeInTheDocument();
     expect(createMutateAsyncMock).not.toHaveBeenCalled();
   });
 

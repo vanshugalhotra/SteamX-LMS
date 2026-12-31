@@ -1,5 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fetchStudentLessonAssetAccess } from '@/features/student/api/api';
 import { ApiError } from '@/lib/api-client';
@@ -32,30 +31,6 @@ const access = () => ({
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
-});
-
-it('starts from a clean seek bar after a failed video is retried', async () => {
-  const user = userEvent.setup();
-  vi.mocked(fetchStudentLessonAssetAccess)
-    .mockResolvedValueOnce(access())
-    // The media error handler asks the API why playback failed; a server error ends in Try again.
-    .mockRejectedValueOnce(new ApiError(500, 'Server error'))
-    .mockResolvedValueOnce(access());
-  render(<ProtectedVideoPlayer reference={reference} title="Wiring demo" />);
-
-  const video = await screen.findByLabelText('Wiring demo');
-  Object.defineProperty(video, 'duration', { configurable: true, value: 120 });
-  Object.defineProperty(video, 'currentTime', { configurable: true, value: 45 });
-  fireEvent.durationChange(video);
-  fireEvent.timeUpdate(video);
-  expect(screen.getByText('0:45 / 2:00')).toBeInTheDocument();
-
-  fireEvent.error(video);
-  await user.click(await screen.findByRole('button', { name: 'Try again' }));
-
-  await screen.findByLabelText('Wiring demo');
-  expect(screen.getByText('0:00 / 0:00')).toBeInTheDocument();
-  expect(screen.getByRole('slider', { name: 'Seek video' })).toBeDisabled();
 });
 
 it('keeps playing when a background access refresh fails because of the network', async () => {

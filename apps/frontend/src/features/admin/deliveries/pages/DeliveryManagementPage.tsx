@@ -1,11 +1,13 @@
 import { useLocation, useParams } from 'react-router';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { RecordError } from '@/components/ui/record-error';
-import { FormPageLayout } from '@/components/form/FormPageLayout';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useSchool } from '@/features/admin/schools/queries';
 import { getReturnPath } from '@/features/auth/model/redirects';
-import { getDeliveryStatus } from '@/features/deliveries/model/status';
 import { isNotFoundError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
+import { DeliveryBanner } from '../components/DeliveryBanner';
+import { DeliverySetupHint } from '../components/DeliverySetupHint';
 import { DeliveryStudentsPanel } from '../components/DeliveryStudentsPanel';
 import { DeliveryTabs } from '../components/DeliveryTabs';
 import { DeliveryTeachersPanel } from '../components/DeliveryTeachersPanel';
@@ -19,14 +21,16 @@ export function DeliveryManagementPage() {
   const school = useSchool(delivery?.schoolId ?? '');
   const isTeacherPage = kind === 'teachers';
   const validKind = isTeacherPage || kind === 'students';
-  const status = delivery && getDeliveryStatus(delivery);
 
   let content;
   if (validKind && isPending) {
     content = (
-      <p role="status" className="p-8 text-center text-sm text-neutral-600">
-        Loading delivery…
-      </p>
+      <div role="status" aria-label="Loading delivery" className="space-y-6">
+        <Skeleton className="h-44" />
+        <Skeleton className="h-11" />
+        <Skeleton className="h-36" />
+        <Skeleton className="h-64" />
+      </div>
     );
   } else if (!validKind || !delivery || isNotFoundError(error)) {
     // A failed background refetch keeps the panel, so picked students are not lost.
@@ -40,24 +44,30 @@ export function DeliveryManagementPage() {
       />
     );
   } else {
-    content = isTeacherPage ? (
-      <DeliveryTeachersPanel delivery={delivery} />
-    ) : (
-      <DeliveryStudentsPanel delivery={delivery} />
+    content = (
+      <>
+        <DeliveryBanner delivery={delivery} schoolName={school.data?.name} />
+        <DeliveryTabs deliveryId={id} state={state} />
+        <DeliverySetupHint
+          delivery={delivery}
+          tab={isTeacherPage ? 'teachers' : 'students'}
+          state={state}
+        />
+        {isTeacherPage ? (
+          <DeliveryTeachersPanel delivery={delivery} />
+        ) : (
+          <DeliveryStudentsPanel delivery={delivery} />
+        )}
+      </>
     );
   }
 
   return (
-    <FormPageLayout
-      title={delivery?.displayName ?? 'Delivery'}
-      subtitle={school.data?.name ?? 'Assign teachers and enroll students.'}
-      backTo={backTo}
-      backLabel="Deliveries"
-      tag={status?.label}
-      tagVariant={status?.variant}
-      tabs={delivery && validKind ? <DeliveryTabs deliveryId={id} state={state} /> : undefined}
-    >
+    <div className="max-w-7xl space-y-6">
+      <Breadcrumb
+        items={[{ label: 'Deliveries', to: backTo }, { label: delivery?.label ?? 'Delivery' }]}
+      />
       {content}
-    </FormPageLayout>
+    </div>
   );
 }

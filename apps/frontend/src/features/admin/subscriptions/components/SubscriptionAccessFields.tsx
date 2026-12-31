@@ -1,8 +1,7 @@
 import { Controller, type Control, type FieldErrors } from 'react-hook-form';
-import { School } from 'lucide-react';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
-import { AsyncSelect } from '@/components/ui/async-select';
+import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Select } from '@/components/ui/select';
@@ -16,6 +15,7 @@ interface SubscriptionAccessFieldsProps {
   disabled: boolean;
   courses: ReturnType<typeof useCourses>;
   presetSchoolName?: string;
+  onSchoolSelect: (school: AsyncOption) => void;
 }
 
 export function SubscriptionAccessFields({
@@ -24,12 +24,12 @@ export function SubscriptionAccessFields({
   disabled,
   courses,
   presetSchoolName,
+  onSchoolSelect,
 }: SubscriptionAccessFieldsProps) {
   return (
     <FormSection
-      icon={School}
-      title="Access"
-      description="School, course and start date can't be changed later."
+      title="School and course"
+      description="You can't change these later. Only published courses are listed."
     >
       <div className="grid gap-x-4 sm:grid-cols-2">
         <FormField label="School" required error={errors.schoolId?.message}>
@@ -43,6 +43,7 @@ export function SubscriptionAccessFields({
                   ref={field.ref}
                   value={field.value}
                   onChange={field.onChange}
+                  onSelectOption={onSchoolSelect}
                   useSearch={useSchoolSearch}
                   initialLabel={presetSchoolName}
                   placeholder="Select school"
@@ -78,23 +79,29 @@ export function SubscriptionAccessFields({
             />
           )}
         </FormField>
-        {courses.isError && (
-          <div className="space-y-2 sm:col-span-2" role="alert">
-            <Alert>We couldn&apos;t load the published courses.</Alert>
-            <Button type="button" variant="secondary" onClick={() => void courses.refetch()}>
-              Retry courses
-            </Button>
-          </div>
-        )}
-        {!courses.isPending && !courses.isError && courses.data.items.length === 0 && (
-          <p className="text-xs text-gray-600 sm:col-span-2">No published courses are available.</p>
-        )}
-        {!courses.isError && (
-          <p className="text-xs text-gray-600 sm:col-span-2">
-            Only published courses can be subscribed to.
-          </p>
-        )}
       </div>
+      {courses.isError && (
+        <Alert
+          className="mb-5"
+          action={
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void courses.refetch()}
+            >
+              Retry
+            </Button>
+          }
+        >
+          We couldn&apos;t load the published courses.
+        </Alert>
+      )}
+      {courses.data?.items.length === 0 && (
+        <Alert variant="info" className="mb-5">
+          No course is published yet. Publish one first, then come back here.
+        </Alert>
+      )}
     </FormSection>
   );
 }

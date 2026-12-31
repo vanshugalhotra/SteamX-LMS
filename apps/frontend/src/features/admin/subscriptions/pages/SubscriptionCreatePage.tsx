@@ -17,12 +17,12 @@ export function SubscriptionCreatePage() {
   return (
     <SubscriptionFormLayout
       title="New subscription"
-      subtitle="Grant a school access to a published course for a defined term."
+      subtitle="Give one school access to one course between two dates."
       backTo={backTo}
     >
       {presetSchool.isLoading || presetCourse.isLoading ? (
         <div
-          className="h-64 rounded-xl bg-gray-100 motion-safe:animate-pulse"
+          className="h-150 rounded-lg bg-neutral-200 motion-safe:animate-pulse"
           role="status"
           aria-label="Loading form"
         />

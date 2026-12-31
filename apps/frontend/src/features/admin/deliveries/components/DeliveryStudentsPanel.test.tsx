@@ -39,7 +39,7 @@ vi.mock('@/features/deliveries/queries', () => ({
 const delivery: Delivery = {
   id: 'delivery-id',
   schoolId: 'school-id',
-  course: { id: 'course-id', title: 'Robotics' },
+  course: { id: 'course-id', title: 'Robotics', thumbnail: { key: 'robot' } },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
   status: 'ACTIVE',
@@ -110,7 +110,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
       mocks.enroll.mockResolvedValue({ enrolled: 0, reactivated: 1, alreadyEnrolled: 0 });
       render(<DeliveryStudentsPanel delivery={delivery} />, { wrapper: TestRouter });
 
-      await user.click(screen.getByRole('button', { name: 'Reactivate' }));
+      await user.click(screen.getByRole('button', { name: 'Re-enroll' }));
 
       await waitFor(() => {
         expect(mocks.enroll).toHaveBeenCalledWith({
@@ -118,7 +118,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
           body: { studentIds: ['student-id'] },
         });
       });
-      expect(mocks.toastSuccess).toHaveBeenCalledWith(`${status} student is active again`);
+      expect(mocks.toastSuccess).toHaveBeenCalledWith(`${status} student is enrolled again`);
     },
   );
 
@@ -139,7 +139,7 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
       });
     });
     expect(mocks.toastSuccess).toHaveBeenCalledWith(
-      '1 student enrolled, 1 reactivated, 2 already enrolled',
+      '1 student enrolled, 1 re-enrolled, 2 already enrolled',
     );
     expect(screen.queryByRole('list', { name: 'Selected students' })).not.toBeInTheDocument();
   });
@@ -172,8 +172,8 @@ describe('DeliveryStudentsPanel enrollment lifecycle', () => {
     rerender(<DeliveryStudentsPanel delivery={{ ...delivery, subscriptionActive: false }} />);
     expect(screen.getByRole('button', { name: 'Enroll students' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Search students to enroll' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Add class' })).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent('subscription');
+    expect(screen.getByRole('button', { name: 'Add a whole class' })).toBeDisabled();
+    expect(screen.getByText(/subscription for this course has ended/)).toBeInTheDocument();
   });
 
   it('removes a student only after confirmation', async () => {

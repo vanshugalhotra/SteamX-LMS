@@ -66,7 +66,7 @@ import { TeacherDeliveryStudentsPage } from './TeacherDeliveryStudentsPage';
 const delivery: Delivery = {
   id: 'd1',
   schoolId: 's1',
-  course: { id: 'c1', title: 'Science' },
+  course: { id: 'c1', title: 'Science', thumbnail: { key: 'robot' } },
   label: 'Blue',
   academicYear: '2026-27',
   status: 'ACTIVE',
@@ -187,14 +187,14 @@ describe('TeacherDeliveryStudentsPage', () => {
   it('reactivates a removed student through the enroll endpoint', async () => {
     mocks.enroll.mockResolvedValue({ enrolled: 0, reactivated: 1, alreadyEnrolled: 0 });
     renderPage('?status=ALL');
-    await userEvent.click(screen.getByRole('button', { name: 'Reactivate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Re-enroll' }));
     await waitFor(() => {
       expect(mocks.enroll).toHaveBeenCalledWith({
         deliveryId: 'd1',
         body: { studentIds: ['st2'] },
       });
     });
-    expect(mocks.toastSuccess).toHaveBeenCalledWith('Rae Removed is active again');
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Rae Removed is enrolled again');
   });
 
   it('blocks enroll and reactivate but keeps Remove enabled when the delivery is locked', async () => {
@@ -202,7 +202,7 @@ describe('TeacherDeliveryStudentsPage', () => {
     mockDelivery({ data: { ...delivery, status: 'INACTIVE' } });
     renderPage('?status=ALL');
     expect(screen.getByText(/delivery is inactive/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reactivate' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Re-enroll' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Enroll students' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Search students to enroll' })).toBeDisabled();
 
@@ -220,7 +220,7 @@ describe('TeacherDeliveryStudentsPage', () => {
   it('also blocks enroll and reactivate when the subscription has ended', () => {
     mockDelivery({ data: { ...delivery, subscriptionActive: false } });
     renderPage('?status=ALL');
-    expect(screen.getByRole('button', { name: 'Reactivate' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Re-enroll' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled();
   });
 

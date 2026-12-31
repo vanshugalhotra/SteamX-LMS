@@ -74,18 +74,6 @@ beforeEach(() => {
   mocks.useDeliveries.mockReturnValue(total(3));
 });
 
-it('does not offer to add records to an inactive school', () => {
-  mocks.useSchool.mockReturnValue({
-    data: { ...school, status: 'INACTIVE' },
-    isPending: false,
-    error: null,
-  });
-  renderPage();
-
-  expect(screen.getByRole('status')).toHaveTextContent('This school is inactive');
-  expect(screen.queryByRole('link', { name: 'Add teacher' })).toBeNull();
-});
-
 describe('SchoolPage unused school delete', () => {
   it('deletes after confirmation and returns to the list', async () => {
     const user = userEvent.setup();

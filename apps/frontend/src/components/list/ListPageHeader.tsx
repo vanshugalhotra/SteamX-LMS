@@ -7,7 +7,12 @@ interface ListPageHeaderProps {
   title: string;
   description: string;
   /** The add button. Leave it out where records cannot be added from the page. */
-  add?: { label: string; to: string };
+  add?: {
+    label: string;
+    to: string;
+    /** Link state, e.g. from `useReturnState` so the form can link back to this exact list. */
+    state?: unknown;
+  };
   /** Things to know about this page, behind an "i" button. */
   tips?: string[];
   /** Shown under the description, e.g. the steps of a task. */
@@ -38,6 +43,7 @@ export function ListPageHeader({ title, description, add, tips, children }: List
         <div className="relative mt-5 flex flex-wrap items-end gap-4">
           <ButtonLink
             to={add.to}
+            state={add.state}
             className="rounded-full bg-brand-navy text-white hover:bg-brand-navy/90"
           >
             <Plus className="size-4" aria-hidden="true" />

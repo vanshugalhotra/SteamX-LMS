@@ -39,7 +39,7 @@ import { DeliveryCard } from './DeliveryCard';
 const delivery: Delivery = {
   id: 'delivery-1',
   schoolId: 'school-1',
-  course: { id: 'course-1', title: 'Robotics' },
+  course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
   status: 'ACTIVE',

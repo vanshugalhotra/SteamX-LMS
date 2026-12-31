@@ -8,8 +8,9 @@ import type { DeliveryEnrollment, DeliveryEnrollmentStatus } from '../model/type
 
 export type DeliveryEnrollmentStatusFilter = DeliveryEnrollmentStatus | 'ALL';
 
+// "Enrolled", not "Active": a student with an inactive account can still be enrolled.
 export const DELIVERY_ENROLLMENT_STATUS_FILTERS: FilterOption<DeliveryEnrollmentStatusFilter>[] = [
-  { value: 'ACTIVE', label: 'Active' },
+  { value: 'ACTIVE', label: 'Enrolled' },
   { value: 'REMOVED', label: 'Removed' },
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'ALL', label: 'All' },
@@ -23,7 +24,7 @@ export const DELIVERY_ENROLLMENT_EMPTY_TEXT: Record<DeliveryEnrollmentStatusFilt
 };
 
 const ENROLLMENT_STATUS_LABELS = {
-  ACTIVE: 'Active',
+  ACTIVE: 'Enrolled',
   REMOVED: 'Removed',
   COMPLETED: 'Completed',
 } as const;
@@ -66,7 +67,7 @@ export function getDeliveryEnrollmentColumns(
     },
     {
       key: 'status',
-      header: 'Status',
+      header: 'Enrollment',
       width: '1fr',
       cell: (enrollment) => {
         return (
@@ -79,8 +80,7 @@ export function getDeliveryEnrollmentColumns(
     {
       key: 'actions',
       header: '',
-      // A fixed width keeps the columns in line, since each row has different buttons.
-      width: '15rem',
+      width: 'auto',
       className: '@3xl:justify-self-end',
       cell: (enrollment) =>
         enrollment.status === 'ACTIVE' ? (
@@ -102,7 +102,7 @@ export function getDeliveryEnrollmentColumns(
             <Button
               type="button"
               size="sm"
-              variant="dangerOutline"
+              variant="secondary"
               disabled={pending}
               onClick={() => {
                 onRemove(enrollment.studentId);
@@ -112,24 +112,17 @@ export function getDeliveryEnrollmentColumns(
             </Button>
           </div>
         ) : (
-          <div className="space-y-1">
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={pending || enrollmentWritesBlocked}
-              onClick={() => {
-                onReactivate(enrollment.studentId);
-              }}
-            >
-              {reactivatingId === enrollment.studentId ? 'Reactivating…' : 'Reactivate'}
-            </Button>
-            {enrollment.status === 'COMPLETED' && (
-              <p className="text-[11px] text-gray-600">
-                Completed enrollments can&apos;t be removed.
-              </p>
-            )}
-          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={pending || enrollmentWritesBlocked}
+            onClick={() => {
+              onReactivate(enrollment.studentId);
+            }}
+          >
+            {reactivatingId === enrollment.studentId ? 'Re-enrolling…' : 'Re-enroll'}
+          </Button>
         ),
     },
   ];

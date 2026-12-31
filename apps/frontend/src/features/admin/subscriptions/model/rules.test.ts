@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { oneYearTermEnd, todayInIndia } from '@/lib/india-date';
-import { getDaysLeft, getRenewalStart } from './rules';
+import { getDaysLeft, getRenewalStart, getTermStatus } from './rules';
 import type { Subscription } from './types';
 
 const term = (changes: Partial<Subscription>) =>
@@ -36,6 +36,14 @@ describe('getDaysLeft', () => {
     expect(getDaysLeft(term({ nextTerm }))).toBeNull();
     expect(getDaysLeft(term({ nextTerm: { ...nextTerm, startDate: '2027-01-07' } }))).toBe(10);
   });
+});
+
+it.each([
+  ['2026-12-27', '2027-12-26', 'UPCOMING'],
+  ['2026-12-26', '2026-12-26', 'ACTIVE'],
+  ['2025-12-26', '2026-12-25', 'EXPIRED'],
+])('a term from %s to %s is %s', (startDate, endDate, expected) => {
+  expect(getTermStatus(startDate, endDate)).toBe(expected);
 });
 
 describe('getRenewalStart', () => {

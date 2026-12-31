@@ -116,7 +116,7 @@ beforeEach(() => {
         {
           id: 'delivery-1',
           displayName: 'Robotics 7A',
-          course: { id: 'c1', title: 'Robotics' },
+          course: { id: 'c1', title: 'Robotics', thumbnail: { key: 'robot' } },
           status: 'ACTIVE',
           subscriptionActive: true,
         },
