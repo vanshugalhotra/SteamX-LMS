@@ -21,7 +21,11 @@ const platformActor: AuthContext = {
 
 function createService(repository: Partial<Record<keyof SchoolsRepository, unknown>>) {
   const logger = { setContext: vi.fn(), info: vi.fn(), error: vi.fn() };
-  const service = new SchoolsService(repository as unknown as SchoolsRepository, logger as never);
+  const service = new SchoolsService(
+    repository as unknown as SchoolsRepository,
+    { record: vi.fn() } as never,
+    logger as never,
+  );
   return { service, logger };
 }
 

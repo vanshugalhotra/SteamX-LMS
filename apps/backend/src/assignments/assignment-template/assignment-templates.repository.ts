@@ -153,10 +153,10 @@ export class AssignmentTemplatesRepository {
   }
 
   /** Deletes a template; foreign-key errors are left for the service to translate. */
-  delete(id: string): Promise<{ id: string }> {
+  delete(id: string): Promise<{ id: string; title: string }> {
     return this.prisma.assignmentTemplate.delete({
       where: { id },
-      select: { id: true },
+      select: { id: true, title: true },
     });
   }
 }

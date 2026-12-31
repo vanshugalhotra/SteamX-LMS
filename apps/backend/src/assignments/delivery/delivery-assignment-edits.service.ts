@@ -6,12 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { AssignmentStatus } from '../../generated/prisma/client.js';
 import { getPrismaReason, isForeignKeyViolation } from '../../common/errors/prisma-error.js';
 import { parseAssignmentBlueprint } from '../blueprint/blueprint.validator.js';
 import type { AssignmentBlueprint } from '../blueprint/blueprint.schema.js';
+import { assignmentAuditChanges } from './assignment-audit.js';
 import { isAssignmentContentUnlocked } from './assignment-editability.js';
 import { DeliveryAssignmentAccessService } from './delivery-assignment-access.service.js';
 import { toAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
@@ -26,6 +28,7 @@ export class DeliveryAssignmentEditsService {
   constructor(
     private readonly access: DeliveryAssignmentAccessService,
     private readonly assignments: DeliveryAssignmentsRepository,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveryAssignmentEditsService.name);
@@ -38,7 +41,7 @@ export class DeliveryAssignmentEditsService {
     assignmentId: string,
     body: UpdateDeliveryAssignmentDto,
   ): Promise<DeliveryAssignmentResponseDto> {
-    await this.access.loadForWrite(actor, deliveryId);
+    const delivery = await this.access.loadForWrite(actor, deliveryId);
     if (Object.values(body).every((value) => value === undefined)) {
       throw new BadRequestException(API_ERROR.EMPTY_UPDATE);
     }
@@ -92,6 +95,13 @@ export class DeliveryAssignmentEditsService {
         { actorId: actor.userId, deliveryId, assignmentId, contentReplaced: hasContentPatch },
         'Delivery assignment updated',
       );
+      await this.audit.record(actor, {
+        action: 'assignment.updated',
+        target: { id: updated.id, name: updated.title },
+        schoolId: delivery.schoolId,
+        changes: assignmentAuditChanges(current, updated),
+        details: { delivery: { id: delivery.id, name: delivery.name } },
+      });
       return toDeliveryAssignmentDetailResponse(this.assignments, updated);
     } catch (error) {
       this.mapFreezeError(error);
@@ -101,8 +111,8 @@ export class DeliveryAssignmentEditsService {
 
   /** Deletes an assignment and its content only when no submission exists. */
   async delete(actor: AuthContext, deliveryId: string, assignmentId: string): Promise<void> {
-    await this.access.loadForWrite(actor, deliveryId);
-    await this.access.requireAssignment(deliveryId, assignmentId);
+    const delivery = await this.access.loadForWrite(actor, deliveryId);
+    const current = await this.access.requireAssignment(deliveryId, assignmentId);
     try {
       if (!(await this.assignments.deleteIfUnused(deliveryId, assignmentId))) {
         throw new ConflictException(API_ERROR.ASSIGNMENT_HAS_SUBMISSIONS);
@@ -118,6 +128,13 @@ export class DeliveryAssignmentEditsService {
       { actorId: actor.userId, deliveryId, assignmentId },
       'Delivery assignment deleted',
     );
+    await this.audit.record(actor, {
+      action: 'assignment.deleted',
+      target: { id: current.id, name: current.title },
+      schoolId: delivery.schoolId,
+      changes: assignmentAuditChanges(current, null),
+      details: { delivery: { id: delivery.id, name: delivery.name } },
+    });
   }
 
   /** Maps database freeze trigger failures to the service's stable content-lock response. */

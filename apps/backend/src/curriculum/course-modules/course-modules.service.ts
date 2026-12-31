@@ -9,6 +9,8 @@ import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus } from '../../generated/prisma/client.js';
 import { isForeignKeyViolation, throwNotFoundOnMissing } from '../../common/errors/prisma-error.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
+import { auditChanges } from '../../audit/audit-changes.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
 import { changeContentStatus } from '../content-status.js';
@@ -24,6 +26,7 @@ export class CourseModulesService {
   /** Injects module persistence and the structured logger. */
   constructor(
     private readonly modules: CourseModulesRepository,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(CourseModulesService.name);
@@ -48,6 +51,13 @@ export class CourseModulesService {
       { actorId: actor.userId, courseId, moduleId: module.id },
       'Course module created',
     );
+    await this.audit.record(actor, {
+      action: 'module.created',
+      target: { id: module.id, name: module.title },
+      schoolId: null,
+      changes: auditChanges(null, { title: module.title, status: module.status }),
+      details: { courseId },
+    });
     return toCourseModuleResponse(module);
   }
 
@@ -120,11 +130,18 @@ export class CourseModulesService {
       throw new BadRequestException(API_ERROR.EMPTY_UPDATE);
     }
 
+    const current = await this.modules.findById(id);
     const module = await this.modules.update(id, body);
-    if (!module) {
+    if (!current || !module) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
     this.logger.info({ actorId: actor.userId, moduleId: module.id }, 'Course module updated');
+    await this.audit.record(actor, {
+      action: 'module.updated',
+      target: { id: module.id, name: module.title },
+      schoolId: null,
+      changes: auditChanges({ title: current.title }, { title: module.title }),
+    });
     return toCourseModuleResponse(module);
   }
 
@@ -155,6 +172,12 @@ export class CourseModulesService {
         },
         'Course module status changed',
       );
+      await this.audit.record(actor, {
+        action: 'module.status_changed',
+        target: { id: record.id, name: record.title },
+        schoolId: null,
+        changes: auditChanges({ status: previous }, { status: record.status }),
+      });
     }
     return toCourseModuleResponse(record);
   }
@@ -172,6 +195,11 @@ export class CourseModulesService {
         { actorId: actor.userId, moduleId: module.id, title: module.title },
         'Course module deleted',
       );
+      await this.audit.record(actor, {
+        action: 'module.deleted',
+        target: { id: module.id, name: module.title },
+        schoolId: null,
+      });
     } catch (error) {
       if (isForeignKeyViolation(error)) {
         throw new ConflictException(API_ERROR.RESOURCE_IN_USE);

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus, LessonAudience } from '../../generated/prisma/client.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import {
@@ -31,6 +32,7 @@ export class DeliveryReleasesService {
     private readonly deliveryAccess: DeliveryAccessService,
     private readonly releases: DeliveryReleasesRepository,
     private readonly deliveryEntitlement: DeliveryEntitlementService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DeliveryReleasesService.name);
@@ -136,6 +138,14 @@ export class DeliveryReleasesService {
       },
       'Delivery lesson released',
     );
+    if (result.newlyReleased > 0) {
+      await this.audit.record(actor, {
+        action: 'delivery.lesson_released',
+        target: { id: delivery.id, name: delivery.name },
+        schoolId: delivery.schoolId,
+        details: { lesson: { id: lessonId, title: lesson.title } },
+      });
+    }
     return { lessonId, released: true, releasedAt: result.releasedAt };
   }
 
@@ -163,6 +173,14 @@ export class DeliveryReleasesService {
       },
       'Delivery lesson un-released',
     );
+    if (result.count > 0) {
+      await this.audit.record(actor, {
+        action: 'delivery.lesson_unreleased',
+        target: { id: delivery.id, name: delivery.name },
+        schoolId: delivery.schoolId,
+        details: { lesson: { id: lessonId, title: lesson.title } },
+      });
+    }
   }
 
   /**
@@ -193,9 +211,9 @@ export class DeliveryReleasesService {
     const eligibleLessons = module.lessons.filter(
       (lesson) => getLessonReleaseIneligibilityReason(lesson, module.status) === undefined,
     );
-    let newlyReleased = 0;
+    let releasedIds: string[];
     try {
-      newlyReleased = await this.releases.createManyReleases({
+      releasedIds = await this.releases.createManyReleases({
         deliveryId: delivery.id,
         schoolId: delivery.schoolId,
         courseId: delivery.courseId,
@@ -206,6 +224,7 @@ export class DeliveryReleasesService {
       this.mapReleaseWriteError(error);
       throw error;
     }
+    const newlyReleased = releasedIds.length;
     const counts: DeliveryModuleReleaseResponseDto = {
       moduleId,
       newlyReleased,
@@ -224,6 +243,19 @@ export class DeliveryReleasesService {
       },
       'Delivery module lessons released',
     );
+    if (newlyReleased > 0) {
+      await this.audit.record(actor, {
+        action: 'delivery.module_released',
+        target: { id: delivery.id, name: delivery.name },
+        schoolId: delivery.schoolId,
+        details: {
+          module: { id: module.id, title: module.title },
+          lessons: eligibleLessons
+            .filter(({ id }) => releasedIds.includes(id))
+            .map(({ id, title }) => ({ id, title })),
+        },
+      });
+    }
     return counts;
   }
 

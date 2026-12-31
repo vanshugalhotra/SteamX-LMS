@@ -15,7 +15,13 @@ export const USER_LIST_SELECT = {
 
 export const USER_DETAIL_SELECT = {
   ...USER_LIST_SELECT,
-  studentProfile: { select: { guardianName: true, classSectionId: true } },
+  studentProfile: {
+    select: {
+      guardianName: true,
+      classSectionId: true,
+      classSection: { select: { className: true, sectionName: true } },
+    },
+  },
   teacherProfile: { select: { primaryAssignment: true } },
 } satisfies Prisma.UserSelect;
 

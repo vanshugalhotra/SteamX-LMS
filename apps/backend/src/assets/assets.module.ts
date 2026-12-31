@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { AssetsController } from './assets.controller.js';
@@ -16,7 +17,7 @@ import { MediaConvertStatusScheduler } from './processing/mediaconvert-status-sc
 
 /** Wires asset persistence and routes to the shared storage and processing boundaries. */
 @Module({
-  imports: [PrismaModule, StorageModule, AssetProcessingModule],
+  imports: [PrismaModule, AuditModule, StorageModule, AssetProcessingModule],
   controllers: [AssetsController],
   providers: [
     AssetsRepository,

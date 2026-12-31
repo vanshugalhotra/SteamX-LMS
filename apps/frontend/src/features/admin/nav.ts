@@ -132,6 +132,18 @@ export const ADMIN_NAV: NavGroup[] = [
       },
     ],
   },
+  {
+    id: 'records',
+    label: 'Records',
+    items: [
+      {
+        label: 'Audit Log',
+        icon: 'audit',
+        to: PATHS.admin.auditLogs,
+        keywords: 'history changes activity who',
+      },
+    ],
+  },
 ];
 
 /** Create pages without a link in the sidebar. The page search offers them as quick actions. */

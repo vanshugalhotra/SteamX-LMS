@@ -6,10 +6,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ContentStatus } from '../../generated/prisma/client.js';
+import { ContentStatus, type Course } from '../../generated/prisma/client.js';
 import { isForeignKeyViolation, throwNotFoundOnMissing } from '../../common/errors/prisma-error.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { paginate } from '../../common/pagination/paginate.js';
+import { auditChanges, type AuditSnapshot } from '../../audit/audit-changes.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import type { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
@@ -22,11 +24,21 @@ import type { UpdateCourseDto } from './dto/update-course.dto.js';
 import { toCourseListItem, toCourseResponse } from './courses.mapper.js';
 import { CoursesRepository } from './courses.repository.js';
 
+function courseSnapshot(course: Course): AuditSnapshot {
+  return {
+    title: course.title,
+    description: course.description,
+    thumbnailKey: course.thumbnailKey,
+    status: course.status,
+  };
+}
+
 @Injectable()
 export class CoursesService {
   /** Injects course persistence and the structured logger. */
   constructor(
     private readonly courses: CoursesRepository,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(CoursesService.name);
@@ -41,6 +53,12 @@ export class CoursesService {
     assertPlatformStaff(actor);
     const course = await this.courses.create(body);
     this.logger.info({ actorId: actor.userId, courseId: course.id }, 'Course created');
+    await this.audit.record(actor, {
+      action: 'course.created',
+      target: { id: course.id, name: course.title },
+      schoolId: null,
+      changes: auditChanges(null, courseSnapshot(course)),
+    });
     return toCourseResponse(course);
   }
 
@@ -89,11 +107,18 @@ export class CoursesService {
       throw new BadRequestException(API_ERROR.EMPTY_UPDATE);
     }
 
+    const current = await this.courses.findById(id);
     const course = await this.courses.update(id, body);
-    if (!course) {
+    if (!current || !course) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
     this.logger.info({ actorId: actor.userId, courseId: course.id }, 'Course updated');
+    await this.audit.record(actor, {
+      action: 'course.updated',
+      target: { id: course.id, name: course.title },
+      schoolId: null,
+      changes: auditChanges(courseSnapshot(current), courseSnapshot(course)),
+    });
     return toCourseResponse(course);
   }
 
@@ -123,6 +148,12 @@ export class CoursesService {
         },
         'Course status changed',
       );
+      await this.audit.record(actor, {
+        action: 'course.status_changed',
+        target: { id: record.id, name: record.title },
+        schoolId: null,
+        changes: auditChanges({ status: previous }, { status: record.status }),
+      });
     }
     return toCourseResponse(record);
   }
@@ -137,6 +168,11 @@ export class CoursesService {
     try {
       const course = await this.courses.delete(id);
       this.logger.info({ actorId: actor.userId, courseId: course.id }, 'Course deleted');
+      await this.audit.record(actor, {
+        action: 'course.deleted',
+        target: { id: course.id, name: course.title },
+        schoolId: null,
+      });
     } catch (error) {
       if (isForeignKeyViolation(error)) {
         throw new ConflictException(API_ERROR.RESOURCE_IN_USE);

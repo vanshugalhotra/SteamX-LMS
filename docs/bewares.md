@@ -74,7 +74,8 @@ Only unused records can be deleted, and a delete can't be undone.
 
 ## General
 
-- If two admins edit the same record, the last save wins. There is no change history.
+- If two admins edit the same record, the last save wins. The Audit log page shows who changed what,
+  but nothing can be restored from it, and it does not keep old lesson content.
 - The system sends no emails. Share passwords and SteamX IDs yourself.
 - Duplicate names are allowed. Search before you create something.
 

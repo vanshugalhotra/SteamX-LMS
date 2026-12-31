@@ -29,6 +29,7 @@ export const PERMISSION = {
   LESSON_COMPLETE: 'lesson.complete',
   SUBMISSION_SUBMIT: 'submission.submit',
   SUBMISSION_GRADE: 'submission.grade',
+  AUDIT_READ: 'audit.read',
   DASHBOARD_ADMIN: 'dashboard.admin',
   DASHBOARD_TEACHER: 'dashboard.teacher',
   DASHBOARD_STUDENT: 'dashboard.student',

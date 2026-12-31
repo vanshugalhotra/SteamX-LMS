@@ -2,6 +2,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ContentStatus } from '../../generated/prisma/client.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { templateVisibility } from '../../access/template-visibility.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
@@ -9,6 +10,7 @@ import { throwConflictOnDuplicate } from '../../common/errors/prisma-error.js';
 import { readAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
 import { AssignmentTemplatesRepository } from '../assignment-template/assignment-templates.repository.js';
 import { parseAssignmentBlueprint } from '../blueprint/blueprint.validator.js';
+import { assignmentAuditChanges } from './assignment-audit.js';
 import { DeliveryAssignmentAccessService } from './delivery-assignment-access.service.js';
 import type { CreateDeliveryAssignmentFromTemplateDto } from '../dto/delivery-assignment-request.dto.js';
 import { toDeliveryAssignmentDetailResponse } from './delivery-assignment-response.js';
@@ -23,6 +25,7 @@ export class AssignmentTemplateCopyService {
     private readonly access: DeliveryAssignmentAccessService,
     private readonly assignments: DeliveryAssignmentsRepository,
     private readonly templates: AssignmentTemplatesRepository,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AssignmentTemplateCopyService.name);
@@ -68,6 +71,16 @@ export class AssignmentTemplateCopyService {
         { actorId: actor.userId, deliveryId, assignmentId: assignment.id, templateId: template.id },
         'Delivery assignment copied from template',
       );
+      await this.audit.record(actor, {
+        action: 'assignment.created',
+        target: { id: assignment.id, name: assignment.title },
+        schoolId: delivery.schoolId,
+        changes: assignmentAuditChanges(null, assignment),
+        details: {
+          delivery: { id: delivery.id, name: delivery.name },
+          template: { id: template.id, title: template.title },
+        },
+      });
       return toDeliveryAssignmentDetailResponse(this.assignments, assignment);
     } catch (error) {
       throwConflictOnDuplicate(error, API_ERROR.TEMPLATE_ALREADY_PUBLISHED_TO_DELIVERY);

@@ -100,8 +100,8 @@ export class AssetsRepository {
   }
 
   /** Loads only the asset identity and type needed to validate a replacement upload. */
-  findAssetTypeById(id: string): Promise<Pick<Asset, 'id' | 'type'> | null> {
-    return this.prisma.asset.findUnique({ where: { id }, select: { id: true, type: true } });
+  findAssetById(id: string): Promise<Asset | null> {
+    return this.prisma.asset.findUnique({ where: { id } });
   }
 
   /** Updates the title and returns null when no asset has that ID. */
@@ -246,7 +246,16 @@ export class AssetsRepository {
   findFileForCompletion(assetId: string, fileId: string): Promise<AssetFileForCompletion | null> {
     return this.prisma.assetFile.findFirst({
       where: { id: fileId, assetId },
-      include: { asset: { select: { type: true } } },
+      include: {
+        asset: {
+          select: {
+            type: true,
+            title: true,
+            // The file this upload replaces, if any.
+            files: { where: { status: AssetFileStatus.READY }, select: { originalFilename: true } },
+          },
+        },
+      },
     });
   }
 

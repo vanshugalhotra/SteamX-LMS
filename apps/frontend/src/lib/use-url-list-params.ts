@@ -11,6 +11,7 @@ export const LIST_SEARCH_MAX_LENGTH = 100;
 
 const SEARCH_DELAY_MS = 300;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const PAGE = /^[1-9]\d{0,4}$/;
 
 type Changes = Record<string, string>;
@@ -94,6 +95,18 @@ export function useUrlListParams() {
         UUID.test(value) ? value : '',
         (next) => {
           write({ [name]: next });
+        },
+      ];
+    },
+    /** A param holding a day (YYYY-MM-DD); anything that is not a real date counts as not set. */
+    day: (name: string): [string, (value: string) => void] => {
+      const value = params.get(name) ?? '';
+      const isDay = DAY.test(value) && !Number.isNaN(Date.parse(value));
+      return [
+        isDay ? value : '',
+        (next) => {
+          // A date input reports every digit of a typed year, which would fill the Back history.
+          write({ [name]: next }, { replace: true });
         },
       ];
     },

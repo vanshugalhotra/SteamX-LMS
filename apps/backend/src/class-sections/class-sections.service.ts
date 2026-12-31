@@ -16,6 +16,8 @@ import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { SchoolsService } from '../schools/schools.service.js';
 import { resolveSchoolScope } from '../access/school-scope.js';
+import { auditChanges, type AuditSnapshot } from '../audit/audit-changes.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { ClassSectionListQueryDto } from './dto/class-section-list-query.dto.js';
 import type { ClassSectionResponseDto } from './dto/class-section-response.dto.js';
@@ -24,6 +26,10 @@ import type { UpdateClassSectionDto } from './dto/update-class-section.dto.js';
 import { toClassSectionResponse } from './class-sections.mapper.js';
 import { ClassSectionsRepository } from './class-sections.repository.js';
 
+function sectionSnapshot(section: { className: string; sectionName: string }): AuditSnapshot {
+  return { className: section.className, sectionName: section.sectionName };
+}
+
 /** Applies school scope and domain errors around class-section persistence. */
 @Injectable()
 export class ClassSectionsService {
@@ -31,6 +37,7 @@ export class ClassSectionsService {
   constructor(
     private readonly sections: ClassSectionsRepository,
     private readonly schools: SchoolsService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(ClassSectionsService.name);
@@ -53,6 +60,12 @@ export class ClassSectionsService {
         { actorId: actor.userId, schoolId: section.schoolId, sectionId: section.id },
         'Class section created',
       );
+      await this.audit.record(actor, {
+        action: 'class_section.created',
+        target: { id: section.id, name: `${section.className} - ${section.sectionName}` },
+        schoolId: section.schoolId,
+        changes: auditChanges(null, sectionSnapshot(section)),
+      });
       return toClassSectionResponse(section);
     } catch (error) {
       throwConflictOnDuplicate(error, API_ERROR.CLASS_SECTION_EXISTS);
@@ -120,14 +133,21 @@ export class ClassSectionsService {
 
     const scope = resolveSchoolScope(actor);
     try {
+      const current = await this.sections.findById(id, scope);
       const section = await this.sections.update(id, scope, body);
-      if (!section) {
+      if (!current || !section) {
         throw new NotFoundException(API_ERROR.NOT_FOUND);
       }
       this.logger.info(
         { actorId: actor.userId, schoolId: section.schoolId, sectionId: section.id },
         'Class section updated',
       );
+      await this.audit.record(actor, {
+        action: 'class_section.updated',
+        target: { id: section.id, name: `${section.className} - ${section.sectionName}` },
+        schoolId: section.schoolId,
+        changes: auditChanges(sectionSnapshot(current), sectionSnapshot(section)),
+      });
       return toClassSectionResponse(section);
     } catch (error) {
       throwConflictOnDuplicate(error, API_ERROR.CLASS_SECTION_EXISTS);
@@ -151,6 +171,12 @@ export class ClassSectionsService {
         { actorId: actor.userId, schoolId: section.schoolId, sectionId: section.id },
         'Class section deleted',
       );
+      await this.audit.record(actor, {
+        action: 'class_section.deleted',
+        target: { id: section.id, name: `${section.className} - ${section.sectionName}` },
+        schoolId: section.schoolId,
+        changes: auditChanges(sectionSnapshot(section), null),
+      });
     } catch (error) {
       if (isForeignKeyViolation(error)) {
         throw new ConflictException(API_ERROR.RESOURCE_IN_USE);

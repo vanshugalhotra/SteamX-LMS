@@ -16,11 +16,12 @@ const RELEASE_OUTLINE_SELECT = {
 
 const RELEASE_MODULE_SELECT = {
   id: true,
+  title: true,
   status: true,
   // Same lesson set as the outline, so skipped counts only lessons the teacher can see.
   lessons: {
     where: { status: ContentStatus.ACTIVE },
-    select: { id: true, status: true, audience: true },
+    select: { id: true, title: true, status: true, audience: true },
   },
 } satisfies Prisma.ModuleSelect;
 
@@ -65,6 +66,7 @@ export class DeliveryReleasesRepository {
     return this.prisma.lesson.findFirst({
       where: { id: lessonId, courseId },
       select: {
+        title: true,
         status: true,
         audience: true,
         module: { select: { status: true } },
@@ -128,7 +130,7 @@ export class DeliveryReleasesRepository {
   /**
    * Inserts eligible lesson releases atomically and skips rows already released.
    * @param data Delivery, school, course, actor, and eligible lesson IDs.
-   * @returns Number of release rows inserted; zero for an empty list.
+   * @returns IDs of the lessons released by this call; empty when all were released before.
    */
   async createManyReleases(data: {
     deliveryId: string;
@@ -136,12 +138,12 @@ export class DeliveryReleasesRepository {
     courseId: string;
     releasedById: string;
     lessonIds: string[];
-  }): Promise<number> {
+  }): Promise<string[]> {
     if (data.lessonIds.length === 0) {
-      return 0;
+      return [];
     }
     return this.prisma.$transaction(async (tx) => {
-      const result = await tx.deliveryLessonRelease.createMany({
+      const released = await tx.deliveryLessonRelease.createManyAndReturn({
         data: data.lessonIds.map((lessonId) => ({
           deliveryId: data.deliveryId,
           lessonId,
@@ -150,8 +152,9 @@ export class DeliveryReleasesRepository {
           releasedById: data.releasedById,
         })),
         skipDuplicates: true,
+        select: { lessonId: true },
       });
-      return result.count;
+      return released.map(({ lessonId }) => lessonId);
     });
   }
 }

@@ -326,6 +326,14 @@ export const router = createBrowserRouter([
               return { Component: CredentialResetsPage };
             },
           },
+          {
+            path: PATHS.admin.auditLogs,
+            lazy: async () => {
+              const { AuditLogsPage } =
+                await import('@/features/admin/audit-logs/pages/AuditLogsPage');
+              return { Component: AuditLogsPage };
+            },
+          },
           { path: PATHS.admin.base, loader: () => redirect(PATHS.admin.dashboard) },
         ]),
       },

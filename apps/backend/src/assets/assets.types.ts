@@ -105,7 +105,11 @@ export type AssetSummary = {
 export type AssetFileSelection = Prisma.AssetFileGetPayload<{ select: typeof ASSET_FILE_SELECT }>;
 
 export type AssetFileForCompletion = Prisma.AssetFileGetPayload<{
-  include: { asset: { select: { type: true } } };
+  include: {
+    asset: {
+      select: { type: true; title: true; files: { select: { originalFilename: true } } };
+    };
+  };
 }>;
 
 /** Data needed to create a file before the client has uploaded its object. */

@@ -1,3 +1,4 @@
+import { deliveryDisplayName } from '../access/delivery-access.service.js';
 import { toCourseThumbnail } from '../curriculum/courses/course-thumbnail.mapper.js';
 import type { DeliveryRecord } from './deliveries.repository.js';
 import type {
@@ -31,7 +32,7 @@ export function toDeliveryResponse(
     label: delivery.label,
     academicYear: delivery.academicYear,
     status: delivery.status,
-    displayName: `${delivery.course.title} - ${delivery.label} - ${delivery.academicYear}`,
+    displayName: deliveryDisplayName(delivery),
     subscriptionActive,
     activeTeachers: delivery.teachers.map(({ teacher }) => teacher.user),
     activeStudentCount,

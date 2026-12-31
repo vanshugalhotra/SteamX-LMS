@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ContentStatus } from '../../generated/prisma/client.js';
+import { ContentStatus, type Lesson } from '../../generated/prisma/client.js';
 import {
   getPostgresCode,
   getPrismaReason,
@@ -15,6 +15,8 @@ import {
   throwNotFoundOnMissing,
 } from '../../common/errors/prisma-error.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
+import { auditChanges, type AuditSnapshot } from '../../audit/audit-changes.js';
+import { AuditService } from '../../audit/audit.service.js';
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { assertPlatformStaff } from '../../auth/assert-platform-staff.js';
 import { changeContentStatus } from '../content-status.js';
@@ -28,12 +30,17 @@ import type { UpdateLessonDto } from './dto/update-lesson.dto.js';
 import { toLessonResponse } from './lessons.mapper.js';
 import { LessonsRepository } from './lessons.repository.js';
 
+function lessonSnapshot(lesson: Lesson): AuditSnapshot {
+  return { title: lesson.title, audience: lesson.audience, status: lesson.status };
+}
+
 @Injectable()
 export class LessonsService {
   /** Injects lesson persistence, lesson content reads and the structured logger. */
   constructor(
     private readonly lessons: LessonsRepository,
     private readonly content: LessonContentRepository,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(LessonsService.name);
@@ -58,6 +65,13 @@ export class LessonsService {
       { actorId: actor.userId, lessonId: lesson.id, moduleId: lesson.moduleId },
       'Lesson created',
     );
+    await this.audit.record(actor, {
+      action: 'lesson.created',
+      target: { id: lesson.id, name: lesson.title },
+      schoolId: null,
+      changes: auditChanges(null, lessonSnapshot(lesson)),
+      details: { courseId: lesson.courseId, moduleId: lesson.moduleId },
+    });
     return toLessonResponse(lesson);
   }
 
@@ -128,6 +142,13 @@ export class LessonsService {
       },
       'Lesson copied',
     );
+    await this.audit.record(actor, {
+      action: 'lesson.copied',
+      target: { id: lesson.id, name: lesson.title },
+      schoolId: null,
+      changes: auditChanges(null, lessonSnapshot(lesson)),
+      details: { courseId: lesson.courseId, moduleId: lesson.moduleId, sourceLessonId: id },
+    });
     return toLessonResponse(lesson);
   }
 
@@ -160,11 +181,18 @@ export class LessonsService {
     if (Object.values(body).every((value) => value === undefined)) {
       throw new BadRequestException(API_ERROR.EMPTY_UPDATE);
     }
+    const current = await this.lessons.findById(id);
     const lesson = await this.updateOrExplain(id, body);
-    if (!lesson) {
+    if (!current || !lesson) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
     this.logger.info({ actorId: actor.userId, lessonId: lesson.id }, 'Lesson updated');
+    await this.audit.record(actor, {
+      action: 'lesson.updated',
+      target: { id: lesson.id, name: lesson.title },
+      schoolId: null,
+      changes: auditChanges(lessonSnapshot(current), lessonSnapshot(lesson)),
+    });
     return toLessonResponse(lesson);
   }
 
@@ -211,6 +239,12 @@ export class LessonsService {
         },
         'Lesson status changed',
       );
+      await this.audit.record(actor, {
+        action: 'lesson.status_changed',
+        target: { id: record.id, name: record.title },
+        schoolId: null,
+        changes: auditChanges({ status: previous }, { status: record.status }),
+      });
     }
     return toLessonResponse(record);
   }
@@ -228,6 +262,11 @@ export class LessonsService {
         { actorId: actor.userId, lessonId: lesson.id, title: lesson.title },
         'Lesson deleted',
       );
+      await this.audit.record(actor, {
+        action: 'lesson.deleted',
+        target: { id: lesson.id, name: lesson.title },
+        schoolId: null,
+      });
     } catch (error) {
       if (isForeignKeyViolation(error)) {
         // Blocks, releases, completions, assignments and templates all block deletion; the FK

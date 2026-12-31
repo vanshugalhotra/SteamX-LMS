@@ -13,6 +13,8 @@ interface ModalProps {
   icon?: LucideIcon;
   /** Colours of that tile. */
   iconClass?: string;
+  /** Turns the title into a coloured band across the top: its background and border colour. */
+  bandClass?: string;
   /** Buttons, right-aligned. Put the main action last. */
   footer?: ReactNode;
   size?: keyof typeof WIDTHS;
@@ -36,6 +38,7 @@ export function Modal({
   description,
   icon: Icon,
   iconClass = 'bg-primary-tint text-primary-dark',
+  bandClass,
   footer,
   size = 'md',
   locked = false,
@@ -68,7 +71,18 @@ export function Modal({
         WIDTHS[size],
       )}
     >
-      <div className={cn('flex items-start gap-4', showClose && 'pr-9')}>
+      <div
+        className={cn(
+          'flex items-start gap-4',
+          showClose && 'pr-9',
+          bandClass &&
+            cn(
+              '-mx-5 -mt-5 border-b px-5 py-5 sm:-mx-6 sm:-mt-6 sm:px-6',
+              showClose && 'pr-14 sm:pr-14',
+              bandClass,
+            ),
+        )}
+      >
         {Icon && (
           <span
             aria-hidden="true"

@@ -15,6 +15,8 @@ import { paginate } from '../common/pagination/paginate.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 import { CourseEntitlementService } from '../entitlement/course-entitlement.service.js';
+import { auditChanges } from '../audit/audit-changes.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import type { CreateSubscriptionDto } from './dto/create-subscription.dto.js';
 import type { RenewSubscriptionDto } from './dto/renew-subscription.dto.js';
@@ -40,6 +42,7 @@ export class SubscriptionsService {
   constructor(
     private readonly subscriptions: SubscriptionsRepository,
     private readonly courseEntitlement: CourseEntitlementService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(SubscriptionsService.name);
@@ -73,6 +76,12 @@ export class SubscriptionsService {
         },
         'Subscription granted',
       );
+      await this.audit.record(actor, {
+        action: 'subscription.granted',
+        target: subscriptionTarget(subscription),
+        schoolId: subscription.schoolId,
+        changes: auditChanges(null, loggedTerm(subscription)),
+      });
       return this.toResponse(subscription, today);
     } catch (error) {
       this.throwWriteError(error);
@@ -191,6 +200,12 @@ export class SubscriptionsService {
         },
         'Subscription updated',
       );
+      await this.audit.record(actor, {
+        action: 'subscription.updated',
+        target: subscriptionTarget(result.record),
+        schoolId: result.record.schoolId,
+        changes: auditChanges(loggedTerm(current), loggedTerm(result.record)),
+      });
       return this.toResponse(result.record, today);
     } catch (error) {
       this.throwWriteError(error);
@@ -239,6 +254,16 @@ export class SubscriptionsService {
       },
       'Subscription revoked',
     );
+    const term = loggedTerm(current);
+    await this.audit.record(actor, {
+      action: 'subscription.revoked',
+      target: subscriptionTarget(current),
+      schoolId: current.schoolId,
+      changes: auditChanges(
+        term,
+        decision.action === 'DELETE' ? null : { ...term, endDate: decision.endDate },
+      ),
+    });
   }
 
   // ─────────────────────────────────────────
@@ -290,6 +315,13 @@ export class SubscriptionsService {
         },
         'Subscription renewed',
       );
+      await this.audit.record(actor, {
+        action: 'subscription.renewed',
+        target: subscriptionTarget(subscription),
+        schoolId: subscription.schoolId,
+        changes: auditChanges(loggedTerm(current), loggedTerm(subscription)),
+        details: { previousSubscriptionId: current.id },
+      });
       return this.toResponse(subscription, today);
     } catch (error) {
       this.throwWriteError(error);
@@ -394,6 +426,11 @@ function withSummary(
     throw new Error('Expected subscription summary to exist');
   }
   return toSubscriptionResponse(subscription, today, summary, nextTerm ?? null);
+}
+
+/** A term has no name of its own. */
+function subscriptionTarget({ id, course, school }: SubscriptionRecord) {
+  return { id, name: `${course.title} - ${school.name}` };
 }
 
 /** The values an admin can grant or change, for the audit log. */

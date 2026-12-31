@@ -127,6 +127,10 @@ BEGIN
   WHERE school_id = p_school_id;
   GET DIAGNOSTICS v_class_sections = ROW_COUNT;
 
+  -- Entries hold student names. The service writes one "school purged" entry after this commits.
+  DELETE FROM public.audit_logs
+  WHERE school_id = p_school_id;
+
   DELETE FROM public.schools
   WHERE id = p_school_id;
   GET DIAGNOSTICS v_school = ROW_COUNT;
@@ -182,3 +186,29 @@ BEGIN
   RETURN OLD;
 END;
 $$;
+
+-- An audit entry is never edited, and is kept for at least 2 years unless its school is purged.
+CREATE FUNCTION guard_audit_log_history()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    RAISE EXCEPTION 'audit_logs rows cannot be updated'
+      USING ERRCODE = 'integrity_constraint_violation',
+        CONSTRAINT = TG_NAME;
+  END IF;
+
+  IF NOT public.is_purging() AND OLD."created_at" >= now() - interval '2 years' THEN
+    RAISE EXCEPTION 'audit_logs rows younger than 2 years cannot be deleted'
+      USING ERRCODE = 'integrity_constraint_violation',
+        CONSTRAINT = TG_NAME;
+  END IF;
+
+  RETURN OLD;
+END;
+$$;
+
+CREATE TRIGGER "trg_audit_logs_keep_history"
+BEFORE UPDATE OR DELETE ON "audit_logs"
+FOR EACH ROW EXECUTE FUNCTION guard_audit_log_history();

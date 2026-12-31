@@ -888,3 +888,32 @@ model StorageCleanupQueue {
 
   @@map("storage_cleanup_queue")
 }
+
+model AuditLog {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  actorId       String @map("actor_id") @db.Uuid
+  actorName     String @map("actor_name")
+  actorSteamxId String @map("actor_steamx_id")
+  actorRole     String @map("actor_role")
+
+  action     String // AUDIT_ACTIONS in audit-actions.ts, e.g. subscription.revoked
+  targetType String  @map("target_type") // first part of action
+  targetId   String  @map("target_id") @db.Uuid
+  targetName String  @map("target_name")
+  schoolId   String? @map("school_id") @db.Uuid // NULL = central content or platform staff
+
+  changes   Json? // { field: { old, new } }
+  details   Json? // names and counts that are not a changed field
+  requestId String? @map("request_id")
+  // [RULE] No foreign keys, and names are copied: an entry must not block deleting its record,
+  //        and must still make sense afterwards.
+  // [TRG]  Rows can't be updated. Rows younger than 2 years can't be deleted, except by purge_school().
+
+  @@index([createdAt])
+  @@index([schoolId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetId, createdAt])
+  @@map("audit_logs")
+}

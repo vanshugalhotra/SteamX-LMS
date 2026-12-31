@@ -10,6 +10,8 @@ import { PinoLogger } from 'nestjs-pino';
 import { UserType, type Prisma } from '../generated/prisma/client.js';
 import { PasswordService } from '../auth/services/password.service.js';
 import { USER_ROLE_KEY, type UserRoleKey } from '../auth/permissions.js';
+import { auditChanges, type AuditSnapshot } from '../audit/audit-changes.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { resolveSchoolScope, schoolFilter } from '../access/school-scope.js';
 import { paginate } from '../common/pagination/paginate.js';
@@ -47,6 +49,21 @@ import { SteamxIdService } from './steamx-id/steamx-id.service.js';
 import { isValidSteamxId as isValidSchoolSteamxId } from './steamx-id/steamx-id.js';
 import { assertPlatformStaff } from '../auth/assert-platform-staff.js';
 
+/** The account fields kept in the audit log. Never the password hash. */
+function userSnapshot(user: UserDetailRecord): AuditSnapshot {
+  const section = user.studentProfile?.classSection;
+  return {
+    name: user.name,
+    steamxId: user.steamxId,
+    email: user.email,
+    status: user.status,
+    role: user.role.key,
+    class: section ? `${section.className} - ${section.sectionName}` : null,
+    guardianName: user.studentProfile?.guardianName ?? null,
+    primaryAssignment: user.teacherProfile?.primaryAssignment ?? null,
+  };
+}
+
 /** Orchestrates user lifecycle rules across auth, tenancy, school, and profile modules. */
 @Injectable()
 export class UsersService {
@@ -56,6 +73,7 @@ export class UsersService {
     private readonly steamxIds: SteamxIdService,
     private readonly sections: ClassSectionsService,
     private readonly schools: SchoolsService,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(UsersService.name);
@@ -99,6 +117,12 @@ export class UsersService {
             { actorId: actor.userId, userId: user.id, schoolId: school.id },
             'Teacher user created',
           );
+          await this.audit.record(actor, {
+            action: 'user.created',
+            target: { id: user.id, name: user.name },
+            schoolId: user.schoolId,
+            changes: auditChanges(null, userSnapshot(user)),
+          });
           return toUserResponse(user);
         },
       );
@@ -133,6 +157,12 @@ export class UsersService {
         roleId: role.id,
       });
       this.logger.info({ actorId: _actor.userId, userId: user.id }, 'Platform admin created');
+      await this.audit.record(_actor, {
+        action: 'user.created',
+        target: { id: user.id, name: user.name },
+        schoolId: user.schoolId,
+        changes: auditChanges(null, userSnapshot(user)),
+      });
       return toUserResponse(user);
     } catch (error) {
       if (isPrimaryKeyConflict(error)) {
@@ -188,6 +218,12 @@ export class UsersService {
             { actorId: actor.userId, userId: user.id, schoolId: school.id },
             'Student user created',
           );
+          await this.audit.record(actor, {
+            action: 'user.created',
+            target: { id: user.id, name: user.name },
+            schoolId: user.schoolId,
+            changes: auditChanges(null, userSnapshot(user)),
+          });
           return toUserResponse(user);
         },
       );
@@ -306,6 +342,12 @@ export class UsersService {
         },
         'User SteamX ID renamed',
       );
+      await this.audit.record(actor, {
+        action: 'user.steamx_id_changed',
+        target: { id: renamed.id, name: renamed.name },
+        schoolId: renamed.schoolId,
+        changes: auditChanges(userSnapshot(user), userSnapshot(renamed)),
+      });
       return toUserResponse(renamed);
     } catch (error) {
       throwConflictOnDuplicate(error, API_ERROR.STEAMX_ID_TAKEN);
@@ -393,6 +435,12 @@ export class UsersService {
         },
         'User updated',
       );
+      await this.audit.record(actor, {
+        action: 'user.updated',
+        target: { id: updated.id, name: updated.name },
+        schoolId: updated.schoolId,
+        changes: auditChanges(userSnapshot(user), userSnapshot(updated)),
+      });
       return toUserResponse(updated);
     } catch (error) {
       if (isEmailUniqueViolation(error)) {
@@ -439,6 +487,12 @@ export class UsersService {
       },
       'User status changed',
     );
+    await this.audit.record(actor, {
+      action: 'user.status_changed',
+      target: { id: updated.id, name: updated.name },
+      schoolId: updated.schoolId,
+      changes: auditChanges(userSnapshot(user), userSnapshot(updated)),
+    });
     return toUserResponse(updated);
   }
 
@@ -461,6 +515,11 @@ export class UsersService {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
     this.logger.info({ actorId: actor.userId, targetId: user.id }, 'Password reset');
+    await this.audit.record(actor, {
+      action: 'user.password_reset',
+      target: { id: user.id, name: user.name },
+      schoolId: user.schoolId,
+    });
   }
 
   // ─────────────────────────────────────────
@@ -495,6 +554,12 @@ export class UsersService {
         },
         'User deleted',
       );
+      await this.audit.record(actor, {
+        action: 'user.deleted',
+        target: { id: user.id, name: user.name },
+        schoolId: user.schoolId,
+        changes: auditChanges(userSnapshot(user), null),
+      });
     } catch (error) {
       if (isForeignKeyViolation(error)) {
         throw new ConflictException({

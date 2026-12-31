@@ -3,6 +3,8 @@ import { PinoLogger } from 'nestjs-pino';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { PaginationResponseDto } from '../common/pagination/pagination-response.dto.js';
 import { paginate } from '../common/pagination/paginate.js';
+import { auditChanges } from '../audit/audit-changes.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/types/auth-context.js';
 import { API_ERROR } from '../common/errors/api-errors.js';
 import { isForeignKeyViolation } from '../common/errors/prisma-error.js';
@@ -27,6 +29,7 @@ export class AssetsService {
   constructor(
     private readonly assets: AssetsRepository,
     private readonly assetUsage: AssetUsageRepository,
+    private readonly audit: AuditService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AssetsService.name);
@@ -91,14 +94,21 @@ export class AssetsService {
   /** Updates an asset title and returns its public DTO; a missing asset throws 404. */
   async update(actor: AuthContext, assetId: string, body: UpdateAssetDto) {
     const id = this.normalizeAssetId(assetId);
+    const current = await this.assets.findAssetById(id);
     const asset = await this.assets.updateTitle(id, body.title);
-    if (!asset) {
+    if (!current || !asset) {
       throw new NotFoundException(API_ERROR.NOT_FOUND);
     }
     this.logger.info(
       { actorId: actor.userId, assetId: asset.id, title: asset.title, type: asset.type },
       'Asset renamed',
     );
+    await this.audit.record(actor, {
+      action: 'asset.renamed',
+      target: { id: asset.id, name: asset.title },
+      schoolId: null,
+      changes: auditChanges({ title: current.title }, { title: asset.title }),
+    });
     return toAssetDto(asset);
   }
 
@@ -123,6 +133,12 @@ export class AssetsService {
         },
         'Asset status changed',
       );
+      await this.audit.record(actor, {
+        action: 'asset.status_changed',
+        target: { id: result.asset.id, name: result.asset.title },
+        schoolId: null,
+        changes: auditChanges({ status: result.oldStatus }, { status: result.asset.status }),
+      });
     }
     // Lesson content saves reject new references to ARCHIVED assets.
     return toAssetDto(result.asset);
@@ -156,6 +172,12 @@ export class AssetsService {
         },
         'Asset deleted',
       );
+      await this.audit.record(actor, {
+        action: 'asset.deleted',
+        target: { id: result.id, name: result.title },
+        schoolId: null,
+        details: { type: result.type },
+      });
     } catch (error) {
       if (isForeignKeyViolation(error)) {
         throw new ConflictException({
