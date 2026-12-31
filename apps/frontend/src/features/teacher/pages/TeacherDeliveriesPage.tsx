@@ -26,10 +26,10 @@ const STATUS_FILTERS: FilterOption<DeliveryStatusFilter>[] = [
   { value: 'ALL', label: 'All' },
 ];
 
-const NOT_ASSIGNED_HELP = 'Ask your SteamX admin to add you to a delivery.';
+const NOT_ASSIGNED_HELP = 'Ask your STEAMX admin to add you to a delivery.';
 
 const TIPS = [
-  'A delivery is one course for one of your classes. If one is missing, ask your SteamX admin to add you.',
+  'A delivery is one course for one of your classes. If one is missing, ask your STEAMX admin to add you.',
   'Finish grading before the subscription ends. After that you can look, but not grade or release.',
   'The system sends no emails. Tell students about new work and date changes yourself.',
 ];

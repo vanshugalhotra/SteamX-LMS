@@ -23,11 +23,11 @@ const base = {
 export const createAdminSchema = z.object({
   ...base,
   steamxId: adminSteamxIdSchema,
-  // The backend also checks the blocklist and SteamX ID; those come back from its response.
+  // The backend also checks the blocklist and STEAMX ID; those come back from its response.
   password: newPasswordSchema,
 });
 
-// On edit the SteamX ID is read-only (it has its own rename dialog) and never sent.
+// On edit the STEAMX ID is read-only (it has its own rename dialog) and never sent.
 export const editAdminSchema = z.object({ ...base, steamxId: z.string(), password: z.string() });
 
 export type AdminFormValues = z.infer<typeof createAdminSchema>;

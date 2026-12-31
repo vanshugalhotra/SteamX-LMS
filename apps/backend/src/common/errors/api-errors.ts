@@ -78,11 +78,11 @@ export const API_ERROR = {
 
   ...defineErrors({
     // Users
-    STEAMX_ID_UNAVAILABLE: "Couldn't allocate a SteamX ID. Please try again.",
+    STEAMX_ID_UNAVAILABLE: "Couldn't allocate a STEAMX ID. Please try again.",
     // Kept for frontend compatibility; there is no backend throw site.
-    STEAMX_ID_NOT_RENAMABLE: 'Platform staff SteamX IDs cannot be renamed.',
-    INVALID_STEAMX_ID: 'SteamX ID does not match the target school format.',
-    STEAMX_ID_TAKEN: alreadyExists('SteamX ID'),
+    STEAMX_ID_NOT_RENAMABLE: 'Platform staff STEAMX IDs cannot be renamed.',
+    INVALID_STEAMX_ID: 'STEAMX ID does not match the target school format.',
+    STEAMX_ID_TAKEN: alreadyExists('STEAMX ID'),
     EMAIL_TAKEN: 'Email is already used by another user',
     USER_NOT_MANAGEABLE: 'Platform staff accounts cannot be managed here.',
     USER_HAS_HISTORY:

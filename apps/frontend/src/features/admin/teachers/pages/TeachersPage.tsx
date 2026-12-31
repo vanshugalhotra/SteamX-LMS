@@ -66,7 +66,7 @@ export function TeachersPage() {
         <SearchBox
           value={list.search}
           onChange={list.setSearch}
-          placeholder="Search by name, SteamX ID or email"
+          placeholder="Search by name, STEAMX ID or email"
           label="Search teachers"
           maxLength={TEACHERS_SEARCH_MAX_LENGTH}
           className="min-w-60"

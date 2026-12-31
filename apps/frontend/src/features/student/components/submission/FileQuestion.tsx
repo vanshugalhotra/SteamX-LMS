@@ -15,6 +15,7 @@ import type { SelectedFile } from './use-submission-files';
 const ACCEPT: Record<string, string> = {
   PDF: '.pdf,application/pdf',
   IMAGE: '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp',
+  PPTX: '.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 
 /** Phone photos have names like IMG_2034, so the student needs to see which one it is. */

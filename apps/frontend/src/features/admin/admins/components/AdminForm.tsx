@@ -119,7 +119,7 @@ export function AdminForm({ admin, onDone, onCancel }: AdminFormProps) {
           userId={admin?.id}
           name={values.name ?? ''}
           steamxId={admin?.steamxId ?? (values.steamxId ?? '').toUpperCase()}
-          steamxIdPlaceholder="No SteamX ID yet"
+          steamxIdPlaceholder="No STEAMX ID yet"
           details={[
             {
               icon: Mail,

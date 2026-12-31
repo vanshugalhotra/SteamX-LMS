@@ -49,7 +49,7 @@ export function getUserColumns({
     {
       key: 'steamxId',
       interactive: true,
-      header: 'SteamX ID',
+      header: 'STEAMX ID',
       width: '1.5fr',
       mobileLabel: true,
       cell: (user) => <SteamxIdCell steamxId={user.steamxId} />,

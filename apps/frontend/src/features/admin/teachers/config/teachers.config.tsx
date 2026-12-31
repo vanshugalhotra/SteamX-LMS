@@ -35,7 +35,7 @@ export function getTeacherFieldGroups(
           width: isEdit ? 'half' : 'full',
           help: isEdit
             ? undefined
-            : 'Check the spelling. The SteamX ID is made from it and won’t change if you fix the name later.',
+            : 'Check the spelling. The STEAMX ID is made from it and won’t change if you fix the name later.',
         },
         {
           name: 'email',

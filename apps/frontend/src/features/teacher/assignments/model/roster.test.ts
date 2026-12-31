@@ -33,7 +33,7 @@ describe('roster', () => {
     expect(names(sortRoster(rows, 'grade'))).toEqual(['Casey', 'Ana', 'Ben', 'Dev']);
   });
 
-  it('filters by state, name and SteamX ID', () => {
+  it('filters by state, name and STEAMX ID', () => {
     expect(names(filterRoster(rows, { filter: 'SUBMITTED', q: '' }))).toEqual(['Ana', 'Dev']);
     expect(names(filterRoster(rows, { filter: 'ALL', q: 'sx-ben' }))).toEqual(['Ben']);
   });

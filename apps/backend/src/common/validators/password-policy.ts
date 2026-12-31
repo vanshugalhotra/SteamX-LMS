@@ -45,7 +45,7 @@ const PASSWORD_POLICY_MESSAGES: Record<PasswordPolicyViolation, string> = {
   [PASSWORD_POLICY_VIOLATION.NUMBER]: 'Password must contain a number.',
   [PASSWORD_POLICY_VIOLATION.SPECIAL]: 'Password must contain a special character.',
   [PASSWORD_POLICY_VIOLATION.COMMON]: 'Password is too common.',
-  [PASSWORD_POLICY_VIOLATION.CONTAINS_STEAMX_ID]: 'Password must not contain your SteamX ID.',
+  [PASSWORD_POLICY_VIOLATION.CONTAINS_STEAMX_ID]: 'Password must not contain your STEAMX ID.',
 };
 
 // ASCII classes keep the rules predictable and identical to the frontend checklist.

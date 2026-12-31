@@ -1,7 +1,7 @@
 /**
  * Password rules for the live checklist and the generator. Mirrors the backend rules in
  * apps/backend/src/common/validators/password-policy.ts. The backend is the authority and also
- * checks the blocklist and the SteamX ID, which the form cannot.
+ * checks the blocklist and the STEAMX ID, which the form cannot.
  */
 import { z } from 'zod';
 

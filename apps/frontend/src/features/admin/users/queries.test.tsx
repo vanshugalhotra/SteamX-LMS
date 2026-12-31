@@ -106,7 +106,7 @@ describe('active teacher search', () => {
   });
 });
 
-describe('rename SteamX ID mutation', () => {
+describe('rename STEAMX ID mutation', () => {
   it('refreshes the session only when the signed-in user changed', async () => {
     const queryClient = new QueryClient();
     const session: AuthProfile = {

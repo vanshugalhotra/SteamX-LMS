@@ -1,3 +1,4 @@
+import { PPTX_MIME_TYPE } from '../../../assignments/blueprint/constants.js';
 import { MAX_SUBMISSION_FILE_BYTES } from '../../../config/app-constants.js';
 
 export const MEBIBYTE = 1024 * 1024;
@@ -7,6 +8,7 @@ export const MIME_TYPES = {
   'image/jpeg': { category: 'IMAGE', extension: '.jpg' },
   'image/png': { category: 'IMAGE', extension: '.png' },
   'image/webp': { category: 'IMAGE', extension: '.webp' },
+  [PPTX_MIME_TYPE]: { category: 'PPTX', extension: '.pptx' },
 } as const;
 
 export type SubmissionFileCandidate = {
@@ -84,5 +86,16 @@ export function hasExpectedFileMagic(mimeType: string, bytes: Buffer): boolean {
       bytes.subarray(8, 12).toString('ascii') === 'WEBP'
     );
   }
+  if (mimeType === PPTX_MIME_TYPE) {
+    return bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  }
   return false;
+}
+
+/**
+ * A PPTX is a ZIP, so its magic bytes also match .docm, .jar and other archives. The teacher
+ * downloads it under the student's filename, so that name must end in .pptx.
+ */
+export function hasExpectedFilename(mimeType: string, filename: string): boolean {
+  return mimeType !== PPTX_MIME_TYPE || filename.trim().toLowerCase().endsWith('.pptx');
 }

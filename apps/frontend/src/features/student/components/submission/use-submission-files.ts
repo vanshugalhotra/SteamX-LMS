@@ -7,6 +7,7 @@ import { putSubmissionFile, SubmissionFilePutError } from '../../api/put-submiss
 import type { StudentAssignmentItem } from '../../model/types';
 import {
   fileUploadConfig,
+  studentFileMimeType,
   tooManyFilesMessage,
   validateStudentFile,
 } from '../../submission-validation';
@@ -121,7 +122,7 @@ export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
         deliveryId,
         assignmentId,
         itemId,
-        { filename: file.name, mimeType: file.type.trim().toLowerCase(), sizeBytes: file.size },
+        { filename: file.name, mimeType: studentFileMimeType(file), sizeBytes: file.size },
       );
       stopIfCancelled();
       const task = putSubmissionFile(instructions, file, (progress) => {

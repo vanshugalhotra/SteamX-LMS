@@ -77,13 +77,13 @@ work produces a null average.
 
 ## File submissions
 
-Students initialize an upload for a published, visible `FILE_UPLOAD` item. PDF and image files are
-supported. The server checks the item rules and applies its
+Students initialize an upload for a published, visible `FILE_UPLOAD` item. PDF, image and PPTX
+files are supported, limited to the types the item allows. The server checks the item rules and applies its
 25 MiB maximum. Upload URLs are short-lived and pending uploads expire.
 
 When the student submits, the server checks that each pending key belongs to that student, assignment,
-and school, then verifies the stored file type, size, and supported file signature (PDF or image magic
-bytes). It copies accepted objects to final private storage and saves submission, answer, and file
+and school, then verifies the stored file type, size, and supported file signature (PDF, image or
+ZIP magic bytes; a PPTX is a ZIP, so its filename must also end in `.pptx`). It copies accepted objects to final private storage and saves submission, answer, and file
 records together. Failed writes queue copied objects for cleanup. Resubmission replaces the old files
 and queues their exact storage keys.
 

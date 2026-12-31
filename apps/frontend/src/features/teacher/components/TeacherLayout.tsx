@@ -11,7 +11,7 @@ import { usePortalDrawer } from '@/lib/use-portal-drawer';
 import { useActiveTeacherDeliveries } from '../deliveries/queries';
 import { TeacherSidebar } from './TeacherSidebar';
 
-const APP_TITLE = 'SteamX LMS';
+const APP_TITLE = 'STEAMX LMS';
 
 const PAGES: PortalSearchItem[] = [
   {

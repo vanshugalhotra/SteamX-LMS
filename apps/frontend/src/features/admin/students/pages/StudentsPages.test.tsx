@@ -258,8 +258,8 @@ describe('Students pages', () => {
       return Promise.resolve();
     });
     renderPage(PATHS.admin.studentEdit(student.id));
-    await user.click(screen.getByRole('button', { name: 'Rename SteamX ID' }));
-    const dialog = screen.getByRole('dialog', { name: 'Rename SteamX ID' });
+    await user.click(screen.getByRole('button', { name: 'Rename STEAMX ID' }));
+    const dialog = screen.getByRole('dialog', { name: 'Rename STEAMX ID' });
     expect(within(dialog).getByText('GPS-')).toBeInTheDocument();
     await user.type(within(dialog).getByRole('textbox'), 'adal042{Enter}');
 

@@ -8,7 +8,11 @@ export const ASSIGNMENT_ITEM_TYPE = {
 export const FILE_UPLOAD_TYPE = {
   PDF: 'PDF',
   IMAGE: 'IMAGE',
+  PPTX: 'PPTX',
 } as const;
+
+export const PPTX_MIME_TYPE =
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 export const RUBRIC_SIZE = 4;
 

@@ -52,7 +52,7 @@ export class AssignmentItemConfigDto {
     minItems: 1,
     maxItems: ASSIGNMENT_LIMITS.fileUpload.allowedTypes.length,
     uniqueItems: true,
-    example: ['PDF', 'IMAGE'],
+    example: ['PDF', 'IMAGE', 'PPTX'],
   })
   allowedTypes?: AssignmentFileUploadConfig['allowedTypes'];
 }

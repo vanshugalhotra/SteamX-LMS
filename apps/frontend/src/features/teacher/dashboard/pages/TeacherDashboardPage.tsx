@@ -90,7 +90,7 @@ export function TeacherDashboardPage() {
         <EmptyState
           icon={Inbox}
           title="You have no active deliveries"
-          description="Ask your SteamX admin to add you to one."
+          description="Ask your STEAMX admin to add you to one."
         />
       ) : (
         <>

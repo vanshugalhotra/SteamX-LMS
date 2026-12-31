@@ -164,7 +164,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
             value={list.search}
             onChange={list.setSearch}
             label="Search students in this delivery"
-            placeholder="Search by name or SteamX ID"
+            placeholder="Search by name or STEAMX ID"
             maxLength={LIST_SEARCH_MAX_LENGTH}
             className="min-w-60"
           />

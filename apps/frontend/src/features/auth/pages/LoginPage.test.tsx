@@ -36,7 +36,7 @@ function renderLogin(state?: unknown, search = '') {
 
 async function fillAndSubmit(steamxId: string, password: string) {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText('SteamX ID'), steamxId);
+  await user.type(screen.getByLabelText('STEAMX ID'), steamxId);
   await user.type(screen.getByLabelText('Password'), password);
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
 }
@@ -87,7 +87,7 @@ describe('LoginPage', () => {
 
     await fillAndSubmit('SCH-001', 'wrong');
 
-    expect(await screen.findByText(/Check your SteamX ID and password/)).toBeInTheDocument();
+    expect(await screen.findByText(/Check your STEAMX ID and password/)).toBeInTheDocument();
   });
 
   it('shows a 429 message inline and keeps sign-in disabled until Retry-After passes', async () => {

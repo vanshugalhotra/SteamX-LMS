@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { fileUploadConfig, validateStudentFile, validateSubmission } from './submission-validation';
+import {
+  fileUploadConfig,
+  studentFileMimeType,
+  validateStudentFile,
+  validateSubmission,
+} from './submission-validation';
 
 describe('student submission file validation', () => {
   const pdfConfig = { maxFiles: 2, maxSizeMb: 5, allowedTypes: ['PDF'] };
@@ -36,6 +41,15 @@ describe('student submission file validation', () => {
     expect(
       validateStudentFile(new File([bytes], 'large.png', { type: 'image/png' }), imageConfig),
     ).toContain('exceeds');
+  });
+
+  it('accepts a PPTX only where allowed, even when the browser reports no type', () => {
+    const file = new File(['PK'], 'Slides.PPTX');
+    expect(studentFileMimeType(file)).toBe(
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    );
+    expect(validateStudentFile(file, { ...pdfConfig, allowedTypes: ['PPTX'] })).toBeNull();
+    expect(validateStudentFile(file, pdfConfig)).toContain('allowed file type');
   });
 
   it('accepts allowed PDF and image files', () => {

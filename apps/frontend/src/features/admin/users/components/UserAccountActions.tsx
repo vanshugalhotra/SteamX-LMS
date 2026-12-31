@@ -1,4 +1,4 @@
-/** SteamX ID, password and delete for one user, shown below the edit form. */
+/** STEAMX ID, password and delete for one user, shown below the edit form. */
 import { useState, type ReactNode } from 'react';
 import { IdCard } from 'lucide-react';
 import { useNavigate } from 'react-router';
@@ -67,7 +67,7 @@ export function UserAccountActions({ user, role, isSelf = false }: UserAccountAc
         >
           <div className="divide-y divide-border *:py-4 *:first:pt-0 *:last:pb-0">
             <ActionRow
-              title="SteamX ID"
+              title="STEAMX ID"
               description={<SteamxIdCell steamxId={user.steamxId} />}
               action={
                 <Button
@@ -77,7 +77,7 @@ export function UserAccountActions({ user, role, isSelf = false }: UserAccountAc
                     setOpen('rename');
                   }}
                 >
-                  Rename SteamX ID
+                  Rename STEAMX ID
                 </Button>
               }
             />

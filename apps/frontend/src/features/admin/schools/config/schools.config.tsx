@@ -33,7 +33,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
     {
       id: 'basic',
       title: 'Basic information',
-      description: 'How the school is named across SteamX.',
+      description: 'How the school is named across STEAMX.',
       icon: School,
       fields: [
         {
@@ -49,7 +49,7 @@ export function getSchoolFieldGroups(isEdit: boolean): SchoolFieldGroup[] {
           label: isEdit ? 'School code (cannot be changed)' : 'School code',
           help: isEdit
             ? undefined
-            : "Can't be changed later. Every SteamX ID in this school starts with it.",
+            : "Can't be changed later. Every STEAMX ID in this school starts with it.",
           required: !isEdit,
           readOnly: isEdit,
           maxLength: SCHOOL_LIMITS.code,

@@ -110,14 +110,24 @@ export function toAnswerPayload(
 
 const HEIC_EXTENSIONS = new Set(['heic', 'heif']);
 
+const PPTX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+
+/** Some browsers report no type for a PPTX when PowerPoint is not installed. */
+export function studentFileMimeType(file: File) {
+  const mimeType = file.type.trim().toLowerCase();
+  return !mimeType && file.name.toLowerCase().endsWith('.pptx') ? PPTX_MIME_TYPE : mimeType;
+}
+
 const MIME_BY_CATEGORY: Record<string, Set<string>> = {
   PDF: new Set(['application/pdf']),
   IMAGE: new Set(['image/jpeg', 'image/png', 'image/webp']),
+  PPTX: new Set([PPTX_MIME_TYPE]),
 };
 
 const EXTENSION_BY_CATEGORY: Record<string, Set<string>> = {
   PDF: new Set(['pdf']),
   IMAGE: new Set(['jpg', 'jpeg', 'png', 'webp']),
+  PPTX: new Set(['pptx']),
 };
 
 export function validateStudentFile(file: File, config: StudentFileUploadConfig): string | null {
@@ -131,7 +141,7 @@ export function validateStudentFile(file: File, config: StudentFileUploadConfig)
   if (HEIC_EXTENSIONS.has(extension)) {
     return "iPhone photo format (HEIC) isn't supported. Save it as JPG first, or take a screenshot of it.";
   }
-  const mimeType = file.type.trim().toLowerCase();
+  const mimeType = studentFileMimeType(file);
   const allowedMimeTypes = config.allowedTypes.flatMap((category) =>
     Array.from(MIME_BY_CATEGORY[category] ?? []),
   );
@@ -149,11 +159,13 @@ export function validateStudentFile(file: File, config: StudentFileUploadConfig)
 }
 
 export function allowedTypesLabel(allowedTypes: string[]) {
-  if (allowedTypes.includes('PDF') && allowedTypes.includes('IMAGE'))
-    return 'PDF, JPG, PNG, or WebP';
-  if (allowedTypes.includes('PDF')) return 'PDF';
-  if (allowedTypes.includes('IMAGE')) return 'JPG, PNG, or WebP';
-  return 'a supported file';
+  const names = [
+    ...(allowedTypes.includes('PDF') ? ['PDF'] : []),
+    ...(allowedTypes.includes('IMAGE') ? ['JPG', 'PNG', 'WebP'] : []),
+    ...(allowedTypes.includes('PPTX') ? ['PowerPoint (.pptx)'] : []),
+  ];
+  if (names.length === 0) return 'a supported file';
+  return names.join(', ').replace(/, ([^,]+)$/, ' or $1');
 }
 
 export function formatFileSize(bytes: number) {

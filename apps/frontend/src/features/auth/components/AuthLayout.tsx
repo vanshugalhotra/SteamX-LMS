@@ -60,7 +60,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
       </div>
 
       <div className="auth-page">
-        <aside className="auth-intro" aria-label="About SteamX">
+        <aside className="auth-intro" aria-label="About STEAMX">
           <Logo className="auth-logo" />
           <p className="auth-tagline">Explore, learn and create together.</p>
         </aside>

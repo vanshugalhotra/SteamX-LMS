@@ -39,7 +39,7 @@ export function StudentLessonPage() {
   // No dependencies: the layout resets the title on every navigation.
   useEffect(() => {
     if (lessonTitle && courseTitle) {
-      document.title = `${lessonTitle} · ${courseTitle} · SteamX LMS`;
+      document.title = `${lessonTitle} · ${courseTitle} · STEAMX LMS`;
     }
   });
 

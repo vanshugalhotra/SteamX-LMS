@@ -39,8 +39,8 @@ export function getStudentFieldGroups(
           help: isEdit
             ? undefined
             : fixedSchool
-              ? 'Check it carefully. The SteamX ID is made from it, and only your SteamX admin can change the name later.'
-              : 'Check the spelling. The SteamX ID is made from it and won’t change if you fix the name later.',
+              ? 'Check it carefully. The STEAMX ID is made from it, and only your STEAMX admin can change the name later.'
+              : 'Check the spelling. The STEAMX ID is made from it and won’t change if you fix the name later.',
         },
         {
           name: 'guardianName',
@@ -84,7 +84,7 @@ export function getStudentFieldGroups(
           type: 'async-select',
           width: isEdit ? 'half' : 'full',
           help: fixedSchool
-            ? 'Check it carefully. Only your SteamX admin can change it later.'
+            ? 'Check it carefully. Only your STEAMX admin can change it later.'
             : undefined,
           required: true,
           placeholder: isEdit || fixedSchool ? 'Search class sections' : 'Choose a school first',

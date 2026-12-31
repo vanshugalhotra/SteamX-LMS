@@ -1,6 +1,13 @@
 /** The questions of an assignment with one student's answers. */
 import { useState } from 'react';
-import { CircleCheck, CircleX, ExternalLink, FileText, Image as ImageIcon } from 'lucide-react';
+import {
+  CircleCheck,
+  CircleX,
+  Download,
+  ExternalLink,
+  FileText,
+  Image as ImageIcon,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
@@ -83,6 +90,10 @@ function SubmittedFiles({
   return (
     <ul className="mt-3 space-y-2">
       {files.map((file) => {
+        // The API sends a PowerPoint as a download, because browsers can't show it.
+        const opensInTab =
+          file.mimeType === 'application/pdf' || file.mimeType.startsWith('image/');
+        const action = opensInTab ? 'Open' : 'Download';
         const Icon = file.mimeType.startsWith('image/') ? ImageIcon : FileText;
         return (
           <li
@@ -101,13 +112,13 @@ function SubmittedFiles({
             <Button
               variant="secondary"
               size="sm"
-              aria-label={`Open ${file.filename}`}
+              aria-label={`${action} ${file.filename}`}
               onClick={() => {
                 onOpen(file.id);
               }}
             >
-              <ExternalLink aria-hidden="true" />
-              Open
+              {opensInTab ? <ExternalLink aria-hidden="true" /> : <Download aria-hidden="true" />}
+              {action}
             </Button>
           </li>
         );

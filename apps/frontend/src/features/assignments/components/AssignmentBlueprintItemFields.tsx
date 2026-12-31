@@ -10,7 +10,7 @@ import type { AssignmentAllowedFileType, AssignmentDefaults } from '../model/typ
 import { SHORT_ANSWER_LENGTH, type ClientBlueprintItem } from '../model/blueprint';
 
 function fileTypeSelectionKey(types: AssignmentAllowedFileType[]) {
-  const ordered = (['PDF', 'IMAGE'] as const).filter((type) => types.includes(type));
+  const ordered = (['PDF', 'IMAGE', 'PPTX'] as const).filter((type) => types.includes(type));
   return ordered.join('+');
 }
 
@@ -21,7 +21,15 @@ const FILE_TYPE_OPTIONS: {
 }[] = [
   { value: 'PDF', label: 'PDF only', types: ['PDF'] },
   { value: 'IMAGE', label: 'Image only', types: ['IMAGE'] },
+  { value: 'PPTX', label: 'PowerPoint only', types: ['PPTX'] },
   { value: 'PDF+IMAGE', label: 'PDF or image', types: ['PDF', 'IMAGE'] },
+  { value: 'PDF+PPTX', label: 'PDF or PowerPoint', types: ['PDF', 'PPTX'] },
+  { value: 'IMAGE+PPTX', label: 'Image or PowerPoint', types: ['IMAGE', 'PPTX'] },
+  {
+    value: 'PDF+IMAGE+PPTX',
+    label: 'PDF, image or PowerPoint',
+    types: ['PDF', 'IMAGE', 'PPTX'],
+  },
 ];
 
 const errorClass = 'text-sm text-danger-ink';

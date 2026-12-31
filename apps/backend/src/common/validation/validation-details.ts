@@ -11,7 +11,7 @@ const FIELD_LABELS: Record<string, string> = {
   maxDeliveries: 'Maximum deliveries',
   schoolId: 'School',
   startDate: 'Start date',
-  steamxId: 'SteamX ID',
+  steamxId: 'STEAMX ID',
 };
 
 function getFieldLabel(field: string): string {
@@ -37,7 +37,7 @@ function getFormatMessage(field: string): string {
     return `Enter ${getFieldLabel(field).toLowerCase()} as a valid date in YYYY-MM-DD format.`;
   }
   if (field === 'steamxId') {
-    return 'Enter a valid SteamX ID.';
+    return 'Enter a valid STEAMX ID.';
   }
   return `${getFieldLabel(field)} has an invalid format.`;
 }

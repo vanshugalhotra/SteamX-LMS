@@ -18,9 +18,9 @@ const VALUE_FONT = '600 22px ui-monospace, monospace';
 
 export function getSlipText({ name, steamxId, password }: CredentialSlipData): string {
   return [
-    'SteamX LMS login',
+    'STEAMX LMS login',
     `Name: ${name}`,
-    `SteamX ID: ${steamxId}`,
+    `STEAMX ID: ${steamxId}`,
     `Password: ${password}`,
     FIRST_LOGIN_NOTE,
   ].join('\n');
@@ -76,11 +76,11 @@ export function drawSlip(data: CredentialSlipData): HTMLCanvasElement | null {
 
   context.fillStyle = '#111827';
   context.font = '600 24px system-ui, sans-serif';
-  context.fillText('SteamX LMS login', PADDING, 56);
+  context.fillText('STEAMX LMS login', PADDING, 56);
 
   const rows: [string, string, string][] = [
     ['Name', data.name, '500 20px system-ui, sans-serif'],
-    ['SteamX ID', data.steamxId, VALUE_FONT],
+    ['STEAMX ID', data.steamxId, VALUE_FONT],
     ['Password', data.password, VALUE_FONT],
   ];
   rows.forEach(([label, value, font], index) => {

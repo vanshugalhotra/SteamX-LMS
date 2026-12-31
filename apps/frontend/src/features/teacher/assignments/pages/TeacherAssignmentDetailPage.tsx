@@ -89,7 +89,7 @@ function AssignmentDetails({
     { label: 'Resubmission', value: assignment.allowResubmission ? 'Allowed' : 'Not allowed' },
     {
       label: 'Made from',
-      value: assignment.sourceTemplateId ? 'A SteamX template' : 'Your own questions',
+      value: assignment.sourceTemplateId ? 'A STEAMX template' : 'Your own questions',
     },
   ];
 

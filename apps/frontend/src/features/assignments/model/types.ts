@@ -37,7 +37,7 @@ export interface AssignmentRubricCategory {
   description: string | null;
 }
 
-export type AssignmentAllowedFileType = 'PDF' | 'IMAGE';
+export type AssignmentAllowedFileType = 'PDF' | 'IMAGE' | 'PPTX';
 
 export interface AssignmentBlueprintOption {
   text: string;

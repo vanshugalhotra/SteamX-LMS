@@ -17,10 +17,10 @@ export function DeliveryBlockedNotice({
   let nextStep: string;
   if (delivery.status !== 'ACTIVE') {
     reason = 'This delivery is inactive.';
-    nextStep = 'Ask your SteamX admin to activate it.';
+    nextStep = 'Ask your STEAMX admin to activate it.';
   } else if (!delivery.subscriptionActive) {
     reason = 'This school has no current subscription for this course.';
-    nextStep = 'Ask your SteamX admin to renew it.';
+    nextStep = 'Ask your STEAMX admin to renew it.';
   } else {
     return null;
   }
