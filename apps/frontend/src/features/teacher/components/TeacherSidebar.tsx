@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, X } from 'lucide-react';
-import { Link, useLocation } from 'react-router';
+import { Link, matchPath, useLocation } from 'react-router';
 import { Logo } from '@/components/Logo';
 import { PortalIcon, type IconName } from '@/components/PortalIcon';
 import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
 import { navActiveClass, navIdleClass, navItemClass } from '@/components/portalNavStyles';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
+import { useTeacherDashboardToGrade } from '@/features/teacher/dashboard/queries';
 import { PATHS } from '@/lib/paths';
 import { keepFocusInside } from '@/lib/use-portal-drawer';
 import { cn } from '@/lib/utils';
@@ -19,6 +20,12 @@ const NAV_ITEMS: { label: string; to: string; icon: IconName }[] = [
 
 const isInside = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
 
+/** An assignment and its grading page have a delivery path, but belong to Assignments. */
+function isActive(pathname: string, to: string) {
+  const inAssignment = matchPath(`${PATHS.teacher.deliveryAssignments(':id')}/:page/*`, pathname);
+  return inAssignment ? to === PATHS.teacher.assignments : isInside(pathname, to);
+}
+
 interface TeacherSidebarProps {
   isOpen: boolean;
   onClose: () => void;
@@ -26,6 +33,7 @@ interface TeacherSidebarProps {
 
 export function TeacherSidebar({ isOpen, onClose }: TeacherSidebarProps) {
   const { pathname } = useLocation();
+  const toGrade = useTeacherDashboardToGrade().data?.total ?? 0;
   const [compact, setCompact] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -83,7 +91,8 @@ export function TeacherSidebar({ isOpen, onClose }: TeacherSidebarProps) {
           </div>
           <nav aria-label="Teacher" className="flex flex-col gap-1 lg:mt-2">
             {NAV_ITEMS.map(({ label, to, icon }) => {
-              const active = isInside(pathname, to);
+              const active = isActive(pathname, to);
+              const waiting = to === PATHS.teacher.assignments ? toGrade : 0;
               return (
                 <Link
                   key={to}
@@ -100,6 +109,17 @@ export function TeacherSidebar({ isOpen, onClose }: TeacherSidebarProps) {
                 >
                   <PortalIcon name={icon} />
                   <span className={cn(compact && 'lg:sr-only')}>{label}</span>
+                  {waiting > 0 && (
+                    <span
+                      className={cn(
+                        'ml-auto min-w-6 rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-semibold text-white',
+                        compact && 'lg:absolute lg:top-1 lg:right-1 lg:ml-0 lg:min-w-5 lg:px-1',
+                      )}
+                    >
+                      {waiting > 99 ? '99+' : waiting}
+                      <span className="sr-only"> to grade</span>
+                    </span>
+                  )}
                 </Link>
               );
             })}

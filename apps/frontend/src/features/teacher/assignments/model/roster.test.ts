@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterRoster, findNeighbours, findNextToGrade, formatGrade, sortRoster } from './roster';
+import { filterRoster, findNeighbours, findNextToGrade, formatPercent, sortRoster } from './roster';
 import type { TeacherSubmissionListItem } from './types';
 
 function student(
@@ -54,6 +54,6 @@ describe('roster', () => {
   });
 
   it('never shows a percent of the next level', () => {
-    expect(formatGrade({ level: '3+', letter: 'B+', percent: 79.67 })).toBe('3+ (B+, 79%)');
+    expect(formatPercent(79.67)).toBe('79%');
   });
 });

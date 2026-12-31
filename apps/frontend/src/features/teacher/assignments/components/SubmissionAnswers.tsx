@@ -1,46 +1,72 @@
+/** The questions of an assignment with one student's answers. */
 import { useState } from 'react';
+import { CircleCheck, CircleX, ExternalLink, FileText, Image as ImageIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
+import { QuestionTypeTile } from '@/features/assignments/components/QuestionTypeTile';
 import { ITEM_TYPE_LABELS } from '@/features/assignments/model/labels';
+import { cn } from '@/lib/utils';
 import { fetchTeacherSubmissionFileDownload } from '../api/api';
 import type {
   DeliveryAssignmentItem,
-  TeacherSubmissionAnswer,
   TeacherSubmissionDetail,
   TeacherSubmissionFile,
   TeacherSubmissionItem,
 } from '../model/types';
 import { formatSubmissionFileSize } from '../submission-file-size';
 
+/** Every option, so the teacher sees the chosen one next to the correct one. */
 function ChoiceAnswer({
   item,
-  answer,
-  correctOptionId,
+  selectedId,
+  correctId,
 }: {
   item: TeacherSubmissionItem;
-  answer: TeacherSubmissionAnswer | undefined;
+  selectedId: string | null | undefined;
   /** Undefined until the assignment is loaded; then the answer is shown without a mark. */
-  correctOptionId: string | undefined;
+  correctId: string | undefined;
 }) {
-  const textOf = (id: string | null | undefined) =>
-    item.options.find((option) => option.id === id)?.text;
-  const isCorrect = answer?.selectedOptionId === correctOptionId;
-
+  const options = [...item.options].sort((a, b) => a.position - b.position);
   return (
-    <div className="mt-3 space-y-2 text-sm">
-      <p className="flex flex-wrap items-center gap-2 rounded-lg border border-teal-100 bg-teal-50 px-3 py-2">
-        <span className="font-medium">
-          {textOf(answer?.selectedOptionId) ?? 'No answer selected.'}
-        </span>
-        {correctOptionId && (
-          <Badge variant={isCorrect ? 'success' : 'danger'}>{isCorrect ? 'Right' : 'Wrong'}</Badge>
-        )}
-      </p>
-      {correctOptionId && !isCorrect && (
-        <p className="text-gray-600">Correct answer: {textOf(correctOptionId)}</p>
-      )}
-    </div>
+    <>
+      {!selectedId && <p className="mt-3 text-sm text-neutral-600">No answer selected.</p>}
+      <ul className="mt-3 space-y-2">
+        {options.map(({ id, text }) => {
+          const selected = id === selectedId;
+          const correct = id === correctId;
+          const wrong = selected && correctId !== undefined && !correct;
+          return (
+            <li
+              key={id}
+              className={cn(
+                'flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm wrap-anywhere',
+                correct && 'border-success bg-success-tint',
+                wrong && 'border-danger bg-danger-tint',
+                selected && !correct && !wrong && 'border-primary bg-primary-tint',
+                !selected && !correct && 'border-border text-neutral-600',
+              )}
+            >
+              <span className={cn(selected && 'font-medium text-neutral-900')}>{text}</span>
+              <span className="ml-auto flex flex-wrap gap-2">
+                {selected && (
+                  <Badge variant={wrong ? 'danger' : correct ? 'success' : 'neutral'}>
+                    {wrong && <CircleX className="size-3.5" aria-hidden="true" />}
+                    Student&apos;s answer
+                  </Badge>
+                )}
+                {correct && (
+                  <Badge variant="success">
+                    <CircleCheck className="size-3.5" aria-hidden="true" />
+                    Correct answer
+                  </Badge>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -52,31 +78,40 @@ function SubmittedFiles({
   onOpen: (fileId: string) => void;
 }) {
   if (files.length === 0) {
-    return <p className="mt-3 text-sm text-gray-600">No files were submitted.</p>;
+    return <p className="mt-3 text-sm text-neutral-600">No files were submitted.</p>;
   }
   return (
     <ul className="mt-3 space-y-2">
-      {files.map((file) => (
-        <li
-          key={file.id}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-100 bg-teal-50 p-3"
-        >
-          <div className="min-w-0">
-            <p className="text-sm font-medium wrap-break-word">{file.filename}</p>
-            <p className="text-xs text-gray-600">{formatSubmissionFileSize(file.sizeBytes)}</p>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label={`Open ${file.filename}`}
-            onClick={() => {
-              onOpen(file.id);
-            }}
+      {files.map((file) => {
+        const Icon = file.mimeType.startsWith('image/') ? ImageIcon : FileText;
+        return (
+          <li
+            key={file.id}
+            className="flex items-center gap-3 rounded-lg border border-border bg-neutral-50 p-3"
           >
-            Open
-          </Button>
-        </li>
-      ))}
+            <Icon
+              className="size-5 shrink-0 text-neutral-600"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium wrap-anywhere text-neutral-900">{file.filename}</p>
+              <p className="text-xs text-neutral-600">{formatSubmissionFileSize(file.sizeBytes)}</p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label={`Open ${file.filename}`}
+              onClick={() => {
+                onOpen(file.id);
+              }}
+            >
+              <ExternalLink aria-hidden="true" />
+              Open
+            </Button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -95,6 +130,10 @@ export function SubmissionAnswers({
 
   const openFile = async (fileId: string) => {
     setFileError(null);
+    // Open the tab now, inside the click: mobile browsers block window.open after an await.
+    // Without the noopener feature the handle is returned, so cut the opener link by hand.
+    const tab = window.open('about:blank', '_blank');
+    if (tab) tab.opener = null;
     try {
       const { url } = await fetchTeacherSubmissionFileDownload(
         deliveryId,
@@ -102,8 +141,10 @@ export function SubmissionAnswers({
         submission.id,
         fileId,
       );
-      window.open(url, '_blank', 'noopener,noreferrer');
+      if (tab) tab.location.href = url;
+      else window.open(url, '_blank', 'noopener,noreferrer');
     } catch (error) {
+      tab?.close();
       setFileError({
         error,
         overrides: {
@@ -117,28 +158,34 @@ export function SubmissionAnswers({
   const items = [...assignment.items].sort((a, b) => a.position - b.position);
 
   return (
-    <section aria-label="Student answers" className="space-y-3">
-      <h2 className="text-sm font-semibold text-brand-navy">Student answers</h2>
+    <section aria-label="Student answers" className="divide-y divide-border">
       {items.map((item, index) => {
         const answer = submission.answers.find(({ itemId }) => itemId === item.id);
+        const text = answer?.answerText?.trim() ? answer.answerText : null;
         return (
-          <article key={item.id} className="rounded-xl border border-gray-200 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="text-sm font-semibold whitespace-pre-wrap text-brand-navy">
-                {index + 1}. {item.prompt}
-              </h3>
-              <Badge variant="neutral">{ITEM_TYPE_LABELS[item.type]}</Badge>
+          <article key={item.id} className="p-4 sm:p-5">
+            <div className="flex items-start gap-3">
+              <QuestionTypeTile type={item.type} className="size-9" />
+              <div className="min-w-0 flex-1">
+                <h3 className="font-sans text-sm font-semibold wrap-anywhere whitespace-pre-wrap text-neutral-900">
+                  {index + 1}. {item.prompt}
+                </h3>
+                <p className="mt-0.5 text-xs text-neutral-600">{ITEM_TYPE_LABELS[item.type]}</p>
+              </div>
             </div>
-            {item.type === 'TEXT' && (
-              <p className="mt-3 rounded-lg border border-teal-100 bg-teal-50 p-3 text-sm whitespace-pre-wrap text-gray-800">
-                {answer?.answerText?.trim() ? answer.answerText : 'No text answer submitted.'}
-              </p>
-            )}
+            {item.type === 'TEXT' &&
+              (text ? (
+                <p className="mt-3 max-w-[75ch] rounded-r-lg border-l-4 border-primary bg-neutral-50 p-4 text-base wrap-anywhere whitespace-pre-wrap text-neutral-900">
+                  {text}
+                </p>
+              ) : (
+                <p className="mt-3 text-sm text-neutral-600">No text answer submitted.</p>
+              ))}
             {item.type === 'SINGLE_CHOICE' && (
               <ChoiceAnswer
                 item={item}
-                answer={answer}
-                correctOptionId={
+                selectedId={answer?.selectedOptionId}
+                correctId={
                   assignmentItems
                     ?.find(({ id }) => id === item.id)
                     ?.options.find((option) => option.isCorrect)?.id
@@ -154,7 +201,11 @@ export function SubmissionAnswers({
           </article>
         );
       })}
-      {fileError && <ActionError failure={fileError} />}
+      {fileError && (
+        <div className="p-4 sm:p-5">
+          <ActionError failure={fileError} />
+        </div>
+      )}
     </section>
   );
 }

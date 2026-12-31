@@ -1,36 +1,38 @@
-import { useEffect } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { GraduationCap, SearchX, CircleCheck } from 'lucide-react';
-import { EmptyState } from '@/components/ui/empty-state';
+/** Grading: the class on the left, the open student's answers and grade on the right. */
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, FileClock, GraduationCap, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import { FilterBar } from '@/components/list/FilterBar';
 import { ListToolbar, SearchBox, type FilterOption } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
+import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
+import { EmptyState } from '@/components/ui/empty-state';
 import { RecordError } from '@/components/ui/record-error';
+import { Skeleton } from '@/components/ui/skeleton';
 import { getReturnPath } from '@/features/auth/model/redirects';
-import { isTeacherDashboard } from '@/features/teacher/dashboard/return-path';
 import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { useDelivery } from '@/features/deliveries/queries';
-import { formatDateTime } from '@/lib/date-helper';
+import { isTeacherDashboard } from '@/features/teacher/dashboard/return-path';
 import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { cn } from '@/lib/utils';
 import { ResubmissionWarning } from '../components/ResubmissionWarning';
 import { SubmissionReview } from '../components/SubmissionReview';
-import { describeDueDate } from '@/lib/due-date';
+import { SubmissionRoster } from '../components/SubmissionRoster';
+import { SubmissionSummary } from '../components/SubmissionSummary';
 import {
   filterRoster,
   findNeighbours,
   findNextToGrade,
-  formatGrade,
   ROSTER_SORTS,
   sortRoster,
   type RosterFilter,
 } from '../model/roster';
-import type { TeacherSubmissionListItem } from '../model/types';
 import { useDeliveryAssignment, useTeacherSubmissions } from '../queries';
 
 const FILTERS: FilterOption<RosterFilter>[] = [
@@ -40,52 +42,8 @@ const FILTERS: FilterOption<RosterFilter>[] = [
   { value: 'NOT_SUBMITTED', label: 'Not submitted' },
 ];
 
-function StudentStatus({ row }: { row: TeacherSubmissionListItem }) {
-  if (row.state === 'NOT_SUBMITTED') {
-    // The API marks missing work as late once the due date has passed.
-    return row.isLate ? (
-      <Badge variant="danger">Missing</Badge>
-    ) : (
-      <Badge variant="neutral">Not submitted</Badge>
-    );
-  }
-  return (
-    <>
-      {row.isLate && <Badge variant="danger">Late</Badge>}
-      {row.grade ? (
-        <span className="text-xs font-semibold text-brand-navy">{formatGrade(row.grade)}</span>
-      ) : (
-        <Badge variant="warning">To grade</Badge>
-      )}
-    </>
-  );
-}
-
-function StudentSummary({ row }: { row: TeacherSubmissionListItem }) {
-  return (
-    <>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-brand-navy">{row.name}</span>
-        <span className="block text-xs text-gray-600">{row.steamxId}</span>
-        {row.submittedAt && (
-          <span className="block text-xs text-gray-600">
-            Submitted {formatDateTime(row.submittedAt)}
-          </span>
-        )}
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">
-        <StudentStatus row={row} />
-      </span>
-    </>
-  );
-}
-
-function classAverage(rows: TeacherSubmissionListItem[]) {
-  const percents = rows.flatMap(({ grade }) => (grade ? [grade.percent] : []));
-  if (percents.length === 0) return '—';
-  const sum = percents.reduce((total, percent) => total + percent, 0);
-  return `${String(Math.floor(sum / percents.length))}%`;
-}
+/** Height of the sticky page header. */
+const HEADER_OFFSET = 74;
 
 export function TeacherSubmissionRosterPage() {
   const { id = '', assignmentId = '', submissionId = '' } = useParams();
@@ -94,17 +52,21 @@ export function TeacherSubmissionRosterPage() {
   const list = useUrlListParams();
   const [filter, setFilter] = list.option('state', FILTERS);
   const [sort, setSort] = list.option('sort', ROSTER_SORTS);
+  // Below the wide layout the list and its filters fold away, so the answers start at the top.
+  const [listOpen, setListOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const reviewRef = useRef<HTMLElement>(null);
   const delivery = useDelivery(id);
   const assignment = useDeliveryAssignment(id, assignmentId);
   const roster = useTeacherSubmissions(id, assignmentId);
 
   const from = getReturnPath(location.state) ?? PATHS.teacher.deliveryAssignments(id);
-  // These pages open grading directly, so Back skips the assignment page.
-  let directBackLabel: string | null = null;
-  if (isTeacherDashboard(from)) directBackLabel = 'Back to dashboard';
-  else if (from.startsWith(`${PATHS.teacher.deliveryStudents(id)}/`)) {
-    directBackLabel = 'Back to student page';
-  }
+  const fromStudent = from.startsWith(`${PATHS.teacher.deliveryStudents(id)}/`);
+  let fromLabel = 'Assignments';
+  if (isTeacherDashboard(from)) fromLabel = 'Dashboard';
+  else if (fromStudent) fromLabel = 'Student';
+  // The assignment page has no way back to a student page.
+  const assignmentLinkState = fromStudent ? undefined : { from };
   const { search } = location;
   const submissionPath = (openId: string) => ({
     pathname: PATHS.teacher.teacherSubmissionDetail(id, assignmentId, openId),
@@ -118,7 +80,7 @@ export function TeacherSubmissionRosterPage() {
   const { previous, next } = findNeighbours(rows, visibleRows, submissionId);
   const count = (state: RosterFilter) => filterRoster(rows, { filter: state, q: '' }).length;
   const toGrade = count('SUBMITTED');
-  const graded = count('GRADED');
+  const foldedClass = submissionId && !listOpen ? 'max-lg:hidden' : undefined;
 
   // Opens the first student. Not while searching: opening one loads the page again.
   const firstId = submissionId || list.q ? null : (openableRows.at(0)?.submissionId ?? null);
@@ -130,195 +92,239 @@ export function TeacherSubmissionRosterPage() {
     );
   }, [firstId, navigate, id, assignmentId, search, from]);
 
-  let students;
-  if (roster.isPending) {
-    students = (
-      <p role="status" aria-label="Loading submissions" className="p-8 text-center text-sm">
-        Loading submissions…
-      </p>
-    );
-  } else if (getLoadError(roster)) {
-    students = (
-      <RecordError
-        resource="Assignment"
-        error={roster.error}
-        backTo={from}
-        backLabel={directBackLabel ?? 'Back to assignments'}
-        onRetry={() => void roster.refetch()}
-      />
-    );
-  } else if (rows.length === 0) {
-    students = (
-      <EmptyState
-        compact
-        icon={GraduationCap}
-        title="No students enrolled yet"
-        action={
-          <ButtonLink to={PATHS.teacher.deliveryStudents(id)} variant="secondary" size="sm">
-            Go to students
-          </ButtonLink>
-        }
-      />
-    );
-  } else if (visibleRows.length === 0) {
-    const waitingForNone = filter === 'SUBMITTED' && !list.q;
-    students = waitingForNone ? (
-      <EmptyState
-        compact
-        icon={CircleCheck}
-        iconClass="bg-teal-100 text-teal-900"
-        title={graded > 0 ? 'All graded' : 'Nothing to grade'}
-      />
-    ) : (
-      <EmptyState
-        compact
-        icon={SearchX}
-        iconClass="bg-neutral-100 text-neutral-700"
-        title="No students match"
-      />
-    );
-  } else {
-    students = (
-      // About four students on small screens, so the answers start close to the top.
-      <ul className="max-h-72 divide-y divide-gray-200 overflow-y-auto lg:max-h-none lg:overflow-visible">
-        {visibleRows.map((row) => {
-          const selected = row.submissionId === submissionId;
-          return (
-            <li key={row.studentId}>
-              {row.submissionId ? (
-                <Link
-                  to={submissionPath(row.submissionId)}
-                  state={{ from }}
-                  aria-current={selected ? 'page' : undefined}
-                  className={cn(
-                    'flex items-start gap-3 border-l-4 px-4 py-3 outline-none hover:bg-gray-50 focus-visible:ring-4 focus-visible:ring-ring/40 focus-visible:ring-inset',
-                    selected ? 'border-l-coral-500 bg-coral-50' : 'border-l-transparent',
-                  )}
-                >
-                  <StudentSummary row={row} />
-                </Link>
-              ) : (
-                <div className="flex items-start gap-3 border-l-4 border-l-transparent px-4 py-3">
-                  <StudentSummary row={row} />
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    );
-  }
+  // The next student starts at the first answer, not where the teacher stopped reading.
+  const previousSubmission = useRef(submissionId);
+  useEffect(() => {
+    const changed =
+      previousSubmission.current !== '' && previousSubmission.current !== submissionId;
+    previousSubmission.current = submissionId;
+    const review = reviewRef.current;
+    if (!changed || !review || review.getBoundingClientRect().top >= HEADER_OFFSET) return;
+    // jsdom has no scrollIntoView.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    review.scrollIntoView?.({ block: 'start' });
+  }, [submissionId]);
 
   if (!id || !assignmentId) return <Alert>Assignment not found.</Alert>;
 
-  const tiles = [
-    { label: 'Submitted', value: `${String(toGrade + graded)} of ${String(rows.length)}` },
-    { label: 'To grade', value: String(toGrade) },
-    { label: 'Graded', value: String(graded) },
-    { label: 'Class average', value: classAverage(rows) },
-  ];
+  const loadError = getLoadError(assignment) ?? getLoadError(delivery) ?? getLoadError(roster);
+
+  let content;
+  if (loadError) {
+    content = (
+      <RecordError
+        resource="Assignment"
+        error={loadError}
+        backTo={from}
+        backLabel={`Back to ${fromLabel.toLowerCase()}`}
+        onRetry={() =>
+          void Promise.all([assignment.refetch(), delivery.refetch(), roster.refetch()])
+        }
+      />
+    );
+  } else if (!assignment.data || !delivery.data || !roster.data) {
+    content = (
+      <div role="status" aria-label="Loading submissions" className="space-y-4">
+        <Skeleton className="h-28" />
+        <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)] min-[90rem]:grid-cols-[18rem_minmax(0,1fr)]">
+          <Skeleton className="h-96" />
+          <Skeleton className="h-96" />
+        </div>
+      </div>
+    );
+  } else {
+    const blocked = isDeliveryBlocked(delivery.data);
+    content = (
+      <>
+        <DeliveryBlockedNotice delivery={delivery.data} />
+        <SubmissionSummary
+          delivery={delivery.data}
+          assignment={assignment.data}
+          rows={rows}
+          assignmentLinkState={assignmentLinkState}
+        />
+        {!blocked && <ResubmissionWarning deliveryId={id} assignment={assignment.data} />}
+        {rows.length === 0 ? (
+          <EmptyState
+            icon={GraduationCap}
+            title="No students enrolled yet"
+            description="Enroll students in this delivery, and their work appears here."
+            action={
+              <ButtonLink to={PATHS.teacher.deliveryStudents(id)} variant="secondary">
+                Go to students
+              </ButtonLink>
+            }
+          />
+        ) : (
+          <>
+            {submissionId && (
+              <Button
+                variant="secondary"
+                className="w-full justify-between lg:hidden"
+                aria-expanded={listOpen}
+                aria-controls="submission-filters submission-roster"
+                onClick={() => {
+                  setListOpen(!listOpen);
+                }}
+              >
+                {toGrade > 0 ? `All students · ${String(toGrade)} to grade` : 'All students'}
+                <ChevronDown
+                  className={cn(
+                    'transition-transform motion-reduce:transition-none',
+                    listOpen && 'rotate-180',
+                  )}
+                  aria-hidden="true"
+                />
+              </Button>
+            )}
+            <div id="submission-filters" className={foldedClass}>
+              <FilterBar
+                inline
+                tabs={
+                  <ListToolbar
+                    variant="tabs"
+                    filters={FILTERS.map((option) => ({ ...option, count: count(option.value) }))}
+                    filter={filter}
+                    onFilterChange={setFilter}
+                    filterLabel="Filter submissions"
+                  />
+                }
+              >
+                <SearchBox
+                  value={list.search}
+                  onChange={list.setSearch}
+                  label="Search students"
+                  placeholder="Search by name or SteamX ID"
+                  maxLength={LIST_SEARCH_MAX_LENGTH}
+                  className="min-w-60 xl:max-w-none"
+                />
+                <SortSelect options={ROSTER_SORTS} value={sort} onChange={setSort} />
+              </FilterBar>
+            </div>
+            {/* overflow-clip keeps the corners round without stopping the sticky panes. */}
+            <div
+              className={cn(
+                'grid overflow-clip rounded-lg border border-neutral-300 bg-white',
+                collapsed
+                  ? 'lg:grid-cols-[4rem_minmax(0,1fr)]'
+                  : 'lg:grid-cols-[16rem_minmax(0,1fr)] min-[90rem]:grid-cols-[18rem_minmax(0,1fr)]',
+              )}
+            >
+              <aside
+                id="submission-roster"
+                aria-label="Student submissions"
+                className={cn(
+                  'min-w-0 border-border bg-neutral-50 max-lg:border-b lg:border-r',
+                  foldedClass,
+                )}
+              >
+                <div className="flex flex-col lg:sticky lg:top-18.5 lg:max-h-[calc(100dvh-4.625rem)]">
+                  <div
+                    className={cn(
+                      'flex h-13 shrink-0 items-center justify-between border-b border-border pr-2 pl-4 max-lg:hidden',
+                      collapsed && 'justify-center px-0',
+                    )}
+                  >
+                    {!collapsed && (
+                      <h2 className="font-sans text-base font-semibold text-neutral-900">
+                        Students
+                      </h2>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={collapsed ? 'Show student names' : 'Collapse student list'}
+                      title={collapsed ? 'Show student names' : 'Collapse student list'}
+                      aria-expanded={!collapsed}
+                      onClick={() => {
+                        setCollapsed(!collapsed);
+                      }}
+                    >
+                      {collapsed ? (
+                        <PanelLeftOpen aria-hidden="true" />
+                      ) : (
+                        <PanelLeftClose aria-hidden="true" />
+                      )}
+                    </Button>
+                  </div>
+                  <SubmissionRoster
+                    rows={visibleRows}
+                    openId={submissionId}
+                    pathOf={submissionPath}
+                    linkState={{ from }}
+                    nothingToGrade={filter === 'SUBMITTED' && !list.q}
+                    compact={collapsed}
+                    onOpen={() => {
+                      setListOpen(false);
+                    }}
+                  />
+                </div>
+              </aside>
+              <section
+                ref={reviewRef}
+                className="min-w-0 scroll-mt-18.5"
+                aria-label="Selected submission"
+              >
+                {submissionId ? (
+                  <SubmissionReview
+                    key={submissionId}
+                    deliveryId={id}
+                    assignmentId={assignmentId}
+                    submissionId={submissionId}
+                    assignmentItems={assignment.data.items}
+                    blocked={blocked}
+                    position={
+                      openIndex >= 0
+                        ? `${String(openIndex + 1)} of ${String(openableRows.length)}`
+                        : undefined
+                    }
+                    previousId={previous}
+                    nextId={next}
+                    nextToGradeId={findNextToGrade(rows, submissionId)}
+                    onOpen={(openId, options) =>
+                      void navigate(submissionPath(openId), {
+                        replace: true,
+                        state: { from, ...options },
+                      })
+                    }
+                  />
+                ) : count('NOT_SUBMITTED') === rows.length ? (
+                  <EmptyState
+                    compact
+                    icon={FileClock}
+                    title="No submissions yet"
+                    description="When a student submits, you can read and grade the work here."
+                  />
+                ) : (
+                  <EmptyState
+                    compact
+                    icon={GraduationCap}
+                    title="Pick a student"
+                    description="Choose a student who has submitted to see the work."
+                  />
+                )}
+              </section>
+            </div>
+          </>
+        )}
+      </>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4">
-      {delivery.data && <DeliveryBlockedNotice delivery={delivery.data} />}
-      {delivery.data && !isDeliveryBlocked(delivery.data) && assignment.data && (
-        <ResubmissionWarning deliveryId={id} assignment={assignment.data} />
-      )}
-      <section
-        aria-label="Grade submissions"
-        className="overflow-hidden rounded-2xl border border-gray-200 bg-white"
-      >
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 px-5 py-4 lg:px-6">
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold text-brand-navy">Grade submissions</h1>
-            {assignment.data && (
-              <p className="mt-1 truncate text-sm text-gray-600">
-                {assignment.data.title} · {describeDueDate(assignment.data.dueAt)}
-              </p>
-            )}
-          </div>
-          <ButtonLink
-            to={directBackLabel ? from : PATHS.teacher.deliveryAssignment(id, assignmentId)}
-            state={directBackLabel ? undefined : { from }}
-            variant="secondary"
-            size="sm"
-          >
-            {directBackLabel ?? 'Back to assignment'}
-          </ButtonLink>
-        </header>
-
-        <dl
-          aria-label="Class summary"
-          className="grid grid-cols-2 divide-x divide-gray-200 border-b border-gray-200 sm:grid-cols-4"
-        >
-          {tiles.map((tile) => (
-            <div key={tile.label} className="min-w-0 px-5 py-4 lg:px-6">
-              <dt className="text-xs text-gray-600">{tile.label}</dt>
-              <dd className="mt-1 text-lg font-semibold text-brand-navy">
-                {roster.data ? tile.value : '—'}
-              </dd>
-            </div>
-          ))}
-        </dl>
-
-        <div className="grid min-h-128 lg:h-[calc(100dvh-20rem)] lg:min-h-120 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <aside
-            className="min-h-0 border-b border-gray-200 bg-gray-50/40 lg:overflow-y-auto lg:border-r lg:border-b-0"
-            aria-label="Student submissions"
-          >
-            <div className="space-y-3 border-b border-gray-200 p-4">
-              <SearchBox
-                value={list.search}
-                onChange={list.setSearch}
-                maxLength={LIST_SEARCH_MAX_LENGTH}
-                placeholder="Search name or SteamX ID"
-                label="Search students"
-              />
-              <ListToolbar
-                filters={FILTERS.map((option) => ({
-                  ...option,
-                  label: roster.data
-                    ? `${option.label} (${String(count(option.value))})`
-                    : option.label,
-                }))}
-                filter={filter}
-                onFilterChange={setFilter}
-                filterLabel="Filter submissions"
-                className="[&_button]:h-8 [&_button]:px-2 [&_button]:text-xs"
-              />
-              <SortSelect options={ROSTER_SORTS} value={sort} onChange={setSort} />
-            </div>
-            {students}
-          </aside>
-          <section className="min-h-0 min-w-0" aria-label="Selected submission">
-            {submissionId ? (
-              <SubmissionReview
-                key={submissionId}
-                deliveryId={id}
-                assignmentId={assignmentId}
-                submissionId={submissionId}
-                assignmentItems={assignment.data?.items}
-                blocked={delivery.data !== undefined && isDeliveryBlocked(delivery.data)}
-                position={
-                  openIndex >= 0
-                    ? `${String(openIndex + 1)} of ${String(openableRows.length)}`
-                    : undefined
-                }
-                previousId={previous}
-                nextId={next}
-                nextToGradeId={findNextToGrade(rows, submissionId)}
-                onOpen={(openId, options) =>
-                  void navigate(submissionPath(openId), { state: { from, ...options } })
-                }
-              />
-            ) : (
-              <p className="p-8 text-center text-sm text-gray-600">
-                Select a student who has submitted to review their work.
-              </p>
-            )}
-          </section>
-        </div>
-      </section>
+    <div className="max-w-7xl space-y-4">
+      <Breadcrumb
+        items={[
+          { label: fromLabel, to: from },
+          {
+            label: assignment.data?.title ?? 'Assignment',
+            to: PATHS.teacher.deliveryAssignment(id, assignmentId),
+            state: assignmentLinkState,
+          },
+          { label: 'Submissions' },
+        ]}
+      />
+      {content}
     </div>
   );
 }

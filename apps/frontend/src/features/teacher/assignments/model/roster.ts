@@ -1,9 +1,5 @@
 /** Filter, order and step through a class's submissions. The page loads the whole class once. */
-import type {
-  TeacherSubmissionGrade,
-  TeacherSubmissionListItem,
-  TeacherSubmissionState,
-} from './types';
+import type { TeacherSubmissionListItem, TeacherSubmissionState } from './types';
 
 export type RosterFilter = 'ALL' | TeacherSubmissionState;
 export type RosterSort = 'name' | 'submitted' | 'grade';
@@ -63,7 +59,7 @@ export function findNextToGrade(rows: TeacherSubmissionListItem[], submissionId:
   );
 }
 
-/** "4- (A-, 85%)". Rounded down: rounding up could show a percent that belongs to the next level. */
-export function formatGrade({ level, letter, percent }: TeacherSubmissionGrade) {
-  return `${level} (${letter}, ${String(Math.floor(percent))}%)`;
+/** "79%". Rounded down: rounding up could show a percent that belongs to the next level. */
+export function formatPercent(percent: number) {
+  return `${String(Math.floor(percent))}%`;
 }
