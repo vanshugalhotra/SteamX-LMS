@@ -299,10 +299,13 @@ describe('Audit log (e2e)', () => {
     expect(await found('deleted')).toEqual(['course.deleted', 'subscription.revoked']);
   });
 
-  it.each(['event=read', 'from=2026-01-01', 'from=2026-01-01T00:00:00', 'action=user.read', 'limit=1000'])(
-    'refuses %s',
-    async (query) => {
-      expectError(await send('get', `/audit-logs?${query}`), 400, 'VALIDATION_ERROR');
-    },
-  );
+  it.each([
+    'event=read',
+    'from=2026-01-01',
+    'from=2026-01-01T00:00:00',
+    'action=user.read',
+    'limit=1000',
+  ])('refuses %s', async (query) => {
+    expectError(await send('get', `/audit-logs?${query}`), 400, 'VALIDATION_ERROR');
+  });
 });

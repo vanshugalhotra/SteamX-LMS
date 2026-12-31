@@ -91,7 +91,8 @@ export function AuditLogDialog({
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-neutral-800">
           <EventBadge event={event} />
           <span>
-            <strong className="font-semibold">{actor.name}</strong> {label.toLowerCase()} this {targetLabel}
+            <strong className="font-semibold">{actor.name}</strong> {label.toLowerCase()} this{' '}
+            {targetLabel}
             {action && ` · ${action}`}
           </span>
         </span>
@@ -142,9 +143,7 @@ export function AuditLogDialog({
                   </Section>
                 ) : (
                   <Section title={event === 'added' ? 'Added with' : 'Last known values'}>
-                    <ValueList
-                      rows={valueRows(entry)}
-                    />
+                    <ValueList rows={valueRows(entry)} />
                   </Section>
                 ))}
 

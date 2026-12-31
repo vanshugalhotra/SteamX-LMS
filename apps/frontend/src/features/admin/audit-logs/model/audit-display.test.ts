@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  actionLabel,
-  changeRows,
-  detailRows,
-  highlights,
-  recordEvent,
-} from './audit-display';
+import { actionLabel, changeRows, detailRows, highlights, recordEvent } from './audit-display';
 import type { AuditLog } from './types';
 
 const entry = (fields: Partial<AuditLog>): AuditLog => ({
