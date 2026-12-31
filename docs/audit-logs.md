@@ -1,7 +1,7 @@
 # Audit log
 
 Records who changed what: every change an admin or teacher makes, with the old and new values.
-Admins read it at `GET /audit-logs` (`audit.read`, platform staff only). Code: `apps/backend/src/audit/`.
+Admins read it on the Audit log page, or at `GET /audit-logs` (`audit.read`, platform staff only). Code: `apps/backend/src/audit/`.
 
 ## What is recorded
 
@@ -11,6 +11,8 @@ Admins read it at `GET /audit-logs` (`audit.read`, platform staff only). Code: `
 - `changes` holds only the fields that changed: `{ "endDate": { "old": "2026-12-31", "new": "2027-03-31" } }`.
   A create has only new values, a delete only old ones. An update that changes nothing is not recorded.
 - `details` holds other names and counts, such as the delivery or the enrolled students.
+- Lists can be filtered by `event`: `added`, `modified` or `deleted` (`audit-events.ts`). It is about the
+  record itself, so removing a student from a delivery modifies the delivery.
 - Names of the person and the record are copied, so an entry stays readable after either is deleted.
 - `requestId` finds the matching lines in the [application logs](./operations/logging.md).
 

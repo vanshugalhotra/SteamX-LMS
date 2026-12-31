@@ -8,6 +8,7 @@ import {
   type AuditAction,
   type AuditTargetType,
 } from '../audit-actions.js';
+import { AUDIT_EVENTS, type AuditEvent } from '../audit-events.js';
 
 /** Without an offset, the server would guess which day the admin means. */
 const HAS_TIME_ZONE = /T.*(?:Z|[+-]\d{2}:\d{2})$/;
@@ -27,6 +28,14 @@ export class AuditLogListQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(AUDIT_ACTIONS)
   action?: AuditAction;
+
+  @ApiPropertyOptional({
+    enum: AUDIT_EVENTS,
+    description: 'Whether the record itself was added, modified or deleted',
+  })
+  @IsOptional()
+  @IsIn(AUDIT_EVENTS)
+  event?: AuditEvent;
 
   @ApiPropertyOptional({ enum: AUDIT_TARGET_TYPES })
   @IsOptional()

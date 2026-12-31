@@ -4,6 +4,7 @@ import { searchAny } from '../common/query/text-search.js';
 import { paginatedSearch } from '../common/repositories/paginated-search.js';
 import type { AuditLog, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { auditEventFilter } from './audit-events.js';
 import type { AuditLogListQueryDto } from './dto/audit-log-list-query.dto.js';
 
 @Injectable()
@@ -25,6 +26,8 @@ export class AuditRepository {
         gte: query.from === undefined ? undefined : new Date(query.from),
         lt: query.to === undefined ? undefined : new Date(query.to),
       },
+      // In AND, because the search below also uses OR.
+      AND: query.event === undefined ? undefined : auditEventFilter(query.event),
       ...searchAny(['actorName', 'actorSteamxId', 'targetName'], query.q),
     };
     const orderBy = [

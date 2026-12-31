@@ -47,6 +47,7 @@ export const PATHS = {
     adminNew: `${ADMIN_BASE}/admins/new`,
     adminEdit: (id: string) => `${ADMIN_BASE}/admins/${id}/edit`,
     credentialResets: `${ADMIN_BASE}/credential-resets`,
+    auditLogs: `${ADMIN_BASE}/audit-logs`,
   },
   teacher: {
     base: TEACHER_BASE,

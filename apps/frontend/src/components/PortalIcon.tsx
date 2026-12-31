@@ -15,7 +15,8 @@ export type IconName =
   | 'deliveries'
   | 'assignments'
   | 'subscriptions'
-  | 'grades';
+  | 'grades'
+  | 'audit';
 
 const CAP = 'M2 9l10-5 10 5-10 5z';
 const SHIELD = 'M12 3l8 3v6c0 4.5-3.2 7.5-8 9-4.8-1.5-8-4.5-8-9V6z';
@@ -158,6 +159,16 @@ const ICONS: Record<IconName, { fill: string; accent: ReactNode; lines: ReactNod
       <>
         {box(2.5, 5, 19, 14, 3)}
         <path d="M2.5 9.5h19M2.5 14h19M6 17h3" />
+      </>
+    ),
+  },
+  audit: {
+    fill: 'fill-logo-cyan',
+    accent: <circle cx="12" cy="12" r="8.5" />,
+    lines: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 7v5l3.5 2" />
       </>
     ),
   },

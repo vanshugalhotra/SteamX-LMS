@@ -264,7 +264,42 @@ describe('Audit log (e2e)', () => {
     expect(await names({ schoolId: otherSchoolId })).toEqual(['other']);
   });
 
-  it.each(['from=2026-01-01', 'from=2026-01-01T00:00:00', 'action=user.read', 'limit=1000'])(
+  it('filters by added, modified and deleted records, also while searching', async () => {
+    const mark = randomUUID();
+    const add = (action: string, changes?: object) =>
+      prisma.auditLog.create({
+        data: {
+          actorId: fixture.admin.id,
+          actorName: 'Admin',
+          actorSteamxId: fixture.admin.steamxId,
+          actorRole: 'admin',
+          action,
+          targetType: action.split('.')[0]!,
+          targetId: randomUUID(),
+          targetName: `${action} ${mark}`,
+          changes,
+        },
+      });
+    await add('course.created');
+    await add('asset.file_uploaded', { file: { old: null, new: 'a.pdf' } });
+    await add('asset.file_uploaded', { file: { old: 'a.pdf', new: 'b.pdf' } });
+    await add('delivery.teacher_removed');
+    await add('subscription.revoked', { endDate: { old: '2026-12-31', new: '2026-06-30' } });
+    await add('subscription.revoked', { endDate: { old: '2026-12-31', new: null } });
+    await add('course.deleted');
+    const found = async (event: string) =>
+      (await entries({ q: mark, event })).map((entry) => entry.action).sort();
+
+    expect(await found('added')).toEqual(['asset.file_uploaded', 'course.created']);
+    expect(await found('modified')).toEqual([
+      'asset.file_uploaded',
+      'delivery.teacher_removed',
+      'subscription.revoked',
+    ]);
+    expect(await found('deleted')).toEqual(['course.deleted', 'subscription.revoked']);
+  });
+
+  it.each(['event=read', 'from=2026-01-01', 'from=2026-01-01T00:00:00', 'action=user.read', 'limit=1000'])(
     'refuses %s',
     async (query) => {
       expectError(await send('get', `/audit-logs?${query}`), 400, 'VALIDATION_ERROR');
