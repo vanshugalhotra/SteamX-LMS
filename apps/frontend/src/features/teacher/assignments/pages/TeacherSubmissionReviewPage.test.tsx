@@ -248,6 +248,8 @@ beforeEach(() => {
     id: 'delivery-1',
     status: 'ACTIVE',
     subscriptionActive: true,
+    displayName: 'Robotics · 8A',
+    course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
   } as Delivery);
   mockedFetchDefaults.mockReset();
   mockedFetchDefaults.mockResolvedValue(assignmentDefaults);
@@ -301,7 +303,7 @@ describe('Teacher submission review', () => {
     renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
 
     expect(await screen.findByText('Not graded yet')).toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: '4' }));
+    await user.click(await screen.findByRole('radio', { name: '4' }));
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
     mockedFetchRoster.mockResolvedValue([gradedRow, toGradeRow]);
     await user.click(screen.getByRole('button', { name: 'Return and next' }));
@@ -310,7 +312,7 @@ describe('Teacher submission review', () => {
     expect(toast.success).toHaveBeenCalledWith('Grade returned to Aarav Mehta');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     // Nobody is left to grade after this student, so the page stays.
-    await user.click(screen.getByRole('radio', { name: '3' }));
+    await user.click(await screen.findByRole('radio', { name: '3' }));
     await user.click(screen.getByRole('button', { name: 'Return grade' }));
     await waitFor(() => {
       expect(toast.success).toHaveBeenLastCalledWith('Grade returned to Kabir Shah');
@@ -382,6 +384,42 @@ describe('Teacher submission review', () => {
     });
   });
 
+  it('opens a submitted file in a tab made during the click, so phones do not block it', async () => {
+    const user = userEvent.setup();
+    const tab = { opener: window, location: { href: '' }, close: vi.fn() };
+    openMock.mockReturnValue(tab);
+    let sendUrl: ((file: { url: string; expiresAt: string }) => void) | undefined;
+    mockedFetchDownload.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          sendUrl = resolve;
+        }),
+    );
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    await user.click(await screen.findByRole('button', { name: 'Open diagram.pdf' }));
+    expect(openMock).toHaveBeenCalledWith('about:blank', '_blank');
+    expect(tab.opener).toBeNull();
+
+    sendUrl?.({ url: 'https://files.test/diagram.pdf', expiresAt: '2026-12-20T12:00:00.000Z' });
+    await waitFor(() => {
+      expect(tab.location.href).toBe('https://files.test/diagram.pdf');
+    });
+    expect(openMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the empty tab and shows an error when the file cannot be opened', async () => {
+    const user = userEvent.setup();
+    const tab = { opener: window, location: { href: '' }, close: vi.fn() };
+    openMock.mockReturnValue(tab);
+    mockedFetchDownload.mockRejectedValue(new ApiError(404, 'Not found', { code: 'NOT_FOUND' }));
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    await user.click(await screen.findByRole('button', { name: 'Open diagram.pdf' }));
+    expect(await screen.findByText('This file could not be found.')).toBeInTheDocument();
+    expect(tab.close).toHaveBeenCalled();
+  });
+
   it('warns before leaving with a grade that was not returned, and keeps the draft', async () => {
     const user = userEvent.setup();
     mockedFetchDetail.mockResolvedValue({
@@ -391,7 +429,7 @@ describe('Teacher submission review', () => {
     renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
 
     await user.type(await screen.findByLabelText('Overall feedback (optional)'), 'Half written');
-    await user.click(screen.getByRole('link', { name: 'Back to assignment' }));
+    await user.click(screen.getByRole('link', { name: 'Robotics review' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
     await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
@@ -431,6 +469,19 @@ describe('Teacher submission review', () => {
         },
       );
     });
+  });
+
+  it('keeps the returned grade when editing is cancelled', async () => {
+    const user = userEvent.setup();
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    await user.click(await screen.findByRole('button', { name: 'Edit grade' }));
+    await user.type(screen.getByLabelText('Overall feedback (optional)'), ' More.');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getByText('Clear explanation.')).toBeInTheDocument();
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+    expect(mockedGradeSubmission).not.toHaveBeenCalled();
   });
 
   it('keeps auto-graded multiple-choice scores read-only', async () => {
