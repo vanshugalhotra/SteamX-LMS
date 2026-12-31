@@ -1364,6 +1364,14 @@ describe('Assets endpoints (e2e)', () => {
       expect(await prisma.assetFile.findUniqueOrThrow({ where: { id: created.file.id } })).toEqual(
         databaseFile,
       );
+      // One entry despite the repeat; a video's entry says encoding had not finished.
+      const entries = await prisma.auditLog.findMany({ where: { targetId: created.asset.id } });
+      expect(entries.map(({ action, details }) => ({ action, details }))).toEqual([
+        {
+          action: 'asset.file_uploaded',
+          details: video ? { type, recordedBeforeEncoding: true } : { type },
+        },
+      ]);
       if (video) {
         await prisma.assetFile.update({
           where: { id: created.file.id },

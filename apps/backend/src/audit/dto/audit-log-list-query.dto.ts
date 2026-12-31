@@ -10,8 +10,12 @@ import {
 } from '../audit-actions.js';
 import { AUDIT_EVENTS, type AuditEvent } from '../audit-events.js';
 
-/** Without an offset, the server would guess which day the admin means. */
-const HAS_TIME_ZONE = /T.*(?:Z|[+-]\d{2}:\d{2})$/;
+/**
+ * Without an offset, the server would guess which day the admin means. Other ISO 8601 forms, such
+ * as week dates, pass IsISO8601 but `new Date()` cannot read them.
+ */
+const DATE_TIME_WITH_OFFSET =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 export class AuditLogListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ format: 'uuid' })
@@ -49,13 +53,13 @@ export class AuditLogListQueryDto extends PaginationQueryDto {
 
   @ApiPropertyOptional({ format: 'date-time', description: 'At or after this time' })
   @IsOptional()
-  @Matches(HAS_TIME_ZONE)
+  @Matches(DATE_TIME_WITH_OFFSET)
   @IsISO8601({ strict: true })
   from?: string;
 
   @ApiPropertyOptional({ format: 'date-time', description: 'Before this time' })
   @IsOptional()
-  @Matches(HAS_TIME_ZONE)
+  @Matches(DATE_TIME_WITH_OFFSET)
   @IsISO8601({ strict: true })
   to?: string;
 

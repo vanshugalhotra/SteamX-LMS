@@ -4,14 +4,17 @@ import { toAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.
 import { auditBlueprintChanges } from '../blueprint/blueprint-audit.js';
 import type { AssignmentDetailRecord } from './delivery-assignments.repository.js';
 
-/** Pass null as `before` for a new assignment. */
+/** Pass null as `before` for a new assignment, as `after` for a deleted one. */
 export function assignmentAuditChanges(
   before: AssignmentDetailRecord | null,
-  after: AssignmentDetailRecord,
+  after: AssignmentDetailRecord | null,
 ): AuditChanges {
   return {
-    ...auditChanges(before && metadata(before), metadata(after)),
-    ...auditBlueprintChanges(before && toAssignmentBlueprint(before), toAssignmentBlueprint(after)),
+    ...auditChanges(before && metadata(before), after && metadata(after)),
+    ...auditBlueprintChanges(
+      before && toAssignmentBlueprint(before),
+      after && toAssignmentBlueprint(after),
+    ),
   };
 }
 

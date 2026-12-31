@@ -5,6 +5,7 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { AuditService } from '../audit/audit.service.js';
+import { scrubErrorText } from '../logging/serialize-error.js';
 
 async function main(): Promise<void> {
   const { AppModule } = await import('../app.module.js');
@@ -19,7 +20,8 @@ async function main(): Promise<void> {
 
 try {
   await main();
-} catch {
-  process.stderr.write('Audit cleanup failed. Check the database connection and try again.\n');
+} catch (error) {
+  const reason = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error';
+  process.stderr.write(`Audit cleanup failed. ${scrubErrorText(reason)}\n`);
   process.exitCode = 1;
 }

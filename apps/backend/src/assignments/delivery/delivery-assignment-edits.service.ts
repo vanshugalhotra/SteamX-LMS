@@ -132,6 +132,7 @@ export class DeliveryAssignmentEditsService {
       action: 'assignment.deleted',
       target: { id: current.id, name: current.title },
       schoolId: delivery.schoolId,
+      changes: assignmentAuditChanges(current, null),
       details: { delivery: { id: delivery.id, name: delivery.name } },
     });
   }

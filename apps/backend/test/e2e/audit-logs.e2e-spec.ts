@@ -198,6 +198,41 @@ describe('Audit log (e2e)', () => {
     expect(changed!.changes!.gradePercent!.new).not.toBe(first!.changes!.gradePercent!.new);
   });
 
+  it('keeps the old values of a deleted assignment', async () => {
+    const { courseId } = await createSubscribedCourse(prisma, schoolId);
+    const deliveryId = await createDeliveryRow(prisma, { schoolId, courseId });
+    const assignment = await prisma.assignment.create({
+      data: {
+        schoolId,
+        deliveryId,
+        courseId,
+        title: 'Essay',
+        dueAt: new Date('2099-12-31'),
+        items: { create: { type: 'TEXT', position: 1, prompt: 'Explain.' } },
+      },
+      select: { id: true },
+    });
+    const teacher = fixture.schoolA.teacher;
+    await assignTeacherRow(prisma, { schoolId, deliveryId, teacherId: teacher.id });
+
+    await send(
+      'delete',
+      `/deliveries/${deliveryId}/assignments/${assignment.id}`,
+      undefined,
+      teacherCookie,
+    ).expect(204);
+
+    const [entry] = await entries({ targetId: assignment.id });
+    expect(entry).toMatchObject({
+      action: 'assignment.deleted',
+      changes: {
+        title: { old: 'Essay', new: null },
+        dueAt: { old: '2099-12-31T00:00:00.000Z', new: null },
+        questions: { old: 1, new: null },
+      },
+    });
+  });
+
   it('keeps only the purge entry after a school is purged', async () => {
     const created = await send('post', '/schools', {
       name: 'Purged School',
@@ -303,6 +338,9 @@ describe('Audit log (e2e)', () => {
     'event=read',
     'from=2026-01-01',
     'from=2026-01-01T00:00:00',
+    // Valid ISO 8601, but new Date() cannot read them.
+    'from=2026-01-01T10Z',
+    'to=2026-W01-1T10:00Z',
     'action=user.read',
     'limit=1000',
   ])('refuses %s', async (query) => {

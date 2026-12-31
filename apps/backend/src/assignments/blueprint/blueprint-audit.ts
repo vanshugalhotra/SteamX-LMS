@@ -6,16 +6,17 @@ import type { AssignmentBlueprint } from './blueprint.schema.js';
 /**
  * Questions are too large to keep, so only their count is recorded. An edited question keeps the
  * count, so `questions` can have the same old and new value.
+ * Pass null as `before` for a create, as `after` for a delete.
  */
 export function auditBlueprintChanges(
   before: AssignmentBlueprint | null,
-  after: AssignmentBlueprint,
+  after: AssignmentBlueprint | null,
 ): AuditChanges {
-  const questionsChanged = !isDeepStrictEqual(before?.items ?? [], after.items);
+  const questionsChanged = !isDeepStrictEqual(before?.items ?? [], after?.items ?? []);
   return {
-    ...auditChanges(before && gradingSetup(before), gradingSetup(after)),
+    ...auditChanges(before && gradingSetup(before), after && gradingSetup(after)),
     ...(questionsChanged && {
-      questions: { old: before?.items.length ?? null, new: after.items.length },
+      questions: { old: before?.items.length ?? null, new: after?.items.length ?? null },
     }),
   };
 }

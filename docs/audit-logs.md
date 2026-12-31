@@ -9,10 +9,14 @@ Admins read it on the Audit log page, or at `GET /audit-logs` (`audit.read`, pla
   modules, lessons, assets, assignment templates, assignments and grades. The full list of actions is
   `audit-actions.ts`.
 - `changes` holds only the fields that changed: `{ "endDate": { "old": "2026-12-31", "new": "2027-03-31" } }`.
-  A create has only new values, a delete only old ones. An update that changes nothing is not recorded.
+  A create has only new values. An update that changes nothing is not recorded.
+- A delete has only old values. Deleted courses, modules, lessons, assets and assignment templates
+  keep just their name (an asset also its type).
 - `details` holds other names and counts, such as the delivery or the enrolled students.
 - Lists can be filtered by `event`: `added`, `modified` or `deleted` (`audit-events.ts`). It is about the
   record itself, so removing a student from a delivery modifies the delivery.
+- A video upload is recorded before encoding, with `details.recordedBeforeEncoding`. Encoding can still
+  fail; the asset page shows the real state.
 - Names of the person and the record are copied, so an entry stays readable after either is deleted.
 - `requestId` finds the matching lines in the [application logs](./operations/logging.md).
 

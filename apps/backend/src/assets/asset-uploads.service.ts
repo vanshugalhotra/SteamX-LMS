@@ -272,7 +272,7 @@ export class AssetUploadsService {
         },
         'Asset processing job submitted',
       );
-      await this.recordUpload(actor, file);
+      await this.recordUpload(actor, file, { recordedBeforeEncoding: true });
       return this.getCurrentFileState(file.id);
     }
 
@@ -289,8 +289,16 @@ export class AssetUploadsService {
     return toAssetFileDto(readyFile);
   }
 
-  /** Recorded once the file is accepted, so an abandoned or rejected upload leaves no entry. */
-  private async recordUpload(actor: AuthContext, file: AssetFileForCompletion): Promise<void> {
+  /**
+   * Recorded once the file is accepted, so an abandoned or rejected upload leaves no entry.
+   * A video is recorded before it is encoded, because the job that sees the result has no actor.
+   * Its entry says so: encoding can still fail and leave the old file in use.
+   */
+  private async recordUpload(
+    actor: AuthContext,
+    file: AssetFileForCompletion,
+    details: { recordedBeforeEncoding?: true } = {},
+  ): Promise<void> {
     await this.audit.record(actor, {
       action: 'asset.file_uploaded',
       target: { id: file.assetId, name: file.asset.title },
@@ -299,7 +307,7 @@ export class AssetUploadsService {
         // Always kept: a replacement can have the same filename.
         file: { old: file.asset.files[0]?.originalFilename ?? null, new: file.originalFilename },
       },
-      details: { type: file.asset.type },
+      details: { type: file.asset.type, ...details },
     });
   }
 
