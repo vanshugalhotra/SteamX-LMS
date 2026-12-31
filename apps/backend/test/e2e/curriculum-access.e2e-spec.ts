@@ -91,6 +91,12 @@ const ROUTES: Route[] = [
   },
   { method: 'get', path: (ids) => `/lessons/${ids.lesson}`, idParam: 'lesson' },
   {
+    method: 'post',
+    path: (ids) => `/lessons/${ids.lesson}/copy`,
+    body: { moduleId: randomUUID() },
+    idParam: 'lesson',
+  },
+  {
     method: 'patch',
     path: (ids) => `/lessons/${ids.lesson}`,
     body: { title: 'Denied' },

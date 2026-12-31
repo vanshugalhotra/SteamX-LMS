@@ -18,6 +18,14 @@ export function createLesson(moduleId: string, payload: CreateLessonPayload) {
   });
 }
 
+/** POST /lessons/:id/copy */
+export function copyLesson(id: string, moduleId: string) {
+  return apiFetch<Lesson>(LESSON_ENDPOINTS.copy(id), {
+    method: 'POST',
+    body: JSON.stringify({ moduleId }),
+  });
+}
+
 /** PUT /modules/:moduleId/lessons/order */
 export function reorderLessons(moduleId: string, payload: ReorderLessonsPayload) {
   return apiFetch<Lesson[]>(LESSON_ENDPOINTS.reorder(moduleId), {

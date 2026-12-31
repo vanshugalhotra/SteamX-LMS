@@ -80,7 +80,7 @@ export function LessonFormDialog({
       description={
         lesson
           ? undefined
-          : 'New lessons start as drafts and can be published when they’re ready. A lesson can’t be moved to another module later.'
+          : 'New lessons start as drafts and can be published when they’re ready. A lesson can’t be moved to another module later, only copied.'
       }
       locked={pending}
       onClose={onClose}

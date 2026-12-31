@@ -540,6 +540,7 @@ export const NO_RECORD_SCOPE: { reason: string; routes: string[] }[] = [
       'POST /modules/:moduleId/lessons',
       'GET /modules/:moduleId/lessons',
       'PUT /modules/:moduleId/lessons/order',
+      'POST /lessons/:id/copy',
       'GET /lessons/:id',
       'PATCH /lessons/:id',
       'PATCH /lessons/:id/status',

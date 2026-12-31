@@ -18,6 +18,7 @@ import {
 import { moveItem } from '@/lib/move-item';
 import { toastError } from '@/lib/toast-error';
 import { useDragReorder } from '@/lib/use-drag-reorder';
+import { CopyLessonDialog } from './CopyLessonDialog';
 import { CurriculumModuleSection } from './CurriculumModuleSection';
 import { LessonFormDialog } from './LessonFormDialog';
 import { ModuleFormDialog } from './ModuleFormDialog';
@@ -35,6 +36,10 @@ export function CurriculumModulesSection({
   const [lessonDialog, setLessonDialog] = useState<{
     moduleId: string;
     lesson: CourseOutlineLesson | null;
+  } | null>(null);
+  const [lessonToCopy, setLessonToCopy] = useState<{
+    moduleId: string;
+    lesson: CourseOutlineLesson;
   } | null>(null);
   const createModule = useCreateCourseModule();
   const updateModule = useUpdateCourseModule();
@@ -214,6 +219,9 @@ export function CurriculumModulesSection({
               onEditLesson={(lesson) => {
                 setLessonDialog({ moduleId: module.id, lesson });
               }}
+              onCopyLesson={(lesson) => {
+                setLessonToCopy({ moduleId: module.id, lesson });
+              }}
               onMoveLesson={(from, to) => {
                 moveLesson(module, from, to);
               }}
@@ -228,6 +236,16 @@ export function CurriculumModulesSection({
           onSave={saveModule}
           onClose={() => {
             setModuleDialog(null);
+          }}
+        />
+      )}
+      {lessonToCopy && (
+        <CopyLessonDialog
+          lesson={lessonToCopy.lesson}
+          course={outline.course}
+          moduleId={lessonToCopy.moduleId}
+          onClose={() => {
+            setLessonToCopy(null);
           }}
         />
       )}

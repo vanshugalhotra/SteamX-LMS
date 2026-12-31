@@ -28,6 +28,7 @@ import { RequirePermission } from '../../auth/decorators/require-permission.deco
 import type { AuthContext } from '../../auth/types/auth-context.js';
 import { PERMISSION } from '../../auth/permissions.js';
 import { ApiProtectedController } from '../../common/decorators/api-protected-controller.decorator.js';
+import { CopyLessonDto } from './dto/copy-lesson.dto.js';
 import { CreateLessonDto } from './dto/create-lesson.dto.js';
 import { LessonResponseDto } from './dto/lesson-response.dto.js';
 import { ReorderLessonsDto } from './dto/reorder-lessons.dto.js';
@@ -102,6 +103,29 @@ export class LessonsController {
     @Body() body: ReorderLessonsDto,
   ): Promise<LessonResponseDto[]> {
     return this.lessons.reorder(actor, moduleId, body);
+  }
+
+  // ─────────────────────────────────────────
+  // POST /lessons/:id/copy — Copy a lesson
+  // ─────────────────────────────────────────
+
+  /** Appends a DRAFT copy of the lesson and its content to a module, in full or not at all. */
+  @RequirePermission(PERMISSION.CURRICULUM_WRITE)
+  @Post('lessons/:id/copy')
+  @ApiOperation({
+    summary: 'Copy a lesson into a module',
+    description:
+      'Copies the title, audience and content blocks. The copy uses the same assets. Assignments, releases and student progress are not copied.',
+  })
+  @ApiCreatedResponse({ description: 'The new draft lesson.', type: LessonResponseDto })
+  @ApiBadRequestResponse({ description: 'The lesson ID or module ID is not a UUID.' })
+  @ApiNotFoundResponse({ description: 'Lesson or target module not found.' })
+  copy(
+    @CurrentAuth() actor: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: CopyLessonDto,
+  ): Promise<LessonResponseDto> {
+    return this.lessons.copy(actor, id, body.moduleId);
   }
 
   // ─────────────────────────────────────────

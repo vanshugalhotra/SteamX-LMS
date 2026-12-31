@@ -3,6 +3,8 @@ import { Injectable } from '@nestjs/common';
 import { ContentStatus, LessonAudience, Prisma } from '../../generated/prisma/client.js';
 import type { Lesson } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { flattenBlocks } from '../lesson-content/tree/walk-blocks.js';
+import type { NormalizedBlock } from '../lesson-content/validation/types.js';
 import { isValidReorder, PARK_OFFSET } from '../reorder.js';
 import type { CreateLessonDto } from './dto/create-lesson.dto.js';
 import type { UpdateLessonDto } from './dto/update-lesson.dto.js';
@@ -23,29 +25,29 @@ export class LessonsRepository {
    * Appends a draft lesson using a parent-row lock to serialize position assignment.
    * Returns null when the module does not exist.
    */
-  async create(moduleId: string, data: CreateLessonDto): Promise<Lesson | null> {
+  create(moduleId: string, data: CreateLessonDto): Promise<Lesson | null> {
+    return this.prisma.$transaction((tx) => appendDraft(tx, moduleId, data));
+  }
+
+  /**
+   * Appends a draft lesson together with its blocks; a failed block insert removes the lesson too.
+   * Block IDs must be new. Returns null when the module does not exist.
+   */
+  createWithBlocks(
+    moduleId: string,
+    data: CreateLessonDto,
+    blocks: NormalizedBlock[],
+  ): Promise<Lesson | null> {
     return this.prisma.$transaction(async (tx) => {
-      // Serializes appends so concurrent creates cannot choose the same next position.
-      const module = await lockModule(tx, moduleId);
-      if (!module) {
+      const lesson = await appendDraft(tx, moduleId, data);
+      if (!lesson) {
         return null;
       }
-
-      const lastLesson = await tx.lesson.findFirst({
-        where: { moduleId },
-        orderBy: { position: 'desc' },
-        select: { position: true },
-      });
-      return tx.lesson.create({
-        data: {
-          moduleId,
-          courseId: module.courseId,
-          title: data.title,
-          audience: data.audience ?? LessonAudience.TEACHER_ONLY,
-          position: (lastLesson?.position ?? 0) + 1,
-          status: ContentStatus.DRAFT,
-        },
-      });
+      const { topLevel, children } = flattenBlocks(blocks, lesson.id);
+      // Parents first: a trigger checks that each child's parent is a two-column block.
+      await tx.lessonBlock.createMany({ data: topLevel });
+      await tx.lessonBlock.createMany({ data: children });
+      return lesson;
     });
   }
 
@@ -154,6 +156,35 @@ export class LessonsRepository {
       select: { id: true, title: true },
     });
   }
+}
+
+/** Adds a draft lesson after the module's last one, or returns null for a missing module. */
+async function appendDraft(
+  tx: Prisma.TransactionClient,
+  moduleId: string,
+  data: CreateLessonDto,
+): Promise<Lesson | null> {
+  // Serializes appends so concurrent creates cannot choose the same next position.
+  const module = await lockModule(tx, moduleId);
+  if (!module) {
+    return null;
+  }
+
+  const lastLesson = await tx.lesson.findFirst({
+    where: { moduleId },
+    orderBy: { position: 'desc' },
+    select: { position: true },
+  });
+  return tx.lesson.create({
+    data: {
+      moduleId,
+      courseId: module.courseId,
+      title: data.title,
+      audience: data.audience ?? LessonAudience.TEACHER_ONLY,
+      position: (lastLesson?.position ?? 0) + 1,
+      status: ContentStatus.DRAFT,
+    },
+  });
 }
 
 /** Locks the parent so lesson appends and reorders for this module serialize. */

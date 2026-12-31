@@ -1,6 +1,6 @@
 /** Reads and replaces lesson block rows within the content service's transactions. */
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '../../generated/prisma/client.js';
+import { Prisma, type LessonAudience } from '../../generated/prisma/client.js';
 import type { LessonContentBlockRow } from './tree/build-block-tree.js';
 import type { LessonBlockCreateData } from './tree/walk-blocks.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -19,6 +19,7 @@ const LESSON_CONTENT_BLOCK_SELECT = {
 const LESSON_CONTENT_LESSON_SELECT = {
   id: true,
   title: true,
+  audience: true,
   contentVersion: true,
 } satisfies Prisma.LessonSelect;
 
@@ -51,7 +52,12 @@ export class LessonContentRepository {
    * @returns An empty block list and null version when the lesson is missing.
    */
   findSnapshot(lessonId: string): Promise<{
-    lessonVersion: { id: string; title: string; contentVersion: number } | null;
+    lessonVersion: {
+      id: string;
+      title: string;
+      audience: LessonAudience;
+      contentVersion: number;
+    } | null;
     blocks: LessonContentBlockRow[];
   }> {
     return this.prisma.$transaction(

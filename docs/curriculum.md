@@ -13,7 +13,8 @@ paginate-every-list rule.
 
 - A module belongs to one course and a lesson to one module. Both `course_id` columns are immutable
   (trigger). A lesson's `course_id` is copied from its module, and the composite FK
-  `(module_id, course_id)` keeps them consistent. There is no route to move a lesson.
+  `(module_id, course_id)` keeps them consistent. There is no route to move a lesson, but it can be
+  copied (below).
 - Titles are trimmed, 1-200 characters, and nonblank (CHECK). PATCH edits only `title`, plus
   `description` and `thumbnailKey` on courses and `audience` on lessons. An empty PATCH returns `400 EMPTY_UPDATE`.
   A course description is trimmed (max 2000), and a blank one is stored as `null`.
@@ -51,6 +52,19 @@ paginate-every-list rule.
 - Reorder takes the exact complete set of child IDs. Otherwise it returns `400 INVALID_ORDER`. Under
   the same parent lock, rows are moved out of range (`PARK_OFFSET`), then renumbered `1..n` in one
   transaction.
+
+## Copy a lesson
+
+`POST /lessons/:id/copy` with `{ moduleId }` adds a copy at the end of any module, in the same course
+or another one. The lesson and its blocks are written in one transaction, so a failure leaves nothing.
+
+- The copy is a `DRAFT` with the same title, audience and blocks. Blocks get new IDs. Later edits to
+  one lesson do not change the other.
+- Assets are shared, not duplicated: replacing a file changes it in both lessons. Archived assets are
+  copied too, because the source lesson still shows them.
+- Assignments, templates, releases and completions are not copied.
+- A missing lesson or module returns `404`. An archived module is accepted, as in create; the admin
+  page does not offer it.
 
 ## Delete
 
