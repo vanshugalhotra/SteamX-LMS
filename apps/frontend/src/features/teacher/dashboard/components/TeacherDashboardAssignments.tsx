@@ -1,22 +1,27 @@
 import { useRef, type KeyboardEvent } from 'react';
+import { FilePen } from 'lucide-react';
 import { Link } from 'react-router';
+import { COURSE_THUMBNAILS } from '@/components/course/course-thumbnails';
+import { DateTile } from '@/components/DateTile';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { formatDate } from '@/lib/date-helper';
 import { describeDueDate } from '@/lib/due-date';
 import { PATHS, withParams } from '@/lib/paths';
 import { useReturnState } from '@/lib/use-return-state';
 import { useUrlListParams } from '@/lib/use-url-list-params';
+import { cn } from '@/lib/utils';
 import { NewAssignmentButtons } from '../../assignments/components/NewAssignmentButtons';
 import { useActiveTeacherDeliveries } from '../../deliveries/queries';
-import type { TeacherAssignmentsResponse } from '../model/types';
+import type { TeacherAssignmentItem, TeacherAssignmentsResponse } from '../model/types';
+import { useDeliveryThumbnails } from '../use-delivery-thumbnails';
 import {
   DashboardEmptyState,
   DashboardPanel,
   DashboardPanelFooter,
   dashboardRowClass,
-  DashboardRowText,
   dashboardTextLinkClass,
 } from './DashboardPanel';
+import { RowArrow } from './RowArrow';
 
 /** The first tab is the default. Values are used in the URL. */
 const TABS = [
@@ -49,16 +54,20 @@ type AssignmentTab = (typeof TABS)[number]['value'];
 
 interface AssignmentRow {
   id: string;
+  deliveryId: string;
   title: string;
   detail: string;
   to: string;
   status: string;
+  /** Missing for drafts. */
+  submissions?: Pick<TeacherAssignmentItem, 'dueAt' | 'submittedCount' | 'enrolledCount'>;
 }
 
 function rowsOf(data: TeacherAssignmentsResponse, tab: AssignmentTab): AssignmentRow[] {
   if (tab === 'drafts') {
     return data.drafts.items.map((item) => ({
       id: item.assignmentId,
+      deliveryId: item.deliveryId,
       title: item.title,
       detail: `${item.deliveryLabel} · ${item.courseTitle}`,
       to: PATHS.teacher.deliveryAssignment(item.deliveryId, item.assignmentId),
@@ -67,6 +76,7 @@ function rowsOf(data: TeacherAssignmentsResponse, tab: AssignmentTab): Assignmen
   }
   return data[tab === 'past' ? 'overdue' : 'dueSoon'].items.map((item) => ({
     id: item.assignmentId,
+    deliveryId: item.deliveryId,
     title: item.title,
     detail: `${item.deliveryLabel} · ${item.courseTitle} · ${describeDueDate(item.dueAt)}`,
     to:
@@ -77,6 +87,7 @@ function rowsOf(data: TeacherAssignmentsResponse, tab: AssignmentTab): Assignmen
           )
         : PATHS.teacher.deliveryAssignment(item.deliveryId, item.assignmentId),
     status: `${item.submittedCount.toLocaleString()} of ${item.enrolledCount.toLocaleString()} submitted`,
+    submissions: item,
   }));
 }
 
@@ -84,6 +95,7 @@ export function TeacherDashboardAssignments({ data }: { data: TeacherAssignments
   const [selected, setSelected] = useUrlListParams().option('work', TABS);
   const returnState = useReturnState();
   const deliveries = useActiveTeacherDeliveries().data ?? [];
+  const thumbnails = useDeliveryThumbnails();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const tab = TABS.find(({ value }) => value === selected) ?? TABS[0];
   const rows = rowsOf(data, selected);
@@ -118,7 +130,7 @@ export function TeacherDashboardAssignments({ data }: { data: TeacherAssignments
       <div
         role="tablist"
         aria-label="Assignment categories"
-        className="mx-5 mt-4 flex w-fit max-w-[calc(100%-2.5rem)] flex-wrap gap-1 rounded-full bg-gray-100 p-1 sm:mx-6"
+        className="flex flex-wrap gap-1 px-2 pt-3 sm:px-4"
       >
         {TABS.map(({ value, label }, index) => (
           <button
@@ -138,14 +150,15 @@ export function TeacherDashboardAssignments({ data }: { data: TeacherAssignments
             onKeyDown={(event) => {
               onTabKeyDown(event, index);
             }}
-            className={`rounded-full px-3 py-2 text-xs outline-none focus-visible:ring-4 focus-visible:ring-ring/40 ${
+            className={cn(
+              'flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:min-h-11',
               selected === value
-                ? 'bg-white font-semibold text-brand-navy shadow-sm'
-                : 'text-gray-600 hover:text-brand-navy'
-            }`}
+                ? 'bg-secondary text-secondary-foreground'
+                : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200',
+            )}
           >
             {label}{' '}
-            <span className="ml-1 rounded-full bg-gray-200 px-1.5 py-0.5 text-[10px] font-semibold">
+            <span className="rounded-full bg-white px-2 text-xs font-semibold text-neutral-900">
               {totals[value].toLocaleString()}
             </span>
           </button>
@@ -156,24 +169,72 @@ export function TeacherDashboardAssignments({ data }: { data: TeacherAssignments
         role="tabpanel"
         aria-labelledby={`teacher-dashboard-tab-${selected}`}
         tabIndex={0}
-        className="mt-2 min-h-28 outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring/40"
+        className="mt-2 min-h-28 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         {rows.length === 0 ? (
           <DashboardEmptyState title={tab.emptyTitle} description={tab.emptyText} />
         ) : (
           <>
-            {'hint' in tab && <p className="px-5 pt-1 text-xs text-gray-600 sm:px-6">{tab.hint}</p>}
-            <ul className="divide-y divide-gray-200">
-              {rows.map((row) => (
-                <li key={row.id}>
-                  <Link to={row.to} state={returnState} className={dashboardRowClass}>
-                    <DashboardRowText title={row.title} detail={row.detail} />{' '}
-                    <span className="shrink-0 text-xs font-medium text-brand-navy">
-                      {row.status}
-                    </span>
-                  </Link>
-                </li>
-              ))}
+            {'hint' in tab && <p className="px-4 py-1 text-xs text-neutral-600">{tab.hint}</p>}
+            <ul className="divide-y divide-border">
+              {rows.map((row) => {
+                const { submissions } = row;
+                const thumbnail = thumbnails.get(row.deliveryId);
+                return (
+                  <li key={row.id}>
+                    <Link to={row.to} state={returnState} className={dashboardRowClass}>
+                      {submissions ? (
+                        <DateTile
+                          date={new Date(submissions.dueAt)}
+                          overdue={selected === 'past'}
+                        />
+                      ) : (
+                        <span className="grid h-12 w-11 shrink-0 place-items-center rounded-lg border border-dashed border-neutral-300 text-neutral-500">
+                          <FilePen className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                        </span>
+                      )}
+                      <span className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row md:items-center md:gap-4">
+                        <span className="min-w-0 flex-1">
+                          <span className="block wrap-anywhere font-semibold text-neutral-900">
+                            {row.title}
+                          </span>{' '}
+                          <span className="block wrap-anywhere text-xs text-neutral-600">
+                            {row.detail}
+                          </span>
+                        </span>{' '}
+                        <span className="text-xs text-neutral-700 md:w-48 md:shrink-0">
+                          {row.status}
+                          {submissions && (
+                            <span
+                              aria-hidden="true"
+                              className="mt-1 block h-1.5 overflow-hidden rounded-full bg-neutral-200"
+                            >
+                              <span
+                                className={cn(
+                                  'block h-full rounded-full',
+                                  thumbnail ? COURSE_THUMBNAILS[thumbnail].bar : 'bg-neutral-500',
+                                )}
+                                style={{
+                                  width: `${String(
+                                    submissions.enrolledCount === 0
+                                      ? 0
+                                      : Math.min(
+                                          100,
+                                          (submissions.submittedCount / submissions.enrolledCount) *
+                                            100,
+                                        ),
+                                  )}%`,
+                                }}
+                              />
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                      <RowArrow />
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}

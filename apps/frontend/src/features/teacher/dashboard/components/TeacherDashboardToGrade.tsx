@@ -1,62 +1,62 @@
 import { Link } from 'react-router';
-import { ButtonLink } from '@/components/ui/button-link';
 import { describeDaysAgo } from '@/lib/date-helper';
 import { PATHS, withParams } from '@/lib/paths';
 import { plural } from '@/lib/plural';
 import { useReturnState } from '@/lib/use-return-state';
-import type { TeacherToGradeAssignment, TeacherToGradeResponse } from '../model/types';
+import { gradingPath } from '../model/grading-path';
+import type { TeacherToGradeResponse } from '../model/types';
+import { useDeliveryThumbnails } from '../use-delivery-thumbnails';
+import { CoursePicture } from './CoursePicture';
 import {
   DashboardEmptyState,
   DashboardPanel,
   DashboardPanelFooter,
   dashboardRowClass,
-  DashboardRowText,
   dashboardTextLinkClass,
 } from './DashboardPanel';
-
-/** The grading page opens the first student with this filter. */
-function gradingPath({ deliveryId, assignmentId }: TeacherToGradeAssignment) {
-  return withParams(PATHS.teacher.deliveryAssignmentSubmissions(deliveryId, assignmentId), {
-    state: 'SUBMITTED',
-  });
-}
+import { RowArrow } from './RowArrow';
 
 export function TeacherDashboardToGrade({ data }: { data: TeacherToGradeResponse }) {
   const returnState = useReturnState();
-  const first = data.assignments.at(0);
+  const thumbnails = useDeliveryThumbnails();
+  const hasWork = data.assignments.length > 0;
 
   return (
     <DashboardPanel
       title="To grade"
       titleId="teacher-dashboard-to-grade-title"
-      note={first && plural(data.total, 'submission')}
+      note={hasWork ? plural(data.total, 'submission') : undefined}
     >
-      {first ? (
+      {hasWork ? (
         <>
-          <ul className="divide-y divide-gray-200">
+          <ul className="divide-y divide-border">
             {data.assignments.map((item) => (
               <li key={item.assignmentId}>
                 <Link to={gradingPath(item)} state={returnState} className={dashboardRowClass}>
-                  <DashboardRowText
-                    title={item.assignmentTitle}
-                    detail={`${item.deliveryLabel} · ${item.courseTitle}`}
-                  />{' '}
-                  <span className="shrink-0 text-right">
-                    <span className="block text-sm font-semibold text-brand-navy">
-                      {item.waitingCount.toLocaleString()} to grade
+                  <CoursePicture thumbnail={thumbnails.get(item.deliveryId)} />
+                  {/* On a phone the count sits under the title, so the title has room. */}
+                  <span className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3">
+                    <span className="min-w-0 flex-1">
+                      <span className="block wrap-anywhere font-semibold text-neutral-900">
+                        {item.assignmentTitle}
+                      </span>{' '}
+                      <span className="block wrap-anywhere text-xs text-neutral-600">
+                        {item.deliveryLabel} · {item.courseTitle}
+                      </span>{' '}
+                      <span className="block text-xs text-neutral-600">
+                        Oldest {describeDaysAgo(item.oldestSubmittedAt)}
+                      </span>
                     </span>{' '}
-                    <span className="block text-xs text-gray-600">
-                      oldest {describeDaysAgo(item.oldestSubmittedAt)}
+                    <span className="rounded-full bg-coral-100 px-3 py-1 text-xs font-semibold whitespace-nowrap text-neutral-900">
+                      {item.waitingCount.toLocaleString()} to grade
                     </span>
                   </span>
+                  <RowArrow />
                 </Link>
               </li>
             ))}
           </ul>
           <DashboardPanelFooter>
-            <ButtonLink to={gradingPath(first)} state={returnState} size="sm">
-              Start grading
-            </ButtonLink>
             <Link
               to={withParams(PATHS.teacher.assignments, { view: 'TO_GRADE' })}
               className={dashboardTextLinkClass}
