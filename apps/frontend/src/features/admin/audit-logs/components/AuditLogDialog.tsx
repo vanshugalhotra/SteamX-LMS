@@ -48,6 +48,8 @@ interface AuditLogDialogProps {
   /** Shows another entry of the same record in this dialog. */
   onSelect: (entry: AuditLog) => void;
   onShowHistory: () => void;
+  /** Lists everything the person who made this change has changed. */
+  onShowActor: () => void;
   onClose: () => void;
 }
 
@@ -59,6 +61,7 @@ export function AuditLogDialog({
   schoolNames,
   onSelect,
   onShowHistory,
+  onShowActor,
   onClose,
 }: AuditLogDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -112,7 +115,14 @@ export function AuditLogDialog({
     >
       {/* Reaches the edges of the dialog, from the coloured band down to the buttons. */}
       <div className="-mx-5 -mt-5 -mb-6 grid sm:-mx-6 md:grid-cols-[17rem_minmax(0,1fr)]">
-        <EntryFacts entry={entry} schoolName={schoolName} />
+        <EntryFacts
+          entry={entry}
+          schoolName={schoolName}
+          onShowActor={() => {
+            dialogRef.current?.close();
+            onShowActor();
+          }}
+        />
 
         <div
           ref={mainRef}

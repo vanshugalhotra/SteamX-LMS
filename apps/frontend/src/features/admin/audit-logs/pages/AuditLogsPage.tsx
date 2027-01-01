@@ -14,8 +14,14 @@ import { useSchoolNames } from '@/features/admin/schools/queries';
 import { periodDays, PERIODS, type Period } from '@/lib/period';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { AuditLogDialog } from '../components/AuditLogDialog';
+import { ChangedByFilter } from '../components/ChangedByFilter';
 import { getAuditLogColumns } from '../config/audit-log-columns';
-import { AUDIT_LOGS_PAGE_SIZE, EVENT_FILTERS, TARGET_FILTERS } from '../config/audit-logs.config';
+import {
+  AUDIT_LOGS_PAGE_SIZE,
+  EVENT_FILTERS,
+  ROLE_FILTERS,
+  TARGET_FILTERS,
+} from '../config/audit-logs.config';
 import type { AuditEvent, AuditLog, AuditLogListParams } from '../model/types';
 import { useAuditLogs } from '../queries';
 import { usePageTitle } from '@/lib/use-page-title';
@@ -26,6 +32,20 @@ const TIPS = [
   'Entries can’t be edited, and are kept for at least 2 years.',
   'Permanently deleting a school’s data also deletes its entries here.',
 ];
+
+/** Every filter at its default, for opening a list the other filters could hide part of. */
+const NO_FILTERS = {
+  q: '',
+  event: '',
+  type: '',
+  role: '',
+  schoolId: '',
+  targetId: '',
+  actorId: '',
+  period: '',
+  from: '',
+  to: '',
+};
 
 /** Adds totals to the tabs. They follow the other filters but not the search text. */
 function useEventTabs(scope: Omit<AuditLogListParams, 'page' | 'limit' | 'q' | 'event'>) {
@@ -48,6 +68,8 @@ export function AuditLogsPage() {
   const [targetType, setTargetType] = list.option('type', TARGET_FILTERS);
   const [schoolId, setSchoolId] = list.id('schoolId');
   const [targetId, setTargetId] = list.id('targetId');
+  const [actorId] = list.id('actorId');
+  const [role] = list.option('role', ROLE_FILTERS);
   const [period] = list.option('period', PERIODS);
   const [customFrom, setCustomFrom] = list.day('from');
   const [customTo, setCustomTo] = list.day('to');
@@ -56,6 +78,8 @@ export function AuditLogsPage() {
     targetType: targetType === 'ALL' ? undefined : targetType,
     schoolId: schoolId || undefined,
     targetId: targetId || undefined,
+    actorId: actorId || undefined,
+    actorRole: role === 'ALL' ? undefined : role,
     fromDay: days.from || undefined,
     toDay: days.to || undefined,
   };
@@ -109,6 +133,15 @@ export function AuditLogsPage() {
           value={targetType}
           onChange={setTargetType}
         />
+        <div className="w-full sm:max-w-60">
+          <ChangedByFilter
+            role={role}
+            actorId={actorId}
+            onChange={(next) => {
+              list.update({ role: next.role ?? '', actorId: next.actorId ?? '' });
+            }}
+          />
+        </div>
         <div className="w-full sm:max-w-48">
           <SchoolFilter value={schoolId} onChange={setSchoolId} />
         </div>
@@ -167,7 +200,9 @@ export function AuditLogsPage() {
                 targetType !== 'ALL' ||
                 period !== 'ANY' ||
                 schoolId !== '' ||
-                targetId !== ''
+                targetId !== '' ||
+                actorId !== '' ||
+                role !== 'ALL'
               }
               onClearFilters={list.clear}
             />
@@ -183,17 +218,10 @@ export function AuditLogsPage() {
           schoolNames={schoolNames}
           onSelect={setOpened}
           onShowHistory={() => {
-            // Other filters could hide part of the record's history.
-            list.update({
-              targetId: opened.target.id,
-              q: '',
-              event: '',
-              type: '',
-              schoolId: '',
-              period: '',
-              from: '',
-              to: '',
-            });
+            list.update({ ...NO_FILTERS, targetId: opened.target.id });
+          }}
+          onShowActor={() => {
+            list.update({ ...NO_FILTERS, actorId: opened.actor.id });
           }}
           onClose={() => {
             setOpened(null);

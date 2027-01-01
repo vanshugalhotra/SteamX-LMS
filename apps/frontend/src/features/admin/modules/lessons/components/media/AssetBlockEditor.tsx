@@ -9,19 +9,13 @@ import { flushSync } from 'react-dom';
 import { Spinner } from '@/components/ui/spinner';
 import { useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
-import {} from '@/features/admin/assets/config/assets.config';
+import { MEDIA_SIZES, PDF_DISPLAYS } from '@/features/lesson-content/content-options';
 import { LessonIcon } from '@/features/lesson-content/lesson-icons';
 import { LessonImage } from '@/features/lesson-content/LessonMedia';
 import { frameStyle, MEDIA_SIZE_WIDTH } from '@/features/lesson-content/media';
 import { getErrorMessage } from '@/lib/api-errors';
 import { BLOCK_TEXT_MAX_LENGTH } from '../../config/lessons.config';
-import {
-  BLOCK_META,
-  getBlockField,
-  MEDIA_SIZES,
-  PDF_DISPLAYS,
-  type BlockContentField,
-} from '../../model/blocks';
+import { BLOCK_META, getBlockField, type BlockContentField } from '../../model/blocks';
 import type { LessonContentAsset, LessonContentBlock } from '../../model/types';
 import { ControlRow, Segmented } from '../editor-ui';
 import { AssetPickerDialog } from './AssetPickerDialog';

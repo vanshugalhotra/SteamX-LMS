@@ -334,8 +334,42 @@ describe('Audit log (e2e)', () => {
     expect(await found('deleted')).toEqual(['course.deleted', 'subscription.revoked']);
   });
 
+  it('filters by the role of the person who made the change, also with other filters', async () => {
+    const mark = randomUUID();
+    const add = (actorRole: 'admin' | 'teacher', action: string) =>
+      prisma.auditLog.create({
+        data: {
+          actorId: randomUUID(),
+          actorName: 'Someone',
+          actorSteamxId: 'SOMEONE',
+          actorRole,
+          action,
+          targetType: action.split('.')[0]!,
+          targetId: randomUUID(),
+          targetName: `${action} ${mark}`,
+        },
+      });
+    await add('admin', 'user.created');
+    await add('admin', 'delivery.lesson_released');
+    await add('teacher', 'assignment.created');
+    await add('teacher', 'delivery.lesson_taught');
+    const found = async (query: Record<string, string>) =>
+      (await entries({ q: mark, ...query })).map((entry) => entry.action).sort();
+
+    expect(await found({ actorRole: 'admin' })).toEqual([
+      'delivery.lesson_released',
+      'user.created',
+    ]);
+    expect(await found({ actorRole: 'teacher' })).toEqual([
+      'assignment.created',
+      'delivery.lesson_taught',
+    ]);
+    expect(await found({ actorRole: 'teacher', event: 'added' })).toEqual(['assignment.created']);
+  });
+
   it.each([
     'event=read',
+    'actorRole=student',
     'from=2026-01-01',
     'from=2026-01-01T00:00:00',
     // Valid ISO 8601, but new Date() cannot read them.

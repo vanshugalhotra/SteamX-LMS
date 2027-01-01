@@ -61,9 +61,6 @@ export function TeacherLessonPage() {
     deliveryQuery.data?.label ?? 'My deliveries',
   );
 
-  if (!id || !lessonId) {
-    return <LessonState deliveryId={id} message="This lesson is not available." />;
-  }
   if (outlineQuery.isPending || deliveryQuery.isPending) {
     return <Skeleton label="Loading lesson" className="h-64" />;
   }

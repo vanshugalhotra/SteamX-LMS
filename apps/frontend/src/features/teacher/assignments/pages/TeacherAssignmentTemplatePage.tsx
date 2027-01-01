@@ -391,20 +391,12 @@ export function TeacherAssignmentTemplatePage() {
   const location = useLocation();
   const delivery = useDelivery(id);
   usePageTitle('Use template', delivery.data?.label ?? 'My deliveries');
-  const backTo =
-    getReturnPath(location.state) ??
-    (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);
-
-  let backLabel = 'Assignments';
-  if (!id) backLabel = 'Deliveries';
-  else if (isTeacherDashboard(backTo)) backLabel = 'Dashboard';
+  const backTo = getReturnPath(location.state) ?? PATHS.teacher.deliveryAssignments(id);
 
   const deliveryError = getLoadError(delivery);
 
   let content;
-  if (!id) {
-    content = <Alert>Delivery not found.</Alert>;
-  } else if (deliveryError) {
+  if (deliveryError) {
     content = (
       <RecordError
         resource="Delivery"
@@ -432,7 +424,7 @@ export function TeacherAssignmentTemplatePage() {
       title="Use template"
       subtitle={delivery.data ? `For ${delivery.data.displayName}` : 'Copy a ready-made assignment'}
       backTo={backTo}
-      backLabel={backLabel}
+      backLabel={isTeacherDashboard(backTo) ? 'Dashboard' : 'Assignments'}
       tips={TIPS}
     >
       {content}
