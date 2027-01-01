@@ -1,3 +1,4 @@
+import { ErrorState } from '@/components/ui/error-state';
 import { ClipboardList, Presentation } from 'lucide-react';
 import { useQueries } from '@tanstack/react-query';
 import { FilterBar } from '@/components/list/FilterBar';
@@ -6,15 +7,13 @@ import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox, type FilterOption } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
-import { Alert } from '@/components/ui/alert';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { getDeliveryStatus, isDeliveryBlocked } from '@/features/deliveries/model/status';
 import type { Delivery } from '@/features/deliveries/model/types';
-import { useTeacherDeliverySearch } from '@/features/teacher/deliveries/queries';
+import { useAllTeacherDeliveries } from '@/features/teacher/deliveries/queries';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { AssignmentRow } from '../components/AssignmentRow';
 import { NewAssignmentButtons } from '../components/NewAssignmentButtons';
@@ -88,7 +87,7 @@ export function TeacherAssignmentWorkspacePage() {
   const [sort, setSort] = list.option('sort', ASSIGNMENT_SORTS);
   const [deliveryId, setDeliveryId] = list.id('deliveryId');
   const [past] = list.option('past', PAST_OPTIONS);
-  const deliveries = useTeacherDeliverySearch(undefined, true);
+  const deliveries = useAllTeacherDeliveries();
   const currentDeliveries = (deliveries.data ?? []).filter((item) => !isDeliveryBlocked(item));
   const listedDeliveries = past === 'show' ? (deliveries.data ?? []) : currentDeliveries;
   const chosenDelivery = deliveries.data?.find(({ id }) => id === deliveryId);
@@ -226,21 +225,12 @@ export function TeacherAssignmentWorkspacePage() {
       </FilterBar>
 
       {failed.map(({ delivery, query }) => (
-        <Alert
+        <ErrorState
           key={delivery.id}
-          action={
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={query.isFetching}
-              onClick={() => void query.refetch()}
-            >
-              Retry
-            </Button>
-          }
-        >
-          Couldn&apos;t load {delivery.displayName}.
-        </Alert>
+          error={query.error}
+          context={`We couldn't load ${delivery.displayName}.`}
+          onRetry={() => void query.refetch()}
+        />
       ))}
       <ListResults
         label="Assignment results"

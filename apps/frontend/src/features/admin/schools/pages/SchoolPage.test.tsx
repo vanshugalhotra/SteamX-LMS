@@ -24,7 +24,7 @@ vi.mock('../components/SchoolPurgeAction', () => ({
   SchoolPurgeAction: () => <button>Permanently delete school data</button>,
 }));
 vi.mock('@/features/admin/users/queries', () => ({ useUsers: mocks.useUsers }));
-vi.mock('@/features/admin/class-sections/queries', () => ({
+vi.mock('@/features/class-sections/queries', () => ({
   useClassSections: mocks.useClassSections,
 }));
 vi.mock('@/features/admin/subscriptions/queries', () => ({

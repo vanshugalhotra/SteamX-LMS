@@ -1,11 +1,12 @@
 import type {
+  AssignmentItemType,
+  SubmissionState,
   AssignmentBlueprintItem,
   AssignmentRubricCategory,
 } from '@/features/assignments/model/types';
+import type { Grade } from '@/features/deliveries/model/types';
 
 export type DeliveryAssignmentStatus = 'DRAFT' | 'UNPUBLISHED' | 'PUBLISHED';
-export type DeliveryAssignmentItemType = 'SINGLE_CHOICE' | 'TEXT' | 'FILE_UPLOAD';
-
 export interface DeliveryAssignmentListParams {
   page: number;
   limit: number;
@@ -29,7 +30,7 @@ export interface DeliveryAssignmentOption {
 export interface DeliveryAssignmentItem {
   id: string;
   position: number;
-  type: DeliveryAssignmentItemType;
+  type: AssignmentItemType;
   prompt: string;
   config: unknown;
   options: DeliveryAssignmentOption[];
@@ -104,17 +105,9 @@ export interface UpdateDeliveryAssignmentPayload {
   rubric?: AssignmentRubricCategory[] | null;
 }
 
-export type TeacherSubmissionState = 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
-
 export interface TeacherSubmissionListParams {
   page: number;
   limit: number;
-}
-
-export interface TeacherSubmissionGrade {
-  percent: number;
-  level: string;
-  letter: string;
 }
 
 export interface TeacherSubmissionListItem {
@@ -122,10 +115,10 @@ export interface TeacherSubmissionListItem {
   name: string;
   steamxId: string;
   submissionId: string | null;
-  state: TeacherSubmissionState;
+  state: SubmissionState;
   submittedAt: string | null;
   isLate: boolean;
-  grade: TeacherSubmissionGrade | null;
+  grade: Grade | null;
 }
 
 export interface TeacherSubmissionAnswer {
@@ -142,7 +135,7 @@ export interface TeacherSubmissionFile {
   sizeBytes: number;
 }
 
-export interface TeacherSubmissionDetailedGrade extends TeacherSubmissionGrade {
+export interface TeacherSubmissionDetailedGrade extends Grade {
   rubricLevels: string[] | null;
   feedback: string | null;
   gradedAt: string;

@@ -39,7 +39,7 @@ export function EntryFacts({ entry, schoolName }: { entry: AuditLog; schoolName?
             <CalendarClock className="size-5" strokeWidth={1.75} />
           </FactIcon>
         }
-        detail={`${formatDate(createdAt, 'en-GB', { weekday: 'long' })}, ${describeDaysAgo(createdAt)}`}
+        detail={`${formatDate(createdAt, { weekday: 'long' })}, ${describeDaysAgo(createdAt)}`}
       >
         <time dateTime={createdAt}>{formatDateTime(createdAt)}</time>
       </Fact>

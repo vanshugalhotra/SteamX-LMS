@@ -4,7 +4,6 @@ import { buildListSearchParams } from '@/lib/search-params';
 import { ASSET_ENDPOINTS } from './endpoints';
 import type {
   Asset,
-  AssetAccess,
   AssetDetail,
   AssetFile,
   AssetListParams,
@@ -34,12 +33,6 @@ export function fetchAssets(params: AssetListParams) {
 /** GET /assets/:id */
 export function fetchAsset(id: string) {
   return apiFetch<AssetDetail>(ASSET_ENDPOINTS.byId(id));
-}
-
-/** GET /assets/:id/access */
-export function fetchAssetAccess(id: string, signal?: AbortSignal) {
-  const path = ASSET_ENDPOINTS.access(id);
-  return signal ? apiFetch<AssetAccess>(path, { signal }) : apiFetch<AssetAccess>(path);
 }
 
 /** POST /assets */

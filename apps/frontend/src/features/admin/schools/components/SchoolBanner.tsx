@@ -41,7 +41,7 @@ export function SchoolBanner({ school }: { school: School }) {
               strokeWidth={1.75}
               aria-hidden="true"
             />
-            <span>Added {formatDate(school.createdAt, 'en-GB')}</span>
+            <span>Added {formatDate(school.createdAt)}</span>
           </p>
         </div>
         <div className="mt-6 flex flex-wrap gap-3">

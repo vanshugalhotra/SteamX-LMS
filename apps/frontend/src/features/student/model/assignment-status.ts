@@ -1,11 +1,9 @@
 /** The one place that decides how a student's assignment is called, on every student page. */
+import type { Grade } from '@/features/deliveries/model/types';
+import { formatPercent } from '@/lib/format-percent';
 import { formatDateTime } from '@/lib/date-helper';
 import { describeDueDate } from '@/lib/due-date';
-import type {
-  StudentAssignmentDetail,
-  StudentAssignmentGrade,
-  StudentAssignmentSummary,
-} from './types';
+import type { StudentAssignmentDetail, StudentAssignmentSummary } from './types';
 
 export type AssignmentGroup = 'TO_DO' | 'SUBMITTED' | 'GRADED';
 
@@ -23,11 +21,8 @@ interface AssignmentStatus {
 }
 
 /** "A- · 85%". Rounded down: rounding up could show a percent that belongs to the next letter. */
-export function formatStudentGrade({
-  letter,
-  percent,
-}: Pick<StudentAssignmentGrade, 'letter' | 'percent'>) {
-  return `${letter} · ${String(Math.floor(percent))}%`;
+export function formatStudentGrade({ letter, percent }: Pick<Grade, 'letter' | 'percent'>) {
+  return `${letter} · ${formatPercent(percent)}`;
 }
 
 export function getAssignmentStatus(assignment: StatusSource): AssignmentStatus {

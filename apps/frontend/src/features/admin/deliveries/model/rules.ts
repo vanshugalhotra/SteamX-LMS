@@ -1,5 +1,5 @@
 import { todayInIndia } from '@/lib/india-date';
-import type { Delivery } from './types';
+import type { Delivery } from '@/features/deliveries/model/types';
 
 /**
  * Last, this and next calendar year's academic year, as "2026-27". Whenever a school starts its
@@ -22,9 +22,4 @@ export function getDeliveryEnrollmentBlockReason(
     return 'The school’s subscription for this course has ended, so students can’t be enrolled.';
   }
   return null;
-}
-
-export function getPageAfterRemoval(page: number, total: number, limit: number) {
-  const pageCount = Math.max(1, Math.ceil((total - 1) / limit));
-  return Math.min(page, pageCount);
 }

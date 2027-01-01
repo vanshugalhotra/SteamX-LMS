@@ -5,11 +5,15 @@ import { MAX_DELIVERY_ENROLLMENT_BATCH_SIZE } from '../config/deliveries.config'
 import { DELIVERY_ENDPOINTS } from './endpoints';
 import type {
   Delivery,
+  DeliveryEnrollment,
+  DeliveryEnrollmentListParams,
   DeliveryGrades,
   DeliveryGradesPage,
   DeliveryListParams,
   EnrollableStudent,
   EnrollableStudentListParams,
+  EnrollDeliveryStudentsPayload,
+  EnrollmentCounts,
   LessonReleaseResponse,
   ModuleReleaseResponse,
   ReleaseOutlineResponse,
@@ -145,5 +149,34 @@ export async function setLessonTaught(
 ): Promise<void> {
   await apiFetch<unknown>(DELIVERY_ENDPOINTS.taughtLesson(deliveryId, lessonId), {
     method: taught ? 'PUT' : 'DELETE',
+  });
+}
+
+/** GET /deliveries/:id/enrollments */
+export function fetchDeliveryEnrollments({
+  deliveryId,
+  page,
+  limit,
+  q,
+  status,
+}: DeliveryEnrollmentListParams) {
+  const search = buildListSearchParams(page, limit, { q, status });
+  return apiFetch<Paginated<DeliveryEnrollment>>(
+    `${DELIVERY_ENDPOINTS.enrollments(deliveryId)}?${search.toString()}`,
+  );
+}
+
+/** POST /deliveries/:id/enrollments */
+export function enrollDeliveryStudents(deliveryId: string, payload: EnrollDeliveryStudentsPayload) {
+  return apiFetch<EnrollmentCounts>(DELIVERY_ENDPOINTS.enrollments(deliveryId), {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+/** DELETE /deliveries/:id/enrollments/:studentId */
+export async function removeDeliveryStudent(deliveryId: string, studentId: string): Promise<void> {
+  await apiFetch<undefined>(DELIVERY_ENDPOINTS.enrollment(deliveryId, studentId), {
+    method: 'DELETE',
   });
 }

@@ -1,4 +1,5 @@
 // The lesson canvas: block cards with insert points between them and the add-block grid at the end.
+import { scrollToElement } from '@/lib/scroll';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { JSONContent } from '@tiptap/react';
@@ -105,7 +106,7 @@ export function BlockList({
   useEffect(() => {
     if (!recentId) return;
     const element = document.getElementById(blockAnchorId(recentId));
-    element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (element) scrollToElement(element, 'nearest');
     element?.querySelector<HTMLElement>(BLOCK_FOCUS_TARGET)?.focus({ preventScroll: true });
     recentTimer.current = setTimeout(() => {
       setRecentId(null);

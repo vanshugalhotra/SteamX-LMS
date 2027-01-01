@@ -1,9 +1,9 @@
+import { formatFileSize } from '@/lib/file-size';
 import { MousePointerClick } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AssetCover } from '@/features/admin/assets/components/AssetCover';
 import {
   formatAssetDate,
-  formatAssetSize,
   getAssetPresentation,
 } from '@/features/admin/assets/config/assets.config';
 import { useAsset, useAssetAccess } from '@/features/admin/assets/queries';
@@ -64,7 +64,7 @@ export function SelectedAssetDetails({ asset }: { asset: Asset }) {
         <dl className="mt-4 space-y-2 border-t border-border pt-4 max-lg:hidden">
           <Detail label="File">{file?.originalFilename ?? 'No file name'}</Detail>
           <Detail label="Format">{getAssetPresentation(asset.type, file?.mimeType).label}</Detail>
-          <Detail label="Size">{formatAssetSize(file?.sizeBytes ?? null)}</Detail>
+          <Detail label="Size">{formatFileSize(file?.sizeBytes ?? null)}</Detail>
           {asset.createdAt && <Detail label="Added">{formatAssetDate(asset.createdAt)}</Detail>}
         </dl>
       </div>

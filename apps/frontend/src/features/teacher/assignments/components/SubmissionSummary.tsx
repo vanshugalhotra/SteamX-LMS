@@ -1,4 +1,5 @@
 /** Top of the grading page: which assignment and class this is, and how far grading has come. */
+import { formatPercent } from '@/lib/format-percent';
 import { Eye } from 'lucide-react';
 import { DateTile } from '@/components/DateTile';
 import { PrintButton } from '@/components/PrintButton';
@@ -8,7 +9,7 @@ import { formatDate } from '@/lib/date-helper';
 import { describeDueDate } from '@/lib/due-date';
 import { PATHS } from '@/lib/paths';
 import { AssignmentReport } from '@/features/teacher/reports/components/AssignmentReport';
-import { averagePercent, formatPercent } from '../model/roster';
+import { averagePercent } from '../model/roster';
 import type { DeliveryAssignmentDetail, TeacherSubmissionListItem } from '../model/types';
 import { GradingArt } from './GradingArt';
 
@@ -87,7 +88,7 @@ export function SubmissionSummary({
             {describeDueDate(dueAt)}
             {dueAt && (
               <span className="block text-xs font-normal text-neutral-800">
-                {formatDate(dueAt, undefined, { dateStyle: 'medium' })}
+                {formatDate(dueAt, { dateStyle: 'medium' })}
               </span>
             )}
           </p>

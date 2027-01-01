@@ -3,6 +3,8 @@ import type { DeliverySort, DeliveryStatus } from '../model/types';
 
 /** Fills the three-column card grid. */
 export const DELIVERIES_PAGE_SIZE = 21;
+/** Rows in the student and teacher tables of one delivery. */
+export const DELIVERY_PEOPLE_PAGE_SIZE = 20;
 /** The most students one enroll request accepts. */
 export const MAX_DELIVERY_ENROLLMENT_BATCH_SIZE = 500;
 

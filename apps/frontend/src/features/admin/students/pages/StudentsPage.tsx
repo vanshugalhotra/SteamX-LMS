@@ -1,4 +1,6 @@
-import { GraduationCap, Presentation, School } from 'lucide-react';
+import { SchoolFilter } from '@/features/admin/schools/components/SchoolFilter';
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
+import { GraduationCap, Presentation } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
@@ -8,17 +10,16 @@ import { SortSelect } from '@/components/list/SortSelect';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { DataTable } from '@/components/ui/data-table';
 import { PATHS } from '@/lib/paths';
-import { useUrlListParams } from '@/lib/use-url-list-params';
-import { classSectionLabel } from '../../class-sections/model/types';
-import { useClassSection, useClassSectionSearch } from '../../class-sections/queries';
-import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
+import { classSectionLabel } from '@/features/class-sections/types';
+import { useClassSection, useClassSectionSearch } from '@/features/class-sections/queries';
+import { useSchoolNames } from '../../schools/queries';
 import { getUserColumns } from '../../users/config/user-columns';
 import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
 import { useUserRowActions } from '../../users/use-user-row-actions';
-import { STUDENTS_PAGE_SIZE, STUDENTS_SEARCH_MAX_LENGTH } from '../config/students.config';
+import { STUDENTS_PAGE_SIZE } from '../config/students.config';
 import { usePageTitle } from '@/lib/use-page-title';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('students');
@@ -78,20 +79,15 @@ export function StudentsPage() {
           onChange={list.setSearch}
           placeholder="Search by name or STEAMX ID"
           label="Search students"
-          maxLength={STUDENTS_SEARCH_MAX_LENGTH}
+          maxLength={LIST_SEARCH_MAX_LENGTH}
           className="min-w-60"
         />
         <div className="w-full sm:max-w-56">
-          <AsyncSelect
-            aria-label="Filter by school"
-            icon={School}
+          <SchoolFilter
             value={schoolId}
             onChange={(id) => {
               list.update({ schoolId: id, classSectionId: '' });
             }}
-            useSearch={useAnySchoolSearch}
-            initialLabel={schoolNames.get(schoolId)}
-            placeholder="All schools"
           />
         </div>
         <div className="w-full sm:max-w-56">

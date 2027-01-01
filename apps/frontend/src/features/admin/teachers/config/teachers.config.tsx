@@ -5,9 +5,6 @@ import { useSchoolSearch } from '../../schools/queries';
 
 export const TEACHERS_PAGE_SIZE = 10;
 
-/** Backend limit for the `q` search param (UserListQueryDto). */
-export const TEACHERS_SEARCH_MAX_LENGTH = 100;
-
 export interface TeacherFieldGroup {
   id: string;
   title: string;

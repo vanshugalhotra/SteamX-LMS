@@ -64,7 +64,7 @@ export function validateBlueprint(
     } else {
       const { minFiles, maxFiles, minSizeMb, maxSizeMb } = limits.fileUpload;
       checkNumber(`${key}-files`, item.config.maxFiles, minFiles, maxFiles, 'files');
-      checkNumber(`${key}-size`, item.config.maxSizeMb, minSizeMb, maxSizeMb, 'MiB');
+      checkNumber(`${key}-size`, item.config.maxSizeMb, minSizeMb, maxSizeMb, 'MB');
       if (item.config.allowedTypes.length === 0) {
         errors[`${key}-types`] = 'Choose the accepted files';
       }

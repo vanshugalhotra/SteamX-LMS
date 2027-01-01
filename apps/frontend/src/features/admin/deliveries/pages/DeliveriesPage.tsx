@@ -1,15 +1,15 @@
-import { Presentation, School } from 'lucide-react';
+import { SchoolFilter } from '@/features/admin/schools/components/SchoolFilter';
+import { Presentation } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState, ListError } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
-import { AsyncSelect } from '@/components/ui/async-select';
 import { cardGridClass } from '@/components/ui/card-styles';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CourseFilter } from '@/features/admin/courses/components/CourseFilter';
-import { useAnySchoolSearch, useSchoolNames } from '@/features/admin/schools/queries';
+import { useSchoolNames } from '@/features/admin/schools/queries';
 import { PATHS, withParams } from '@/lib/paths';
 import { useReturnState } from '@/lib/use-return-state';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
@@ -19,8 +19,8 @@ import {
   DELIVERY_SORT_OPTIONS,
   DELIVERY_STATUS_FILTERS,
   type DeliveryStatusFilter,
-} from '../config/deliveries.config';
-import type { DeliveryListParams } from '../model/types';
+} from '@/features/deliveries/config/deliveries.config';
+import type { DeliveryListParams } from '@/features/deliveries/model/types';
 import { useDeliveries } from '@/features/deliveries/queries';
 import { usePageTitle } from '@/lib/use-page-title';
 
@@ -91,15 +91,7 @@ export function DeliveriesPage() {
           className="min-w-60"
         />
         <div className="w-full sm:max-w-48">
-          <AsyncSelect
-            aria-label="Filter by school"
-            icon={School}
-            value={schoolId}
-            onChange={setSchoolId}
-            useSearch={useAnySchoolSearch}
-            initialLabel={schoolNames.get(schoolId)}
-            placeholder="All schools"
-          />
+          <SchoolFilter value={schoolId} onChange={setSchoolId} />
         </div>
         <div className="w-full sm:max-w-48">
           <CourseFilter value={courseId} onChange={setCourseId} />

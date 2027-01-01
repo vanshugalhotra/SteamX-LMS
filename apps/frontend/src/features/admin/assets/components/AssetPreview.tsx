@@ -1,4 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import {
+  LazyProtectedPdfViewer,
+  LazyProtectedVideoPlayer,
+} from '@/features/lesson-content/lazy-viewers';
+import { Suspense, useEffect, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -9,18 +13,6 @@ import { getAssetPresentation } from '../config/assets.config';
 import { canPreview, previewUnavailableMessage } from '../model/asset-rules';
 import type { AssetDetail } from '../model/types';
 import { useAssetAccess } from '../queries';
-
-const LazyProtectedVideoPlayer = lazy(() =>
-  import('@/components/lesson-content/ProtectedVideoPlayer').then(({ ProtectedVideoPlayer }) => ({
-    default: ProtectedVideoPlayer,
-  })),
-);
-
-const LazyProtectedPdfViewer = lazy(() =>
-  import('@/components/lesson-content/ProtectedPdfViewer').then(({ ProtectedPdfViewer }) => ({
-    default: ProtectedPdfViewer,
-  })),
-);
 
 type PreviewAsset = Pick<AssetDetail, 'id' | 'type' | 'title' | 'file'>;
 

@@ -1,4 +1,6 @@
 // Dialog to choose a file from the Asset Library for an image, video or PDF block.
+import { LIST_SEARCH_MAX_LENGTH } from '@/lib/use-url-list-params';
+import { formatFileSize } from '@/lib/file-size';
 import { useRef, useState } from 'react';
 import { Check, ExternalLink, FolderOpen, RotateCw, SearchX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,11 +11,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
-import {
-  ASSETS_SEARCH_MAX_LENGTH,
-  formatAssetSize,
-  getAssetPresentation,
-} from '@/features/admin/assets/config/assets.config';
+import { getAssetPresentation } from '@/features/admin/assets/config/assets.config';
 import type { Asset, AssetSort, AssetType } from '@/features/admin/assets/model/types';
 import { useAssets } from '@/features/admin/assets/queries';
 import { PATHS } from '@/lib/paths';
@@ -126,7 +124,7 @@ export function AssetPickerDialog({
           placeholder="Search by name"
           className="max-w-none min-w-48"
           value={search}
-          maxLength={ASSETS_SEARCH_MAX_LENGTH}
+          maxLength={LIST_SEARCH_MAX_LENGTH}
           onChange={(value) => {
             setSearch(value);
             setPage(1);
@@ -276,7 +274,7 @@ function AssetRow({
       </span>
       <span className="shrink-0 text-right text-xs text-neutral-600 tabular-nums">
         <span className="block">{format}</span>
-        <span className="block">{formatAssetSize(file?.sizeBytes ?? null)}</span>
+        <span className="block">{formatFileSize(file?.sizeBytes ?? null)}</span>
       </span>
     </button>
   );

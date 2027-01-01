@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
@@ -30,7 +31,7 @@ function LessonEditorLoader({ id }: { id: string }) {
     (query) => query.isFetching && !query.isFetchedAfterMount,
   );
   if (lesson.isPending || content.isPending || (!opened && refreshing)) {
-    return <div role="status" className="h-52 animate-pulse rounded-3xl bg-gray-100" />;
+    return <Skeleton label="Loading lesson" className="h-52" />;
   }
   const error = lesson.error ?? content.error;
   // Once open, a failed refetch must not unmount the editor and lose its edits.

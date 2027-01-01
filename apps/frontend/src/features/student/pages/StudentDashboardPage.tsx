@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { courseThumbnailKey } from '@/components/course/course-thumbnails';
@@ -13,7 +14,7 @@ import {
   useStudentDashboardCourses,
   useStudentDashboardRecentGrades,
 } from '../queries';
-import { loadingClass, pageClass, sectionTitleClass } from '../components/student-styles';
+import { pageClass, sectionTitleClass } from '../components/student-styles';
 import { usePageTitle } from '@/lib/use-page-title';
 
 interface SectionContentProps<T> {
@@ -47,13 +48,7 @@ function SectionContent<T>({
       />
     );
   }
-  return (
-    <div
-      role="status"
-      aria-label={`Loading ${name}`}
-      className={cn(loadingClass, 'h-32', inPanel && 'm-4')}
-    />
-  );
+  return <Skeleton label={`Loading ${name}`} className={cn('h-32', inPanel && 'm-4')} />;
 }
 
 /** A section's title with a link to its page. */

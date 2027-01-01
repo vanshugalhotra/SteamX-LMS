@@ -18,7 +18,6 @@ import {
   fetchAssignmentTemplate,
   fetchAssignmentTemplates,
 } from '@/features/assignments/api/api';
-export { useAssignmentDefaults } from '@/features/assignments/queries';
 import type {
   AssignmentTemplateListParams,
   CreateAssignmentTemplatePayload,

@@ -1,7 +1,7 @@
 // Lesson builder: header, canvas and side panel in Edit mode, the student view in Preview mode.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LessonContentView } from '@/components/lesson-content/LessonContentView';
-import { LessonIcon } from '@/components/lesson-content/lesson-icons';
+import { LessonContentView } from '@/features/lesson-content/LessonContentView';
+import { LessonIcon } from '@/features/lesson-content/lesson-icons';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -16,7 +16,7 @@ import type { Lesson, LessonContent } from '../model/types';
 import { BlockList } from './BlockList';
 import { LessonEditorHeader, type LessonEditorView, type SaveState } from './LessonEditorHeader';
 import { LessonEditorSidebar } from './LessonEditorSidebar';
-import '@/components/lesson-content/lesson-content.css';
+import '@/features/lesson-content/lesson-content.css';
 import './lesson-editor.css';
 
 const NOTICE_MS = 2400;

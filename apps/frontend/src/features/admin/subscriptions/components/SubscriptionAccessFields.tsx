@@ -1,8 +1,8 @@
+import { ErrorState } from '@/components/ui/error-state';
 import { Controller, type Control, type FieldErrors } from 'react-hook-form';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
-import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Select } from '@/components/ui/select';
 import type { useCourses } from '@/features/admin/courses/queries';
@@ -81,21 +81,12 @@ export function SubscriptionAccessFields({
         </FormField>
       </div>
       {courses.isError && (
-        <Alert
+        <ErrorState
           className="mb-5"
-          action={
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => void courses.refetch()}
-            >
-              Retry
-            </Button>
-          }
-        >
-          We couldn&apos;t load the published courses.
-        </Alert>
+          error={courses.error}
+          context="We couldn't load the published courses."
+          onRetry={() => void courses.refetch()}
+        />
       )}
       {courses.data?.items.length === 0 && (
         <Alert variant="info" className="mb-5">

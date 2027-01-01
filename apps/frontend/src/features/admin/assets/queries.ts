@@ -1,3 +1,4 @@
+import { LIST_SEARCH_MAX_LENGTH } from '@/lib/use-url-list-params';
 import {
   keepPreviousData,
   queryOptions,
@@ -11,13 +12,12 @@ import {
   createAsset,
   deleteAsset,
   fetchAsset,
-  fetchAssetAccess,
   fetchAssets,
   requestAssetFileUpload,
   updateAsset,
   updateAssetStatus,
 } from './api/api';
-import { ASSETS_SEARCH_MAX_LENGTH } from './config/assets.config';
+import { fetchAssetAccess } from '@/features/lesson-content/api';
 import { isAssetProcessing } from './model/asset-rules';
 import type {
   AssetListParams,
@@ -66,7 +66,7 @@ export function useSameTitleAsset(title: string) {
     ...assetsQueryOptions({
       page: 1,
       limit: 20,
-      search: title.slice(0, ASSETS_SEARCH_MAX_LENGTH),
+      search: title.slice(0, LIST_SEARCH_MAX_LENGTH),
     }),
     placeholderData: undefined,
     enabled: title !== '',

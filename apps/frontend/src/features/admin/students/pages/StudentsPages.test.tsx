@@ -72,7 +72,7 @@ vi.mock('../../schools/queries', () => ({
     isError: false,
   }),
 }));
-vi.mock('../../class-sections/queries', () => ({
+vi.mock('@/features/class-sections/queries', () => ({
   useClassSection: useClassSectionMock,
   useCreateClassSection: () => ({ mutateAsync: createClassMock }),
   useClassSectionSearch: (_search: string, schoolId: string) => ({

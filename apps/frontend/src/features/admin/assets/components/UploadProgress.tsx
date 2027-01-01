@@ -1,3 +1,4 @@
+import { ProgressBar } from '@/components/ui/progress-bar';
 import { Spinner } from '@/components/ui/spinner';
 import { formatUploadProgress } from '../config/assets.config';
 import type { AssetUpload, AssetUploadPhase } from '../hooks/use-asset-upload';
@@ -40,19 +41,7 @@ export function UploadProgress({ upload }: { upload: AssetUpload }) {
             )}
           </div>
           {sending && (
-            <div
-              className="mt-3 h-2 overflow-hidden rounded-full bg-white"
-              role="progressbar"
-              aria-label="File upload progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress}
-            >
-              <div
-                className="h-full rounded-full bg-primary transition-[width] motion-reduce:transition-none"
-                style={{ width: `${String(progress)}%` }}
-              />
-            </div>
+            <ProgressBar label="File upload progress" value={progress} className="mt-3 bg-white" />
           )}
           <p className="mt-2 text-sm text-neutral-700">{text.note}</p>
         </div>

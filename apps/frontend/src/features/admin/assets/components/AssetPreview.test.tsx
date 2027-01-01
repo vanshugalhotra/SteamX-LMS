@@ -6,8 +6,8 @@ import { AssetPreview } from './AssetPreview';
 
 const { fetchAssetAccess } = vi.hoisted(() => ({ fetchAssetAccess: vi.fn() }));
 
-vi.mock('../api/api', () => ({ fetchAssetAccess }));
-vi.mock('@/components/lesson-content/ProtectedPdfViewer', () => ({
+vi.mock('@/features/lesson-content/api', () => ({ fetchAssetAccess }));
+vi.mock('@/features/lesson-content/ProtectedPdfViewer', () => ({
   ProtectedPdfViewer: ({ title }: { title: string }) => (
     <div data-testid="protected-pdf-viewer">{title}</div>
   ),

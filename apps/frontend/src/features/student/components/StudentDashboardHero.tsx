@@ -1,4 +1,5 @@
 /** Top of the dashboard: greets the student and offers the one thing to do next. */
+import { Skeleton } from '@/components/ui/skeleton';
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { CourseCover } from '@/components/course/CourseCover';
@@ -11,7 +12,7 @@ import { cn } from '@/lib/utils';
 import type { StudentDashboardAssignments, StudentDashboardCourse } from '../model/dashboard-types';
 import { StudentDueDate } from './StudentDueDate';
 import { StudentWelcomeScene } from './StudentWelcomeScene';
-import { loadingClass } from './student-styles';
+import {} from './student-styles';
 
 function NextStep({
   to,
@@ -94,13 +95,7 @@ function getNextStep(
   isPending: { courses: boolean; assignments: boolean },
 ): { sentence?: string; step?: ReactNode } {
   const loading = {
-    step: (
-      <div
-        role="status"
-        aria-label="Loading your next step"
-        className={`${loadingClass} h-16 sm:h-20`}
-      />
-    ),
+    step: <Skeleton label="Loading your next step" className="h-16 sm:h-20" />,
   };
   if (isPending.courses) return loading;
   // The courses section shows the error.

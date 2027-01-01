@@ -1,3 +1,4 @@
+import { deliveryKeys } from '@/features/deliveries/queries';
 import { useQuery } from '@tanstack/react-query';
 import {
   fetchTeacherDashboardAssignments,
@@ -7,7 +8,7 @@ import {
 } from './api/api';
 
 export const teacherDashboardKeys = {
-  all: ['teacher-dashboard'] as const,
+  all: deliveryKeys.teacherDashboard,
   deliveries: () => [...teacherDashboardKeys.all, 'deliveries'] as const,
   toGrade: () => [...teacherDashboardKeys.all, 'to-grade'] as const,
   assignments: () => [...teacherDashboardKeys.all, 'assignments'] as const,

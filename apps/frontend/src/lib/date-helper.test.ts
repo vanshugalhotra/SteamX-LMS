@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { describeDaysAgo, formatDayMonthYear } from './date-helper';
+import { describeDaysAgo, formatDateTime, formatDayMonthYear } from './date-helper';
 
 // No "Z", so these are local times and the results do not depend on the machine's time zone.
 
 describe('formatDayMonthYear', () => {
   it('formats a date-only value as that calendar day', () => {
     expect(formatDayMonthYear('2026-12-25')).toBe('25 Dec 2026');
+  });
+});
+
+describe('formatDateTime', () => {
+  it('uses the 12-hour clock', () => {
+    expect(formatDateTime('2026-12-25T15:05:00')).toBe('25 Dec 2026, 3:05 PM');
+    expect(formatDateTime('2026-12-25T00:05:00')).toBe('25 Dec 2026, 12:05 AM');
   });
 });
 

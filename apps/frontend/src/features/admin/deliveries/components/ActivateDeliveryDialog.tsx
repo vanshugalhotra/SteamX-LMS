@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useSubscriptions } from '@/features/admin/subscriptions/queries';
 import { PATHS, withParams } from '@/lib/paths';
-import type { Delivery } from '../model/types';
+import type { Delivery } from '@/features/deliveries/model/types';
 
 interface ActivateDeliveryDialogProps {
   delivery: Delivery;

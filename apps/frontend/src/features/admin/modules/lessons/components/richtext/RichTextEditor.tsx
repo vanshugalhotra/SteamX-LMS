@@ -3,10 +3,13 @@ import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperti
 import type { ChainedCommands, Editor, JSONContent } from '@tiptap/react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { ReplaceStep, type Transform } from '@tiptap/pm/transform';
-import { LessonIcon, type LessonIconName } from '@/components/lesson-content/lesson-icons';
+import { LessonIcon, type LessonIconName } from '@/features/lesson-content/lesson-icons';
 import { BLOCK_META, newHintBlock } from '../../model/blocks';
 import type { BlockType, LessonContentBlock } from '../../model/types';
-import { RICH_TEXT_CONTENT_CLASS, RICH_TEXT_EXTENSIONS } from './extensions';
+import {
+  RICH_TEXT_CONTENT_CLASS,
+  RICH_TEXT_EXTENSIONS,
+} from '@/features/lesson-content/rich-text-extensions';
 import { cleanPasted } from './paste';
 import { RichTextContextToolbar } from './RichTextContextToolbar';
 import { RichTextToolbar } from './RichTextToolbar';

@@ -1,4 +1,5 @@
 /** A course's assignments as links: all of them on the course page, one lesson's on the lesson page. */
+import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router';
 import { PortalIcon } from '@/components/PortalIcon';
@@ -10,7 +11,7 @@ import { getAssignmentStatus } from '../model/assignment-status';
 import type { StudentAssignmentSummary, StudentLearningOutline } from '../model/types';
 import { useStudentDeliveryAssignments } from '../queries';
 import { StudentDueDate } from './StudentDueDate';
-import { loadingClass, sectionTitleClass } from './student-styles';
+import { sectionTitleClass } from './student-styles';
 
 function AssignmentLinks({
   deliveryId,
@@ -86,11 +87,7 @@ export function StudentCourseAssignments({ outline }: { outline: StudentLearning
             onRetry={() => void query.refetch()}
           />
         ) : (
-          <div
-            role="status"
-            aria-label="Loading your assignments"
-            className={`${loadingClass} h-32`}
-          />
+          <Skeleton label="Loading your assignments" className="h-32" />
         )}
       </aside>
     );

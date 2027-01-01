@@ -1,3 +1,4 @@
+import { formatPercent } from '@/lib/format-percent';
 import { Link } from 'react-router';
 import { COURSE_THUMBNAILS, type CourseThumbnailKey } from '@/components/course/course-thumbnails';
 import { PortalIcon } from '@/components/PortalIcon';
@@ -45,7 +46,7 @@ export function StudentDashboardGrades({
                 <span className="font-heading text-xl leading-7 font-semibold">{item.letter}</span>{' '}
                 {/* Rounded down, like the letter. */}
                 <span className="text-xs font-medium tabular-nums">
-                  {Math.floor(item.gradePercent)}%
+                  {formatPercent(item.gradePercent)}
                 </span>
               </span>{' '}
               <span className="grid min-w-0 flex-1 gap-0.5">

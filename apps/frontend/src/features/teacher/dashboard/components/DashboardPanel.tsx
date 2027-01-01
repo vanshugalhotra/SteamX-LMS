@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -38,8 +39,8 @@ export function DashboardPanelLoading({ label }: { label: string }) {
   return (
     <div role="status" aria-label={`Loading ${label}`} className="space-y-3 p-5 sm:p-6">
       <span className="sr-only">Loading {label}</span>
-      <div className="h-9 animate-pulse rounded-xl bg-gray-100 motion-reduce:animate-none" />
-      <div className="h-20 animate-pulse rounded-xl bg-gray-100 motion-reduce:animate-none" />
+      <Skeleton className="h-9" />
+      <Skeleton className="h-20" />
     </div>
   );
 }

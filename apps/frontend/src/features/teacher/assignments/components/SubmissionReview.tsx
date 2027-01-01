@@ -1,13 +1,12 @@
 /** One student's answers with the grade form. Give it the submission id as key. */
+import { ErrorState, ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { Alert } from '@/components/ui/alert';
 import { AvatarInitial } from '@/components/ui/avatar-initial';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { RecordError } from '@/components/ui/record-error';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -329,19 +328,11 @@ function LoadedReview({
                     </div>
                   )}
                   {defaults.isError && (
-                    <Alert
-                      action={
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => void defaults.refetch()}
-                        >
-                          Retry
-                        </Button>
-                      }
-                    >
-                      We couldn&apos;t load the grade levels.
-                    </Alert>
+                    <ErrorState
+                      error={defaults.error}
+                      context="We couldn't load the grade levels."
+                      onRetry={() => void defaults.refetch()}
+                    />
                   )}
                   <FormField label="Overall feedback (optional)">
                     {(aria) => (

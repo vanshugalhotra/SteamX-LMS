@@ -77,13 +77,6 @@ export interface AssetDetail extends Omit<Asset, 'file'> {
   };
 }
 
-export interface AssetAccess {
-  url: string;
-  expiresAt: string;
-  type: AssetType;
-  mimeType: string;
-}
-
 export interface CreateAssetPayload {
   type: SupportedAssetType;
   title: string;

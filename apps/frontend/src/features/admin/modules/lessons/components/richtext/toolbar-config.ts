@@ -1,5 +1,5 @@
 import type { ChainedCommands, Editor } from '@tiptap/react';
-import type { LessonIconName } from '@/components/lesson-content/lesson-icons';
+import type { LessonIconName } from '@/features/lesson-content/lesson-icons';
 
 export interface ToolbarItem {
   label: string;

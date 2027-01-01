@@ -1,3 +1,11 @@
+import { FormColumns } from '@/components/form/FormColumns';
+import { useAssignmentDefaults } from '@/features/assignments/queries';
+import {
+  TEMPLATE_TEXT_LIMITS,
+  assignmentTemplateFormSchema,
+  type AssignmentTemplateFormValues,
+} from '../model/schemas';
+import { ErrorState, ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, ClipboardList } from 'lucide-react';
@@ -8,11 +16,9 @@ import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cardClass } from '@/components/ui/card-styles';
-import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AssignmentBlueprintEditor } from '@/features/assignments/components/AssignmentBlueprintEditor';
 import {
-  AssignmentEditorColumns,
   AssignmentSaveBar,
   type AssignmentEditorView,
 } from '@/features/assignments/components/AssignmentEditorLayout';
@@ -31,10 +37,8 @@ import {
 import { getFieldErrors } from '@/lib/api-errors';
 import { toastError } from '@/lib/toast-error';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
-import { assignmentTemplateFormSchema, type AssignmentTemplateFormValues } from '../model/schemas';
 import type { AssignmentTemplate } from '@/features/assignments/model/types';
 import {
-  useAssignmentDefaults,
   useCreateAssignmentTemplate,
   useUpdateAssignmentTemplate,
   useUpdateAssignmentTemplateStatus,
@@ -96,7 +100,9 @@ export function AssignmentTemplateForm({
     resolver: zodResolver(assignmentTemplateFormSchema),
     defaultValues: {
       ...toFormValues(template ?? copyFrom),
-      ...(copyFrom ? { title: `Copy of ${copyFrom.title}`.slice(0, 200) } : {}),
+      ...(copyFrom
+        ? { title: `Copy of ${copyFrom.title}`.slice(0, TEMPLATE_TEXT_LIMITS.title) }
+        : {}),
     },
   });
   const {
@@ -280,7 +286,8 @@ export function AssignmentTemplateForm({
   return (
     <>
       <form noValidate onSubmit={submitForm}>
-        <AssignmentEditorColumns
+        <FormColumns
+          asideLabel="Assignment overview"
           aside={
             <>
               {status === 'DRAFT' && (
@@ -294,9 +301,7 @@ export function AssignmentTemplateForm({
               {missing && items.length > 0 && (
                 <QuestionOutline
                   items={items}
-                  isFinished={(index) =>
-                    !missing.some((key) => key.startsWith(`item-${String(index)}-`))
-                  }
+                  missing={missing}
                   onShowQuestions={() => onViewChange?.('build')}
                 />
               )}
@@ -355,20 +360,11 @@ export function AssignmentTemplateForm({
               </div>
             )}
             {defaults.isError && (
-              <Alert
-                action={
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => void defaults.refetch()}
-                  >
-                    Try again
-                  </Button>
-                }
-              >
-                We couldn&apos;t load the question settings.
-              </Alert>
+              <ErrorState
+                error={defaults.error}
+                context="We couldn't load the question settings."
+                onRetry={() => void defaults.refetch()}
+              />
             )}
             {defaults.data && (
               <>
@@ -437,7 +433,7 @@ export function AssignmentTemplateForm({
               )}
             </AssignmentSaveBar>
           )}
-        </AssignmentEditorColumns>
+        </FormColumns>
       </form>
       <TemplateStatusDialog
         nextStatus={nextStatus}

@@ -3,7 +3,7 @@ import { LivePreviewCard } from '@/components/form/LivePreviewCard';
 import { PreviewCover } from '@/components/form/PreviewCover';
 import { PreviewDetails } from '@/components/form/PreviewDetails';
 import type { AvatarTone } from '@/components/ui/avatar-tones';
-import { classSectionInitials, isWholeClass } from '../model/types';
+import { classSectionInitials, isWholeClass } from '@/features/class-sections/types';
 
 export function ClassSectionLivePreview({
   className,

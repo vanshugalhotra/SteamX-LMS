@@ -1,6 +1,6 @@
 import { Menu } from 'lucide-react';
 import { Outlet } from 'react-router';
-import { AccountMenu } from '@/components/AccountMenu';
+import { AccountMenu } from '@/features/auth/components/AccountMenu';
 import { CalendarDate } from '@/components/CalendarDate';
 import { PortalIcon } from '@/components/PortalIcon';
 import { PortalSearch, type ListSearch, type PortalSearchItem } from '@/components/PortalSearch';

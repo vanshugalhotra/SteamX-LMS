@@ -214,6 +214,24 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     if (!isReplacement) deleteAsset.mutate(assetId);
   };
 
+  /** Asks the server to check the file it received. */
+  const completeUpload = async (request: AssetUploadRequest) => {
+    setPhase('completing');
+    setError(null);
+    try {
+      const result = await completeFile.mutateAsync({
+        id: request.asset.id,
+        fileId: request.file.id,
+      });
+      if (result.status === 'READY') showUploadSuccess();
+      else if (result.status === 'FAILED') fail('replace', fileFailureMessage(result.lastError));
+      else if (result.status === 'PROCESSING') setPhase('processing');
+      else fail('complete', 'The file was uploaded but is not ready yet. Retry finalization.');
+    } catch (completionError) {
+      fail('complete', { error: completionError, context: FINALIZATION_FAILED });
+    }
+  };
+
   const finishUpload = async (request: AssetUploadRequest) => {
     if (!file) return;
     // The admin left while the upload was being prepared.
@@ -246,30 +264,8 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
       putTask.current = null;
     }
 
-    setPhase('completing');
     setProgress(100);
-    try {
-      const result = await completeFile.mutateAsync({
-        id: request.asset.id,
-        fileId: request.file.id,
-      });
-      if (result.status === 'READY') {
-        showUploadSuccess();
-        return;
-      }
-      if (result.status === 'FAILED') {
-        fail('replace', fileFailureMessage(result.lastError));
-        return;
-      }
-      if (result.status === 'PROCESSING') {
-        setPhase('processing');
-        return;
-      }
-
-      fail('complete', 'The file was uploaded but is not ready yet. Retry finalization.');
-    } catch (completionError) {
-      fail('complete', { error: completionError, context: FINALIZATION_FAILED });
-    }
+    await completeUpload(request);
   };
 
   const requestReplacement = async () => {
@@ -330,27 +326,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
       return;
     }
     if (retryStep === 'complete' && uploadRequest) {
-      setPhase('completing');
-      setError(null);
-      try {
-        const result = await completeFile.mutateAsync({
-          id: uploadRequest.asset.id,
-          fileId: uploadRequest.file.id,
-        });
-        if (result.status === 'READY') {
-          showUploadSuccess();
-        } else if (result.status === 'FAILED') {
-          fail('replace', fileFailureMessage(result.lastError));
-        } else if (result.status === 'PROCESSING') {
-          setPhase('processing');
-        } else {
-          setPhase('failed');
-          setError('The file is not ready yet. Retry finalization.');
-        }
-      } catch (completionError) {
-        setPhase('failed');
-        setError({ error: completionError, context: FINALIZATION_FAILED });
-      }
+      await completeUpload(uploadRequest);
       return;
     }
     if (uploadRequest) {

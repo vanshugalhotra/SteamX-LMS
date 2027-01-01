@@ -1,3 +1,5 @@
+import { PublishChecklist } from '../components/PublishChecklist';
+import { FormColumns } from '@/components/form/FormColumns';
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -11,14 +13,12 @@ import { ErrorState, type ActionFailure } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
 import { AssignmentContent } from '@/features/assignments/components/AssignmentContent';
 import {
-  AssignmentEditorColumns,
   AssignmentSaveBar,
   AssignmentViewSwitch,
   type AssignmentEditorView,
 } from '@/features/assignments/components/AssignmentEditorLayout';
 import { AssignmentStudentPreview } from '@/features/assignments/components/AssignmentStudentPreview';
 import { QuestionOutline } from '@/features/assignments/components/QuestionOutline';
-import { ReadyChecklist } from '@/features/assignments/components/ReadyChecklist';
 import { normalizeRubric } from '@/features/assignments/model/blueprint';
 import {
   mapServerBlueprintErrors,
@@ -177,29 +177,23 @@ function EditForm({
       }}
     >
       <UnsavedChangesGuard when={isDirty} />
-      <AssignmentEditorColumns
+      <FormColumns
+        asideLabel="Assignment overview"
         aside={
           <>
             <AssignmentDeliveryCard delivery={delivery} />
             {!isOpen && (
-              <ReadyChecklist
-                title="Before you publish"
-                readyTitle="Ready to publish"
-                steps={[
-                  { label: 'Enter a title', done: details.title.trim() !== '' },
-                  { label: 'Set a due date', done: details.dueAt !== '' },
-                  { label: 'Add at least one question', done: content.items.length > 0 },
-                  { label: 'Complete every question', done: missing.length === 0 },
-                ]}
+              <PublishChecklist
+                details={details}
+                questionCount={content.items.length}
+                missing={missing}
                 note="Save your changes first, then publish from the assignment's page."
               />
             )}
             {!lockReason && content.items.length > 0 && (
               <QuestionOutline
                 items={content.items}
-                isFinished={(index) =>
-                  !missing.some((key) => key.startsWith(`item-${String(index)}-`))
-                }
+                missing={missing}
                 onShowQuestions={() => {
                   onViewChange('build');
                 }}
@@ -273,7 +267,7 @@ function EditForm({
             {update.isPending ? 'Saving…' : 'Save changes'}
           </Button>
         </AssignmentSaveBar>
-      </AssignmentEditorColumns>
+      </FormColumns>
     </form>
   );
 }

@@ -5,7 +5,6 @@ import type { SchoolSort, SchoolStatusFilter } from '../model/types';
 
 /** Fills the three-column grid. */
 export const SCHOOLS_PAGE_SIZE = 9;
-export const SCHOOLS_SEARCH_MAX_LENGTH = 100;
 
 export interface SchoolFieldGroup {
   id: string;

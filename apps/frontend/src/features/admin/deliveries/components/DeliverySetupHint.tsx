@@ -2,7 +2,7 @@ import { Alert } from '@/components/ui/alert';
 import { ButtonLink } from '@/components/ui/button-link';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { PATHS } from '@/lib/paths';
-import type { Delivery } from '../model/types';
+import type { Delivery } from '@/features/deliveries/model/types';
 
 /** Points to the other tab while it still has nobody in it. A delivery needs both to work. */
 export function DeliverySetupHint({

@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { BookOpen } from 'lucide-react';
 import { useParams } from 'react-router';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -9,7 +10,7 @@ import { StudentCourseProblem } from '../components/StudentCourseProblem';
 import { StudentCourseTree } from '../components/StudentCourseTree';
 import { getCourseProblem } from '../model/course-problem';
 import { useAllStudentCourses, useStudentDeliveryOutline } from '../queries';
-import { loadingClass, pageClass, sectionTitleClass } from '../components/student-styles';
+import { pageClass, sectionTitleClass } from '../components/student-styles';
 import { usePageTitle } from '@/lib/use-page-title';
 
 export function StudentCoursePage() {
@@ -34,9 +35,9 @@ export function StudentCoursePage() {
   if (!outline) {
     return (
       <div role="status" aria-label="Loading course" className={pageClass}>
-        <div className={`${loadingClass} h-5 w-48`} />
-        <div className={`${loadingClass} h-60`} />
-        <div className={`${loadingClass} h-80`} />
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-60" />
+        <Skeleton className="h-80" />
       </div>
     );
   }

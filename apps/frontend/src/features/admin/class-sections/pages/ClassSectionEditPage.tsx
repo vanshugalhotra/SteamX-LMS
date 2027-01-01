@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { useNavigate, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
 import { isStatus404 } from '@/lib/api-errors';
@@ -5,8 +6,8 @@ import { PATHS } from '@/lib/paths';
 import { useSchoolNames } from '../../schools/queries';
 import { ClassSectionForm } from '../components/ClassSectionForm';
 import { ClassSectionFormLayout } from '../components/ClassSectionFormLayout';
-import { classSectionLabel } from '../model/types';
-import { useClassSection } from '../queries';
+import { classSectionLabel } from '@/features/class-sections/types';
+import { useClassSection } from '@/features/class-sections/queries';
 import { usePageTitle } from '@/lib/use-page-title';
 
 export function ClassSectionEditPage() {
@@ -18,13 +19,7 @@ export function ClassSectionEditPage() {
 
   let content;
   if (isPending) {
-    content = (
-      <div
-        className="h-100 rounded-lg bg-neutral-200 motion-safe:animate-pulse"
-        role="status"
-        aria-label="Loading class section"
-      />
-    );
+    content = <Skeleton label="Loading class section" className="h-100" />;
     // A failed background refetch keeps the loaded form, unless the record is gone.
   } else if (error && (!section || isStatus404(error))) {
     content = (

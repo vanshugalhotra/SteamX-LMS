@@ -197,7 +197,7 @@ function storageCleanupBox({ pending, oldestQueuedAt }: StorageCleanup): Attenti
   return {
     title: 'Storage cleanup',
     hint: isStuck
-      ? `${plural(pending, 'deleted file or folder', 'deleted files or folders')} still in storage, the oldest since ${formatDate(oldestQueuedAt, 'en-GB')}. Tell the technical team.`
+      ? `${plural(pending, 'deleted file or folder', 'deleted files or folders')} still in storage, the oldest since ${formatDate(oldestQueuedAt)}. Tell the technical team.`
       : undefined,
     total: isStuck ? 1 : 0,
     rows: [],

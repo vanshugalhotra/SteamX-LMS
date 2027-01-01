@@ -1,13 +1,18 @@
 // Editor for image, video and PDF blocks: live preview, size, file card and text fields.
-import { lazy, Suspense, useId, useRef, useState, type CSSProperties } from 'react';
+import {
+  LazyProtectedPdfViewer,
+  LazyProtectedVideoPlayer,
+} from '@/features/lesson-content/lazy-viewers';
+import { formatFileSize } from '@/lib/file-size';
+import { Suspense, useId, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { Spinner } from '@/components/ui/spinner';
 import { useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
-import { formatAssetSize } from '@/features/admin/assets/config/assets.config';
-import { LessonIcon } from '@/components/lesson-content/lesson-icons';
-import { LessonImage } from '@/components/lesson-content/LessonMedia';
-import { frameStyle, MEDIA_SIZE_WIDTH } from '@/components/lesson-content/media';
+import {} from '@/features/admin/assets/config/assets.config';
+import { LessonIcon } from '@/features/lesson-content/lesson-icons';
+import { LessonImage } from '@/features/lesson-content/LessonMedia';
+import { frameStyle, MEDIA_SIZE_WIDTH } from '@/features/lesson-content/media';
 import { getErrorMessage } from '@/lib/api-errors';
 import { BLOCK_TEXT_MAX_LENGTH } from '../../config/lessons.config';
 import {
@@ -20,18 +25,6 @@ import {
 import type { LessonContentAsset, LessonContentBlock } from '../../model/types';
 import { ControlRow, Segmented } from '../editor-ui';
 import { AssetPickerDialog } from './AssetPickerDialog';
-
-const LazyProtectedVideoPlayer = lazy(() =>
-  import('@/components/lesson-content/ProtectedVideoPlayer').then(({ ProtectedVideoPlayer }) => ({
-    default: ProtectedVideoPlayer,
-  })),
-);
-
-const LazyProtectedPdfViewer = lazy(() =>
-  import('@/components/lesson-content/ProtectedPdfViewer').then(({ ProtectedPdfViewer }) => ({
-    default: ProtectedPdfViewer,
-  })),
-);
 
 const SIZE_OPTIONS = MEDIA_SIZES.map((value) => ({
   value,
@@ -143,7 +136,7 @@ export function AssetBlockEditor({
       }}
     />
   );
-  const fileSize = asset?.file ? formatAssetSize(asset.file.sizeBytes) : '';
+  const fileSize = asset?.file ? formatFileSize(asset.file.sizeBytes) : '';
 
   /** For images and videos. A PDF opens in the viewer below its file card. */
   const preview = (asset: LessonContentAsset) => {

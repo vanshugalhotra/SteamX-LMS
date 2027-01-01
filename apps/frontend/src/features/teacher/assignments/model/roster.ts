@@ -1,7 +1,8 @@
 /** Filter, order and step through a class's submissions. The page loads the whole class once. */
-import type { TeacherSubmissionListItem, TeacherSubmissionState } from './types';
+import type { SubmissionState } from '@/features/assignments/model/types';
+import type { TeacherSubmissionListItem } from './types';
 
-export type RosterFilter = 'ALL' | TeacherSubmissionState;
+export type RosterFilter = 'ALL' | SubmissionState;
 export type RosterSort = 'name' | 'submitted' | 'grade';
 
 export const ROSTER_SORTS: { value: RosterSort; label: string }[] = [
@@ -64,9 +65,4 @@ export function averagePercent(rows: TeacherSubmissionListItem[]) {
   const percents = rows.flatMap(({ grade }) => (grade ? [grade.percent] : []));
   if (percents.length === 0) return null;
   return percents.reduce((total, percent) => total + percent, 0) / percents.length;
-}
-
-/** "79%". Rounded down: rounding up could show a percent that belongs to the next level. */
-export function formatPercent(percent: number) {
-  return `${String(Math.floor(percent))}%`;
 }

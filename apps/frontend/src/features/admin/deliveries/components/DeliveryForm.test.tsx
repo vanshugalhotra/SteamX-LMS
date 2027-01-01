@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Delivery } from '../model/types';
+import type { Delivery } from '@/features/deliveries/model/types';
 
 const {
   useCoursesMock,
@@ -35,7 +35,9 @@ vi.mock('../queries', () => ({
   useUpdateDeliveryLabel: useUpdateDeliveryLabelMock,
 }));
 
+import { ApiError } from '@/lib/api-client';
 import { DeliveryForm } from './DeliveryForm';
+import { RenameDeliveryDialog } from './RenameDeliveryDialog';
 
 const delivery: Delivery = {
   id: 'delivery-1',
@@ -105,7 +107,7 @@ describe('DeliveryForm', () => {
   it('creates a delivery with the selected school, course, year, and name', async () => {
     const user = userEvent.setup();
     const onCreated = vi.fn();
-    render(<DeliveryForm mode="create" onCreated={onCreated} onCancel={vi.fn()} />, {
+    render(<DeliveryForm onCreated={onCreated} onCancel={vi.fn()} />, {
       wrapper: TestRouter,
     });
 
@@ -133,7 +135,6 @@ describe('DeliveryForm', () => {
   function renderPreset() {
     render(
       <DeliveryForm
-        mode="create"
         presetSchool={{ id: 'school-1', name: 'North School' }}
         presetCourseId="course-1"
         onCreated={vi.fn()}
@@ -174,19 +175,28 @@ describe('DeliveryForm', () => {
     expect(createMutateAsyncMock).not.toHaveBeenCalled();
   });
 
-  it('updates only the delivery name when renaming', async () => {
+  it('moves to the delivery name when the server refuses it', async () => {
     const user = userEvent.setup();
-    const onDone = vi.fn();
-    render(
-      <DeliveryForm
-        mode="rename"
-        delivery={delivery}
-        onDone={onDone}
-        onCancel={vi.fn()}
-        onBusyChange={vi.fn()}
-      />,
-      { wrapper: TestRouter },
+    createMutateAsyncMock.mockRejectedValue(
+      new ApiError(409, 'Exists', { code: 'DELIVERY_ALREADY_EXISTS' }),
     );
+    renderPreset();
+    await user.selectOptions(screen.getByLabelText(/^Academic year \*/), '2026-27');
+    await user.type(screen.getByLabelText(/^Delivery name \*/), 'Grade 5 Blue');
+    await user.click(screen.getByRole('button', { name: 'Create delivery' }));
+
+    expect(await screen.findByText(/A delivery with this name already exists/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText(/^Delivery name \*/)).toHaveFocus();
+    });
+  });
+});
+
+describe('RenameDeliveryDialog', () => {
+  it('updates only the delivery name', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<RenameDeliveryDialog delivery={delivery} onClose={onClose} />);
 
     const name = screen.getByLabelText(/^Name \*/);
     await user.clear(name);
@@ -199,6 +209,6 @@ describe('DeliveryForm', () => {
         body: { label: 'Grade 5 Green' },
       });
     });
-    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

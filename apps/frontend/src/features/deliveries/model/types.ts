@@ -210,3 +210,36 @@ export interface ModuleReleaseResponse {
   alreadyReleased: number;
   skippedNotReleasable: number;
 }
+
+export type DeliveryEnrollmentStatus = 'ACTIVE' | 'REMOVED' | 'COMPLETED';
+
+export interface DeliveryEnrollment {
+  id: string;
+  studentId: string;
+  name: string;
+  steamxId: string;
+  classSection: { id: string; className: string; sectionName: string };
+  status: DeliveryEnrollmentStatus;
+  enrolledAt: string;
+  enrolledBy: { id: string; name: string } | null;
+  endedAt: string | null;
+  endedBy: { id: string; name: string } | null;
+}
+
+export interface DeliveryEnrollmentListParams {
+  deliveryId: string;
+  page: number;
+  limit: number;
+  q?: string;
+  status?: DeliveryEnrollmentStatus;
+}
+
+export interface EnrollDeliveryStudentsPayload {
+  studentIds: string[];
+}
+
+export interface EnrollmentCounts {
+  enrolled: number;
+  reactivated: number;
+  alreadyEnrolled: number;
+}

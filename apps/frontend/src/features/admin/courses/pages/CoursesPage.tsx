@@ -1,3 +1,4 @@
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { BookOpen } from 'lucide-react';
 import { CardList } from '@/components/list/CardList';
 import { FilterBar } from '@/components/list/FilterBar';
@@ -7,12 +8,10 @@ import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
 import { PATHS } from '@/lib/paths';
-import { useUrlListParams } from '@/lib/use-url-list-params';
 import {
   COURSE_SORT_OPTIONS,
   COURSE_STATUS_FILTERS,
   COURSES_PAGE_SIZE,
-  COURSES_SEARCH_MAX_LENGTH,
 } from '../config/courses.config';
 import { CourseCard } from '../components/CourseCard';
 import { CourseCardMenu } from '../components/CourseCardMenu';
@@ -89,7 +88,7 @@ export function CoursesPage() {
           onChange={list.setSearch}
           placeholder="Search by course title"
           label="Search courses"
-          maxLength={COURSES_SEARCH_MAX_LENGTH}
+          maxLength={LIST_SEARCH_MAX_LENGTH}
           className="min-w-60"
         />
         <SortSelect options={COURSE_SORT_OPTIONS} value={sort} onChange={setSort} />

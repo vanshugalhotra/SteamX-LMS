@@ -1,4 +1,5 @@
 /** One student's assignments, grouped by what the teacher can do next. */
+import { formatPercent } from '@/lib/format-percent';
 import { CalendarOff, ClipboardList } from 'lucide-react';
 import { Link } from 'react-router';
 import { DateTile } from '@/components/DateTile';
@@ -7,7 +8,6 @@ import { ButtonLink } from '@/components/ui/button-link';
 import { EmptyState } from '@/components/ui/empty-state';
 import type { StudentAssignmentProgress } from '@/features/deliveries/model/types';
 import { LevelChip } from '@/features/teacher/assignments/components/LevelChip';
-import { formatPercent } from '@/features/teacher/assignments/model/roster';
 import { sortByDueDate } from '@/features/teacher/reports/model/report-text';
 import { formatDate } from '@/lib/date-helper';
 import { describeDueDate } from '@/lib/due-date';

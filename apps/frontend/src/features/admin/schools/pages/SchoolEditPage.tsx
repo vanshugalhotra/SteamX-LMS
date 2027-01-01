@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { useNavigate, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
@@ -18,13 +19,7 @@ export function SchoolEditPage() {
 
   let content;
   if (isPending) {
-    content = (
-      <div
-        className="h-150 rounded-lg bg-neutral-200 motion-safe:animate-pulse"
-        role="status"
-        aria-label="Loading school"
-      />
-    );
+    content = <Skeleton label="Loading school" className="h-150" />;
     // A failed background refetch keeps the loaded form, unless the school is gone.
   } else if (error && (!school || isStatus404(error))) {
     content = (

@@ -1,5 +1,6 @@
+import { formatFileSize } from '@/lib/file-size';
 import type { SupportedAssetType } from '../model/types';
-import { formatAssetSize } from './assets.config';
+import {} from './assets.config';
 
 const MIB = 1024 * 1024;
 const MIN_UPLOAD_BYTES = 16;
@@ -138,7 +139,7 @@ export async function validateAssetUploadFile(file: File): Promise<ValidatedAsse
   }
   if (file.size > details.maxBytes) {
     throw new AssetUploadValidationError(
-      `This file exceeds the ${formatAssetSize(details.maxBytes)} limit.`,
+      `This file exceeds the ${formatFileSize(details.maxBytes)} limit.`,
     );
   }
 

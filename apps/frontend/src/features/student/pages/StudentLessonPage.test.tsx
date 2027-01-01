@@ -10,24 +10,27 @@ import {
   fetchAllStudentAssignments,
   fetchAllStudentCourses,
   fetchStudentDeliveryOutline,
+} from '../api/api';
+import {
   fetchStudentLessonAssetAccess,
   fetchStudentLessonContent,
-} from '../api/api';
+} from '@/features/lesson-content/api';
+import type { StudentLearningLessonCompletion, StudentLearningOutline } from '../model/types';
 import type {
   StudentLearningLessonAssetAccess,
-  StudentLearningLessonCompletion,
   StudentLearningLessonContent,
-  StudentLearningOutline,
-} from '../model/types';
+} from '@/features/lesson-content/types';
 import { StudentLessonPage } from './StudentLessonPage';
 
+vi.mock('@/features/lesson-content/api', () => ({
+  fetchStudentLessonAssetAccess: vi.fn(),
+  fetchStudentLessonContent: vi.fn(),
+}));
 vi.mock('../api/api', () => ({
   completeStudentLesson: vi.fn(),
   fetchStudentDeliveryOutline: vi.fn(),
   fetchAllStudentAssignments: vi.fn(),
   fetchAllStudentCourses: vi.fn(),
-  fetchStudentLessonAssetAccess: vi.fn(),
-  fetchStudentLessonContent: vi.fn(),
 }));
 
 const mockedFetchOutline = vi.mocked(fetchStudentDeliveryOutline);

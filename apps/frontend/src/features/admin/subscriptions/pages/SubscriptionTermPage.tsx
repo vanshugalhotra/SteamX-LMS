@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
 import { getReturnPath } from '@/features/auth/model/redirects';
@@ -33,13 +34,7 @@ export function SubscriptionTermPage({ mode }: { mode: 'edit' | 'renew' }) {
 
   let content;
   if (isPending) {
-    content = (
-      <div
-        className="h-150 rounded-lg bg-neutral-200 motion-safe:animate-pulse"
-        role="status"
-        aria-label="Loading subscription"
-      />
-    );
+    content = <Skeleton label="Loading subscription" className="h-150" />;
   } else if (!subscription || isNotFoundError(error)) {
     // A failed background refetch keeps the form, so typed changes are not lost.
     content = (
