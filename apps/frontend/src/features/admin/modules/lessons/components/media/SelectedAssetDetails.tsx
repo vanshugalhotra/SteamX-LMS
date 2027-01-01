@@ -1,4 +1,5 @@
 import { MousePointerClick } from 'lucide-react';
+import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AssetCover } from '@/features/admin/assets/components/AssetCover';
 import {
@@ -8,6 +9,7 @@ import {
 } from '@/features/admin/assets/config/assets.config';
 import { useAsset, useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
+import { getLoadError } from '@/lib/api-errors';
 import { plural } from '@/lib/plural';
 
 /** Side panel of the asset picker while no file is selected. Needs no space on small screens. */
@@ -31,6 +33,7 @@ export function SelectedAssetDetails({ asset }: { asset: Asset }) {
   const detail = useAsset(asset.id);
   const access = useAssetAccess(asset.type === 'IMAGE' ? asset.id : '', file?.id);
   const usage = detail.data?.usedIn.total;
+  const usageError = getLoadError(detail);
 
   return (
     <section
@@ -54,13 +57,22 @@ export function SelectedAssetDetails({ asset }: { asset: Asset }) {
         <h3 className="line-clamp-3 text-base leading-snug font-semibold wrap-anywhere">
           {asset.title}
         </h3>
-        <p className="mt-1 text-neutral-600">
-          {usage === undefined
-            ? 'Checking where it is used…'
-            : usage === 0
-              ? 'Not used in any lesson yet'
-              : `Used in ${plural(usage, 'lesson')}`}
-        </p>
+        {usageError ? (
+          <ErrorState
+            className="mt-2"
+            context="We couldn't check where it is used."
+            error={usageError}
+            onRetry={() => void detail.refetch()}
+          />
+        ) : (
+          <p className="mt-1 text-neutral-600">
+            {usage === undefined
+              ? 'Checking where it is used…'
+              : usage === 0
+                ? 'Not used in any lesson yet'
+                : `Used in ${plural(usage, 'lesson')}`}
+          </p>
+        )}
         <dl className="mt-4 space-y-2 border-t border-border pt-4 max-lg:hidden">
           <Detail label="File">{file?.originalFilename ?? 'No file name'}</Detail>
           <Detail label="Format">{getAssetPresentation(asset.type, file?.mimeType).label}</Detail>

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import type { QueryKey } from '@tanstack/react-query';
+import { afterEach, describe, expect, it } from 'vitest';
+import { MutationObserver, onlineManager, type QueryKey } from '@tanstack/react-query';
 import { ApiError } from './api-client';
 import { queryClient } from './query-client';
 
@@ -60,5 +60,35 @@ describe('queryClient retry defaults', () => {
     } finally {
       queryClient.removeQueries({ queryKey });
     }
+  });
+});
+
+describe('queryClient while the browser is offline', () => {
+  const offlineError = new ApiError(0, 'Network error');
+
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    queryClient.clear();
+  });
+
+  it('fails a load instead of waiting for the connection', async () => {
+    onlineManager.setOnline(false);
+
+    const load = queryClient.query({
+      queryKey: ['offline-load'],
+      queryFn: () => Promise.reject(offlineError),
+      retry: false,
+    });
+
+    await expect(load).rejects.toBe(offlineError);
+  });
+
+  it('fails a save instead of sending it later', async () => {
+    onlineManager.setOnline(false);
+    const save = new MutationObserver(queryClient, {
+      mutationFn: () => Promise.reject(offlineError),
+    });
+
+    await expect(save.mutate()).rejects.toBe(offlineError);
   });
 });

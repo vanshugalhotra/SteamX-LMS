@@ -25,9 +25,13 @@ export const queryClient = new QueryClient({
       refetchOnReconnect: shouldRefetchQuery,
       retryOnMount: shouldRefetchQuery,
       retry: shouldRetry,
+      // The default pauses while the browser is offline: a loader that never ends and no message.
+      networkMode: 'always',
     },
     mutations: {
       retry: false,
+      // The default holds a save while offline and sends it later, long after the user moved on.
+      networkMode: 'always',
     },
   },
 });
