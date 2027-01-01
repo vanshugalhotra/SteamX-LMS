@@ -138,13 +138,27 @@ beforeEach(() => {
 });
 
 describe('TeacherDashboardPage', () => {
+  it('shows what is waiting in each delivery and links to its sections', () => {
+    renderPage();
+
+    const name = 'Grade 8 A, Robotics';
+    expect(screen.getByRole('link', { name: `7 to grade in ${name}` })).toHaveAttribute(
+      'href',
+      PATHS.teacher.deliveryAssignments('d1'),
+    );
+    expect(screen.getByRole('link', { name: `Students in ${name}` })).toHaveAttribute(
+      'href',
+      PATHS.teacher.deliveryStudents('d1'),
+    );
+  });
+
   it('offers to grade the longest waiting work first', () => {
     renderPage();
 
-    expect(banner()).toHaveTextContent(
-      '7 submissions are waiting. The oldest is in Line follower, Grade 8 A, from today.',
-    );
-    expect(screen.getByRole('link', { name: 'Start grading' })).toHaveAttribute(
+    expect(banner()).toHaveTextContent('7 submissions are waiting for you.');
+    expect(banner()).toHaveTextContent('Waiting longest: since today');
+    expect(within(banner()).getByRole('heading', { name: 'Line follower' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start grading: Line follower' })).toHaveAttribute(
       'href',
       `${PATHS.teacher.deliveryAssignmentSubmissions('d1', 'a1')}?state=SUBMITTED`,
     );
@@ -157,10 +171,9 @@ describe('TeacherDashboardPage', () => {
       'href',
       `${PATHS.teacher.assignments}?view=TO_GRADE`,
     );
-    expect(summary().getByRole('link', { name: /Due in 7 days 1 past due/ })).toHaveAttribute(
-      'href',
-      `${PATHS.teacher.assignments}?view=DUE_THIS_WEEK`,
-    );
+    expect(
+      summary().getByRole('link', { name: /Due in 7 days Nothing due soon 1 past due/ }),
+    ).toHaveAttribute('href', `${PATHS.teacher.assignments}?view=DUE_THIS_WEEK`);
     expect(summary().getByRole('link', { name: /^1 Drafts/ })).toHaveAttribute(
       'href',
       `${PATHS.teacher.assignments}?view=DRAFT`,
@@ -179,7 +192,8 @@ describe('TeacherDashboardPage', () => {
     renderPage(`${PATHS.teacher.dashboard}?work=drafts`);
 
     expect(screen.getByRole('tab', { name: /Drafts/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('link', { name: /Gear ratios/ })).toBeInTheDocument();
+    const panel = within(screen.getByRole('tabpanel'));
+    expect(panel.getByRole('link', { name: /Gear ratios/ })).toBeInTheDocument();
 
     screen.getByRole('tab', { name: /Drafts/ }).focus();
     await userEvent.keyboard('{ArrowLeft}');
@@ -195,18 +209,25 @@ describe('TeacherDashboardPage', () => {
     );
     renderPage();
 
-    expect(banner()).toHaveTextContent('Nothing to grade. Grade 8 A, Robotics: Nothing released');
+    expect(banner()).toHaveTextContent('Nothing to grade. One of your classes is waiting.');
+    expect(banner()).toHaveTextContent('Nothing released yet.');
     expect(within(banner()).getByRole('link', { name: 'Release lessons' })).toHaveAttribute(
       'href',
       PATHS.teacher.delivery('d1'),
     );
   });
 
-  it('points to students who fell behind when no class waits', () => {
+  it('points to students who fell behind when no class waits', async () => {
     mocks.toGrade.mockReturnValue(loaded(nothingToGrade));
     renderPage();
 
-    expect(banner()).toHaveTextContent('Nothing to grade. 1 student to check below.');
+    expect(
+      within(banner()).getByRole('heading', { name: '1 student to check' }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(within(banner()).getByRole('button', { name: 'See students' }));
+
+    expect(screen.getByRole('heading', { name: 'Students to check' })).toHaveFocus();
   });
 
   it('says the teacher is caught up only when every list has loaded', () => {
@@ -229,7 +250,7 @@ describe('TeacherDashboardPage', () => {
 
     expect(screen.getByRole('status', { name: 'Loading your next step' })).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Loading assignments' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Start grading' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Start grading/ })).not.toBeInTheDocument();
   });
 
   it('retries only the list that failed and keeps the others', async () => {
@@ -239,7 +260,7 @@ describe('TeacherDashboardPage', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent("We couldn't load assignments.");
     expect(summary().getByRole('link', { name: /Drafts/ })).toHaveTextContent("Couldn't load");
-    expect(screen.getByRole('link', { name: 'Start grading' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Start grading/ })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
@@ -252,7 +273,7 @@ describe('TeacherDashboardPage', () => {
 
     expect(screen.getByText('You have no active deliveries')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Summary' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Start grading' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Start grading/ })).not.toBeInTheDocument();
   });
 
   it('puts the class that needs a step first and names its action', () => {
