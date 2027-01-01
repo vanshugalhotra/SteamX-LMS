@@ -3,7 +3,14 @@ import type { Delivery, DeliveryGrades } from '@/features/deliveries/model/types
 import { formatDate } from '@/lib/date-helper';
 import { cn } from '@/lib/utils';
 import { cellLabel, gradeLabel, splitColumns } from '../model/report-text';
-import { reportCellClass, reportHeadClass, ReportPage, reportTableClass } from './ReportPage';
+import {
+  reportCellClass,
+  reportHeadClass,
+  ReportPage,
+  ReportResult,
+  ReportSummary,
+  reportTableClass,
+} from './ReportPage';
 
 /** What fits across A4 landscape beside the names and averages. */
 const ASSIGNMENTS_PER_TABLE = 8;
@@ -21,15 +28,18 @@ export function CourseReport({
   const parts = splitColumns(assignments, ASSIGNMENTS_PER_TABLE);
 
   return (
-    <ReportPage
-      title="Course grades"
-      delivery={delivery}
-      facts={[
-        ['Class', className ?? 'All classes'],
-        ['Students', String(students.length)],
-        ['Class average', classAverage ? gradeLabel(classAverage) : 'No grades yet'],
-      ]}
-    >
+    <ReportPage title="Course grades" subtitle={className ?? 'All classes'} delivery={delivery}>
+      <ReportSummary
+        items={[
+          ['Class average', classAverage ? gradeLabel(classAverage) : 'No grades yet'],
+          ['Students', String(students.length)],
+          ['Assignments', String(assignments.length)],
+          [
+            'Missing work',
+            String(students.reduce((total, { missingCount }) => total + missingCount, 0)),
+          ],
+        ]}
+      />
       {parts.map((columns, index) => (
         <section key={columns[0].id} className={cn('space-y-2', index > 0 && 'break-before-page')}>
           {parts.length > 1 && (
@@ -41,7 +51,7 @@ export function CourseReport({
             <thead>
               <tr>
                 <th className={`${reportHeadClass} w-40`}>Student</th>
-                <th className={`${reportHeadClass} w-28`}>Average</th>
+                <th className={`${reportHeadClass} w-36`}>Average</th>
                 {columns.map(({ id, title, dueAt }) => (
                   <th key={id} className={`${reportHeadClass} wrap-anywhere`}>
                     {title}
@@ -54,12 +64,14 @@ export function CourseReport({
               {students.map((student) => (
                 <tr key={student.id}>
                   <td className={reportCellClass}>
-                    {student.name}
-                    <span className="block">{student.steamxId}</span>
+                    <span className="font-semibold text-neutral-900">{student.name}</span>
+                    <span className="block text-neutral-600">{student.steamxId}</span>
                   </td>
                   <td className={reportCellClass}>
-                    {student.average ? gradeLabel(student.average) : '—'}
-                    <span className="block">
+                    <span className="font-semibold text-neutral-900">
+                      {student.average ? gradeLabel(student.average) : '—'}
+                    </span>
+                    <span className="block text-neutral-600">
                       {student.gradedCount} graded, {student.missingCount} missing
                     </span>
                   </td>
@@ -67,14 +79,18 @@ export function CourseReport({
                     const cell = student.cells.find(({ assignmentId }) => assignmentId === id);
                     return (
                       <td key={id} className={reportCellClass}>
-                        {cellLabel(cell)}
-                        {cell?.isLate && ' (late)'}
+                        <ReportResult
+                          label={cellLabel(cell)}
+                          graded={Boolean(cell?.grade)}
+                          missing={cell?.isMissing ?? false}
+                        />
+                        {cell?.isLate && <span className="block text-neutral-600">Late</span>}
                       </td>
                     );
                   })}
                 </tr>
               ))}
-              <tr className="font-semibold">
+              <tr className="bg-neutral-100 font-semibold text-neutral-900">
                 <td className={reportCellClass}>Class average</td>
                 <td className={reportCellClass}>{classAverage ? gradeLabel(classAverage) : '—'}</td>
                 {columns.map(({ id, average }) => (
@@ -87,6 +103,10 @@ export function CourseReport({
           </table>
         </section>
       ))}
+      <p className="text-xs text-neutral-600">
+        Averages count graded work only. Missing: past the due date with nothing submitted. A dash:
+        no grade, or the assignment does not count for the student.
+      </p>
     </ReportPage>
   );
 }

@@ -706,8 +706,15 @@
     display: none !important;
   }
 
+  /* No page grey under a short report. */
+  body:has(> .print-report) {
+    background: var(--color-white);
+  }
+
   .print-report {
     display: block;
+    /* Browsers leave out backgrounds by default, such as the shaded table heads. */
+    print-color-adjust: exact;
   }
 
   .print-report :is(tr, .print-together) {

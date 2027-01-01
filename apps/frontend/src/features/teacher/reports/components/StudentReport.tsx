@@ -4,9 +4,10 @@ import { formatDate } from '@/lib/date-helper';
 import { cardGradeLabel, gradeLabel, sortByDueDate } from '../model/report-text';
 import {
   reportCellClass,
-  ReportFacts,
   reportHeadClass,
   ReportPage,
+  ReportResult,
+  ReportSummary,
   reportTableClass,
 } from './ReportPage';
 
@@ -24,24 +25,23 @@ export function StudentReport({
 
   return (
     <ReportPage
-      title="Report card"
+      title={student.name}
+      subtitle="Report card"
       delivery={delivery}
       facts={[
-        ['Student', student.name],
         ['STEAMX ID', student.steamxId],
         ['Class', `${classSection.className} - ${classSection.sectionName}`],
       ]}
     >
-      <ReportFacts
-        className="print-together border border-black p-3"
-        facts={[
+      <ReportSummary
+        items={[
           [
-            'Average of graded work',
+            'Average grade',
             student.openGradeAverage ? gradeLabel(student.openGradeAverage) : 'No grades yet',
           ],
-          ['Graded', `${String(graded)} of ${String(assignments.length)} assignments`],
+          ['Graded', `${String(graded)} of ${String(assignments.length)}`],
           ['Missing', String(missing)],
-          ['Lessons completed', `${String(completed)} of ${String(lessons.length)} released`],
+          ['Lessons completed', `${String(completed)} of ${String(lessons.length)}`],
         ]}
       />
       {assignments.length === 0 ? (
@@ -60,9 +60,9 @@ export function StudentReport({
             {sortByDueDate(assignments).map((assignment) => (
               <tr key={assignment.id}>
                 <td className={reportCellClass}>
-                  <span className="font-semibold">{assignment.title}</span>
+                  <span className="font-semibold text-neutral-900">{assignment.title}</span>
                   {assignment.feedback && (
-                    <span className="block whitespace-pre-line">
+                    <span className="mt-0.5 block whitespace-pre-line text-neutral-700">
                       Feedback: {assignment.feedback}
                     </span>
                   )}
@@ -74,12 +74,21 @@ export function StudentReport({
                   {assignment.submittedAt ? formatDate(assignment.submittedAt) : '—'}
                   {assignment.submittedAt && assignment.isLate && ' (late)'}
                 </td>
-                <td className={`${reportCellClass} w-32`}>{cardGradeLabel(assignment)}</td>
+                <td className={`${reportCellClass} w-36`}>
+                  <ReportResult
+                    label={cardGradeLabel(assignment)}
+                    graded={assignment.gradePercent !== null && assignment.gradeOpenToStudent}
+                    missing={assignment.isOverdue}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      <p className="text-xs text-neutral-600">
+        The average counts graded work only. Missing: past the due date with nothing submitted.
+      </p>
     </ReportPage>
   );
 }
