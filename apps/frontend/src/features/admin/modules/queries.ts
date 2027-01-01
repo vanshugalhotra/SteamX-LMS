@@ -16,18 +16,14 @@ import type {
 import type { ContentStatus } from '@/lib/content-status';
 import { optimisticOutline, sortByIds } from '../courses/optimistic-outline';
 import { courseKeys } from '../courses/queries';
-
-export const courseModuleKeys = {
-  all: ['course-modules'] as const,
-};
+import { lessonKeys } from './lessons/queries';
 
 function useInvalidateCourseModules() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: courseModuleKeys.all }),
       queryClient.invalidateQueries({ queryKey: courseKeys.all }),
-      queryClient.invalidateQueries({ queryKey: ['lessons'] }),
+      queryClient.invalidateQueries({ queryKey: lessonKeys.all }),
     ]);
 }
 

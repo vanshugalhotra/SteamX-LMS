@@ -484,6 +484,29 @@ describe('Unsent work', () => {
     expect(mockedSubmit).not.toHaveBeenCalled();
   });
 
+  it('cannot be changed while the page checks for a new grade', async () => {
+    const open = { ...detail, items: [textItem], submission: sent({ answers: [textAnswer] }) };
+    mockedFetchDetail.mockResolvedValue(open);
+    const user = userEvent.setup();
+    renderDetail();
+    await user.type(await screen.findByRole('textbox'), '!');
+
+    let finishCheck: (latest: StudentAssignmentDetail) => void = () => undefined;
+    mockedFetchDetail.mockReturnValue(
+      new Promise((resolve) => {
+        finishCheck = resolve;
+      }),
+    );
+    await user.click(await submitButton('Resubmit assignment'));
+    expect(screen.getByRole('textbox')).toBeDisabled();
+    expect(mockedSubmit).not.toHaveBeenCalled();
+
+    finishCheck(open);
+    await waitFor(() => {
+      expect(mockedSubmit).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('stays when the teacher saves the questions again', async () => {
     const file = { ...fileItem, position: 2 };
     mockedFetchDetail.mockResolvedValue({ ...detail, items: [textItem, file] });

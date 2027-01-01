@@ -343,6 +343,9 @@ describe('delivery mutations', () => {
     seedDeliveryQueries(queryClient);
     const pickerKey = deliveryKeys.enrollableStudents('delivery-id');
     queryClient.setQueryData(pickerKey, {});
+    // Submission lists and counts only include active students.
+    const submissionsKey = [...deliveryKeys.assignments, 'submissions'];
+    queryClient.setQueryData(submissionsKey, {});
     const { result } = renderHook(() => useEnrollDeliveryStudents(), { wrapper: Wrapper });
 
     await act(async () => {
@@ -363,5 +366,6 @@ describe('delivery mutations', () => {
     ).toBe(false);
     expectDeliveryQueriesInvalidated(queryClient);
     expect(queryClient.getQueryState(pickerKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(submissionsKey)?.isInvalidated).toBe(true);
   });
 });

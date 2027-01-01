@@ -17,8 +17,8 @@ Health routes skip throttling. `trust proxy = 2` (CloudFront → ALB → app) ta
 
 The frontend reads `Retry-After` from 429 responses, shows one deduplicated global message, and
 disables login submission until the wait has passed. TanStack Query does not retry 4xx responses;
-429 queries are also not automatically refetched on mount or reconnect. Retrying a failed query
-requires an explicit user action.
+429 queries are also not automatically refetched on mount or reconnect until the wait has passed
+(60 seconds if there is no `Retry-After`). Before that, only an explicit user action retries them.
 
 ## Known limits
 

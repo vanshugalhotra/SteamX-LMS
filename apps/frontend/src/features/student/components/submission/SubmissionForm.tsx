@@ -217,7 +217,8 @@ export function SubmissionForm({
   };
 
   const renderQuestion = (item: StudentAssignmentItem) => {
-    const shared = { item, error: errors[item.id], disabled: isSending };
+    // Also locked during the check: an edit made then would miss validation.
+    const shared = { item, error: errors[item.id], disabled: isSending || isChecking };
     const value = answers[item.id] ?? '';
     const onChange = (next: string) => {
       changeAnswer(item.id, next);

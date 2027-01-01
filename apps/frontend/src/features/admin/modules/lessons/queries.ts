@@ -21,6 +21,7 @@ import type {
 } from './model/types';
 import type { ContentStatus } from '@/lib/content-status';
 import { optimisticOutline, sortByIds } from '@/features/admin/courses/optimistic-outline';
+import { courseKeys } from '@/features/admin/courses/queries';
 
 export const lessonKeys = {
   all: ['lessons'] as const,
@@ -51,9 +52,7 @@ function useInvalidateLessons() {
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: lessonKeys.all }),
-      // Keep these keys in sync with the course and module query-key factories.
-      queryClient.invalidateQueries({ queryKey: ['course-modules'] }),
-      queryClient.invalidateQueries({ queryKey: ['courses'] }),
+      queryClient.invalidateQueries({ queryKey: courseKeys.all }),
       // "Where it's used" on an asset. Not every asset key: that would reload the open media.
       queryClient.invalidateQueries({ queryKey: [...assetKeys.all, 'detail'] }),
       queryClient.invalidateQueries({ queryKey: [...assetKeys.all, 'list'] }),
