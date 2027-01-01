@@ -59,6 +59,7 @@ import {
   useCreateDeliveryAssignmentFromTemplate,
 } from '../queries';
 import { useFinishCreate } from '../use-finish-create';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'You can use each template once per delivery.',
@@ -388,6 +389,7 @@ export function TeacherAssignmentTemplatePage() {
   const { id = '' } = useParams();
   const location = useLocation();
   const delivery = useDelivery(id);
+  usePageTitle('Use template', delivery.data?.label ?? 'My deliveries');
   const backTo =
     getReturnPath(location.state) ??
     (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);

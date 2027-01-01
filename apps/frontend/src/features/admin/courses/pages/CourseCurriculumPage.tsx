@@ -10,6 +10,7 @@ import type { CourseOutline, CourseOutlineModule } from '../model/types';
 import { CourseBanner } from '../components/CourseBanner';
 import { CurriculumModulesSection } from '../components/CurriculumModulesSection';
 import { useCourseOutline } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 function CourseCurriculumContent({ outline }: { outline: CourseOutline }) {
   const location = useLocation();
@@ -50,6 +51,7 @@ function CourseCurriculumContent({ outline }: { outline: CourseOutline }) {
 export function CourseCurriculumPage() {
   const { id = '' } = useParams();
   const { data, isPending, error, isError, refetch } = useCourseOutline(id);
+  usePageTitle('Curriculum', data?.course.title ?? 'Courses & Lessons');
   const retry = () => {
     void refetch();
   };

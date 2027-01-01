@@ -21,6 +21,7 @@ import {
 } from '../config/subscriptions.config';
 import type { SubscriptionListParams, SubscriptionStatusFilter } from '../model/types';
 import { useSubscriptions } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'When a subscription ends, students lose lessons, work and grades. Teachers can look but not grade or release. Renewing brings everything back.',
@@ -42,6 +43,7 @@ function useStatusTabs(scope: Pick<SubscriptionListParams, 'schoolId' | 'courseI
 }
 
 export function SubscriptionsPage() {
+  usePageTitle('Subscriptions');
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', SUBSCRIPTION_STATUS_FILTERS);
   const [schoolId, setSchoolId] = list.id('schoolId');

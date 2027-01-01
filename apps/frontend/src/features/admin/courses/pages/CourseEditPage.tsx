@@ -5,11 +5,13 @@ import { isStatus404 } from '@/lib/api-errors';
 import { CourseForm } from '../components/CourseForm';
 import { CourseFormLayout } from '../components/CourseFormLayout';
 import { useCourse } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function CourseEditPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { data: course, isPending, error, refetch } = useCourse(id);
+  usePageTitle(course ? `Edit ${course.title}` : 'Edit course', 'Courses & Lessons');
   const backToList = () => {
     void navigate(PATHS.admin.courses, { replace: true });
   };

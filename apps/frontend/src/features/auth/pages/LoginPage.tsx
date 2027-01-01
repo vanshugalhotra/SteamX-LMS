@@ -15,6 +15,7 @@ import { loginSchema, type LoginValues } from '../model/schemas';
 import { getErrorMessage, getSupportRequestId, type ErrorOverrides } from '@/lib/api-errors';
 import { ApiError } from '@/lib/api-client';
 import { env } from '@/lib/env';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const LOGIN_ERRORS: ErrorOverrides = {
   AUTHENTICATION_FAILED:
@@ -32,6 +33,7 @@ function isSessionExpired(state: unknown) {
 }
 
 export function LoginPage() {
+  usePageTitle('Sign in');
   const navigate = useNavigate();
   const login = useLogin();
   const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);

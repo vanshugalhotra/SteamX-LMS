@@ -6,6 +6,7 @@ import { USER_ROLES } from '../model/roles';
 import type { User, UserRoleKey } from '../model/types';
 import { useUser } from '../queries';
 import { UserFormLayout } from './UserFormLayout';
+import { usePageTitle } from '@/lib/use-page-title';
 
 interface UserEditPageProps {
   role: UserRoleKey;
@@ -23,6 +24,7 @@ export function UserEditPage({ role, children }: UserEditPageProps) {
 
   // The id of another kind of user must not open this form.
   const wrongType = user !== undefined && user.userType !== userType;
+  usePageTitle(user && !wrongType ? `Edit ${user.name}` : `Edit ${noun}`, plural);
 
   // A failed background refetch keeps the form, with whatever is typed or shown in it.
   const failed = wrongType || !user || getErrorKind(error) === 'not-found';

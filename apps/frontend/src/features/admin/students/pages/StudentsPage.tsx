@@ -19,12 +19,14 @@ import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
 import { useUserRowActions } from '../../users/use-user-row-actions';
 import { STUDENTS_PAGE_SIZE, STUDENTS_SEARCH_MAX_LENGTH } from '../config/students.config';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('students');
 
 const TIPS = ['To block someone, set them to Inactive and reset their password.'];
 
 export function StudentsPage() {
+  usePageTitle('Students');
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
   const [schoolId] = list.id('schoolId');

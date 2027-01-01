@@ -1,6 +1,5 @@
-import { useLayoutEffect } from 'react';
 import { Menu } from 'lucide-react';
-import { Outlet, useLocation } from 'react-router';
+import { Outlet } from 'react-router';
 import { AccountMenu } from '@/components/AccountMenu';
 import { StudentSidebar } from './StudentSidebar';
 import { PortalSearch, type PortalSearchItem } from '@/components/PortalSearch';
@@ -10,8 +9,6 @@ import { PATHS } from '@/lib/paths';
 import { usePortalDrawer } from '@/lib/use-portal-drawer';
 import { PortalIcon } from '@/components/PortalIcon';
 import { useStudentDashboardAssignments, useStudentDashboardCourses } from '../queries';
-
-const APP_TITLE = 'STEAMX LMS';
 
 const PAGES: PortalSearchItem[] = [
   {
@@ -72,17 +69,7 @@ export function StudentLayout() {
   const { menuOpen, openMenu, closeMenu, menuButtonRef, mainRef } = usePortalDrawer({
     focusHeading: true,
   });
-  const { pathname } = useLocation();
   const searchableWork = useSearchableWork();
-
-  const section = PAGES.find(({ to }) => pathname === to || pathname.startsWith(`${to}/`))?.label;
-  // A layout effect, so that a page's own title, set in an effect, is not overwritten.
-  useLayoutEffect(() => {
-    document.title = section ? `${section} · ${APP_TITLE}` : APP_TITLE;
-    return () => {
-      document.title = APP_TITLE;
-    };
-  }, [section, pathname]);
 
   return (
     <div className="flex min-h-svh bg-white">

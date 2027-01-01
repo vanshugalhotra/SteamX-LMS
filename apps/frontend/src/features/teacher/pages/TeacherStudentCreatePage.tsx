@@ -8,12 +8,14 @@ import { DeliveryBlockedNotice } from '@/features/deliveries/components/Delivery
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { useDelivery, useInvalidateEnrollableStudents } from '@/features/deliveries/queries';
 import { PATHS } from '@/lib/paths';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function TeacherStudentCreatePage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const deliveryQuery = useDelivery(id);
   const delivery = deliveryQuery.data;
+  usePageTitle('Create student', delivery?.label ?? 'My deliveries');
   const enrollStudents = useEnrollDeliveryStudents();
   const refreshPicker = useInvalidateEnrollableStudents(id);
   const backToRoster = () => {

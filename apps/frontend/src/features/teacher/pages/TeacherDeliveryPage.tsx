@@ -9,6 +9,7 @@ import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useDelivery, useDeliveryReleaseOutline } from '@/features/deliveries/queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'Missing a lesson? STEAMX may have archived it. Students who already had it can still open it.',
@@ -22,6 +23,7 @@ export function TeacherDeliveryPage() {
   const deliveryQuery = useDelivery(id);
   const outlineQuery = useDeliveryReleaseOutline(id);
   const delivery = deliveryQuery.data;
+  usePageTitle(delivery?.label ?? 'Delivery', 'My deliveries');
   const outline = outlineQuery.data;
   const error = getLoadError(deliveryQuery) ?? getLoadError(outlineQuery);
   const retry = () => {

@@ -6,8 +6,10 @@ import { usePresetSchool } from '@/features/admin/schools/use-preset-school';
 import { getReturnPath } from '@/features/auth/model/redirects';
 import { PATHS } from '@/lib/paths';
 import { DeliveryForm } from '../components/DeliveryForm';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function DeliveryCreatePage() {
+  usePageTitle('Add delivery', 'Deliveries');
   const navigate = useNavigate();
   const { state } = useLocation() as { state: unknown };
   const backTo = getReturnPath(state) ?? PATHS.admin.deliveries;

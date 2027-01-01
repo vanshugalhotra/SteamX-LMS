@@ -147,6 +147,14 @@ beforeEach(() => {
 });
 
 describe('StudentLessonPage', () => {
+  it('names the tab after the lesson and its course', async () => {
+    renderLesson();
+
+    await waitFor(() => {
+      expect(document.title).toBe('Meet your robot · Robotics · STEAMX LMS');
+    });
+  });
+
   it('loads media through the delivery- and lesson-scoped student asset endpoint', async () => {
     const assetId = 'asset-1';
     mockedFetchContent.mockResolvedValue({

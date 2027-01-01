@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StateIcon } from '@/components/ui/state-icon';
 import { PATHS } from '@/lib/paths';
+import { usePageTitle } from '@/lib/use-page-title';
 
 interface Props {
   children: ReactNode;
@@ -10,6 +11,12 @@ interface Props {
 
 interface State {
   hasError: boolean;
+}
+
+/** A component, so that the class below can set the tab title through the hook. */
+function CrashTitle() {
+  usePageTitle('Something went wrong');
+  return null;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -28,6 +35,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+          <CrashTitle />
           <StateIcon icon={TriangleAlert} className="bg-danger-tint text-danger-ink" plain />
           <h1 className="text-xl font-semibold">Something went wrong</h1>
           <p className="max-w-sm text-sm text-neutral-600">

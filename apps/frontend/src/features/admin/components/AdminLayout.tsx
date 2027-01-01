@@ -1,24 +1,10 @@
-import { useEffect } from 'react';
-import { Outlet, useLocation } from 'react-router';
+import { Outlet } from 'react-router';
 import { usePortalDrawer } from '@/lib/use-portal-drawer';
-import { findNavItem } from '../nav';
 import { AdminHeader } from './AdminHeader';
 import { AdminSidebar } from './AdminSidebar';
 
-const APP_TITLE = 'STEAMX LMS';
-
 export function AdminLayout() {
   const { menuOpen, openMenu, closeMenu, menuButtonRef, mainRef } = usePortalDrawer();
-  const location = useLocation();
-  const section = findNavItem(location.pathname)?.label;
-
-  useEffect(() => {
-    document.title = section ? `${section} · ${APP_TITLE}` : APP_TITLE;
-    return () => {
-      document.title = APP_TITLE;
-    };
-  }, [section]);
-
   return (
     <div className="flex min-h-svh flex-col bg-white lg:flex-row">
       <a

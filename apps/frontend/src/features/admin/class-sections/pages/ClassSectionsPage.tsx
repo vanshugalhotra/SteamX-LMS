@@ -20,8 +20,10 @@ import {
 } from '../config/class-sections.config';
 import { classSectionLabel, type ClassSection } from '../model/types';
 import { useClassSections } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function ClassSectionsPage() {
+  usePageTitle('Classes');
   const navigate = useNavigate();
   // Kept here, not in the row: a refreshed list can drop the row while the dialog is open.
   const [deleting, setDeleting] = useState<ClassSection | null>(null);

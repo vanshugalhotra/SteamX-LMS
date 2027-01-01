@@ -17,12 +17,14 @@ import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
 import { useUserRowActions } from '../../users/use-user-row-actions';
 import { TEACHERS_PAGE_SIZE, TEACHERS_SEARCH_MAX_LENGTH } from '../config/teachers.config';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('teachers');
 
 const TIPS = ['Before you deactivate a teacher, add a replacement to their deliveries.'];
 
 export function TeachersPage() {
+  usePageTitle('Teachers');
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
   const [schoolId, setSchoolId] = list.id('schoolId');

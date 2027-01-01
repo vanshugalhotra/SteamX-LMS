@@ -52,6 +52,7 @@ import {
 } from '../model/details-form';
 import { useCreateDeliveryAssignment } from '../queries';
 import { useFinishCreate } from '../use-finish-create';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'Use only Single choice questions, or any mix of Text and File upload.',
@@ -307,6 +308,7 @@ export function TeacherAssignmentCreatePage() {
   const { id = '' } = useParams();
   const location = useLocation();
   const delivery = useDelivery(id);
+  usePageTitle('Create assignment', delivery.data?.label ?? 'My deliveries');
   const defaults = useAssignmentDefaults();
   const [view, setView] = useState<AssignmentEditorView>('build');
   const backTo =

@@ -20,6 +20,7 @@ import {
   ASSIGNMENT_TEMPLATES_PAGE_SIZE,
 } from '../config/assignment-templates.config';
 import { useAssignmentTemplates } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'Teachers can copy active assignments only. Check the questions and correct answers before you activate one.',
@@ -48,6 +49,7 @@ const toOptions = (records: { id: string; title: string }[] = []) =>
   records.map(({ id, title }) => ({ value: id, label: title }));
 
 export function AssignmentTemplatesPage() {
+  usePageTitle('Assignments');
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', ASSIGNMENT_TEMPLATE_STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', ASSIGNMENT_TEMPLATE_SORT_OPTIONS);

@@ -74,6 +74,19 @@ beforeEach(() => {
   mocks.useDeliveries.mockReturnValue(total(3));
 });
 
+describe('SchoolPage tab title', () => {
+  it('shows the school name once it has loaded', () => {
+    mocks.useSchool.mockReturnValue({ data: undefined, isPending: true, error: null });
+    const first = renderPage();
+    expect(document.title).toBe('School · Schools · STEAMX LMS');
+    first.unmount();
+
+    mocks.useSchool.mockReturnValue({ data: school, isPending: false, error: null });
+    renderPage();
+    expect(document.title).toBe('Greenfield Public School · Schools · STEAMX LMS');
+  });
+});
+
 describe('SchoolPage unused school delete', () => {
   it('deletes after confirmation and returns to the list', async () => {
     const user = userEvent.setup();

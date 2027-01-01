@@ -12,6 +12,7 @@ import { DeliverySetupHint } from '../components/DeliverySetupHint';
 import { DeliveryStudentsPanel } from '../components/DeliveryStudentsPanel';
 import { DeliveryTeachersPanel } from '../components/DeliveryTeachersPanel';
 import { useDelivery } from '@/features/deliveries/queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function DeliveryManagementPage() {
   const { id = '', kind = '' } = useParams();
@@ -21,6 +22,8 @@ export function DeliveryManagementPage() {
   const school = useSchool(delivery?.schoolId ?? '');
   const isTeacherPage = kind === 'teachers';
   const validKind = isTeacherPage || kind === 'students';
+  const tabName = isTeacherPage ? 'Teachers' : 'Students';
+  usePageTitle(validKind ? tabName : 'Page not found', delivery?.label ?? 'Deliveries');
 
   let content;
   if (validKind && isPending) {

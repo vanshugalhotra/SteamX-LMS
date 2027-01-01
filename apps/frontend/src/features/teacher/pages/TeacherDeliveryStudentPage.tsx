@@ -12,6 +12,7 @@ import { StudentHeader } from '@/features/teacher/students/components/StudentHea
 import { StudentLessons } from '@/features/teacher/students/components/StudentLessons';
 import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
+import { usePageTitle } from '@/lib/use-page-title';
 
 /** Assignments need the width; lessons sit beside them where there is room. */
 const columnsClass = 'grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]';
@@ -21,6 +22,7 @@ export function TeacherDeliveryStudentPage() {
   const progress = useStudentProgress(id, studentId);
   const delivery = useDelivery(id).data;
   const student = progress.data;
+  usePageTitle(student?.name ?? 'Student', delivery?.label ?? 'My deliveries');
   const error = getLoadError(progress);
   const backTo = getReturnPath(useLocation().state) ?? PATHS.teacher.deliveryStudents(id);
   const fromDashboard = isTeacherDashboard(backTo);

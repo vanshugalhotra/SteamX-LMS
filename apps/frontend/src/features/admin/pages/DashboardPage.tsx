@@ -3,6 +3,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { DashboardAttentionPanel } from '../dashboard/components/DashboardAttentionPanel';
 import { DashboardSummaryCards } from '../dashboard/components/DashboardSummaryCards';
 import { useAdminDashboardAttention, useAdminDashboardSummary } from '../dashboard/queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 function LoadingPanel({ label }: { label: string }) {
   return (
@@ -19,6 +20,7 @@ const TIPS = [
 ];
 
 export function DashboardPage() {
+  usePageTitle('Dashboard');
   const summaryQuery = useAdminDashboardSummary();
   const attentionQuery = useAdminDashboardAttention();
 

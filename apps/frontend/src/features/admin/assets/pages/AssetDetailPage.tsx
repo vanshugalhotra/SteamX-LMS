@@ -5,11 +5,13 @@ import { getReturnPath } from '@/features/auth/model/redirects';
 import { PATHS } from '@/lib/paths';
 import { AssetDetailView } from '../components/AssetDetailView';
 import { useAsset } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function AssetDetailPage() {
   const { id = '' } = useParams();
   const backTo = getReturnPath(useLocation().state) ?? PATHS.admin.assets;
   const { data: asset, isPending, error, refetch } = useAsset(id);
+  usePageTitle(asset?.title ?? 'Asset', 'Asset Library');
 
   if (isPending) {
     return (

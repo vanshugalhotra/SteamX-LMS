@@ -7,11 +7,13 @@ import { ClassSectionForm } from '../components/ClassSectionForm';
 import { ClassSectionFormLayout } from '../components/ClassSectionFormLayout';
 import { classSectionLabel } from '../model/types';
 import { useClassSection } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function ClassSectionEditPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { data: section, isPending, error, refetch } = useClassSection(id);
+  usePageTitle(section ? `Edit ${classSectionLabel(section)}` : 'Edit class', 'Classes');
   const schoolNames = useSchoolNames();
 
   let content;

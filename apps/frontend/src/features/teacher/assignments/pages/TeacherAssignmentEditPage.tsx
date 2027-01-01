@@ -59,6 +59,7 @@ import {
 import { toDateTimeLocal } from '@/lib/due-date';
 import type { DeliveryAssignmentDetail } from '../model/types';
 import { useDeliveryAssignment, useUpdateDeliveryAssignment } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'To correct questions on an open assignment, unpublish it first. This works only before the first submission.',
@@ -283,6 +284,10 @@ export function TeacherAssignmentEditPage() {
   const from = getReturnPath(location.state) ?? PATHS.teacher.deliveryAssignments(id);
   const assignment = useDeliveryAssignment(id, assignmentId);
   const delivery = useDelivery(id);
+  usePageTitle(
+    assignment.data ? `Edit ${assignment.data.title}` : 'Edit assignment',
+    delivery.data?.label ?? 'My deliveries',
+  );
   const defaults = useAssignmentDefaults();
   const [view, setView] = useState<AssignmentEditorView>('build');
   const status = assignment.data && ASSIGNMENT_STATUS[assignment.data.status];

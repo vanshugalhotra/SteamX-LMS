@@ -42,6 +42,12 @@ async function fillAndSubmit(steamxId: string, password: string) {
 }
 
 describe('LoginPage', () => {
+  it('names the tab "Sign in"', () => {
+    renderLogin();
+
+    expect(document.title).toBe('Sign in · STEAMX LMS');
+  });
+
   beforeEach(() => {
     loginApi.mockReset();
     env.VITE_MARKETING_URL = undefined;

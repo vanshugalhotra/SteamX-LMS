@@ -11,6 +11,7 @@ import { ACCESS_ENDED_MESSAGE, getCourseProblem } from '../model/course-problem'
 import type { StudentLearningCourse } from '../model/types';
 import { useAllStudentCourses, useStudentGradeHistory } from '../queries';
 import { loadingClass, pageClass } from '../components/student-styles';
+import { usePageTitle } from '@/lib/use-page-title';
 
 function CourseGrades({ course }: { course: StudentLearningCourse }) {
   const query = useStudentGradeHistory(course.deliveryId);
@@ -50,6 +51,7 @@ const TIPS = [
 ];
 
 export function StudentGradesPage() {
+  usePageTitle('Grades');
   const list = useUrlListParams();
   const [courseId, setCourseId] = list.id('course');
   const coursesQuery = useAllStudentCourses();

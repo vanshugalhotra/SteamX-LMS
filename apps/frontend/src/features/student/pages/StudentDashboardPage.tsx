@@ -14,6 +14,7 @@ import {
   useStudentDashboardRecentGrades,
 } from '../queries';
 import { loadingClass, pageClass, sectionTitleClass } from '../components/student-styles';
+import { usePageTitle } from '@/lib/use-page-title';
 
 interface SectionContentProps<T> {
   data: T | undefined;
@@ -93,6 +94,7 @@ function SectionHeader({
 const panelClass = 'min-w-0 overflow-hidden rounded-lg border border-border bg-white';
 
 export function StudentDashboardPage() {
+  usePageTitle('Dashboard');
   const courses = useStudentDashboardCourses();
   const assignments = useStudentDashboardAssignments();
   const grades = useStudentDashboardRecentGrades();

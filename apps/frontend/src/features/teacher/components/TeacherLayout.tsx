@@ -1,6 +1,5 @@
-import { useEffect } from 'react';
 import { Menu } from 'lucide-react';
-import { Outlet, useLocation, useMatch } from 'react-router';
+import { Outlet } from 'react-router';
 import { AccountMenu } from '@/components/AccountMenu';
 import { CalendarDate } from '@/components/CalendarDate';
 import { PortalIcon } from '@/components/PortalIcon';
@@ -10,8 +9,6 @@ import { PATHS } from '@/lib/paths';
 import { usePortalDrawer } from '@/lib/use-portal-drawer';
 import { useActiveTeacherDeliveries } from '../deliveries/queries';
 import { TeacherSidebar } from './TeacherSidebar';
-
-const APP_TITLE = 'STEAMX LMS';
 
 const PAGES: PortalSearchItem[] = [
   {
@@ -68,19 +65,7 @@ function listSearches(deliveries: Delivery[]): ListSearch[] {
 
 export function TeacherLayout() {
   const { menuOpen, openMenu, closeMenu, menuButtonRef, mainRef } = usePortalDrawer();
-  const { pathname } = useLocation();
-  const deliveryId = useMatch(`${PATHS.teacher.deliveries}/:id/*`)?.params.id;
   const deliveries = useActiveTeacherDeliveries().data ?? [];
-
-  const section =
-    deliveries.find(({ id }) => id === deliveryId)?.label ??
-    PAGES.find(({ to }) => pathname === to || pathname.startsWith(`${to}/`))?.label;
-  useEffect(() => {
-    document.title = section ? `${section} · ${APP_TITLE}` : APP_TITLE;
-    return () => {
-      document.title = APP_TITLE;
-    };
-  }, [section]);
 
   return (
     <div className="flex min-h-svh bg-white">

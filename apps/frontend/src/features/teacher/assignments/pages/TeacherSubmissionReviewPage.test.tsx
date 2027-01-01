@@ -266,6 +266,14 @@ beforeEach(() => {
 });
 
 describe('Teacher submission review', () => {
+  it('names the tab after the open student and the assignment', async () => {
+    renderAt(PATHS.teacher.teacherSubmissionDetail('delivery-1', 'assignment-1', 'submission-1'));
+
+    await waitFor(() => {
+      expect(document.title).toBe('Aarav Mehta · Robotics review · STEAMX LMS');
+    });
+  });
+
   it('warns that a resubmission deletes grades, and turns it off from here', async () => {
     const user = userEvent.setup();
     vi.mocked(updateDeliveryAssignment).mockResolvedValue(assignment);

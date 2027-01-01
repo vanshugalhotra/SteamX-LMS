@@ -3,8 +3,10 @@ import { PATHS } from '@/lib/paths';
 import { usePresetSchool } from '@/features/admin/schools/use-preset-school';
 import { UserFormLayout } from '../../users/components/UserFormLayout';
 import { TeacherForm } from '../components/TeacherForm';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function TeacherCreatePage() {
+  usePageTitle('Add teacher', 'Teachers');
   const navigate = useNavigate();
   const preset = usePresetSchool();
   const backToList = () => {

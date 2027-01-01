@@ -6,8 +6,10 @@ import { usePresetSchool } from '@/features/admin/schools/use-preset-school';
 import { SubscriptionForm } from '../components/SubscriptionForm';
 import { SubscriptionFormLayout } from '../components/SubscriptionFormLayout';
 import { useShowSavedTerm } from '../use-show-saved-term';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function SubscriptionCreatePage() {
+  usePageTitle('Add subscription', 'Subscriptions');
   const navigate = useNavigate();
   const backTo = getReturnPath(useLocation().state) ?? PATHS.admin.subscriptions;
   const showSavedTerm = useShowSavedTerm();

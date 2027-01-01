@@ -54,6 +54,7 @@ import { ResetCredentialDialog } from '@/features/admin/users/components/ResetCr
 import { ButtonLink } from '@/components/ui/button-link';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
+import { usePageTitle } from '@/lib/use-page-title';
 
 function StudentsRoster({ delivery }: { delivery: Delivery }) {
   const deliveryId = delivery.id;
@@ -330,6 +331,7 @@ export function TeacherDeliveryStudentsPage() {
   const { id = '' } = useParams();
   const deliveryQuery = useDelivery(id);
   const delivery = deliveryQuery.data;
+  usePageTitle('Students', delivery?.label ?? 'My deliveries');
   const loadError = getLoadError(deliveryQuery);
 
   let content;
