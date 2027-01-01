@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { PortalIcon } from '@/components/PortalIcon';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
@@ -48,6 +49,11 @@ export function BundleAssignmentList({
                 {showLink && ` · Linked to ${attachedToLabel(assignment)}`}
               </p>
             </div>
+            <ChevronRight
+              className="size-4 shrink-0 text-neutral-400 transition-colors group-hover:text-neutral-700 motion-reduce:transition-none"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           </div>
         </li>
       ))}
@@ -59,7 +65,7 @@ export function BundleAssignmentList({
 function BranchLine() {
   return (
     <span aria-hidden="true">
-      <span className="absolute top-0 left-8.5 h-1/2 w-5 rounded-bl-lg border-b border-l border-neutral-300" />
+      <span className="absolute top-0 left-8.5 h-1/2 w-5 border-b border-l border-neutral-300 group-last/branch:rounded-bl-lg" />
       <span className="absolute inset-y-0 left-8.5 border-l border-neutral-300 group-last/branch:hidden" />
     </span>
   );

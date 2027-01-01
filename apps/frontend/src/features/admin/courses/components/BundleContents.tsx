@@ -40,7 +40,8 @@ export function BundleContents({
           <li
             key={id}
             className={cn(
-              number === undefined && 'mt-1 border-t border-border pt-1 first:mt-0 first:border-t-0',
+              number === undefined &&
+                'mt-1 border-t border-border pt-1 first:mt-0 first:border-t-0',
             )}
           >
             <a
