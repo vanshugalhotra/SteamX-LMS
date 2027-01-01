@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { onlineManager, type QueryKey } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MutationObserver, onlineManager, type QueryKey } from '@tanstack/react-query';
 import { ApiError } from './api-client';
 import { queryClient } from './query-client';
 
@@ -17,21 +17,6 @@ describe('queryClient retry defaults', () => {
 
   it('does not retry mutations', () => {
     expect(queryClient.getDefaultOptions().mutations?.retry).toBe(false);
-  });
-
-  it('fails a change made offline instead of sending it later', async () => {
-    const mutationFn = vi.fn().mockRejectedValue(new ApiError(0, 'Offline'));
-    onlineManager.setOnline(false);
-    try {
-      const mutation = queryClient.getMutationCache().build(queryClient, { mutationFn });
-      void mutation.execute(undefined).catch(() => undefined);
-      await vi.waitFor(() => {
-        expect(mutation.state.status).toBe('error');
-      });
-    } finally {
-      onlineManager.setOnline(true);
-      queryClient.getMutationCache().clear();
-    }
   });
 
   it('refetches a query that failed for another reason', () => {
@@ -93,5 +78,35 @@ describe('queryClient retry defaults', () => {
       vi.useRealTimers();
       queryClient.removeQueries({ queryKey });
     }
+  });
+});
+
+describe('queryClient while the browser is offline', () => {
+  const offlineError = new ApiError(0, 'Network error');
+
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    queryClient.clear();
+  });
+
+  it('fails a load instead of waiting for the connection', async () => {
+    onlineManager.setOnline(false);
+
+    const load = queryClient.query({
+      queryKey: ['offline-load'],
+      queryFn: () => Promise.reject(offlineError),
+      retry: false,
+    });
+
+    await expect(load).rejects.toBe(offlineError);
+  });
+
+  it('fails a save instead of sending it later', async () => {
+    onlineManager.setOnline(false);
+    const save = new MutationObserver(queryClient, {
+      mutationFn: () => Promise.reject(offlineError),
+    });
+
+    await expect(save.mutate()).rejects.toBe(offlineError);
   });
 });
