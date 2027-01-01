@@ -42,7 +42,8 @@ Module rules (read before you change that module):
 | -------------------------------------------------------------------------- | ----------------------------------------------------- |
 | [Infrastructure](./operations/infrastructure.md)                           | You need to know what runs in AWS, roles, backups     |
 | [Deployment runbook](./operations/runbooks/deployment.md)                  | Deploying, stopping or tearing down staging; rollback |
-| [Logging](./operations/logging.md)                                         | Tracing a user report, reading an alarm, adding logs  |
+| [Log lookup](./operations/runbooks/log-lookup.md)                          | A user reported a problem and you need the cause      |
+| [Logging](./operations/logging.md)                                         | Adding logs, log levels, alarm queries                |
 | [Alarms](./operations/runbooks/alarms.md)                                  | An alarm email arrived; alert setup and contacts      |
 | [Backup and restore](./operations/runbooks/backup-restore.md)              | Restoring the database or a deleted file; drill       |
 | [Edge protection](./operations/edge-protection.md)                         | A school is blocked, or WAF limits change             |
