@@ -6,16 +6,16 @@ import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
+import { PeriodFilter } from '@/components/list/PeriodFilter';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { useAnySchoolSearch, useSchoolNames } from '@/features/admin/schools/queries';
+import { periodDays, PERIODS, type Period } from '@/lib/period';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { AuditLogDialog } from '../components/AuditLogDialog';
-import { PeriodFilter } from '../components/PeriodFilter';
 import { getAuditLogColumns } from '../config/audit-log-columns';
 import { AUDIT_LOGS_PAGE_SIZE, EVENT_FILTERS, TARGET_FILTERS } from '../config/audit-logs.config';
-import { periodDays, PERIODS, type Period } from '../model/audit-period';
 import type { AuditEvent, AuditLog, AuditLogListParams } from '../model/types';
 import { useAuditLogs } from '../queries';
 

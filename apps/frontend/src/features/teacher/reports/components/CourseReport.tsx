@@ -1,16 +1,16 @@
 /** All students against all assignments of one delivery. */
-import type { Delivery, DeliveryGrades } from '@/features/deliveries/model/types';
-import { formatDate } from '@/lib/date-helper';
-import { cn } from '@/lib/utils';
-import { cellLabel, gradeLabel, splitColumns } from '../model/report-text';
 import {
   reportCellClass,
   reportHeadClass,
-  ReportPage,
-  ReportResult,
   ReportSummary,
   reportTableClass,
-} from './ReportPage';
+} from '@/components/ReportPage';
+import type { Delivery, DeliveryGrades } from '@/features/deliveries/model/types';
+import { formatDate } from '@/lib/date-helper';
+import { splitColumns } from '@/lib/split-columns';
+import { cn } from '@/lib/utils';
+import { cellLabel, gradeLabel } from '../model/report-text';
+import { DeliveryReportPage, ReportResult } from './DeliveryReportPage';
 
 /** What fits across A4 landscape beside the names and averages. */
 const ASSIGNMENTS_PER_TABLE = 8;
@@ -28,7 +28,11 @@ export function CourseReport({
   const parts = splitColumns(assignments, ASSIGNMENTS_PER_TABLE);
 
   return (
-    <ReportPage title="Course grades" subtitle={className ?? 'All classes'} delivery={delivery}>
+    <DeliveryReportPage
+      title="Course grades"
+      subtitle={className ?? 'All classes'}
+      delivery={delivery}
+    >
       <ReportSummary
         items={[
           ['Class average', classAverage ? gradeLabel(classAverage) : 'No grades yet'],
@@ -107,6 +111,6 @@ export function CourseReport({
         Averages count graded work only. Missing: past the due date with nothing submitted. A dash:
         no grade, or the assignment does not count for the student.
       </p>
-    </ReportPage>
+    </DeliveryReportPage>
   );
 }

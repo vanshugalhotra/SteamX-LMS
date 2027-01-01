@@ -1,15 +1,14 @@
 /** Report card of one student in one delivery. Made to be handed out, so unopened quiz scores stay off. */
-import type { Delivery, StudentProgressDetail } from '@/features/deliveries/model/types';
-import { formatDate } from '@/lib/date-helper';
-import { cardGradeLabel, gradeLabel, sortByDueDate } from '../model/report-text';
 import {
   reportCellClass,
   reportHeadClass,
-  ReportPage,
-  ReportResult,
   ReportSummary,
   reportTableClass,
-} from './ReportPage';
+} from '@/components/ReportPage';
+import type { Delivery, StudentProgressDetail } from '@/features/deliveries/model/types';
+import { formatDate } from '@/lib/date-helper';
+import { cardGradeLabel, gradeLabel, sortByDueDate } from '../model/report-text';
+import { DeliveryReportPage, ReportResult } from './DeliveryReportPage';
 
 export function StudentReport({
   delivery,
@@ -24,7 +23,7 @@ export function StudentReport({
   const completed = lessons.filter((lesson) => lesson.completed).length;
 
   return (
-    <ReportPage
+    <DeliveryReportPage
       title={student.name}
       subtitle="Report card"
       delivery={delivery}
@@ -89,6 +88,6 @@ export function StudentReport({
       <p className="text-xs text-neutral-600">
         The average counts graded work only. Missing: past the due date with nothing submitted.
       </p>
-    </ReportPage>
+    </DeliveryReportPage>
   );
 }

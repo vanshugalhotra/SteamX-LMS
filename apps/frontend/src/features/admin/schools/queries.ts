@@ -13,8 +13,10 @@ import {
   updateSchool,
   updateSchoolStatus,
   fetchSchool,
+  fetchSchoolReport,
   purgeSchool,
 } from './api/api';
+import type { ReportPeriod } from './model/school-report';
 import { type SchoolInput, type SchoolListParams, type SchoolStatus } from './model/types';
 import { refreshAfterDelete } from '@/lib/refresh-after-delete';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
@@ -26,6 +28,7 @@ export const schoolKeys = {
   lists: () => [...schoolKeys.all, 'list'] as const,
   list: (params: SchoolListParams) => [...schoolKeys.lists(), params] as const,
   detail: (id: string) => [...schoolKeys.all, 'detail', id] as const,
+  report: (id: string, period: ReportPeriod) => [...schoolKeys.all, 'report', id, period] as const,
 };
 
 export function useSchool(id: string) {
@@ -33,6 +36,16 @@ export function useSchool(id: string) {
     queryKey: schoolKeys.detail(id),
     queryFn: () => fetchSchool(id),
     enabled: id !== '',
+  });
+}
+
+export function useSchoolReport(id: string, period: ReportPeriod, enabled: boolean) {
+  return useQuery({
+    queryKey: schoolKeys.report(id, period),
+    queryFn: () => fetchSchoolReport(id, period),
+    enabled,
+    // Built from other records, whose changes don't refresh it.
+    staleTime: 0,
   });
 }
 

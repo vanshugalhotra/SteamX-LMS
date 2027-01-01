@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { periodDays } from './audit-period';
+import { periodDays } from './period';
 
 it('counts today as one of the days', () => {
   const now = new Date(2027, 0, 3, 23, 30);

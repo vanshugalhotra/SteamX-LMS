@@ -84,6 +84,7 @@ Only unused records can be deleted, and a delete can't be undone.
 - Setting a school to Inactive blocks all its users at once. Its subscription dates keep running.
 - Create classes before you add students.
 - Use one naming style. "Grade 8" and "8" become two classes.
+- The school report counts lessons teachers marked as taught, on the day they marked them. A lesson nobody marked shows as not taught, and a mark made late falls in the later period.
 
 ## Users and passwords
 
