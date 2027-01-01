@@ -28,7 +28,11 @@ export const PATHS = {
     courseNew: `${ADMIN_BASE}/courses/new`,
     courseEdit: (id: string) => `${ADMIN_BASE}/courses/${id}/edit`,
     courseCurriculum: (id: string) => `${ADMIN_BASE}/courses/${id}/curriculum`,
+    /** What a school gets with the course. */
+    coursePublished: (id: string) => `${ADMIN_BASE}/courses/${id}/published`,
     lessonEdit: (id: string) => `${ADMIN_BASE}/lessons/${id}/edit`,
+    /** The same page, opened on its Preview view. */
+    lessonPreview: (id: string) => `${ADMIN_BASE}/lessons/${id}/edit?view=preview`,
     deliveries: `${ADMIN_BASE}/deliveries`,
     assignmentTemplates: `${ADMIN_BASE}/assignments`,
     assignmentTemplateNew: `${ADMIN_BASE}/assignments/new`,

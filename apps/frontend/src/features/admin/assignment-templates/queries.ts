@@ -13,7 +13,11 @@ import {
   updateAssignmentTemplate,
   updateAssignmentTemplateStatus,
 } from './api/api';
-import { fetchAssignmentTemplate, fetchAssignmentTemplates } from '@/features/assignments/api/api';
+import {
+  fetchAllCourseAssignmentTemplates,
+  fetchAssignmentTemplate,
+  fetchAssignmentTemplates,
+} from '@/features/assignments/api/api';
 export { useAssignmentDefaults } from '@/features/assignments/queries';
 import type {
   AssignmentTemplateListParams,
@@ -25,6 +29,7 @@ export const assignmentTemplateKeys = {
   all: ['assignment-templates'] as const,
   list: (params: AssignmentTemplateListParams) =>
     [...assignmentTemplateKeys.all, 'list', params] as const,
+  course: (courseId: string) => [...assignmentTemplateKeys.all, 'course', courseId] as const,
   detail: (id: string) => [...assignmentTemplateKeys.all, 'detail', id] as const,
 };
 
@@ -38,6 +43,14 @@ export function assignmentTemplatesQueryOptions(params: AssignmentTemplateListPa
 
 export function useAssignmentTemplates(params: AssignmentTemplateListParams) {
   return useQuery(assignmentTemplatesQueryOptions(params));
+}
+
+export function useCourseAssignmentTemplates(courseId: string) {
+  return useQuery({
+    queryKey: assignmentTemplateKeys.course(courseId),
+    queryFn: () => fetchAllCourseAssignmentTemplates(courseId),
+    enabled: courseId !== '',
+  });
 }
 
 export function useAssignmentTemplate(id: string) {

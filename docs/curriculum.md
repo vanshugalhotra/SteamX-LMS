@@ -85,6 +85,17 @@ audience filter. Admin only: `releaseCount` covers all schools. Each lesson has 
   a delivery whose subscription expired still counts.
 - `blockCount`: top-level blocks. A two-column block counts as one. `0` means the lesson is empty.
 
+The admin page `/admin/courses/:id/published` shows what a school gets. It uses this outline and
+`GET /assignment-templates?courseId=`, and filters in the browser:
+
+- A published course shows only `ACTIVE` modules, lessons and templates.
+- A draft course also shows drafts, and an archived course also shows archived content, with a
+  warning on top.
+- A template appears under its lesson, its module or the course. One linked to a lesson or module
+  that is not shown is listed separately, because teachers can still copy it while it is `ACTIVE`.
+
+It is the course as it is now, not a saved version. Students still see only released lessons.
+
 ## Course list
 
 `GET /courses`: `q` matches the title; filter `status`; sort `title` (default), `created` or `updated`.

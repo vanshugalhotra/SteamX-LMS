@@ -36,15 +36,17 @@ export function LessonEditor({
   lesson,
   content,
   location,
+  initialView = 'edit',
   onReload,
 }: {
   lesson: Lesson;
   content: LessonContent;
   location?: LessonLocation;
+  initialView?: LessonEditorView;
   onReload: () => void;
 }) {
   const editor = useLessonEditor(lesson, content);
-  const [view, setView] = useState<LessonEditorView>('edit');
+  const [view, setView] = useState<LessonEditorView>(initialView);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [reloadOpen, setReloadOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(content.blocks.at(0)?.id ?? null);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
 import { PATHS } from '@/lib/paths';
 import { toastError } from '@/lib/toast-error';
@@ -15,6 +15,7 @@ export function LessonEditorPage() {
 }
 
 function LessonEditorLoader({ id }: { id: string }) {
+  const [searchParams] = useSearchParams();
   const lesson = useLesson(id);
   const content = useLessonContent(id);
   // Breadcrumb, neighbours and publish state; content can be edited without them.
@@ -60,6 +61,10 @@ function LessonEditorLoader({ id }: { id: string }) {
         lesson={lesson.data}
         content={content.data}
         location={locateLesson(outline.data, lesson.data.id)}
+        // Only when the page opens: Reload happens while editing and should stay there.
+        initialView={
+          reloadCount === 0 && searchParams.get('view') === 'preview' ? 'preview' : 'edit'
+        }
         onReload={() => {
           void reload();
         }}
