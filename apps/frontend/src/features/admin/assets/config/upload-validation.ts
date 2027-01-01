@@ -1,6 +1,5 @@
 import { formatFileSize } from '@/lib/file-size';
 import type { SupportedAssetType } from '../model/types';
-import {} from './assets.config';
 
 const MIB = 1024 * 1024;
 const MIN_UPLOAD_BYTES = 16;

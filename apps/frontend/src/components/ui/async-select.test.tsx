@@ -23,4 +23,16 @@ describe('AsyncSelect', () => {
     await user.keyboard('{Enter}');
     expect(onChange).toHaveBeenCalledWith('school-1');
   });
+
+  // The API answers 400 to a longer search, which looks like a failed load.
+  it('cuts pasted text to the longest search the API accepts', async () => {
+    const user = userEvent.setup();
+    const useSearch = vi.fn(() => ({ options: [], isPending: false, isError: false }));
+    render(<AsyncSelect aria-label="School" value="" onChange={vi.fn()} useSearch={useSearch} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'School' }));
+    await user.paste('a'.repeat(120));
+
+    expect(useSearch).toHaveBeenLastCalledWith('a'.repeat(100), '');
+  });
 });

@@ -193,7 +193,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
     'A file upload is not complete yet. Wait for it to finish, or retry the file.',
   SUBMISSION_GRADE_INVALID: 'The grade is invalid. Review the grade and try again.',
   SUBMISSION_CHANGED:
-    'This submission changed while it was being submitted. Refresh the assignment and try again.',
+    'The student resubmitted this work. Review the latest answers before grading.',
   // The backend sends this for every rejected session too; the login form overrides it.
   AUTHENTICATION_FAILED: 'Your session has expired. Please sign in again.',
   CANNOT_DELETE_SELF: "You can't delete your own account.",

@@ -1,5 +1,6 @@
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { ChevronDown, X, type LucideIcon } from 'lucide-react';
+import { LIST_SEARCH_MAX_LENGTH } from '@/lib/use-url-list-params';
 import { cn } from '@/lib/utils';
 import { Input } from './input';
 
@@ -60,7 +61,7 @@ export function AsyncSelect({
   icon: Icon,
   emptyText = 'No results found.',
   className,
-  maxLength = 120,
+  maxLength = LIST_SEARCH_MAX_LENGTH,
   disabled,
   ...aria
 }: AsyncSelectProps) {
