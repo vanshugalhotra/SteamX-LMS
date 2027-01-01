@@ -2,8 +2,9 @@ import { scrollToElement } from '@/lib/scroll';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
-import pdfRendererUrl from 'pdfjs-dist/build/pdf.renderer.min.mjs?url';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+// The legacy build: the normal one fails on browsers older than about February 2026. All three files must match.
+import pdfRendererUrl from 'pdfjs-dist/legacy/build/pdf.renderer.min.mjs?url';
+import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -138,7 +139,7 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
         const identity = await resolveWatermarkIdentity(accessResponse, controller.signal);
         if (requestVersionRef.current !== requestVersion) return;
 
-        const pdfjs = await import('pdfjs-dist');
+        const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
         if (requestVersionRef.current !== requestVersion) return;
         pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
         pdfjs.GlobalWorkerOptions.rendererSrc = pdfRendererUrl;
@@ -196,7 +197,7 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
           destroyLoadingTask();
           return;
         }
-        const pdfjs = await import('pdfjs-dist');
+        const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
         nextTask = pdfjs.getDocument({
           url: response.url,
           withCredentials: true,
