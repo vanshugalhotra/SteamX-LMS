@@ -24,11 +24,11 @@ import {
   activeUserSql,
 } from '../../entitlement/status-rules.js';
 import {
-  ATTENTION_LIST_LIMIT,
   EXPIRING_WINDOW_DAYS,
   RECENTLY_EXPIRED_WINDOW_DAYS,
   SETUP_GRACE_DAYS,
-} from '../dashboard.constants.js';
+} from '../../config/app-constants.js';
+import { ATTENTION_LIST_LIMIT } from '../dashboard.constants.js';
 import type {
   AdminSummary,
   AttentionList,

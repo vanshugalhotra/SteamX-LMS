@@ -14,6 +14,7 @@ export const PATHS = {
     schools: `${ADMIN_BASE}/schools`,
     schoolNew: `${ADMIN_BASE}/schools/new`,
     schoolView: (id: string) => `${ADMIN_BASE}/schools/${id}`,
+    schoolReport: (id: string) => `${ADMIN_BASE}/schools/${id}/report`,
     schoolEdit: (id: string) => `${ADMIN_BASE}/schools/${id}/edit`,
     teachers: `${ADMIN_BASE}/teachers`,
     teacherNew: `${ADMIN_BASE}/teachers/new`,
