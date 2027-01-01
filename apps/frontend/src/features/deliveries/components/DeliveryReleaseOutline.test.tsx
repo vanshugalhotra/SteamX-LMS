@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   unreleaseLesson: vi.fn(),
   unreleaseModule: vi.fn(),
   releaseModule: vi.fn(),
+  setTaught: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
 
@@ -42,6 +43,7 @@ vi.mock('../queries', () => ({
     mutateAsync: mocks.releaseModule,
     isPending: mocks.releaseModulePending,
   }),
+  useSetLessonTaught: () => ({ mutateAsync: mocks.setTaught, isPending: false }),
 }));
 
 import { DeliveryReleaseOutline } from './DeliveryReleaseOutline';
@@ -116,6 +118,48 @@ describe('DeliveryReleaseOutline release controls', () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith('1 lesson released');
   });
 
+  it('marks any lesson as taught, also a teacher-only one, and undoes it', async () => {
+    const user = userEvent.setup();
+    mocks.setTaught.mockReset().mockResolvedValue(undefined);
+    const [module] = releaseOutlineFixture.modules;
+    const taughtAt = '2026-12-02T12:00:00.000Z';
+    render(
+      <DeliveryReleaseOutline
+        deliveryId="delivery-1"
+        outline={{
+          modules: [
+            {
+              ...module,
+              taughtCount: 1,
+              lessons: module.lessons.map((lesson) =>
+                lesson.id === 'unreleased-lesson' ? { ...lesson, taughtAt } : lesson,
+              ),
+            },
+          ],
+        }}
+        colors={colors}
+      />,
+    );
+
+    expect(screen.getByText('1 of 4 lessons taught')).toBeInTheDocument();
+    expect(screen.getByText(formatDate(taughtAt))).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mark as taught: Teacher lab notes' }));
+    expect(mocks.setTaught).toHaveBeenLastCalledWith({
+      deliveryId: 'delivery-1',
+      lessonId: 'teacher-lesson',
+      taught: true,
+    });
+    await user.click(screen.getByRole('button', { name: 'Undo taught: What plants need' }));
+    expect(mocks.setTaught).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole('button', { name: 'Confirm Mark as not taught' }));
+    expect(mocks.setTaught).toHaveBeenLastCalledWith({
+      deliveryId: 'delivery-1',
+      lessonId: 'unreleased-lesson',
+      taught: false,
+    });
+  });
+
   it('disables release and unrelease while blocked or working', async () => {
     const user = userEvent.setup();
     const { unmount } = renderOutline(true);
@@ -126,6 +170,9 @@ describe('DeliveryReleaseOutline release controls', () => {
       for (const control of switches) expect(control).toHaveAttribute('aria-disabled', 'true');
     };
     expectAllDisabled();
+    for (const button of screen.getAllByRole('button', { name: /^Mark as taught/ })) {
+      expect(button).toBeDisabled();
+    }
     unmount();
 
     mocks.releaseModulePending = true;

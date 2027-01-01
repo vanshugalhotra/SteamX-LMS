@@ -255,6 +255,18 @@ export const ACCESS_MATRIX: MatrixRow[] = [
     expect: deliveryScoped({ admin: 200, teacher: 200 }),
   },
 
+  // Lessons marked as taught
+  {
+    route: 'PUT /deliveries/:id/teachings/lessons/:lessonId',
+    params: (ids) => ({ id: ids.delivery, lessonId: ids.lesson }),
+    expect: deliveryScoped({ admin: 200, teacher: 200 }),
+  },
+  {
+    route: 'DELETE /deliveries/:id/teachings/lessons/:lessonId',
+    params: (ids) => ({ id: ids.delivery, lessonId: ids.lesson }),
+    expect: deliveryScoped({ admin: 204, teacher: 204 }),
+  },
+
   // Delivery assignments (assignment.manage is teacher-only)
   {
     route: 'POST /deliveries/:id/assignments',

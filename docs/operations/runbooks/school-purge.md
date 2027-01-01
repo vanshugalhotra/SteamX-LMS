@@ -7,9 +7,8 @@ Purge removes a school permanently. The only undo is a database restore, and non
 ## What it deletes
 
 All of the school's users, profiles, class sections, subscriptions, deliveries, stints, releases,
-enrollments, completions, assignments, submissions and files, its audit entries, then the school row. One
-`school.purged` audit entry is written afterwards. Central content
-(courses, lessons, assets, templates) and platform staff are kept. The school code and the SteamX
+taught marks, enrollments, completions, assignments, submissions and files, its audit entries, then the
+school row. One `school.purged` audit entry is written afterwards. Central content (courses, lessons, assets, templates) and platform staff are kept. The school code and the SteamX
 IDs become reusable afterwards.
 
 ## Steps

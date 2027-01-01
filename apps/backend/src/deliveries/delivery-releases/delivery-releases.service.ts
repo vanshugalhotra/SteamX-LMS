@@ -16,6 +16,7 @@ import {
 } from '../../common/errors/prisma-error.js';
 import { DeliveryEntitlementService } from '../../entitlement/delivery-entitlement.service.js';
 import { DeliveryAccessService } from '../../access/delivery-access.service.js';
+import { DeliveryTeachingsRepository } from '../delivery-teachings/delivery-teachings.repository.js';
 import { getLessonReleaseIneligibilityReason } from './delivery-release-eligibility.js';
 import { DeliveryReleasesRepository } from './delivery-releases.repository.js';
 import type {
@@ -31,6 +32,7 @@ export class DeliveryReleasesService {
   constructor(
     private readonly deliveryAccess: DeliveryAccessService,
     private readonly releases: DeliveryReleasesRepository,
+    private readonly teachings: DeliveryTeachingsRepository,
     private readonly deliveryEntitlement: DeliveryEntitlementService,
     private readonly audit: AuditService,
     private readonly logger: PinoLogger,
@@ -39,7 +41,7 @@ export class DeliveryReleasesService {
   }
 
   /**
-   * Builds the visible delivery's active course outline and each lesson's release eligibility/state.
+   * Builds the visible delivery's active course outline and each lesson's release and taught state.
    * @param actor Authenticated actor used to resolve delivery and teacher visibility.
    * @param deliveryId Delivery whose outline is requested.
    * @returns Active modules and lessons with aggregate and per-lesson release state.
@@ -49,8 +51,14 @@ export class DeliveryReleasesService {
     const delivery = await this.deliveryAccess.load(actor, deliveryId);
     const modules = await this.releases.findActiveOutline(delivery.courseId);
     const lessonIds = modules.flatMap(({ lessons }) => lessons.map(({ id }) => id));
-    const releaseRows = await this.releases.findMany(delivery.id, lessonIds);
+    const [releaseRows, teachingRows] = await Promise.all([
+      this.releases.findMany(delivery.id, lessonIds),
+      this.teachings.findMany(delivery.id, lessonIds),
+    ]);
     const releasesByLessonId = new Map(releaseRows.map((release) => [release.lessonId, release]));
+    const taughtAtByLessonId = new Map(
+      teachingRows.map(({ lessonId, taughtAt }) => [lessonId, taughtAt]),
+    );
     return {
       modules: modules.map((module) => {
         const eligibleLessons = module.lessons.filter(
@@ -73,6 +81,7 @@ export class DeliveryReleasesService {
           releaseState,
           releasedCount,
           releasableLessonCount,
+          taughtCount: module.lessons.filter(({ id }) => taughtAtByLessonId.has(id)).length,
           lessons: module.lessons.map((lesson) => {
             const release = releasesByLessonId.get(lesson.id);
             return {
@@ -83,6 +92,7 @@ export class DeliveryReleasesService {
               released: release !== undefined,
               releasedAt: release?.releasedAt ?? null,
               releasable: getLessonReleaseIneligibilityReason(lesson, module.status) === undefined,
+              taughtAt: taughtAtByLessonId.get(lesson.id) ?? null,
             };
           }),
         };

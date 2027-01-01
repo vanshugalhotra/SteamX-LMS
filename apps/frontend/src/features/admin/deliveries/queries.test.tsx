@@ -80,6 +80,7 @@ const releaseOutlineResponse: ReleaseOutlineResponse = {
       releaseState: 'NONE',
       releasedCount: 0,
       releasableLessonCount: 1,
+      taughtCount: 0,
       lessons: [
         {
           id: 'lesson-id',
@@ -89,6 +90,7 @@ const releaseOutlineResponse: ReleaseOutlineResponse = {
           released: false,
           releasedAt: null,
           releasable: true,
+          taughtAt: null,
         },
       ],
     },

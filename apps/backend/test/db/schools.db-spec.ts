@@ -71,6 +71,7 @@ describe('purge_school (database)', () => {
       submission_answers: 1,
       submissions: 1,
       assignments: 1,
+      delivery_lesson_teachings: 1,
       users: 2,
       class_sections: 1,
       schools: 1,
@@ -446,6 +447,15 @@ async function seedPurgeFixture(prisma: PrismaService) {
       deliveryId: delivery.id,
       courseId: course.id,
       lessonId: lesson.id,
+    },
+  });
+  await prisma.deliveryLessonTeaching.create({
+    data: {
+      schoolId: schoolA.id,
+      deliveryId: delivery.id,
+      courseId: course.id,
+      lessonId: lesson.id,
+      taughtById: teacher.id,
     },
   });
   await prisma.lessonCompletion.create({

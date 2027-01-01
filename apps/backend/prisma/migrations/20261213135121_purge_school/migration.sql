@@ -15,6 +15,7 @@ DECLARE
   v_assignments integer := 0;
   v_lesson_completions integer := 0;
   v_delivery_lesson_releases integer := 0;
+  v_delivery_lesson_teachings integer := 0;
   v_delivery_enrollments integer := 0;
   v_delivery_teachers integer := 0;
   v_deliveries integer := 0;
@@ -94,6 +95,10 @@ BEGIN
   WHERE school_id = p_school_id;
   GET DIAGNOSTICS v_delivery_lesson_releases = ROW_COUNT;
 
+  DELETE FROM public.delivery_lesson_teachings
+  WHERE school_id = p_school_id;
+  GET DIAGNOSTICS v_delivery_lesson_teachings = ROW_COUNT;
+
   DELETE FROM public.delivery_enrollments
   WHERE school_id = p_school_id;
   GET DIAGNOSTICS v_delivery_enrollments = ROW_COUNT;
@@ -154,6 +159,7 @@ BEGIN
     'assignments', v_assignments,
     'lesson_completions', v_lesson_completions,
     'delivery_lesson_releases', v_delivery_lesson_releases,
+    'delivery_lesson_teachings', v_delivery_lesson_teachings,
     'delivery_enrollments', v_delivery_enrollments,
     'delivery_teachers', v_delivery_teachers,
     'deliveries', v_deliveries,

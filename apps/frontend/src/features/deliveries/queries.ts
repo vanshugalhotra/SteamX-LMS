@@ -20,6 +20,7 @@ import {
   fetchStudentProgressList,
   releaseDeliveryLesson,
   releaseDeliveryModule,
+  setLessonTaught,
   unreleaseDeliveryLesson,
 } from './api/api';
 import type { DeliveryListParams, StudentProgressListParams } from './model/types';
@@ -166,6 +167,19 @@ export function useUnreleaseDeliveryLesson() {
     mutationFn: ({ deliveryId, lessonId }: { deliveryId: string; lessonId: string }) =>
       unreleaseDeliveryLesson(deliveryId, lessonId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: refreshAfterRefusal,
+  });
+}
+
+/** Only the outline shows it: it changes no student progress. */
+export function useSetLessonTaught() {
+  const queryClient = useQueryClient();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
+  return useMutation({
+    mutationFn: (change: { deliveryId: string; lessonId: string; taught: boolean }) =>
+      setLessonTaught(change.deliveryId, change.lessonId, change.taught),
+    onSuccess: (_data, { deliveryId }) =>
+      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.releaseOutline(deliveryId) }),
     onError: refreshAfterRefusal,
   });
 }

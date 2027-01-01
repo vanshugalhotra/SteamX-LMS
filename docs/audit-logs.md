@@ -5,7 +5,7 @@ Admins read it on the Audit log page, or at `GET /audit-logs` (`audit.read`, pla
 
 ## What is recorded
 
-- Users, schools, class sections, subscriptions, deliveries (teachers, students, releases), courses,
+- Users, schools, class sections, subscriptions, deliveries (teachers, students, releases, taught lessons), courses,
   modules, lessons, assets, assignment templates, assignments and grades. The full list of actions is
   `audit-actions.ts`.
 - `changes` holds only the fields that changed: `{ "endDate": { "old": "2026-12-31", "new": "2027-03-31" } }`.

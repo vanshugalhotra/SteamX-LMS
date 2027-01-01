@@ -173,10 +173,11 @@ export const API_ERROR = {
   }),
 
   ...defineErrors({
-    // Deliveries: release
+    // Deliveries: release and teaching
     LESSON_NOT_FOUND: notFound('Lesson', 'the delivery course'),
     MODULE_NOT_FOUND: notFound('Module', 'the delivery course'),
     LESSON_NOT_RELEASABLE: 'Lesson is not eligible for release',
+    LESSON_NOT_ACTIVE: notActive('Lesson'),
     MODULE_NOT_ACTIVE: notActive('Module'),
   }),
 

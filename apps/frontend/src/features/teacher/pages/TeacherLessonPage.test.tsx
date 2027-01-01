@@ -19,6 +19,7 @@ vi.mock('@/features/deliveries/queries', () => ({
   useDelivery: mocks.useDelivery,
   useReleaseDeliveryLesson: () => ({ mutateAsync: mocks.release, isPending: false }),
   useUnreleaseDeliveryLesson: () => ({ mutateAsync: mocks.unrelease, isPending: false }),
+  useSetLessonTaught: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('../lessons/queries', () => ({ useTeacherLessonOutline: mocks.useOutline }));
 vi.mock('@/features/student/queries', () => ({ useStudentLessonContent: mocks.useContent }));
@@ -36,6 +37,7 @@ const lessons = [
     audience: 'TEACHER_ONLY',
     released: false,
     releasable: false,
+    taughtAt: null,
     moduleId: 'm1',
     modulePosition: 1,
   },
@@ -46,6 +48,7 @@ const lessons = [
     audience: 'STUDENT',
     released: false,
     releasable: true,
+    taughtAt: null,
     moduleId: 'm1',
     modulePosition: 1,
   },
@@ -56,6 +59,7 @@ const lessons = [
     audience: 'STUDENT',
     released: true,
     releasable: true,
+    taughtAt: null,
     moduleId: 'm2',
     modulePosition: 2,
   },

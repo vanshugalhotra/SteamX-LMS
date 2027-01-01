@@ -116,3 +116,14 @@ export function releaseDeliveryModule(deliveryId: string, moduleId: string) {
     method: 'POST',
   });
 }
+
+/** PUT or DELETE /deliveries/:id/teachings/lessons/:lessonId */
+export async function setLessonTaught(
+  deliveryId: string,
+  lessonId: string,
+  taught: boolean,
+): Promise<void> {
+  await apiFetch<unknown>(DELIVERY_ENDPOINTS.taughtLesson(deliveryId, lessonId), {
+    method: taught ? 'PUT' : 'DELETE',
+  });
+}

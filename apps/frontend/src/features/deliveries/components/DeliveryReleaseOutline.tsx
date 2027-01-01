@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Check, ChevronDown, EyeOff, Layers, Presentation } from 'lucide-react';
+import { Check, ChevronDown, EyeOff, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { CourseTint } from '@/components/course/CourseTint';
 import type { CourseThumbnailStyle } from '@/components/course/course-thumbnails';
 import { ActionMenu } from '@/components/ui/action-menu';
-import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import { stretchedLinkClass } from '@/components/ui/stretched-link';
@@ -19,6 +18,11 @@ import { useReleaseDeliveryModule, useUnreleaseDeliveryModule } from '../queries
 import type { ReleaseLesson, ReleaseModule, ReleaseOutlineResponse } from '../model/types';
 import { DeliveryStudentLessonProgress } from './DeliveryStudentLessonProgress';
 import { LessonReleaseButton } from './LessonReleaseButton';
+import { LessonTaughtControl } from './LessonTaughtControl';
+
+/** The header and the controls share these widths, so each control sits under its name. */
+const taughtColumnClass = 'sm:w-44 sm:shrink-0';
+const releasedColumnClass = 'flex w-14 shrink-0 justify-center';
 
 function describeModuleRelease({ releasedCount, releasableLessonCount }: ReleaseModule) {
   if (releasableLessonCount === 0) return 'No lessons to release yet';
@@ -26,9 +30,15 @@ function describeModuleRelease({ releasedCount, releasableLessonCount }: Release
 }
 
 function describeLesson({ audience, released, releasedAt, releasable }: ReleaseLesson) {
-  if (audience === 'TEACHER_ONLY') return 'Students never see this lesson';
+  if (audience === 'TEACHER_ONLY') return 'Teachers only';
   if (released) return releasedAt ? `Released ${formatDate(releasedAt)}` : 'Released';
   return releasable ? 'Not released' : 'Can’t be released';
+}
+
+function describeTaught(modules: ReleaseModule[]) {
+  const taught = modules.reduce((sum, module) => sum + module.taughtCount, 0);
+  const total = modules.reduce((sum, module) => sum + module.lessons.length, 0);
+  return `${String(taught)} of ${plural(total, 'lesson')} taught`;
 }
 
 function getReleasedEligibleStudentLessons(module: ReleaseModule) {
@@ -71,7 +81,7 @@ interface DeliveryReleaseOutlineProps {
   outline: ReleaseOutlineResponse;
   /** The course's own colours, for the numbers and progress bars. */
   colors: Pick<CourseThumbnailStyle, 'sky' | 'bar'>;
-  /** Also stops unreleasing. The page explains why, in DeliveryBlockedNotice. */
+  /** Also stops unreleasing and the taught marks. The page explains why, in DeliveryBlockedNotice. */
   releaseDisabled?: boolean;
   /** When set, lesson titles link to this URL (teacher lesson viewer). */
   lessonHref?: (lessonId: string) => string;
@@ -156,7 +166,7 @@ export function DeliveryReleaseOutline({
   return (
     <>
       <section
-        aria-label="Release progress"
+        aria-label="Lesson progress"
         className="relative isolate mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 overflow-hidden rounded-lg border border-border p-4 sm:px-5"
       >
         <CourseTint className={colors.sky} />
@@ -165,6 +175,7 @@ export function DeliveryReleaseOutline({
             {...getStudentLessonReleaseProgress(outline)}
             barClass={colors.bar}
           />
+          <p className="mt-2 text-sm text-neutral-700">{describeTaught(outline.modules)}</p>
         </div>
         {outline.modules.length > 1 && (
           <Button
@@ -229,6 +240,7 @@ export function DeliveryReleaseOutline({
                     </span>
                     <span className="block text-xs text-neutral-600">
                       {describeModuleRelease(module)}
+                      {module.lessons.length > 0 && ` · ${describeTaught([module])}`}
                     </span>
                   </span>
                   {module.releasableLessonCount > 0 && (
@@ -295,10 +307,11 @@ export function DeliveryReleaseOutline({
                     <>
                       <div
                         aria-hidden="true"
-                        className="flex justify-between bg-neutral-50 py-2 pr-4 pl-12 text-xs font-medium text-neutral-600 sm:pr-6 sm:pl-25"
+                        className="flex gap-3 bg-neutral-50 py-2 pr-4 pl-12 text-xs font-medium text-neutral-600 sm:pr-6 sm:pl-25"
                       >
-                        <span>Lesson</span>
-                        <span>Released</span>
+                        <span className="flex-1">Lesson</span>
+                        <span className={cn(taughtColumnClass, 'max-sm:hidden')}>Taught</span>
+                        <span className={releasedColumnClass}>Released</span>
                       </div>
                       <ol className="divide-y divide-border border-t border-border">
                         {module.lessons.map((lesson, lessonIndex) => (
@@ -308,12 +321,27 @@ export function DeliveryReleaseOutline({
                             number={lessonIndex + 1}
                             href={lessonHref?.(lesson.id)}
                           >
-                            <LessonReleaseButton
-                              deliveryId={deliveryId}
-                              lesson={lesson}
-                              disabled={actionsDisabled}
-                              asSwitch
-                            />
+                            {/* On phones it moves below the title. */}
+                            <div
+                              className={cn(
+                                taughtColumnClass,
+                                'relative z-10 max-sm:order-last max-sm:basis-full max-sm:pl-9',
+                              )}
+                            >
+                              <LessonTaughtControl
+                                deliveryId={deliveryId}
+                                lesson={lesson}
+                                disabled={releaseDisabled}
+                              />
+                            </div>
+                            <div className={cn(releasedColumnClass, 'relative z-10')}>
+                              <LessonReleaseButton
+                                deliveryId={deliveryId}
+                                lesson={lesson}
+                                disabled={actionsDisabled}
+                                asSwitch
+                              />
+                            </div>
                           </LessonRow>
                         ))}
                       </ol>
@@ -357,13 +385,13 @@ function LessonRow({
   lesson: ReleaseLesson;
   number: number;
   href: string | undefined;
-  /** The release switch. */
+  /** The taught control and the release switch. Each needs z-10 to stay above the row's link. */
   children: ReactNode;
 }) {
   return (
     <li
       className={cn(
-        'relative isolate flex min-h-16 items-center gap-3 py-2 pr-4 pl-3 last:rounded-b-lg sm:pr-7 sm:pl-12',
+        'relative isolate flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-4 pl-3 last:rounded-b-lg sm:flex-nowrap sm:pr-6 sm:pl-12',
         href && 'transition-colors hover:bg-neutral-50 motion-reduce:transition-none',
       )}
     >
@@ -392,14 +420,7 @@ function LessonRow({
           {describeLesson(lesson)}
         </span>
       </div>
-      {lesson.audience === 'TEACHER_ONLY' ? (
-        <Badge>
-          <Presentation className="size-3" strokeWidth={1.75} aria-hidden="true" />
-          Teachers only
-        </Badge>
-      ) : (
-        <div className="relative z-10 shrink-0">{children}</div>
-      )}
+      {children}
     </li>
   );
 }

@@ -13,6 +13,7 @@ export function createReleaseLesson(
     released: false,
     releasedAt: null,
     releasable: true,
+    taughtAt: null,
     ...overrides,
   };
 }
@@ -26,6 +27,7 @@ export const releaseOutlineFixture: ReleaseOutlineResponse = {
       releaseState: 'PARTIAL',
       releasedCount: 1,
       releasableLessonCount: 2,
+      taughtCount: 0,
       lessons: [
         createReleaseLesson('released-lesson', 'How plants make food', {
           released: true,
@@ -40,12 +42,14 @@ export const releaseOutlineFixture: ReleaseOutlineResponse = {
           released: false,
           releasedAt: null,
           releasable: false,
+          taughtAt: null,
         },
         createReleaseLesson('ineligible-released-lesson', 'Archived student lesson', {
           position: 4,
           released: true,
           releasedAt: '2026-11-18T12:00:00.000Z',
           releasable: false,
+          taughtAt: null,
         }),
       ],
     },

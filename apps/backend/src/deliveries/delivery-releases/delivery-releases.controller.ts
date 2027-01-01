@@ -46,7 +46,7 @@ export class DeliveryReleasesController {
   // ─────────────────────────────────────────
 
   /**
-   * Lists the visible delivery's active course outline and release state, without lesson content.
+   * Lists the visible delivery's active course outline with release and taught state, without lesson content.
    * @param actor Authenticated actor whose school and active teacher assignment scope the delivery.
    * @param id Delivery UUID.
    * @returns Active modules and lessons with their release state.
@@ -56,7 +56,7 @@ export class DeliveryReleasesController {
   @Get(':id/releases')
   @ApiOperation({ summary: 'List the release outline for a delivery' })
   @ApiOkResponse({
-    description: 'The active course outline and derived release state.',
+    description: 'The active course outline with derived release state and taught marks.',
     type: DeliveryReleasesResponseDto,
   })
   @ApiBadRequestResponse({ description: 'The delivery ID is not a UUID.' })

@@ -57,16 +57,16 @@ Published content and active assignments can't go back to Draft.
 
 Only unused records can be deleted, and a delete can't be undone.
 
-| Record     | Can't be deleted if it has                        | Do this instead                  |
-| ---------- | ------------------------------------------------- | -------------------------------- |
-| School     | Users, subscriptions or deliveries                | Set it to Inactive               |
-| Class      | Students, including inactive ones                 | Move the students first          |
-| User       | Any activity                                      | Set them to Inactive             |
-| Course     | Modules, subscriptions, deliveries or assignments | Archive it                       |
-| Module     | Lessons or assignments                            | Remove them first, or archive it |
-| Lesson     | Content, releases, progress or assignments        | Clear its content, or archive it |
-| Assignment | Copies made by teachers                           | Archive it                       |
-| Delivery   | Assignments or students, even removed ones        | Deactivate it                    |
+| Record     | Can't be deleted if it has                               | Do this instead                  |
+| ---------- | -------------------------------------------------------- | -------------------------------- |
+| School     | Users, subscriptions or deliveries                       | Set it to Inactive               |
+| Class      | Students, including inactive ones                        | Move the students first          |
+| User       | Any activity                                             | Set them to Inactive             |
+| Course     | Modules, subscriptions, deliveries or assignments        | Archive it                       |
+| Module     | Lessons or assignments                                   | Remove them first, or archive it |
+| Lesson     | Content, releases, taught marks, progress or assignments | Clear its content, or archive it |
+| Assignment | Copies made by teachers                                  | Archive it                       |
+| Delivery   | Assignments or students, even removed ones               | Deactivate it                    |
 
 - "Permanently delete school data" removes all of a school's users, work and grades.
 - If a school delete shows an error, check whether the school is still listed before you try again.
@@ -181,6 +181,8 @@ PowerPoint is not supported. Save it as a PDF.
 - If a lesson is missing from your list, the admin may have archived it. Students who had it can still open it.
 - Check due dates before you release a lesson late. Students may be overdue at once.
 - Lesson content can change. Look through it before class.
+- "Taught" is a note for teachers. It doesn't release the lesson or change student progress, and students don't see it.
+- Teachers of the same delivery share the "Taught" marks. The date is the day it was marked, not one you choose.
 
 ## Students
 

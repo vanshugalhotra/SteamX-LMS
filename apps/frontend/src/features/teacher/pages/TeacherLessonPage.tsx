@@ -8,6 +8,7 @@ import { ButtonLink } from '@/components/ui/button-link';
 import { Spinner } from '@/components/ui/spinner';
 import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
 import { LessonReleaseButton } from '@/features/deliveries/components/LessonReleaseButton';
+import { LessonTaughtControl } from '@/features/deliveries/components/LessonTaughtControl';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { useDelivery } from '@/features/deliveries/queries';
 import { StudentLessonContent } from '@/features/student/components/StudentLessonContent';
@@ -200,6 +201,7 @@ export function TeacherLessonPage() {
                 {content?.title ?? lesson.title}
               </h1>
               <AudienceBadge lesson={lesson} />
+              {lesson.taughtAt && <Badge variant="success">Taught</Badge>}
               {delivery && (
                 <LessonReleaseButton
                   key={lesson.id}
@@ -211,6 +213,29 @@ export function TeacherLessonPage() {
             </div>
           </header>
           {body}
+          {delivery && (
+            <section
+              aria-labelledby="lesson-taught-title"
+              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-3xl bg-white p-5 shadow-sm sm:px-8"
+            >
+              <div className="min-w-0 flex-1 basis-64">
+                <h2 id="lesson-taught-title" className="text-base font-semibold text-brand-navy">
+                  {lesson.taughtAt
+                    ? 'This lesson was taught to the class'
+                    : 'Finished teaching this lesson?'}
+                </h2>
+                <p className="mt-1 text-sm text-gray-600">
+                  Only staff see this. It doesn’t release the lesson or change student progress.
+                </p>
+              </div>
+              <LessonTaughtControl
+                key={lesson.id}
+                deliveryId={id}
+                lesson={lesson}
+                disabled={isDeliveryBlocked(delivery)}
+              />
+            </section>
+          )}
         </div>
         <aside
           aria-label="Course outline"

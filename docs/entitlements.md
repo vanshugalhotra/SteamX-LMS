@@ -117,8 +117,8 @@ Differences:
   client cannot tell an inactive user or school from bad credentials.
 - **Lesson completion needs an ACTIVE delivery in TS only.** It goes through learning access; the
   `lesson_completions` trigger checks enrollment, release and course access, not delivery status.
-- **Unrelease is not gated**: a lesson can be unreleased after the subscription expires or the delivery
-  goes INACTIVE.
+- **Unrelease and undoing a taught mark are not gated**: both work after the subscription expires or the
+  delivery goes INACTIVE.
 - **Templates stay visible after expiry.** Teachers see templates of an ACTIVE delivery even after the
   subscription has expired (`access/template-visibility.ts` checks no subscription).
 - **Teacher assignment checks only `deliveryStatusBlocker`**, not course access. Using the full "delivery usable" rule would add a new 403 when assigning to a delivery whose

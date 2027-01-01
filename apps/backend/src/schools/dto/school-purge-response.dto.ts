@@ -30,6 +30,9 @@ export class SchoolPurgeResponseDto {
   delivery_lesson_releases!: number;
 
   @ApiProperty({ minimum: 0 })
+  delivery_lesson_teachings!: number;
+
+  @ApiProperty({ minimum: 0 })
   delivery_enrollments!: number;
 
   @ApiProperty({ minimum: 0 })
