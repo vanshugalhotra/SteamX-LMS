@@ -91,7 +91,8 @@ export function AssignmentTemplateForm({
   const updateStatus = useUpdateAssignmentTemplateStatus();
   const defaults = useAssignmentDefaults();
   const [formError, setFormError] = useState<ActionFailure | null>(null);
-  const [blueprintErrors, setBlueprintErrors] = useState<BlueprintErrors>({});
+  const [failedCheck, setFailedCheck] = useState<'draft' | 'complete' | null>(null);
+  const [serverErrors, setServerErrors] = useState<BlueprintErrors>({});
   const [nextStatus, setNextStatus] = useState<'ACTIVE' | 'ARCHIVED' | null>(null);
   const submissionLock = useRef(false);
   const [buildView, focusFirstError] = useFocusFirstError<HTMLDivElement>();
@@ -125,6 +126,13 @@ export function AssignmentTemplateForm({
   /** What is still missing before it can be activated. */
   const missing = defaults.data && Object.keys(validateBlueprint(items, null, defaults.data, true));
   const questionsComplete = missing?.length === 0;
+  // Checked again on every change, so an error goes away as soon as it is fixed.
+  const blueprintErrors = {
+    ...serverErrors,
+    ...(failedCheck &&
+      defaults.data &&
+      validateBlueprint(items, rubric, defaults.data, failedCheck === 'complete')),
+  };
   const unfinishedArchive = archived && defaults.data !== undefined && !questionsComplete;
 
   // Newer server data replaces only the untouched fields. An edited field is kept whole:
@@ -153,7 +161,7 @@ export function AssignmentTemplateForm({
 
   const showError = (error: unknown) => {
     const { metadata, blueprint } = mapServerBlueprintErrors(getFieldErrors(error));
-    setBlueprintErrors(blueprint);
+    setServerErrors(blueprint);
     let mapped = Object.keys(blueprint).length > 0;
     for (const field of ['courseId', 'title', 'description'] as const) {
       if (!Object.hasOwn(metadata, field)) continue;
@@ -168,10 +176,12 @@ export function AssignmentTemplateForm({
   const check = async (complete: boolean) => {
     if (!defaults.data) return false;
     setFormError(null);
+    setServerErrors({});
     const fieldsValid = await trigger();
-    const nextErrors = validateBlueprint(items, rubric, defaults.data, complete);
-    setBlueprintErrors(nextErrors);
-    if (fieldsValid && Object.keys(nextErrors).length === 0) return true;
+    const questionsValid =
+      Object.keys(validateBlueprint(items, rubric, defaults.data, complete)).length === 0;
+    setFailedCheck(questionsValid ? null : complete ? 'complete' : 'draft');
+    if (fieldsValid && questionsValid) return true;
     showFieldErrors();
     return false;
   };
@@ -371,13 +381,7 @@ export function AssignmentTemplateForm({
                 <AssignmentBlueprintEditor
                   items={items}
                   onChange={(next) => {
-                    // Errors are keyed by position, so they can't follow a moved or removed question.
-                    if (
-                      next.length !== items.length ||
-                      next.some((item, index) => item.clientId !== items[index].clientId)
-                    ) {
-                      setBlueprintErrors({});
-                    }
+                    setServerErrors({});
                     setValue('items', next, { shouldDirty: true });
                     if (next.some((item) => item.type === 'SINGLE_CHOICE')) {
                       setValue('rubric', null, { shouldDirty: true });
@@ -392,6 +396,7 @@ export function AssignmentTemplateForm({
                   rubric={rubric}
                   initialCategories={defaults.data.rubric.categories}
                   onChange={(next) => {
+                    setServerErrors({});
                     setValue('rubric', next, { shouldDirty: true });
                   }}
                   defaults={defaults.data}

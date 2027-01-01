@@ -3,13 +3,6 @@ import type { AssetType } from '../../../assets/model/types';
 import type { LessonIconName } from '@/features/lesson-content/lesson-icons';
 import type { JSONContent } from '@tiptap/react';
 import { ACCORDION_TITLE_MAX_LENGTH, LESSON_MAX_BLOCKS } from '../config/lessons.config';
-import {
-  ACCORDION_VARIANTS,
-  COLUMN_GAPS,
-  COLUMN_SPLITS,
-  MEDIA_SIZES,
-  PDF_DISPLAYS,
-} from '@/features/lesson-content/content-options';
 
 export type BlockContentField =
   'alt' | 'caption' | 'size' | 'gap' | 'split' | 'variant' | 'display';
@@ -20,8 +13,6 @@ export interface RemovedBlock {
   parentId?: string;
   column?: 0 | 1;
 }
-
-export { ACCORDION_VARIANTS, COLUMN_GAPS, COLUMN_SPLITS, MEDIA_SIZES, PDF_DISPLAYS };
 
 export interface BlockMeta {
   label: string;

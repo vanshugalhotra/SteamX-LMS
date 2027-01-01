@@ -28,8 +28,8 @@
     "@tiptap/extension-text-align": "3.33.0",
     "@tiptap/extension-text-style": "3.33.0",
     "@tiptap/pm": "3.33.0",
-    "@tiptap/react": "^3.33.0",
-    "@tiptap/starter-kit": "^3.33.0",
+    "@tiptap/react": "3.33.0",
+    "@tiptap/starter-kit": "3.33.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "hls.js": "^1.7.5",
@@ -45,7 +45,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@rolldown/binding-win32-x64-msvc": "1.2.12",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",

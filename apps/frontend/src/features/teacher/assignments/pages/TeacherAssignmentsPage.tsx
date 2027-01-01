@@ -7,7 +7,6 @@ import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
-import { Alert } from '@/components/ui/alert';
 import { ButtonLink } from '@/components/ui/button-link';
 import { cardClass } from '@/components/ui/card-styles';
 import { RecordError } from '@/components/ui/record-error';
@@ -83,9 +82,7 @@ export function TeacherAssignmentsPage() {
   const loadError = getLoadError(assignments) ?? getLoadError(delivery);
 
   let content;
-  if (!id) {
-    content = <Alert>Delivery not found.</Alert>;
-  } else if (loadError) {
+  if (loadError) {
     content = (
       <RecordError
         resource="Delivery"

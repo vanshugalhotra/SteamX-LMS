@@ -70,8 +70,8 @@ function BrowserBack() {
   return <button onClick={() => void navigate(-1)}>Browser back</button>;
 }
 
-function renderPage() {
-  return render(
+function page() {
+  return (
     <TestRouter
       initialEntries={[
         PATHS.teacher.deliveryStudents('d1'),
@@ -86,8 +86,12 @@ function renderPage() {
         />
         <Route path={PATHS.teacher.deliveryStudents(':id')} element={<p>Roster page</p>} />
       </Routes>
-    </TestRouter>,
+    </TestRouter>
   );
+}
+
+function renderPage() {
+  return render(page());
 }
 
 async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
@@ -188,6 +192,28 @@ describe('TeacherStudentCreatePage', () => {
       body: { studentIds: ['u1'] },
     });
     expect(mocks.create).toHaveBeenCalledOnce();
+  });
+
+  it('leads back to the deliveries when the delivery is not found', () => {
+    mockDelivery({ data: undefined, error: new ApiError(404, 'x', { code: 'NOT_FOUND' }) });
+    renderPage();
+    expect(screen.getByText('Delivery not found')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to deliveries' })).toHaveAttribute(
+      'href',
+      PATHS.teacher.deliveries,
+    );
+  });
+
+  it('keeps the login details open when the delivery is gone on a reload', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderPage();
+    await fillAndSubmit(user);
+    await screen.findByRole('dialog', { name: 'Login details' });
+
+    mockDelivery({ error: new ApiError(404, 'x', { code: 'NOT_FOUND' }) });
+    rerender(page());
+    expect(screen.getByRole('dialog', { name: 'Login details' })).toBeInTheDocument();
+    expect(screen.queryByText('Delivery not found')).not.toBeInTheDocument();
   });
 
   it('shows the API error and does not enroll when creation fails', async () => {

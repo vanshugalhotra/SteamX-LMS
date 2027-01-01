@@ -290,9 +290,7 @@ export function TeacherAssignmentEditPage() {
 
   let tabs = delivery.data && <DeliveryBlockedNotice delivery={delivery.data} />;
   let content;
-  if (!id || !assignmentId) {
-    content = <Alert>Assignment not found.</Alert>;
-  } else if (loadError) {
+  if (loadError) {
     content = (
       <RecordError
         resource="Assignment"
@@ -333,7 +331,7 @@ export function TeacherAssignmentEditPage() {
       subtitle={
         delivery.data ? `Edit assignment · ${delivery.data.displayName}` : 'Edit assignment'
       }
-      backTo={id ? PATHS.teacher.deliveryAssignment(id, assignmentId) : PATHS.teacher.deliveries}
+      backTo={PATHS.teacher.deliveryAssignment(id, assignmentId)}
       backState={{ from }}
       backLabel="Assignment"
       tag={status?.label}

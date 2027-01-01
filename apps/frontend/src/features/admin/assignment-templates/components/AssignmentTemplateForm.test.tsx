@@ -259,6 +259,26 @@ describe('AssignmentTemplateForm', () => {
     expect(mocks.create).toHaveBeenCalledTimes(1);
   });
 
+  it('drops a question error once it is fixed or its option is removed', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole('button', { name: 'Single choice' }));
+    await user.click(screen.getByRole('button', { name: 'Add option' }));
+    await user.type(screen.getByRole('textbox', { name: 'Option 1 text' }), 'Red');
+    await user.type(screen.getByRole('textbox', { name: 'Option 3 text' }), 'Blue');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Enter a question')).toBeInTheDocument();
+    expect(screen.getByText('Enter option text')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove option 2' }));
+    expect(screen.getByRole('textbox', { name: 'Option 2 text' })).toHaveValue('Blue');
+    expect(screen.queryByText('Enter option text')).not.toBeInTheDocument();
+    expect(screen.getByText('Enter a question')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: /^Question/ }), 'Which color?');
+    expect(screen.queryByText('Enter a question')).not.toBeInTheDocument();
+  });
+
   it('opens the saved draft when activating a new template fails', async () => {
     mocks.create.mockClear();
     mocks.updateStatus.mockRejectedValueOnce(new Error('nope'));
