@@ -36,7 +36,7 @@ export class ProgressController {
   @ApiOperation({
     summary: 'List student learning progress in a delivery',
     description:
-      'Defaults to ACTIVE enrollments; only released ACTIVE or ARCHIVED STUDENT lessons and PUBLISHED assignments are counted.',
+      'Defaults to ACTIVE enrollments; only released ACTIVE or ARCHIVED STUDENT lessons are counted, and assignments the student can see or has a grade for.',
   })
   @ApiOkResponse({ type: ProgressStudentListResponseDto })
   @ApiBadRequestResponse({
@@ -53,7 +53,7 @@ export class ProgressController {
     return this.progress.findStudents(actor, deliveryId, query);
   }
 
-  /** Reads one student's released lessons and published-assignment state in this delivery. */
+  /** Reads one student's released lessons, assignment states, grades and feedback in this delivery. */
   @Get(':studentId')
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: "Read one enrolled student's delivery progress" })

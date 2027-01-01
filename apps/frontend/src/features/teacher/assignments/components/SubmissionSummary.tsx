@@ -1,21 +1,16 @@
 /** Top of the grading page: which assignment and class this is, and how far grading has come. */
 import { Eye } from 'lucide-react';
 import { DateTile } from '@/components/DateTile';
+import { PrintButton } from '@/components/PrintButton';
 import { ButtonLink } from '@/components/ui/button-link';
 import type { Delivery } from '@/features/deliveries/model/types';
 import { formatDate } from '@/lib/date-helper';
 import { describeDueDate } from '@/lib/due-date';
 import { PATHS } from '@/lib/paths';
-import { formatPercent } from '../model/roster';
+import { AssignmentReport } from '@/features/teacher/reports/components/AssignmentReport';
+import { averagePercent, formatPercent } from '../model/roster';
 import type { DeliveryAssignmentDetail, TeacherSubmissionListItem } from '../model/types';
 import { GradingArt } from './GradingArt';
-
-function classAverage(rows: TeacherSubmissionListItem[]) {
-  const percents = rows.flatMap(({ grade }) => (grade ? [grade.percent] : []));
-  if (percents.length === 0) return '—';
-  const sum = percents.reduce((total, percent) => total + percent, 0);
-  return formatPercent(sum / percents.length);
-}
 
 function ProgressStat({ label, value, total }: { label: string; value: number; total: number }) {
   const percent = total === 0 ? 0 : (value / total) * 100;
@@ -55,6 +50,7 @@ export function SubmissionSummary({
   const { dueAt } = assignment;
   const submitted = rows.filter(({ state }) => state !== 'NOT_SUBMITTED').length;
   const graded = rows.filter(({ state }) => state === 'GRADED').length;
+  const average = averagePercent(rows);
 
   return (
     <header className="relative isolate overflow-hidden rounded-lg bg-teal-200 p-4 text-neutral-900 sm:p-6">
@@ -77,6 +73,11 @@ export function SubmissionSummary({
             <Eye aria-hidden="true" />
             View assignment
           </ButtonLink>
+          {rows.length > 0 && (
+            <PrintButton size="sm" fileName={`${assignment.title} - ${delivery.displayName}`}>
+              <AssignmentReport delivery={delivery} assignment={assignment} rows={rows} />
+            </PrintButton>
+          )}
         </div>
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4 xl:mr-84">
@@ -99,7 +100,9 @@ export function SubmissionSummary({
           <ProgressStat label="Graded" value={graded} total={submitted} />
           <div>
             <dt className="text-xs text-neutral-800">Average</dt>
-            <dd className="text-base font-semibold">{classAverage(rows)}</dd>
+            <dd className="text-base font-semibold">
+              {average === null ? '—' : formatPercent(average)}
+            </dd>
           </div>
         </dl>
       </div>

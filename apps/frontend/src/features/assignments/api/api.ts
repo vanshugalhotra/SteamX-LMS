@@ -27,6 +27,13 @@ export function fetchAssignmentTemplates(params: AssignmentTemplateListParams) {
   );
 }
 
+/** Every template of the course, in any status. */
+export function fetchAllCourseAssignmentTemplates(courseId: string) {
+  return fetchAllPages((page) =>
+    fetchAssignmentTemplates({ page, limit: 100, courseId, sort: 'title' }),
+  );
+}
+
 export function fetchAllActiveAssignmentTemplates(courseId: string) {
   return fetchAllPages((page) =>
     fetchAssignmentTemplates({ page, limit: 100, courseId, status: 'ACTIVE' }),

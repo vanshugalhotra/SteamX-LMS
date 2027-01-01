@@ -266,6 +266,14 @@ export const router = createBrowserRouter([
             },
           },
           {
+            path: PATHS.admin.coursePublished(':id'),
+            lazy: async () => {
+              const { CoursePublishedPage } =
+                await import('@/features/admin/courses/pages/CoursePublishedPage');
+              return { Component: CoursePublishedPage };
+            },
+          },
+          {
             path: PATHS.admin.lessonEdit(':id'),
             lazy: async () => {
               const { LessonEditorPage } =
@@ -382,6 +390,14 @@ export const router = createBrowserRouter([
               const { TeacherDeliveryStudentsPage } =
                 await import('@/features/teacher/pages/TeacherDeliveryStudentsPage');
               return { Component: TeacherDeliveryStudentsPage };
+            },
+          },
+          {
+            path: `${PATHS.teacher.deliveries}/:id/grades`,
+            lazy: async () => {
+              const { TeacherDeliveryGradesPage } =
+                await import('@/features/teacher/pages/TeacherDeliveryGradesPage');
+              return { Component: TeacherDeliveryGradesPage };
             },
           },
           {

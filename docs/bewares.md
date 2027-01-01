@@ -214,6 +214,10 @@ PowerPoint is not supported. Save it as a PDF.
 - Late work is always accepted and marked Late.
 - The average counts graded work only. One assignment graded at 95% gives a 95% average, even if nine are missing.
 - Your average may differ from the student's until quiz results open.
+- Your averages keep a grade after you unrelease its lesson or unpublish its assignment. The student no longer
+  sees it, so their average can differ.
+- A printed report card leaves out quiz scores until the due date. The Grades tab and the other two printouts
+  show them, so don't share those with students.
 
 ---
 

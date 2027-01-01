@@ -1,4 +1,5 @@
 import { averagePercent, gradeFromPercent } from '../grading/grade-scale.js';
+import { showStudentGrade } from '../entitlement/learning-visibility.js';
 import { isLate, submissionState } from '../assignments/assignment-student-rules.js';
 import type {
   ProgressAssignmentCountRecord,
@@ -40,18 +41,30 @@ export function toProgressStudentSummary(
   };
 }
 
-/** Maps a student's released lessons and published assignments without grading detail. */
+/** True when the student may see this grade now; staff always can. */
+function isGradeOpenToStudent(assignment: ProgressAssignmentRecord, now: Date): boolean {
+  return assignment.gradePercent !== null && showStudentGrade(assignment, assignment, now);
+}
+
+/** Maps a student's released lessons and counted assignments, and the average for a printed card. */
 export function toProgressStudentDetail(
   student: ProgressStudentRecord,
   lessons: ProgressLessonRecord[],
   assignments: ProgressAssignmentRecord[],
   now: Date,
 ): ProgressStudentDetailDto {
+  const openPercents = assignments.flatMap((assignment) =>
+    assignment.gradePercent !== null && isGradeOpenToStudent(assignment, now)
+      ? [assignment.gradePercent]
+      : [],
+  );
+  const openAverage = averagePercent(openPercents);
   return {
     id: student.id,
     name: student.name,
     steamxId: student.steamxId,
     classSection: { className: student.className, sectionName: student.sectionName },
+    openGradeAverage: openAverage === null ? null : gradeFromPercent(openAverage),
     lessons: lessons.map((lesson) => ({
       moduleTitle: lesson.moduleTitle,
       lessonTitle: lesson.lessonTitle,
@@ -67,7 +80,8 @@ export function toProgressStudentDetail(
               submittedAt: assignment.submittedAt,
               dueAtAtSubmission: assignment.dueAtAtSubmission,
             };
-      const gradePercent = assignment.gradePercent;
+      const { gradePercent } = assignment;
+      const grade = gradePercent === null ? null : gradeFromPercent(gradePercent);
       return {
         id: assignment.id,
         title: assignment.title,
@@ -78,7 +92,10 @@ export function toProgressStudentDetail(
         isOverdue: submission === null && assignment.dueAt !== null && now > assignment.dueAt,
         submittedAt: submission?.submittedAt.toISOString() ?? null,
         gradePercent,
-        level: gradePercent === null ? null : gradeFromPercent(gradePercent).level,
+        level: grade?.level ?? null,
+        letter: grade?.letter ?? null,
+        feedback: assignment.feedback,
+        gradeOpenToStudent: isGradeOpenToStudent(assignment, now),
       };
     }),
   };

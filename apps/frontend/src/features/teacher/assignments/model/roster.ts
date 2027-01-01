@@ -59,6 +59,13 @@ export function findNextToGrade(rows: TeacherSubmissionListItem[], submissionId:
   );
 }
 
+/** Average percent of the graded rows, or null without any. */
+export function averagePercent(rows: TeacherSubmissionListItem[]) {
+  const percents = rows.flatMap(({ grade }) => (grade ? [grade.percent] : []));
+  if (percents.length === 0) return null;
+  return percents.reduce((total, percent) => total + percent, 0) / percents.length;
+}
+
 /** "79%". Rounded down: rounding up could show a percent that belongs to the next level. */
 export function formatPercent(percent: number) {
   return `${String(Math.floor(percent))}%`;

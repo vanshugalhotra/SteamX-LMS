@@ -24,6 +24,7 @@ export function toDeliveryResponse(
   return {
     id: delivery.id,
     schoolId: delivery.schoolId,
+    schoolName: delivery.school.name,
     course: {
       id: delivery.course.id,
       title: delivery.course.title,

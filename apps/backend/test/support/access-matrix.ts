@@ -347,6 +347,11 @@ export const ACCESS_MATRIX: MatrixRow[] = [
     params: (ids) => ({ id: ids.delivery, studentId: ids.student }),
     expect: deliveryScoped({ admin: 200, teacher: 200 }),
   },
+  {
+    route: 'GET /deliveries/:id/grades',
+    params: deliveryParam,
+    expect: deliveryScoped({ admin: 200, teacher: 200 }),
+  },
 
   // Users
   {

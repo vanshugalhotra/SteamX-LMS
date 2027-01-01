@@ -1,10 +1,12 @@
 import type { CourseThumbnail } from '@/components/course/course-thumbnails';
+import type { Paginated } from '@/lib/pagination';
 
 export type DeliveryStatus = 'ACTIVE' | 'INACTIVE';
 
 export interface Delivery {
   id: string;
   schoolId: string;
+  schoolName: string;
   course: {
     id: string;
     title: string;
@@ -96,7 +98,10 @@ export interface StudentProgressListParams {
   sort?: StudentProgressSort;
 }
 
-/** An active student of the delivery. Counts cover released lessons and published assignments. */
+/**
+ * An active student of the delivery. Counts cover released lessons, and assignments the student can
+ * see or has a grade for.
+ */
 export interface StudentProgress {
   id: string;
   name: string;
@@ -131,6 +136,16 @@ export interface StudentAssignmentProgress {
   submittedAt: string | null;
   gradePercent: number | null;
   level: string | null;
+  letter: string | null;
+  feedback: string | null;
+  /** False for a quiz score before the due date, which the student must not see yet. */
+  gradeOpenToStudent: boolean;
+}
+
+export interface Grade {
+  percent: number;
+  level: string;
+  letter: string;
 }
 
 export interface StudentProgressDetail {
@@ -138,10 +153,50 @@ export interface StudentProgressDetail {
   name: string;
   steamxId: string;
   classSection: { className: string; sectionName: string };
+  /** Average of the grades the student may see now. */
+  openGradeAverage: Grade | null;
   /** In module and lesson order. */
   lessons: StudentLessonProgress[];
   assignments: StudentAssignmentProgress[];
 }
+
+export interface DeliveryGradesAssignment {
+  id: string;
+  title: string;
+  dueAt: string | null;
+  average: Grade | null;
+}
+
+export interface DeliveryGradesCell {
+  assignmentId: string;
+  state: 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
+  isLate: boolean;
+  /** Not submitted and past the due date. */
+  isMissing: boolean;
+  grade: Grade | null;
+}
+
+export interface DeliveryGradesStudent {
+  id: string;
+  name: string;
+  steamxId: string;
+  classSection: { className: string; sectionName: string };
+  average: Grade | null;
+  gradedCount: number;
+  missingCount: number;
+  /** Leaves out assignments that do not count for this student. */
+  cells: DeliveryGradesCell[];
+}
+
+export interface DeliveryGradesPage extends Paginated<DeliveryGradesStudent> {
+  assignments: DeliveryGradesAssignment[];
+  /** Average of the student averages, over all pages. */
+  classAverage: Grade | null;
+}
+
+export type DeliveryGrades = Pick<DeliveryGradesPage, 'assignments' | 'classAverage'> & {
+  students: DeliveryGradesStudent[];
+};
 
 export interface LessonReleaseResponse {
   lessonId: string;

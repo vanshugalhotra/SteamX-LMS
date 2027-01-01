@@ -9,6 +9,7 @@ const mockedFetchDeliveries = vi.mocked(fetchDeliveries);
 const delivery: Delivery = {
   id: 'delivery-1',
   schoolId: 'school-1',
+  schoolName: 'Green Valley School',
   course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',
