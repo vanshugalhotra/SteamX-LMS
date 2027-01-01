@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './assets/fonts/fonts.css';
 
 /* Design tokens. docs/design/DESIGN.md says when to use them.
    This is the only file allowed to contain colour values. */

@@ -11,6 +11,8 @@ export function fetchAuditLogs(params: AuditLogListParams) {
     targetType: params.targetType,
     schoolId: params.schoolId,
     targetId: params.targetId,
+    actorId: params.actorId,
+    actorRole: params.actorRole,
     from: params.fromDay && startOfLocalDay(params.fromDay),
     // The API excludes `to` itself, so the last day ends where the next one starts.
     to: params.toDay && startOfLocalDay(params.toDay, 1),

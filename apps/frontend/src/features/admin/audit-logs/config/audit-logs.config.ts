@@ -1,5 +1,5 @@
 import type { IconName } from '@/components/PortalIcon';
-import type { AuditEvent, AuditTargetType } from '../model/types';
+import type { AuditActorRole, AuditEvent, AuditTargetType } from '../model/types';
 
 export const AUDIT_LOGS_PAGE_SIZE = 20;
 
@@ -8,6 +8,13 @@ export const EVENT_FILTERS: readonly { value: AuditEvent | 'ALL'; label: string 
   { value: 'added', label: 'Added' },
   { value: 'modified', label: 'Modified' },
   { value: 'deleted', label: 'Deleted' },
+];
+
+/** Offered above the people in the "Changed by" filter. */
+export const ROLE_FILTERS: readonly { value: AuditActorRole | 'ALL'; label: string }[] = [
+  { value: 'ALL', label: 'Changed by anyone' },
+  { value: 'admin', label: 'All admins' },
+  { value: 'teacher', label: 'All teachers' },
 ];
 
 export const TARGET_FILTERS: readonly { value: AuditTargetType | 'ALL'; label: string }[] = [

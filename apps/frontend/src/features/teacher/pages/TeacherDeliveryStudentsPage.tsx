@@ -12,7 +12,6 @@ import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
-import { Alert } from '@/components/ui/alert';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
@@ -270,16 +269,7 @@ export function TeacherDeliveryStudentsPage() {
   const loadError = getLoadError(deliveryQuery);
 
   let content;
-  if (!id) {
-    content = <Alert>Delivery not found.</Alert>;
-  } else if (deliveryQuery.isPending) {
-    content = (
-      <div role="status" aria-label="Loading students" className="space-y-6">
-        <Skeleton className="h-40" />
-        <Skeleton className="h-80" />
-      </div>
-    );
-  } else if (loadError) {
+  if (loadError) {
     content = (
       <RecordError
         resource="Delivery"
@@ -290,7 +280,12 @@ export function TeacherDeliveryStudentsPage() {
       />
     );
   } else if (!delivery) {
-    content = <Alert>Delivery details could not be loaded.</Alert>;
+    content = (
+      <div role="status" aria-label="Loading students" className="space-y-6">
+        <Skeleton className="h-40" />
+        <Skeleton className="h-80" />
+      </div>
+    );
   } else {
     content = <StudentsRoster key={id} delivery={delivery} />;
   }

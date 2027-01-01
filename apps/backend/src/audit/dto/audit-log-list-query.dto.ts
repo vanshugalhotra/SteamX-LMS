@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsISO8601, IsOptional, IsUUID, Matches } from 'class-validator';
+import { USER_ROLE_KEY } from '../../auth/permissions.js';
 import { PaginationQueryDto } from '../../common/pagination/pagination-query.dto.js';
 import { SearchQuery } from '../../common/query/list-query.decorators.js';
 import {
@@ -9,6 +10,9 @@ import {
   type AuditTargetType,
 } from '../audit-actions.js';
 import { AUDIT_EVENTS, type AuditEvent } from '../audit-events.js';
+
+/** Student work is not recorded, so no entry has the student role. */
+const AUDIT_ACTOR_ROLES = [USER_ROLE_KEY.ADMIN, USER_ROLE_KEY.TEACHER] as const;
 
 /**
  * Without an offset, the server would guess which day the admin means. Other ISO 8601 forms, such
@@ -27,6 +31,14 @@ export class AuditLogListQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   actorId?: string;
+
+  @ApiPropertyOptional({
+    enum: AUDIT_ACTOR_ROLES,
+    description: 'Role of the person who made the change, at the time of the change',
+  })
+  @IsOptional()
+  @IsIn(AUDIT_ACTOR_ROLES)
+  actorRole?: (typeof AUDIT_ACTOR_ROLES)[number];
 
   @ApiPropertyOptional({ enum: AUDIT_ACTIONS })
   @IsOptional()

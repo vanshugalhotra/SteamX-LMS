@@ -196,17 +196,13 @@ export function TeacherAssignmentDetailPage() {
   const assignment = useDeliveryAssignment(id, assignmentId);
   const delivery = useDelivery(id);
   usePageTitle(assignment.data?.title ?? 'Assignment', delivery.data?.label ?? 'My deliveries');
-  const backTo =
-    getReturnPath(location.state) ??
-    (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);
+  const backTo = getReturnPath(location.state) ?? PATHS.teacher.deliveryAssignments(id);
   const fromDashboard = isTeacherDashboard(backTo);
   const status = assignment.data && ASSIGNMENT_STATUS[assignment.data.status];
   const loadError = getLoadError(assignment) ?? getLoadError(delivery);
 
   let content;
-  if (!id || !assignmentId) {
-    content = <Alert>Assignment not found.</Alert>;
-  } else if (loadError) {
+  if (loadError) {
     content = (
       <RecordError
         resource="Assignment"

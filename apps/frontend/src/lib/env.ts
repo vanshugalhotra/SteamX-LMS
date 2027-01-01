@@ -1,7 +1,12 @@
 // Checked by hand, so no validation library is needed at startup.
 function readUrl(name: string, value: unknown): string {
   const url = typeof value === 'string' ? value.trim() : '';
-  if (!URL.canParse(url)) throw new Error(`${name} must be a valid URL`);
+  try {
+    // Not URL.canParse: Safari 16 and Chrome before 120 don't have it, and the app would not start.
+    new URL(url);
+  } catch {
+    throw new Error(`${name} must be a valid URL`);
+  }
   return url;
 }
 

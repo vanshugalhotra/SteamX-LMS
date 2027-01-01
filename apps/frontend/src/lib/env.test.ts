@@ -23,4 +23,14 @@ describe('parseEnv', () => {
       parseEnv({ VITE_API_URL: 'https://api.test', VITE_MARKETING_URL: 'site' }),
     ).toThrow('VITE_MARKETING_URL');
   });
+
+  it('starts in browsers without URL.canParse, such as Safari 16', () => {
+    const canParse = Object.getOwnPropertyDescriptor(URL, 'canParse');
+    Reflect.deleteProperty(URL, 'canParse');
+    try {
+      expect(parseEnv({ VITE_API_URL: 'https://api.test' }).VITE_API_URL).toBe('https://api.test');
+    } finally {
+      if (canParse) Object.defineProperty(URL, 'canParse', canParse);
+    }
+  });
 });

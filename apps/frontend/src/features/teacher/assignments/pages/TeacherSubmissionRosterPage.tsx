@@ -5,7 +5,6 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListToolbar, SearchBox, type FilterOption } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
-import { Alert } from '@/components/ui/alert';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
@@ -110,8 +109,6 @@ export function TeacherSubmissionRosterPage() {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     review.scrollIntoView?.({ block: 'start' });
   }, [submissionId]);
-
-  if (!id || !assignmentId) return <Alert>Assignment not found.</Alert>;
 
   const loadError = getLoadError(assignment) ?? getLoadError(delivery) ?? getLoadError(roster);
 

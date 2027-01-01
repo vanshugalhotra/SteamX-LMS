@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fetchAssetAccess } from './api';
 import { fetchSession } from '@/features/auth/api/api';
 import { ApiError } from '@/lib/api-client';
-import { getDocument } from 'pdfjs-dist';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { ProtectedPdfViewer } from './ProtectedPdfViewer';
 
 const pdfMocks = vi.hoisted(() => {
@@ -32,7 +32,7 @@ const pdfMocks = vi.hoisted(() => {
   };
 });
 
-vi.mock('pdfjs-dist', () => ({
+vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({
   GlobalWorkerOptions: {},
   getDocument: pdfMocks.getDocument,
 }));

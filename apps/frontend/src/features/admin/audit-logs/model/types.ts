@@ -15,6 +15,9 @@ export type AuditTargetType =
 /** What happened to the record itself. */
 export type AuditEvent = 'added' | 'modified' | 'deleted';
 
+/** Who can make a recorded change. */
+export type AuditActorRole = 'admin' | 'teacher';
+
 export interface AuditLog {
   id: string;
   createdAt: string;
@@ -38,6 +41,8 @@ export interface AuditLogListParams {
   targetType?: AuditTargetType;
   schoolId?: string;
   targetId?: string;
+  actorId?: string;
+  actorRole?: AuditActorRole;
   /** First and last day (YYYY-MM-DD) in the admin's own time zone, both included. */
   fromDay?: string;
   toDay?: string;

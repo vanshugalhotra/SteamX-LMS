@@ -1,7 +1,6 @@
 import { useNavigate, useParams } from 'react-router';
-import { ErrorState } from '@/components/ui/error-state';
+import { RecordError } from '@/components/ui/record-error';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
-import { Alert } from '@/components/ui/alert';
 import {
   useEnrollDeliveryStudents,
   useDelivery,
@@ -26,21 +25,23 @@ export function TeacherStudentCreatePage() {
   };
 
   let content;
-  if (!id) {
-    content = <Alert>Delivery not found.</Alert>;
-  } else if (deliveryQuery.isPending) {
+  if (deliveryQuery.error && !delivery) {
+    // A failed refetch keeps the form, which may be showing a one-time password.
+    content = (
+      <RecordError
+        resource="Delivery"
+        error={deliveryQuery.error}
+        backTo={PATHS.teacher.deliveries}
+        backLabel="Back to deliveries"
+        onRetry={() => void deliveryQuery.refetch()}
+      />
+    );
+  } else if (!delivery) {
     content = (
       <p role="status" className="p-8 text-center text-sm text-gray-600">
         Loading delivery details…
       </p>
     );
-  } else if (deliveryQuery.error && !delivery) {
-    // A failed refetch keeps the form, which may be showing a one-time password.
-    content = (
-      <ErrorState error={deliveryQuery.error} onRetry={() => void deliveryQuery.refetch()} />
-    );
-  } else if (!delivery) {
-    content = <Alert>Delivery details could not be loaded.</Alert>;
   } else {
     content = (
       <div className="space-y-4">
@@ -71,7 +72,7 @@ export function TeacherStudentCreatePage() {
           ? `Create a student account in your school and optionally enroll them in ${delivery.displayName}.`
           : 'Create a student account.'
       }
-      backTo={id ? PATHS.teacher.deliveryStudents(id) : PATHS.teacher.deliveries}
+      backTo={PATHS.teacher.deliveryStudents(id)}
       backLabel="Students"
       bare
       tabs={

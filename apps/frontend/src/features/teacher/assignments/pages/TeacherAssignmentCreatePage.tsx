@@ -6,7 +6,6 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
-import { Alert } from '@/components/ui/alert';
 import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
 import { FormField } from '@/components/ui/form-field';
@@ -295,18 +294,14 @@ export function TeacherAssignmentCreatePage() {
   usePageTitle('Create assignment', delivery.data?.label ?? 'My deliveries');
   const defaults = useAssignmentDefaults();
   const [view, setView] = useState<AssignmentEditorView>('build');
-  const backTo =
-    getReturnPath(location.state) ??
-    (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);
+  const backTo = getReturnPath(location.state) ?? PATHS.teacher.deliveryAssignments(id);
 
   const deliveryError = getLoadError(delivery);
   const defaultsError = getLoadError(defaults);
 
   let tabs;
   let content;
-  if (!id) {
-    content = <Alert>Delivery not found.</Alert>;
-  } else if (deliveryError) {
+  if (deliveryError) {
     content = (
       <RecordError
         resource="Delivery"

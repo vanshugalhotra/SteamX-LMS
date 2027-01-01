@@ -173,8 +173,3 @@ export function matchesPath(pathname: string, to: string) {
 export function isNavItemActive(pathname: string, item: NavItem) {
   return [item.to, ...(item.activePaths ?? [])].some((path) => matchesPath(pathname, path));
 }
-
-/** The sidebar item the page belongs to. */
-export function findNavItem(pathname: string) {
-  return ADMIN_NAV.flatMap((group) => group.items).find((item) => isNavItemActive(pathname, item));
-}

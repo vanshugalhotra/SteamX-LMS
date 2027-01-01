@@ -1,5 +1,4 @@
 import { useParams } from 'react-router';
-import { Alert } from '@/components/ui/alert';
 import { RecordError } from '@/components/ui/record-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { courseThumbnailKey, COURSE_THUMBNAILS } from '@/components/course/course-thumbnails';
@@ -31,17 +30,7 @@ export function TeacherDeliveryPage() {
   };
 
   let content;
-  if (!id) {
-    content = <Alert>Delivery not found.</Alert>;
-  } else if (deliveryQuery.isPending || outlineQuery.isPending) {
-    content = (
-      <div role="status" aria-label="Loading lessons" className="space-y-4">
-        <Skeleton className="h-20" />
-        <Skeleton className="h-64" />
-        <Skeleton className="h-20" />
-      </div>
-    );
-  } else if (error) {
+  if (error) {
     content = (
       <RecordError
         resource="Delivery"
@@ -52,7 +41,13 @@ export function TeacherDeliveryPage() {
       />
     );
   } else if (!delivery || !outline) {
-    content = <Alert>Delivery details could not be loaded.</Alert>;
+    content = (
+      <div role="status" aria-label="Loading lessons" className="space-y-4">
+        <Skeleton className="h-20" />
+        <Skeleton className="h-64" />
+        <Skeleton className="h-20" />
+      </div>
+    );
   } else {
     content = (
       <DeliveryReleaseOutline
