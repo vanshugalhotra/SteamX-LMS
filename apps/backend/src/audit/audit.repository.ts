@@ -19,6 +19,7 @@ export class AuditRepository {
     const where: Prisma.AuditLogWhereInput = {
       schoolId: query.schoolId,
       actorId: query.actorId,
+      actorRole: query.actorRole,
       action: query.action,
       targetType: query.targetType,
       targetId: query.targetId,

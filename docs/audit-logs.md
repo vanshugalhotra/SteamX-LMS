@@ -15,6 +15,8 @@ Admins read it on the Audit log page, or at `GET /audit-logs` (`audit.read`, pla
 - `details` holds other names and counts, such as the delivery or the enrolled students.
 - Lists can be filtered by `event`: `added`, `modified` or `deleted` (`audit-events.ts`). It is about the
   record itself, so removing a student from a delivery modifies the delivery.
+- `actorRole` (`admin` or `teacher`) filters by the role of the person who made the change, and `actorId` by
+  one person. An admin releasing a lesson counts as an admin change.
 - A video upload is recorded before encoding, with `details.recordedBeforeEncoding`. Encoding can still
   fail; the asset page shows the real state.
 - Names of the person and the record are copied, so an entry stays readable after either is deleted.

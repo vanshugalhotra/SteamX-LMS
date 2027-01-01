@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { CalendarClock, School } from 'lucide-react';
 import { PortalIcon } from '@/components/PortalIcon';
 import { AvatarInitial } from '@/components/ui/avatar-initial';
+import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
 import { describeDaysAgo, formatDate, formatDateTime } from '@/lib/date-helper';
 import { cn } from '@/lib/utils';
@@ -10,7 +11,15 @@ import { roleLabel } from '../model/audit-display';
 import type { AuditLog } from '../model/types';
 
 /** Who, when and where, beside the change on wide screens. */
-export function EntryFacts({ entry, schoolName }: { entry: AuditLog; schoolName?: string }) {
+export function EntryFacts({
+  entry,
+  schoolName,
+  onShowActor,
+}: {
+  entry: AuditLog;
+  schoolName?: string;
+  onShowActor: () => void;
+}) {
   const { actor, target, createdAt, requestId } = entry;
   const type = TARGETS[target.type];
   return (
@@ -27,6 +36,9 @@ export function EntryFacts({ entry, schoolName }: { entry: AuditLog; schoolName?
               <span className="min-w-0">{actor.steamxId}</span>
               <CopyButton value={actor.steamxId} label="STEAMX ID" className="-my-2 size-8" />
             </span>
+            <Button variant="secondary" size="sm" className="mt-2" onClick={onShowActor}>
+              Show all their changes
+            </Button>
           </>
         }
       >
