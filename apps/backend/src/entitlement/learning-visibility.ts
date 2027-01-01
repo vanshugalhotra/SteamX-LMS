@@ -1,5 +1,5 @@
 /** Actor-free rules for released student lessons, student-visible assignments and grades; used by learning, progress and dashboard. */
-import { AssignmentStatus, Prisma } from '../generated/prisma/client.js';
+import { AssignmentStatus, Prisma, SubmissionStatus } from '../generated/prisma/client.js';
 import { servableContentSql } from './status-rules.js';
 import { sqlAlias } from './subscription-term.js';
 
@@ -75,6 +75,33 @@ export function studentAssignmentVisibilityWhere(deliveryId: string, assignmentI
     AND ${studentVisibleAssignmentSql('a')}
     ${assignmentId === undefined ? Prisma.empty : Prisma.sql`AND a.id = ${assignmentId}::uuid`}
   `;
+}
+
+/**
+ * Staff reports count an assignment for a student when the student can see it, or has a grade for it:
+ * unreleasing or unpublishing must not take earned grades out of averages. JS twin:
+ * `countsForStudent` below; change both together.
+ */
+export function countedAssignmentSql(alias: string, studentId: Prisma.Sql) {
+  const a = sqlAlias(alias);
+  return Prisma.sql`(
+    (${studentVisibleAssignmentSql(alias)})
+    OR EXISTS (
+      SELECT 1
+      FROM submissions graded_submission
+      WHERE graded_submission.assignment_id = ${a}.id
+        AND graded_submission.student_id = ${studentId}
+        AND graded_submission.status = ${SubmissionStatus.GRADED}::submission_status
+    )
+  )`;
+}
+
+/** JS twin of `countedAssignmentSql` above. */
+export function countsForStudent(
+  assignment: { visible: boolean },
+  submission: { status: SubmissionStatus } | undefined,
+): boolean {
+  return assignment.visible || submission?.status === SubmissionStatus.GRADED;
 }
 
 /**

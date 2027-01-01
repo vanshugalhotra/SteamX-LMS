@@ -60,6 +60,7 @@ vi.mock('./AddClassDialog', () => ({ AddClassDialog: () => null }));
 const delivery: Delivery = {
   id: 'delivery-id',
   schoolId: 'school-id',
+  schoolName: 'Green Valley School',
   course: { id: 'course-id', title: 'Robotics', thumbnail: { key: 'robot' } },
   label: 'Grade 5 Blue',
   academicYear: '2026-27',

@@ -15,6 +15,7 @@ import {
   fetchEnrollableClass,
   fetchEnrollableStudents,
   fetchDelivery,
+  fetchDeliveryGrades,
   fetchDeliveryReleaseOutline,
   fetchStudentProgress,
   fetchStudentProgressList,
@@ -113,6 +114,15 @@ export function useStudentProgress(deliveryId: string, studentId: string) {
   return useQuery({
     queryKey: [...deliveryReadKeys.studentProgress(deliveryId), 'student', studentId],
     queryFn: () => fetchStudentProgress(deliveryId, studentId),
+  });
+}
+
+/** Under the progress key, because everything that changes progress can change grades. */
+export function useDeliveryGrades(deliveryId: string, classSectionId: string) {
+  return useQuery({
+    queryKey: [...deliveryReadKeys.studentProgress(deliveryId), 'grades', classSectionId],
+    queryFn: () => fetchDeliveryGrades(deliveryId, classSectionId || undefined),
+    enabled: deliveryId !== '',
   });
 }
 

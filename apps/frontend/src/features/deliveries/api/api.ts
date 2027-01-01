@@ -1,10 +1,12 @@
 import { apiFetch } from '@/lib/api-client';
-import type { Paginated } from '@/lib/pagination';
+import { fetchAllPages, type Paginated } from '@/lib/pagination';
 import { buildListSearchParams } from '@/lib/search-params';
 import { MAX_DELIVERY_ENROLLMENT_BATCH_SIZE } from '../config/deliveries.config';
 import { DELIVERY_ENDPOINTS } from './endpoints';
 import type {
   Delivery,
+  DeliveryGrades,
+  DeliveryGradesPage,
   DeliveryListParams,
   EnrollableStudent,
   EnrollableStudentListParams,
@@ -89,6 +91,24 @@ export function fetchStudentProgressList({
 /** GET /deliveries/:id/progress/students/:studentId */
 export function fetchStudentProgress(deliveryId: string, studentId: string) {
   return apiFetch<StudentProgressDetail>(DELIVERY_ENDPOINTS.studentProgress(deliveryId, studentId));
+}
+
+/** GET /deliveries/:id/grades, every page. The averages are the same on each of them. */
+export async function fetchDeliveryGrades(
+  deliveryId: string,
+  classSectionId?: string,
+): Promise<DeliveryGrades> {
+  const fetchPage = (page: number) => {
+    const search = buildListSearchParams(page, MAX_PAGE_SIZE, { classSectionId });
+    return apiFetch<DeliveryGradesPage>(
+      `${DELIVERY_ENDPOINTS.grades(deliveryId)}?${search.toString()}`,
+    );
+  };
+  const first = await fetchPage(1);
+  const students = await fetchAllPages((page) =>
+    page === 1 ? Promise.resolve(first) : fetchPage(page),
+  );
+  return { students, assignments: first.assignments, classAverage: first.classAverage };
 }
 
 /** GET /deliveries/:id/releases; server-side delivery visibility is enforced. */

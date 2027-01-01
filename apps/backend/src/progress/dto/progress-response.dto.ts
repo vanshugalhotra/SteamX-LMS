@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { PaginationResponseDto } from '../../common/pagination/pagination-response.dto.js';
 import { GRADE_LEVELS, type LevelCode } from '../../grading/grade-scale.js';
+import { ProgressGradeDto } from './progress-grade.dto.js';
 
 export class ProgressClassSectionDto {
   @ApiProperty()
@@ -112,6 +113,18 @@ export class ProgressAssignmentDto {
 
   @ApiProperty({ nullable: true, enum: GRADE_LEVELS.map(({ code }) => code) })
   level!: LevelCode | null;
+
+  @ApiProperty({ nullable: true, enum: GRADE_LEVELS.map(({ letter }) => letter) })
+  letter!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  feedback!: string | null;
+
+  @ApiProperty({
+    description:
+      'False without a grade, and for a multiple-choice score before the due date. Leave such a score out of anything handed to the student.',
+  })
+  gradeOpenToStudent!: boolean;
 }
 
 export class ProgressStudentDetailDto {
@@ -126,6 +139,13 @@ export class ProgressStudentDetailDto {
 
   @ApiProperty({ type: ProgressClassSectionDto })
   classSection!: ProgressClassSectionDto;
+
+  @ApiProperty({
+    type: ProgressGradeDto,
+    nullable: true,
+    description: 'Average of the grades the student may see now.',
+  })
+  openGradeAverage!: ProgressGradeDto | null;
 
   @ApiProperty({ type: [ProgressLessonDto] })
   lessons!: ProgressLessonDto[];

@@ -2,8 +2,8 @@
 import { Injectable } from '@nestjs/common';
 import { EnrollmentStatus, Prisma, SubmissionStatus } from '../generated/prisma/client.js';
 import {
+  countedAssignmentSql,
   releasedStudentLessonFilter,
-  studentAssignmentVisibilityWhere,
 } from '../entitlement/learning-visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ilikeSql } from '../common/query/text-search.js';
@@ -52,6 +52,8 @@ export type ProgressAssignmentRecord = {
       submittedAt: null;
       dueAtAtSubmission: null;
       gradePercent: null;
+      gradedById: null;
+      feedback: null;
     }
   | {
       submissionId: string;
@@ -59,6 +61,8 @@ export type ProgressAssignmentRecord = {
       submittedAt: Date;
       dueAtAtSubmission: Date | null;
       gradePercent: number | null;
+      gradedById: string | null;
+      feedback: string | null;
     }
 );
 
@@ -240,7 +244,7 @@ export class ProgressRepository {
     `);
   }
 
-  /** Groups published-assignment states and grade averages for only the requested students. */
+  /** Groups counted-assignment states and grade averages for only the requested students. */
   findAssignmentCounts(
     deliveryId: string,
     studentIds: string[],
@@ -252,7 +256,6 @@ export class ProgressRepository {
     const selectedStudents = Prisma.join(
       studentIds.map((studentId) => Prisma.sql`(${studentId}::uuid)`),
     );
-    const visibility = studentAssignmentVisibilityWhere(deliveryId);
     return this.prisma.$queryRaw<ProgressAssignmentCountRecord[]>(Prisma.sql`
       WITH selected_students(student_id) AS (VALUES ${selectedStudents})
       SELECT
@@ -267,7 +270,8 @@ export class ProgressRepository {
         ) AS "gradePercents"
       FROM selected_students students
       LEFT JOIN assignments a
-        ON ${visibility}
+        ON a.delivery_id = ${deliveryId}::uuid
+       AND ${countedAssignmentSql('a', Prisma.sql`students.student_id`)}
       LEFT JOIN submissions s
         ON s.assignment_id = a.id
        AND s.student_id = students.student_id
@@ -339,12 +343,11 @@ export class ProgressRepository {
     `);
   }
 
-  /** Lists published assignments and their student's current submission state without answers. */
+  /** Lists the student's counted assignments with submission state, grade and feedback, without answers. */
   findStudentAssignments(
     deliveryId: string,
     studentId: string,
   ): Promise<ProgressAssignmentRecord[]> {
-    const visibility = studentAssignmentVisibilityWhere(deliveryId);
     return this.prisma.$queryRaw<ProgressAssignmentRecord[]>(Prisma.sql`
       SELECT
         a.id::text AS id,
@@ -354,12 +357,15 @@ export class ProgressRepository {
         s.status AS "status",
         s.submitted_at AS "submittedAt",
         s.due_at_at_submission AS "dueAtAtSubmission",
-        s.grade_percent::float8 AS "gradePercent"
+        s.grade_percent::float8 AS "gradePercent",
+        s.graded_by_id::text AS "gradedById",
+        s.overall_feedback AS "feedback"
       FROM assignments a
       LEFT JOIN submissions s
         ON s.assignment_id = a.id
        AND s.student_id = ${studentId}::uuid
-      WHERE ${visibility}
+      WHERE a.delivery_id = ${deliveryId}::uuid
+        AND ${countedAssignmentSql('a', Prisma.sql`${studentId}::uuid`)}
       ORDER BY a.title ASC, a.id ASC
     `);
   }

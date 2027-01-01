@@ -38,6 +38,11 @@ const textBlueprint = {
   allowResubmission: true,
 };
 
+type GradesRow = {
+  id: string;
+  cells: { assignmentId: string }[];
+};
+
 describe('Teacher delivery progress (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
@@ -284,6 +289,7 @@ describe('Teacher delivery progress (e2e)', () => {
         gradePercent: new Prisma.Decimal(80),
         gradedAt: new Date(),
         gradedById: fixture.schoolA.teacher.id,
+        overallFeedback: 'Clear explanation.',
       },
     });
     await prisma.submission.create({
@@ -439,6 +445,9 @@ describe('Teacher delivery progress (e2e)', () => {
           isOverdue: false,
           gradePercent: 80,
           level: '4-',
+          letter: 'A-',
+          feedback: 'Clear explanation.',
+          gradeOpenToStudent: true,
         }),
         expect.objectContaining({
           title: 'Overdue assignment',
@@ -467,7 +476,7 @@ describe('Teacher delivery progress (e2e)', () => {
       ),
     ).toBe(false);
     expect(JSON.stringify(response.body)).not.toMatch(
-      /passwordHash|guardianName|feedback|answers|isCorrect|storageKey|email/i,
+      /passwordHash|guardianName|answers|isCorrect|storageKey|email/i,
     );
 
     const emptyGrade = await getProgressStudent(secondStudent.id).expect(200);
@@ -477,6 +486,105 @@ describe('Teacher delivery progress (e2e)', () => {
           assignment.gradePercent === null && assignment.level === null,
       ),
     ).toBe(true);
+  });
+
+  it('builds the grade table with averages over all pages', async () => {
+    const response = await getGrades({ limit: 1 }).expect(200);
+    expect(response.body).toMatchObject({ total: 2, page: 1, limit: 1 });
+    expect(response.body.items).toHaveLength(1);
+    expect(response.body.assignments.map(({ title }: { title: string }) => title).sort()).toEqual([
+      'Graded late assignment',
+      'Overdue assignment',
+      'Submitted assignment',
+    ]);
+    expect(response.body.classAverage).toMatchObject({ percent: 80, letter: 'A-' });
+
+    const { items } = (await getGrades().expect(200)).body as { items: GradesRow[] };
+    const rowOf = (id: string) => items.find((row) => row.id === id)!;
+    expect(rowOf(fixture.schoolA.student.id)).toMatchObject({
+      average: { percent: 80 },
+      gradedCount: 1,
+      missingCount: 1,
+    });
+    expect(rowOf(fixture.schoolA.student.id).cells).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ state: 'GRADED', isLate: true, isMissing: false }),
+        expect.objectContaining({ state: 'NOT_SUBMITTED', isLate: false, isMissing: true }),
+        expect.objectContaining({ state: 'SUBMITTED', isMissing: false, grade: null }),
+      ]),
+    );
+    expect(rowOf(secondStudent.id)).toMatchObject({
+      average: null,
+      gradedCount: 0,
+      missingCount: 2,
+    });
+  });
+
+  it('limits the grade table and its averages to one class', async () => {
+    const response = await getGrades({ classSectionId: randomUUID() }).expect(200);
+    expect(response.body).toMatchObject({ items: [], total: 0, classAverage: null });
+  });
+
+  it('keeps a grade in every average after its assignment is unpublished', async () => {
+    const assignmentId = assignmentIds[0]!;
+    await prisma.assignment.update({
+      where: { id: assignmentId },
+      data: { status: 'UNPUBLISHED' },
+    });
+    try {
+      const list = await getProgressList().expect(200);
+      const summaryOf = (id: string) =>
+        list.body.items.find((student: { id: string }) => student.id === id);
+      expect(summaryOf(fixture.schoolA.student.id)).toMatchObject({
+        assignments: { graded: 1 },
+        averageGradePercent: 80,
+      });
+      // The student who never had a grade for it is not held to hidden work.
+      expect(summaryOf(secondStudent.id).assignments.notSubmitted).toBe(2);
+
+      const detail = await getProgressStudent(fixture.schoolA.student.id).expect(200);
+      expect(detail.body.openGradeAverage).toMatchObject({ percent: 80 });
+
+      const { items } = (await getGrades().expect(200)).body as { items: GradesRow[] };
+      const cellsOf = (id: string) =>
+        items.find((row) => row.id === id)!.cells.map((cell) => cell.assignmentId);
+      expect(cellsOf(fixture.schoolA.student.id)).toContain(assignmentId);
+      expect(cellsOf(secondStudent.id)).not.toContain(assignmentId);
+    } finally {
+      await prisma.assignment.update({
+        where: { id: assignmentId },
+        data: { status: 'PUBLISHED' },
+      });
+    }
+  });
+
+  it('marks a quiz score as closed to the student until the due date', async () => {
+    const submission = await prisma.submission.findFirstOrThrow({
+      where: {
+        studentId: fixture.schoolA.student.id,
+        assignment: { title: 'Submitted assignment', deliveryId },
+      },
+      select: { id: true },
+    });
+    // Graded without a grader is how automatic grading is stored.
+    await prisma.submission.update({
+      where: { id: submission.id },
+      data: { status: SubmissionStatus.GRADED, gradePercent: 100, gradedAt: new Date() },
+    });
+    try {
+      const { body } = await getProgressStudent(fixture.schoolA.student.id).expect(200);
+      expect(body.openGradeAverage).toMatchObject({ percent: 80 });
+      expect(
+        body.assignments.find(
+          (assignment: { title: string }) => assignment.title === 'Submitted assignment',
+        ),
+      ).toMatchObject({ gradePercent: 100, gradeOpenToStudent: false });
+    } finally {
+      await prisma.submission.update({
+        where: { id: submission.id },
+        data: { status: SubmissionStatus.SUBMITTED, gradePercent: null, gradedAt: null },
+      });
+    }
   });
 
   it('filters by enrollment status and reports the filtered total past the last page', async () => {
@@ -522,6 +630,13 @@ describe('Teacher delivery progress (e2e)', () => {
       .get(`/api/v1/deliveries/${deliveryId}/progress/students`)
       .query(query)
       .set('Origin', origin)
+      .set('Cookie', teacherCookie);
+  }
+
+  function getGrades(query: Record<string, string | number> = {}) {
+    return request(app.getHttpServer())
+      .get(`/api/v1/deliveries/${deliveryId}/grades`)
+      .query(query)
       .set('Cookie', teacherCookie);
   }
 

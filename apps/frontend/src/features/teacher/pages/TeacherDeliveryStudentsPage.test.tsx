@@ -66,6 +66,7 @@ import { TeacherDeliveryStudentsPage } from './TeacherDeliveryStudentsPage';
 const delivery: Delivery = {
   id: 'd1',
   schoolId: 's1',
+  schoolName: 'Green Valley School',
   course: { id: 'c1', title: 'Science', thumbnail: { key: 'robot' } },
   label: 'Blue',
   academicYear: '2026-27',

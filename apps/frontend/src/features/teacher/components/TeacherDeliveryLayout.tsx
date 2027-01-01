@@ -1,4 +1,4 @@
-/** Shared frame of a delivery's Lessons, Students and Assignments tabs. */
+/** Shared frame of a delivery's tabs. */
 import type { ReactNode } from 'react';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { PageTips } from '@/components/ui/page-tips';
@@ -46,6 +46,7 @@ export function TeacherDeliveryLayout({
             { label: 'Lessons', to: PATHS.teacher.delivery(deliveryId) },
             { label: 'Students', to: PATHS.teacher.deliveryStudents(deliveryId) },
             { label: 'Assignments', to: PATHS.teacher.deliveryAssignments(deliveryId) },
+            { label: 'Grades', to: PATHS.teacher.deliveryGrades(deliveryId) },
           ]}
         />
       )}

@@ -108,6 +108,7 @@ function AssignmentDetails({
             delivery={delivery}
             assignment={assignment}
             from={backTo}
+            alwaysShowSubmissions
             onDeleted={() => void navigate(backTo, { replace: true })}
           />
         </div>

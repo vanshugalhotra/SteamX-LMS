@@ -23,6 +23,8 @@ interface AssignmentActionsProps {
   from: string;
   /** Lists stay where they are; the assignment's own page has to leave. */
   onDeleted?: () => void;
+  /** Lists leave the link out until there is work to open; the assignment's own page always has it. */
+  alwaysShowSubmissions?: boolean;
 }
 
 export function AssignmentActions({
@@ -30,6 +32,7 @@ export function AssignmentActions({
   assignment,
   from,
   onDeleted,
+  alwaysShowSubmissions = false,
 }: AssignmentActionsProps) {
   const [dialog, setDialog] = useState<'publish' | 'unpublish' | 'delete' | null>(null);
   const unpublish = useUnpublishDeliveryAssignment();
@@ -39,6 +42,11 @@ export function AssignmentActions({
   const blocked = isDeliveryBlocked(delivery);
   // Grading is refused on a blocked delivery, so the work can only be viewed.
   const toGrade = blocked ? 0 : countToGrade(assignment);
+  const submissionsPath = PATHS.teacher.deliveryAssignmentSubmissions(delivery.id, assignment.id);
+  const hasSubmissions = assignment.submittedCount > 0;
+  const showSubmissions = alwaysShowSubmissions
+    ? status === 'PUBLISHED' || hasSubmissions
+    : hasSubmissions && toGrade === 0;
   const closeDialog = () => {
     setDialog(null);
   };
@@ -94,17 +102,19 @@ export function AssignmentActions({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {assignment.submittedCount > 0 && (
+      {toGrade > 0 && (
         <ButtonLink
-          to={withParams(PATHS.teacher.deliveryAssignmentSubmissions(delivery.id, assignment.id), {
-            state: toGrade > 0 ? 'SUBMITTED' : undefined,
-          })}
+          to={withParams(submissionsPath, { state: 'SUBMITTED' })}
           state={{ from }}
-          variant={toGrade > 0 ? 'default' : 'secondary'}
           size="sm"
-          aria-label={toGrade > 0 ? `Grade ${String(toGrade)} for ${title}` : undefined}
+          aria-label={`Grade ${String(toGrade)} for ${title}`}
         >
-          {toGrade > 0 ? `Grade ${String(toGrade)}` : 'View submissions'}
+          Grade {toGrade}
+        </ButtonLink>
+      )}
+      {showSubmissions && (
+        <ButtonLink to={submissionsPath} state={{ from }} variant="secondary" size="sm">
+          View submissions
         </ButtonLink>
       )}
       {status !== 'PUBLISHED' && (

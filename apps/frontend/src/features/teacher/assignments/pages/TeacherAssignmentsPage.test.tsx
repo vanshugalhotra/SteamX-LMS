@@ -50,6 +50,7 @@ const mockedDeleteAssignment = vi.mocked(deleteDeliveryAssignment);
 const delivery = {
   id: 'delivery-1',
   schoolId: 'school-1',
+  schoolName: 'Green Valley School',
   course: { id: 'course-1', title: 'Robotics', thumbnail: { key: 'robot' } },
   label: 'Grade 5',
   academicYear: '2026-27',

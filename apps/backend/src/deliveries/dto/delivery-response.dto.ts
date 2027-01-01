@@ -28,6 +28,9 @@ export class DeliveryResponseDto {
   @ApiProperty({ format: 'uuid' })
   schoolId!: string;
 
+  @ApiProperty()
+  schoolName!: string;
+
   @ApiProperty({ type: DeliveryCourseDto })
   course!: DeliveryCourseDto;
 
