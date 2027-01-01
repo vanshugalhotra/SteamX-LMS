@@ -3,7 +3,7 @@ import { Link, matchPath, useLocation } from 'react-router';
 import { Logo } from '@/components/Logo';
 import { PortalIcon, type IconName } from '@/components/PortalIcon';
 import { PortalSidebar, SidebarCloseButton, SidebarCount } from '@/components/PortalSidebar';
-import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
+import { PortalSidebarAccount } from '@/features/auth/components/PortalSidebarAccount';
 import {
   navActiveClass,
   navCompactClass,

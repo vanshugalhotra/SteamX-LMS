@@ -1,9 +1,10 @@
+import { classSectionLabel } from '@/features/class-sections/types';
 import { KeyRound, UserMinus } from 'lucide-react';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { NameCell } from '@/components/ui/name-cell';
-import { SteamxIdCell } from '@/features/admin/users/components/SteamxIdCell';
+import { SteamxIdCell } from '@/components/ui/steamx-id-cell';
 import type { StudentProgress, StudentProgressSort } from '@/features/deliveries/model/types';
 import { cn } from '@/lib/utils';
 
@@ -47,7 +48,7 @@ export function getStudentProgressColumns({
           className="@max-3xl:pr-10"
           detail={
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              {classSection.className} - {classSection.sectionName}
+              {classSectionLabel(classSection)}
               {mustChangePassword && <Badge variant="warning">Temporary password</Badge>}
             </span>
           }

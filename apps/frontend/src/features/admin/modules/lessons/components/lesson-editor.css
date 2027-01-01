@@ -1,5 +1,5 @@
 /* Lesson editor chrome, matching the lesson editor reference design.
-   Shared colour variables come from .lesson-ui in components/lesson-content/lesson-content.css. */
+   Shared colour variables come from .lesson-ui in features/lesson-content/lesson-content.css. */
 
 /* The order matters: later files override earlier ones. */
 @import './styles/header.css';

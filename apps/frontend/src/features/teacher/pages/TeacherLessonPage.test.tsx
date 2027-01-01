@@ -22,8 +22,8 @@ vi.mock('@/features/deliveries/queries', () => ({
   useSetLessonTaught: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('../lessons/queries', () => ({ useTeacherLessonOutline: mocks.useOutline }));
-vi.mock('@/features/student/queries', () => ({ useStudentLessonContent: mocks.useContent }));
-vi.mock('@/features/student/components/StudentLessonContent', () => ({
+vi.mock('@/features/lesson-content/queries', () => ({ useStudentLessonContent: mocks.useContent }));
+vi.mock('@/features/lesson-content/StudentLessonContent', () => ({
   StudentLessonContent: ({ lessonId }: { lessonId: string }) => <p>content for {lessonId}</p>,
 }));
 

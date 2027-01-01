@@ -1,3 +1,5 @@
+import type { SubmissionState } from '@/features/assignments/model/types';
+import type { Grade } from '@/features/deliveries/model/types';
 import type { CourseThumbnail } from '@/components/course/course-thumbnails';
 
 export interface StudentLearningCourse {
@@ -39,48 +41,11 @@ export interface StudentLearningOutline {
   modules: StudentLearningModule[];
 }
 
-export interface StudentLearningLessonContentBlock {
-  id: string;
-  type: string;
-  assetId?: string;
-  content: Record<string, unknown>;
-  columns?: [StudentLearningLessonContentBlock | null, StudentLearningLessonContentBlock | null];
-}
-
-export interface StudentLearningLessonAsset {
-  id: string;
-  type: string;
-  title: string;
-  mimeType: string | null;
-}
-
-export interface StudentLearningLessonContent {
-  lessonId: string;
-  title: string;
-  blocks: StudentLearningLessonContentBlock[];
-  assets: StudentLearningLessonAsset[];
-}
-
-export interface StudentLearningLessonAssetAccess {
-  url: string;
-  expiresAt: string;
-  type: string;
-  mimeType: string;
-  viewer: {
-    name: string;
-    steamxId: string;
-    schoolName: string;
-    issuedAt: string;
-  };
-}
-
 export interface StudentLearningLessonCompletion {
   lessonId: string;
   completed: boolean;
   completedAt: string;
 }
-
-export type StudentAssignmentSubmissionState = 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
 
 export interface StudentAssignmentListParams {
   page: number;
@@ -88,12 +53,6 @@ export interface StudentAssignmentListParams {
   state?: 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
   lessonId?: string;
   moduleId?: string;
-}
-
-export interface StudentAssignmentGrade {
-  percent: number;
-  level: string;
-  letter: string;
 }
 
 export interface StudentAssignmentGradeRecord {
@@ -104,7 +63,7 @@ export interface StudentAssignmentGradeRecord {
   lessonId: string | null;
   submittedAt: string;
   isLate: boolean;
-  grade: StudentAssignmentGrade & {
+  grade: Grade & {
     rubricLevels: string[] | null;
     feedback: string | null;
     gradedAt: string;
@@ -112,7 +71,7 @@ export interface StudentAssignmentGradeRecord {
 }
 
 export interface StudentAssignmentGrades {
-  average: (StudentAssignmentGrade & { gradedCount: number }) | null;
+  average: (Grade & { gradedCount: number }) | null;
   items: StudentAssignmentGradeRecord[];
 }
 
@@ -124,10 +83,10 @@ export interface StudentAssignmentSummary {
   lessonId: string | null;
   allowResubmission: boolean;
   canSubmit: boolean;
-  submissionState: StudentAssignmentSubmissionState;
+  submissionState: SubmissionState;
   submittedAt: string | null;
   isLate: boolean;
-  grade: StudentAssignmentGrade | null;
+  grade: Grade | null;
 }
 
 export interface StudentAssignmentItem {
@@ -156,7 +115,7 @@ export interface StudentAssignmentSubmission {
     sizeBytes: number;
   }[];
   grade:
-    | (StudentAssignmentGrade & {
+    | (Grade & {
         rubricLevels: string[] | null;
         feedback: string | null;
         gradedAt: string | null;

@@ -12,8 +12,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { useActiveTeacherSearch } from '@/features/admin/users/queries';
 import { useUrlListParams } from '@/lib/use-url-list-params';
-import type { Delivery } from '../model/types';
-import { DELIVERY_ASSIGNMENTS_PAGE_SIZE } from '../config/deliveries.config';
+import type { Delivery } from '@/features/deliveries/model/types';
+import { DELIVERY_PEOPLE_PAGE_SIZE } from '@/features/deliveries/config/deliveries.config';
 import { getDeliveryTeacherColumns } from '../config/delivery-teachers.config';
 import {
   useAssignDeliveryTeacher,
@@ -29,7 +29,7 @@ export function DeliveryTeachersPanel({ delivery }: { delivery: Delivery }) {
   const teachers = useDeliveryTeachers({
     deliveryId: delivery.id,
     page,
-    limit: DELIVERY_ASSIGNMENTS_PAGE_SIZE,
+    limit: DELIVERY_PEOPLE_PAGE_SIZE,
   });
   const assignTeacher = useAssignDeliveryTeacher();
   const removeTeacher = useRemoveDeliveryTeacher();

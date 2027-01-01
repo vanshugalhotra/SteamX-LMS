@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { useLocation, useNavigate } from 'react-router';
 import { usePresetCourse } from '@/features/admin/courses/use-preset-course';
 import { getReturnPath } from '@/features/auth/model/redirects';
@@ -23,11 +24,7 @@ export function SubscriptionCreatePage() {
       backTo={backTo}
     >
       {presetSchool.isLoading || presetCourse.isLoading ? (
-        <div
-          className="h-150 rounded-lg bg-neutral-200 motion-safe:animate-pulse"
-          role="status"
-          aria-label="Loading form"
-        />
+        <Skeleton label="Loading form" className="h-150" />
       ) : (
         <SubscriptionForm
           presetSchool={presetSchool.school}

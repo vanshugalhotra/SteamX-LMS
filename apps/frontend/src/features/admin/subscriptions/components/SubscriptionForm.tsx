@@ -1,3 +1,5 @@
+import { FormColumns } from '@/components/form/FormColumns';
+import { setServerErrors } from '@/lib/server-errors';
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
@@ -11,7 +13,7 @@ import { ButtonLink } from '@/components/ui/button-link';
 import { cardClass } from '@/components/ui/card-styles';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
-import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
+import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
 import { formatDayMonthYear } from '@/lib/date-helper';
 import { oneYearTermEnd, todayInIndia } from '@/lib/india-date';
 import { PATHS } from '@/lib/paths';
@@ -147,37 +149,20 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
   };
 
   const showError = async (error: unknown, values: SubscriptionFormValues) => {
-    const fieldErrors = getFieldErrors(error);
-    const fields = ['schoolId', 'courseId', 'startDate', 'endDate', 'maxDeliveries'] as const;
-    let hasMappedFieldError = false;
-    for (const field of fields) {
-      if (Object.hasOwn(fieldErrors, field)) {
-        setError(field, { message: fieldErrors[field] });
-        hasMappedFieldError = true;
-      }
-    }
-    if (hasMappedFieldError) {
-      focusFirstError();
-      return;
-    }
-
     if (hasErrorCode(error, API_ERROR_CODE.SUBSCRIPTION_OVERLAP)) {
       const field = mode === 'edit' ? 'endDate' : 'startDate';
       setError(field, { message: await describeOverlap(error, values) });
       focusFirstError();
       return;
     }
-    if (hasErrorCode(error, API_ERROR_CODE.SUBSCRIPTION_INVALID_DATE_RANGE)) {
-      setError('endDate', { message: getErrorMessage(error) });
-      focusFirstError();
-      return;
-    }
-    if (hasErrorCode(error, API_ERROR_CODE.DELIVERY_CAP_BELOW_ACTIVE)) {
-      setError('maxDeliveries', { message: getErrorMessage(error) });
-      focusFirstError();
-      return;
-    }
-    setFormError({ error });
+    const isFieldError = setServerErrors(
+      error,
+      setError,
+      ['schoolId', 'courseId', 'startDate', 'endDate', 'maxDeliveries'],
+      { SUBSCRIPTION_INVALID_DATE_RANGE: 'endDate', DELIVERY_CAP_BELOW_ACTIVE: 'maxDeliveries' },
+    );
+    if (isFieldError) focusFirstError();
+    else setFormError({ error });
   };
 
   const save = async (values: SubscriptionFormValues) => {
@@ -259,7 +244,44 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
   const endsNow = shortening !== null && shortening.endDate < today;
 
   return (
-    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
+    <FormColumns
+      aside={
+        <>
+          <SubscriptionLivePreview
+            schoolName={subscription?.schoolName ?? newSchoolName}
+            course={previewCourse}
+            term={
+              status && {
+                status,
+                startDate,
+                endDate,
+                nextTerm: mode === 'edit' ? (subscription?.nextTerm ?? null) : null,
+              }
+            }
+            maxDeliveries={isValid.maxDeliveries ? maxDeliveries : null}
+            activeDeliveries={status === 'ACTIVE' ? activeDeliveries : null}
+            required={
+              mode === 'create'
+                ? {
+                    filled: Object.values(isValid).filter(Boolean).length,
+                    total: Object.keys(isValid).length,
+                  }
+                : undefined
+            }
+          />
+          {mode === 'edit' && !props.subscription.nextTerm && (
+            <ButtonLink
+              to={PATHS.admin.subscriptionRenew(props.subscription.id)}
+              state={state}
+              variant="secondary"
+              className="w-full"
+            >
+              Renew instead
+            </ButtonLink>
+          )}
+        </>
+      }
+    >
       <form
         ref={formRef}
         noValidate
@@ -340,41 +362,7 @@ export function SubscriptionForm(props: SubscriptionFormProps) {
           }}
         />
       </form>
-      <div className="min-w-0 space-y-4 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
-        <SubscriptionLivePreview
-          schoolName={subscription?.schoolName ?? newSchoolName}
-          course={previewCourse}
-          term={
-            status && {
-              status,
-              startDate,
-              endDate,
-              nextTerm: mode === 'edit' ? (subscription?.nextTerm ?? null) : null,
-            }
-          }
-          maxDeliveries={isValid.maxDeliveries ? maxDeliveries : null}
-          activeDeliveries={status === 'ACTIVE' ? activeDeliveries : null}
-          required={
-            mode === 'create'
-              ? {
-                  filled: Object.values(isValid).filter(Boolean).length,
-                  total: Object.keys(isValid).length,
-                }
-              : undefined
-          }
-        />
-        {mode === 'edit' && !props.subscription.nextTerm && (
-          <ButtonLink
-            to={PATHS.admin.subscriptionRenew(props.subscription.id)}
-            state={state}
-            variant="secondary"
-            className="w-full"
-          >
-            Renew instead
-          </ButtonLink>
-        )}
-      </div>
-    </div>
+    </FormColumns>
   );
 }
 

@@ -5,6 +5,21 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
+/** Imports go one way: app -> features -> components -> lib. Admin, teacher and student stay apart. */
+function forbidImports(folder, forbidden, message, exceptions = []) {
+  return {
+    files: [`src/${folder}/**/*.{ts,tsx}`],
+    // Tests may look at both sides of a shared cache.
+    ignores: ['**/*.test.*', ...exceptions],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ regex: `^@/(${forbidden})`, message }] }],
+    },
+  };
+}
+
+const ROLE_MESSAGE =
+  'Move code that two roles use to a shared feature such as features/deliveries.';
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -24,4 +39,21 @@ export default defineConfig([
       },
     },
   },
+  forbidImports('lib', 'app|features|components', 'lib/ must not depend on the layers above it.'),
+  forbidImports('components', 'app|features', 'Move a component that needs a feature into it.'),
+  forbidImports('features/admin', 'features/(teacher|student)/', ROLE_MESSAGE),
+  forbidImports('features/student', 'features/(admin|teacher)/', ROLE_MESSAGE),
+  forbidImports(
+    'features/teacher',
+    // Teachers create students and reset passwords with the admin's own forms, as they are.
+    'features/(student|admin/(?!students/components/StudentForm|users/components/ResetCredential))',
+    ROLE_MESSAGE,
+  ),
+  forbidImports(
+    'features/{assignments,auth,class-sections,deliveries,lesson-content}',
+    'features/(admin|teacher|student)/',
+    ROLE_MESSAGE,
+    // Shows the real student questions, so the preview can't drift away from them.
+    ['src/features/assignments/components/AssignmentStudentPreview.tsx'],
+  ),
 ]);

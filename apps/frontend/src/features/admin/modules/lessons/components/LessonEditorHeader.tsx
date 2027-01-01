@@ -2,7 +2,7 @@
 import type { Ref } from 'react';
 import { Link } from 'react-router';
 import { BackButton } from '@/components/BackButton';
-import { LessonIcon } from '@/components/lesson-content/lesson-icons';
+import { LessonIcon } from '@/features/lesson-content/lesson-icons';
 import { cn } from '@/lib/utils';
 import { PATHS } from '@/lib/paths';
 import { plural } from '@/lib/plural';

@@ -3,8 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { TestRouter } from '@/test/TestRouter';
-import type { Delivery, DeliveryEnrollment } from '@/features/admin/deliveries/model/types';
-import type { StudentProgress } from '@/features/deliveries/model/types';
+import type {
+  Delivery,
+  DeliveryEnrollment,
+  StudentProgress,
+} from '@/features/deliveries/model/types';
 
 const mocks = vi.hoisted(() => ({
   useDelivery: vi.fn(),
@@ -18,6 +21,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess } }));
 vi.mock('@/features/deliveries/queries', () => ({
+  useDeliveryEnrollments: mocks.useDeliveryEnrollments,
+  useEnrollDeliveryStudents: () => ({ mutateAsync: mocks.enroll, isPending: false }),
+  useRemoveDeliveryStudent: () => ({ mutateAsync: mocks.remove, isPending: false }),
   useDelivery: mocks.useDelivery,
   useStudentProgressList: mocks.useStudentProgressList,
   useInvalidateStudentProgress: () => mocks.invalidateProgress,
@@ -30,12 +36,7 @@ vi.mock('@/features/deliveries/queries', () => ({
     isError: false,
   }),
 }));
-vi.mock('@/features/admin/deliveries/queries', () => ({
-  useDeliveryEnrollments: mocks.useDeliveryEnrollments,
-  useEnrollDeliveryStudents: () => ({ mutateAsync: mocks.enroll, isPending: false }),
-  useRemoveDeliveryStudent: () => ({ mutateAsync: mocks.remove, isPending: false }),
-}));
-vi.mock('@/features/admin/deliveries/components/AddClassDialog', () => ({
+vi.mock('@/features/deliveries/components/AddClassDialog', () => ({
   AddClassDialog: ({ delivery }: { delivery: { id: string } }) => (
     <div role="dialog" aria-label="Add class stub">
       class:{delivery.id}

@@ -1,9 +1,10 @@
+import { formatFileSize } from '@/lib/file-size';
 import { CalendarDays, HardDrive, Tag, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cardClass } from '@/components/ui/card-styles';
 import { cn } from '@/lib/utils';
 import { assetPalette } from '../config/asset-palettes';
-import { formatAssetDate, formatAssetSize, getAssetPresentation } from '../config/assets.config';
+import { formatAssetDate, getAssetPresentation } from '../config/assets.config';
 import type { AssetDetail } from '../model/types';
 
 export function AssetFileDetails({ asset }: { asset: AssetDetail }) {
@@ -24,7 +25,7 @@ export function AssetFileDetails({ asset }: { asset: AssetDetail }) {
           {format}
         </Detail>
         <Detail icon={HardDrive} tint={tint} label="Size">
-          {formatAssetSize(file?.sizeBytes ?? null)}
+          {formatFileSize(file?.sizeBytes ?? null)}
         </Detail>
         <Detail icon={CalendarDays} tint={tint} label="Uploaded">
           {formatAssetDate(file?.createdAt ?? asset.createdAt)}

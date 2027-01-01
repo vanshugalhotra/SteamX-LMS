@@ -4,11 +4,14 @@ import type { DataTableColumn } from '@/components/ui/data-table';
 import { NameCell } from '@/components/ui/name-cell';
 import { formatDate } from '@/lib/date-helper';
 import { useSchoolSearch } from '../../schools/queries';
-import { classSectionInitials, classSectionLabel, type ClassSection } from '../model/types';
+import {
+  classSectionInitials,
+  classSectionLabel,
+  type ClassSection,
+} from '@/features/class-sections/types';
 import { CLASS_SECTION_NAME_MAX_LENGTH, type ClassSectionFormValues } from '../model/schemas';
 
 export const CLASS_SECTIONS_PAGE_SIZE = 10;
-export const CLASS_SECTIONS_SEARCH_MAX_LENGTH = 100;
 
 export function getClassSectionFields(
   isEdit: boolean,
@@ -78,7 +81,7 @@ export function getClassSectionColumns(
       header: 'Added',
       width: '1fr',
       mobileLabel: true,
-      cell: (c) => formatDate(c.createdAt, 'en-GB'),
+      cell: (c) => formatDate(c.createdAt),
     },
     {
       key: 'actions',

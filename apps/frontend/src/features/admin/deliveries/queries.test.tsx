@@ -6,30 +6,29 @@ import { ApiError } from '@/lib/api-client';
 import {
   assignDeliveryTeacher,
   createDelivery,
-  enrollDeliveryStudents,
   removeDeliveryTeacher,
   updateDeliveryStatus,
 } from './api/api';
 import {
+  enrollDeliveryStudents,
   releaseDeliveryLesson,
   releaseDeliveryModule,
   unreleaseDeliveryLesson,
 } from '@/features/deliveries/api/api';
 import { subscriptionKeys } from '@/features/admin/subscriptions/queries';
 import {
-  deliveryReadKeys,
+  deliveryKeys,
   useReleaseDeliveryLesson,
   useReleaseDeliveryModule,
   useUnreleaseDeliveryModule,
   useUnreleaseDeliveryLesson,
+  useEnrollDeliveryStudents,
 } from '@/features/deliveries/queries';
 import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
-import type { Delivery, ReleaseOutlineResponse } from './model/types';
+import type { Delivery, ReleaseOutlineResponse } from '@/features/deliveries/model/types';
 import {
-  deliveryKeys,
   useAssignDeliveryTeacher,
   useCreateDelivery,
-  useEnrollDeliveryStudents,
   useRemoveDeliveryTeacher,
   useUpdateDeliveryStatus,
 } from './queries';
@@ -38,12 +37,12 @@ vi.mock('./api/api', () => ({
   assignDeliveryTeacher: vi.fn(),
   createDelivery: vi.fn(),
   removeDeliveryTeacher: vi.fn(),
-  enrollDeliveryStudents: vi.fn(),
   updateDeliveryLabel: vi.fn(),
   updateDeliveryStatus: vi.fn(),
 }));
 
 vi.mock('@/features/deliveries/api/api', () => ({
+  enrollDeliveryStudents: vi.fn(),
   fetchDeliveryReleaseOutline: vi.fn(),
   releaseDeliveryLesson: vi.fn(),
   unreleaseDeliveryLesson: vi.fn(),
@@ -109,7 +108,7 @@ function createWrapper() {
 }
 
 function seedDeliveryQueries(queryClient: QueryClient) {
-  queryClient.setQueryData(deliveryReadKeys.list({ page: 1, limit: 20 }), {
+  queryClient.setQueryData(deliveryKeys.list({ page: 1, limit: 20 }), {
     items: [],
     page: 1,
     limit: 20,
@@ -119,9 +118,9 @@ function seedDeliveryQueries(queryClient: QueryClient) {
 }
 
 function expectDeliveryQueriesInvalidated(queryClient: QueryClient) {
-  expect(
-    queryClient.getQueryState(deliveryReadKeys.list({ page: 1, limit: 20 }))?.isInvalidated,
-  ).toBe(true);
+  expect(queryClient.getQueryState(deliveryKeys.list({ page: 1, limit: 20 }))?.isInvalidated).toBe(
+    true,
+  );
   expect(queryClient.getQueryState(deliveryKeys.detail('delivery-id'))?.isInvalidated).toBe(true);
 }
 
@@ -143,20 +142,14 @@ describe('delivery mutations', () => {
     });
 
     const { queryClient, Wrapper } = createWrapper();
-    queryClient.setQueryData(
-      deliveryReadKeys.releaseOutline('delivery-id'),
-      releaseOutlineResponse,
-    );
-    queryClient.setQueryData(
-      deliveryReadKeys.releaseOutline('other-delivery'),
-      releaseOutlineResponse,
-    );
+    queryClient.setQueryData(deliveryKeys.releaseOutline('delivery-id'), releaseOutlineResponse);
+    queryClient.setQueryData(deliveryKeys.releaseOutline('other-delivery'), releaseOutlineResponse);
     const expectReleaseOutlineInvalidation = () => {
       expect(
-        queryClient.getQueryState(deliveryReadKeys.releaseOutline('delivery-id'))?.isInvalidated,
+        queryClient.getQueryState(deliveryKeys.releaseOutline('delivery-id'))?.isInvalidated,
       ).toBe(true);
       expect(
-        queryClient.getQueryState(deliveryReadKeys.releaseOutline('other-delivery'))?.isInvalidated,
+        queryClient.getQueryState(deliveryKeys.releaseOutline('other-delivery'))?.isInvalidated,
       ).toBe(false);
     };
 
@@ -169,14 +162,8 @@ describe('delivery mutations', () => {
     });
     expectReleaseOutlineInvalidation();
 
-    queryClient.setQueryData(
-      deliveryReadKeys.releaseOutline('delivery-id'),
-      releaseOutlineResponse,
-    );
-    queryClient.setQueryData(
-      deliveryReadKeys.releaseOutline('other-delivery'),
-      releaseOutlineResponse,
-    );
+    queryClient.setQueryData(deliveryKeys.releaseOutline('delivery-id'), releaseOutlineResponse);
+    queryClient.setQueryData(deliveryKeys.releaseOutline('other-delivery'), releaseOutlineResponse);
     const unreleaseLesson = renderHook(() => useUnreleaseDeliveryLesson(), { wrapper: Wrapper });
     await act(async () => {
       await unreleaseLesson.result.current.mutateAsync({
@@ -186,14 +173,8 @@ describe('delivery mutations', () => {
     });
     expectReleaseOutlineInvalidation();
 
-    queryClient.setQueryData(
-      deliveryReadKeys.releaseOutline('delivery-id'),
-      releaseOutlineResponse,
-    );
-    queryClient.setQueryData(
-      deliveryReadKeys.releaseOutline('other-delivery'),
-      releaseOutlineResponse,
-    );
+    queryClient.setQueryData(deliveryKeys.releaseOutline('delivery-id'), releaseOutlineResponse);
+    queryClient.setQueryData(deliveryKeys.releaseOutline('other-delivery'), releaseOutlineResponse);
     const releaseModule = renderHook(() => useReleaseDeliveryModule(), { wrapper: Wrapper });
     await act(async () => {
       await releaseModule.result.current.mutateAsync({
@@ -206,14 +187,8 @@ describe('delivery mutations', () => {
     mockedUnreleaseDeliveryLesson.mockImplementation((_deliveryId, lessonId) =>
       lessonId === 'failed-lesson' ? Promise.reject(new Error('failed')) : Promise.resolve(),
     );
-    queryClient.setQueryData(
-      deliveryReadKeys.releaseOutline('delivery-id'),
-      releaseOutlineResponse,
-    );
-    queryClient.setQueryData(
-      deliveryReadKeys.releaseOutline('other-delivery'),
-      releaseOutlineResponse,
-    );
+    queryClient.setQueryData(deliveryKeys.releaseOutline('delivery-id'), releaseOutlineResponse);
+    queryClient.setQueryData(deliveryKeys.releaseOutline('other-delivery'), releaseOutlineResponse);
     const unreleaseModule = renderHook(() => useUnreleaseDeliveryModule(), { wrapper: Wrapper });
 
     let result: Awaited<ReturnType<typeof unreleaseModule.result.current.mutateAsync>> | undefined;
@@ -229,10 +204,10 @@ describe('delivery mutations', () => {
     expect(result?.failures).toHaveLength(1);
     expect(result?.failures[0]).toEqual(new Error('failed'));
     expect(
-      queryClient.getQueryState(deliveryReadKeys.releaseOutline('delivery-id'))?.isInvalidated,
+      queryClient.getQueryState(deliveryKeys.releaseOutline('delivery-id'))?.isInvalidated,
     ).toBe(true);
     expect(
-      queryClient.getQueryState(deliveryReadKeys.releaseOutline('other-delivery'))?.isInvalidated,
+      queryClient.getQueryState(deliveryKeys.releaseOutline('other-delivery'))?.isInvalidated,
     ).toBe(false);
   });
 
@@ -366,7 +341,7 @@ describe('delivery mutations', () => {
     }
     // Cards and the picker depend on who is enrolled.
     seedDeliveryQueries(queryClient);
-    const pickerKey = deliveryReadKeys.enrollableStudents('delivery-id');
+    const pickerKey = deliveryKeys.enrollableStudents('delivery-id');
     queryClient.setQueryData(pickerKey, {});
     const { result } = renderHook(() => useEnrollDeliveryStudents(), { wrapper: Wrapper });
 

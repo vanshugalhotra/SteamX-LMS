@@ -1,4 +1,4 @@
-import { MAX_LINK_LENGTH } from '@/components/lesson-content/content-options';
+import { MAX_LINK_LENGTH } from '@/features/lesson-content/content-options';
 
 // Keep in sync with the link protocols in extensions.ts / tiptap-whitelist.ts
 const ALLOWED_PROTOCOLS = ['http:', 'https:', 'mailto:'];

@@ -50,9 +50,7 @@ export function AssignmentTemplateStatusCard({
         </div>
         <div className="flex justify-between gap-3">
           <dt className="text-neutral-600">Last updated</dt>
-          <dd className="font-medium text-neutral-900">
-            {formatDate(template.updatedAt, 'en-GB')}
-          </dd>
+          <dd className="font-medium text-neutral-900">{formatDate(template.updatedAt)}</dd>
         </div>
       </dl>
       {status !== 'ARCHIVED' ? (

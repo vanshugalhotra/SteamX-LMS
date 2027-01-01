@@ -1,3 +1,4 @@
+import { formatFileSize } from '@/lib/file-size';
 import { useCallback, useRef, type ReactNode } from 'react';
 import { CloudUpload, FileText } from 'lucide-react';
 import { plural } from '@/lib/plural';
@@ -7,7 +8,6 @@ import {
   answerControlId,
   fileSizeLimit,
   fileUploadConfig,
-  formatFileSize,
 } from '../../submission-validation';
 import { promptClass, QuestionCard, QuestionError, QuestionNumber } from './QuestionCard';
 import type { SelectedFile } from './use-submission-files';

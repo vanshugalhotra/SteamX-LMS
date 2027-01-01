@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { useNavigate } from 'react-router';
 import { PATHS } from '@/lib/paths';
 import { usePresetSchool } from '@/features/admin/schools/use-preset-school';
@@ -20,11 +21,7 @@ export function ClassSectionCreatePage() {
       tag="New"
     >
       {preset.isLoading ? (
-        <div
-          className="h-100 rounded-lg bg-neutral-200 motion-safe:animate-pulse"
-          role="status"
-          aria-label="Loading school"
-        />
+        <Skeleton label="Loading school" className="h-100" />
       ) : (
         <ClassSectionForm presetSchool={preset.school} onDone={backToList} onCancel={backToList} />
       )}

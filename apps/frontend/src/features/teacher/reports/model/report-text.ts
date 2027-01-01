@@ -1,9 +1,9 @@
+import { formatPercent } from '@/lib/format-percent';
 import type {
   DeliveryGradesCell,
   Grade,
   StudentAssignmentProgress,
 } from '@/features/deliveries/model/types';
-import { formatPercent } from '@/features/teacher/assignments/model/roster';
 
 /** "A- · 80%". */
 export function gradeLabel({ letter, percent }: Pick<Grade, 'letter' | 'percent'>) {

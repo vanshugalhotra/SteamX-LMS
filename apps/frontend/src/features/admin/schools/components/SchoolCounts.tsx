@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { PortalIcon } from '@/components/PortalIcon';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useClassSections } from '@/features/admin/class-sections/queries';
+import { useClassSections } from '@/features/class-sections/queries';
 import { useDeliveries } from '@/features/deliveries/queries';
 import { useSubscriptions } from '@/features/admin/subscriptions/queries';
 import { useUsers } from '@/features/admin/users/queries';

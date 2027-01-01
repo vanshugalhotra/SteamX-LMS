@@ -1,7 +1,7 @@
 // The server rejects the whole lesson for one unsupported node or attribute.
 import { Editor, type JSONContent } from '@tiptap/core';
 import { afterEach, expect, it } from 'vitest';
-import { RICH_TEXT_EXTENSIONS } from './extensions';
+import { RICH_TEXT_EXTENSIONS } from '@/features/lesson-content/rich-text-extensions';
 import { cleanPasted } from './paste';
 
 const editors: Editor[] = [];

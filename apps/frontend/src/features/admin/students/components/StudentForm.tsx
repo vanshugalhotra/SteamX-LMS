@@ -20,7 +20,7 @@ import { UserStatusSection } from '../../users/components/UserStatusSection';
 import { getStudentFieldGroups } from '../config/students.config';
 import { createStudentSchema, editStudentSchema, type StudentFormValues } from '../model/schemas';
 import { CreateClassDialog } from '../../class-sections/components/CreateClassDialog';
-import { classSectionLabel } from '../../class-sections/model/types';
+import { classSectionLabel } from '@/features/class-sections/types';
 import { StudentLivePreview } from './StudentLivePreview';
 
 function toDefaults(student?: User, schoolName = '', fixedSchoolId = ''): StudentFormValues {

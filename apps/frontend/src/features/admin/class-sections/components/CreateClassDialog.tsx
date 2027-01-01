@@ -11,8 +11,8 @@ import { Modal } from '@/components/ui/modal';
 import { API_ERROR_CODE, getErrorMessage, hasErrorCode } from '@/lib/api-errors';
 import { getClassSectionFields } from '../config/class-sections.config';
 import { createClassSectionSchema, type ClassSectionFormValues } from '../model/schemas';
-import type { ClassSection } from '../model/types';
-import { useCreateClassSection } from '../queries';
+import type { ClassSection } from '@/features/class-sections/types';
+import { useCreateClassSection } from '@/features/class-sections/queries';
 
 // The school is already chosen in the student form.
 const FIELDS = getClassSectionFields(false)

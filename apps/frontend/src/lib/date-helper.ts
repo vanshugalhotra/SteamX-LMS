@@ -1,16 +1,21 @@
+/**
+ * One style for everyone, whatever language the browser is set to: "25 Dec 2026", "3:05 PM".
+ * "en-IN" puts the day first and uses the 12-hour clock, but writes "pm" in small letters.
+ */
 export function formatDate(
   date: string,
-  locales?: Intl.LocalesArgument,
   options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' },
 ): string {
-  return new Intl.DateTimeFormat(locales, options).format(new Date(date));
+  return new Intl.DateTimeFormat('en-IN', options)
+    .format(new Date(date))
+    .replace(/[ap]m$/, (marker) => marker.toUpperCase());
 }
 
-/** For example "Dec 25, 2026, 3:05 PM". Returns the input unchanged if it is not a date. */
+/** For example "25 Dec 2026, 3:05 PM". Returns the input unchanged if it is not a date. */
 export function formatDateTime(value: string): string {
   return Number.isNaN(new Date(value).getTime())
     ? value
-    : formatDate(value, undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    : formatDate(value, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 /**
@@ -21,7 +26,7 @@ export function formatDayMonthYear(value: string): string {
   const dateTime = `${value}T00:00:00`;
   return Number.isNaN(new Date(dateTime).getTime())
     ? value
-    : formatDate(dateTime, 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    : formatDate(dateTime, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 const DAY_MS = 86_400_000;

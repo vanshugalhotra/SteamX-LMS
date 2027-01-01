@@ -26,7 +26,7 @@ const SHORTCUTS = [
 ];
 
 const formatDay = (day: string, options: Intl.DateTimeFormatOptions) =>
-  formatDate(`${day}T00:00`, undefined, options);
+  formatDate(`${day}T00:00`, options);
 
 interface DateTimePickerProps {
   id: string;
@@ -276,7 +276,7 @@ export function DateTimePicker({
         >
           {times.map((option) => (
             <option key={option} value={option}>
-              {formatDate(`2000-01-01T${option}`, undefined, { timeStyle: 'short' })}
+              {formatDate(`2000-01-01T${option}`, { timeStyle: 'short' })}
             </option>
           ))}
         </Select>

@@ -35,7 +35,7 @@ export function getDeliveryTeacherColumns(
       header: 'Assigned',
       width: '1fr',
       mobileLabel: true,
-      cell: (teacher) => formatDate(teacher.assignedAt, 'en-GB'),
+      cell: (teacher) => formatDate(teacher.assignedAt),
     },
     {
       key: 'actions',

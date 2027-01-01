@@ -1,8 +1,8 @@
 // Editor for accordion blocks, including the "Hint / Reveal answer" style, with a live student view.
 import type { JSONContent } from '@tiptap/react';
 import { useId } from 'react';
-import { getAccordionBody } from '@/components/lesson-content/content-options';
-import { LessonIcon } from '@/components/lesson-content/lesson-icons';
+import { getAccordionBody } from '@/features/lesson-content/content-options';
+import { LessonIcon } from '@/features/lesson-content/lesson-icons';
 import { ACCORDION_TITLE_MAX_LENGTH } from '../config/lessons.config';
 import { ACCORDION_VARIANTS, getRichTextDocument, HINT_DEFAULT_LABEL } from '../model/blocks';
 import type { LessonContentBlock } from '../model/types';

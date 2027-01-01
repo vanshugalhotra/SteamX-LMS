@@ -26,8 +26,6 @@ vi.mock('./api/api', () => ({
   fetchStudentDashboardRecentGrades: vi.fn(),
   fetchStudentAssignmentGrades: vi.fn(),
   fetchStudentDeliveryOutline: vi.fn(),
-  fetchStudentLessonAssetAccess: vi.fn(),
-  fetchStudentLessonContent: vi.fn(),
   fetchAllStudentCourses: vi.fn(),
   fetchStudentAssignment: vi.fn(),
   submitStudentAssignment: vi.fn(),

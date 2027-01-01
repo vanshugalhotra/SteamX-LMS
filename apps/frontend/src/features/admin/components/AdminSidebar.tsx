@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router';
 import { Logo } from '@/components/Logo';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
 import { PortalSidebar, SidebarCloseButton } from '@/components/PortalSidebar';
-import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
+import { PortalSidebarAccount } from '@/features/auth/components/PortalSidebarAccount';
 import { cn } from '@/lib/utils';
 import { ADMIN_NAV, isNavItemActive, matchesPath, type NavChild, type NavItem } from '../nav';
 import { PortalIcon } from '@/components/PortalIcon';

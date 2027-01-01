@@ -1,16 +1,12 @@
 import { apiFetch } from '@/lib/api-client';
 import { fetchAllPages, type Paginated } from '@/lib/pagination';
 import { buildListSearchParams } from '@/lib/search-params';
-import { LEARNING_ENDPOINTS } from './endpoints';
+import { LEARNING_ENDPOINTS, STUDENT_DASHBOARD_ENDPOINTS } from './endpoints';
 import type {
   StudentLearningCourse,
   StudentLearningLessonCompletion,
-  StudentLearningLessonAssetAccess,
-  StudentLearningLessonContent,
   StudentLearningOutline,
   StudentAssignmentGrades,
-} from '../model/types';
-import type {
   StudentAssignmentDetail,
   StudentAssignmentListParams,
   StudentAssignmentSummary,
@@ -24,7 +20,6 @@ import type {
   StudentDashboardCourse,
   StudentDashboardRecentGrades,
 } from '../model/dashboard-types';
-import { STUDENT_DASHBOARD_ENDPOINTS } from './endpoints';
 
 export const STUDENT_COURSES_PAGE_SIZE = 20;
 
@@ -58,32 +53,12 @@ export function fetchStudentAssignmentGrades(deliveryId: string) {
   return apiFetch<StudentAssignmentGrades>(LEARNING_ENDPOINTS.deliveryGrades(deliveryId));
 }
 
-/** GET /learning/deliveries/:id/lessons/:lessonId/content; only student-visible lessons are served. */
-export function fetchStudentLessonContent(deliveryId: string, lessonId: string) {
-  return apiFetch<StudentLearningLessonContent>(
-    LEARNING_ENDPOINTS.lessonContent(deliveryId, lessonId),
-  );
-}
-
 /** PUT /learning/deliveries/:id/lessons/:lessonId/completion */
 export function completeStudentLesson(deliveryId: string, lessonId: string) {
   return apiFetch<StudentLearningLessonCompletion>(
     LEARNING_ENDPOINTS.lessonCompletion(deliveryId, lessonId),
     { method: 'PUT' },
   );
-}
-
-/** GET /learning/deliveries/:id/lessons/:lessonId/assets/:assetId/access */
-export function fetchStudentLessonAssetAccess(
-  deliveryId: string,
-  lessonId: string,
-  assetId: string,
-  signal?: AbortSignal,
-) {
-  const path = LEARNING_ENDPOINTS.lessonAssetAccess(deliveryId, lessonId, assetId);
-  return signal
-    ? apiFetch<StudentLearningLessonAssetAccess>(path, { signal })
-    : apiFetch<StudentLearningLessonAssetAccess>(path);
 }
 
 export function buildStudentAssignmentListSearchParams(params: StudentAssignmentListParams) {

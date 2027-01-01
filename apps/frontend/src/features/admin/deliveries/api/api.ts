@@ -1,19 +1,14 @@
 import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
 import { buildListSearchParams } from '@/lib/search-params';
-import { DELIVERY_ENDPOINTS } from './endpoints';
+import { DELIVERY_ENDPOINTS } from '@/features/deliveries/api/endpoints';
 import type {
   CreateDeliveryPayload,
-  Delivery,
-  DeliveryEnrollmentListParams,
-  DeliveryEnrollment,
-  DeliveryStatus,
   DeliveryTeacher,
   DeliveryTeacherListParams,
-  EnrollDeliveryStudentsPayload,
-  EnrollmentCounts,
   UpdateDeliveryLabelPayload,
 } from '../model/types';
+import type { Delivery, DeliveryStatus } from '@/features/deliveries/model/types';
 
 /** POST /deliveries */
 export function createDelivery(payload: CreateDeliveryPayload) {
@@ -63,35 +58,6 @@ export function assignDeliveryTeacher(deliveryId: string, teacherId: string) {
 /** DELETE /deliveries/:id/teachers/:teacherId */
 export async function removeDeliveryTeacher(deliveryId: string, teacherId: string): Promise<void> {
   await apiFetch<undefined>(DELIVERY_ENDPOINTS.teacher(deliveryId, teacherId), {
-    method: 'DELETE',
-  });
-}
-
-/** GET /deliveries/:id/enrollments */
-export function fetchDeliveryEnrollments({
-  deliveryId,
-  page,
-  limit,
-  q,
-  status,
-}: DeliveryEnrollmentListParams) {
-  const search = buildListSearchParams(page, limit, { q, status });
-  return apiFetch<Paginated<DeliveryEnrollment>>(
-    `${DELIVERY_ENDPOINTS.enrollments(deliveryId)}?${search.toString()}`,
-  );
-}
-
-/** POST /deliveries/:id/enrollments */
-export function enrollDeliveryStudents(deliveryId: string, payload: EnrollDeliveryStudentsPayload) {
-  return apiFetch<EnrollmentCounts>(DELIVERY_ENDPOINTS.enrollments(deliveryId), {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-/** DELETE /deliveries/:id/enrollments/:studentId */
-export async function removeDeliveryStudent(deliveryId: string, studentId: string): Promise<void> {
-  await apiFetch<undefined>(DELIVERY_ENDPOINTS.enrollment(deliveryId, studentId), {
     method: 'DELETE',
   });
 }

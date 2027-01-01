@@ -3,6 +3,7 @@
  * preview, password slip, deactivation dialog and the unsaved-changes guard.
  * The fields and what saving does stay in each form.
  */
+import { FormColumns } from '@/components/form/FormColumns';
 import type { ReactNode, RefObject } from 'react';
 import { FormActions } from '@/components/form/FormActions';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
@@ -67,34 +68,32 @@ export function UserFormShell({
   const noun = USER_ROLES[role].label.toLowerCase();
 
   return (
-    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
-      <div className="min-w-0 space-y-6">
-        <form
-          ref={formRef}
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            void onSubmit();
-          }}
-          onBlur={(event) => {
-            if (event.target instanceof HTMLInputElement && event.target.name === 'name') {
-              onNameLeave?.(event.target.value.trim());
-            }
-          }}
-          className={cn(cardClass, 'min-w-0')}
-        >
-          {formError && <ActionError failure={formError} className="mb-5" />}
-          {children}
-          <FormActions
-            busy={busy}
-            submitLabel={user ? 'Save changes' : `Create ${noun}`}
-            onCancel={onCancel}
-            showRequiredNote
-          />
-        </form>
-        {cards}
-        {user && <UserAccountActions user={user} role={role} isSelf={isSelf} />}
-      </div>
+    <FormColumns aside={preview}>
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void onSubmit();
+        }}
+        onBlur={(event) => {
+          if (event.target instanceof HTMLInputElement && event.target.name === 'name') {
+            onNameLeave?.(event.target.value.trim());
+          }
+        }}
+        className={cn(cardClass, 'min-w-0')}
+      >
+        {formError && <ActionError failure={formError} className="mb-5" />}
+        {children}
+        <FormActions
+          busy={busy}
+          submitLabel={user ? 'Save changes' : `Create ${noun}`}
+          onCancel={onCancel}
+          showRequiredNote
+        />
+      </form>
+      {cards}
+      {user && <UserAccountActions user={user} role={role} isSelf={isSelf} />}
       <CredentialSlipDialog {...slip} />
       {/* Once the slip shows, the account exists and the slip has its own guard. */}
       {slip.data === null && <UnsavedChangesGuard when={hasUnsavedChanges} />}
@@ -109,9 +108,6 @@ export function UserFormShell({
         onConfirm={deactivation.onConfirm}
         onCancel={deactivation.onCancel}
       />
-      <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
-        {preview}
-      </div>
-    </div>
+    </FormColumns>
   );
 }

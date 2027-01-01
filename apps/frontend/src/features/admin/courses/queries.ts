@@ -1,3 +1,4 @@
+import { LIST_SEARCH_MAX_LENGTH } from '@/lib/use-url-list-params';
 import {
   keepPreviousData,
   queryOptions,
@@ -16,7 +17,6 @@ import {
   updateCourse,
   updateCourseStatus,
 } from './api/api';
-import { COURSES_SEARCH_MAX_LENGTH } from './config/courses.config';
 import type { CourseListParams, UpdateCoursePayload } from './model/types';
 import type { ContentStatus } from '@/lib/content-status';
 
@@ -45,7 +45,7 @@ export function useCourses(params: CourseListParams, options: { enabled?: boolea
  */
 export function useSameTitleCourse(title: string) {
   const { data } = useQuery({
-    ...coursesQueryOptions({ page: 1, limit: 20, q: title.slice(0, COURSES_SEARCH_MAX_LENGTH) }),
+    ...coursesQueryOptions({ page: 1, limit: 20, q: title.slice(0, LIST_SEARCH_MAX_LENGTH) }),
     placeholderData: undefined,
     enabled: title !== '',
   });

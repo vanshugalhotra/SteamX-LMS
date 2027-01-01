@@ -3,6 +3,7 @@
  * course. Below it are the two things a student comes for, each with its own link: the next lesson and
  * the work that is due.
  */
+import { ProgressBar } from '@/components/ui/progress-bar';
 import type { ReactNode } from 'react';
 import { ArrowRight, Star } from 'lucide-react';
 import { Link } from 'react-router';
@@ -59,19 +60,12 @@ function CourseProgress({
           {percent}%
         </span>
       </div>
-      <div
-        role="progressbar"
-        aria-label={`${title} progress`}
-        aria-valuenow={percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="mt-2 h-2.5 overflow-hidden rounded-full bg-white"
-      >
-        <span
-          className={cn('block h-full rounded-full', barClass)}
-          style={{ width: `${String(percent)}%` }}
-        />
-      </div>
+      <ProgressBar
+        label={`${title} progress`}
+        value={percent}
+        className="mt-2 h-2.5 bg-white"
+        barClass={barClass}
+      />
     </div>
   );
 }

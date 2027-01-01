@@ -1,16 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
-import type { Delivery, DeliveryStatus } from '@/features/deliveries/model/types';
+import type { Delivery } from '@/features/deliveries/model/types';
 import { fetchAllTeacherDeliveries } from './api/api';
 
-const teacherDeliverySearchKey = (status: DeliveryStatus | undefined) =>
-  ['teacher-deliveries', 'search', status ?? 'ALL'] as const;
-
-export function useTeacherDeliverySearch(status: DeliveryStatus | undefined, enabled: boolean) {
+/** Every delivery of this teacher, for the Assignments page, which searches in the browser. */
+export function useAllTeacherDeliveries() {
   return useQuery({
-    queryKey: teacherDeliverySearchKey(status),
-    queryFn: () => fetchAllTeacherDeliveries(status),
-    enabled,
+    queryKey: ['teacher-deliveries', 'search', 'ALL'],
+    queryFn: () => fetchAllTeacherDeliveries(),
   });
 }
 
@@ -27,7 +24,7 @@ function sortByName(deliveries: Delivery[]) {
 /** For the page search, tab titles and the dashboard. */
 export function useActiveTeacherDeliveries() {
   return useQuery({
-    queryKey: teacherDeliverySearchKey('ACTIVE'),
+    queryKey: ['teacher-deliveries', 'search', 'ACTIVE'],
     queryFn: () => fetchAllTeacherDeliveries('ACTIVE'),
     select: sortByName,
   });

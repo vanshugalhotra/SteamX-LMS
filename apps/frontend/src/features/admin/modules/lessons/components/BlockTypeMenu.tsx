@@ -1,7 +1,7 @@
 // Block pickers: the floating menu (insert divider, column slot) and the inline tile grid.
 import { useState, type ReactNode } from 'react';
 import { Menu } from '@base-ui/react/menu';
-import { LessonIcon } from '@/components/lesson-content/lesson-icons';
+import { LessonIcon } from '@/features/lesson-content/lesson-icons';
 import type { AddableBlock } from '../model/blocks';
 
 export function BlockTile({ type, label, icon }: Pick<AddableBlock, 'type' | 'label' | 'icon'>) {

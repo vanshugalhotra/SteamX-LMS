@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { Fragment, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { RecordError } from '@/components/ui/record-error';
@@ -31,13 +32,7 @@ export function UserEditPage({ role, children }: UserEditPageProps) {
 
   let content;
   if (isPending) {
-    content = (
-      <div
-        className="h-150 rounded-lg bg-neutral-200 motion-safe:animate-pulse"
-        role="status"
-        aria-label={`Loading ${noun}`}
-      />
-    );
+    content = <Skeleton label={`Loading ${noun}`} className="h-150" />;
   } else if (failed) {
     content = (
       <RecordError

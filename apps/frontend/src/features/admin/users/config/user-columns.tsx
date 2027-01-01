@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { NameCell } from '@/components/ui/name-cell';
 import { formatDate } from '@/lib/date-helper';
-import { SteamxIdCell } from '../components/SteamxIdCell';
+import { SteamxIdCell } from '@/components/ui/steamx-id-cell';
 import { UserAccountBadges } from '../components/UserAccountBadges';
 import { USER_ROLES } from '../model/roles';
 import type { UserListItem, UserRoleKey } from '../model/types';
@@ -67,7 +67,7 @@ export function getUserColumns({
       header: 'Added',
       width: 'minmax(6.5rem, .8fr)',
       mobileLabel: true,
-      cell: (user) => formatDate(user.createdAt, 'en-GB'),
+      cell: (user) => formatDate(user.createdAt),
     },
     {
       key: 'actions',

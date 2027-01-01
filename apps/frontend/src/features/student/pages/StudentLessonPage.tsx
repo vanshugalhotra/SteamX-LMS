@@ -1,22 +1,25 @@
-import { useRef, useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useParams } from 'react-router';
 import { courseThumbnailKey } from '@/components/course/course-thumbnails';
 import { Alert } from '@/components/ui/alert';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { ErrorState } from '@/components/ui/error-state';
+import { isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { scrollToElement } from '@/lib/scroll';
 import { StudentLessonAssignments } from '../components/StudentAssignments';
 import { StudentCourseProblem } from '../components/StudentCourseProblem';
 import { StudentLearningOutline } from '../components/StudentLearningOutline';
 import { StudentLessonActions } from '../components/StudentLessonActions';
-import { StudentLessonContent } from '../components/StudentLessonContent';
+import { StudentLessonContent } from '@/features/lesson-content/StudentLessonContent';
 import { StudentLessonViewer } from '../components/StudentLessonViewer';
 import { StudentPageNotice } from '../components/StudentPageNotice';
 import { getCourseProblem, LESSON_HIDDEN_MESSAGE } from '../model/course-problem';
-import { useStudentDeliveryOutline, useStudentLessonContent } from '../queries';
-import { loadingClass, pageClass } from '../components/student-styles';
+import { useStudentDeliveryOutline } from '../queries';
+import { useStudentLessonContent } from '@/features/lesson-content/queries';
+import { pageClass } from '../components/student-styles';
 import { usePageTitle } from '@/lib/use-page-title';
 
 /** True where the outline fits beside the lesson (Tailwind `lg`). */
@@ -35,6 +38,12 @@ export function StudentLessonPage() {
     item.lessons.some((moduleLesson) => moduleLesson.id === lessonId),
   );
   const contentQuery = useStudentLessonContent(deliveryId, lessonId, moduleIndex !== -1);
+  // The teacher hid the lesson after the outline was loaded, so the outline is out of date too.
+  const lessonHidden = isStatus404(contentQuery.error);
+  const refetchOutline = outlineQuery.refetch;
+  useEffect(() => {
+    if (lessonHidden) void refetchOutline();
+  }, [lessonHidden, refetchOutline]);
   const lessonTitle = modules[moduleIndex]?.lessons.find((item) => item.id === lessonId)?.title;
   const courseTitle = outline?.course.title;
   usePageTitle(lessonTitle ?? 'Lesson', courseTitle ?? 'Courses');
@@ -65,8 +74,8 @@ export function StudentLessonPage() {
   if (!outline) {
     return (
       <div role="status" aria-label="Loading lesson" className={pageClass}>
-        <div className={`${loadingClass} h-5 w-64 max-w-full`} />
-        <div className={`${loadingClass} h-96`} />
+        <Skeleton className="h-5 w-64 max-w-full" />
+        <Skeleton className="h-96" />
       </div>
     );
   }
@@ -145,9 +154,9 @@ export function StudentLessonPage() {
               />
             ) : (
               <div role="status" aria-label="Loading lesson content" className="min-h-64 space-y-4">
-                <div className={`${loadingClass} h-5 w-2/3`} />
-                <div className={`${loadingClass} h-5 w-full`} />
-                <div className={`${loadingClass} h-40 w-full`} />
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="h-5 w-full" />
+                <Skeleton className="h-40 w-full" />
               </div>
             )}
           </StudentLessonViewer>

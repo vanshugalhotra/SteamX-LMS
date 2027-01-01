@@ -2,8 +2,8 @@
 import { Popover } from '@base-ui/react/popover';
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useEditorState, type Editor } from '@tiptap/react';
-import { LessonIcon, type LessonIconName } from '@/components/lesson-content/lesson-icons';
-import { CALLOUT_VARIANTS } from '@/components/lesson-content/content-options';
+import { LessonIcon, type LessonIconName } from '@/features/lesson-content/lesson-icons';
+import { CALLOUT_VARIANTS } from '@/features/lesson-content/content-options';
 import { LinkForm } from './LinkForm';
 import {
   ALIGNMENTS,

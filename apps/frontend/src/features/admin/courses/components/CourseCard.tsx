@@ -23,9 +23,7 @@ export function CourseCard({ course }: { course: CourseListItem }) {
       <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3">
         <span className="text-xs whitespace-nowrap text-neutral-500">
           Updated{' '}
-          <span className="font-medium text-neutral-700">
-            {formatDate(course.updatedAt, 'en-GB')}
-          </span>
+          <span className="font-medium text-neutral-700">{formatDate(course.updatedAt)}</span>
         </span>
         <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
           Curriculum

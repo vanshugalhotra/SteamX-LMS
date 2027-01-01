@@ -12,7 +12,7 @@ import type { User, UserRoleKey } from '../model/types';
 import { useDeleteUser } from '../queries';
 import { RenameSteamxIdDialog } from './RenameSteamxIdDialog';
 import { ResetCredentialDialog } from './ResetCredentialDialog';
-import { SteamxIdCell } from './SteamxIdCell';
+import { SteamxIdCell } from '@/components/ui/steamx-id-cell';
 
 function ActionRow({
   title,

@@ -1,4 +1,5 @@
 /** Saving for the admin, teacher and student forms. What each role sends stays in its own form. */
+import { setServerErrors } from '@/lib/server-errors';
 import { useState } from 'react';
 import type { FieldValues, Path, PathValue, UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -7,9 +8,16 @@ import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import { useCreateAttemptId } from '@/lib/use-create-attempt-id';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import type { CredentialSlipData } from './model/credential-slip';
-import { getUserFieldErrors } from './model/form-errors';
 import type { UpdateUserPayload, User, UserStatus } from './model/types';
 import { useSaveUser } from './use-save-user';
+
+/** Codes about one field. Not every role's form has each of these fields. */
+const CODE_FIELDS = {
+  SCHOOL_REQUIRED: 'schoolId',
+  SCHOOL_INACTIVE: 'schoolId',
+  STEAMX_ID_TAKEN: 'steamxId',
+  EMAIL_TAKEN: 'email',
+};
 
 interface UserFormSaveOptions<V extends FieldValues> {
   /** Present when editing. */
@@ -54,14 +62,12 @@ export function useUserFormSave<V extends FieldValues & { status: UserStatus; pa
   );
 
   const showError = (error: unknown) => {
-    const fieldErrors = getUserFieldErrors(error, fields);
-    if (fieldErrors.length === 0) {
+    if (setServerErrors(error, setError, fields, CODE_FIELDS)) {
+      focusFirstError();
+    } else {
       // Includes password policy violations, one line per broken rule.
       setFormError({ error });
-      return;
     }
-    for (const { field, message } of fieldErrors) setError(field, { message });
-    focusFirstError();
   };
 
   const saveExisting = async (existing: User, values: V) => {

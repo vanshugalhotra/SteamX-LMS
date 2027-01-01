@@ -1,5 +1,7 @@
+import { SchoolFilter } from '@/features/admin/schools/components/SchoolFilter';
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { useState } from 'react';
-import { Pencil, School, Trash2, UsersRound } from 'lucide-react';
+import { Pencil, Trash2, UsersRound } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
@@ -7,19 +9,13 @@ import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { SearchBox } from '@/components/list/ListToolbar';
 import { ActionMenu } from '@/components/ui/action-menu';
-import { AsyncSelect } from '@/components/ui/async-select';
 import { DataTable } from '@/components/ui/data-table';
 import { PATHS } from '@/lib/paths';
-import { useUrlListParams } from '@/lib/use-url-list-params';
-import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
+import { useSchoolNames } from '../../schools/queries';
 import { ClassSectionDeleteDialog } from '../components/ClassSectionDeleteDialog';
-import {
-  CLASS_SECTIONS_PAGE_SIZE,
-  CLASS_SECTIONS_SEARCH_MAX_LENGTH,
-  getClassSectionColumns,
-} from '../config/class-sections.config';
-import { classSectionLabel, type ClassSection } from '../model/types';
-import { useClassSections } from '../queries';
+import { CLASS_SECTIONS_PAGE_SIZE, getClassSectionColumns } from '../config/class-sections.config';
+import { classSectionLabel, type ClassSection } from '@/features/class-sections/types';
+import { useClassSections } from '@/features/class-sections/queries';
 import { usePageTitle } from '@/lib/use-page-title';
 
 export function ClassSectionsPage() {
@@ -76,19 +72,11 @@ export function ClassSectionsPage() {
           onChange={list.setSearch}
           placeholder="Search by class or section"
           label="Search class sections"
-          maxLength={CLASS_SECTIONS_SEARCH_MAX_LENGTH}
+          maxLength={LIST_SEARCH_MAX_LENGTH}
           className="min-w-60"
         />
         <div className="w-full sm:max-w-56">
-          <AsyncSelect
-            aria-label="Filter by school"
-            icon={School}
-            value={schoolId}
-            onChange={setSchoolId}
-            useSearch={useAnySchoolSearch}
-            initialLabel={schoolNames.get(schoolId)}
-            placeholder="All schools"
-          />
+          <SchoolFilter value={schoolId} onChange={setSchoolId} />
         </div>
       </FilterBar>
 

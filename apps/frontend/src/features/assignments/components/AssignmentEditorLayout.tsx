@@ -30,27 +30,6 @@ export function AssignmentViewSwitch({
   );
 }
 
-/** The form or its questions, with an overview that stays in sight beside it on wide screens. */
-export function AssignmentEditorColumns({
-  aside,
-  children,
-}: {
-  aside: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
-      <div className="min-w-0 space-y-6">{children}</div>
-      <aside
-        aria-label="Assignment overview"
-        className="min-w-0 space-y-4 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto"
-      >
-        {aside}
-      </aside>
-    </div>
-  );
-}
-
 /** Form buttons that stay in sight at the bottom of a long form. */
 export function AssignmentSaveBar({
   error,

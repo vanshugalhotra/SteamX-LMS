@@ -9,7 +9,7 @@ const DAY_MS = 86_400_000;
 export function describeDueDate(dueAt: string | null, now = new Date()) {
   if (!dueAt) return 'No due date';
   const days = calendarDaysBetween(now, new Date(dueAt));
-  const time = formatDate(dueAt, undefined, { timeStyle: 'short' });
+  const time = formatDate(dueAt, { timeStyle: 'short' });
   if (days === 0) return `Due today, ${time}`;
   if (days === 1) return `Due tomorrow, ${time}`;
   if (days === -1) return `Due yesterday, ${time}`;

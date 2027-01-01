@@ -1,9 +1,10 @@
+import { formatFileSize } from '@/lib/file-size';
 import { useId, useRef, useState, type DragEvent } from 'react';
 import { CircleAlert, CloudUpload, File as FileIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cn } from '@/lib/utils';
-import { formatAssetSize, getAssetPresentation } from '../config/assets.config';
+import { getAssetPresentation } from '../config/assets.config';
 import { ASSET_UPLOAD_LIMITS } from '../config/upload-validation';
 import type { AssetUpload } from '../hooks/use-asset-upload';
 import { LocalImage } from './LocalImage';
@@ -97,7 +98,7 @@ export function AssetFileField({ upload, missingError }: AssetFileFieldProps) {
               {file.name}
             </p>
             <p className="mt-0.5 text-xs text-neutral-600" role="status">
-              {isValidating ? 'Checking the file…' : formatAssetSize(file.size)}
+              {isValidating ? 'Checking the file…' : formatFileSize(file.size)}
             </p>
           </div>
           {!disabled && (
@@ -161,7 +162,7 @@ export function AssetFileField({ upload, missingError }: AssetFileFieldProps) {
                 className="rounded-sm border border-border bg-white px-2 py-1 whitespace-nowrap"
               >
                 <span className="font-semibold text-neutral-800">{formats}</span> up to{' '}
-                {formatAssetSize(size)}
+                {formatFileSize(size)}
               </span>
             ))}
           </span>

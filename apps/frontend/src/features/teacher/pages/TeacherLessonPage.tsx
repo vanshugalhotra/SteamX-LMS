@@ -1,3 +1,6 @@
+import { Skeleton } from '@/components/ui/skeleton';
+import { RecordError } from '@/components/ui/record-error';
+import { ErrorState } from '@/components/ui/error-state';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -11,47 +14,24 @@ import { LessonReleaseButton } from '@/features/deliveries/components/LessonRele
 import { LessonTaughtControl } from '@/features/deliveries/components/LessonTaughtControl';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
 import { useDelivery } from '@/features/deliveries/queries';
-import { StudentLessonContent } from '@/features/student/components/StudentLessonContent';
-import { useStudentLessonContent } from '@/features/student/queries';
-import {
-  API_ERROR_CODE,
-  getErrorMessage,
-  getLoadError,
-  hasErrorCode,
-  isStatus404,
-} from '@/lib/api-errors';
+import { StudentLessonContent } from '@/features/lesson-content/StudentLessonContent';
+import { useStudentLessonContent } from '@/features/lesson-content/queries';
+import { API_ERROR_CODE, getLoadError, hasErrorCode, isStatus404 } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import type { TeacherOutlineLesson } from '../lessons/lesson-outline';
 import { useTeacherLessonOutline } from '../lessons/queries';
 import { usePageTitle } from '@/lib/use-page-title';
 
-function LessonState({
-  title,
-  message,
-  onRetry,
-  deliveryId,
-}: {
-  title: string;
-  message: string;
-  onRetry?: () => void;
-  deliveryId: string;
-}) {
+function LessonState({ message, deliveryId }: { message: string; deliveryId: string }) {
   return (
     <section className="space-y-4" aria-labelledby="teacher-lesson-state-title">
       <h1 id="teacher-lesson-state-title" className="text-xl font-semibold text-brand-navy">
-        {title}
+        Lesson unavailable
       </h1>
       <Alert>{message}</Alert>
-      <div className="flex gap-3">
-        {onRetry && (
-          <Button type="button" variant="secondary" onClick={onRetry}>
-            Try again
-          </Button>
-        )}
-        <ButtonLink to={PATHS.teacher.delivery(deliveryId)} variant="secondary">
-          Back to delivery
-        </ButtonLink>
-      </div>
+      <ButtonLink to={PATHS.teacher.delivery(deliveryId)} variant="secondary">
+        Back to delivery
+      </ButtonLink>
     </section>
   );
 }
@@ -82,51 +62,30 @@ export function TeacherLessonPage() {
   );
 
   if (!id || !lessonId) {
-    return (
-      <LessonState
-        deliveryId={id}
-        title="Lesson unavailable"
-        message="This lesson is not available."
-      />
-    );
+    return <LessonState deliveryId={id} message="This lesson is not available." />;
   }
   if (outlineQuery.isPending || deliveryQuery.isPending) {
-    return (
-      <div
-        role="status"
-        aria-label="Loading lesson"
-        className="h-64 animate-pulse rounded-3xl bg-gray-100"
-      />
-    );
+    return <Skeleton label="Loading lesson" className="h-64" />;
   }
   const loadError = (outline ? null : outlineQuery.error) ?? getLoadError(deliveryQuery);
   if (loadError) {
-    const notFound = isStatus404(loadError);
-    return notFound ? (
+    return isStatus404(loadError) ? (
       <LessonState
         deliveryId={id}
-        title="Lesson unavailable"
         message="This delivery isn't available, or you aren't assigned to it."
       />
     ) : (
-      <LessonState
-        deliveryId={id}
-        title="Lesson unavailable"
-        message={`We couldn't load this lesson right now. ${getErrorMessage(loadError)}`}
-        onRetry={() => {
-          void Promise.all([outlineQuery.refetch(), deliveryQuery.refetch()]);
-        }}
+      <RecordError
+        resource="Lesson"
+        error={loadError}
+        backTo={PATHS.teacher.delivery(id)}
+        backLabel="Back to delivery"
+        onRetry={() => void Promise.all([outlineQuery.refetch(), deliveryQuery.refetch()])}
       />
     );
   }
   if (!outline || !lesson) {
-    return (
-      <LessonState
-        deliveryId={id}
-        title="Lesson unavailable"
-        message="This lesson is not available in this delivery."
-      />
-    );
+    return <LessonState deliveryId={id} message="This lesson is not available in this delivery." />;
   }
 
   const delivery = deliveryQuery.data;
@@ -163,18 +122,11 @@ export function TeacherLessonPage() {
     );
   } else if (contentQuery.error && !content) {
     body = (
-      <div className="space-y-3">
-        <Alert>{`We couldn't load this lesson right now. ${getErrorMessage(contentQuery.error)}`}</Alert>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => {
-            void contentQuery.refetch();
-          }}
-        >
-          Try again
-        </Button>
-      </div>
+      <ErrorState
+        error={contentQuery.error}
+        context="We couldn't load this lesson."
+        onRetry={() => void contentQuery.refetch()}
+      />
     );
   } else if (content) {
     body = (

@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from '@/lib/scroll';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Logo } from '@/components/Logo';
 import gear from '@/assets/auth-gear.svg';
@@ -44,8 +45,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
 
   // CSS stops its own animations for reduced motion; the SVG's built-in ones must be stopped here.
   useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!prefersReducedMotion()) return;
     const svg = sceneRef.current?.querySelector('svg');
     svg?.setCurrentTime(1);
     svg?.pauseAnimations();

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { cardClass } from '@/components/ui/card-styles';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
-import type { ClassSection } from '../model/types';
+import type { ClassSection } from '@/features/class-sections/types';
 import { ClassSectionDeleteDialog } from './ClassSectionDeleteDialog';
 
 /** Below the edit form, away from the save button. */

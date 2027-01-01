@@ -1,34 +1,12 @@
 import { fetchDeliveries } from '@/features/deliveries/api/api';
 import type { DeliveryStatus } from '@/features/deliveries/model/types';
+import { fetchAllPages } from '@/lib/pagination';
 
-const SEARCH_PAGE_SIZE = 100;
-const SEARCH_PAGE_CONCURRENCY = 5;
+/** The largest page the API returns. */
+const MAX_PAGE_SIZE = 100;
 
-/** Every delivery of this teacher, for the Assignments page, which searches in the browser. */
-export async function fetchAllTeacherDeliveries(status?: DeliveryStatus) {
-  const filters = status ? { status } : {};
-  const firstPage = await fetchDeliveries({
-    page: 1,
-    limit: SEARCH_PAGE_SIZE,
-    ...filters,
-  });
-  const pageCount = Math.ceil(firstPage.total / firstPage.limit);
-  const items = [...firstPage.items];
-
-  for (
-    let firstPageNumber = 2;
-    firstPageNumber <= pageCount;
-    firstPageNumber += SEARCH_PAGE_CONCURRENCY
-  ) {
-    const pageNumbers = Array.from(
-      { length: Math.min(SEARCH_PAGE_CONCURRENCY, pageCount - firstPageNumber + 1) },
-      (_, index) => firstPageNumber + index,
-    );
-    const pages = await Promise.all(
-      pageNumbers.map((page) => fetchDeliveries({ page, limit: firstPage.limit, ...filters })),
-    );
-    items.push(...pages.flatMap((page) => page.items));
-  }
-
-  return items;
+export function fetchAllTeacherDeliveries(status?: DeliveryStatus) {
+  return fetchAllPages((page) =>
+    fetchDeliveries({ page, limit: MAX_PAGE_SIZE, ...(status && { status }) }),
+  );
 }

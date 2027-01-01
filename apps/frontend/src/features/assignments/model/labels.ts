@@ -33,7 +33,7 @@ export function attachedToLabel({
 
 type FileRules = Extract<AssignmentBlueprintItem, { type: 'FILE_UPLOAD' }>['config'];
 
-/** "PDF, image or PowerPoint, up to 2 files, 10 MiB each". */
+/** "PDF, image or PowerPoint, up to 2 files, 10 MB each". */
 export function fileRulesLabel({ allowedTypes, maxFiles, maxSizeMb }: FileRules) {
   const types = [
     ...(allowedTypes.includes('PDF') ? ['PDF'] : []),
@@ -42,5 +42,5 @@ export function fileRulesLabel({ allowedTypes, maxFiles, maxSizeMb }: FileRules)
   ]
     .join(', ')
     .replace(/, ([^,]+)$/, ' or $1');
-  return `${types || 'No file type chosen'}, up to ${plural(maxFiles || 0, 'file')}, ${String(maxSizeMb || 0)} MiB each`;
+  return `${types || 'No file type chosen'}, up to ${plural(maxFiles || 0, 'file')}, ${String(maxSizeMb || 0)} MB each`;
 }

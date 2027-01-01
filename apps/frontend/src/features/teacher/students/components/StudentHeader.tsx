@@ -1,12 +1,13 @@
 /** Top of a student's page: who this is, and how they are doing in the delivery at a glance. */
+import { formatPercent } from '@/lib/format-percent';
+import { classSectionLabel } from '@/features/class-sections/types';
 import type { ReactNode } from 'react';
 import { PrintButton } from '@/components/PrintButton';
 import type { CourseThumbnailStyle } from '@/components/course/course-thumbnails';
 import { AvatarInitial } from '@/components/ui/avatar-initial';
 import { PageTips } from '@/components/ui/page-tips';
-import { SteamxIdCell } from '@/features/admin/users/components/SteamxIdCell';
+import { SteamxIdCell } from '@/components/ui/steamx-id-cell';
 import type { Delivery, StudentProgressDetail } from '@/features/deliveries/model/types';
-import { formatPercent } from '@/features/teacher/assignments/model/roster';
 import { StudentReport } from '@/features/teacher/reports/components/StudentReport';
 import { cn } from '@/lib/utils';
 
@@ -65,9 +66,7 @@ export function StudentHeader({
               <PageTips tips={TIPS} />
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 text-sm">
-              <span>
-                {classSection.className} - {classSection.sectionName}
-              </span>
+              <span>{classSectionLabel(classSection)}</span>
               <SteamxIdCell steamxId={student.steamxId} />
             </p>
             {delivery && <p className="text-sm wrap-anywhere">{delivery.displayName}</p>}

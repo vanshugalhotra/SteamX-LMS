@@ -1,27 +1,24 @@
+import { formatFileSize } from '@/lib/file-size';
 import { FileText, Image as ImageIcon, Play } from 'lucide-react';
 import type { AssetFileStatus, AssetSort, AssetStatus, AssetType } from '../model/types';
 import type { ErrorOverrides } from '@/lib/api-errors';
 import { formatDate } from '@/lib/date-helper';
 
 export const ASSETS_PAGE_SIZE = 12;
-export const ASSETS_SEARCH_MAX_LENGTH = 100;
 
-const TYPE_PRESENTATION: Record<
-  AssetType,
-  { label: string; className: string; icon: typeof ImageIcon }
-> = {
-  IMAGE: { label: 'Image', className: 'bg-teal-500 text-gray-900', icon: ImageIcon },
-  VIDEO: { label: 'MP4', className: 'bg-gray-900 text-white', icon: Play },
-  PDF: { label: 'PDF', className: 'bg-magenta-800 text-white', icon: FileText },
-  PPTX: { label: 'Unsupported type', className: 'bg-gray-600 text-white', icon: FileText },
+const TYPE_PRESENTATION: Record<AssetType, { label: string; icon: typeof ImageIcon }> = {
+  IMAGE: { label: 'Image', icon: ImageIcon },
+  VIDEO: { label: 'MP4', icon: Play },
+  PDF: { label: 'PDF', icon: FileText },
+  PPTX: { label: 'Unsupported type', icon: FileText },
 };
 
 type AssetPresentation = (typeof TYPE_PRESENTATION)[AssetType];
 
 const IMAGE_MIME_PRESENTATION: Record<string, AssetPresentation> = {
-  'image/jpeg': { label: 'JPG', className: 'bg-coral-500 text-gray-900', icon: ImageIcon },
-  'image/webp': { label: 'WebP', className: 'bg-yellow-500 text-gray-900', icon: ImageIcon },
-  'image/png': { label: 'PNG', className: 'bg-teal-500 text-gray-900', icon: ImageIcon },
+  'image/jpeg': { label: 'JPG', icon: ImageIcon },
+  'image/webp': { label: 'WebP', icon: ImageIcon },
+  'image/png': { label: 'PNG', icon: ImageIcon },
 };
 
 export const FILE_STATUS_PRESENTATION: Record<
@@ -71,23 +68,10 @@ export const ASSET_SORT_OPTIONS: { value: AssetSort; label: string }[] = [
 /** Mirrors the backend title limit (AssetDto). */
 export const ASSET_TITLE_MAX_LENGTH = 200;
 
-const KB = 1024;
-const MB = 1024 * KB;
-const GB = 1024 * MB;
-
-/** "10 MB", "1.5 GB". Divides by 1024, like the upload limits. */
-export function formatAssetSize(sizeBytes: number | null): string {
-  if (sizeBytes === null) return 'Size unavailable';
-  if (sizeBytes < KB) return `${String(sizeBytes)} B`;
-  if (sizeBytes < MB) return `${String(Math.round(sizeBytes / KB))} KB`;
-  if (sizeBytes < GB) return `${String(Number((sizeBytes / MB).toFixed(1)))} MB`;
-  return `${String(Number((sizeBytes / GB).toFixed(1)))} GB`;
-}
-
 /** "120 MB of 480 MB · 25%" */
 export function formatUploadProgress(sizeBytes: number, percent: number): string {
   const sentBytes = Math.round((sizeBytes * percent) / 100);
-  return `${formatAssetSize(sentBytes)} of ${formatAssetSize(sizeBytes)} · ${String(percent)}%`;
+  return `${formatFileSize(sentBytes)} of ${formatFileSize(sizeBytes)} · ${String(percent)}%`;
 }
 
 /** Leave dialog while a file is being sent. */
@@ -99,7 +83,7 @@ export const UPLOAD_LEAVE_TEXT = {
 };
 
 export function formatAssetDate(date: string): string {
-  return formatDate(date, 'en-GB', {
+  return formatDate(date, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

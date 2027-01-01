@@ -1,3 +1,4 @@
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { School as SchoolIcon } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
@@ -6,9 +7,6 @@ import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { SortSelect } from '@/components/list/SortSelect';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { useUrlListParams } from '@/lib/use-url-list-params';
 import { PATHS } from '@/lib/paths';
 import { SchoolCard } from '../components/SchoolCard';
 import { SchoolCardMenu } from '../components/SchoolCardMenu';
@@ -16,7 +14,6 @@ import {
   SCHOOL_SORT_OPTIONS,
   SCHOOL_STATUS_FILTERS,
   SCHOOLS_PAGE_SIZE,
-  SCHOOLS_SEARCH_MAX_LENGTH,
 } from '../config/schools.config';
 import type { School, SchoolStatusFilter } from '../model/types';
 import { useSchools } from '../queries';
@@ -45,20 +42,17 @@ export function SchoolsPage() {
     status,
     sort,
   });
-  const allCount = useSchools(countParams('ALL'));
-  const activeCount = useSchools(countParams('ACTIVE'));
-  const inactiveCount = useSchools(countParams('INACTIVE'));
+  // The counts are a bonus: a tab whose count fails to load simply shows none.
   const statusCounts: Record<SchoolStatusFilter, number | undefined> = {
-    ALL: allCount.data?.total,
-    ACTIVE: activeCount.data?.total,
-    INACTIVE: inactiveCount.data?.total,
+    ALL: useSchools(countParams('ALL')).data?.total,
+    ACTIVE: useSchools(countParams('ACTIVE')).data?.total,
+    INACTIVE: useSchools(countParams('INACTIVE')).data?.total,
   };
   const filters = SCHOOL_STATUS_FILTERS.map(({ value, label }) => ({
     value,
     label,
     count: statusCounts[value],
   }));
-  const countsError = allCount.isError || activeCount.isError || inactiveCount.isError;
 
   return (
     <div className="space-y-6">
@@ -83,29 +77,11 @@ export function SchoolsPage() {
           onChange={list.setSearch}
           placeholder="Search by name, code, city or state"
           label="Search schools"
-          maxLength={SCHOOLS_SEARCH_MAX_LENGTH}
+          maxLength={LIST_SEARCH_MAX_LENGTH}
           className="min-w-60"
         />
         <SortSelect options={SCHOOL_SORT_OPTIONS} value={sort} onChange={setSort} />
       </FilterBar>
-
-      {countsError && (
-        <Alert className="flex flex-wrap items-center justify-between gap-3">
-          <span>School status counts couldn't be loaded. Please retry.</span>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void Promise.all([
-                allCount.refetch(),
-                activeCount.refetch(),
-                inactiveCount.refetch(),
-              ]);
-            }}
-          >
-            Retry counts
-          </Button>
-        </Alert>
-      )}
 
       <ListResults data={data} isRefreshing={isPlaceholderData} onPageChange={list.setPage}>
         <CardList

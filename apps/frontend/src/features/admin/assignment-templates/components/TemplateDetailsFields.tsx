@@ -1,9 +1,10 @@
+import { TEMPLATE_TEXT_LIMITS } from '../model/schemas';
+import { ErrorState } from '@/components/ui/error-state';
 import { useWatch, type UseFormReturn } from 'react-hook-form';
 import { LockedField } from '@/components/form/LockedField';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
-import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -104,28 +105,20 @@ export function TemplateDetailsFields({
             </FormField>
           </div>
           {courses.isError && (
-            <Alert
+            <ErrorState
               className="mb-4"
-              action={
-                <Button variant="secondary" size="sm" onClick={() => void courses.refetch()}>
-                  Retry courses
-                </Button>
-              }
-            >
-              We couldn&apos;t load the courses.
-            </Alert>
+              error={courses.error}
+              context="We couldn't load the courses."
+              onRetry={() => void courses.refetch()}
+            />
           )}
           {outline.isError && (
-            <Alert
+            <ErrorState
               className="mb-4"
-              action={
-                <Button variant="secondary" size="sm" onClick={() => void outline.refetch()}>
-                  Retry outline
-                </Button>
-              }
-            >
-              We couldn&apos;t load the course outline.
-            </Alert>
+              error={outline.error}
+              context="We couldn't load the course outline."
+              onRetry={() => void outline.refetch()}
+            />
           )}
         </>
       )}
@@ -134,7 +127,7 @@ export function TemplateDetailsFields({
           <Input
             {...aria}
             {...register('title')}
-            maxLength={200}
+            maxLength={TEMPLATE_TEXT_LIMITS.title}
             disabled={busy || archived}
             placeholder="e.g. Line-following bot build log"
           />
@@ -150,7 +143,7 @@ export function TemplateDetailsFields({
           <Textarea
             {...aria}
             {...register('description')}
-            maxLength={2000}
+            maxLength={TEMPLATE_TEXT_LIMITS.description}
             rows={4}
             disabled={busy || archived}
             placeholder="Explain what students should do and how it will be reviewed."

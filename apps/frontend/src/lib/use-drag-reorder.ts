@@ -1,5 +1,6 @@
 // Drag to reorder for a vertical list, without a library. The item follows the pointer, the others
 // slide out of its way, and the page scrolls near its edges.
+import { prefersReducedMotion } from './scroll';
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -54,13 +55,6 @@ function getScrollSpeed(
     return speed(pointerY - bottomEdge);
   }
   return 0;
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }
 
 /**

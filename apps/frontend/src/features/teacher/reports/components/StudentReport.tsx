@@ -1,4 +1,5 @@
 /** Report card of one student in one delivery. Made to be handed out, so unopened quiz scores stay off. */
+import { classSectionLabel } from '@/features/class-sections/types';
 import {
   reportCellClass,
   reportHeadClass,
@@ -29,7 +30,7 @@ export function StudentReport({
       delivery={delivery}
       facts={[
         ['STEAMX ID', student.steamxId],
-        ['Class', `${classSection.className} - ${classSection.sectionName}`],
+        ['Class', classSectionLabel(classSection)],
       ]}
     >
       <ReportSummary

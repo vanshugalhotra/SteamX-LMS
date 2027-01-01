@@ -5,8 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { deliveryReadKeys } from '@/features/deliveries/queries';
-import { studentCourseKeys, studentDeliveryKeys } from '@/features/student/queries';
+import { deliveryKeys } from '@/features/deliveries/queries';
 import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
 import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
@@ -33,7 +32,7 @@ import type {
 } from './model/types';
 
 export const teacherAssignmentKeys = {
-  all: deliveryReadKeys.assignments,
+  all: deliveryKeys.assignments,
   list: (deliveryId: string, params: DeliveryAssignmentListParams) =>
     [...teacherAssignmentKeys.all, 'list', deliveryId, params] as const,
   listAll: (deliveryId: string) =>
@@ -134,7 +133,7 @@ export function useGradeTeacherSubmission() {
         }),
         queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
         queryClient.invalidateQueries({
-          queryKey: deliveryReadKeys.studentProgress(variables.deliveryId),
+          queryKey: deliveryKeys.studentProgress(variables.deliveryId),
         }),
       ]),
   });
@@ -145,10 +144,8 @@ function useAssignmentMutationInvalidation() {
   return (deliveryId: string) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: teacherAssignmentKeys.all }),
-      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.detail(deliveryId) }),
-      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.studentProgress(deliveryId) }),
-      queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) }),
-      queryClient.invalidateQueries({ queryKey: studentCourseKeys.all }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.detail(deliveryId) }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.studentProgress(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
     ]);
 }

@@ -3,6 +3,9 @@ import type { Paginated } from '@/lib/pagination';
 
 export type AssignmentTemplateStatus = Extract<ContentStatus, 'DRAFT' | 'ACTIVE' | 'ARCHIVED'>;
 export type AssignmentTemplateStatusFilter = AssignmentTemplateStatus | 'ALL';
+/** How far one student is with an assignment. */
+export type SubmissionState = 'NOT_SUBMITTED' | 'SUBMITTED' | 'GRADED';
+
 export type AssignmentItemType = 'SINGLE_CHOICE' | 'TEXT' | 'FILE_UPLOAD';
 
 export interface AssignmentTemplateSummary {

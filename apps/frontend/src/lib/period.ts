@@ -1,5 +1,4 @@
 /** The period filter. The URL holds its name, so a link to "Last 7 days" stays up to date. */
-import { formatDate } from '@/lib/date-helper';
 
 export const PERIODS = [
   { value: 'ANY', label: 'Any time' },
@@ -22,7 +21,7 @@ export function periodDays(period: Period, now = new Date()): { from: string; to
 
 /** Local, because pages show times in the admin's own time zone. "en-CA" writes YYYY-MM-DD. */
 function toDay(date: Date) {
-  return formatDate(date.toISOString(), 'en-CA', {
+  return date.toLocaleDateString('en-CA', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

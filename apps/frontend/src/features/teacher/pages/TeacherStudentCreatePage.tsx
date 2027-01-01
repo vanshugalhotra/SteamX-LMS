@@ -2,11 +2,14 @@ import { useNavigate, useParams } from 'react-router';
 import { ErrorState } from '@/components/ui/error-state';
 import { FormPageLayout } from '@/components/form/FormPageLayout';
 import { Alert } from '@/components/ui/alert';
-import { useEnrollDeliveryStudents } from '@/features/admin/deliveries/queries';
+import {
+  useEnrollDeliveryStudents,
+  useDelivery,
+  useInvalidateEnrollableStudents,
+} from '@/features/deliveries/queries';
 import { StudentForm } from '@/features/admin/students/components/StudentForm';
 import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
 import { isDeliveryBlocked } from '@/features/deliveries/model/status';
-import { useDelivery, useInvalidateEnrollableStudents } from '@/features/deliveries/queries';
 import { PATHS } from '@/lib/paths';
 import { usePageTitle } from '@/lib/use-page-title';
 

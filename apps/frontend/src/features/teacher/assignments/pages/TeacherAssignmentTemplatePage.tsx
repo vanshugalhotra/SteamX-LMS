@@ -1,3 +1,4 @@
+import { FormColumns } from '@/components/form/FormColumns';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { LayoutTemplate, Plus } from 'lucide-react';
@@ -17,7 +18,6 @@ import { ErrorState, type ActionFailure } from '@/components/ui/error-state';
 import { RecordError } from '@/components/ui/record-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AssignmentContent } from '@/features/assignments/components/AssignmentContent';
-import { AssignmentEditorColumns } from '@/features/assignments/components/AssignmentEditorLayout';
 import { AssignmentRubricEditor } from '@/features/assignments/components/AssignmentRubricEditor';
 import { ReadyChecklist } from '@/features/assignments/components/ReadyChecklist';
 import { toRubricPayload, validateRubric } from '@/features/assignments/model/blueprint-form';
@@ -167,7 +167,8 @@ function CopyForm({
       <UnsavedChangesGuard
         when={customRubric !== null || JSON.stringify(details) !== JSON.stringify(initialDetails)}
       />
-      <AssignmentEditorColumns
+      <FormColumns
+        asideLabel="Assignment overview"
         aside={
           <>
             <AssignmentDeliveryCard delivery={delivery} />
@@ -231,7 +232,7 @@ function CopyForm({
           onCancel={() => void navigate(from, { replace: true })}
           onPublish={() => void save(true)}
         />
-      </AssignmentEditorColumns>
+      </FormColumns>
     </form>
   );
 }
