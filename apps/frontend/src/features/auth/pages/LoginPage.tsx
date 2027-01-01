@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useLocation, useSearchParams } from 'react-router';
+import { Alert } from '@/components/ui/alert';
 import { RequestId } from '@/components/ui/error-state';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
@@ -90,8 +91,8 @@ export function LoginPage() {
 
   return (
     <AuthLayout>
-      <h1 className="auth-title">Sign in</h1>
-      <p className="auth-lead">Use the STEAMX ID and password you were given.</p>
+      <h1 className="text-2xl font-semibold">Sign in</h1>
+      <p className="mt-2 mb-6 text-neutral-600">Use the STEAMX ID and password you were given.</p>
 
       <form
         noValidate
@@ -99,80 +100,69 @@ export function LoginPage() {
           void onSubmit(e);
         }}
       >
-        <div className="auth-field">
-          <FormField
-            label="STEAMX ID"
-            help="Example: NORTH-ADAL042"
-            error={errors.steamxId?.message}
-          >
-            {(control) => (
-              <div className="auth-control">
-                <Input
-                  {...control}
-                  {...register('steamxId')}
-                  type="text"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  disabled={busy}
-                />
-              </div>
-            )}
-          </FormField>
-        </div>
+        <FormField label="STEAMX ID" help="Example: NORTH-ADAL042" error={errors.steamxId?.message}>
+          {(control) => (
+            <Input
+              {...control}
+              className="h-12 sm:text-base"
+              {...register('steamxId')}
+              type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              disabled={busy}
+            />
+          )}
+        </FormField>
 
-        <div className="auth-field">
-          <FormField label="Password" error={errors.password?.message}>
-            {(control) => (
-              <div className="auth-control">
-                <PasswordInput
-                  {...control}
-                  {...register('password')}
-                  autoComplete="current-password"
-                  disabled={busy}
-                />
-              </div>
-            )}
-          </FormField>
-        </div>
+        <FormField label="Password" error={errors.password?.message}>
+          {(control) => (
+            <PasswordInput
+              {...control}
+              className="h-12 sm:text-base"
+              {...register('password')}
+              autoComplete="current-password"
+              disabled={busy}
+            />
+          )}
+        </FormField>
 
         {sessionExpired && !login.isError && (
-          <div role="alert" className="auth-alert">
+          <Alert variant="warning" className="mb-5">
             Your session has expired. Please sign in again.
-          </div>
+          </Alert>
         )}
 
         {login.isError && (
-          <div role="alert" className="auth-alert">
+          <Alert className="mb-5">
             {getErrorMessage(login.error, LOGIN_ERRORS)}
             {getSupportRequestId(login.error) && (
               <RequestId requestId={getSupportRequestId(login.error) ?? ''} />
             )}
-          </div>
+          </Alert>
         )}
 
         <Button
           type="submit"
           size="lg"
-          className="auth-submit"
+          className="w-full"
           disabled={busy || rateLimitUntil !== null}
           aria-busy={busy || undefined}
         >
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
-        <p className="auth-shared">On a shared computer? Log out when you finish.</p>
       </form>
 
-      <div className="auth-help">
-        <p>
-          <strong>Forgot your password or STEAMX ID?</strong>
-        </p>
-        <p>Students: ask your teacher.</p>
-        <p>Teachers: contact your STEAMX admin.</p>
+      <div className="mt-6 space-y-1 text-sm text-neutral-600">
+        <p>Forgot your STEAMX ID or password? Ask your teacher.</p>
+        <p>On a shared computer? Log out when you finish.</p>
       </div>
 
       {marketingUrl && (
-        <a href={marketingUrl} className="auth-back">
+        <a
+          href={marketingUrl}
+          className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-primary hover:text-primary-dark focus-visible:outline-2 focus-visible:outline-ring"
+        >
           <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
           Back to website
         </a>

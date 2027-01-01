@@ -10,7 +10,7 @@ Professional, cheerful, trustworthy, calm: a well-run school, not a startup land
 - **Teachers** (daily): common tasks within two or three clicks.
 - **Admins** (few, desktop): dense, quick to scan and filter.
 
-**Never:** gradients on surfaces or buttons, glass, blur, glow, neon, emoji as icons, heavy shadows, ALL CAPS, placeholder copy. The sign-in scene and a few existing brand touches are exceptions; don't copy them elsewhere.
+**Never:** gradients on surfaces or buttons, glass, blur, glow, neon, emoji as icons, heavy shadows, ALL CAPS, placeholder copy. A few existing brand touches are exceptions; don't copy them elsewhere.
 
 **Logo:** always the `Logo` component, on a light background. Never redraw, recolour, stretch or animate it. The one exception is its quarter turn on hover in a collapsed sidebar.
 
