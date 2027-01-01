@@ -11,9 +11,9 @@ import {
   DashboardPanel,
   DashboardPanelFooter,
   dashboardRowClass,
-  DashboardRowText,
   dashboardTextLinkClass,
 } from './DashboardPanel';
+import { RowArrow } from './RowArrow';
 
 const COLLAPSED_ROWS = 5;
 
@@ -37,7 +37,7 @@ export function TeacherDashboardAttention({ data }: { data: TeacherStudentsAtten
 
   return (
     <DashboardPanel
-      title="Students needing attention"
+      title="Students to check"
       titleId="teacher-dashboard-attention-title"
       note={total > 0 ? plural(total, 'student') : undefined}
     >
@@ -47,7 +47,7 @@ export function TeacherDashboardAttention({ data }: { data: TeacherStudentsAtten
           description="Students who fall behind appear here: overdue work, or no lesson completed for 14 days."
         />
       ) : (
-        <ul id={listId} className="divide-y divide-gray-200">
+        <ul id={listId} className="divide-y divide-border">
           {(expanded ? items : items.slice(0, COLLAPSED_ROWS)).map((item) => (
             <li key={`${item.studentId}-${item.deliveryId}`}>
               <Link
@@ -56,17 +56,25 @@ export function TeacherDashboardAttention({ data }: { data: TeacherStudentsAtten
                 className={dashboardRowClass}
               >
                 <AvatarInitial name={item.studentName} colorId={item.studentId} />
-                <DashboardRowText
-                  title={item.studentName}
-                  detail={`${item.deliveryLabel} · ${item.courseTitle}`}
-                />{' '}
-                <span className="max-w-[45%] shrink-0 text-right text-xs font-medium text-brand-navy">
-                  {attentionReasons(item).map((reason) => (
-                    <span key={reason} className="block">
-                      {reason}{' '}
-                    </span>
-                  ))}
+                <span className="min-w-0 flex-1">
+                  <span className="block wrap-anywhere font-semibold text-neutral-900">
+                    {item.studentName}
+                  </span>{' '}
+                  <span className="block wrap-anywhere text-xs text-neutral-600">
+                    {item.deliveryLabel} · {item.courseTitle}
+                  </span>{' '}
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    {attentionReasons(item).map((reason) => (
+                      <span
+                        key={reason}
+                        className="rounded-sm bg-warning-tint px-2 py-1 text-xs font-semibold text-warning-ink"
+                      >
+                        {reason}{' '}
+                      </span>
+                    ))}
+                  </span>
                 </span>
+                <RowArrow />
               </Link>
             </li>
           ))}
@@ -90,7 +98,7 @@ export function TeacherDashboardAttention({ data }: { data: TeacherStudentsAtten
             </button>
           )}
           {isCutShort && (
-            <p className="text-xs text-gray-600">
+            <p className="text-xs text-neutral-600">
               {items.length} of {total.toLocaleString()} are listed. The rest appear as these are
               solved.
             </p>
