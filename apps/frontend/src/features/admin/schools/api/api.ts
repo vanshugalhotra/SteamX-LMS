@@ -59,7 +59,6 @@ export function purgeSchool(id: string, confirmSchoolCode: string) {
     method: 'POST',
     body: JSON.stringify({ confirmSchoolCode }),
     signal: AbortSignal.timeout(SCHOOL_PURGE_REQUEST_TIMEOUT_MS),
-    skipForbiddenHandler: true,
   });
 }
 

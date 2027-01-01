@@ -267,6 +267,8 @@ function useInvalidateDeliveryEnrollments() {
       }),
       queryClient.invalidateQueries({ queryKey: deliveryKeys.studentProgress(deliveryId) }),
       queryClient.invalidateQueries({ queryKey: deliveryKeys.teacherDashboard }),
+      // Submission lists and counts only include active students.
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.assignments }),
       invalidateSummary(deliveryId),
     ]);
 }

@@ -2,10 +2,15 @@ import { QueryClient } from '@tanstack/react-query';
 import { ApiError } from './api-client';
 
 const MAX_RETRIES = 2;
+/** The API's limits count over one minute. Used when a 429 doesn't say how long to wait. */
+const DEFAULT_RATE_LIMIT_WAIT_SECONDS = 60;
 
-function shouldRefetchQuery(query: { state: { error: unknown } }): boolean {
-  const error = query.state.error;
-  return !(error instanceof ApiError && error.status === 429);
+/** After a 429, no automatic reload until the wait is over. Blocking longer would leave old data. */
+function shouldRefetchQuery(query: { state: { error: unknown; errorUpdatedAt: number } }): boolean {
+  const { error, errorUpdatedAt } = query.state;
+  if (!(error instanceof ApiError && error.status === 429)) return true;
+  const waitSeconds = error.retryAfterSeconds ?? DEFAULT_RATE_LIMIT_WAIT_SECONDS;
+  return Date.now() >= errorUpdatedAt + waitSeconds * 1000;
 }
 
 function shouldRetry(failureCount: number, error: unknown): boolean {

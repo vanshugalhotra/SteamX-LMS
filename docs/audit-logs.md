@@ -18,7 +18,7 @@ Admins read it on the Audit log page, or at `GET /audit-logs` (`audit.read`, pla
 - A video upload is recorded before encoding, with `details.recordedBeforeEncoding`. Encoding can still
   fail; the asset page shows the real state.
 - Names of the person and the record are copied, so an entry stays readable after either is deleted.
-- `requestId` finds the matching lines in the [application logs](./operations/logging.md).
+- `requestId` finds the matching lines in the [application logs](./operations/runbooks/log-lookup.md#1-reference-id).
 
 ## What is not recorded
 

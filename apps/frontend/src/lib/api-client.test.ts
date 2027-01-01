@@ -45,34 +45,25 @@ describe('apiFetch', () => {
     });
   });
 
-  it('can handle a 403 locally without suppressing global unauthorized handling', async () => {
-    const onForbidden = vi.fn();
+  it('reports 401 and 403 to the global handlers unless the call opts out', async () => {
     const onUnauthorized = vi.fn();
-    setApiHandlers({ onForbidden, onUnauthorized });
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValueOnce(
-          new Response(JSON.stringify({ code: 'SCHOOL_PURGE_PERMISSION_REQUIRED' }), {
-            status: 403,
-          }),
-        )
-        .mockResolvedValueOnce(
-          new Response(JSON.stringify({ code: 'UNAUTHORIZED' }), { status: 401 }),
-        ),
-    );
+    const onForbidden = vi.fn();
+    setApiHandlers({ onUnauthorized, onForbidden });
 
-    await expect(
-      apiFetch('/schools/school-1/purge', { skipForbiddenHandler: true }),
-    ).rejects.toMatchObject({ status: 403 });
-    await expect(
-      apiFetch('/schools/school-1/purge', { skipForbiddenHandler: true }),
-    ).rejects.toMatchObject({
-      status: 401,
-    });
-
+    for (const status of [401, 403]) {
+      mockFetch(new Response('{}', { status }));
+      await expect(apiFetch('/users', { skipAuthHandlers: true })).rejects.toMatchObject({
+        status,
+      });
+    }
+    expect(onUnauthorized).not.toHaveBeenCalled();
     expect(onForbidden).not.toHaveBeenCalled();
+
+    for (const status of [401, 403]) {
+      mockFetch(new Response('{}', { status }));
+      await expect(apiFetch('/users')).rejects.toMatchObject({ status });
+    }
     expect(onUnauthorized).toHaveBeenCalledOnce();
+    expect(onForbidden).toHaveBeenCalledOnce();
   });
 });

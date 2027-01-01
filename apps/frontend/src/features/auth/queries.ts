@@ -36,7 +36,11 @@ export function useLogin() {
 
   return useMutation({
     mutationFn: login,
+    // The variables hold the password; drop them as soon as nothing is watching.
+    gcTime: 0,
     onSuccess: (profile) => {
+      // A session that ended in a route loader leaves the last user's data in the cache.
+      clearSession(queryClient);
       queryClient.setQueryData(sessionQueryOptions.queryKey, profile);
     },
   });

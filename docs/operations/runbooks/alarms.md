@@ -55,7 +55,7 @@ aws ecs describe-services --region ap-south-1 --cluster steamx-staging --service
 ### api-5xx
 
 **Means:** the API returned `api5xxPer5Min` or more 5xx responses in 5 minutes. Users are seeing errors.
-**First check:** run the "All error and fatal lines" query in [Logging](../logging.md#tracing-a-user-report).
+**First check:** run the "All error and fatal lines" query in [Logging](../logging.md#alarm-queries).
 `api-error-logs` usually fires as well. A `dependency` field (`postgres`, `s3`) means an outage, not a bug.
 
 ### alb-5xx
@@ -64,7 +64,7 @@ aws ecs describe-services --region ap-south-1 --cluster steamx-staging --service
 5 minutes. These never reach the app, so `api-5xx` and `api-error-logs` stay quiet. 502: a task closed
 the connection or crashed. 503: no healthy task. 504: a task took longer than 60 s.
 **First check:** `api-not-running` and the ECS service events (see above), then slow routes with the
-p95 query in [Logging](../logging.md#tracing-a-user-report).
+p95 query in [Log lookup](./log-lookup.md#5-slow-requests).
 
 ### alb-4xx
 
@@ -97,7 +97,7 @@ remove data.
 
 **Means:** RDS CPU has been above `dbCpuPercent` for 15 minutes. The t4g class does not throttle,
 but it costs more and queries slow down.
-**First check:** slow routes with the p95 query in [Logging](../logging.md#tracing-a-user-report),
+**First check:** slow routes with the p95 query in [Log lookup](./log-lookup.md#5-slow-requests),
 and the [slow queries](../logging.md#slow-queries) in the RDS log. Performance Insights is not enabled.
 
 ### db-connections
@@ -109,8 +109,8 @@ error lines. Something other than the app may be holding connections, such as a 
 
 ## Reading logs
 
-Use the console (CloudWatch → Logs Insights → `/steamx/staging/api`, queries in
-[Logging](../logging.md#tracing-a-user-report)) or the CLI. Run the CLI in Git Bash or another POSIX
+Use the console (see [Log lookup](./log-lookup.md); alarm queries are in
+[Logging](../logging.md#alarm-queries)) or the CLI. Run the CLI in Git Bash or another POSIX
 shell, because PowerShell 5.1 strips the inner double quotes.
 
 ```bash

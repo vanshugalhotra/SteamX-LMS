@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MutationObserver, onlineManager, type QueryKey } from '@tanstack/react-query';
 import { ApiError } from './api-client';
 import { queryClient } from './query-client';
@@ -19,8 +19,8 @@ describe('queryClient retry defaults', () => {
     expect(queryClient.getDefaultOptions().mutations?.retry).toBe(false);
   });
 
-  it('does not automatically refetch 429 queries on mount or reconnect', () => {
-    const queryKey: QueryKey = ['rate-limit-refetch-test'];
+  it('refetches a query that failed for another reason', () => {
+    const queryKey: QueryKey = ['server-error-test'];
     const query = queryClient.getQueryCache().build(queryClient, {
       queryKey,
       queryFn: (): Promise<unknown> => Promise.resolve('ok'),
@@ -28,36 +28,54 @@ describe('queryClient retry defaults', () => {
     query.setState({
       ...query.state,
       status: 'error',
-      error: new ApiError(429, 'Too many requests'),
+      error: new ApiError(500, 'Server error'),
+      errorUpdatedAt: Date.now(),
     });
+    const queries = queryClient.getDefaultOptions().queries;
+    for (const option of [
+      queries?.refetchOnMount,
+      queries?.refetchOnReconnect,
+      queries?.retryOnMount,
+    ]) {
+      if (typeof option !== 'function') throw new Error('Expected a refetch predicate.');
+      expect(option(query)).toBe(true);
+    }
+    queryClient.removeQueries({ queryKey });
+  });
 
-    const queryDefaults = queryClient.getDefaultOptions().queries;
-    const refetchOptions = [
-      queryDefaults?.refetchOnMount,
-      queryDefaults?.refetchOnReconnect,
-      queryDefaults?.retryOnMount,
-    ];
-
+  it.each([
+    ['the time the server gave', 8],
+    ['a minute when it gave none', undefined],
+  ])('refetches a 429 query on mount and reconnect only after %s', (_name, retryAfter) => {
+    const queries = queryClient.getDefaultOptions().queries;
+    const waitMs = (retryAfter ?? 60) * 1000;
+    const queryKey: QueryKey = ['rate-limit-wait-test'];
+    const query = queryClient.getQueryCache().build(queryClient, {
+      queryKey,
+      queryFn: (): Promise<unknown> => Promise.resolve('ok'),
+    });
+    const failedAt = Date.now();
+    query.setState({
+      ...query.state,
+      status: 'error',
+      error: new ApiError(429, 'Too many requests', undefined, retryAfter),
+      errorUpdatedAt: failedAt,
+    });
+    vi.useFakeTimers();
     try {
-      for (const option of refetchOptions) {
-        expect(typeof option).toBe('function');
-        if (typeof option !== 'function') {
-          throw new Error('Expected an automatic refetch predicate.');
-        }
+      for (const option of [
+        queries?.refetchOnMount,
+        queries?.refetchOnReconnect,
+        queries?.retryOnMount,
+      ]) {
+        if (typeof option !== 'function') throw new Error('Expected a refetch predicate.');
+        vi.setSystemTime(failedAt + waitMs - 1);
         expect(option(query)).toBe(false);
-      }
-
-      query.setState({
-        ...query.state,
-        error: new ApiError(500, 'Server error'),
-      });
-      for (const option of refetchOptions) {
-        if (typeof option !== 'function') {
-          throw new Error('Expected an automatic refetch predicate.');
-        }
+        vi.setSystemTime(failedAt + waitMs);
         expect(option(query)).toBe(true);
       }
     } finally {
+      vi.useRealTimers();
       queryClient.removeQueries({ queryKey });
     }
   });

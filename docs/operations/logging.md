@@ -104,21 +104,10 @@ message, the stack, nested causes, aggregated errors and copied SDK properties (
 | `Database role cannot execute public.purge_school(uuid)`                                | `schools.service.ts`               | Missing grant; purge returns 403                      |
 | `Fatal process error` (fatal)                                                           | `logging/fatal-error.ts`           | Process is exiting                                    |
 
-## Tracing a user report
+## Alarm queries
 
-Take `requestId` from the API error response (or the `X-Request-Id` header) and run these in
-CloudWatch Logs Insights on `/steamx/<env>/api`. Insights has no relative-time function: set the time
-range in the console picker or with `--start-time` (see the [Alarms runbook](./runbooks/alarms.md#reading-logs)).
-
-The 500 line from the exception filter carries `code`, `route` (matched pattern), `err` and, for an
-outage, `dependency`. The access line carries `errorCode`, `routePattern` and `statusCode`.
-
-```sql
-fields @timestamp, level, msg, method, route, routePattern, statusCode, code, errorCode, dependency,
-  err.type, err.message, userId, role, schoolId
-| filter requestId = "<requestId>"
-| sort @timestamp asc
-```
+To trace a user report, use the [Log lookup runbook](./runbooks/log-lookup.md), which also explains how
+to open the query tool. The queries here are for [alarms](./runbooks/alarms.md).
 
 All error and fatal lines (time range: last hour):
 
@@ -137,18 +126,7 @@ filter ispresent(job) and (level = "warn" or level = "error")
 | sort failures desc
 ```
 
-```sql
-fields @timestamp, requestId, route, responseTime, statusCode
-| filter ispresent(responseTime)
-| sort responseTime desc
-| limit 100
-```
-
-```sql
-filter ispresent(routePattern)
-| stats count(*) as requests, avg(responseTime) as avgMs, pct(responseTime, 95) as p95Ms by method, routePattern
-| sort p95Ms desc
-```
+One job's failures in order:
 
 ```sql
 fields @timestamp, level, msg, job, runId, err, durationMs, failingForMs

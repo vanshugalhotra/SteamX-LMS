@@ -20,7 +20,6 @@ describe('purgeSchool', () => {
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ confirmSchoolCode: 'GPS-12' }),
-        skipForbiddenHandler: true,
       }),
     );
     const options = vi.mocked(apiFetch).mock.calls[0]?.[1];
