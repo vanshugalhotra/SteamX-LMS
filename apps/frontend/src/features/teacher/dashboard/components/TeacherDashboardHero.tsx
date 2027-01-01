@@ -10,8 +10,6 @@ import { useSession } from '@/features/auth/queries';
 import { describeDaysAgo } from '@/lib/date-helper';
 import { plural } from '@/lib/plural';
 import { useReturnState } from '@/lib/use-return-state';
-import { GradingArt } from '../../assignments/components/GradingArt';
-import { TeacherDeskArt } from '../../components/TeacherDeskArt';
 import { gradingPath } from '../model/grading-path';
 import { getNextStep, sortByNextStep } from '../model/next-step';
 import type {
@@ -19,6 +17,7 @@ import type {
   TeacherStudentsAttentionResponse,
   TeacherToGradeResponse,
 } from '../model/types';
+import { TeacherClassroomArt } from './TeacherClassroomArt';
 
 function greetingForHour(hour: number) {
   if (hour < 12) return 'Good morning';
@@ -68,8 +67,6 @@ function useNextStep({ toGrade, deliveries, attention }: HeroQueries): {
   sentence?: string;
   step?: ReactNode;
   loading?: boolean;
-  /** Work waits for a grade. */
-  grading?: boolean;
 } {
   const returnState = useReturnState();
   // Without a delivery there is nothing to do. The page says so below.
@@ -83,7 +80,6 @@ function useNextStep({ toGrade, deliveries, attention }: HeroQueries): {
   if (first) {
     const { total } = toGrade.data;
     return {
-      grading: true,
       sentence: `${plural(total, 'submission')} ${total === 1 ? 'is' : 'are'} waiting for you.`,
       step: (
         <NextStepCard
@@ -177,10 +173,10 @@ function useNextStep({ toGrade, deliveries, attention }: HeroQueries): {
 
 export function TeacherDashboardHero(queries: HeroQueries) {
   const name = useSession()?.name.trim() ?? 'Teacher';
-  const { sentence, step, loading, grading = false } = useNextStep(queries);
+  const { sentence, step, loading } = useNextStep(queries);
 
   return (
-    <header className="relative isolate overflow-hidden rounded-lg bg-teal-200 text-neutral-900">
+    <header className="relative isolate flex flex-col justify-center overflow-hidden rounded-lg bg-teal-200 text-neutral-900 xl:min-h-44">
       <div className="flex flex-col gap-3 p-4 sm:px-6 sm:py-5 xl:max-w-xl">
         {/* Leaves the top right corner to the picture on tablets. */}
         <div className="md:max-xl:pr-60">
@@ -196,13 +192,8 @@ export function TeacherDashboardHero(queries: HeroQueries) {
         </div>
         {loading ? <Skeleton label="Loading your next step" className="h-24 bg-white/60" /> : step}
       </div>
-      {/* The same pictures for every subject. */}
-      {grading ? (
-        <GradingArt className="absolute top-3 right-4 w-56 max-md:hidden xl:top-1/2 xl:right-6 xl:w-80 xl:-translate-y-1/2" />
-      ) : (
-        // Stands on the bottom edge of the banner.
-        <TeacherDeskArt className="absolute right-8 bottom-0 w-48 max-lg:hidden" />
-      )}
+      {/* The same for every subject. Beside the greeting on tablets, on the floor on desktop. */}
+      <TeacherClassroomArt className="absolute top-2 right-4 w-56 max-md:hidden xl:top-auto xl:right-6 xl:bottom-0 xl:w-96" />
     </header>
   );
 }
