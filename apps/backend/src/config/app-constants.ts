@@ -17,6 +17,11 @@ export const MAX_DELIVERIES_PER_SUBSCRIPTION = 1_000;
 // Submissions
 export const MAX_SUBMISSION_FILE_BYTES = 25 * 1024 * 1024;
 
+// When an admin is told about a subscription: on the dashboard and in the school report
+export const EXPIRING_WINDOW_DAYS = 30;
+export const RECENTLY_EXPIRED_WINDOW_DAYS = 60;
+export const SETUP_GRACE_DAYS = 7;
+
 // Assets
 export const ASSET_LIMITS_BYTES = {
   image: 10 * 1024 * 1024,

@@ -1,6 +1,6 @@
-import { FilterSelect } from '@/components/list/FilterSelect';
-import { Input } from '@/components/ui/input';
-import { PERIODS, type Period } from '../model/audit-period';
+import { PERIODS, type Period } from '@/lib/period';
+import { DayInput } from './DayInput';
+import { FilterSelect } from './FilterSelect';
 
 interface PeriodFilterProps {
   period: Period;
@@ -35,35 +35,5 @@ export function PeriodFilter({
         </div>
       )}
     </>
-  );
-}
-
-function DayInput({
-  label,
-  value,
-  min,
-  max,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  min?: string;
-  max?: string;
-  onChange: (day: string) => void;
-}) {
-  return (
-    <label className="flex items-center gap-2 text-sm text-neutral-600">
-      <span className="max-sm:w-10">{label}</span>
-      <Input
-        type="date"
-        className="w-40 max-sm:flex-1"
-        value={value}
-        min={min}
-        max={max}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-    </label>
   );
 }

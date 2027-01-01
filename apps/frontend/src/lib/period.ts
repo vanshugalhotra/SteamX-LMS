@@ -20,7 +20,7 @@ export function periodDays(period: Period, now = new Date()): { from: string; to
   return { from: toDay(first), to: toDay(now) };
 }
 
-/** Local, because the list shows times in the admin's own time zone. "en-CA" writes YYYY-MM-DD. */
+/** Local, because pages show times in the admin's own time zone. "en-CA" writes YYYY-MM-DD. */
 function toDay(date: Date) {
   return formatDate(date.toISOString(), 'en-CA', {
     year: 'numeric',

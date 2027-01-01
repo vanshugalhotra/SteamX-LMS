@@ -1,4 +1,10 @@
 /** Every student's result for one assignment. */
+import {
+  reportCellClass,
+  reportHeadClass,
+  ReportSummary,
+  reportTableClass,
+} from '@/components/ReportPage';
 import type { Delivery } from '@/features/deliveries/model/types';
 import { averagePercent, formatPercent } from '@/features/teacher/assignments/model/roster';
 import type {
@@ -7,14 +13,7 @@ import type {
 } from '@/features/teacher/assignments/model/types';
 import { formatDate } from '@/lib/date-helper';
 import { gradeLabel } from '../model/report-text';
-import {
-  reportCellClass,
-  reportHeadClass,
-  ReportPage,
-  ReportResult,
-  ReportSummary,
-  reportTableClass,
-} from './ReportPage';
+import { DeliveryReportPage, ReportResult } from './DeliveryReportPage';
 
 /** Without a submission, `isLate` says that the due date has passed. */
 const isMissing = ({ state, isLate }: TeacherSubmissionListItem) =>
@@ -40,7 +39,7 @@ export function AssignmentReport({
   const graded = rows.filter(({ grade }) => grade !== null).length;
 
   return (
-    <ReportPage
+    <DeliveryReportPage
       title={assignment.title}
       subtitle="Assignment grades"
       delivery={delivery}
@@ -83,6 +82,6 @@ export function AssignmentReport({
           ))}
         </tbody>
       </table>
-    </ReportPage>
+    </DeliveryReportPage>
   );
 }

@@ -598,6 +598,7 @@ export const NO_RECORD_SCOPE: { reason: string; routes: string[] }[] = [
       'POST /schools',
       'GET /schools',
       'GET /schools/:id',
+      'GET /schools/:id/report',
       'PATCH /schools/:id',
       'PATCH /schools/:id/status',
       'POST /schools/:id/purge',

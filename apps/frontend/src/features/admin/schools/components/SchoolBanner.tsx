@@ -1,4 +1,4 @@
-import { CalendarDays, MapPin, Pencil } from 'lucide-react';
+import { CalendarDays, FileText, MapPin, Pencil } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button-link';
 import { formatDate } from '@/lib/date-helper';
 import { PATHS } from '@/lib/paths';
@@ -44,14 +44,24 @@ export function SchoolBanner({ school }: { school: School }) {
             <span>Added {formatDate(school.createdAt, 'en-GB')}</span>
           </p>
         </div>
-        <ButtonLink
-          variant="brand"
-          className="mt-6 rounded-full"
-          to={PATHS.admin.schoolEdit(school.id)}
-        >
-          <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          Edit school
-        </ButtonLink>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <ButtonLink
+            variant="brand"
+            className="rounded-full"
+            to={PATHS.admin.schoolEdit(school.id)}
+          >
+            <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            Edit school
+          </ButtonLink>
+          <ButtonLink
+            variant="secondary"
+            className="rounded-full"
+            to={PATHS.admin.schoolReport(school.id)}
+          >
+            <FileText className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            School report
+          </ButtonLink>
+        </div>
       </div>
       {/* Below the text until there is room for both side by side. The fixed height keeps the building
           clear of a long name. */}

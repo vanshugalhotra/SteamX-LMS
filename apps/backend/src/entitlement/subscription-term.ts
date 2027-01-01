@@ -29,6 +29,17 @@ export function deriveSubscriptionStatus(
   return SubscriptionStatus.ACTIVE;
 }
 
+/** True when the term covers at least one day of the period. Dates are YYYY-MM-DD and both ends may be open. */
+export function termOverlapsPeriod(
+  term: { startDate: string; endDate: string },
+  period: { from?: string; to?: string },
+): boolean {
+  return (
+    (period.to === undefined || term.startDate <= period.to) &&
+    (period.from === undefined || term.endDate >= period.from)
+  );
+}
+
 /**
  * Prisma filter for terms in the given status on `today`.
  * @param today Business date (YYYY-MM-DD) from businessToday(); converted here so no caller passes a time of day.

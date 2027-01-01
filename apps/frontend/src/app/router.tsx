@@ -157,6 +157,14 @@ export const router = createBrowserRouter([
             },
           },
           {
+            path: PATHS.admin.schoolReport(':id'),
+            lazy: async () => {
+              const { SchoolReportPage } =
+                await import('@/features/admin/schools/pages/SchoolReportPage');
+              return { Component: SchoolReportPage };
+            },
+          },
+          {
             path: PATHS.admin.schoolEdit(':id'),
             lazy: async () => {
               const { SchoolEditPage } =

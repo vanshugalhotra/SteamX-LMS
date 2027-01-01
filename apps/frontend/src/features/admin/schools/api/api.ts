@@ -2,6 +2,7 @@ import { apiFetch } from '@/lib/api-client';
 import type { Paginated } from '@/lib/pagination';
 import { buildListSearchParams } from '@/lib/search-params';
 import { SCHOOL_ENDPOINTS } from './endpoints';
+import type { ReportPeriod, SchoolReport } from '../model/school-report';
 import type {
   CreateSchoolPayload,
   School,
@@ -66,4 +67,12 @@ export function purgeSchool(id: string, confirmSchoolCode: string) {
 export function fetchSchool(id: string, signal?: AbortSignal) {
   const path = SCHOOL_ENDPOINTS.byId(id);
   return signal ? apiFetch<School>(path, { signal }) : apiFetch<School>(path);
+}
+
+/** GET /schools/:id/report */
+export function fetchSchoolReport(id: string, { from, to }: ReportPeriod) {
+  const search = new URLSearchParams();
+  if (from) search.set('from', from);
+  if (to) search.set('to', to);
+  return apiFetch<SchoolReport>(`${SCHOOL_ENDPOINTS.report(id)}?${search.toString()}`);
 }

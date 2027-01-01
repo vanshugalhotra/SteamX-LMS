@@ -43,7 +43,8 @@ because the averages cover all pages. It includes multiple-choice scores before 
 ## Printed reports
 
 Teachers print, or save as PDF from the browser's print window (`PrintButton`); nothing is generated
-on the server. All three share one layout (`ReportPage`): school and logo, key numbers, then the table.
+on the server. All three use the layout of every printed report (`ReportPage`): school and logo, key
+numbers, then the table. The admin [School report](./school-report.md) uses it too.
 
 - **Report card** of one student, on the student's page. It can be handed out, so it uses
   `gradeOpenToStudent` and `openGradeAverage`.

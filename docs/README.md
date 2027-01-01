@@ -25,6 +25,7 @@ Module rules (read before you change that module):
 [Assets](./assets.md) ·
 [Storage](./storage.md) ·
 [Schools](./schools.md) ·
+[School report](./school-report.md) ·
 [Subscriptions](./subscriptions.md) ·
 [Deliveries](./deliveries.md) (teachers, enrollments, releases) ·
 [Class sections](./class-sections.md) ·
