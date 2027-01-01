@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -19,7 +20,7 @@ import {
   useStudentAssignmentDetail,
   useStudentDeliveryOutline,
 } from '../queries';
-import { loadingClass, pageClass } from '../components/student-styles';
+import { pageClass } from '../components/student-styles';
 import { usePageTitle } from '@/lib/use-page-title';
 
 const linkClass =
@@ -93,10 +94,10 @@ function AssignmentDetail({
   if (!detail) {
     return (
       <div role="status" aria-label="Loading assignment" className={pageClass}>
-        <div className={`${loadingClass} h-5 w-48`} />
-        <div className={`${loadingClass} h-48`} />
-        <div className={`${loadingClass} h-40`} />
-        <div className={`${loadingClass} h-72`} />
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-48" />
+        <Skeleton className="h-40" />
+        <Skeleton className="h-72" />
       </div>
     );
   }

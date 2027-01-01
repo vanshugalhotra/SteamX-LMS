@@ -1,5 +1,5 @@
-import { classSectionLabel } from '../../class-sections/model/types';
-import { useClassSection } from '../../class-sections/queries';
+import { classSectionLabel } from '@/features/class-sections/types';
+import { useClassSection } from '@/features/class-sections/queries';
 import { useSchoolNames } from '../../schools/queries';
 import { UserEditPage } from '../../users/components/UserEditPage';
 import type { User } from '../../users/model/types';

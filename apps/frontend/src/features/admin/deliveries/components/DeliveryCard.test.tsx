@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Delivery } from '../model/types';
+import type { Delivery } from '@/features/deliveries/model/types';
 
 const { updateStatusMock, deleteMock, toastSuccess, useSubscriptionsMock } = vi.hoisted(() => ({
   useSubscriptionsMock: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock('@/features/admin/subscriptions/queries', () => ({
   useSubscriptions: useSubscriptionsMock,
 }));
 // Has its own tests; here it would only need more query mocks.
-vi.mock('./DeliveryFormDialog', () => ({ DeliveryFormDialog: () => null }));
+vi.mock('./RenameDeliveryDialog', () => ({ RenameDeliveryDialog: () => null }));
 vi.mock('@/components/ui/action-menu', () => ({
   ActionMenu: ({ actions }: { actions: { label: string; onSelect: () => void }[] }) => (
     <div>

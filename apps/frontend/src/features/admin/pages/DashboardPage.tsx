@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { PageTips } from '@/components/ui/page-tips';
 import { ErrorState } from '@/components/ui/error-state';
 import { DashboardAttentionPanel } from '../dashboard/components/DashboardAttentionPanel';
@@ -9,7 +10,7 @@ function LoadingPanel({ label }: { label: string }) {
   return (
     <div role="status" aria-label={`Loading ${label}`} className="space-y-3">
       <span className="sr-only">Loading {label}</span>
-      <div className="h-28 animate-pulse rounded-2xl bg-gray-100 motion-reduce:animate-none" />
+      <Skeleton className="h-28" />
     </div>
   );
 }

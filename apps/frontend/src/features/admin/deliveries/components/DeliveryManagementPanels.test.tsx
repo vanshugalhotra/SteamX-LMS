@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { TestRouter } from '@/test/TestRouter';
-import type { Delivery } from '../model/types';
+import type { Delivery } from '@/features/deliveries/model/types';
 import { DeliveryTeachersPanel } from './DeliveryTeachersPanel';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
@@ -55,7 +55,7 @@ vi.mock('@/features/admin/users/queries', () => ({
 vi.mock('@/features/deliveries/queries', () => ({
   useEnrollableStudentSearch: () => ({ options: [], isPending: false, isError: false }),
 }));
-vi.mock('./AddClassDialog', () => ({ AddClassDialog: () => null }));
+vi.mock('@/features/deliveries/components/AddClassDialog', () => ({ AddClassDialog: () => null }));
 
 const delivery: Delivery = {
   id: 'delivery-id',

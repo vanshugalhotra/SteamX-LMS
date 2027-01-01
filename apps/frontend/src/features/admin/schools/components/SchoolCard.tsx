@@ -11,10 +11,7 @@ export function SchoolCard({ school }: { school: School }) {
 
       <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3">
         <span className="text-xs text-neutral-500">
-          Added{' '}
-          <span className="font-medium text-neutral-700">
-            {formatDate(school.createdAt, 'en-GB')}
-          </span>
+          Added <span className="font-medium text-neutral-700">{formatDate(school.createdAt)}</span>
         </span>
         <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
           View school

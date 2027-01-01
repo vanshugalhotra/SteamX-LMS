@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestRouter } from '@/test/TestRouter';
 import { ApiError } from '@/lib/api-client';
-import type { Delivery, DeliveryEnrollment } from '../model/types';
+import type { Delivery, DeliveryEnrollment } from '@/features/deliveries/model/types';
 import { DeliveryStudentsPanel } from './DeliveryStudentsPanel';
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess } }));
-vi.mock('../queries', () => ({
+vi.mock('@/features/deliveries/queries', () => ({
   useDeliveryEnrollments: mocks.list,
   useEnrollDeliveryStudents: () => ({
     mutateAsync: mocks.enroll,
@@ -31,8 +31,6 @@ vi.mock('../queries', () => ({
     isPending: mocks.removeIsPending,
     variables: mocks.removeVariables,
   }),
-}));
-vi.mock('@/features/deliveries/queries', () => ({
   useEnrollableStudentSearch: mocks.studentSearch,
 }));
 

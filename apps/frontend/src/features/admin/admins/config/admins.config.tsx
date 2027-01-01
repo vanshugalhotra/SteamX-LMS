@@ -7,7 +7,6 @@ import {
 import { ADMIN_LIMITS, type AdminFormValues } from '../model/schemas';
 
 export const ADMINS_PAGE_SIZE = 10;
-export const ADMINS_SEARCH_MAX_LENGTH = 100;
 
 interface AdminFieldGroup {
   id: 'basic' | 'account';

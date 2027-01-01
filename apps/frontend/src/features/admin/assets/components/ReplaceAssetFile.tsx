@@ -1,3 +1,5 @@
+import { ProgressBar } from '@/components/ui/progress-bar';
+import { formatFileSize } from '@/lib/file-size';
 import { useRef, useState } from 'react';
 import { FileUp } from 'lucide-react';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
@@ -5,12 +7,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cardClass } from '@/components/ui/card-styles';
 import { ActionError } from '@/components/ui/error-state';
-import {
-  ASSET_ACCEPT,
-  formatAssetSize,
-  formatUploadProgress,
-  UPLOAD_LEAVE_TEXT,
-} from '../config/assets.config';
+import { ASSET_ACCEPT, formatUploadProgress, UPLOAD_LEAVE_TEXT } from '../config/assets.config';
 import type { AssetUpload } from '../hooks/use-asset-upload';
 import { replacementNotice } from '../model/asset-rules';
 import type { AssetDetail } from '../model/types';
@@ -58,19 +55,7 @@ export function ReplaceAssetFile({ asset, upload, blockedReason }: ReplaceAssetF
   } else if (phase === 'uploading') {
     body = (
       <div className="space-y-3">
-        <div
-          role="progressbar"
-          aria-label="Upload progress"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={upload.progress}
-          className="h-2 overflow-hidden rounded-full bg-neutral-200"
-        >
-          <div
-            className="h-full rounded-full bg-primary"
-            style={{ width: `${String(upload.progress)}%` }}
-          />
-        </div>
+        <ProgressBar label="Upload progress" value={upload.progress} />
         <p className="text-sm text-neutral-600">
           {file && formatUploadProgress(file.size, upload.progress)}. Keep this page open until the
           upload finishes.
@@ -99,7 +84,7 @@ export function ReplaceAssetFile({ asset, upload, blockedReason }: ReplaceAssetF
         {file && validatedFile && (
           <p className="wrap-anywhere text-sm font-medium text-neutral-900">
             {file.name}{' '}
-            <span className="font-normal text-neutral-600">({formatAssetSize(file.size)})</span>
+            <span className="font-normal text-neutral-600">({formatFileSize(file.size)})</span>
           </p>
         )}
         <div className="flex flex-wrap gap-2">

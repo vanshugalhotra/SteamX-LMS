@@ -9,14 +9,18 @@ import { ITEM_TYPE_LABELS } from '../model/labels';
 /** Every question beside the form, with the unfinished ones marked. A click goes to the question. */
 export function QuestionOutline({
   items,
-  isFinished,
+  missing,
   onShowQuestions,
 }: {
   items: ClientBlueprintItem[];
-  isFinished: (index: number) => boolean;
+  /** Keys from `validateBlueprint`, e.g. "item-0-prompt". */
+  missing: string[];
   /** Leaves the preview, which hides the questions. */
   onShowQuestions: () => void;
 }) {
+  const isFinished = (index: number) =>
+    !missing.some((key) => key.startsWith(`item-${String(index)}-`));
+
   const goToQuestion = (clientId: string) => {
     flushSync(onShowQuestions);
     const question = document.getElementById(questionAnchorId(clientId));

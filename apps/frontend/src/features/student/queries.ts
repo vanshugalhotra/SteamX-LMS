@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import {
   queryOptions,
   useMutation,
@@ -11,8 +10,6 @@ import {
   completeStudentLesson,
   fetchStudentDeliveryOutline,
   fetchStudentAssignmentGrades,
-  fetchStudentLessonAssetAccess,
-  fetchStudentLessonContent,
   fetchAllStudentAssignments,
   fetchAllStudentCourses,
   fetchStudentAssignment,
@@ -21,7 +18,6 @@ import {
   fetchStudentDashboardAssignments,
   fetchStudentDashboardRecentGrades,
 } from './api/api';
-import { isStatus404 } from '@/lib/api-errors';
 import { findAssignmentAnchor } from './model/assignment-anchor';
 import { getCourseProblem } from './model/course-problem';
 import type {
@@ -39,18 +35,6 @@ export const studentCourseKeys = {
 export const studentDeliveryKeys = {
   all: ['student-learning-deliveries'] as const,
   outline: (deliveryId: string) => [...studentDeliveryKeys.all, deliveryId, 'outline'] as const,
-  lessonContent: (deliveryId: string, lessonId: string) =>
-    [...studentDeliveryKeys.all, deliveryId, 'lessons', lessonId, 'content'] as const,
-  lessonAssetAccess: (deliveryId: string, lessonId: string, assetId: string) =>
-    [
-      ...studentDeliveryKeys.all,
-      deliveryId,
-      'lessons',
-      lessonId,
-      'assets',
-      assetId,
-      'access',
-    ] as const,
 };
 
 export const studentAssignmentKeys = {
@@ -157,23 +141,6 @@ export function useStudentDeliveryOutline(deliveryId: string) {
   });
 }
 
-export function useStudentLessonContent(deliveryId: string, lessonId: string, enabled: boolean) {
-  const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: studentDeliveryKeys.lessonContent(deliveryId, lessonId),
-    queryFn: () => fetchStudentLessonContent(deliveryId, lessonId),
-    enabled: Boolean(deliveryId && lessonId && enabled),
-    retry: false,
-  });
-  // The teacher hid the lesson after the outline was loaded, so the outline is out of date too.
-  const hidden = isStatus404(query.error);
-  useEffect(() => {
-    if (!hidden) return;
-    void queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) });
-  }, [hidden, deliveryId, queryClient]);
-  return query;
-}
-
 export function useCompleteStudentLesson() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -193,19 +160,6 @@ export function useCompleteStudentLesson() {
       if (getCourseProblem(error) === 'failed') return;
       void queryClient.invalidateQueries({ queryKey: studentDeliveryKeys.outline(deliveryId) });
     },
-  });
-}
-
-export function useStudentLessonAssetAccess(deliveryId: string, lessonId: string, assetId: string) {
-  return useQuery({
-    queryKey: studentDeliveryKeys.lessonAssetAccess(deliveryId, lessonId, assetId),
-    queryFn: () => fetchStudentLessonAssetAccess(deliveryId, lessonId, assetId),
-    enabled: Boolean(deliveryId && lessonId && assetId),
-    staleTime: 0,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
   });
 }
 

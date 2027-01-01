@@ -1,4 +1,5 @@
 /** Checks of a submission before it is sent. The API repeats all of them. */
+import { formatFileSize } from '@/lib/file-size';
 import { plural } from '@/lib/plural';
 import type { StudentAssignmentItem, StudentSubmissionAnswerPayload } from './model/types';
 
@@ -166,9 +167,4 @@ export function allowedTypesLabel(allowedTypes: string[]) {
   ];
   if (names.length === 0) return 'a supported file';
   return names.join(', ').replace(/, ([^,]+)$/, ' or $1');
-}
-
-export function formatFileSize(bytes: number) {
-  if (bytes >= MEBIBYTE && bytes % MEBIBYTE === 0) return `${String(bytes / MEBIBYTE)} MiB`;
-  return `${String(Math.ceil(bytes / 1024))} KiB`;
 }

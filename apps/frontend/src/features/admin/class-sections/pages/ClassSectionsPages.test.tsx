@@ -5,7 +5,7 @@ import { TestRouter } from '@/test/TestRouter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { PATHS } from '@/lib/paths';
-import type { ClassSectionListParams } from '../queries';
+import type { ClassSectionListParams } from '@/features/class-sections/queries';
 
 const { listMock, detailMock, refetchMock, createMock, updateMock, deleteMock } = vi.hoisted(
   () => ({
@@ -19,7 +19,7 @@ const { listMock, detailMock, refetchMock, createMock, updateMock, deleteMock } 
 );
 
 const schoolStatus = vi.hoisted(() => ({ current: 'ACTIVE' }));
-vi.mock('../queries', () => ({
+vi.mock('@/features/class-sections/queries', () => ({
   useClassSections: listMock,
   useClassSection: detailMock,
   useCreateClassSection: () => ({ mutateAsync: createMock, isPending: false }),

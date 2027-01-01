@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { ClipboardList } from 'lucide-react';
 import { PortalIcon, type IconName } from '@/components/PortalIcon';
 import { Alert } from '@/components/ui/alert';
@@ -17,7 +18,7 @@ import { RobotAllDone } from '../components/StudentRobot';
 import { getAssignmentStatus, type AssignmentGroup } from '../model/assignment-status';
 import { ACCESS_ENDED_MESSAGE } from '../model/course-problem';
 import { useStudentAssignmentList, type StudentAssignmentListItem } from '../queries';
-import { loadingClass, pageClass } from '../components/student-styles';
+import { pageClass } from '../components/student-styles';
 import { usePageTitle } from '@/lib/use-page-title';
 
 const TABS = [
@@ -151,7 +152,7 @@ export function StudentAssignmentsPage() {
     content = (
       <div role="status" aria-label="Loading assignments" className="grid gap-3 p-4 sm:p-6">
         {[0, 1, 2].map((item) => (
-          <div key={item} className={`${loadingClass} h-20`} />
+          <Skeleton key={item} className="h-20" />
         ))}
       </div>
     );

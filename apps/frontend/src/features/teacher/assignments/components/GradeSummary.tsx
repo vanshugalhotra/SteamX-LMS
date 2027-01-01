@@ -1,7 +1,7 @@
 /** A returned grade, read-only: result, rubric levels and feedback. */
+import { formatPercent } from '@/lib/format-percent';
 import { cn } from '@/lib/utils';
 import { levelTone } from '../model/level-tone';
-import { formatPercent } from '../model/roster';
 import type { DeliveryAssignmentRubricItem, TeacherSubmissionDetailedGrade } from '../model/types';
 import { LevelChip } from './LevelChip';
 

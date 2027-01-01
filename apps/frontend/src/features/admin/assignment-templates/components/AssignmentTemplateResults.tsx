@@ -14,7 +14,7 @@ import type { PageChangeOptions, Paginated } from '@/lib/pagination';
 import { PATHS } from '@/lib/paths';
 import { API_ERROR_CODE, hasErrorCode } from '@/lib/api-errors';
 import { attachedToLabel, contentsLabel } from '@/features/assignments/model/labels';
-import { getCourseAccent } from '@/lib/course-accent';
+import { avatarTone } from '@/components/ui/avatar-tones';
 import { plural } from '@/lib/plural';
 import { cn } from '@/lib/utils';
 import { useReturnState } from '@/lib/use-return-state';
@@ -144,7 +144,7 @@ export function AssignmentTemplateResults({
             aria-hidden="true"
             className={cn(
               'grid size-10 shrink-0 place-items-center rounded-lg',
-              getCourseAccent(template.courseId),
+              avatarTone(template.courseId).accent,
             )}
           >
             <ClipboardList className="size-5" strokeWidth={1.75} />
@@ -194,7 +194,7 @@ export function AssignmentTemplateResults({
       header: 'Updated',
       width: 'minmax(6.5rem, .7fr)',
       mobileLabel: true,
-      cell: (template) => formatDate(template.updatedAt, 'en-GB'),
+      cell: (template) => formatDate(template.updatedAt),
     },
     {
       key: 'actions',

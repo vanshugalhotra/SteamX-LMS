@@ -4,7 +4,7 @@ import { Logo } from '@/components/Logo';
 import { cn } from '@/lib/utils';
 import { PortalIcon, type IconName } from '@/components/PortalIcon';
 import { PortalSidebar, SidebarCloseButton, SidebarCount } from '@/components/PortalSidebar';
-import { PortalSidebarAccount } from '@/components/PortalSidebarAccount';
+import { PortalSidebarAccount } from '@/features/auth/components/PortalSidebarAccount';
 import {
   navActiveClass,
   navCompactClass,

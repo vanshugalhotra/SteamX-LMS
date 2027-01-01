@@ -1,5 +1,6 @@
+import { SchoolFilter } from '@/features/admin/schools/components/SchoolFilter';
 import { useState } from 'react';
-import { History, School } from 'lucide-react';
+import { History } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
 import { FilterSelect } from '@/components/list/FilterSelect';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
@@ -7,10 +8,9 @@ import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { PeriodFilter } from '@/components/list/PeriodFilter';
-import { AsyncSelect } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
-import { useAnySchoolSearch, useSchoolNames } from '@/features/admin/schools/queries';
+import { useSchoolNames } from '@/features/admin/schools/queries';
 import { periodDays, PERIODS, type Period } from '@/lib/period';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { AuditLogDialog } from '../components/AuditLogDialog';
@@ -110,15 +110,7 @@ export function AuditLogsPage() {
           onChange={setTargetType}
         />
         <div className="w-full sm:max-w-48">
-          <AsyncSelect
-            aria-label="Filter by school"
-            icon={School}
-            value={schoolId}
-            onChange={setSchoolId}
-            useSearch={useAnySchoolSearch}
-            initialLabel={schoolNames.get(schoolId)}
-            placeholder="All schools"
-          />
+          <SchoolFilter value={schoolId} onChange={setSchoolId} />
         </div>
         <PeriodFilter
           period={period}

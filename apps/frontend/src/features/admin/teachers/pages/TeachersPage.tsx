@@ -1,22 +1,22 @@
-import { School, UserRound } from 'lucide-react';
+import { SchoolFilter } from '@/features/admin/schools/components/SchoolFilter';
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
+import { UserRound } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
-import { AsyncSelect } from '@/components/ui/async-select';
 import { DataTable } from '@/components/ui/data-table';
 import { PATHS } from '@/lib/paths';
-import { useUrlListParams } from '@/lib/use-url-list-params';
-import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
+import { useSchoolNames } from '../../schools/queries';
 import { getUserColumns } from '../../users/config/user-columns';
 import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
 import { useUserRowActions } from '../../users/use-user-row-actions';
-import { TEACHERS_PAGE_SIZE, TEACHERS_SEARCH_MAX_LENGTH } from '../config/teachers.config';
+import { TEACHERS_PAGE_SIZE } from '../config/teachers.config';
 import { usePageTitle } from '@/lib/use-page-title';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('teachers');
@@ -70,19 +70,11 @@ export function TeachersPage() {
           onChange={list.setSearch}
           placeholder="Search by name, STEAMX ID or email"
           label="Search teachers"
-          maxLength={TEACHERS_SEARCH_MAX_LENGTH}
+          maxLength={LIST_SEARCH_MAX_LENGTH}
           className="min-w-60"
         />
         <div className="w-full sm:max-w-56">
-          <AsyncSelect
-            aria-label="Filter by school"
-            icon={School}
-            value={schoolId}
-            onChange={setSchoolId}
-            useSearch={useAnySchoolSearch}
-            initialLabel={schoolNames.get(schoolId)}
-            placeholder="All schools"
-          />
+          <SchoolFilter value={schoolId} onChange={setSchoolId} />
         </div>
         <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />
       </FilterBar>

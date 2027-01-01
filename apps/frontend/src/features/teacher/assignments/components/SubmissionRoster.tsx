@@ -1,4 +1,6 @@
 /** The students of a class with their submission status. Rows with work open it. */
+import type { SubmissionState } from '@/features/assignments/model/types';
+import { formatPercent } from '@/lib/format-percent';
 import { CircleCheck, SearchX } from 'lucide-react';
 import { Link, type To } from 'react-router';
 import { AvatarInitial } from '@/components/ui/avatar-initial';
@@ -6,11 +8,10 @@ import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { describeDaysAgo } from '@/lib/date-helper';
 import { cn } from '@/lib/utils';
-import { formatPercent } from '../model/roster';
-import type { TeacherSubmissionListItem, TeacherSubmissionState } from '../model/types';
+import type { TeacherSubmissionListItem } from '../model/types';
 import { LevelChip } from './LevelChip';
 
-const STATE_LABELS: Record<TeacherSubmissionState, string> = {
+const STATE_LABELS: Record<SubmissionState, string> = {
   NOT_SUBMITTED: 'Not submitted',
   SUBMITTED: 'To grade',
   GRADED: 'Graded',

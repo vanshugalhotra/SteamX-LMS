@@ -1,4 +1,5 @@
 /** One course's grades: the average in the course's colour, then graded work as a table and the rest as a list. */
+import { formatPercent } from '@/lib/format-percent';
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
@@ -20,9 +21,6 @@ import type { StudentAssignmentGrades, StudentLearningCourse } from '../model/ty
 import type { StudentGradeHistory } from '../queries';
 import { StudentDueDate } from './StudentDueDate';
 import { sectionTitleClass } from './student-styles';
-
-/** Rounded down, like the letter. */
-const formatPercent = (percent: number) => `${String(Math.floor(percent))}%`;
 
 function Average({
   average,

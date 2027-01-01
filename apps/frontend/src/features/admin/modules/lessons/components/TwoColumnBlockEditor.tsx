@@ -1,8 +1,8 @@
 // Editor for two-column blocks: spacing and split controls plus one child block per column.
 import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { COLUMN_GAP_PX, COLUMN_SPLIT_TRACKS } from '@/components/lesson-content/content-options';
-import { LessonIcon } from '@/components/lesson-content/lesson-icons';
+import { COLUMN_GAP_PX, COLUMN_SPLIT_TRACKS } from '@/features/lesson-content/content-options';
+import { LessonIcon } from '@/features/lesson-content/lesson-icons';
 import {
   ADDABLE_BLOCKS,
   BLOCK_FOCUS_TARGET,

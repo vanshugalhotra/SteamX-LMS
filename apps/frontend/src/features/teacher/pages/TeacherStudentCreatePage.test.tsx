@@ -20,6 +20,7 @@ vi.mock('sonner', () => ({
   toast: { success: mocks.toastSuccess, error: mocks.toastError, message: vi.fn() },
 }));
 vi.mock('@/features/deliveries/queries', () => ({
+  useEnrollDeliveryStudents: () => ({ mutateAsync: mocks.enroll, isPending: false }),
   useDelivery: mocks.useDelivery,
   useInvalidateEnrollableStudents: () => mocks.refreshPicker,
 }));
@@ -30,13 +31,10 @@ vi.mock('@/features/admin/users/queries', () => ({
   useRenameSteamxId: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUsers: vi.fn(),
 }));
-vi.mock('@/features/admin/deliveries/queries', () => ({
-  useEnrollDeliveryStudents: () => ({ mutateAsync: mocks.enroll, isPending: false }),
-}));
 vi.mock('@/features/admin/schools/queries', () => ({
   useSchoolSearch: () => ({ options: [], isPending: false, isError: false }),
 }));
-vi.mock('@/features/admin/class-sections/queries', () => ({
+vi.mock('@/features/class-sections/queries', () => ({
   useClassSectionSearch: (_search: string, schoolId: string) => {
     mocks.classSearchSchool(schoolId);
     return {

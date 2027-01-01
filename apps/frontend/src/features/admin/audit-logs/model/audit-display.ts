@@ -111,9 +111,7 @@ export function valueRows(entry: AuditLog): ValueRow[] {
 /** "Today", "Yesterday" or the date. */
 export function dayLabel(createdAt: string, now = new Date()) {
   const near = NEAR_DAYS.get(calendarDaysBetween(new Date(createdAt), now));
-  return (
-    near ?? formatDate(createdAt, 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-  );
+  return near ?? formatDate(createdAt, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** The action without its record type: "user.password_reset" becomes "Password reset". */

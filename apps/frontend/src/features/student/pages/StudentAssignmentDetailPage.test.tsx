@@ -30,8 +30,6 @@ import { StudentAssignmentDetailPage } from './StudentAssignmentDetailPage';
 vi.mock('../api/api', () => ({
   completeStudentLesson: vi.fn(),
   fetchStudentDeliveryOutline: vi.fn(),
-  fetchStudentLessonAssetAccess: vi.fn(),
-  fetchStudentLessonContent: vi.fn(),
   fetchAllStudentAssignments: vi.fn(),
   fetchAllStudentCourses: vi.fn(),
   fetchStudentAssignment: vi.fn(),

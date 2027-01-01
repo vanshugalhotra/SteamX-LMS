@@ -1,3 +1,4 @@
+import { FormColumns } from '@/components/form/FormColumns';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { CourseTint } from '@/components/course/CourseTint';
 import { COURSE_THUMBNAILS, courseThumbnailKey } from '@/components/course/course-thumbnails';
@@ -7,7 +8,6 @@ import { Alert } from '@/components/ui/alert';
 import { cardClass } from '@/components/ui/card-styles';
 import { RecordError } from '@/components/ui/record-error';
 import { AssignmentContent } from '@/features/assignments/components/AssignmentContent';
-import { AssignmentEditorColumns } from '@/features/assignments/components/AssignmentEditorLayout';
 import { normalizeRubric } from '@/features/assignments/model/blueprint';
 import { getReturnPath } from '@/features/auth/model/redirects';
 import { DeliveryBlockedNotice } from '@/features/deliveries/components/DeliveryBlockedNotice';
@@ -147,7 +147,8 @@ function AssignmentDetails({
           )}
         </dl>
       </section>
-      <AssignmentEditorColumns
+      <FormColumns
+        asideLabel="Assignment overview"
         aside={
           <>
             <AssignmentDeliveryCard delivery={delivery} />
@@ -184,7 +185,7 @@ function AssignmentDetails({
             rubric={normalizeRubric(assignment.rubric)}
           />
         </div>
-      </AssignmentEditorColumns>
+      </FormColumns>
     </div>
   );
 }

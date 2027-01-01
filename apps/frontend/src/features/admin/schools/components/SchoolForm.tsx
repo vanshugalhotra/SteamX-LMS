@@ -1,3 +1,5 @@
+import { FormColumns } from '@/components/form/FormColumns';
+import { setServerErrors } from '@/lib/server-errors';
 import { useState } from 'react';
 import { Power } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -12,7 +14,6 @@ import { StatusChoice } from '@/components/form/StatusChoice';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
 import { FormActions } from '@/components/form/FormActions';
-import { API_ERROR_CODE, getErrorMessage, getFieldErrors, hasErrorCode } from '@/lib/api-errors';
 import { toNull } from '@/lib/form-values';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { NEW_SCHOOL_PALETTE, schoolPalette } from '../config/school-palettes';
@@ -106,21 +107,9 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
   );
 
   const showError = (error: unknown) => {
-    if (hasErrorCode(error, API_ERROR_CODE.SCHOOL_CODE_EXISTS)) {
-      setError('code', { message: getErrorMessage(error) });
-      focusFirstError();
-      return;
-    }
-    const fieldErrors = getFieldErrors(error);
-    const known = Object.keys(fieldErrors).filter((field) => field in toDefaults());
-    if (known.length > 0) {
-      for (const field of known) {
-        setError(field as keyof SchoolFormValues, { message: fieldErrors[field] });
-      }
-      focusFirstError();
-      return;
-    }
-    setFormError({ error });
+    const fields = Object.keys(toDefaults()) as (keyof SchoolFormValues)[];
+    if (setServerErrors(error, setError, fields, { SCHOOL_CODE_EXISTS: 'code' })) focusFirstError();
+    else setFormError({ error });
   };
 
   const save = async (values: SchoolFormValues) => {
@@ -178,7 +167,17 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
   const activating = confirmingStatus === 'ACTIVE';
 
   return (
-    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
+    <FormColumns
+      aside={
+        <SchoolLivePreview
+          values={previewValues}
+          isNew={!school}
+          palette={palette}
+          filledRequired={filledRequired}
+          requiredFieldCount={requiredValues.length}
+        />
+      }
+    >
       <form
         ref={formRef}
         noValidate
@@ -267,16 +266,6 @@ export function SchoolForm({ school, onDone, onCancel }: SchoolFormProps) {
           <SchoolDeactivationImpact schoolId={school.id} />
         )}
       </ConfirmDialog>
-
-      <div className="min-w-0 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
-        <SchoolLivePreview
-          values={previewValues}
-          isNew={!school}
-          palette={palette}
-          filledRequired={filledRequired}
-          requiredFieldCount={requiredValues.length}
-        />
-      </div>
-    </div>
+    </FormColumns>
   );
 }

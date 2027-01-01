@@ -1,7 +1,7 @@
 // Cleans pasted rich text so it can be saved: the server rejects a whole lesson for one
 // unsupported value. Node structure is already limited by the editor schema.
 import { Fragment, Slice, type Mark, type Node } from '@tiptap/pm/model';
-import { CALLOUT_VARIANTS } from '@/components/lesson-content/content-options';
+import { CALLOUT_VARIANTS } from '@/features/lesson-content/content-options';
 import { normalizeLinkUrl } from './link';
 import { HIGHLIGHT_SWATCHES, TEXT_COLOR_SWATCHES } from './toolbar-config';
 

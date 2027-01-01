@@ -1,6 +1,6 @@
 import { DeleteDialog } from '@/components/ui/delete-dialog';
-import { classSectionLabel, type ClassSection } from '../model/types';
-import { useDeleteClassSection } from '../queries';
+import { classSectionLabel, type ClassSection } from '@/features/class-sections/types';
+import { useDeleteClassSection } from '@/features/class-sections/queries';
 
 interface ClassSectionDeleteDialogProps {
   section: ClassSection;

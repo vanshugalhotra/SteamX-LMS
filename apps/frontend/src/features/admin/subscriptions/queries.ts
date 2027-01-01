@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { deliveryReadKeys } from '@/features/deliveries/queries';
+import { deliveryKeys } from '@/features/deliveries/queries';
 import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
 import {
   createSubscription,
@@ -57,7 +57,7 @@ function useInvalidateSubscriptions() {
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: subscriptionKeys.all }),
-      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.all }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.all }),
     ]);
 }
 

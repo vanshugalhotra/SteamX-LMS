@@ -30,7 +30,6 @@ export function DeliveryCreatePage() {
         </div>
       ) : (
         <DeliveryForm
-          mode="create"
           presetSchool={presetSchool.school}
           presetCourseId={presetCourse.course?.id}
           onCreated={(delivery) => {

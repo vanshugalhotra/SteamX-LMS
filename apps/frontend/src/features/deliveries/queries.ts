@@ -1,3 +1,5 @@
+import { refreshAfterRefusal } from '@/lib/refresh-after-refusal';
+import { classSectionLabel } from '@/features/class-sections/types';
 import { useMemo } from 'react';
 import {
   keepPreviousData,
@@ -7,11 +9,12 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type { AsyncSearchResult } from '@/components/ui/async-select';
-import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
-import { ApiError } from '@/lib/api-client';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
+  enrollDeliveryStudents,
   fetchDeliveries,
+  fetchDeliveryEnrollments,
+  removeDeliveryStudent,
   fetchEnrollableClass,
   fetchEnrollableStudents,
   fetchDelivery,
@@ -24,9 +27,14 @@ import {
   setLessonTaught,
   unreleaseDeliveryLesson,
 } from './api/api';
-import type { DeliveryListParams, StudentProgressListParams } from './model/types';
+import type {
+  DeliveryEnrollmentListParams,
+  DeliveryListParams,
+  EnrollDeliveryStudentsPayload,
+  StudentProgressListParams,
+} from './model/types';
 
-export const deliveryReadKeys = {
+export const deliveryKeys = {
   all: ['deliveries'] as const,
   list: (params: DeliveryListParams) => ['deliveries', 'list', params] as const,
   detail: (id: string) => ['deliveries', 'detail', id] as const,
@@ -35,12 +43,16 @@ export const deliveryReadKeys = {
   studentProgress: (deliveryId: string) => ['deliveries', 'student-progress', deliveryId] as const,
   /** Here and not in the assignments feature, because releasing lessons changes assignments too. */
   assignments: ['teacher-delivery-assignments'] as const,
+  /** Here for the same reason: releasing lessons and enrolling students change its numbers. */
+  teacherDashboard: ['teacher-dashboard'] as const,
+  enrollments: (params: DeliveryEnrollmentListParams) =>
+    ['deliveries', 'enrollments', params] as const,
   releaseOutline: (deliveryId: string) => ['deliveries', 'release-outline', deliveryId] as const,
 };
 
 export function deliveriesQueryOptions(params: DeliveryListParams) {
   return queryOptions({
-    queryKey: deliveryReadKeys.list(params),
+    queryKey: deliveryKeys.list(params),
     queryFn: () => fetchDeliveries(params),
     placeholderData: keepPreviousData,
   });
@@ -53,7 +65,7 @@ export function useDeliveries(params: DeliveryListParams) {
 
 export function useDelivery(id: string) {
   return useQuery({
-    queryKey: deliveryReadKeys.detail(id),
+    queryKey: deliveryKeys.detail(id),
     queryFn: () => fetchDelivery(id),
     enabled: id !== '',
   });
@@ -63,7 +75,7 @@ export function useDelivery(id: string) {
 export function useEnrollableStudentSearch(search: string, deliveryId: string): AsyncSearchResult {
   const q = useDebouncedValue(search.trim());
   const { data, isPending, isError } = useQuery({
-    queryKey: [...deliveryReadKeys.enrollableStudents(deliveryId), 'search', q],
+    queryKey: [...deliveryKeys.enrollableStudents(deliveryId), 'search', q],
     queryFn: () => fetchEnrollableStudents({ deliveryId, page: 1, limit: 20, q }),
     enabled: deliveryId !== '',
   });
@@ -72,7 +84,7 @@ export function useEnrollableStudentSearch(search: string, deliveryId: string): 
       (data?.items ?? []).map((student) => ({
         value: student.id,
         label: student.name,
-        description: `${student.steamxId} · ${student.classSection.className} ${student.classSection.sectionName}`,
+        description: `${student.steamxId} · ${classSectionLabel(student.classSection)}`,
       })),
     [data],
   );
@@ -82,7 +94,7 @@ export function useEnrollableStudentSearch(search: string, deliveryId: string): 
 /** Students of one class who can be added to the delivery. */
 export function useEnrollableClass(deliveryId: string, classSectionId: string) {
   return useQuery({
-    queryKey: [...deliveryReadKeys.enrollableStudents(deliveryId), 'class', classSectionId],
+    queryKey: [...deliveryKeys.enrollableStudents(deliveryId), 'class', classSectionId],
     queryFn: () => fetchEnrollableClass(deliveryId, classSectionId),
     enabled: classSectionId !== '',
   });
@@ -92,19 +104,19 @@ export function useEnrollableClass(deliveryId: string, classSectionId: string) {
 export function useInvalidateEnrollableStudents(deliveryId: string) {
   const queryClient = useQueryClient();
   return () =>
-    queryClient.invalidateQueries({ queryKey: deliveryReadKeys.enrollableStudents(deliveryId) });
+    queryClient.invalidateQueries({ queryKey: deliveryKeys.enrollableStudents(deliveryId) });
 }
 
 /** For changes to a student's account, e.g. a password reset. */
 export function useInvalidateStudentProgress(deliveryId: string) {
   const queryClient = useQueryClient();
   return () =>
-    queryClient.invalidateQueries({ queryKey: deliveryReadKeys.studentProgress(deliveryId) });
+    queryClient.invalidateQueries({ queryKey: deliveryKeys.studentProgress(deliveryId) });
 }
 
 export function useStudentProgressList(params: StudentProgressListParams, enabled: boolean) {
   return useQuery({
-    queryKey: [...deliveryReadKeys.studentProgress(params.deliveryId), 'list', params],
+    queryKey: [...deliveryKeys.studentProgress(params.deliveryId), 'list', params],
     queryFn: () => fetchStudentProgressList(params),
     enabled,
   });
@@ -112,7 +124,7 @@ export function useStudentProgressList(params: StudentProgressListParams, enable
 
 export function useStudentProgress(deliveryId: string, studentId: string) {
   return useQuery({
-    queryKey: [...deliveryReadKeys.studentProgress(deliveryId), 'student', studentId],
+    queryKey: [...deliveryKeys.studentProgress(deliveryId), 'student', studentId],
     queryFn: () => fetchStudentProgress(deliveryId, studentId),
   });
 }
@@ -120,7 +132,7 @@ export function useStudentProgress(deliveryId: string, studentId: string) {
 /** Under the progress key, because everything that changes progress can change grades. */
 export function useDeliveryGrades(deliveryId: string, classSectionId: string) {
   return useQuery({
-    queryKey: [...deliveryReadKeys.studentProgress(deliveryId), 'grades', classSectionId],
+    queryKey: [...deliveryKeys.studentProgress(deliveryId), 'grades', classSectionId],
     queryFn: () => fetchDeliveryGrades(deliveryId, classSectionId || undefined),
     enabled: deliveryId !== '',
   });
@@ -128,7 +140,7 @@ export function useDeliveryGrades(deliveryId: string, classSectionId: string) {
 
 export function deliveryReleaseOutlineQueryOptions(deliveryId: string) {
   return queryOptions({
-    queryKey: deliveryReadKeys.releaseOutline(deliveryId),
+    queryKey: deliveryKeys.releaseOutline(deliveryId),
     queryFn: () => fetchDeliveryReleaseOutline(deliveryId),
     enabled: deliveryId !== '',
   });
@@ -141,10 +153,7 @@ export function useDeliveryReleaseOutline(deliveryId: string) {
 /** A refused write means the delivery changed after the page loaded, so fetch it again. */
 export function useRefreshAfterRefusal() {
   const queryClient = useQueryClient();
-  return (error: unknown) =>
-    error instanceof ApiError && [403, 404, 409].includes(error.status)
-      ? queryClient.invalidateQueries({ queryKey: deliveryReadKeys.all })
-      : undefined;
+  return refreshAfterRefusal(() => queryClient.invalidateQueries({ queryKey: deliveryKeys.all }));
 }
 
 /** Student progress, the teacher dashboard, My deliveries and assignments depend on releases. */
@@ -152,10 +161,10 @@ function useInvalidateDeliveryReleaseOutline() {
   const queryClient = useQueryClient();
   return (deliveryId: string) =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.releaseOutline(deliveryId) }),
-      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.studentProgress(deliveryId) }),
-      queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
-      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.assignments }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.releaseOutline(deliveryId) }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.studentProgress(deliveryId) }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.teacherDashboard }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.assignments }),
     ]);
 }
 
@@ -189,7 +198,7 @@ export function useSetLessonTaught() {
     mutationFn: (change: { deliveryId: string; lessonId: string; taught: boolean }) =>
       setLessonTaught(change.deliveryId, change.lessonId, change.taught),
     onSuccess: (_data, { deliveryId }) =>
-      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.releaseOutline(deliveryId) }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.releaseOutline(deliveryId) }),
     onError: refreshAfterRefusal,
   });
 }
@@ -222,6 +231,68 @@ export function useReleaseDeliveryModule() {
   return useMutation({
     mutationFn: ({ deliveryId, moduleId }: { deliveryId: string; moduleId: string }) =>
       releaseDeliveryModule(deliveryId, moduleId),
+    onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: refreshAfterRefusal,
+  });
+}
+
+export function useDeliveryEnrollments(params: DeliveryEnrollmentListParams, enabled = true) {
+  return useQuery({
+    queryKey: deliveryKeys.enrollments(params),
+    queryFn: () => fetchDeliveryEnrollments(params),
+    enabled: enabled && params.deliveryId !== '',
+  });
+}
+
+/** Lists and the delivery itself carry its teachers and student count. */
+export function useInvalidateDeliverySummary() {
+  const queryClient = useQueryClient();
+  return (deliveryId: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: [...deliveryKeys.all, 'list'] }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.detail(deliveryId) }),
+    ]);
+}
+
+function useInvalidateDeliveryEnrollments() {
+  const queryClient = useQueryClient();
+  const invalidateSummary = useInvalidateDeliverySummary();
+  return (deliveryId: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: [...deliveryKeys.all, 'enrollments', { deliveryId }],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: deliveryKeys.enrollableStudents(deliveryId),
+      }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.studentProgress(deliveryId) }),
+      queryClient.invalidateQueries({ queryKey: deliveryKeys.teacherDashboard }),
+      invalidateSummary(deliveryId),
+    ]);
+}
+
+export function useEnrollDeliveryStudents() {
+  const invalidate = useInvalidateDeliveryEnrollments();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
+  return useMutation({
+    mutationFn: ({
+      deliveryId,
+      body,
+    }: {
+      deliveryId: string;
+      body: EnrollDeliveryStudentsPayload;
+    }) => enrollDeliveryStudents(deliveryId, body),
+    onSuccess: (_data, variables) => invalidate(variables.deliveryId),
+    onError: refreshAfterRefusal,
+  });
+}
+
+export function useRemoveDeliveryStudent() {
+  const invalidate = useInvalidateDeliveryEnrollments();
+  const refreshAfterRefusal = useRefreshAfterRefusal();
+  return useMutation({
+    mutationFn: ({ deliveryId, studentId }: { deliveryId: string; studentId: string }) =>
+      removeDeliveryStudent(deliveryId, studentId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
     onError: refreshAfterRefusal,
   });

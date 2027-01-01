@@ -1,3 +1,4 @@
+import { openInNewTab } from '@/lib/open-in-new-tab';
 import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,16 +19,12 @@ export function SubmittedFiles({
 
   const download = async (fileId: string) => {
     setFailure(null);
-    // Open the tab now, inside the click: mobile browsers block window.open after an await.
-    // Without the noopener feature the handle is returned, so cut the opener link by hand.
-    const tab = window.open('about:blank', '_blank');
-    if (tab) tab.opener = null;
     try {
-      const { url } = await fetchStudentSubmissionFileDownload(deliveryId, assignmentId, fileId);
-      if (tab) tab.location.href = url;
-      else window.open(url, '_blank', 'noopener,noreferrer');
+      await openInNewTab(
+        async () =>
+          (await fetchStudentSubmissionFileDownload(deliveryId, assignmentId, fileId)).url,
+      );
     } catch (error) {
-      tab?.close();
       setFailure({ error, overrides: { NOT_FOUND: 'This submitted file could not be found.' } });
     }
   };

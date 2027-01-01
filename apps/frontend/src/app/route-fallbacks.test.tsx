@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundScreen, RootError } from './route-fallbacks';
@@ -25,7 +25,10 @@ describe('RootError', () => {
       await screen.findByRole('heading', { name: 'Something went wrong' }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/x is not a function/)).not.toBeInTheDocument();
-    expect(document.title).toBe('Something went wrong · STEAMX LMS');
+    // The title is set just after the screen appears.
+    await waitFor(() => {
+      expect(document.title).toBe('Something went wrong · STEAMX LMS');
+    });
   });
 
   it('names the tab after an unknown page', () => {

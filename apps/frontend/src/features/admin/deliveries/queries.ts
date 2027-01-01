@@ -5,47 +5,28 @@ import {
   createDelivery,
   deleteDelivery,
   fetchDeliveryTeachers,
-  fetchDeliveryEnrollments,
-  enrollDeliveryStudents,
   removeDeliveryTeacher,
-  removeDeliveryStudent,
   updateDeliveryLabel,
   updateDeliveryStatus,
 } from './api/api';
 import { subscriptionKeys } from '@/features/admin/subscriptions/queries';
-import { deliveryReadKeys, useRefreshAfterRefusal } from '@/features/deliveries/queries';
-import { teacherDashboardKeys } from '@/features/teacher/dashboard/queries';
+import {
+  deliveryKeys,
+  useInvalidateDeliverySummary,
+  useRefreshAfterRefusal,
+} from '@/features/deliveries/queries';
 import type {
   CreateDeliveryPayload,
-  DeliveryEnrollmentListParams,
-  DeliveryStatus,
   DeliveryTeacherListParams,
-  EnrollDeliveryStudentsPayload,
   UpdateDeliveryLabelPayload,
 } from './model/types';
-
-export const deliveryKeys = {
-  all: deliveryReadKeys.all,
-  detail: deliveryReadKeys.detail,
-  teachers: (params: DeliveryTeacherListParams) =>
-    [...deliveryKeys.all, 'teachers', params] as const,
-  enrollments: (params: DeliveryEnrollmentListParams) =>
-    [...deliveryKeys.all, 'enrollments', params] as const,
-};
+import type { DeliveryStatus } from '@/features/deliveries/model/types';
 
 export function useDeliveryTeachers(params: DeliveryTeacherListParams) {
   return useQuery({
-    queryKey: deliveryKeys.teachers(params),
+    queryKey: [...deliveryKeys.all, 'teachers', params],
     queryFn: () => fetchDeliveryTeachers(params),
     enabled: params.deliveryId !== '',
-  });
-}
-
-export function useDeliveryEnrollments(params: DeliveryEnrollmentListParams, enabled = true) {
-  return useQuery({
-    queryKey: deliveryKeys.enrollments(params),
-    queryFn: () => fetchDeliveryEnrollments(params),
-    enabled: enabled && params.deliveryId !== '',
   });
 }
 
@@ -72,16 +53,6 @@ function useRefreshUsageAfterRefusal() {
   };
 }
 
-/** Lists and the delivery itself carry its teachers and student count. */
-function useInvalidateDeliverySummary() {
-  const queryClient = useQueryClient();
-  return (deliveryId: string) =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: [...deliveryKeys.all, 'list'] }),
-      queryClient.invalidateQueries({ queryKey: deliveryKeys.detail(deliveryId) }),
-    ]);
-}
-
 function useInvalidateDeliveryTeachers() {
   const queryClient = useQueryClient();
   const invalidateSummary = useInvalidateDeliverySummary();
@@ -90,23 +61,6 @@ function useInvalidateDeliveryTeachers() {
       queryClient.invalidateQueries({
         queryKey: [...deliveryKeys.all, 'teachers', { deliveryId }],
       }),
-      invalidateSummary(deliveryId),
-    ]);
-}
-
-function useInvalidateDeliveryEnrollments() {
-  const queryClient = useQueryClient();
-  const invalidateSummary = useInvalidateDeliverySummary();
-  return (deliveryId: string) =>
-    Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: [...deliveryKeys.all, 'enrollments', { deliveryId }],
-      }),
-      queryClient.invalidateQueries({
-        queryKey: deliveryReadKeys.enrollableStudents(deliveryId),
-      }),
-      queryClient.invalidateQueries({ queryKey: deliveryReadKeys.studentProgress(deliveryId) }),
-      queryClient.invalidateQueries({ queryKey: teacherDashboardKeys.all }),
       invalidateSummary(deliveryId),
     ]);
 }
@@ -128,33 +82,6 @@ export function useRemoveDeliveryTeacher() {
   return useMutation({
     mutationFn: ({ deliveryId, teacherId }: { deliveryId: string; teacherId: string }) =>
       removeDeliveryTeacher(deliveryId, teacherId),
-    onSuccess: (_data, variables) => invalidate(variables.deliveryId),
-    onError: refreshAfterRefusal,
-  });
-}
-
-export function useEnrollDeliveryStudents() {
-  const invalidate = useInvalidateDeliveryEnrollments();
-  const refreshAfterRefusal = useRefreshAfterRefusal();
-  return useMutation({
-    mutationFn: ({
-      deliveryId,
-      body,
-    }: {
-      deliveryId: string;
-      body: EnrollDeliveryStudentsPayload;
-    }) => enrollDeliveryStudents(deliveryId, body),
-    onSuccess: (_data, variables) => invalidate(variables.deliveryId),
-    onError: refreshAfterRefusal,
-  });
-}
-
-export function useRemoveDeliveryStudent() {
-  const invalidate = useInvalidateDeliveryEnrollments();
-  const refreshAfterRefusal = useRefreshAfterRefusal();
-  return useMutation({
-    mutationFn: ({ deliveryId, studentId }: { deliveryId: string; studentId: string }) =>
-      removeDeliveryStudent(deliveryId, studentId),
     onSuccess: (_data, variables) => invalidate(variables.deliveryId),
     onError: refreshAfterRefusal,
   });

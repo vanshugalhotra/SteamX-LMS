@@ -90,7 +90,7 @@ export function getAuditLogColumns(
         >
           <span className="text-neutral-900">{dayLabel(createdAt)}</span>
           <span className="text-neutral-600 @3xl:text-xs @3xl:leading-5">
-            {formatDate(createdAt, undefined, { timeStyle: 'short' })}
+            {formatDate(createdAt, { timeStyle: 'short' })}
           </span>
         </time>
       ),

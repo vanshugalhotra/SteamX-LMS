@@ -1,4 +1,5 @@
 /** Every student's result for one assignment. */
+import { formatPercent } from '@/lib/format-percent';
 import {
   reportCellClass,
   reportHeadClass,
@@ -6,7 +7,7 @@ import {
   reportTableClass,
 } from '@/components/ReportPage';
 import type { Delivery } from '@/features/deliveries/model/types';
-import { averagePercent, formatPercent } from '@/features/teacher/assignments/model/roster';
+import { averagePercent } from '@/features/teacher/assignments/model/roster';
 import type {
   DeliveryAssignmentDetail,
   TeacherSubmissionListItem,

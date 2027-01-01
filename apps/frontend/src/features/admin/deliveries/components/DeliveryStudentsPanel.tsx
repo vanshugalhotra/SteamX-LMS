@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { GraduationCap } from 'lucide-react';
-import { toast } from 'sonner';
+import {
+  useEnrollmentActions,
+  type EnrolledStudent,
+} from '@/features/deliveries/use-enrollment-actions';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListResults } from '@/components/list/ListResults';
@@ -11,114 +14,59 @@ import { Alert } from '@/components/ui/alert';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
-import { ActionError, type ActionFailure } from '@/components/ui/error-state';
+import { ActionError } from '@/components/ui/error-state';
 import { EnrollStudentsCard } from '@/features/deliveries/components/EnrollStudentsCard';
-import {
-  describeEnrollmentCounts,
-  describeEnrollmentFailure,
-} from '@/features/deliveries/model/enrollment-messages';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
-import type { Delivery } from '../model/types';
+import type { Delivery } from '@/features/deliveries/model/types';
 import { getDeliveryEnrollmentBlockReason } from '../model/rules';
-import {
-  DELIVERY_ASSIGNMENTS_PAGE_SIZE,
-  MAX_DELIVERY_ENROLLMENT_BATCH_SIZE,
-} from '../config/deliveries.config';
+import { DELIVERY_PEOPLE_PAGE_SIZE } from '@/features/deliveries/config/deliveries.config';
 import {
   DELIVERY_ENROLLMENT_EMPTY_TEXT,
   DELIVERY_ENROLLMENT_STATUS_FILTERS,
   getDeliveryEnrollmentColumns,
-} from '../config/delivery-students.config';
-import {
-  useDeliveryEnrollments,
-  useEnrollDeliveryStudents,
-  useRemoveDeliveryStudent,
-} from '../queries';
-import { useEnrollmentStatusTabs } from '../use-enrollment-status-tabs';
-import { AddClassDialog } from './AddClassDialog';
+} from '@/features/deliveries/config/delivery-students.config';
+import { useDeliveryEnrollments } from '@/features/deliveries/queries';
+import { useEnrollmentStatusTabs } from '@/features/deliveries/use-enrollment-status-tabs';
+import { AddClassDialog } from '@/features/deliveries/components/AddClassDialog';
 
 export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
   const [selectedStudents, setSelectedStudents] = useState<AsyncOption[]>([]);
-  const [actionError, setActionError] = useState<ActionFailure | null>(null);
   const [addingClass, setAddingClass] = useState(false);
-  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [removing, setRemoving] = useState<EnrolledStudent | null>(null);
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', DELIVERY_ENROLLMENT_STATUS_FILTERS);
   const tabs = useEnrollmentStatusTabs(delivery.id, status);
   const enrollments = useDeliveryEnrollments({
     deliveryId: delivery.id,
     page: list.page,
-    limit: DELIVERY_ASSIGNMENTS_PAGE_SIZE,
+    limit: DELIVERY_PEOPLE_PAGE_SIZE,
     q: list.q,
     status: status === 'ALL' ? undefined : status,
   });
-  const enrollStudents = useEnrollDeliveryStudents();
-  const removeStudent = useRemoveDeliveryStudent();
-  const pending = enrollStudents.isPending || removeStudent.isPending;
   const blockReason = getDeliveryEnrollmentBlockReason(delivery);
-  const enrollLocked = blockReason !== null;
+  const locked = blockReason !== null;
+  const actions = useEnrollmentActions(delivery.id, locked);
 
-  const enroll = async () => {
-    if (
-      selectedStudents.length === 0 ||
-      selectedStudents.length > MAX_DELIVERY_ENROLLMENT_BATCH_SIZE ||
-      pending ||
-      enrollLocked
-    ) {
-      return;
-    }
-    setActionError(null);
-    try {
-      const counts = await enrollStudents.mutateAsync({
-        deliveryId: delivery.id,
-        body: { studentIds: selectedStudents.map((student) => student.value) },
-      });
-      setSelectedStudents([]);
-      toast.success(describeEnrollmentCounts(counts));
-    } catch (error) {
-      setActionError(describeEnrollmentFailure(error, selectedStudents));
-    }
+  const enrollSelected = async () => {
+    if (await actions.enroll(selectedStudents)) setSelectedStudents([]);
   };
 
-  const remove = async (id: string) => {
-    setActionError(null);
-    try {
-      await removeStudent.mutateAsync({ deliveryId: delivery.id, studentId: id });
-      toast.success('Student removed');
-    } catch (error) {
-      setActionError({ error });
-    } finally {
-      setRemoving(null);
-    }
+  const confirmRemove = async () => {
+    if (!removing) return;
+    await actions.remove(removing);
+    setRemoving(null);
   };
 
-  const reactivate = async (id: string) => {
-    const name = enrollments.data?.items.find((item) => item.studentId === id)?.name ?? 'Student';
-    if (enrollLocked) return;
-    setActionError(null);
-    try {
-      await enrollStudents.mutateAsync({ deliveryId: delivery.id, body: { studentIds: [id] } });
-      toast.success(`${name} is enrolled again`);
-    } catch (error) {
-      setActionError({ error });
-    }
-  };
-
-  const columns = getDeliveryEnrollmentColumns(
-    (id) => {
-      const row = enrollments.data?.items.find((item) => item.studentId === id);
-      if (row) setRemoving({ id, name: row.name });
-    },
-    (id) => void reactivate(id),
-    pending,
-    removeStudent.isPending ? removeStudent.variables.studentId : null,
-    enrollStudents.isPending ? enrollStudents.variables.body.studentIds[0] : null,
-    enrollLocked,
-  );
+  const columns = getDeliveryEnrollmentColumns({
+    ...actions,
+    locked,
+    onRemove: setRemoving,
+    onReactivate: (student) => void actions.reactivate(student),
+  });
   return (
     <div className="space-y-6">
       <UnsavedChangesGuard
-        when={selectedStudents.length > 0 && !pending}
+        when={selectedStudents.length > 0 && !actions.pending}
         title="Leave without enrolling?"
         description="The students you picked are not enrolled yet."
         confirmLabel="Leave"
@@ -132,18 +80,18 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
         selected={selectedStudents}
         onSelectedChange={(students) => {
           setSelectedStudents(students);
-          setActionError(null);
+          actions.clearFailure();
         }}
-        onEnroll={() => void enroll()}
+        onEnroll={() => void enrollSelected()}
         onAddClass={() => {
           setAddingClass(true);
         }}
-        isEnrolling={enrollStudents.isPending}
-        pending={pending}
-        locked={enrollLocked}
+        isEnrolling={actions.isEnrolling}
+        pending={actions.pending}
+        locked={locked}
       />
 
-      {actionError && <ActionError failure={actionError} />}
+      {actions.failure && <ActionError failure={actions.failure} />}
 
       <section aria-label="Students in this delivery" className="space-y-4">
         <h2 className="text-base font-semibold">Students in this delivery</h2>
@@ -154,7 +102,7 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
               filter={status}
               onFilterChange={(next) => {
                 setStatus(next);
-                setActionError(null);
+                actions.clearFailure();
               }}
               filterLabel="Filter by enrollment status"
             />
@@ -215,10 +163,10 @@ export function DeliveryStudentsPanel({ delivery }: { delivery: Delivery }) {
         title={`Remove ${removing?.name ?? 'this student'} from ${delivery.displayName}?`}
         description="They lose access to this delivery. Their submitted work is kept, and you can re-enroll them later."
         confirmLabel="Remove student"
-        pending={removeStudent.isPending}
+        pending={actions.isRemoving}
         pendingLabel="Removing…"
         onConfirm={() => {
-          if (removing) void remove(removing.id);
+          void confirmRemove();
         }}
         onCancel={() => {
           setRemoving(null);

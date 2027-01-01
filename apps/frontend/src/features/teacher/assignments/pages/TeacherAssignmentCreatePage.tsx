@@ -1,3 +1,6 @@
+import { PublishChecklist } from '../components/PublishChecklist';
+import { FormColumns } from '@/components/form/FormColumns';
+import { ErrorState, type ActionFailure } from '@/components/ui/error-state';
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -6,18 +9,14 @@ import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Alert } from '@/components/ui/alert';
 import { AsyncSelect, type AsyncOption } from '@/components/ui/async-select';
 import { staticOptionSearch } from '@/components/ui/async-select-utils';
-import { Button } from '@/components/ui/button';
-import { ErrorState, type ActionFailure } from '@/components/ui/error-state';
 import { FormField } from '@/components/ui/form-field';
 import { RecordError } from '@/components/ui/record-error';
 import {
-  AssignmentEditorColumns,
   AssignmentViewSwitch,
   type AssignmentEditorView,
 } from '@/features/assignments/components/AssignmentEditorLayout';
 import { AssignmentStudentPreview } from '@/features/assignments/components/AssignmentStudentPreview';
 import { QuestionOutline } from '@/features/assignments/components/QuestionOutline';
-import { ReadyChecklist } from '@/features/assignments/components/ReadyChecklist';
 import {
   mapServerBlueprintErrors,
   toBlueprintItemsPayload,
@@ -193,27 +192,21 @@ function CreateForm({
           attachedTo !== ''
         }
       />
-      <AssignmentEditorColumns
+      <FormColumns
+        asideLabel="Assignment overview"
         aside={
           <>
             <AssignmentDeliveryCard delivery={delivery} />
-            <ReadyChecklist
-              title="Before you publish"
-              readyTitle="Ready to publish"
-              steps={[
-                { label: 'Enter a title', done: details.title.trim() !== '' },
-                { label: 'Set a due date', done: details.dueAt !== '' },
-                { label: 'Add at least one question', done: content.items.length > 0 },
-                { label: 'Complete every question', done: missing.length === 0 },
-              ]}
+            <PublishChecklist
+              details={details}
+              questionCount={content.items.length}
+              missing={missing}
               note="Students can't see drafts. You can save one with only a title."
             />
             {content.items.length > 0 && (
               <QuestionOutline
                 items={content.items}
-                isFinished={(index) =>
-                  !missing.some((key) => key.startsWith(`item-${String(index)}-`))
-                }
+                missing={missing}
                 onShowQuestions={() => {
                   onViewChange('build');
                 }}
@@ -267,20 +260,11 @@ function CreateForm({
             disabled={saving}
           />
           {outline.isError && (
-            <Alert
-              action={
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void outline.refetch()}
-                >
-                  Retry
-                </Button>
-              }
-            >
-              We couldn&apos;t load the modules and lessons.
-            </Alert>
+            <ErrorState
+              error={outline.error}
+              context="We couldn't load the modules and lessons."
+              onRetry={() => void outline.refetch()}
+            />
           )}
           <AssignmentContentFields
             values={content}
@@ -299,7 +283,7 @@ function CreateForm({
           onCancel={() => void navigate(from, { replace: true })}
           onPublish={() => void save(true)}
         />
-      </AssignmentEditorColumns>
+      </FormColumns>
     </form>
   );
 }

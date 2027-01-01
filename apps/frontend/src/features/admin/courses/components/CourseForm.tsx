@@ -1,3 +1,5 @@
+import { FormColumns } from '@/components/form/FormColumns';
+import { setServerErrors } from '@/lib/server-errors';
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { BookOpen, Image } from 'lucide-react';
@@ -16,7 +18,6 @@ import { LivePreviewCard } from '@/components/form/LivePreviewCard';
 import { ButtonLink } from '@/components/ui/button-link';
 import { cardClass } from '@/components/ui/card-styles';
 import { ActionError, type ActionFailure } from '@/components/ui/error-state';
-import { getFieldErrors } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { useFocusFirstError } from '@/lib/use-focus-first-error';
 import { cn } from '@/lib/utils';
@@ -75,20 +76,8 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
   const iconClass = COURSE_THUMBNAILS[previewThumbnail].sky;
 
   const showError = (error: unknown) => {
-    const fieldErrors = getFieldErrors(error);
-    let hasMappedFieldError = false;
-    for (const field of ['title', 'description'] as const) {
-      if (Object.hasOwn(fieldErrors, field)) {
-        setError(field, { message: fieldErrors[field] });
-        hasMappedFieldError = true;
-      }
-    }
-    if (hasMappedFieldError) {
-      focusFirstError();
-      return;
-    }
-
-    setFormError({ error });
+    if (setServerErrors(error, setError, ['title', 'description'])) focusFirstError();
+    else setFormError({ error });
   };
 
   const onSubmit = handleSubmit(async (values) => {
@@ -129,79 +118,80 @@ export function CourseForm({ course, onDone, onCancel }: CourseFormProps) {
   });
 
   return (
-    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.1fr)_minmax(20rem,0.9fr)]">
-      <div className="min-w-0 space-y-6">
-        <form
-          ref={formRef}
-          noValidate
-          onSubmit={(event) => {
-            void onSubmit(event);
-          }}
-          onBlur={(event) => {
-            if (event.target instanceof HTMLInputElement && event.target.name === 'title') {
-              setCheckedTitle(event.target.value.trim());
+    <FormColumns
+      aside={
+        <>
+          <LivePreviewCard
+            note={
+              course ? undefined : 'Starts as a draft. Students can’t see it until you publish it.'
             }
-          }}
-          className={cn(cardClass, 'min-w-0')}
-        >
-          {formError && <ActionError failure={formError} className="mb-5" />}
-          <FormSection title="Course details" icon={BookOpen} iconClass={iconClass}>
-            <FormRenderer
-              fields={courseFields}
-              register={register}
-              errors={errors}
-              control={control}
-              disabled={busy}
-            />
-            {!course && !busy && <SameTitleWarning title={checkedTitle} />}
-          </FormSection>
-          <FormSection title="Thumbnail" icon={Image} iconClass={iconClass}>
-            <Controller
-              control={control}
-              name="thumbnailKey"
-              render={({ field }) => (
-                <ThumbnailPicker value={field.value} onChange={field.onChange} disabled={busy} />
-              )}
-            />
-          </FormSection>
-          <FormActions
-            busy={busy}
-            submitLabel={course ? 'Save changes' : 'Add course'}
-            onCancel={onCancel}
-            showRequiredNote
-          />
-        </form>
-        {course && (
-          <>
-            <CourseStatusSection course={course} />
-            <CourseDeleteCard course={course} />
-          </>
-        )}
-      </div>
-      <UnsavedChangesGuard when={isDirty && !isSubmitting} />
-      <div className="min-w-0 space-y-4 xl:sticky xl:top-23 xl:max-h-[calc(100dvh-6.75rem)] xl:self-start xl:overflow-y-auto">
-        <LivePreviewCard
-          note={
-            course ? undefined : 'Starts as a draft. Students can’t see it until you publish it.'
-          }
-        >
-          <CourseCardContent
-            title={title?.trim().length ? title.trim() : 'Your new course'}
-            description={description?.trim().length ? description.trim() : null}
-            thumbnail={previewThumbnail}
-            status={course?.status ?? 'DRAFT'}
-          />
-        </LivePreviewCard>
-        {course && (
-          <ButtonLink
-            to={PATHS.admin.courseCurriculum(course.id)}
-            variant="secondary"
-            className="w-full"
           >
-            Open curriculum
-          </ButtonLink>
-        )}
-      </div>
-    </div>
+            <CourseCardContent
+              title={title?.trim().length ? title.trim() : 'Your new course'}
+              description={description?.trim().length ? description.trim() : null}
+              thumbnail={previewThumbnail}
+              status={course?.status ?? 'DRAFT'}
+            />
+          </LivePreviewCard>
+          {course && (
+            <ButtonLink
+              to={PATHS.admin.courseCurriculum(course.id)}
+              variant="secondary"
+              className="w-full"
+            >
+              Open curriculum
+            </ButtonLink>
+          )}
+        </>
+      }
+    >
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={(event) => {
+          void onSubmit(event);
+        }}
+        onBlur={(event) => {
+          if (event.target instanceof HTMLInputElement && event.target.name === 'title') {
+            setCheckedTitle(event.target.value.trim());
+          }
+        }}
+        className={cn(cardClass, 'min-w-0')}
+      >
+        {formError && <ActionError failure={formError} className="mb-5" />}
+        <FormSection title="Course details" icon={BookOpen} iconClass={iconClass}>
+          <FormRenderer
+            fields={courseFields}
+            register={register}
+            errors={errors}
+            control={control}
+            disabled={busy}
+          />
+          {!course && !busy && <SameTitleWarning title={checkedTitle} />}
+        </FormSection>
+        <FormSection title="Thumbnail" icon={Image} iconClass={iconClass}>
+          <Controller
+            control={control}
+            name="thumbnailKey"
+            render={({ field }) => (
+              <ThumbnailPicker value={field.value} onChange={field.onChange} disabled={busy} />
+            )}
+          />
+        </FormSection>
+        <FormActions
+          busy={busy}
+          submitLabel={course ? 'Save changes' : 'Add course'}
+          onCancel={onCancel}
+          showRequiredNote
+        />
+      </form>
+      {course && (
+        <>
+          <CourseStatusSection course={course} />
+          <CourseDeleteCard course={course} />
+        </>
+      )}
+      <UnsavedChangesGuard when={isDirty && !isSubmitting} />
+    </FormColumns>
   );
 }

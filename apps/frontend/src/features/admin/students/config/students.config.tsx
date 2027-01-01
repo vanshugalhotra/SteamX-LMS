@@ -1,13 +1,10 @@
 import { KeyRound, Power, School, UserRound, type LucideIcon } from 'lucide-react';
 import type { FieldConfig } from '@/components/form/FormRenderer';
-import { useClassSectionSearch } from '../../class-sections/queries';
+import { useClassSectionSearch } from '@/features/class-sections/queries';
 import { useSchoolSearch } from '../../schools/queries';
 import { STUDENT_LIMITS, type StudentFormValues } from '../model/schemas';
 
 export const STUDENTS_PAGE_SIZE = 10;
-
-/** Backend limit for the `q` search param (UserListQueryDto). */
-export const STUDENTS_SEARCH_MAX_LENGTH = 100;
 
 export interface StudentFieldGroup {
   id: string;

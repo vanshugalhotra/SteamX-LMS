@@ -1,8 +1,8 @@
 // Editor side panel: block outline, contents-list progress and a few tips.
 import { useMemo, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
-import { LessonIcon, type LessonIconName } from '@/components/lesson-content/lesson-icons';
-import { MIN_CONTENTS_HEADINGS } from '@/components/lesson-content/view/lesson-headings';
+import { LessonIcon, type LessonIconName } from '@/features/lesson-content/lesson-icons';
+import { MIN_CONTENTS_HEADINGS } from '@/features/lesson-content/view/lesson-headings';
 import { plural } from '@/lib/plural';
 import { scrollToElement } from '@/lib/scroll';
 import {

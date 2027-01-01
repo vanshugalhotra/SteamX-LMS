@@ -280,8 +280,8 @@ export function AssignmentBlueprintItemFields({ item, index, onChange, defaults,
             )}
           </FormField>
           <FormField
-            label="Maximum size (MiB)"
-            help={`Up to ${String(limits.fileUpload.maxSizeMb)} MiB`}
+            label="Maximum size (MB)"
+            help={`Up to ${String(limits.fileUpload.maxSizeMb)} MB`}
             error={errors[`item-${String(index)}-size`]}
           >
             {(aria) => (

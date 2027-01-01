@@ -1,4 +1,5 @@
 /** The questions of an assignment with one student's answers. */
+import { openInNewTab } from '@/lib/open-in-new-tab';
 import { useState } from 'react';
 import {
   CircleCheck,
@@ -21,7 +22,7 @@ import type {
   TeacherSubmissionFile,
   TeacherSubmissionItem,
 } from '../model/types';
-import { formatSubmissionFileSize } from '../submission-file-size';
+import { formatFileSize } from '@/lib/file-size';
 
 /** Every option, so the teacher sees the chosen one next to the correct one. */
 function ChoiceAnswer({
@@ -107,7 +108,7 @@ function SubmittedFiles({
             />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium wrap-anywhere text-neutral-900">{file.filename}</p>
-              <p className="text-xs text-neutral-600">{formatSubmissionFileSize(file.sizeBytes)}</p>
+              <p className="text-xs text-neutral-600">{formatFileSize(file.sizeBytes)}</p>
             </div>
             <Button
               variant="secondary"
@@ -141,21 +142,19 @@ export function SubmissionAnswers({
 
   const openFile = async (fileId: string) => {
     setFileError(null);
-    // Open the tab now, inside the click: mobile browsers block window.open after an await.
-    // Without the noopener feature the handle is returned, so cut the opener link by hand.
-    const tab = window.open('about:blank', '_blank');
-    if (tab) tab.opener = null;
     try {
-      const { url } = await fetchTeacherSubmissionFileDownload(
-        deliveryId,
-        assignment.id,
-        submission.id,
-        fileId,
+      await openInNewTab(
+        async () =>
+          (
+            await fetchTeacherSubmissionFileDownload(
+              deliveryId,
+              assignment.id,
+              submission.id,
+              fileId,
+            )
+          ).url,
       );
-      if (tab) tab.location.href = url;
-      else window.open(url, '_blank', 'noopener,noreferrer');
     } catch (error) {
-      tab?.close();
       setFileError({
         error,
         overrides: {

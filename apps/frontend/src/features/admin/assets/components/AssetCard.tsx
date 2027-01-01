@@ -1,6 +1,7 @@
+import { formatFileSize } from '@/lib/file-size';
 import { ArrowRight, CircleAlert, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { formatAssetDate, formatAssetSize, getAssetPresentation } from '../config/assets.config';
+import { formatAssetDate, getAssetPresentation } from '../config/assets.config';
 import { libraryNote } from '../model/asset-rules';
 import type { Asset } from '../model/types';
 import { AssetCover } from './AssetCover';
@@ -42,7 +43,7 @@ export function AssetCard({ asset }: { asset: Asset }) {
             <span>
               <span className="font-semibold text-neutral-900">{format}</span>
               {' · '}
-              {formatAssetSize(asset.file.sizeBytes)}
+              {formatFileSize(asset.file.sizeBytes)}
             </span>
           </p>
         )}

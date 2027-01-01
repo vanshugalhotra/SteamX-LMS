@@ -1,10 +1,11 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error-state';
 import { plural } from '@/lib/plural';
 import { StudentCourseCards } from '../components/StudentCourseCards';
 import { StudentPageBanner } from '../components/StudentPageBanner';
 import type { StudentDashboardCourse } from '../model/dashboard-types';
 import { useAllStudentCourses, useStudentDashboardCourses } from '../queries';
-import { courseGridClass, loadingClass, pageClass } from '../components/student-styles';
+import { courseGridClass, pageClass } from '../components/student-styles';
 import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
@@ -56,7 +57,7 @@ export function StudentCoursesPage() {
           className={courseGridClass}
         >
           {[0, 1, 2].map((item) => (
-            <div key={item} aria-hidden="true" className={`${loadingClass} min-h-72`} />
+            <Skeleton key={item} className="min-h-72" />
           ))}
         </div>
       )}

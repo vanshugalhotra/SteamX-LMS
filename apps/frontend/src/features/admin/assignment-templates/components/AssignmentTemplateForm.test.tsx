@@ -25,6 +25,8 @@ vi.mock('../queries', () => ({
     isPending: false,
     mutateAsync: mocks.updateStatus,
   }),
+}));
+vi.mock('@/features/assignments/queries', () => ({
   useAssignmentDefaults: () => ({
     data: {
       rubric: {

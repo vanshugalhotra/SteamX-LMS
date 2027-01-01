@@ -8,8 +8,8 @@ import { ButtonLink } from '@/components/ui/button-link';
 import { EmptyState } from '@/components/ui/empty-state';
 import { RecordError } from '@/components/ui/record-error';
 import { Skeleton } from '@/components/ui/skeleton';
-import { classSectionLabel } from '@/features/admin/class-sections/model/types';
-import { useClassSection, useClassSectionSearch } from '@/features/admin/class-sections/queries';
+import { classSectionLabel } from '@/features/class-sections/types';
+import { useClassSection, useClassSectionSearch } from '@/features/class-sections/queries';
 import type {
   Delivery,
   DeliveryGrades,
@@ -104,7 +104,7 @@ function GradesTable({ deliveryId, grades }: { deliveryId: string; grades: Deliv
                   {student.name}
                 </Link>
                 <span className="block text-xs font-normal text-neutral-600">
-                  {student.classSection.className} - {student.classSection.sectionName}
+                  {classSectionLabel(student.classSection)}
                 </span>
               </th>
               <td className={cellClass}>

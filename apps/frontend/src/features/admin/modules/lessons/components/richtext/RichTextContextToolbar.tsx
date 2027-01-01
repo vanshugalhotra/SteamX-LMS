@@ -1,8 +1,8 @@
 // Floating bar above the table, callout or code block the caret is in.
 import { useEffect, useState, type RefObject, type ReactNode } from 'react';
 import { useEditorState, type Editor } from '@tiptap/react';
-import { CALLOUT_VARIANTS } from '@/components/lesson-content/content-options';
-import { LessonIcon } from '@/components/lesson-content/lesson-icons';
+import { CALLOUT_VARIANTS } from '@/features/lesson-content/content-options';
+import { LessonIcon } from '@/features/lesson-content/lesson-icons';
 import { CALLOUT_LABELS } from './toolbar-config';
 
 const CODE_LANGUAGES = [

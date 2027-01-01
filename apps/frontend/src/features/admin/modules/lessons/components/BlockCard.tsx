@@ -1,7 +1,7 @@
 // Frame around one lesson block: type pill, reorder/duplicate/remove actions and the body.
 import type { MouseEvent, PointerEvent, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { LessonIcon, type LessonIconName } from '@/components/lesson-content/lesson-icons';
+import { LessonIcon, type LessonIconName } from '@/features/lesson-content/lesson-icons';
 import { cn } from '@/lib/utils';
 import { getBlockLabel } from '../model/blocks';
 import type { LessonContentBlock } from '../model/types';

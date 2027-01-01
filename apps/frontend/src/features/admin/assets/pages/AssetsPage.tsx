@@ -1,3 +1,4 @@
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { Images } from 'lucide-react';
 import { CardList } from '@/components/list/CardList';
 import { FilterBar } from '@/components/list/FilterBar';
@@ -11,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import { PATHS } from '@/lib/paths';
 import { plural } from '@/lib/plural';
 import { useReturnState } from '@/lib/use-return-state';
-import { useUrlListParams } from '@/lib/use-url-list-params';
 import { AssetCard } from '../components/AssetCard';
 import { AssetCardMenu } from '../components/AssetCardMenu';
 import {
@@ -20,7 +20,6 @@ import {
   ASSET_STATUS_FILTERS,
   ASSET_TYPE_FILTERS,
   ASSETS_PAGE_SIZE,
-  ASSETS_SEARCH_MAX_LENGTH,
   type AssetFileStatusFilter,
 } from '../config/assets.config';
 import type { AssetListParams } from '../model/types';
@@ -113,7 +112,7 @@ export function AssetsPage() {
           onChange={list.setSearch}
           placeholder="Search by asset title"
           label="Search assets by title"
-          maxLength={ASSETS_SEARCH_MAX_LENGTH}
+          maxLength={LIST_SEARCH_MAX_LENGTH}
           className="min-w-60"
         />
         <FilterSelect

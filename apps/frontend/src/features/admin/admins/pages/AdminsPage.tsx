@@ -1,3 +1,4 @@
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { UserRoundCog } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
@@ -9,14 +10,13 @@ import { Alert } from '@/components/ui/alert';
 import { DataTable } from '@/components/ui/data-table';
 import { useSession } from '@/features/auth/queries';
 import { PATHS } from '@/lib/paths';
-import { useUrlListParams } from '@/lib/use-url-list-params';
 import { getUserColumns } from '../../users/config/user-columns';
 import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import { useUsers } from '../../users/queries';
 import { useStatusFilterCounts } from '../../users/use-status-filter-counts';
 import { useUserRowActions } from '../../users/use-user-row-actions';
-import { ADMINS_PAGE_SIZE, ADMINS_SEARCH_MAX_LENGTH } from '../config/admins.config';
+import { ADMINS_PAGE_SIZE } from '../config/admins.config';
 import { usePageTitle } from '@/lib/use-page-title';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('admins');
@@ -66,7 +66,7 @@ export function AdminsPage() {
           onChange={list.setSearch}
           placeholder="Search by name, STEAMX ID or email"
           label="Search admins"
-          maxLength={ADMINS_SEARCH_MAX_LENGTH}
+          maxLength={LIST_SEARCH_MAX_LENGTH}
           className="min-w-60"
         />
         <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />

@@ -1,29 +1,25 @@
+import { FilterSelect } from '@/components/list/FilterSelect';
+import { SchoolFilter } from '@/features/admin/schools/components/SchoolFilter';
+import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { useState } from 'react';
-import { KeyRound, School } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
 import { ListPageHeader } from '@/components/list/ListPageHeader';
 import { ListResults } from '@/components/list/ListResults';
 import { ListEmptyState } from '@/components/list/ListStates';
 import { ListToolbar, SearchBox } from '@/components/list/ListToolbar';
 import { SortSelect } from '@/components/list/SortSelect';
-import { AsyncSelect } from '@/components/ui/async-select';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
-import { Select } from '@/components/ui/select';
 import { useSession } from '@/features/auth/queries';
-import { useUrlListParams } from '@/lib/use-url-list-params';
-import { useAnySchoolSearch, useSchoolNames } from '../../schools/queries';
+import { useSchoolNames } from '../../schools/queries';
 import { ResetCredentialDialog } from '../../users/components/ResetCredentialDialog';
 import { getUserColumns } from '../../users/config/user-columns';
 import { USER_STATUS_FILTERS } from '../../users/model/status-filters';
 import { USER_SORT_OPTIONS } from '../../users/model/sort';
 import type { UserListItem } from '../../users/model/types';
 import { useUsers } from '../../users/queries';
-import {
-  CREDENTIAL_RESETS_PAGE_SIZE,
-  CREDENTIAL_RESETS_SEARCH_MAX_LENGTH,
-  RESET_ROLES,
-} from '../config/credential-resets.config';
+import { CREDENTIAL_RESETS_PAGE_SIZE, RESET_ROLES } from '../config/credential-resets.config';
 import { usePageTitle } from '@/lib/use-page-title';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('statuses');
@@ -130,37 +126,18 @@ export function CredentialResetsPage() {
                 : 'Search by name, STEAMX ID or email'
             }
             label="Search users"
-            maxLength={CREDENTIAL_RESETS_SEARCH_MAX_LENGTH}
+            maxLength={LIST_SEARCH_MAX_LENGTH}
             className="min-w-60"
           />
-          <div className="w-full sm:w-40">
-            <Select
-              aria-label="Filter by status"
-              className="w-full"
-              value={status}
-              onChange={(event) => {
-                const next = STATUS_FILTERS.find(({ value }) => value === event.target.value);
-                if (next) setStatus(next.value);
-              }}
-            >
-              {STATUS_FILTERS.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <FilterSelect
+            label="Filter by status"
+            options={STATUS_FILTERS}
+            value={status}
+            onChange={setStatus}
+          />
           {role !== 'admin' && (
             <div className="w-full sm:max-w-56">
-              <AsyncSelect
-                aria-label="Filter by school"
-                icon={School}
-                value={schoolId}
-                onChange={setSchoolId}
-                useSearch={useAnySchoolSearch}
-                initialLabel={schoolNames.get(schoolId)}
-                placeholder="All schools"
-              />
+              <SchoolFilter value={schoolId} onChange={setSchoolId} />
             </div>
           )}
           <SortSelect options={USER_SORT_OPTIONS} value={sort} onChange={setSort} />

@@ -4,7 +4,6 @@ import { COURSE_LIMITS, type CourseFormValues } from '../model/schemas';
 import type { CourseSort, CourseStatusFilter } from '../model/types';
 
 export const COURSES_PAGE_SIZE = 6;
-export const COURSES_SEARCH_MAX_LENGTH = 100;
 export const COURSE_STATUSES = [
   'DRAFT',
   'ACTIVE',

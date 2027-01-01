@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { ClipboardList } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -10,7 +11,7 @@ import { StudentPageBanner } from '../components/StudentPageBanner';
 import { ACCESS_ENDED_MESSAGE, getCourseProblem } from '../model/course-problem';
 import type { StudentLearningCourse } from '../model/types';
 import { useAllStudentCourses, useStudentGradeHistory } from '../queries';
-import { loadingClass, pageClass } from '../components/student-styles';
+import { pageClass } from '../components/student-styles';
 import { usePageTitle } from '@/lib/use-page-title';
 
 function CourseGrades({ course }: { course: StudentLearningCourse }) {
@@ -32,8 +33,8 @@ function CourseGrades({ course }: { course: StudentLearningCourse }) {
       />
     ) : (
       <div role="status" aria-label="Loading grades" className={pageClass}>
-        <div className={`${loadingClass} h-36`} />
-        <div className={`${loadingClass} h-64`} />
+        <Skeleton className="h-36" />
+        <Skeleton className="h-64" />
       </div>
     );
   }
@@ -75,7 +76,7 @@ export function StudentGradesPage() {
       )}
 
       {coursesQuery.isPending ? (
-        <div role="status" aria-label="Loading courses" className={`${loadingClass} h-44`} />
+        <Skeleton label="Loading courses" className="h-44" />
       ) : coursesQuery.isError && !coursesQuery.data ? (
         <ErrorState error={coursesQuery.error} onRetry={() => void coursesQuery.refetch()} />
       ) : courses.length === 0 ? (

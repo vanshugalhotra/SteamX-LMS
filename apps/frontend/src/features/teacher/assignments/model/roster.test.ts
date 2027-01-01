@@ -1,5 +1,6 @@
+import { formatPercent } from '@/lib/format-percent';
 import { describe, expect, it } from 'vitest';
-import { filterRoster, findNeighbours, findNextToGrade, formatPercent, sortRoster } from './roster';
+import { filterRoster, findNeighbours, findNextToGrade, sortRoster } from './roster';
 import type { TeacherSubmissionListItem } from './types';
 
 function student(

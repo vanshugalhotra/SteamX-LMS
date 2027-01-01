@@ -17,9 +17,9 @@ import { useReturnState } from '@/lib/use-return-state';
 import { cn } from '@/lib/utils';
 import { ActivateDeliveryDialog } from './ActivateDeliveryDialog';
 import { DeliveryCover } from '@/features/deliveries/components/DeliveryCover';
-import { DeliveryFormDialog } from './DeliveryFormDialog';
+import { RenameDeliveryDialog } from './RenameDeliveryDialog';
 import { useDeleteDelivery, useUpdateDeliveryStatus } from '../queries';
-import type { Delivery, DeliveryStatus } from '../model/types';
+import type { Delivery, DeliveryStatus } from '@/features/deliveries/model/types';
 
 /** Says how much the delivery holds, when the API sent the counts. */
 function inUseMessage(error: unknown) {
@@ -185,7 +185,7 @@ export function DeliveryCard({ delivery, schoolName }: DeliveryCardProps) {
       </div>
 
       {renaming && (
-        <DeliveryFormDialog
+        <RenameDeliveryDialog
           delivery={delivery}
           onClose={() => {
             setRenaming(false);
