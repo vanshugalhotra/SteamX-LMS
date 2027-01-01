@@ -23,6 +23,7 @@ import {
 import { PATHS } from '@/lib/paths';
 import type { TeacherOutlineLesson } from '../lessons/lesson-outline';
 import { useTeacherLessonOutline } from '../lessons/queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 function LessonState({
   title,
@@ -73,6 +74,12 @@ export function TeacherLessonPage() {
   const lesson = outline && lessonIndex >= 0 ? outline.lessons[lessonIndex] : undefined;
   // Content is only requested for a lesson the outline lists; teachers can open unreleased ones.
   const contentQuery = useStudentLessonContent(id, lessonId, Boolean(lesson));
+  const loadedTitle =
+    contentQuery.data?.lessonId === lessonId ? contentQuery.data.title : undefined;
+  usePageTitle(
+    loadedTitle ?? lesson?.title ?? 'Lesson',
+    deliveryQuery.data?.label ?? 'My deliveries',
+  );
 
   if (!id || !lessonId) {
     return (

@@ -24,6 +24,7 @@ import {
   CREDENTIAL_RESETS_SEARCH_MAX_LENGTH,
   RESET_ROLES,
 } from '../config/credential-resets.config';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const STATUS_FILTERS = USER_STATUS_FILTERS('statuses');
 
@@ -34,6 +35,7 @@ const STEPS = [
 ];
 
 export function CredentialResetsPage() {
+  usePageTitle('Credential Resets');
   const [resetTarget, setResetTarget] = useState<UserListItem | null>(null);
   const session = useSession();
   const list = useUrlListParams();

@@ -2,8 +2,10 @@ import { useNavigate } from 'react-router';
 import { PATHS } from '@/lib/paths';
 import { CourseForm } from '../components/CourseForm';
 import { CourseFormLayout } from '../components/CourseFormLayout';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function CourseCreatePage() {
+  usePageTitle('Add course', 'Courses & Lessons');
   const navigate = useNavigate();
   const openCurriculum = (createdCourseId: string) => {
     // The curriculum page reads this to open its "Add module" dialog.

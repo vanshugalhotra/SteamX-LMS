@@ -5,11 +5,13 @@ import { isStatus404 } from '@/lib/api-errors';
 import { SchoolForm } from '../components/SchoolForm';
 import { SchoolFormLayout } from '../components/SchoolFormLayout';
 import { useSchool } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function SchoolEditPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { data: school, isPending, error, refetch } = useSchool(id);
+  usePageTitle(school ? `Edit ${school.name}` : 'Edit school', 'Schools');
   const backToSchool = () => {
     void navigate(PATHS.admin.schoolView(id), { replace: true });
   };

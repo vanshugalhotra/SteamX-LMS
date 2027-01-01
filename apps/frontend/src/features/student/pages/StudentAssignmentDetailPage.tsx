@@ -20,6 +20,7 @@ import {
   useStudentDeliveryOutline,
 } from '../queries';
 import { loadingClass, pageClass } from '../components/student-styles';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const linkClass =
   'font-medium text-secondary underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/40';
@@ -74,10 +75,7 @@ function AssignmentDetail({
   const [hasUnsent, setHasUnsent] = useState(false);
   const { data: detail, error } = detailQuery;
   const title = detail?.title;
-  // No dependencies: the layout resets the title on every navigation.
-  useEffect(() => {
-    if (title) document.title = `${title} · Assignments · STEAMX LMS`;
-  });
+  usePageTitle(title ?? 'Assignment', 'Assignments');
 
   const problem = error ? getCourseProblem(error) : null;
   // A failed background reload keeps the page. Lost access does not, unless work would be lost.

@@ -18,6 +18,7 @@ import { getAssignmentStatus, type AssignmentGroup } from '../model/assignment-s
 import { ACCESS_ENDED_MESSAGE } from '../model/course-problem';
 import { useStudentAssignmentList, type StudentAssignmentListItem } from '../queries';
 import { loadingClass, pageClass } from '../components/student-styles';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TABS = [
   { value: 'TO_DO', label: 'To do', empty: 'All done!', icon: 'assignments', tone: undefined },
@@ -101,6 +102,7 @@ const TIPS = [
 ];
 
 export function StudentAssignmentsPage() {
+  usePageTitle('Assignments');
   const list = useUrlListParams();
   const [tab, setTab] = list.option('status', TABS);
   const [courseId, setCourseId] = list.id('course');

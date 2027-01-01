@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getLoadError } from '@/lib/api-errors';
 import { PATHS } from '@/lib/paths';
 import { periodDays, PERIODS, type Period } from '@/lib/period';
+import { usePageTitle } from '@/lib/use-page-title';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { SchoolReport } from '../components/SchoolReport';
 import { SchoolReportBanner } from '../components/SchoolReportBanner';
@@ -33,6 +34,7 @@ export function SchoolReportPage() {
   const error = getLoadError(reportQuery);
   // Loaded by itself, so the banner stays while another period loads.
   const school = useSchool(id).data ?? report?.school;
+  usePageTitle('Report', school?.name ?? 'School');
 
   const changePeriod = (next: Period) => {
     // Custom dates start from the days already on screen.

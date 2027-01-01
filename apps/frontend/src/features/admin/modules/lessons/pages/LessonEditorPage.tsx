@@ -7,6 +7,7 @@ import { useCourseOutline } from '@/features/admin/courses/queries';
 import { LessonEditor } from '../components/LessonEditor';
 import { locateLesson } from '../model/lesson-location';
 import { useLesson, useLessonContent } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function LessonEditorPage() {
   const { id = '' } = useParams();
@@ -22,6 +23,7 @@ function LessonEditorLoader({ id }: { id: string }) {
   const outline = useCourseOutline(lesson.data?.courseId ?? '');
   const [reloadCount, setReloadCount] = useState(0);
   const [opened, setOpened] = useState(false);
+  usePageTitle(lesson.data ? `Edit ${lesson.data.title}` : 'Edit lesson', 'Courses & Lessons');
 
   // The editor copies the data when it mounts, so a cached copy must not open it.
   const refreshing = [lesson, content].some(

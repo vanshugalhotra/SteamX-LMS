@@ -18,6 +18,7 @@ import { CourseCard } from '../components/CourseCard';
 import { CourseCardMenu } from '../components/CourseCardMenu';
 import type { CourseListItem, CourseStatusFilter } from '../model/types';
 import { useCourses } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'Don’t archive a course while schools are using it.',
@@ -40,6 +41,7 @@ function courseCard(course: CourseListItem) {
 }
 
 export function CoursesPage() {
+  usePageTitle('Courses & Lessons');
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', COURSE_STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', COURSE_SORT_OPTIONS);

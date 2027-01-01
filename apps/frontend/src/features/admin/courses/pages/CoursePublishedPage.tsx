@@ -21,6 +21,7 @@ import { CourseBannerFrame } from '../components/CourseBannerFrame';
 import { buildCourseBundle, type BundleModule } from '../model/course-bundle';
 import type { CourseOutline } from '../model/types';
 import { useCourseOutline } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const COURSE_ASSIGNMENTS_ID = 'course-assignments';
 const DETACHED_ASSIGNMENTS_ID = 'detached-assignments';
@@ -230,6 +231,7 @@ function CourseBundleContent({
 export function CoursePublishedPage() {
   const { id = '' } = useParams();
   const outline = useCourseOutline(id);
+  usePageTitle('Published course', outline.data?.course.title ?? 'Courses & Lessons');
   const templates = useCourseAssignmentTemplates(id);
   const error = outline.error ?? templates.error;
   const retry = () => {

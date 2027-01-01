@@ -14,12 +14,14 @@ import { SchoolDetailsCard } from '../components/SchoolDetailsCard';
 import { SchoolSetupLinks } from '../components/SchoolSetupLinks';
 import { schoolPalette } from '../config/school-palettes';
 import { useSchool } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 /** School overview: its details, and how much of everything it has. */
 export function SchoolPage() {
   const { id = '' } = useParams();
   const session = useSession();
   const { data: school, isPending, error, refetch } = useSchool(id);
+  usePageTitle(school?.name ?? 'School', 'Schools');
 
   let content;
   if (isPending) {

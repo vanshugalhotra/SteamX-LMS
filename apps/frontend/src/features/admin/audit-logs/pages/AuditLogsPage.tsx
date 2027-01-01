@@ -18,6 +18,7 @@ import { getAuditLogColumns } from '../config/audit-log-columns';
 import { AUDIT_LOGS_PAGE_SIZE, EVENT_FILTERS, TARGET_FILTERS } from '../config/audit-logs.config';
 import type { AuditEvent, AuditLog, AuditLogListParams } from '../model/types';
 import { useAuditLogs } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'Added, Modified and Deleted are about the record itself. Removing a student from a delivery modifies the delivery.',
@@ -40,6 +41,7 @@ function useEventTabs(scope: Omit<AuditLogListParams, 'page' | 'limit' | 'q' | '
 }
 
 export function AuditLogsPage() {
+  usePageTitle('Audit Log');
   const [opened, setOpened] = useState<AuditLog | null>(null);
   const list = useUrlListParams();
   const [event, setEvent] = list.option('event', EVENT_FILTERS);

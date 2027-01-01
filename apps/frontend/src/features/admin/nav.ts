@@ -1,4 +1,4 @@
-/** Admin pages and shortcuts, shared by the sidebar, the page search and the browser tab title. */
+/** Admin pages and shortcuts, shared by the sidebar, and the page search. */
 import type { IconName } from '@/components/PortalIcon';
 import { PATHS } from '@/lib/paths';
 

@@ -18,6 +18,7 @@ import {
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { useTeacherDashboardDeliveries } from '../dashboard/queries';
 import { TeacherDeliveryCard } from '../deliveries/components/TeacherDeliveryCard';
+import { usePageTitle } from '@/lib/use-page-title';
 
 /** Active comes first, so it is the default. Admins start with all deliveries instead. */
 const STATUS_FILTERS: FilterOption<DeliveryStatusFilter>[] = [
@@ -47,6 +48,7 @@ function useStatusTabs() {
 }
 
 export function TeacherDeliveriesPage() {
+  usePageTitle('My deliveries');
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', DELIVERY_SORT_OPTIONS);

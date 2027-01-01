@@ -119,6 +119,18 @@ function renderPage(path: string) {
   return render(studentRoutes(path));
 }
 
+describe('student tab titles', () => {
+  it.each([
+    [PATHS.admin.students, 'Students · STEAMX LMS'],
+    [PATHS.admin.studentNew, 'Add student · Students · STEAMX LMS'],
+    [PATHS.admin.studentEdit('student-1'), 'Edit Alex Student · Students · STEAMX LMS'],
+  ])('names %s', (path, title) => {
+    renderPage(path);
+
+    expect(document.title).toBe(title);
+  });
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   useUsersMock.mockImplementation((params: UserListParams) => ({

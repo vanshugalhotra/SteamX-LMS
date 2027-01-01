@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { StateIcon } from '@/components/ui/state-icon';
 import { RequestId } from '@/components/ui/error-state';
 import { PATHS } from '@/lib/paths';
+import { usePageTitle } from '@/lib/use-page-title';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { ApiError } from '@/lib/api-client';
 import {
@@ -40,6 +41,7 @@ function FallbackScreen({
   requestId,
   retry = false,
 }: FallbackScreenProps) {
+  usePageTitle(title);
   // React Router numbers this tab's in-app history from 0; at 0, Back would do nothing or leave the app.
   const historyState = window.history.state as { idx?: number } | null;
   const canGoBack = (historyState?.idx ?? 0) > 0;

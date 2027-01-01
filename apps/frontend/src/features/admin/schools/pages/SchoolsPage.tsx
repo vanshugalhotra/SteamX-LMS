@@ -20,6 +20,7 @@ import {
 } from '../config/schools.config';
 import type { School, SchoolStatusFilter } from '../model/types';
 import { useSchools } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const countParams = (status: SchoolStatusFilter) => ({ page: 1, limit: 1, q: '', status });
 
@@ -33,6 +34,7 @@ function schoolCard(school: School) {
 }
 
 export function SchoolsPage() {
+  usePageTitle('Schools');
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', SCHOOL_STATUS_FILTERS);
   const [sort, setSort] = list.option('sort', SCHOOL_SORT_OPTIONS);

@@ -22,6 +22,7 @@ import {
 } from '../config/deliveries.config';
 import type { DeliveryListParams } from '../model/types';
 import { useDeliveries } from '@/features/deliveries/queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'A delivery is one school’s run of one course in one academic year. The school needs a subscription first.',
@@ -42,6 +43,7 @@ function useStatusTabs(scope: Pick<DeliveryListParams, 'schoolId' | 'courseId'>)
 }
 
 export function DeliveriesPage() {
+  usePageTitle('Deliveries');
   const list = useUrlListParams();
   const [status, setStatus] = list.option('status', DELIVERY_STATUS_FILTERS);
   const [schoolId, setSchoolId] = list.id('schoolId');

@@ -7,9 +7,11 @@ import { PATHS } from '@/lib/paths';
 import { AssignmentTemplateForm } from '../components/AssignmentTemplateForm';
 import { AssignmentTemplateEditorShell } from '../components/AssignmentTemplateEditorShell';
 import { useAssignmentTemplate } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 /** `?copyFrom=<id>` fills the form in from an existing template. Nothing is saved until the admin saves. */
 export function AssignmentTemplateCreatePage() {
+  usePageTitle('Add assignment', 'Assignments');
   const navigate = useNavigate();
   const { state } = useLocation() as { state: unknown };
   const from = getReturnPath(state) ?? PATHS.admin.assignmentTemplates;

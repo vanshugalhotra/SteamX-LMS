@@ -32,6 +32,7 @@ import { describeDueDate } from '@/lib/due-date';
 import { cn } from '@/lib/utils';
 import type { DeliveryAssignmentDetail } from '../model/types';
 import { useDeliveryAssignment } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 /** A number out of a total, with a bar in the course colour. */
 function Progress({
@@ -193,6 +194,7 @@ export function TeacherAssignmentDetailPage() {
   const location = useLocation();
   const assignment = useDeliveryAssignment(id, assignmentId);
   const delivery = useDelivery(id);
+  usePageTitle(assignment.data?.title ?? 'Assignment', delivery.data?.label ?? 'My deliveries');
   const backTo =
     getReturnPath(location.state) ??
     (id ? PATHS.teacher.deliveryAssignments(id) : PATHS.teacher.deliveries);

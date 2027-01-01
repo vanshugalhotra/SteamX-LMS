@@ -25,6 +25,7 @@ import { useReturnState } from '@/lib/use-return-state';
 import { useUrlListParams } from '@/lib/use-url-list-params';
 import { cn } from '@/lib/utils';
 import { TeacherDeliveryLayout } from '../components/TeacherDeliveryLayout';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const headClass = 'px-4 py-3 text-left align-bottom font-medium';
 const cellClass = 'px-4 py-3 align-top';
@@ -240,6 +241,7 @@ export function TeacherDeliveryGradesPage() {
   const { id = '' } = useParams();
   const deliveryQuery = useDelivery(id);
   const delivery = deliveryQuery.data;
+  usePageTitle('Grades', delivery?.label ?? 'My deliveries');
   const loadError = getLoadError(deliveryQuery);
 
   return (

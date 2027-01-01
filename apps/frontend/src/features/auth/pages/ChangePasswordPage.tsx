@@ -18,6 +18,7 @@ import { newPasswordSchema } from '@/lib/password-policy';
 import { PATHS } from '@/lib/paths';
 import { getHomePath, getReturnPath } from '../model/redirects';
 import { sessionQueryOptions, useLogout, useSession } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const changePasswordSchema = z
   .object({
@@ -39,6 +40,7 @@ const ROLE_LABELS: Partial<Record<string, string>> = {
 };
 
 export function ChangePasswordPage() {
+  usePageTitle('Change password');
   const session = useSession();
   const navigate = useNavigate();
   const returnPath = getReturnPath(useLocation().state);

@@ -5,6 +5,7 @@ import { StudentPageBanner } from '../components/StudentPageBanner';
 import type { StudentDashboardCourse } from '../model/dashboard-types';
 import { useAllStudentCourses, useStudentDashboardCourses } from '../queries';
 import { courseGridClass, loadingClass, pageClass } from '../components/student-styles';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'You see only the lessons your teacher has released.',
@@ -21,6 +22,7 @@ function describeCourses(courses: StudentDashboardCourse[]) {
 }
 
 export function StudentCoursesPage() {
+  usePageTitle('Courses');
   const coursesQuery = useStudentDashboardCourses();
   const detailsQuery = useAllStudentCourses();
 

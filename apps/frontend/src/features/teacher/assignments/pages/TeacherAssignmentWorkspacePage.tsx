@@ -28,6 +28,7 @@ import { countToGrade } from '../model/assignment';
 import { isDueWithinWeek } from '@/lib/due-date';
 import type { DeliveryAssignmentSort, DeliveryAssignmentSummary } from '../model/types';
 import { allDeliveryAssignmentsQueryOptions } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 type WorkspaceView = AssignmentView | 'DUE_THIS_WEEK';
 
@@ -81,6 +82,7 @@ const TIPS = [
 ];
 
 export function TeacherAssignmentWorkspacePage() {
+  usePageTitle('Assignments');
   const list = useUrlListParams();
   const [view, setView] = list.option('view', VIEWS);
   const [sort, setSort] = list.option('sort', ASSIGNMENT_SORTS);

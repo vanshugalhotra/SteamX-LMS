@@ -34,6 +34,7 @@ import {
   type RosterFilter,
 } from '../model/roster';
 import { useDeliveryAssignment, useTeacherSubmissions } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const FILTERS: FilterOption<RosterFilter>[] = [
   { value: 'ALL', label: 'All' },
@@ -59,6 +60,11 @@ export function TeacherSubmissionRosterPage() {
   const delivery = useDelivery(id);
   const assignment = useDeliveryAssignment(id, assignmentId);
   const roster = useTeacherSubmissions(id, assignmentId);
+  const openStudent = roster.data?.find((row) => row.submissionId === submissionId)?.name;
+  usePageTitle(
+    submissionId ? (openStudent ?? 'Submission') : 'Submissions',
+    assignment.data?.title ?? 'Assignment',
+  );
 
   const from = getReturnPath(location.state) ?? PATHS.teacher.deliveryAssignments(id);
   const fromStudent = from.startsWith(`${PATHS.teacher.deliveryStudents(id)}/`);

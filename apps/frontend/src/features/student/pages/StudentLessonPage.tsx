@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useParams } from 'react-router';
 import { courseThumbnailKey } from '@/components/course/course-thumbnails';
@@ -17,6 +17,7 @@ import { StudentPageNotice } from '../components/StudentPageNotice';
 import { getCourseProblem, LESSON_HIDDEN_MESSAGE } from '../model/course-problem';
 import { useStudentDeliveryOutline, useStudentLessonContent } from '../queries';
 import { loadingClass, pageClass } from '../components/student-styles';
+import { usePageTitle } from '@/lib/use-page-title';
 
 /** True where the outline fits beside the lesson (Tailwind `lg`). */
 function hasRoomForOutline() {
@@ -36,12 +37,7 @@ export function StudentLessonPage() {
   const contentQuery = useStudentLessonContent(deliveryId, lessonId, moduleIndex !== -1);
   const lessonTitle = modules[moduleIndex]?.lessons.find((item) => item.id === lessonId)?.title;
   const courseTitle = outline?.course.title;
-  // No dependencies: the layout resets the title on every navigation.
-  useEffect(() => {
-    if (lessonTitle && courseTitle) {
-      document.title = `${lessonTitle} · ${courseTitle} · STEAMX LMS`;
-    }
-  });
+  usePageTitle(lessonTitle ?? 'Lesson', courseTitle ?? 'Courses');
 
   const toggleOutline = () => {
     const open = !outlineOpen;

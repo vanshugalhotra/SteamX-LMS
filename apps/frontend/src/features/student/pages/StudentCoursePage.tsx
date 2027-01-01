@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { BookOpen } from 'lucide-react';
 import { useParams } from 'react-router';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -11,6 +10,7 @@ import { StudentCourseTree } from '../components/StudentCourseTree';
 import { getCourseProblem } from '../model/course-problem';
 import { useAllStudentCourses, useStudentDeliveryOutline } from '../queries';
 import { loadingClass, pageClass, sectionTitleClass } from '../components/student-styles';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function StudentCoursePage() {
   const { deliveryId = '' } = useParams();
@@ -18,10 +18,7 @@ export function StudentCoursePage() {
   const details = useAllStudentCourses().data?.find((item) => item.deliveryId === deliveryId);
   const { data: outline, error } = outlineQuery;
   const courseTitle = outline?.course.title;
-  // No dependencies: the layout resets the title on every navigation.
-  useEffect(() => {
-    if (courseTitle) document.title = `${courseTitle} · STEAMX LMS`;
-  });
+  usePageTitle(courseTitle ?? 'Course', 'Courses');
 
   // A failed background reload keeps the page; lost access does not.
   if (error && (!outline || getCourseProblem(error) !== 'failed')) {

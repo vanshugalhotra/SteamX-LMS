@@ -7,6 +7,7 @@ import { SubscriptionForm } from '../components/SubscriptionForm';
 import { SubscriptionFormLayout } from '../components/SubscriptionFormLayout';
 import { useSubscription } from '../queries';
 import { useShowSavedTerm } from '../use-show-saved-term';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const PAGE_COPY = {
   edit: {
@@ -24,6 +25,8 @@ export function SubscriptionTermPage({ mode }: { mode: 'edit' | 'renew' }) {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { data: subscription, isPending, error, refetch } = useSubscription(id);
+  const verb = mode === 'edit' ? 'Edit' : 'Renew';
+  usePageTitle(`${verb} ${subscription?.schoolName ?? 'subscription'}`, 'Subscriptions');
   const backTo = getReturnPath(useLocation().state) ?? PATHS.admin.subscriptions;
   const showSavedTerm = useShowSavedTerm();
   const pageCopy = PAGE_COPY[mode];

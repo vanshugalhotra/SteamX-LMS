@@ -8,12 +8,14 @@ import { PATHS } from '@/lib/paths';
 import { AssignmentTemplateForm } from '../components/AssignmentTemplateForm';
 import { AssignmentTemplateEditorShell } from '../components/AssignmentTemplateEditorShell';
 import { useAssignmentTemplate } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function AssignmentTemplateEditPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [activeView, setActiveView] = useState<'build' | 'preview'>('build');
   const { data: template, isPending, error, refetch } = useAssignmentTemplate(id);
+  usePageTitle(template ? `Edit ${template.title}` : 'Edit assignment', 'Assignments');
   const backTo = getReturnPath(useLocation().state) ?? PATHS.admin.assignmentTemplates;
   let content;
   if (isPending) {

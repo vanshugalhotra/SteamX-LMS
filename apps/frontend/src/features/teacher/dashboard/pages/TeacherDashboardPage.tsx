@@ -18,6 +18,7 @@ import { TeacherDashboardAssignments } from '../components/TeacherDashboardAssig
 import { TeacherDashboardAttention } from '../components/TeacherDashboardAttention';
 import { TeacherDashboardDeliveries } from '../components/TeacherDashboardDeliveries';
 import { TeacherDashboardToGrade } from '../components/TeacherDashboardToGrade';
+import { usePageTitle } from '@/lib/use-page-title';
 
 function greetingForHour(hour: number) {
   if (hour < 12) return 'Good morning';
@@ -57,6 +58,7 @@ function DashboardResource<T>({
 }
 
 export function TeacherDashboardPage() {
+  usePageTitle('Dashboard');
   const profile = useSession();
   const deliveriesQuery = useTeacherDashboardDeliveries();
   const toGradeQuery = useTeacherDashboardToGrade();

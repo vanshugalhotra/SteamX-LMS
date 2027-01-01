@@ -25,6 +25,7 @@ import {
 } from '../config/assets.config';
 import type { AssetListParams } from '../model/types';
 import { PROCESSING_REFRESH_MS, useAssets } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'Replacing a file changes it in every lesson and every school. Keep your own copy of the old file.',
@@ -57,6 +58,7 @@ function useFileStatusTabs(scope: Pick<AssetListParams, 'type' | 'status'>) {
 }
 
 export function AssetsPage() {
+  usePageTitle('Asset Library');
   const list = useUrlListParams();
   const returnState = useReturnState();
   const [status, setStatus] = list.option('status', ASSET_STATUS_FILTERS);

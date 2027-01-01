@@ -3,8 +3,10 @@ import { PATHS } from '@/lib/paths';
 import { usePresetSchool } from '@/features/admin/schools/use-preset-school';
 import { ClassSectionForm } from '../components/ClassSectionForm';
 import { ClassSectionFormLayout } from '../components/ClassSectionFormLayout';
+import { usePageTitle } from '@/lib/use-page-title';
 
 export function ClassSectionCreatePage() {
+  usePageTitle('Add class', 'Classes');
   const navigate = useNavigate();
   const preset = usePresetSchool();
   const backToList = () => {

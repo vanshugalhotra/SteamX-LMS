@@ -31,6 +31,7 @@ import {
 import { anchorLabel } from '../model/assignment';
 import type { DeliveryAssignmentListParams } from '../model/types';
 import { useDeliveryAssignments } from '../queries';
+import { usePageTitle } from '@/lib/use-page-title';
 
 const TIPS = [
   'An assignment linked to a lesson appears when that lesson is released.',
@@ -70,6 +71,7 @@ export function TeacherAssignmentsPage() {
   const [sort, setSort] = list.option('sort', ASSIGNMENT_SORTS);
   const tabs = useViewTabs(id);
   const delivery = useDelivery(id);
+  usePageTitle('Assignments', delivery.data?.label ?? 'My deliveries');
   const outline = useDeliveryReleaseOutline(id);
   const assignments = useDeliveryAssignments(id, {
     page: list.page,

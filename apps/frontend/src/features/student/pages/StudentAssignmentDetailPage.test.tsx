@@ -207,6 +207,14 @@ beforeEach(() => {
 const submitButton = (name = 'Submit assignment') => screen.findByRole('button', { name });
 
 describe('Submitting an assignment', () => {
+  it('names the tab after the assignment', async () => {
+    renderDetail();
+
+    await waitFor(() => {
+      expect(document.title).toBe('Sensors quiz · Assignments · STEAMX LMS');
+    });
+  });
+
   it('asks for missing answers, then confirms at the top after the page reloaded', async () => {
     mockedFetchDetail.mockResolvedValueOnce({
       ...detail,
