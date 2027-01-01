@@ -10,10 +10,11 @@ export const EVENT_FILTERS: readonly { value: AuditEvent | 'ALL'; label: string 
   { value: 'deleted', label: 'Deleted' },
 ];
 
+/** Offered above the people in the "Changed by" filter. */
 export const ROLE_FILTERS: readonly { value: AuditActorRole | 'ALL'; label: string }[] = [
   { value: 'ALL', label: 'Changed by anyone' },
-  { value: 'admin', label: 'Changed by admins' },
-  { value: 'teacher', label: 'Changed by teachers' },
+  { value: 'admin', label: 'All admins' },
+  { value: 'teacher', label: 'All teachers' },
 ];
 
 export const TARGET_FILTERS: readonly { value: AuditTargetType | 'ALL'; label: string }[] = [

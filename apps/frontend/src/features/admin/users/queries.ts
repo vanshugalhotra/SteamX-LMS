@@ -98,6 +98,32 @@ export function useActiveTeacherSearch(search: string, schoolId: string): AsyncS
   };
 }
 
+/** Searches admins and teachers of every school, inactive ones too. Loads nobody until text is typed. */
+export function useStaffSearch(search: string): AsyncSearchResult {
+  const q = useDebouncedValue(search.trim());
+  // The API filters by one role at a time, and without a role it would also return students.
+  const params = { page: 1, limit: 10, q, status: 'ALL' } as const;
+  const enabled = q !== '';
+  const admins = useQuery({ ...usersQueryOptions({ ...params, role: 'admin' }), enabled });
+  const teachers = useQuery({ ...usersQueryOptions({ ...params, role: 'teacher' }), enabled });
+  if (search.trim() === '') return { options: [], isPending: false, isError: false };
+  const options = [
+    ...(admins.data?.items ?? []).map((user) => ({ user, role: 'Admin' })),
+    ...(teachers.data?.items ?? []).map((user) => ({ user, role: 'Teacher' })),
+  ].map(({ user, role }) => ({
+    value: user.id,
+    label: user.name,
+    description: `${role} · ${user.steamxId}`,
+  }));
+  return {
+    options,
+    isPending: admins.isPending || teachers.isPending,
+    isError: admins.isError || teachers.isError,
+    isStale: admins.isPlaceholderData || teachers.isPlaceholderData || q !== search.trim(),
+    total: (admins.data?.total ?? 0) + (teachers.data?.total ?? 0),
+  };
+}
+
 export function useUser(id: string) {
   return useQuery({
     queryKey: userKeys.detail(id),

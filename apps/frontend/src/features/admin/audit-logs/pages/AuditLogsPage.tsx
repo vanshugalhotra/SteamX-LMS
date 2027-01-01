@@ -1,5 +1,5 @@
 import { SchoolFilter } from '@/features/admin/schools/components/SchoolFilter';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { History } from 'lucide-react';
 import { FilterBar } from '@/components/list/FilterBar';
 import { FilterSelect } from '@/components/list/FilterSelect';
@@ -14,6 +14,7 @@ import { useSchoolNames } from '@/features/admin/schools/queries';
 import { periodDays, PERIODS, type Period } from '@/lib/period';
 import { LIST_SEARCH_MAX_LENGTH, useUrlListParams } from '@/lib/use-url-list-params';
 import { AuditLogDialog } from '../components/AuditLogDialog';
+import { ChangedByFilter } from '../components/ChangedByFilter';
 import { getAuditLogColumns } from '../config/audit-log-columns';
 import {
   AUDIT_LOGS_PAGE_SIZE,
@@ -67,8 +68,8 @@ export function AuditLogsPage() {
   const [targetType, setTargetType] = list.option('type', TARGET_FILTERS);
   const [schoolId, setSchoolId] = list.id('schoolId');
   const [targetId, setTargetId] = list.id('targetId');
-  const [actorId, setActorId] = list.id('actorId');
-  const [role, setRole] = list.option('role', ROLE_FILTERS);
+  const [actorId] = list.id('actorId');
+  const [role] = list.option('role', ROLE_FILTERS);
   const [period] = list.option('period', PERIODS);
   const [customFrom, setCustomFrom] = list.day('from');
   const [customTo, setCustomTo] = list.day('to');
@@ -93,7 +94,6 @@ export function AuditLogsPage() {
   const schoolNames = useSchoolNames();
   // The newest entry has the current name. Rows of the previous filter may still be on screen.
   const recordName = data?.items.find((entry) => entry.target.id === targetId)?.target.name;
-  const actorName = data?.items.find((entry) => entry.actor.id === actorId)?.actor.name;
 
   const changePeriod = (next: Period) => {
     // Custom dates start from the days already on screen.
@@ -133,12 +133,15 @@ export function AuditLogsPage() {
           value={targetType}
           onChange={setTargetType}
         />
-        <FilterSelect
-          label="Filter by who made the change"
-          options={ROLE_FILTERS}
-          value={role}
-          onChange={setRole}
-        />
+        <div className="w-full sm:max-w-60">
+          <ChangedByFilter
+            role={role}
+            actorId={actorId}
+            onChange={(next) => {
+              list.update({ role: next.role ?? '', actorId: next.actorId ?? '' });
+            }}
+          />
+        </div>
         <div className="w-full sm:max-w-48">
           <SchoolFilter value={schoolId} onChange={setSchoolId} />
         </div>
@@ -153,24 +156,24 @@ export function AuditLogsPage() {
       </FilterBar>
 
       {targetId && (
-        <PinnedFilter
-          onClear={() => {
-            setTargetId('');
-          }}
-          clearLabel="Show all records"
-        >
-          Showing the history of <PinnedName name={recordName} fallback="one record" />
-        </PinnedFilter>
-      )}
-      {actorId && (
-        <PinnedFilter
-          onClear={() => {
-            setActorId('');
-          }}
-          clearLabel="Show everyone’s changes"
-        >
-          Showing changes made by <PinnedName name={actorName} fallback="one person" />
-        </PinnedFilter>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary-tint px-4 py-3 text-sm text-primary-dark">
+          <p className="flex min-w-0 items-center gap-2 wrap-anywhere">
+            <History className="size-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              Showing the history of{' '}
+              {recordName ? <strong className="font-semibold">{recordName}</strong> : 'one record'}
+            </span>
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setTargetId('');
+            }}
+          >
+            Show all records
+          </Button>
+        </div>
       )}
 
       <ListResults
@@ -227,31 +230,4 @@ export function AuditLogsPage() {
       )}
     </div>
   );
-}
-
-/** Says the list is limited to one record or person, which no filter control shows. */
-function PinnedFilter({
-  clearLabel,
-  onClear,
-  children,
-}: {
-  clearLabel: string;
-  onClear: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary-tint px-4 py-3 text-sm text-primary-dark">
-      <p className="flex min-w-0 items-center gap-2 wrap-anywhere">
-        <History className="size-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-        <span>{children}</span>
-      </p>
-      <Button variant="secondary" size="sm" onClick={onClear}>
-        {clearLabel}
-      </Button>
-    </div>
-  );
-}
-
-function PinnedName({ name, fallback }: { name: string | undefined; fallback: string }) {
-  return name ? <strong className="font-semibold">{name}</strong> : fallback;
 }

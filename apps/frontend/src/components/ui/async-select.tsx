@@ -1,5 +1,5 @@
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { ChevronDown, X, type LucideIcon } from 'lucide-react';
+import { ChevronDown, Search, X, type LucideIcon } from 'lucide-react';
 import { LIST_SEARCH_MAX_LENGTH } from '@/lib/use-url-list-params';
 import { cn } from '@/lib/utils';
 import { Input } from './input';
@@ -18,6 +18,8 @@ export interface AsyncSearchResult {
   isStale?: boolean;
   /** Matches on the server, when `options` may hold only the first of them. */
   total?: number;
+  /** Shown below the options, e.g. that typing finds more than is listed. */
+  hint?: string;
 }
 
 export interface AsyncSelectProps {
@@ -82,6 +84,7 @@ export function AsyncSelect({
     isError,
     isStale = false,
     total = 0,
+    hint,
   } = useSearch(query ?? '', searchContext);
   const isSearching = isPending || isStale;
   const options = searchOptions.filter((option) => !excludeValues.includes(option.value));
@@ -159,7 +162,8 @@ export function AsyncSelect({
     else if (isError) status = "Couldn't load results.";
     else if (options.length === 0) status = emptyText;
     else if (hasMore) status = moreText;
-    else status = `${String(options.length)} ${options.length === 1 ? 'result' : 'results'}`;
+    else
+      status = `${String(options.length)} ${options.length === 1 ? 'result' : 'results'}${hint ? `. ${hint}` : ''}`;
   }
 
   return (
@@ -294,6 +298,15 @@ export function AsyncSelect({
           {hasMore && (
             <li role="presentation" className="px-3 py-2 text-sm text-neutral-600">
               {moreText}
+            </li>
+          )}
+          {hint && (
+            <li
+              role="presentation"
+              className="mt-1 flex items-center gap-2 border-t border-border px-3 pt-2.5 pb-2 text-sm text-neutral-600"
+            >
+              <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              {hint}
             </li>
           )}
         </ul>
