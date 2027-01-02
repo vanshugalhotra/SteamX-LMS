@@ -1,5 +1,5 @@
 // Viewer request for /api/*: answers 503 MAINTENANCE while the flag is set, in the API's own error format.
-// Repeats readMaintenance from spa-rewrite.js; CloudFront Functions cannot import files.
+// Repeats readMaintenance and isBypass from spa-rewrite.js; CloudFront Functions cannot import files.
 import cf from 'cloudfront';
 
 const BYPASS = 'maintenance-bypass';
@@ -13,15 +13,14 @@ async function readMaintenance() {
   }
 }
 
-function hasBypass(request, maintenance) {
-  const cookie = request.cookies[BYPASS];
-  return Boolean(cookie && cookie.value && cookie.value === maintenance.bypassToken);
+function isBypass(item, maintenance) {
+  return Boolean(item && item.value && item.value === maintenance.bypassToken);
 }
 
 async function handler(event) {
   const request = event.request;
   const maintenance = await readMaintenance();
-  if (!maintenance || hasBypass(request, maintenance)) {
+  if (!maintenance || isBypass(request.cookies[BYPASS], maintenance)) {
     return request;
   }
 

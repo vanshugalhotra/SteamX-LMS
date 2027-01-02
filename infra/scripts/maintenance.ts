@@ -1,6 +1,10 @@
 /** infra:maintenance --<env> on [--for 90m] | off | status — Show or remove the maintenance page. */
 import type { EnvConfig } from '../lib/environments/types.js';
-import { parseMaintenanceArgs, type MaintenanceState } from '../lib/maintenance.js';
+import {
+  MAINTENANCE_BYPASS,
+  parseMaintenanceArgs,
+  type MaintenanceState,
+} from '../lib/maintenance.js';
 import { confirmAction, selectEnvironment } from './helpers.js';
 import {
   findMaintenanceStore,
@@ -26,7 +30,7 @@ function printState(config: EnvConfig, state: MaintenanceState | null): void {
   console.log(`\nMaintenance is ON on ${config.envName}.`);
   console.log(`  Timer: ${state.endsAt === null ? 'none' : `ends ${formatIst(state.endsAt)}`}`);
   console.log(
-    `  Your way in (keep it private): ${config.appOrigin}/?maintenance-bypass=${state.bypassToken}`,
+    `  Your way in (keep it private): ${config.appOrigin}/?${MAINTENANCE_BYPASS}=${state.bypassToken}`,
   );
 }
 
@@ -52,7 +56,7 @@ async function main(): Promise<void> {
       return;
     }
     await confirmAction(config, 'Turn maintenance off', [
-      'Reopens the site for every school within seconds.',
+      'Reopens the site for every school within seconds. Check it through the bypass link first.',
       'The bypass link stops working.',
     ]);
     turnMaintenanceOff(config, storeArn);

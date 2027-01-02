@@ -1,8 +1,13 @@
 /** Maintenance flag: the CloudFront functions in lib/edge read it, scripts/maintenance.ts writes it. */
 import { readFileSync } from 'node:fs';
 
-/** Key in the CloudFront KeyValueStore. Present = maintenance is on; the functions hard-code the same name. */
+/**
+ * Key in the CloudFront KeyValueStore; present = maintenance is on. The functions cannot import this or the
+ * bypass name, so they repeat both as text; edge-maintenance.spec.ts fails when they differ.
+ */
 export const MAINTENANCE_KEY = 'maintenance';
+/** Name of both the link parameter and the cookie that let the operator in. */
+export const MAINTENANCE_BYPASS = 'maintenance-bypass';
 export const MAINTENANCE_STORE_OUTPUT = 'MaintenanceStoreArn';
 
 const MAX_DURATION_MINUTES = 24 * 60;

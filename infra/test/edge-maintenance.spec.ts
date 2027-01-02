@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { parseMaintenanceArgs, spaRewriteSource } from '../lib/maintenance.js';
+import {
+  MAINTENANCE_BYPASS,
+  MAINTENANCE_KEY,
+  parseMaintenanceArgs,
+  spaRewriteSource,
+} from '../lib/maintenance.js';
 
 const TOKEN = 'secret-token';
 const apiSource = readFileSync(new URL('../lib/edge/api-maintenance.js', import.meta.url), 'utf8');
@@ -27,7 +32,7 @@ async function runEdge(
   flag: string | undefined,
 ): Promise<EdgeResult> {
   const param = (value: string | undefined) =>
-    value === undefined ? {} : { 'maintenance-bypass': { value } };
+    value === undefined ? {} : { [MAINTENANCE_BYPASS]: { value } };
   const event = {
     request: {
       uri: request.uri,
@@ -38,7 +43,7 @@ async function runEdge(
   const cf = {
     kvs: () => ({
       get: (key: string) =>
-        key === 'maintenance' && flag !== undefined
+        key === MAINTENANCE_KEY && flag !== undefined
           ? Promise.resolve(flag)
           : Promise.reject(new Error('KeyNotFound')),
     }),
@@ -85,6 +90,37 @@ describe('page function', () => {
     expect(late.body?.data).toContain('"remainingSeconds":0}');
   });
 
+  // The page script is squeezed by text replacement, which a careless comment or string could break.
+  it('sends a working script: counts down, then says it is late, and checks for the site', async () => {
+    const { body } = await page({ uri: '/' }, flag(Date.now() + 90 * 60_000));
+    const script = /<script>(.*)<\/script>/.exec(body!.data)![1]!;
+    const elements: Record<string, { hidden?: boolean; textContent?: string; innerHTML?: string }> =
+      { timer: {}, left: {}, by: {}, message: {} };
+    const timers: Array<{ run: () => void; ms: number }> = [];
+    let now = Date.now();
+    class FakeDate extends Date {
+      static override now = () => now;
+    }
+    runInNewContext(script, {
+      Date: FakeDate,
+      document: { getElementById: (id: string) => elements[id] },
+      setInterval: (run: () => void, ms: number) => timers.push({ run, ms }),
+      clearInterval: () => undefined,
+    });
+
+    expect(elements.timer?.hidden).toBe(false);
+    expect(elements.left?.innerHTML).toMatch(
+      /01<\/b>hours.*(30<\/b>min.*00|29<\/b>min.*59)<\/b>sec/,
+    );
+    expect(elements.by?.textContent).toMatch(/^Expected by .+ IST$/);
+    expect(timers.map(({ ms }) => ms)).toEqual([1000, 60_000]);
+
+    now += 91 * 60_000;
+    timers[0]!.run();
+    expect(elements.timer?.hidden).toBe(true);
+    expect(elements.message?.textContent).toContain('longer than planned');
+  });
+
   it('keeps serving files, which open tabs still load', async () => {
     expect((await page({ uri: '/assets/app-1a2b.js' }, flag())).uri).toBe('/assets/app-1a2b.js');
   });
@@ -93,7 +129,7 @@ describe('page function', () => {
     const link = await page({ uri: '/', linkToken: TOKEN }, flag());
     expect(link.statusCode).toBe(302);
     expect(link.headers?.location?.value).toBe('/');
-    const cookie = link.cookies?.['maintenance-bypass'];
+    const cookie = link.cookies?.[MAINTENANCE_BYPASS];
     expect(cookie?.attributes).toContain('HttpOnly');
     expect((await page({ uri: '/login', cookie: cookie!.value }, flag())).uri).toBe('/index.html');
   });

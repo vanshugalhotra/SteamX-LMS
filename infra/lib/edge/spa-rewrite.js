@@ -1,5 +1,5 @@
 // Viewer request for pages: shows the maintenance page while the flag is set, else serves the SPA.
-// Repeats readMaintenance from api-maintenance.js; CloudFront Functions cannot import files.
+// Repeats readMaintenance and isBypass from api-maintenance.js; CloudFront Functions cannot import files.
 import cf from 'cloudfront';
 
 const MAINTENANCE_PAGE = __MAINTENANCE_PAGE__;

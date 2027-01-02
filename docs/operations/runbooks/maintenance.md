@@ -43,7 +43,7 @@ Function code is limited to 10 KB and the page uses almost all of it: a test fai
 Changing the page needs a Foundation deploy.
 
 The page keeps the address, so people return to where they were. Typed student answers survive the
-reload as a draft; other forms can lose unsaved work, which is why step 1 asks for a quiet hour.
+reload as a draft; most other forms make the browser ask before leaving. Uploads in progress stop.
 
 ## How it works
 
