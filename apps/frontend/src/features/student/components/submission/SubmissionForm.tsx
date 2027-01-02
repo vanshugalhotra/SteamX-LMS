@@ -95,6 +95,9 @@ export function SubmissionForm({
       .filter(([id]) => !itemIds.includes(id))
       .flatMap(([, list]) => list.map(({ id, file }) => ({ id, text: file.name }))),
   ];
+  const lostChoice = Object.entries(edits).some(
+    ([id, value]) => !itemIds.includes(id) && OPTION_ID.test(value),
+  );
   const hasChanges =
     uploads.hasFiles ||
     leftOver.length > 0 ||
@@ -304,6 +307,11 @@ export function SubmissionForm({
               </li>
             ))}
           </ul>
+        </Alert>
+      )}
+      {lostChoice && leftOver.length === 0 && (
+        <Alert variant="warning" className="m-4 sm:mx-6" title="Your teacher changed the questions">
+          Choose your answers again.
         </Alert>
       )}
       <ol className={questionListClass}>{detail.items.map(renderQuestion)}</ol>
