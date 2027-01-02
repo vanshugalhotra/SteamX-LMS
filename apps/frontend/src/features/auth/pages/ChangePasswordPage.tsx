@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, UserRound } from 'lucide-react';
+import { CircleCheck } from 'lucide-react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -33,12 +33,6 @@ const changePasswordSchema = z
 
 type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
-const ROLE_LABELS: Partial<Record<string, string>> = {
-  admin: 'Admin',
-  teacher: 'Teacher',
-  student: 'Student',
-};
-
 export function ChangePasswordPage() {
   usePageTitle('Change password');
   const session = useSession();
@@ -64,7 +58,6 @@ export function ChangePasswordPage() {
     name: ['newPassword', 'confirmPassword'],
   });
   const passwordsMatch = confirmPassword !== '' && confirmPassword === newPassword;
-  const roleLabel = session && ROLE_LABELS[session.roleKey];
 
   const onSubmit = handleSubmit(async ({ currentPassword, newPassword }) => {
     setFormError(null);
@@ -83,19 +76,16 @@ export function ChangePasswordPage() {
 
   return (
     <AuthLayout>
-      {session && (
-        <p className="auth-account">
-          <UserRound className="size-4.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-          <span>
-            Signed in as <strong>{session.name}</strong> ({session.steamxId})
-            {roleLabel && ` · ${roleLabel}`}
-          </span>
-        </p>
-      )}
-      <h1 className="auth-title">Change your password</h1>
-      <p className="auth-lead auth-why">
-        {isRequired && 'You’re using a temporary password. Choose a new one to continue. '}
-        Saving will sign out any other active sessions.
+      <h1 className="text-2xl font-semibold">Change your password</h1>
+      <p className="mt-2 mb-6 text-sm text-neutral-600">
+        {session && (
+          <>
+            Signed in as <strong className="font-semibold text-neutral-800">{session.name}</strong>{' '}
+            ({session.steamxId}).{' '}
+          </>
+        )}
+        {isRequired && 'You’re using a temporary password, so choose a new one to continue. '}
+        Saving signs you out on your other devices.
       </p>
 
       <form
@@ -117,25 +107,22 @@ export function ChangePasswordPage() {
           />
         )}
 
-        <div className="auth-field">
-          <FormField label="Current password" error={errors.currentPassword?.message}>
-            {(aria) => (
-              <div className="auth-control">
-                <PasswordInput
-                  {...aria}
-                  {...register('currentPassword')}
-                  autoComplete="current-password"
-                  disabled={isSubmitting}
-                />
-              </div>
-            )}
-          </FormField>
-        </div>
+        <FormField label="Current password" error={errors.currentPassword?.message}>
+          {(aria) => (
+            <PasswordInput
+              {...aria}
+              className="sm:text-base"
+              {...register('currentPassword')}
+              autoComplete="current-password"
+              disabled={isSubmitting}
+            />
+          )}
+        </FormField>
 
-        <div className="auth-field auth-new-password">
+        <div className="auth-new-password">
           <FormField
             label="New password"
-            help="Remember it. If you forget it, only your teacher or STEAMX admin can reset it."
+            help={`Choose one you’ll remember. Only your ${session?.roleKey === 'student' ? 'teacher' : 'STEAMX admin'} can reset it.`}
             error={errors.newPassword?.message}
           >
             {(aria) => (
@@ -146,6 +133,7 @@ export function ChangePasswordPage() {
                   render={({ field }) => (
                     <NewPasswordInput
                       {...aria}
+                      className="sm:text-base"
                       name={field.name}
                       ref={field.ref}
                       value={field.value}
@@ -160,35 +148,38 @@ export function ChangePasswordPage() {
           </FormField>
         </div>
 
-        <div className="auth-field">
-          <FormField label="Confirm new password" error={errors.confirmPassword?.message}>
-            {(aria) => (
-              <div className="auth-control">
-                <PasswordInput
-                  {...aria}
-                  {...register('confirmPassword')}
-                  autoComplete="new-password"
-                  disabled={isSubmitting}
-                />
-                <div role="status">
-                  {passwordsMatch && (
-                    <p className="auth-match">
-                      <Check aria-hidden="true" />
-                      Passwords match
-                    </p>
-                  )}
-                </div>
+        <FormField label="Confirm new password" error={errors.confirmPassword?.message}>
+          {(aria) => (
+            <div>
+              <PasswordInput
+                {...aria}
+                className="sm:text-base"
+                {...register('confirmPassword')}
+                autoComplete="new-password"
+                disabled={isSubmitting}
+              />
+              <div role="status">
+                {passwordsMatch && (
+                  <p className="mt-1.5 flex items-center gap-1.5 text-sm text-success-ink">
+                    <CircleCheck
+                      className="size-4 shrink-0"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    Passwords match
+                  </p>
+                )}
               </div>
-            )}
-          </FormField>
-        </div>
+            </div>
+          )}
+        </FormField>
 
-        {formError && <ActionError failure={formError} className="auth-alert" />}
+        {formError && <ActionError failure={formError} className="mb-5" />}
 
         <Button
           type="submit"
           size="lg"
-          className="auth-submit"
+          className="w-full"
           disabled={isSubmitting || logout.isPending}
         >
           {isSubmitting ? 'Saving…' : 'Save new password'}
@@ -196,9 +187,8 @@ export function ChangePasswordPage() {
 
         <Button
           type="button"
-          variant="secondary"
-          size="lg"
-          className="auth-secondary"
+          variant="ghost"
+          className="mt-2 w-full"
           disabled={isSubmitting || logout.isPending}
           onClick={() => {
             if (isRequired) logout.mutate();

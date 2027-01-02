@@ -249,22 +249,6 @@
   --shadow-2xl: var(--shadow-overlay);
 }
 
-/* Sign-in and change-password pages only (features/auth/components/auth.css). The art has its own
-   soft backdrop, so the text, border and alert tones are tuned for it. Do not use these on other screens. */
-:root {
-  --auth-backdrop: #f8f5f4;
-  --auth-sky: #d3e7ef;
-  --auth-peach: #fce9d8;
-  --auth-muted: #363f58;
-  --auth-line: #7c8798;
-  --auth-soft: #eef0f8;
-  --auth-error: #9a1414;
-  --auth-success: #11663a;
-  --auth-alert-bg: #fff1f1;
-  --auth-alert-line: #e9a3a3;
-  --auth-alert-ink: #7f1515;
-}
-
 /* Lucide chevron-down in neutral-600, for native selects (they cannot hold an icon element). */
 @utility select-chevron {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b5565' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");

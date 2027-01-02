@@ -1,76 +1,19 @@
-import { prefersReducedMotion } from '@/lib/scroll';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Logo } from '@/components/Logo';
-import gear from '@/assets/auth-gear.svg';
-import planet from '@/assets/auth-planet.svg';
+import { AuthScene } from './AuthScene';
 import './auth.css';
 
-// CSS hides the scene at this width, so it is not downloaded there.
-const NO_SCENE_QUERY = '(max-width: 900px)';
-
-// Inlined, not an <img>: its built-in animations can only be stopped when it is in the DOM.
-// The markup is our own static file, never user content. Loaded apart so the form is not held up.
-function useScene() {
-  const [scene, setScene] = useState<{ __html: string }>();
-
-  useEffect(() => {
-    let active = true;
-    const narrow =
-      typeof window.matchMedia === 'function' ? window.matchMedia(NO_SCENE_QUERY) : undefined;
-    const load = () => {
-      if (narrow?.matches) return;
-      void import('@/assets/auth-illustration.svg?raw').then(
-        (module) => {
-          // Kept once set: a new object would restart the animations.
-          if (active) setScene((current) => current ?? { __html: module.default });
-        },
-        () => undefined, // Decoration only: the page works without it.
-      );
-    };
-    load();
-    narrow?.addEventListener('change', load);
-    return () => {
-      active = false;
-      narrow?.removeEventListener('change', load);
-    };
-  }, []);
-
-  return scene;
-}
-
-/** Frame for the signed-out look: illustration behind everything, tagline left, form right. */
+/** Frame for the sign-in and change-password pages: the picture fills the page (on small screens, the top) and the form is on a card. */
 export function AuthLayout({ children }: { children: ReactNode }) {
-  const sceneRef = useRef<HTMLDivElement>(null);
-  const scene = useScene();
-
-  // CSS stops its own animations for reduced motion; the SVG's built-in ones must be stopped here.
-  useEffect(() => {
-    if (!prefersReducedMotion()) return;
-    const svg = sceneRef.current?.querySelector('svg');
-    svg?.setCurrentTime(1);
-    svg?.pauseAnimations();
-  }, [scene]);
-
   return (
-    <>
-      <div className="auth-backdrop" aria-hidden="true">
-        <div ref={sceneRef} dangerouslySetInnerHTML={scene} />
-        <img src={planet} alt="" className="auth-planet" />
-        <img src={gear} alt="" className="auth-gear" />
-      </div>
-
-      <div className="auth-page">
-        <aside className="auth-intro" aria-label="About STEAMX">
-          <Logo className="auth-logo" />
-          <p className="auth-tagline">Explore, learn and create together.</p>
-        </aside>
-        <main className="auth-main">
-          <div className="auth-form-wrap">
-            <Logo className="auth-logo" />
-            {children}
-          </div>
-        </main>
-      </div>
-    </>
+    <div className="relative flex min-h-screen flex-col bg-white lg:flex-row lg:items-center lg:justify-end">
+      <AuthScene className="h-52 w-full shrink-0 sm:aspect-2/1 sm:h-auto lg:fixed lg:inset-0 lg:aspect-auto lg:h-full" />
+      <main className="relative flex w-full justify-center lg:mr-[max(2rem,6vw)] lg:w-110 lg:py-4 xl:w-130">
+        <div className="w-full max-w-130 bg-white px-5 py-8 sm:px-10 lg:rounded-lg lg:py-7 lg:shadow-overlay">
+          <Logo className="mb-4 -ml-1 w-52" />
+          {children}
+        </div>
+      </main>
+    </div>
   );
 }
