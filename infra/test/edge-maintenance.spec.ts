@@ -120,7 +120,6 @@ describe('API function', () => {
       statusCode: 503,
       code: 'MAINTENANCE',
       message: expect.any(String),
-      details: { endsAt: null, remainingSeconds: null },
     });
   });
 

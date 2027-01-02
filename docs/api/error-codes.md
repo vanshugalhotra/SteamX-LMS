@@ -31,8 +31,8 @@ may use `{ blockers }`; `STUDENT_NOT_FOUND` and `STUDENT_NOT_ACTIVE` use `{ stud
 `SUBMISSION_GRADE_INVALID` uses grading issues; and `VERSION_CONFLICT` uses `{ currentVersion }`.
 
 One code does not come from the backend: CloudFront answers every `/api/*` call with 503 `MAINTENANCE`
-during [maintenance](../operations/runbooks/maintenance.md). Its details are `{ endsAt, remainingSeconds }`
-(epoch milliseconds and seconds), both null without a timer. It has no `requestId`.
+during [maintenance](../operations/runbooks/maintenance.md). It has no `requestId` or
+`details`. The frontend reloads on it, which shows the maintenance page.
 
 ## Status convention
 

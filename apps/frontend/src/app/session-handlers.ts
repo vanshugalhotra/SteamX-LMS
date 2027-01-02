@@ -5,7 +5,6 @@ import { PATHS } from '@/lib/paths';
 import { clearSession, sessionQueryOptions } from '@/features/auth/queries';
 import { setApiHandlers } from '@/lib/api-client';
 import { queryClient } from '@/lib/query-client';
-import { showMaintenance } from './maintenance';
 import { router } from './router';
 
 export function registerSessionHandlers() {
@@ -35,7 +34,8 @@ export function registerSessionHandlers() {
       // Any other 403 is explained by the screen that made the request.
     },
     onServiceUnavailable: (error) => {
-      if (hasErrorCode(error, API_ERROR_CODE.MAINTENANCE)) showMaintenance(error.details);
+      // CloudFront answers the reload with the maintenance page, which returns to this address afterwards.
+      if (hasErrorCode(error, API_ERROR_CODE.MAINTENANCE)) window.location.reload();
     },
   });
 }

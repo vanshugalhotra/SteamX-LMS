@@ -35,14 +35,15 @@ zero the page says it is taking longer than expected. Allow a margin when you se
 | Request                | During maintenance                                                                  |
 | ---------------------- | ----------------------------------------------------------------------------------- |
 | A page                 | 503 with `infra/lib/edge/maintenance.html`; it reloads itself when the site is back |
-| `/api/*`               | 503 `MAINTENANCE`; an open tab covers the page and checks every minute              |
+| `/api/*`               | 503 `MAINTENANCE`; an open tab reloads into the maintenance page on its next call   |
 | JS, CSS and `/media/*` | Unchanged, so an open video may keep playing                                        |
 
 The whole page, drawing included, is inside the function, so it needs no other file.
 Function code is limited to 10 KB and the page uses almost all of it: a test fails when it is over.
 Changing the page needs a Foundation deploy.
 
-The wording is in two places: `maintenance.html` and `apps/frontend/src/app/MaintenanceDialog.tsx`.
+The page keeps the address, so people return to where they were. Typed student answers survive the
+reload as a draft; other forms can lose unsaved work, which is why step 1 asks for a quiet hour.
 
 ## How it works
 

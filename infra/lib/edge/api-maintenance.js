@@ -25,16 +25,12 @@ async function handler(event) {
     return request;
   }
 
-  const endsAt = typeof maintenance.endsAt === 'number' ? maintenance.endsAt : null;
-  const remainingSeconds =
-    endsAt === null ? null : Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
   return {
     statusCode: 503,
     statusDescription: 'Service Unavailable',
     headers: {
       'content-type': { value: 'application/json; charset=utf-8' },
       'cache-control': { value: 'no-store' },
-      'retry-after': { value: String(remainingSeconds || 300) },
     },
     body: {
       encoding: 'text',
@@ -42,7 +38,6 @@ async function handler(event) {
         statusCode: 503,
         code: 'MAINTENANCE',
         message: 'The site is under maintenance.',
-        details: { endsAt: endsAt, remainingSeconds: remainingSeconds },
       }),
     },
   };
