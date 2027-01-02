@@ -1,5 +1,5 @@
 import type { StudentAssignmentItem } from '../../model/types';
-import { answerControlId } from '../../submission-validation';
+import { answerControlId } from '../../model/submission-validation';
 import {
   AnswerMark,
   promptClass,

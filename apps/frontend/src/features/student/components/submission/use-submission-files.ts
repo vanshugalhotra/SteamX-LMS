@@ -10,7 +10,7 @@ import {
   studentFileMimeType,
   tooManyFilesMessage,
   validateStudentFile,
-} from '../../submission-validation';
+} from '../../model/submission-validation';
 
 export interface SelectedFile {
   id: string;

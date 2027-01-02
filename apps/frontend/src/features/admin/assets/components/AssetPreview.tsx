@@ -1,7 +1,7 @@
 import {
   LazyProtectedPdfViewer,
   LazyProtectedVideoPlayer,
-} from '@/features/lesson-content/lazy-viewers';
+} from '@/features/lesson-content/viewers/lazy-viewers';
 import { Suspense, useEffect, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';

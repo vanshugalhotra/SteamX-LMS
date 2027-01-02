@@ -1,7 +1,7 @@
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error-state';
 import { plural } from '@/lib/plural';
-import { StudentCourseCards } from '../components/StudentCourseCards';
+import { StudentCourseCards } from '../components/course/StudentCourseCards';
 import { StudentPageBanner } from '../components/StudentPageBanner';
 import type { StudentDashboardCourse } from '../model/dashboard-types';
 import { useAllStudentCourses, useStudentDashboardCourses } from '../queries';

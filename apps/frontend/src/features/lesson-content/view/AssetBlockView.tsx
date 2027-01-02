@@ -1,4 +1,4 @@
-import { LazyProtectedPdfViewer, LazyProtectedVideoPlayer } from '../lazy-viewers';
+import { LazyProtectedPdfViewer, LazyProtectedVideoPlayer } from '../viewers/lazy-viewers';
 import { Suspense, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FileText, Image as ImageIcon } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
@@ -9,7 +9,7 @@ import { MEDIA_SIZES, PDF_DISPLAYS } from '../content-options';
 import { LessonIcon } from '../lesson-icons';
 import { LessonImage } from '../LessonMedia';
 import { MEDIA_SIZE_WIDTH } from '../media';
-import { getReferenceKey, type ProtectedMediaReference } from '../protected-access';
+import { getReferenceKey, type ProtectedMediaReference } from '../viewers/protected-access';
 import {
   getOption,
   getString,

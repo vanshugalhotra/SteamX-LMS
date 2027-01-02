@@ -46,7 +46,7 @@ class FakeHls {
 
 vi.mock('hls.js', () => ({ default: FakeHls }));
 
-vi.mock('./ProtectedPdfViewer', () => ({
+vi.mock('./viewers/ProtectedPdfViewer', () => ({
   ProtectedPdfViewer: ({ title }: { title: string }) => (
     <div data-testid="protected-pdf-viewer">{title}</div>
   ),

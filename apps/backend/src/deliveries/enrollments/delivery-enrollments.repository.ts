@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EnrollmentStatus, Prisma } from '../../generated/prisma/client.js';
-import { paginatedSearch } from '../../common/repositories/paginated-search.js';
+import { paginatedSearch } from '../../common/pagination/paginated-search.js';
 import { searchAny } from '../../common/query/text-search.js';
 import { toOrderBy, type SortOption } from '../../common/query/sort.js';
 import { enrollableStudentSelect } from '../../access/user-visibility.js';

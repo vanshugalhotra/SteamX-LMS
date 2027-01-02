@@ -4,7 +4,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma, UserStatus, UserType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { paginatedSearch } from '../common/pagination/paginated-search.js';
 import { toOrderBy, type SortOption } from '../common/query/sort.js';
 import { USER_DETAIL_SELECT, USER_LIST_SELECT } from './users.types.js';
 import type { UserDetailRecord, UserListRecord } from './users.types.js';

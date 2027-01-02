@@ -10,7 +10,7 @@ import { Pool } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
-import { AssignmentTemplatesRepository } from '../../src/assignments/assignment-template/assignment-templates.repository.js';
+import { AssignmentTemplatesRepository } from '../../src/assignments/assignment-templates/assignment-templates.repository.js';
 import { PERMISSION } from '../../src/auth/permissions.js';
 import type { Env } from '../../src/config/env.schema.js';
 import { ContentStatus } from '../../src/generated/prisma/client.js';
