@@ -10,10 +10,6 @@ const TEXT: Partial<Record<AssetUploadPhase, { title: string; note: string }>> =
     note: 'Keep this page open until the upload finishes.',
   },
   completing: { title: 'Checking your file…', note: 'Keep this page open. This takes a moment.' },
-  processing: {
-    title: 'Processing your video…',
-    note: 'You can leave this page. Processing continues and can take up to 2 hours.',
-  },
 };
 
 export function UploadProgress({ upload }: { upload: AssetUpload }) {

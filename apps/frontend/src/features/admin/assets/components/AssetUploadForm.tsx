@@ -1,4 +1,4 @@
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { UnsavedChangesGuard } from '@/components/form/UnsavedChangesGuard';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,6 @@ const RETRY_LABELS = {
   create: 'Retry upload',
   replace: 'Retry upload',
   complete: 'Retry verification',
-  status: 'Retry status check',
 } as const;
 
 export function AssetUploadForm() {
@@ -31,9 +30,16 @@ export function AssetUploadForm() {
   const upload = useAssetUpload();
   const { title, file, validatedFile, phase, retryStep, busy, uploading } = upload;
   const hasTitle = title.trim() !== '';
-  // The server carries on without this page, also when checking its status failed.
-  const processingOnServer =
-    phase === 'processing' || (phase === 'failed' && retryStep === 'status');
+  const { assetId } = upload;
+
+  // The asset page shows when the video is ready, or why it failed.
+  useEffect(() => {
+    if (phase !== 'processing' || assetId === undefined) return;
+    void navigate(PATHS.admin.assetView(assetId), {
+      replace: true,
+      state: { discardChanges: true },
+    });
+  }, [phase, assetId, navigate]);
 
   const submit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -51,7 +57,7 @@ export function AssetUploadForm() {
     <div className="min-w-0 space-y-6">
       {/* An upload in progress always has a file, so leaving during it asks too. */}
       <UnsavedChangesGuard
-        when={phase !== 'ready' && !processingOnServer && (hasTitle || file !== null)}
+        when={phase !== 'ready' && phase !== 'processing' && (hasTitle || file !== null)}
         {...(uploading ? UPLOAD_LEAVE_TEXT : {})}
       />
 
@@ -62,9 +68,9 @@ export function AssetUploadForm() {
         <UploadStepper phase={phase} retryStep={retryStep} />
       </ListPageHeader>
 
-      {phase === 'ready' && upload.assetId !== undefined ? (
+      {phase === 'ready' && assetId !== undefined ? (
         <UploadDone
-          assetId={upload.assetId}
+          assetId={assetId}
           title={title.trim()}
           onUploadAnother={() => {
             setSubmitted(false);
@@ -114,10 +120,10 @@ export function AssetUploadForm() {
               <Button
                 type="button"
                 variant="secondary"
-                disabled={busy && !processingOnServer}
+                disabled={busy}
                 onClick={() => void navigate(PATHS.admin.assets, { replace: true })}
               >
-                {processingOnServer ? 'Back to library' : 'Cancel'}
+                Cancel
               </Button>
             )}
             {upload.canRetry && (

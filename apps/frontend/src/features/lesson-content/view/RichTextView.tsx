@@ -89,16 +89,13 @@ export function RichTextView({
       if (button instanceof HTMLElement) copyCode(button);
     };
     root.addEventListener('click', onClick);
-    const observer =
-      typeof ResizeObserver === 'function'
-        ? new ResizeObserver(() => {
-            markWideTables(root);
-          })
-        : null;
-    observer?.observe(root);
+    const observer = new ResizeObserver(() => {
+      markWideTables(root);
+    });
+    observer.observe(root);
     return () => {
       root.removeEventListener('click', onClick);
-      observer?.disconnect();
+      observer.disconnect();
     };
   }, [editor, headingIds, value]);
 

@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { isAbortError } from '@/lib/put-to-storage';
 import { toast } from 'sonner';
 import type { ActionFailure } from '@/components/ui/error-state';
-import { fetchAssetFile } from '../api/api';
 import { AssetPutError, putAssetFile } from '../api/put-asset-file';
 import {
   AssetUploadValidationError,
@@ -14,7 +12,6 @@ import { ASSET_TITLE_MAX_LENGTH } from '../config/assets.config';
 import { fileFailureMessage } from '../model/asset-rules';
 import type { AssetType, AssetUploadRequest } from '../model/types';
 import {
-  assetKeys,
   useCompleteAssetFileUpload,
   useCreateAsset,
   useDeleteAsset,
@@ -30,10 +27,7 @@ export type AssetUpload = ReturnType<typeof useAssetUpload>;
 
 export type AssetUploadPhase =
   'idle' | 'preparing' | 'uploading' | 'completing' | 'processing' | 'ready' | 'failed';
-export type AssetUploadRetryStep = 'create' | 'replace' | 'complete' | 'status';
-
-// The server checks videos every 30 seconds and fails them after 2 hours, so this always ends.
-const PROCESSING_POLL_INTERVAL_MS = 10_000;
+export type AssetUploadRetryStep = 'create' | 'replace' | 'complete';
 
 const FINALIZATION_FAILED =
   'The file was uploaded, but final verification did not finish. Retry finalization.';
@@ -63,7 +57,6 @@ function getPutFailureMessage(error: unknown): string {
 }
 
 export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
-  const queryClient = useQueryClient();
   const createAsset = useCreateAsset();
   const requestFile = useRequestAssetFileUpload();
   const completeFile = useCompleteAssetFileUpload();
@@ -101,8 +94,7 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     createAsset.isPending ||
     requestFile.isPending ||
     completeFile.isPending;
-  const fileSelectionDisabled =
-    busy || (phase === 'failed' && (retryStep === 'complete' || retryStep === 'status'));
+  const fileSelectionDisabled = busy || (phase === 'failed' && retryStep === 'complete');
   const titleDisabled = busy || Boolean(uploadRequest);
   const canRetry = phase === 'failed' && Boolean(error ?? uploadRequest);
 
@@ -119,41 +111,6 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     setPhase('ready');
     toast.success(isReplacement ? 'File replaced' : 'Asset uploaded and ready');
   }, [isReplacement]);
-
-  const processingAssetId = uploadRequest?.asset.id;
-  const processingFileId = uploadRequest?.file.id;
-  useEffect(() => {
-    if (phase !== 'processing' || !processingAssetId || !processingFileId) return;
-
-    let cancelled = false;
-    let timer: number;
-
-    const poll = async () => {
-      try {
-        const result = await fetchAssetFile(processingAssetId, processingFileId);
-        if (cancelled) return;
-        if (result.status === 'READY' || result.status === 'FAILED') {
-          void queryClient.invalidateQueries({ queryKey: assetKeys.all });
-          if (result.status === 'READY') {
-            showUploadSuccess();
-          } else {
-            fail('replace', fileFailureMessage(result.lastError));
-          }
-          return;
-        }
-        timer = window.setTimeout(() => void poll(), PROCESSING_POLL_INTERVAL_MS);
-      } catch (statusError) {
-        if (cancelled) return;
-        fail('status', { error: statusError, context: 'Could not check file processing status.' });
-      }
-    };
-
-    timer = window.setTimeout(() => void poll(), PROCESSING_POLL_INTERVAL_MS);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [phase, processingAssetId, processingFileId, queryClient, showUploadSuccess, fail]);
 
   const chooseFile = async (selected: File | undefined) => {
     if (!selected || fileSelectionDisabled) return;
@@ -214,6 +171,21 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
     if (!isReplacement) deleteAsset.mutate(assetId);
   };
 
+  const reset = () => {
+    putTask.current?.abort();
+    validationRun.current += 1;
+    setTitle('');
+    setFile(null);
+    setValidatedFile(null);
+    setFileError(null);
+    setIsValidating(false);
+    setPhase('idle');
+    setProgress(0);
+    setError(null);
+    setRetryStep('create');
+    setUploadRequest(null);
+  };
+
   /** Asks the server to check the file it received. */
   const completeUpload = async (request: AssetUploadRequest) => {
     setPhase('completing');
@@ -225,8 +197,12 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
       });
       if (result.status === 'READY') showUploadSuccess();
       else if (result.status === 'FAILED') fail('replace', fileFailureMessage(result.lastError));
-      else if (result.status === 'PROCESSING') setPhase('processing');
-      else fail('complete', 'The file was uploaded but is not ready yet. Retry finalization.');
+      else if (result.status === 'PROCESSING') {
+        toast.success('Video uploaded. It is being processed now.');
+        // The asset page follows the processing, and replacing already happens there.
+        if (isReplacement) reset();
+        else setPhase('processing');
+      } else fail('complete', 'The file was uploaded but is not ready yet. Retry finalization.');
     } catch (completionError) {
       fail('complete', { error: completionError, context: FINALIZATION_FAILED });
     }
@@ -320,11 +296,6 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
 
   const retryUpload = async () => {
     if (busy) return;
-    if (retryStep === 'status' && uploadRequest) {
-      setError(null);
-      setPhase('processing');
-      return;
-    }
     if (retryStep === 'complete' && uploadRequest) {
       await completeUpload(uploadRequest);
       return;
@@ -338,21 +309,6 @@ export function useAssetUpload({ existingAsset }: UseAssetUploadOptions = {}) {
 
   const cancelUpload = () => {
     putTask.current?.abort();
-  };
-
-  const reset = () => {
-    putTask.current?.abort();
-    validationRun.current += 1;
-    setTitle('');
-    setFile(null);
-    setValidatedFile(null);
-    setFileError(null);
-    setIsValidating(false);
-    setPhase('idle');
-    setProgress(0);
-    setError(null);
-    setRetryStep('create');
-    setUploadRequest(null);
   };
 
   const removeSelectedFile = () => {

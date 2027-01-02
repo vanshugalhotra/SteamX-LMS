@@ -72,11 +72,6 @@ export function requestAssetFileUpload(id: string, payload: RequestAssetFileUplo
   });
 }
 
-/** GET /assets/:id/files/:fileId */
-export function fetchAssetFile(id: string, fileId: string) {
-  return apiFetch<AssetFile>(ASSET_ENDPOINTS.file(id, fileId));
-}
-
 /** POST /assets/:id/files/:fileId/complete */
 export function completeAssetFileUpload(id: string, fileId: string) {
   return apiFetch<AssetFile>(ASSET_ENDPOINTS.complete(id, fileId), { method: 'POST' });

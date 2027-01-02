@@ -507,7 +507,7 @@ describe('Unsent work', () => {
     });
   });
 
-  it('stays when the teacher saves the questions again', async () => {
+  it('is listed for copying when the teacher saves the questions again', async () => {
     const file = { ...fileItem, position: 2 };
     mockedFetchDetail.mockResolvedValue({ ...detail, items: [textItem, file] });
     const user = userEvent.setup();
@@ -527,19 +527,8 @@ describe('Unsent work', () => {
       ],
     });
     returnToTab();
-    await waitFor(() => {
-      expect(screen.getByRole('textbox')).toHaveAttribute('id', expect.stringContaining('new'));
-    });
-    expect(screen.getByRole('textbox')).toHaveValue('My answer');
-    expect(screen.getByText('work.pdf')).toBeInTheDocument();
-
-    // A rewritten question can't be matched, so the answer is listed instead.
-    mockedFetchDetail.mockResolvedValue({
-      ...detail,
-      items: [{ ...textItem, id: 'text-rewritten', prompt: 'Why that sensor?' }],
-    });
-    returnToTab();
     await screen.findByText('Your teacher changed the questions');
+    expect(screen.getByRole('textbox')).toHaveValue('');
     expect(screen.getByText('My answer', { selector: 'li' })).toBeInTheDocument();
     expect(screen.getByText('work.pdf', { selector: 'li' })).toBeInTheDocument();
   });

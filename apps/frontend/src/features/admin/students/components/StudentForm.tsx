@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { FormRenderer } from '@/components/form/FormRenderer';
 import { FormSection } from '@/components/form/FormSection';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/choice';
 import type { AsyncOption } from '@/components/ui/async-select';
 import { getErrorMessage } from '@/lib/api-errors';
@@ -67,11 +66,8 @@ export function StudentForm({
   const create = useCreateStudent();
   const [enroll, setEnroll] = useState(true);
   const canEnroll = delivery?.canEnroll ?? false;
-  // The account exists but enrolling it failed; the slip offers to try only that again.
-  const [notEnrolled, setNotEnrolled] = useState<{ studentId: string; error: unknown } | null>(
-    null,
-  );
-  const [retryingEnroll, setRetryingEnroll] = useState(false);
+  /** Why the new account could not be enrolled. Shown with its login details. */
+  const [enrollError, setEnrollError] = useState<unknown>(null);
   // The name as it was when the admin left the field; a duplicate check runs on it.
   const [checkedName, setCheckedName] = useState('');
   const [selectedSchool, setSelectedSchool] = useState<AsyncOption | null>(null);
@@ -109,7 +105,7 @@ export function StudentForm({
         await delivery.enrollStudent(studentId);
         enrolled = true;
       } catch (error) {
-        setNotEnrolled({ studentId, error });
+        setEnrollError(error);
       }
     }
     delivery.onChanged();
@@ -184,21 +180,6 @@ export function StudentForm({
     Boolean(values.classSectionId) &&
     values.classSectionId !== student.profile?.classSectionId;
 
-  const retryEnroll = async () => {
-    if (!delivery || !notEnrolled) return;
-    const { studentId } = notEnrolled;
-    setRetryingEnroll(true);
-    try {
-      await delivery.enrollStudent(studentId);
-      setNotEnrolled(null);
-      toast.success('Student enrolled');
-    } catch (error) {
-      setNotEnrolled({ studentId, error });
-    } finally {
-      setRetryingEnroll(false);
-    }
-  };
-
   return (
     <>
       <UserFormShell
@@ -214,30 +195,16 @@ export function StudentForm({
         deactivation={deactivation}
         slip={{
           data: slip,
-          note: notEnrolled ? (
-            <Alert
-              variant="warning"
-              title="Account created, but not enrolled in this delivery."
-              action={
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  loading={retryingEnroll}
-                  onClick={() => void retryEnroll()}
-                >
-                  Try again
-                </Button>
-              }
-            >
-              {getErrorMessage(notEnrolled.error)}
+          note: enrollError ? (
+            <Alert variant="warning" title="Account created, but not enrolled in this delivery.">
+              {getErrorMessage(enrollError)} You can enroll them later under “Add students”.
             </Alert>
           ) : delivery ? undefined : (
             'Not in any course yet. Add this student to a delivery.'
           ),
           onAddAnother: () => {
             closeSlip();
-            setNotEnrolled(null);
+            setEnrollError(null);
             reset({
               ...toDefaults(),
               schoolId: getValues('schoolId'),

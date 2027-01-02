@@ -3,6 +3,5 @@ export const ASSET_ENDPOINTS = {
   byId: (id: string) => `/assets/${id}`,
   status: (id: string) => `/assets/${id}/status`,
   files: (id: string) => `/assets/${id}/files`,
-  file: (id: string, fileId: string) => `/assets/${id}/files/${fileId}`,
   complete: (id: string, fileId: string) => `/assets/${id}/files/${fileId}/complete`,
 } as const;

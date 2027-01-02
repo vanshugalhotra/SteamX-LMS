@@ -7,13 +7,6 @@ import { ACCORDION_TITLE_MAX_LENGTH, LESSON_MAX_BLOCKS } from '../config/lessons
 export type BlockContentField =
   'alt' | 'caption' | 'size' | 'gap' | 'split' | 'variant' | 'display';
 
-export interface RemovedBlock {
-  block: LessonContentBlock;
-  index: number;
-  parentId?: string;
-  column?: 0 | 1;
-}
-
 export interface BlockMeta {
   label: string;
   icon: LessonIconName;
@@ -201,51 +194,6 @@ export function removeBlockById(blocks: LessonContentBlock[], id: string): Lesso
   return next.length === blocks.length && next.every((block, index) => block === blocks[index])
     ? blocks
     : next;
-}
-
-export function removeBlockWithLocation(
-  blocks: LessonContentBlock[],
-  id: string,
-): { blocks: LessonContentBlock[]; removed?: RemovedBlock } {
-  const removed = findBlockLocation(blocks, id);
-  return removed ? { blocks: removeBlockById(blocks, id), removed } : { blocks };
-}
-
-function findBlockLocation(
-  blocks: LessonContentBlock[],
-  id: string,
-  parentId?: string,
-  column?: 0 | 1,
-): RemovedBlock | undefined {
-  for (const [index, block] of blocks.entries()) {
-    if (block.id === id) return { block, index, parentId, column };
-    if (!block.columns) continue;
-    for (const childColumn of [0, 1] as const) {
-      const child = block.columns[childColumn];
-      if (!child) continue;
-      const found = findBlockLocation([child], id, block.id, childColumn);
-      if (found) return found;
-    }
-  }
-  return undefined;
-}
-
-export function restoreRemovedBlock(
-  blocks: LessonContentBlock[],
-  removed: RemovedBlock,
-): LessonContentBlock[] {
-  if (removed.parentId === undefined) {
-    return insertBlock(blocks, removed.block, Math.min(removed.index, blocks.length));
-  }
-  const next = updateBlockById(blocks, removed.parentId, (parent) => {
-    if (!parent.columns || removed.column === undefined || parent.columns[removed.column]) {
-      return parent;
-    }
-    const columns: [LessonContentBlock | null, LessonContentBlock | null] = [...parent.columns];
-    columns[removed.column] = removed.block;
-    return { ...parent, columns };
-  });
-  return next === blocks ? blocks : next;
 }
 
 /** A two-column block copies its children too, so the whole copy counts toward the limit. */

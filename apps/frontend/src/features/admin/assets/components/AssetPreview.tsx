@@ -2,7 +2,7 @@ import {
   LazyProtectedPdfViewer,
   LazyProtectedVideoPlayer,
 } from '@/features/lesson-content/viewers/lazy-viewers';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -21,17 +21,6 @@ export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; upload
   const access = useAssetAccess(ready && asset.type === 'IMAGE' ? asset.id : '', asset.file?.id);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const { refetch } = access;
-  const expiresAt = access.data?.expiresAt;
-
-  // The URL is short-lived: fetch a fresh one shortly before it expires.
-  useEffect(() => {
-    if (!expiresAt) return;
-    const delay = Math.max(Date.parse(expiresAt) - Date.now() - 30_000, 5_000);
-    const timer = window.setTimeout(() => void refetch(), delay);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [expiresAt, refetch]);
 
   if (!ready) {
     const failed = !uploading && asset.file?.status === 'FAILED';
@@ -84,8 +73,7 @@ export function AssetPreview({ asset, uploading }: { asset: PreviewAsset; upload
   const url = access.data?.url;
   const mediaFailed = url !== undefined && failedUrl === url;
 
-  // A failed renewal keeps the preview: the link on screen still works.
-  if ((access.isError && !access.data) || mediaFailed) {
+  if (access.isError || mediaFailed) {
     return (
       <div className="space-y-3">
         <Alert>

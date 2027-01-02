@@ -61,8 +61,7 @@ export function RobotTrack({
 
   useEffect(() => {
     const list = listRef.current;
-    // Not in the test browser. The page works without the robot.
-    if (!list || typeof ResizeObserver === 'undefined') return;
+    if (!list) return;
     // Runs once at the start, and again when text wraps differently.
     const observer = new ResizeObserver(() => {
       const stop = list.querySelector(`[data-stop="${CSS.escape(stopId)}"]`);

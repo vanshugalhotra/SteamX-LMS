@@ -280,13 +280,10 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
       setAvailableWidth(Math.max(scrollRoot.clientWidth - 32, 240));
     };
     measure();
-    const resizeObserver =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    resizeObserver?.observe(scrollRoot);
-    window.addEventListener('resize', measure);
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(scrollRoot);
     return () => {
-      resizeObserver?.disconnect();
-      window.removeEventListener('resize', measure);
+      resizeObserver.disconnect();
     };
   }, [scrollRoot]);
 
@@ -448,7 +445,6 @@ export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps
                 key={index + 1}
                 document={viewer.document}
                 pageNumber={index + 1}
-                currentPage={currentPage}
                 scale={zoom}
                 availableWidth={availableWidth}
                 aspectRatio={viewer.pageAspectRatio}

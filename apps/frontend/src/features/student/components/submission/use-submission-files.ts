@@ -93,27 +93,6 @@ export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
     }));
   };
 
-  /** Moves chosen files to the new ids of their questions. They are uploaded again. */
-  const move = (itemIds: Record<string, string>) => {
-    setFiles((current) =>
-      Object.fromEntries(
-        Object.entries(current).map(([itemId, list]) =>
-          itemId in itemIds
-            ? [
-                itemIds[itemId],
-                list.map(({ id, file }): SelectedFile => ({
-                  id,
-                  file,
-                  status: 'selected',
-                  progress: 0,
-                })),
-              ]
-            : [itemId, list],
-        ),
-      ),
-    );
-  };
-
   /** Uploads one file and returns its pending key. */
   const upload = async (itemId: string, { id, file }: SelectedFile) => {
     patch(id, { status: 'uploading', progress: 0, error: undefined });
@@ -188,7 +167,6 @@ export function useSubmissionFiles(deliveryId: string, assignmentId: string) {
     ),
     add,
     remove,
-    move,
     uploadAll,
     cancel,
     forgetUploads,

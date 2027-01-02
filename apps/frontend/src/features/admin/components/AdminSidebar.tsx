@@ -166,9 +166,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
 
   // On a short screen the current page can be below the visible part of the list.
   useEffect(() => {
-    // jsdom has no scrollIntoView.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' });
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
   }, [pathname, compact, isOpen]);
 
   const toggle = (id: string) => {

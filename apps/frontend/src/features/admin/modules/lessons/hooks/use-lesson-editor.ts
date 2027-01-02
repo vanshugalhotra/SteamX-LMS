@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { ApiError } from '@/lib/api-client';
 import {
@@ -18,18 +18,18 @@ import {
   insertBlock,
   canDuplicateBlock,
   duplicateBlock as cloneBlock,
-  removeBlockWithLocation,
-  restoreRemovedBlock,
+  removeBlockById,
   setBlockField,
   summarizeBlockChanges,
   updateBlockById,
   type BlockContentField,
   type RefusedBlock,
-  type RemovedBlock,
 } from '../model/blocks';
 import { useSaveLessonContent, useUpdateLesson } from '../queries';
 import type { Asset } from '@/features/admin/assets/model/types';
 import { LESSON_MAX_BLOCKS } from '../config/lessons.config';
+
+const UNDO_MS = 6000;
 
 export function useLessonEditor(lesson: Lesson, content: LessonContent) {
   const [title, setTitle] = useState(lesson.title);
@@ -53,15 +53,22 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
   const [attempted, setAttempted] = useState(false);
   const [refusedBlocks, setRefusedBlocks] = useState<RefusedBlock[]>([]);
   const [resetKey, setResetKey] = useState(0);
-  const [lastRemoved, setLastRemoved] = useState<RemovedBlock | null>(null);
-  const undoTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The blocks around the last removal. Undo is offered only until something else changes. */
+  const [removal, setRemoval] = useState<{
+    before: LessonContentBlock[];
+    after: LessonContentBlock[];
+  } | null>(null);
+  const canUndoRemove = removal !== null && blocks === removal.after;
 
-  useEffect(
-    () => () => {
-      if (undoTimeout.current) clearTimeout(undoTimeout.current);
-    },
-    [],
-  );
+  useEffect(() => {
+    if (!removal) return;
+    const timer = setTimeout(() => {
+      setRemoval(null);
+    }, UNDO_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [removal]);
 
   const blocksChanged = useMemo(
     () => JSON.stringify(blocks) !== JSON.stringify(savedBlocks),
@@ -146,18 +153,6 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
   };
   const addColumnBlock = (parentId: string, column: 0 | 1, child: LessonContentBlock) => {
     setAttempted(false);
-    const parent = blocks.find((block) => block.id === parentId);
-    const canInsert =
-      countBlocks(blocks) < LESSON_MAX_BLOCKS &&
-      parent?.type === 'TWO_COLUMN' &&
-      !parent.columns?.[column];
-    if (canInsert && lastRemoved?.parentId === parentId && lastRemoved.column === column) {
-      setLastRemoved(null);
-      if (undoTimeout.current) {
-        clearTimeout(undoTimeout.current);
-        undoTimeout.current = null;
-      }
-    }
     setBlocks((current) => {
       if (countBlocks(current) >= LESSON_MAX_BLOCKS) return current;
       return updateBlockById(current, parentId, (block) => {
@@ -171,21 +166,14 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     });
   };
   const removeBlock = (id: string) => {
-    const result = removeBlockWithLocation(blocks, id);
-    if (result.removed) {
-      setLastRemoved(result.removed);
-      if (undoTimeout.current) clearTimeout(undoTimeout.current);
-      undoTimeout.current = setTimeout(() => {
-        setLastRemoved(null);
-      }, 6000);
-    }
-    setBlocks(result.blocks);
+    const after = removeBlockById(blocks, id);
+    setRemoval({ before: blocks, after });
+    setBlocks(after);
   };
   const undoRemove = () => {
-    if (!lastRemoved) return;
-    setBlocks((current) => restoreRemovedBlock(current, lastRemoved));
-    setLastRemoved(null);
-    if (undoTimeout.current) clearTimeout(undoTimeout.current);
+    if (!removal || !canUndoRemove) return;
+    setBlocks(removal.before);
+    setRemoval(null);
   };
   const duplicate = (id: string) => {
     setBlocks((current) => {
@@ -239,8 +227,7 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     setError(null);
     setRefusedBlocks([]);
     setAttempted(false);
-    setLastRemoved(null);
-    if (undoTimeout.current) clearTimeout(undoTimeout.current);
+    setRemoval(null);
     setResetKey((current) => current + 1);
   };
 
@@ -262,9 +249,7 @@ export function useLessonEditor(lesson: Lesson, content: LessonContent) {
     addColumnBlock,
     removeBlock,
     duplicate,
-    lastRemoved,
-    // Restoring counts toward the block limit just as duplicating does.
-    undoBlocked: lastRemoved !== null && !canDuplicateBlock(blocks, lastRemoved.block),
+    canUndoRemove,
     undoRemove,
     move,
     reorder,

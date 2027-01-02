@@ -411,8 +411,7 @@ export function RichTextEditor({
     }
   }, [editor, editable, slash, slashIndex, slashItems, menuId]);
 
-  const touch =
-    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const touch = window.matchMedia('(pointer: coarse)').matches;
 
   return (
     <div ref={containerRef} className="relative">

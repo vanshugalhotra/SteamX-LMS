@@ -4,7 +4,6 @@ import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import type { AssetAccess, StudentLearningLessonAssetAccess } from '../types';
 import { ApiError } from '@/lib/api-client';
 import {
   requestAssetAccess,
@@ -13,26 +12,14 @@ import {
 } from './protected-access';
 import { Watermark, type WatermarkIdentity } from './Watermark';
 
-interface VideoRendition {
-  height: number;
-  label: string;
-}
-
 interface PlaybackAccess {
   url: string;
-  mimeType: string;
-  expiresAt: string;
   viewer?: WatermarkIdentity;
 }
 
 interface RenditionLevel {
   level: number;
   height: number;
-}
-
-interface HlsLevelInfo {
-  height: number;
-  url: string[];
 }
 
 type PlaybackState =
@@ -48,24 +35,9 @@ interface ProtectedVideoPlayerProps {
 }
 
 const HLS_MIME_TYPE = 'application/vnd.apple.mpegurl';
-const HLS_MIME_TYPES = new Set([HLS_MIME_TYPE, 'application/x-mpegurl']);
-const ACCESS_REVALIDATION_INTERVAL_MS = 60_000;
-const RENDITIONS: readonly VideoRendition[] = [
-  { height: 1080, label: '1080p' },
-  { height: 720, label: '720p' },
-  { height: 480, label: '480p' },
-];
 
 const VIDEO_FAILED_MESSAGE = "This video couldn't load. Check your connection and try again.";
-
-function toPlaybackAccess(access: StudentLearningLessonAssetAccess | AssetAccess): PlaybackAccess {
-  return {
-    url: access.url,
-    mimeType: access.mimeType,
-    expiresAt: access.expiresAt,
-    ...('viewer' in access ? { viewer: access.viewer } : {}),
-  };
-}
+const ACCESS_EXPIRED_MESSAGE = 'Your video access has expired. Try again to continue.';
 
 function getAccessFailure(error: unknown): Exclude<PlaybackState, { status: 'loading' | 'ready' }> {
   if (
@@ -96,28 +68,11 @@ function formatTime(seconds: number) {
   return `${String(minutes)}:${remainingSeconds}`;
 }
 
-function isHls(mimeType: string, url: string) {
-  const normalizedMimeType = mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
-  const urlPath = url.toLowerCase().split(/[?#]/, 1)[0] ?? '';
-  return HLS_MIME_TYPES.has(normalizedMimeType) || urlPath.endsWith('.m3u8');
-}
-
 function isSafariBrowser() {
   const userAgent = navigator.userAgent;
   return (
     /Safari/i.test(userAgent) && !/(Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS)/i.test(userAgent)
   );
-}
-
-function getConfiguredRenditionHeight(level: HlsLevelInfo) {
-  if (level.height > 0) {
-    return RENDITIONS.some((option) => option.height === level.height) ? level.height : undefined;
-  }
-
-  const urlTokens = level.url.flatMap((url) =>
-    (url.toLowerCase().split(/[?#]/, 1)[0] ?? '').split(/[^a-z0-9]+/),
-  );
-  return RENDITIONS.find((option) => urlTokens.includes(`${String(option.height)}p`))?.height;
 }
 
 export function ProtectedVideoPlayer({ reference, title }: ProtectedVideoPlayerProps) {
@@ -145,15 +100,20 @@ export function ProtectedVideoPlayer({ reference, title }: ProtectedVideoPlayerP
     void requestAccess(controller.signal)
       .then((response) => {
         if (controller.signal.aborted) return;
-        const access = toPlaybackAccess(response);
-        if (response.type !== 'VIDEO' || !access.url) {
+        if (response.type !== 'VIDEO' || !response.url) {
           setPlayback({
             status: 'unavailable',
             message: 'This video is no longer available.',
           });
           return;
         }
-        setPlayback({ status: 'ready', access });
+        setPlayback({
+          status: 'ready',
+          access: {
+            url: response.url,
+            ...('viewer' in response ? { viewer: response.viewer } : {}),
+          },
+        });
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setPlayback(getAccessFailure(error));
@@ -164,74 +124,11 @@ export function ProtectedVideoPlayer({ reference, title }: ProtectedVideoPlayerP
     };
   }, [requestAccess, accessRequestId]);
 
-  const access = playback.status === 'ready' ? playback.access : null;
-  const accessExpiresAt = access?.expiresAt;
-  const accessUrl = access?.url;
-  const accessMimeType = access?.mimeType;
-
-  useEffect(() => {
-    if (!accessExpiresAt) return;
-    const expiresAt = Date.parse(accessExpiresAt);
-    if (!Number.isFinite(expiresAt)) return;
-
-    const timeout = window.setTimeout(
-      () => {
-        setPlayback({
-          status: 'access-ended',
-          message: 'Your video access has expired. Reload the lesson to request access again.',
-        });
-      },
-      Math.max(0, expiresAt - Date.now()),
-    );
-    return () => {
-      window.clearTimeout(timeout);
-    };
-  }, [accessExpiresAt]);
-
-  useEffect(() => {
-    if (!accessUrl) return;
-    const controller = new AbortController();
-    let refreshing = false;
-
-    const refreshAccess = () => {
-      if (document.visibilityState !== 'visible' || refreshing) return;
-      refreshing = true;
-      void requestAccess(controller.signal)
-        .then((response) => {
-          if (controller.signal.aborted) return;
-          if (response.type !== 'VIDEO' || !response.url) {
-            setPlayback({
-              status: 'unavailable',
-              message: 'This video is no longer available.',
-            });
-            return;
-          }
-          setPlayback({ status: 'ready', access: toPlaybackAccess(response) });
-        })
-        .catch((error: unknown) => {
-          if (controller.signal.aborted) return;
-          const failure = getAccessFailure(error);
-          // A network blip or server error does not end access (the cookies last hours).
-          // Keep playing and ask again at the next check; only a real refusal stops the video.
-          if (failure.status !== 'error') setPlayback(failure);
-        })
-        .finally(() => {
-          refreshing = false;
-        });
-    };
-
-    const interval = window.setInterval(refreshAccess, ACCESS_REVALIDATION_INTERVAL_MS);
-    document.addEventListener('visibilitychange', refreshAccess);
-    return () => {
-      controller.abort();
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', refreshAccess);
-    };
-  }, [accessUrl, requestAccess]);
+  const accessUrl = playback.status === 'ready' ? playback.access.url : undefined;
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !accessUrl || !accessMimeType) return;
+    if (!video || !accessUrl) return;
 
     let cancelled = false;
     let hls: Hls | null = null;
@@ -240,7 +137,8 @@ export function ProtectedVideoPlayer({ reference, title }: ProtectedVideoPlayerP
     };
     const failFromStatus = (status: number) => {
       if (status === 401 || status === 403) {
-        failPlayback(new ApiError(403, 'Access ended', { code: 'SUBSCRIPTION_EXPIRED' }));
+        // The media cookies ran out. Trying again asks the API, which refuses if access has ended.
+        if (!cancelled) setPlayback({ status: 'error', message: ACCESS_EXPIRED_MESSAGE });
       } else if (status === 404) {
         failPlayback(new ApiError(404, 'Video unavailable', { code: 'NOT_FOUND' }));
       } else {
@@ -255,9 +153,7 @@ export function ProtectedVideoPlayer({ reference, title }: ProtectedVideoPlayerP
       video.load();
     };
 
-    if (!isHls(accessMimeType, accessUrl)) {
-      video.src = accessUrl;
-    } else if (video.canPlayType(HLS_MIME_TYPE) && isSafariBrowser()) {
+    if (video.canPlayType(HLS_MIME_TYPE) && isSafariBrowser()) {
       video.crossOrigin = 'use-credentials';
       video.src = accessUrl;
     } else {
@@ -282,16 +178,9 @@ export function ProtectedVideoPlayer({ reference, title }: ProtectedVideoPlayerP
           hlsRef.current = hls;
           hls.on(HlsClass.Events.MANIFEST_PARSED, () => {
             if (cancelled || !hls) return;
-            const availableLevels = new Map<number, number>();
-            hls.levels.forEach((level, index) => {
-              const height = getConfiguredRenditionHeight(level);
-              if (height !== undefined && !availableLevels.has(height)) {
-                availableLevels.set(height, index);
-              }
-            });
             setLevels(
-              [...availableLevels.entries()]
-                .map(([height, level]) => ({ height, level }))
+              hls.levels
+                .map(({ height }, level) => ({ height, level }))
                 .sort((left, right) => right.height - left.height),
             );
           });
@@ -320,7 +209,7 @@ export function ProtectedVideoPlayer({ reference, title }: ProtectedVideoPlayerP
       if (hlsRef.current === hls) hlsRef.current = null;
       clearMedia();
     };
-  }, [accessUrl, accessMimeType]);
+  }, [accessUrl]);
 
   const onPlayPause = () => {
     const video = videoRef.current;
@@ -496,14 +385,11 @@ export function ProtectedVideoPlayer({ reference, title }: ProtectedVideoPlayerP
               className="max-w-20 rounded bg-black/70 px-1.5 py-1 text-xs text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <option value={-1}>Auto</option>
-              {levels.map(({ height, level }) => {
-                const option = RENDITIONS.find((rendition) => rendition.height === height);
-                return (
-                  <option key={height} value={level}>
-                    {option?.label ?? `${String(height)}p`}
-                  </option>
-                );
-              })}
+              {levels.map(({ height, level }) => (
+                <option key={level} value={level}>
+                  {`${String(height)}p`}
+                </option>
+              ))}
             </select>
           )}
         </div>

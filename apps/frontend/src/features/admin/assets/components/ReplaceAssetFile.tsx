@@ -32,7 +32,7 @@ export function ReplaceAssetFile({ asset, upload, blockedReason }: ReplaceAssetF
   const hasLiveFile = asset.file?.status === 'READY';
   const actionLabel = hasLiveFile ? 'Replace file' : 'Upload file';
   const notice = phase === 'idle' ? replacementNotice(asset.replacement) : null;
-  const working = phase === 'preparing' || phase === 'completing' || phase === 'processing';
+  const working = phase === 'preparing' || phase === 'completing';
 
   const onPick = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0];
@@ -68,11 +68,7 @@ export function ReplaceAssetFile({ asset, upload, blockedReason }: ReplaceAssetF
   } else if (working) {
     body = (
       <p className="text-sm text-neutral-600" role="status">
-        {phase === 'preparing'
-          ? 'Preparing the upload…'
-          : phase === 'processing'
-            ? 'Processing the new video… You can leave this page. Processing continues.'
-            : 'Verifying the new file…'}
+        {phase === 'preparing' ? 'Preparing the upload…' : 'Verifying the new file…'}
       </p>
     );
   } else {
@@ -90,7 +86,7 @@ export function ReplaceAssetFile({ asset, upload, blockedReason }: ReplaceAssetF
         <div className="flex flex-wrap gap-2">
           {phase === 'failed' && upload.canRetry && (
             <Button size="sm" onClick={() => void upload.retryUpload()}>
-              {upload.retryStep === 'status' ? 'Retry status check' : 'Retry'}
+              Retry
             </Button>
           )}
           {phase !== 'failed' && file && validatedFile && (
