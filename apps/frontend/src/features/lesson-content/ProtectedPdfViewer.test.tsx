@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fetchAssetAccess } from './api';
 import { fetchSession } from '@/features/auth/api/api';
@@ -68,6 +68,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Unmount first: a still-mounted viewer would draw on the real, unsupported jsdom canvas.
+  cleanup();
   vi.restoreAllMocks();
 });
 

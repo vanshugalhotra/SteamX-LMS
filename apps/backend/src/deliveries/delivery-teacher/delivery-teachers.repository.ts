@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DeliveryStatus, Prisma, UserStatus } from '../../generated/prisma/client.js';
+import { Prisma, UserStatus } from '../../generated/prisma/client.js';
 import { schoolFilter } from '../../access/school-scope.js';
 import { activeDeliveryAssignment } from '../../access/delivery-visibility.js';
 import { paginatedSearch } from '../../common/repositories/paginated-search.js';

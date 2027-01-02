@@ -1,6 +1,7 @@
 {
   "app": "pnpm exec tsx bin/steamx.ts",
   "context": {
-    "@aws-cdk/core:checkSecretUsage": true
+    "@aws-cdk/core:checkSecretUsage": true,
+    "@aws-cdk/core:defaultCrossStackReferences": "strong"
   }
 }

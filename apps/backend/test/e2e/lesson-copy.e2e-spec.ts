@@ -143,7 +143,7 @@ describe('Copy lesson endpoint (e2e)', () => {
     ]);
 
     expect(responses.map(({ status }) => status)).toEqual([201, 201]);
-    const positions = responses.map(({ body }) => body.position as number).sort();
+    const positions = responses.map(({ body }) => body.position as number).sort((a, b) => a - b);
     expect(positions).toEqual([2, 3]);
   });
 

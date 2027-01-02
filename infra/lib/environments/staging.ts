@@ -53,7 +53,8 @@ aQIDAQAB
   // 19:00 UTC is 00:30 IST.
   dbBackupWindowUtc: '19:00-19:30',
   dbFinalSnapshotOnDelete: false,
-  dbMaxAllocatedStorageGb: 25,
+  // At least 26% above the 20 GiB allocated, or RDS keeps sending "approaching the maximum" events.
+  dbMaxAllocatedStorageGb: 30,
   protectData: false,
   logLevel: 'info',
   cloudWatchRetentionDays: 30,
