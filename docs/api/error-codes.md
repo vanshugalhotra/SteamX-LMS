@@ -30,6 +30,10 @@ use issue arrays; `LESSON_NOT_RELEASABLE` uses `{ reason }`; `RESOURCE_IN_USE` a
 may use `{ blockers }`; `STUDENT_NOT_FOUND` and `STUDENT_NOT_ACTIVE` use `{ studentIds }`;
 `SUBMISSION_GRADE_INVALID` uses grading issues; and `VERSION_CONFLICT` uses `{ currentVersion }`.
 
+One code does not come from the backend: CloudFront answers every `/api/*` call with 503 `MAINTENANCE`
+during [maintenance](../operations/runbooks/maintenance.md). Its details are `{ endsAt, remainingSeconds }`
+(epoch milliseconds and seconds), both null without a timer. It has no `requestId`.
+
 ## Status convention
 
 - 400: malformed requests and validation failures.

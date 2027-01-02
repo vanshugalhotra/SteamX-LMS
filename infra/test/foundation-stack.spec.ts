@@ -580,7 +580,15 @@ describe('FoundationStack', () => {
     ).toHaveLength(1);
     template.resourceCountIs('AWS::CloudFront::PublicKey', 1);
     template.resourceCountIs('AWS::CloudFront::KeyGroup', 1);
-    template.resourceCountIs('AWS::CloudFront::Function', 2);
+    template.resourceCountIs('AWS::CloudFront::Function', 3);
+    // Maintenance: pages and the API both read the one flag store.
+    expect(apiBehavior?.FunctionAssociations).toMatchObject([{ EventType: 'viewer-request' }]);
+    template.resourceCountIs('AWS::CloudFront::KeyValueStore', 1);
+    const flagReaders = Object.values(template.findResources('AWS::CloudFront::Function')).filter(
+      (fn) => fn.Properties?.FunctionConfig.KeyValueStoreAssociations?.length === 1,
+    );
+    expect(flagReaders).toHaveLength(2);
+    template.hasOutput('MaintenanceStoreArn', {});
     expect(
       Object.keys(template.findResources('AWS::CloudFront::CloudFrontOriginAccessIdentity')),
     ).toHaveLength(0);

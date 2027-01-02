@@ -1,14 +1,25 @@
-/** infra:stop --<env> — Scale the API to zero, mute the api-not-running alarm and stop RDS. */
+/** infra:stop --<env> — Show the maintenance page, scale the API to zero, mute the api-not-running alarm and stop RDS. */
 import { API_NOT_RUNNING_ALARM, alarmName, ecsClusterName } from '../lib/naming.js';
 import { confirmAction, run, selectEnvironment, stopRds } from './helpers.js';
+import { findMaintenanceStore, readMaintenance, turnMaintenanceOn } from './maintenance-flag.js';
 
 async function main(): Promise<void> {
   const { config } = selectEnvironment({ allowProtected: true });
   await confirmAction(config, 'Stop the environment', [
     'Scales the API to 0 tasks: the site is down for every school until infra:start.',
+    'Shows the maintenance page until you run infra:maintenance off.',
     'Mutes the api-not-running alarm, so nobody is paged while it is down.',
     'Stops the database. AWS starts it again by itself after 7 days.',
   ]);
+
+  // First, so users see the page instead of errors while the API goes down.
+  const storeArn = findMaintenanceStore(config);
+  if (!storeArn) {
+    console.log('Maintenance mode is not deployed yet; users will see load errors instead.');
+  } else if (!readMaintenance(config, storeArn)) {
+    console.log('Turning maintenance on...');
+    turnMaintenanceOn(config, storeArn, null);
+  }
 
   const cluster = ecsClusterName(config.envName);
 

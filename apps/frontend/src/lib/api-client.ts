@@ -31,6 +31,8 @@ export class ApiError extends Error {
 interface Handlers {
   onUnauthorized?: (error: ApiError) => void;
   onForbidden?: (error: ApiError) => void;
+  /** Any 503, including on calls with skipAuthHandlers: maintenance affects login too. */
+  onServiceUnavailable?: (error: ApiError) => void;
 }
 
 let handlers: Handlers = {};
@@ -100,6 +102,7 @@ export async function apiFetch<T>(
       res.status === 429 ? parseRetryAfterSeconds(res.headers.get('Retry-After')) : undefined,
     );
 
+    if (res.status === 503) handlers.onServiceUnavailable?.(error);
     if (!skipAuthHandlers) {
       if (res.status === 401) handlers.onUnauthorized?.(error);
       if (res.status === 403) handlers.onForbidden?.(error);

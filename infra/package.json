@@ -16,6 +16,7 @@
     "infra:deploy": "tsx scripts/deploy.ts",
     "infra:stop": "tsx scripts/stop.ts",
     "infra:start": "tsx scripts/start.ts",
+    "infra:maintenance": "tsx scripts/maintenance.ts",
     "infra:destroy": "tsx scripts/destroy.ts",
     "infra:destroy-data": "tsx scripts/destroy-data.ts",
     "infra:destroy-all": "tsx scripts/destroy-all.ts",

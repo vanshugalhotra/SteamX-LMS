@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
+import { MaintenanceDialog } from '@/app/MaintenanceDialog';
 import { Providers } from '@/app/providers';
 import { router } from '@/app/router';
 import { Toaster } from '@/components/ui/toaster';
@@ -19,6 +20,7 @@ createRoot(rootElement).render(
     <Providers>
       <RouterProvider router={router} />
       <Toaster />
+      <MaintenanceDialog />
     </Providers>
   </StrictMode>,
 );

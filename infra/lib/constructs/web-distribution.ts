@@ -13,6 +13,7 @@ import {
 } from 'aws-cdk-lib';
 import type { aws_certificatemanager as acm } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
+import { MAINTENANCE_STORE_OUTPUT, spaRewriteSource } from '../maintenance.js';
 import { originHostname, recordNameInZone } from '../naming.js';
 
 export interface WebDistributionProps {
@@ -55,11 +56,21 @@ export class WebDistribution extends cloudfront.Distribution {
         'X-Origin-Verify': props.originVerifySecret.secretValue.unsafeUnwrap(),
       },
     });
+    // Empty means maintenance is off. Only scripts/maintenance.ts writes to it, so a deploy never changes it.
+    const maintenanceStore = new cloudfront.KeyValueStore(scope, 'MaintenanceStore', {
+      comment: 'Maintenance flag, written by infra:maintenance',
+    });
     const spaRewrite = new cloudfront.Function(scope, 'SpaRewrite', {
+      code: cloudfront.FunctionCode.fromInline(spaRewriteSource()),
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      keyValueStore: maintenanceStore,
+    });
+    const apiMaintenance = new cloudfront.Function(scope, 'ApiMaintenance', {
       code: cloudfront.FunctionCode.fromFile({
-        filePath: fileURLToPath(new URL('../edge/spa-rewrite.js', import.meta.url)),
+        filePath: fileURLToPath(new URL('../edge/api-maintenance.js', import.meta.url)),
       }),
       runtime: cloudfront.FunctionRuntime.JS_2_0,
+      keyValueStore: maintenanceStore,
     });
     const mediaRewrite = new cloudfront.Function(scope, 'MediaRewrite', {
       code: cloudfront.FunctionCode.fromFile({
@@ -113,6 +124,12 @@ export class WebDistribution extends cloudfront.Distribution {
           viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
           cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+          functionAssociations: [
+            {
+              eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
+              function: apiMaintenance,
+            },
+          ],
         },
         '/media/*': {
           origin: new OacS3Origin(props.mediaBucket, mediaOriginAccessControl, '/assets'),
@@ -160,6 +177,7 @@ export class WebDistribution extends cloudfront.Distribution {
     new CfnOutput(scope, 'MediaSigningPublicKeyId', {
       value: this.mediaSigningPublicKeyId,
     });
+    new CfnOutput(scope, MAINTENANCE_STORE_OUTPUT, { value: maintenanceStore.keyValueStoreArn });
     new CfnOutput(scope, 'AppUrl', { value: props.appOrigin });
   }
 }
