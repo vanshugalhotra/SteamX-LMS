@@ -54,10 +54,10 @@ Production also rejects: `CORS_ORIGINS` entries that are not HTTPS or are localh
 
 `docker-entrypoint.sh` reads these. The app does not.
 
-| variable                                           | what it does                                                                                                                              |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` | Builds `DATABASE_URL` (database `steamx`, `sslmode=require`) and overwrites any value already set. ECS injects these from the RDS secret. |
-| `SKIP_MIGRATIONS`                                  | `true` skips `prisma migrate deploy` at start                                                                                             |
+| variable                                           | what it does                                                                                                                                  |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` | Builds `DATABASE_URL` (database `steamx`, `sslmode=verify-full`) and overwrites any value already set. ECS injects these from the RDS secret. |
+| `SKIP_MIGRATIONS`                                  | `true` skips `prisma migrate deploy` at start                                                                                                 |
 
 ## Tests
 

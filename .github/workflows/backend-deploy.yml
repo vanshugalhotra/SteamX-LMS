@@ -31,7 +31,7 @@ jobs:
       ECS_CLUSTER: steamx-staging
       ECS_SERVICE: api
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
@@ -116,11 +116,11 @@ jobs:
 
       - name: Set up Docker Buildx
         if: steps.image.outputs.exists == 'false'
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build and push ARM64 backend image
         if: steps.image.outputs.exists == 'false'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: apps/backend/Dockerfile

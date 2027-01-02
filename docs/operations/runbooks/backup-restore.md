@@ -554,7 +554,7 @@ The old tasks keep serving while the new ones fail. Check the API logs for the m
 
    ```sh
    cd /app
-   export DATABASE_URL="postgresql://$(node -p 'encodeURIComponent(process.env.DB_USERNAME)'):$(node -p 'encodeURIComponent(process.env.DB_PASSWORD)')@$DB_HOST:$DB_PORT/steamx?sslmode=require"
+   export DATABASE_URL="postgresql://$(node -p 'encodeURIComponent(process.env.DB_USERNAME)'):$(node -p 'encodeURIComponent(process.env.DB_PASSWORD)')@$DB_HOST:$DB_PORT/steamx?sslmode=verify-full"
    ./node_modules/.bin/prisma migrate resolve --rolled-back <name>
    exit
    ```

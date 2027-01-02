@@ -89,7 +89,7 @@ export class Database extends Construct {
     });
 
     // Only the instance enables exports; a construct-level dependency would also touch its secret and subnet group.
-    (this.instance.node.defaultChild as CfnResource).addDependency(
+    (this.instance.node.defaultChild as CfnResource).addResourceDependency(
       postgresLogGroup.node.defaultChild as CfnResource,
     );
 

@@ -14,7 +14,7 @@ docker buildx build --platform linux/arm64 -f apps/backend/Dockerfile --build-ar
 The entrypoint (`docker-entrypoint.sh`) is written for ECS:
 
 - It **overwrites `DATABASE_URL`**. It builds the URL from `DB_HOST`, `DB_PORT`, `DB_USERNAME` and
-  `DB_PASSWORD`, with database name `steamx` and `sslmode=require`. A container started with only
+  `DB_PASSWORD`, with database name `steamx` and `sslmode=verify-full`. A container started with only
   `apps/backend/.env` will not reach your local database.
 - It runs `prisma migrate deploy` before every start, unless `SKIP_MIGRATIONS=true`.
 - Any arguments run as a one-off command after migrations. This is how

@@ -75,7 +75,10 @@ describe('Audit log (e2e)', () => {
   }
 
   async function entries(query: Record<string, string>): Promise<AuditLogResponseDto[]> {
-    const response = await send('get', `/audit-logs?${new URLSearchParams(query)}`).expect(200);
+    const response = await send(
+      'get',
+      `/audit-logs?${new URLSearchParams(query).toString()}`,
+    ).expect(200);
     return response.body.items as AuditLogResponseDto[];
   }
 
