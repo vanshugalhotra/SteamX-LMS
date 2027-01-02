@@ -5,7 +5,7 @@ import {
   LessonAudience,
   Prisma,
 } from '../generated/prisma/client.js';
-import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { paginatedSearch } from '../common/pagination/paginated-search.js';
 import type { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ASSET_ACCESS_SELECT } from '../assets/assets.types.js';

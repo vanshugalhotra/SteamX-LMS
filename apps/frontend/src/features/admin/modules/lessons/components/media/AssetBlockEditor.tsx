@@ -2,7 +2,7 @@
 import {
   LazyProtectedPdfViewer,
   LazyProtectedVideoPlayer,
-} from '@/features/lesson-content/lazy-viewers';
+} from '@/features/lesson-content/viewers/lazy-viewers';
 import { formatFileSize } from '@/lib/file-size';
 import { Suspense, useId, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';

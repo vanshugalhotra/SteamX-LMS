@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { ContentStatus, UserType } from '../../src/generated/prisma/client.js';
 import type { AuthContext } from '../../src/auth/types/auth-context.js';
 import { AppModule } from '../../src/app.module.js';
-import { AssignmentTemplatesService } from '../../src/assignments/assignment-template/assignment-templates.service.js';
+import { AssignmentTemplatesService } from '../../src/assignments/assignment-templates/assignment-templates.service.js';
 
 describe('Assignment template service permissions (database)', () => {
   let app: INestApplication;

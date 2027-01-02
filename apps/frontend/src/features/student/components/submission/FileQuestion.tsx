@@ -8,7 +8,7 @@ import {
   answerControlId,
   fileSizeLimit,
   fileUploadConfig,
-} from '../../submission-validation';
+} from '../../model/submission-validation';
 import { promptClass, QuestionCard, QuestionError, QuestionNumber } from './QuestionCard';
 import type { SelectedFile } from './use-submission-files';
 

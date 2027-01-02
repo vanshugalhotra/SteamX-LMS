@@ -1,0 +1,466 @@
+import { scrollToElement } from '@/lib/scroll';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
+import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
+// The legacy build: the normal one fails on browsers older than about February 2026. All three files must match.
+import pdfRendererUrl from 'pdfjs-dist/legacy/build/pdf.renderer.min.mjs?url';
+import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import type { AssetAccess, StudentLearningLessonAssetAccess } from '../types';
+import { fetchSession } from '@/features/auth/api/api';
+import { ApiError } from '@/lib/api-client';
+import { ProtectedPdfPage } from './ProtectedPdfPage';
+import {
+  requestAssetAccess,
+  useStableReference,
+  type ProtectedMediaReference,
+} from './protected-access';
+import { Watermark, type WatermarkIdentity } from './Watermark';
+
+interface PdfAccess {
+  expiresAt: string;
+}
+
+interface PdfDocumentState {
+  status: 'ready';
+  access: PdfAccess;
+  document: PDFDocumentProxy;
+  pageCount: number;
+  pageAspectRatio: number;
+  identity: WatermarkIdentity;
+}
+
+type ViewerState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'unavailable'; message: string }
+  | { status: 'access-ended'; message: string }
+  | PdfDocumentState;
+
+interface ProtectedPdfViewerProps {
+  reference: ProtectedMediaReference;
+  title: string;
+}
+
+const MIN_ZOOM = 0.75;
+const MAX_ZOOM = 2;
+const ZOOM_STEP = 0.25;
+/** Ask for a fresh link this long before the current one expires (or halfway, if it is shorter). */
+const REFRESH_LEAD_MS = 60_000;
+
+async function resolveWatermarkIdentity(
+  access: StudentLearningLessonAssetAccess | AssetAccess,
+  signal: AbortSignal,
+): Promise<WatermarkIdentity> {
+  if ('viewer' in access) return access.viewer;
+
+  const session = await fetchSession(signal);
+  if (!session) {
+    throw new ApiError(401, 'Your session has expired.', { code: 'UNAUTHORIZED' });
+  }
+
+  return { name: session.name, steamxId: session.steamxId };
+}
+
+function getErrorStatus(error: unknown) {
+  if (error instanceof ApiError) return error.status;
+  if (typeof error !== 'object' || error === null || !('status' in error)) return undefined;
+  return typeof error.status === 'number' ? error.status : undefined;
+}
+
+function getViewerFailure(
+  error: unknown,
+): Exclude<ViewerState, PdfDocumentState | { status: 'loading' }> {
+  if (error instanceof ApiError && error.code === 'SUBSCRIPTION_EXPIRED') {
+    return {
+      status: 'access-ended',
+      message: 'Access to this course has ended.',
+    };
+  }
+
+  const status = getErrorStatus(error);
+  if (status === 401 || status === 403) {
+    return {
+      status: 'access-ended',
+      message: 'Your access to this PDF has ended. Reload the lesson to request access again.',
+    };
+  }
+  if (status === 404) {
+    return { status: 'unavailable', message: 'This PDF is no longer available.' };
+  }
+  return {
+    status: 'error',
+    message: "This PDF couldn't load. Check your connection and try again.",
+  };
+}
+
+export function ProtectedPdfViewer({ reference, title }: ProtectedPdfViewerProps) {
+  const [viewer, setViewer] = useState<ViewerState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [zoom, setZoom] = useState(1);
+  const [availableWidth, setAvailableWidth] = useState(320);
+  const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
+  const loadingTaskRef = useRef<PDFDocumentLoadingTask | null>(null);
+  // The document replaced by a renewed one; released once the pages have switched over.
+  const retiredTaskRef = useRef<PDFDocumentLoadingTask | null>(null);
+  const requestVersionRef = useRef(0);
+  const pageRefs = useRef(new Map<number, HTMLDivElement>());
+  const scrollFrameRef = useRef<number | null>(null);
+  const stableReference = useStableReference(reference);
+  const requestAccess = useCallback(
+    (signal: AbortSignal) => requestAssetAccess(stableReference, signal),
+    [stableReference],
+  );
+  const destroyLoadingTask = useCallback(() => {
+    const loadingTask = loadingTaskRef.current;
+    if (!loadingTask) return;
+    loadingTaskRef.current = null;
+    void loadingTask.destroy();
+  }, []);
+
+  useEffect(() => {
+    const requestVersion = requestVersionRef.current + 1;
+    requestVersionRef.current = requestVersion;
+    let loadingTask: PDFDocumentLoadingTask | null = null;
+    const controller = new AbortController();
+
+    void (async () => {
+      try {
+        const accessResponse = await requestAccess(controller.signal);
+        if (requestVersionRef.current !== requestVersion) return;
+        if (accessResponse.type !== 'PDF') {
+          setViewer({ status: 'unavailable', message: 'This PDF is no longer available.' });
+          return;
+        }
+
+        const identity = await resolveWatermarkIdentity(accessResponse, controller.signal);
+        if (requestVersionRef.current !== requestVersion) return;
+
+        const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+        if (requestVersionRef.current !== requestVersion) return;
+        pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+        pdfjs.GlobalWorkerOptions.rendererSrc = pdfRendererUrl;
+        loadingTask = pdfjs.getDocument({
+          url: accessResponse.url,
+          withCredentials: true,
+          disableAutoFetch: true,
+        });
+        loadingTaskRef.current = loadingTask;
+        const pdfDocument = await loadingTask.promise;
+        if (requestVersionRef.current !== requestVersion) return;
+        const firstPage = await pdfDocument.getPage(1);
+        if (requestVersionRef.current !== requestVersion) return;
+        const viewport = firstPage.getViewport({ scale: 1 });
+
+        setViewer({
+          status: 'ready',
+          access: { expiresAt: accessResponse.expiresAt },
+          document: pdfDocument,
+          pageCount: pdfDocument.numPages,
+          pageAspectRatio: viewport.width / viewport.height,
+          identity,
+        });
+      } catch (error: unknown) {
+        if (requestVersionRef.current === requestVersion) setViewer(getViewerFailure(error));
+      }
+    })();
+
+    return () => {
+      requestVersionRef.current += 1;
+      controller.abort();
+      destroyLoadingTask();
+    };
+  }, [attempt, destroyLoadingTask, requestAccess]);
+
+  const accessExpiresAt = viewer.status === 'ready' ? viewer.access.expiresAt : undefined;
+  const readyDocument = viewer.status === 'ready' ? viewer.document : null;
+
+  // Swap in a renewed link shortly before the old one expires, so reading is not interrupted.
+  useEffect(() => {
+    if (!accessExpiresAt) return;
+    const expiresAt = Date.parse(accessExpiresAt);
+    if (!Number.isFinite(expiresAt)) return;
+    const controller = new AbortController();
+    let nextTask = null as PDFDocumentLoadingTask | null;
+    // A function, so the checks after each await are re-read instead of assumed from before it.
+    const isCancelled = () => controller.signal.aborted;
+
+    const refresh = async () => {
+      try {
+        const response = await requestAccess(controller.signal);
+        if (isCancelled()) return;
+        if (response.type !== 'PDF') {
+          setViewer({ status: 'unavailable', message: 'This PDF is no longer available.' });
+          destroyLoadingTask();
+          return;
+        }
+        const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+        nextTask = pdfjs.getDocument({
+          url: response.url,
+          withCredentials: true,
+          disableAutoFetch: true,
+        });
+        const nextDocument = await nextTask.promise;
+        if (isCancelled()) return;
+        retiredTaskRef.current = loadingTaskRef.current;
+        loadingTaskRef.current = nextTask;
+        nextTask = null;
+        setViewer((current) =>
+          current.status === 'ready'
+            ? {
+                ...current,
+                access: { expiresAt: response.expiresAt },
+                document: nextDocument,
+                pageCount: nextDocument.numPages,
+              }
+            : current,
+        );
+      } catch (error: unknown) {
+        if (nextTask) {
+          void nextTask.destroy();
+          nextTask = null;
+        }
+        if (isCancelled()) return;
+        // A network blip is not the end of access: the current link works until it expires.
+        const failure = getViewerFailure(error);
+        if (failure.status !== 'error') {
+          setViewer(failure);
+          destroyLoadingTask();
+        }
+      }
+    };
+
+    const remaining = expiresAt - Date.now();
+    const timeout = window.setTimeout(
+      () => {
+        void refresh();
+      },
+      Math.max(0, remaining - Math.min(REFRESH_LEAD_MS, remaining / 2)),
+    );
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+      if (nextTask) void nextTask.destroy();
+    };
+  }, [accessExpiresAt, destroyLoadingTask, requestAccess]);
+
+  useEffect(() => {
+    const retired = retiredTaskRef.current;
+    if (!retired) return;
+    retiredTaskRef.current = null;
+    void retired.destroy();
+  }, [readyDocument]);
+
+  useEffect(() => {
+    if (!accessExpiresAt) return;
+    const expiresAt = Date.parse(accessExpiresAt);
+    if (!Number.isFinite(expiresAt)) return;
+    const timeout = window.setTimeout(
+      () => {
+        setViewer({
+          status: 'access-ended',
+          message:
+            'Your access to this PDF has expired. Reload the lesson to request access again.',
+        });
+        destroyLoadingTask();
+      },
+      Math.max(0, expiresAt - Date.now()),
+    );
+    return () => {
+      window.clearTimeout(timeout);
+    };
+  }, [accessExpiresAt, destroyLoadingTask]);
+
+  useEffect(() => {
+    if (!scrollRoot) return;
+    const measure = () => {
+      setAvailableWidth(Math.max(scrollRoot.clientWidth - 32, 240));
+    };
+    measure();
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    resizeObserver?.observe(scrollRoot);
+    window.addEventListener('resize', measure);
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [scrollRoot]);
+
+  const onPageRef = useCallback((pageNumber: number, element: HTMLDivElement | null) => {
+    if (element) pageRefs.current.set(pageNumber, element);
+    else pageRefs.current.delete(pageNumber);
+  }, []);
+  const onRenderError = useCallback(
+    (error: unknown) => {
+      setViewer(getViewerFailure(error));
+      destroyLoadingTask();
+    },
+    [destroyLoadingTask],
+  );
+
+  const changePage = (nextPage: number) => {
+    if (viewer.status !== 'ready') return;
+    const boundedPage = Math.max(1, Math.min(viewer.pageCount, nextPage));
+    setCurrentPage(boundedPage);
+    const page = pageRefs.current.get(boundedPage);
+    if (page) scrollToElement(page);
+  };
+
+  const onScroll = () => {
+    if (scrollFrameRef.current !== null) return;
+    scrollFrameRef.current = window.requestAnimationFrame(() => {
+      scrollFrameRef.current = null;
+      const root = scrollRoot;
+      if (!root) return;
+      const center = root.getBoundingClientRect().top + root.clientHeight / 2;
+      let nearestPage = currentPage;
+      let nearestDistance = Number.POSITIVE_INFINITY;
+      pageRefs.current.forEach((element, pageNumber) => {
+        const rect = element.getBoundingClientRect();
+        const distance =
+          center < rect.top ? rect.top - center : center > rect.bottom ? center - rect.bottom : 0;
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearestPage = pageNumber;
+        }
+      });
+      setCurrentPage(nearestPage);
+    });
+  };
+
+  useEffect(
+    () => () => {
+      if (scrollFrameRef.current !== null) {
+        window.cancelAnimationFrame(scrollFrameRef.current);
+      }
+    },
+    [],
+  );
+
+  if (viewer.status !== 'ready') {
+    const message = viewer.status === 'loading' ? 'Loading protected PDF' : viewer.message;
+    return (
+      <div className="space-y-3">
+        {viewer.status === 'loading' ? (
+          <div
+            className="grid min-h-64 place-items-center rounded-lg bg-neutral-50"
+            role="status"
+            aria-label={message}
+          >
+            <Spinner />
+          </div>
+        ) : (
+          <Alert>{message}</Alert>
+        )}
+        {viewer.status === 'error' && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setViewer({ status: 'loading' });
+              setAttempt((value) => value + 1);
+            }}
+          >
+            Try again
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <Watermark identity={viewer.identity} showWatermark={false} className="protected-pdf-viewer">
+      <div className="protected-pdf-shell" role="region" aria-label={title}>
+        <div className="protected-pdf-toolbar" role="toolbar" aria-label="PDF controls">
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              aria-label="Previous page"
+              disabled={currentPage <= 1}
+              onClick={() => {
+                changePage(currentPage - 1);
+              }}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </Button>
+            <span className="whitespace-nowrap text-sm tabular-nums">
+              Page {String(currentPage)} of {String(viewer.pageCount)}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              aria-label="Next page"
+              disabled={currentPage >= viewer.pageCount}
+              onClick={() => {
+                changePage(currentPage + 1);
+              }}
+            >
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              aria-label="Zoom out"
+              disabled={zoom <= MIN_ZOOM}
+              onClick={() => {
+                setZoom((value) => Math.max(MIN_ZOOM, value - ZOOM_STEP));
+              }}
+            >
+              <Minus aria-hidden="true" />
+            </Button>
+            <span className="min-w-12 text-center text-sm tabular-nums">
+              {String(Math.round(zoom * 100))}%
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              aria-label="Zoom in"
+              disabled={zoom >= MAX_ZOOM}
+              onClick={() => {
+                setZoom((value) => Math.min(MAX_ZOOM, value + ZOOM_STEP));
+              }}
+            >
+              <Plus aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+        <div
+          ref={setScrollRoot}
+          className="protected-pdf-scroll"
+          role="region"
+          aria-label="PDF pages"
+          onScroll={onScroll}
+        >
+          <div className="protected-pdf-pages" role="list">
+            {Array.from({ length: viewer.pageCount }, (_, index) => (
+              <ProtectedPdfPage
+                key={index + 1}
+                document={viewer.document}
+                pageNumber={index + 1}
+                currentPage={currentPage}
+                scale={zoom}
+                availableWidth={availableWidth}
+                aspectRatio={viewer.pageAspectRatio}
+                scrollRoot={scrollRoot}
+                identity={viewer.identity}
+                onPageRef={onPageRef}
+                onRenderError={onRenderError}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </Watermark>
+  );
+}

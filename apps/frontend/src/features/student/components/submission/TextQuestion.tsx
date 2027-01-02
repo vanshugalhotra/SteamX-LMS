@@ -1,5 +1,5 @@
 import type { StudentAssignmentItem } from '../../model/types';
-import { answerControlId, textMaxLength } from '../../submission-validation';
+import { answerControlId, textMaxLength } from '../../model/submission-validation';
 import { promptClass, QuestionCard, QuestionError, QuestionNumber } from './QuestionCard';
 
 export function TextQuestion({

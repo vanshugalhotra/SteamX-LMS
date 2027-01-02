@@ -14,9 +14,9 @@ import type { AssignmentTemplateSummary } from '@/features/assignments/model/typ
 import { PATHS } from '@/lib/paths';
 import { plural } from '@/lib/plural';
 import { cn } from '@/lib/utils';
-import { BundleAssignmentList } from '../components/BundleAssignmentList';
-import { BundleContents, type BundleContentsItem } from '../components/BundleContents';
-import { BundleModuleSection } from '../components/BundleModuleSection';
+import { BundleAssignmentList } from '../components/bundle/BundleAssignmentList';
+import { BundleContents, type BundleContentsItem } from '../components/bundle/BundleContents';
+import { BundleModuleSection } from '../components/bundle/BundleModuleSection';
 import { CourseBannerFrame } from '../components/CourseBannerFrame';
 import { buildCourseBundle, type BundleModule } from '../model/course-bundle';
 import type { CourseOutline } from '../model/types';

@@ -20,7 +20,11 @@ import {
 } from '../../model/submission-rules';
 import type { StudentAssignmentDetail, StudentAssignmentItem } from '../../model/types';
 import { studentAssignmentKeys, useSubmitStudentAssignment } from '../../queries';
-import { answerControlId, toAnswerPayload, validateSubmission } from '../../submission-validation';
+import {
+  answerControlId,
+  toAnswerPayload,
+  validateSubmission,
+} from '../../model/submission-validation';
 import { ChoiceQuestion } from './ChoiceQuestion';
 import { questionListClass } from './QuestionCard';
 import { FileQuestion } from './FileQuestion';

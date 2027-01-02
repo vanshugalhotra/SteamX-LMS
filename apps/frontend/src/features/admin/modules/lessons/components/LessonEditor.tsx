@@ -9,7 +9,7 @@ import { RequestId } from '@/components/ui/error-state';
 import { useAssetAccess } from '@/features/admin/assets/queries';
 import type { Asset } from '@/features/admin/assets/model/types';
 import { scrollToElement } from '@/lib/scroll';
-import { useLessonEditor } from '../hooks/useLessonEditor';
+import { useLessonEditor } from '../hooks/use-lesson-editor';
 import { blockAnchorId, getBlockLabel, listBlockIssues } from '../model/blocks';
 import type { LessonLocation } from '../model/lesson-location';
 import type { Lesson, LessonContent } from '../model/types';

@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PATHS } from '@/lib/paths';
 import type { CourseOutline, CourseOutlineModule } from '../model/types';
 import { CourseBanner } from '../components/CourseBanner';
-import { CurriculumModulesSection } from '../components/CurriculumModulesSection';
+import { CurriculumModulesSection } from '../components/curriculum/CurriculumModulesSection';
 import { useCourseOutline } from '../queries';
 import { usePageTitle } from '@/lib/use-page-title';
 

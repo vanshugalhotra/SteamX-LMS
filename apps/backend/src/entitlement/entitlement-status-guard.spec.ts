@@ -19,7 +19,7 @@ const MIGRATED_CALLERS = [
   'schools/schools.service.ts',
   'subscriptions/subscriptions.repository.ts',
   'deliveries/deliveries.service.ts',
-  'deliveries/delivery-teacher/delivery-teachers.service.ts',
+  'deliveries/delivery-teachers/delivery-teachers.service.ts',
   'deliveries/enrollments/delivery-enrollments.service.ts',
   'deliveries/delivery-releases/delivery-releases.service.ts',
   'assignments/delivery/delivery-assignment-access.service.ts',

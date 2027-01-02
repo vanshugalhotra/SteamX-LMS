@@ -50,7 +50,8 @@ export const router = createBrowserRouter([
           {
             path: PATHS.admin.dashboard,
             lazy: async () => {
-              const { DashboardPage } = await import('@/features/admin/pages/DashboardPage');
+              const { DashboardPage } =
+                await import('@/features/admin/dashboard/pages/DashboardPage');
               return { Component: DashboardPage };
             },
           },
@@ -372,7 +373,7 @@ export const router = createBrowserRouter([
             path: PATHS.teacher.deliveries,
             lazy: async () => {
               const { TeacherDeliveriesPage } =
-                await import('@/features/teacher/pages/TeacherDeliveriesPage');
+                await import('@/features/teacher/deliveries/pages/TeacherDeliveriesPage');
               return { Component: TeacherDeliveriesPage };
             },
           },
@@ -388,7 +389,7 @@ export const router = createBrowserRouter([
             path: `${PATHS.teacher.deliveries}/:id`,
             lazy: async () => {
               const { TeacherDeliveryPage } =
-                await import('@/features/teacher/pages/TeacherDeliveryPage');
+                await import('@/features/teacher/deliveries/pages/TeacherDeliveryPage');
               return { Component: TeacherDeliveryPage };
             },
           },
@@ -396,7 +397,7 @@ export const router = createBrowserRouter([
             path: `${PATHS.teacher.deliveries}/:id/students`,
             lazy: async () => {
               const { TeacherDeliveryStudentsPage } =
-                await import('@/features/teacher/pages/TeacherDeliveryStudentsPage');
+                await import('@/features/teacher/deliveries/pages/TeacherDeliveryStudentsPage');
               return { Component: TeacherDeliveryStudentsPage };
             },
           },
@@ -404,7 +405,7 @@ export const router = createBrowserRouter([
             path: `${PATHS.teacher.deliveries}/:id/grades`,
             lazy: async () => {
               const { TeacherDeliveryGradesPage } =
-                await import('@/features/teacher/pages/TeacherDeliveryGradesPage');
+                await import('@/features/teacher/deliveries/pages/TeacherDeliveryGradesPage');
               return { Component: TeacherDeliveryGradesPage };
             },
           },
@@ -412,7 +413,7 @@ export const router = createBrowserRouter([
             path: `${PATHS.teacher.deliveries}/:id/lessons/:lessonId`,
             lazy: async () => {
               const { TeacherLessonPage } =
-                await import('@/features/teacher/pages/TeacherLessonPage');
+                await import('@/features/teacher/deliveries/pages/TeacherLessonPage');
               return { Component: TeacherLessonPage };
             },
           },
@@ -420,7 +421,7 @@ export const router = createBrowserRouter([
             path: `${PATHS.teacher.deliveries}/:id/students/new`,
             lazy: async () => {
               const { TeacherStudentCreatePage } =
-                await import('@/features/teacher/pages/TeacherStudentCreatePage');
+                await import('@/features/teacher/deliveries/pages/TeacherStudentCreatePage');
               return { Component: TeacherStudentCreatePage };
             },
           },
@@ -428,7 +429,7 @@ export const router = createBrowserRouter([
             path: `${PATHS.teacher.deliveries}/:id/students/:studentId`,
             lazy: async () => {
               const { TeacherDeliveryStudentPage } =
-                await import('@/features/teacher/pages/TeacherDeliveryStudentPage');
+                await import('@/features/teacher/deliveries/pages/TeacherDeliveryStudentPage');
               return { Component: TeacherDeliveryStudentPage };
             },
           },

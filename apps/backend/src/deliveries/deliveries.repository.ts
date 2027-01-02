@@ -13,7 +13,7 @@ import {
   deliveryVisibility,
   hasActiveDeliveryAssignment,
 } from '../access/delivery-visibility.js';
-import { paginatedSearch } from '../common/repositories/paginated-search.js';
+import { paginatedSearch } from '../common/pagination/paginated-search.js';
 import { searchAny, textMatch } from '../common/query/text-search.js';
 import { toOrderBy, type SortOption } from '../common/query/sort.js';
 import { PrismaService } from '../prisma/prisma.service.js';

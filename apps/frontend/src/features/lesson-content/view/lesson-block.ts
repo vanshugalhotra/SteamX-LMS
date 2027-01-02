@@ -1,6 +1,6 @@
 /** The parts of a lesson that the read-only view needs, and safe ways to read block content. */
 import type { JSONContent } from '@tiptap/react';
-import type { WatermarkIdentity } from '../Watermark';
+import type { WatermarkIdentity } from '../viewers/Watermark';
 
 export interface LessonBlock {
   id: string;

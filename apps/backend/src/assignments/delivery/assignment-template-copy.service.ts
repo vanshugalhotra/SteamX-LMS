@@ -8,7 +8,7 @@ import { templateVisibility } from '../../access/template-visibility.js';
 import { API_ERROR } from '../../common/errors/api-errors.js';
 import { throwConflictOnDuplicate } from '../../common/errors/prisma-error.js';
 import { readAssignmentBlueprint } from '../blueprint/assignment-blueprint.mapper.js';
-import { AssignmentTemplatesRepository } from '../assignment-template/assignment-templates.repository.js';
+import { AssignmentTemplatesRepository } from '../assignment-templates/assignment-templates.repository.js';
 import { parseAssignmentBlueprint } from '../blueprint/blueprint.validator.js';
 import { assignmentAuditChanges } from './assignment-audit.js';
 import { DeliveryAssignmentAccessService } from './delivery-assignment-access.service.js';
@@ -16,7 +16,7 @@ import type { CreateDeliveryAssignmentFromTemplateDto } from '../dto/delivery-as
 import { toDeliveryAssignmentDetailResponse } from './delivery-assignment-response.js';
 import type { DeliveryAssignmentResponseDto } from '../dto/delivery-assignment-response.dto.js';
 import { DeliveryAssignmentsRepository } from './delivery-assignments.repository.js';
-import { mergeTemplateRubric } from '../assignment-template/template-rubric.js';
+import { mergeTemplateRubric } from '../assignment-templates/template-rubric.js';
 
 /** Applies the fixed-shape template-copy rules and translates the copy unique index. */
 @Injectable()

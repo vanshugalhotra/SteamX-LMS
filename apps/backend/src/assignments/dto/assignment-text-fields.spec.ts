@@ -5,7 +5,7 @@ import { ASSIGNMENT_LIMITS } from '../blueprint/constants.js';
 import {
   CreateAssignmentTemplateDto,
   UpdateAssignmentTemplateDto,
-} from '../assignment-template/dto/assignment-template-request.dto.js';
+} from '../assignment-templates/dto/assignment-template-request.dto.js';
 import {
   CreateDeliveryAssignmentDto,
   CreateDeliveryAssignmentFromTemplateDto,

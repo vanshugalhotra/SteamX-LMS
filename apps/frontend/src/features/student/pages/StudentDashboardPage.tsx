@@ -5,10 +5,10 @@ import { courseThumbnailKey } from '@/components/course/course-thumbnails';
 import { ErrorState } from '@/components/ui/error-state';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
-import { StudentCourseCards } from '../components/StudentCourseCards';
-import { StudentDashboardGrades } from '../components/StudentDashboardGrades';
-import { StudentDashboardHero } from '../components/StudentDashboardHero';
-import { StudentDashboardToDo } from '../components/StudentDashboardToDo';
+import { StudentCourseCards } from '../components/course/StudentCourseCards';
+import { StudentDashboardGrades } from '../components/dashboard/StudentDashboardGrades';
+import { StudentDashboardHero } from '../components/dashboard/StudentDashboardHero';
+import { StudentDashboardToDo } from '../components/dashboard/StudentDashboardToDo';
 import {
   useStudentDashboardAssignments,
   useStudentDashboardCourses,
