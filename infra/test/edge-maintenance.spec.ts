@@ -141,6 +141,16 @@ describe('page function', () => {
   });
 });
 
+// These tests run in Node, which accepts more than CloudFront's engine. There, one `await` inside a call's
+// arguments stops the whole function, and with it every page and API request.
+it.each([
+  ['page', spaRewriteSource()],
+  ['API', apiSource],
+])('%s function has no await inside parentheses', (_name, source) => {
+  const code = source.replace(/^\s*\/\/.*$/gm, '');
+  expect(code).not.toMatch(/[(,]\s*await\b/);
+});
+
 describe('API function', () => {
   const api = (request: EdgeRequest, stored?: string) => runEdge(apiSource, request, stored);
   const uri = '/api/v1/auth/me';

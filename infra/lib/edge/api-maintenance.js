@@ -7,7 +7,9 @@ const BYPASS = 'maintenance-bypass';
 // Any failure counts as "off": a broken flag must not take the API down.
 async function readMaintenance() {
   try {
-    return JSON.parse(await cf.kvs().get('maintenance'));
+    // CloudFront rejects the whole function when `await` is inside a call's arguments.
+    const flag = await cf.kvs().get('maintenance');
+    return JSON.parse(flag);
   } catch (error) {
     return null;
   }
