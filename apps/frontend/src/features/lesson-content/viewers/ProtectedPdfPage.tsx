@@ -7,7 +7,6 @@ import { Watermark, type WatermarkIdentity } from './Watermark';
 interface ProtectedPdfPageProps {
   document: PDFDocumentProxy;
   pageNumber: number;
-  currentPage: number;
   scale: number;
   availableWidth: number;
   aspectRatio: number;
@@ -29,7 +28,6 @@ function isRenderCancelled(error: unknown) {
 export function ProtectedPdfPage({
   document,
   pageNumber,
-  currentPage,
   scale,
   availableWidth,
   aspectRatio,
@@ -44,11 +42,7 @@ export function ProtectedPdfPage({
   const pageElementRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<RenderTask | null>(null);
-  const supportsIntersectionObserver = typeof IntersectionObserver !== 'undefined';
   const renderKey = `${String(scale)}:${String(availableWidth)}`;
-  const renderPage = supportsIntersectionObserver
-    ? nearViewport
-    : Math.abs(currentPage - pageNumber) <= 1;
   const pageWidth = Math.max(240, availableWidth * scale);
   const slotWidth = Math.max(availableWidth, pageWidth);
 
@@ -62,7 +56,7 @@ export function ProtectedPdfPage({
 
   useEffect(() => {
     const element = pageElementRef.current;
-    if (!element || !scrollRoot || !supportsIntersectionObserver) return;
+    if (!element || !scrollRoot) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -75,10 +69,10 @@ export function ProtectedPdfPage({
     return () => {
       observer.disconnect();
     };
-  }, [pageNumber, scrollRoot, supportsIntersectionObserver]);
+  }, [pageNumber, scrollRoot]);
 
   useEffect(() => {
-    if (!renderPage) return;
+    if (!nearViewport) return;
 
     let cancelled = false;
     let renderTask: RenderTask | null = null;
@@ -127,9 +121,9 @@ export function ProtectedPdfPage({
       canvas.width = 0;
       canvas.height = 0;
     };
-  }, [document, onRenderError, pageNumber, pageWidth, renderKey, renderPage, scale]);
+  }, [document, onRenderError, pageNumber, pageWidth, renderKey, nearViewport, scale]);
 
-  if (!renderPage) {
+  if (!nearViewport) {
     return (
       <div
         ref={setPageElement}

@@ -24,7 +24,7 @@ import { usePageTitle } from '@/lib/use-page-title';
 
 /** True where the outline fits beside the lesson (Tailwind `lg`). */
 function hasRoomForOutline() {
-  return typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 64rem)').matches;
+  return window.matchMedia('(min-width: 64rem)').matches;
 }
 
 export function StudentLessonPage() {

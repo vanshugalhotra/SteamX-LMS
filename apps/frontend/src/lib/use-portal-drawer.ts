@@ -44,8 +44,7 @@ export function usePortalDrawer({ focusHeading = false }: PortalDrawerOptions = 
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') setMenuOpen(false);
     };
-    const desktopBreakpoint =
-      typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 64rem)') : undefined;
+    const desktopBreakpoint = window.matchMedia('(min-width: 64rem)');
     const closeOnDesktop = (event: MediaQueryListEvent) => {
       if (!event.matches) return;
       focusPageAfterClose.current = true;
@@ -53,11 +52,11 @@ export function usePortalDrawer({ focusHeading = false }: PortalDrawerOptions = 
     };
 
     document.addEventListener('keydown', closeOnEscape);
-    desktopBreakpoint?.addEventListener('change', closeOnDesktop);
+    desktopBreakpoint.addEventListener('change', closeOnDesktop);
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', closeOnEscape);
-      desktopBreakpoint?.removeEventListener('change', closeOnDesktop);
+      desktopBreakpoint.removeEventListener('change', closeOnDesktop);
     };
   }, [menuOpen]);
 

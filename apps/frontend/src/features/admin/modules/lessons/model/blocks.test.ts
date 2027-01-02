@@ -1,12 +1,5 @@
 import { expect, it } from 'vitest';
-import {
-  canDuplicateBlock,
-  duplicateBlock,
-  findIncompleteBlockIds,
-  removeBlockWithLocation,
-  restoreRemovedBlock,
-  setBlockField,
-} from './blocks';
+import { canDuplicateBlock, duplicateBlock, findIncompleteBlockIds, setBlockField } from './blocks';
 import { LESSON_MAX_BLOCKS } from '../config/lessons.config';
 import type { LessonContentBlock } from './types';
 
@@ -54,17 +47,4 @@ it("counts a layout's children when checking whether it can be duplicated", () =
   expect(canDuplicateBlock([...filler, layout], layout)).toBe(false);
   expect(canDuplicateBlock([...filler.slice(3), layout], layout)).toBe(true);
   expect(canDuplicateBlock([layout], b('x'))).toBe(true);
-});
-
-it('restores a removed column block to its original empty slot', () => {
-  const layout: LessonContentBlock = {
-    id: 'layout',
-    type: 'TWO_COLUMN',
-    content: {},
-    columns: [b('child'), null],
-  };
-  const removed = removeBlockWithLocation([layout], 'child');
-  expect(removed.blocks[0].columns).toEqual([null, null]);
-  if (!removed.removed) throw new Error('Expected the target block to be removed.');
-  expect(restoreRemovedBlock(removed.blocks, removed.removed)[0].columns?.[0]?.id).toBe('child');
 });

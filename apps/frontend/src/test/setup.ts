@@ -37,3 +37,33 @@ Object.defineProperty(Element.prototype, 'scrollIntoView', {
   configurable: true,
   value: vi.fn(),
 });
+
+// jsdom has no layout, so it lacks media queries and observers. Tests run as a desktop browser.
+Object.defineProperty(window, 'matchMedia', {
+  configurable: true,
+  value: (query: string) =>
+    Object.assign(new EventTarget(), { media: query, matches: query.includes('min-width') }),
+});
+
+class FakeResizeObserver {
+  observe = vi.fn();
+  disconnect = vi.fn();
+}
+
+/** Reports everything as visible. */
+class FakeIntersectionObserver {
+  disconnect = vi.fn();
+  private readonly callback: (entries: { isIntersecting: boolean }[]) => void;
+  constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+    this.callback = callback;
+  }
+  observe() {
+    this.callback([{ isIntersecting: true }]);
+  }
+}
+
+Object.defineProperty(window, 'ResizeObserver', { configurable: true, value: FakeResizeObserver });
+Object.defineProperty(window, 'IntersectionObserver', {
+  configurable: true,
+  value: FakeIntersectionObserver,
+});

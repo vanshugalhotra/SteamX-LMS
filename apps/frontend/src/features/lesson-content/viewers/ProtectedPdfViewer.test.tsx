@@ -70,10 +70,27 @@ beforeEach(() => {
 afterEach(() => {
   // Unmount first: a still-mounted viewer would draw on the real, unsupported jsdom canvas.
   cleanup();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 it('loads a credentialed PDF on demand and renders viewer identity and controls', async () => {
+  // Two pages are near the visible part; the other 48 must not be drawn.
+  let observed = 0;
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      disconnect = vi.fn();
+      private readonly report: (entries: { isIntersecting: boolean }[]) => void;
+      constructor(report: (entries: { isIntersecting: boolean }[]) => void) {
+        this.report = report;
+      }
+      observe() {
+        observed += 1;
+        this.report([{ isIntersecting: observed <= 2 }]);
+      }
+    },
+  );
   const { container, unmount } = render(
     <ProtectedPdfViewer reference={{ kind: 'asset', assetId: 'asset-1' }} title="Course handout" />,
   );

@@ -327,7 +327,7 @@ it('updates a nested accordion and preserves its body when saving', async () => 
   ]);
 });
 
-it('clears the undo action when a removed column slot is filled', async () => {
+it('undoes a removed column block, but not after its slot was filled', async () => {
   const user = userEvent.setup();
   const layout: LessonContentBlock = {
     id: 'layout',
@@ -336,6 +336,8 @@ it('clears the undo action when a removed column slot is filled', async () => {
     columns: [textBlock('nested'), null],
   };
   renderEditor([layout]);
+  await user.click(screen.getByRole('button', { name: 'Remove Rich text block from column 1' }));
+  await user.click(screen.getByRole('button', { name: 'Undo remove' }));
   await user.click(screen.getByRole('button', { name: 'Remove Rich text block from column 1' }));
   expect(screen.getByRole('button', { name: 'Undo remove' })).toBeInTheDocument();
 

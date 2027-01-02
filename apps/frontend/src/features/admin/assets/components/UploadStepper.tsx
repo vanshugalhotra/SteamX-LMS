@@ -11,9 +11,9 @@ const UPLOAD_STEPS = [
 
 function getActiveStep(phase: AssetUploadPhase, retryStep: AssetUploadRetryStep): number {
   if (phase === 'preparing' || phase === 'uploading') return 1;
-  if (phase === 'completing' || phase === 'processing') return 2;
+  if (phase === 'completing') return 2;
   if (phase === 'ready') return 3;
-  if (phase === 'failed') return retryStep === 'complete' || retryStep === 'status' ? 2 : 1;
+  if (phase === 'failed') return retryStep === 'complete' ? 2 : 1;
   return 0;
 }
 
@@ -31,8 +31,7 @@ export function UploadStepper({ phase, retryStep }: UploadStepperProps) {
       {UPLOAD_STEPS.map((step, index) => {
         const complete = phase === 'ready' || index < activeStep;
         const current = index === activeStep && phase !== 'ready';
-        // A failed status check says nothing about the file itself.
-        const failed = phase === 'failed' && current && retryStep !== 'status';
+        const failed = phase === 'failed' && current;
         return (
           <li
             key={step.title}

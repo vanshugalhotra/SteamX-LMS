@@ -1,4 +1,5 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fetchStudentLessonAssetAccess } from '../api';
 import { ApiError } from '@/lib/api-client';
@@ -6,6 +7,23 @@ import { ProtectedVideoPlayer } from './ProtectedVideoPlayer';
 
 vi.mock('../api', () => ({
   fetchStudentLessonAssetAccess: vi.fn(),
+}));
+
+const hls = vi.hoisted(() => ({
+  listeners: new Map<string, (event: string, data: unknown) => void>(),
+}));
+
+vi.mock('hls.js', () => ({
+  default: class {
+    static isSupported = () => true;
+    static Events = { MANIFEST_PARSED: 'parsed', ERROR: 'error' };
+    on = (event: string, listener: (event: string, data: unknown) => void) => {
+      hls.listeners.set(event, listener);
+    };
+    attachMedia = vi.fn();
+    loadSource = vi.fn();
+    destroy = vi.fn();
+  },
 }));
 
 const reference = {
@@ -16,10 +34,10 @@ const reference = {
 };
 
 const access = () => ({
-  url: 'https://example.test/lesson/video.mp4',
+  url: 'https://example.test/lesson/index.m3u8',
   expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
   type: 'VIDEO',
-  mimeType: 'video/mp4',
+  mimeType: 'application/vnd.apple.mpegurl',
   viewer: {
     name: 'Taylor Student',
     steamxId: 'STU-001',
@@ -29,28 +47,28 @@ const access = () => ({
 });
 
 beforeEach(() => {
+  hls.listeners.clear();
+  vi.mocked(fetchStudentLessonAssetAccess).mockReset();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
 });
 
-it('keeps playing when a background access refresh fails because of the network', async () => {
+async function send(event: string, data: unknown) {
+  await vi.waitFor(() => {
+    expect(hls.listeners.has(event)).toBe(true);
+  });
+  act(() => hls.listeners.get(event)?.(event, data));
+}
+
+it('asks the API again after access expired, and stops when it refuses', async () => {
   vi.mocked(fetchStudentLessonAssetAccess)
     .mockResolvedValueOnce(access())
-    .mockRejectedValueOnce(new ApiError(0, 'Network error. Please check your connection.'));
+    .mockRejectedValueOnce(new ApiError(403, 'Ended', { code: 'SUBSCRIPTION_EXPIRED' }));
   render(<ProtectedVideoPlayer reference={reference} title="Wiring demo" />);
-  const video = await screen.findByLabelText('Wiring demo');
+  await send('error', { fatal: true, response: { code: 403 } });
+  expect(screen.getByText(/access has expired/)).toBeInTheDocument();
 
-  // Coming back to the tab asks for fresh access. The player starts listening in an effect that
-  // can run after the video is already in the DOM, so repeat the event until it is heard.
-  await waitFor(() => {
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(fetchStudentLessonAssetAccess).toHaveBeenCalledTimes(2);
-  });
-
-  // Let the player handle the failed refresh before checking that nothing changed.
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  expect(screen.getByLabelText('Wiring demo')).toBe(video);
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('Access to this course has ended.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 });

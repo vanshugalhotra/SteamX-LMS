@@ -115,9 +115,7 @@ export function AsyncSelect({
   useLayoutEffect(() => {
     if (!open) return;
     const option = document.getElementById(`${listId}-${String(active)}`);
-    // jsdom has no scrollIntoView.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    option?.scrollIntoView?.({ block: 'nearest' });
+    option?.scrollIntoView({ block: 'nearest' });
   }, [open, active, listId]);
 
   const choose = (option: AsyncOption) => {

@@ -507,7 +507,7 @@ describe('Unsent work', () => {
     });
   });
 
-  it('stays when the teacher saves the questions again', async () => {
+  it('is listed for copying when the teacher saves the questions again', async () => {
     const file = { ...fileItem, position: 2 };
     mockedFetchDetail.mockResolvedValue({ ...detail, items: [textItem, file] });
     const user = userEvent.setup();
@@ -527,21 +527,32 @@ describe('Unsent work', () => {
       ],
     });
     returnToTab();
-    await waitFor(() => {
-      expect(screen.getByRole('textbox')).toHaveAttribute('id', expect.stringContaining('new'));
-    });
-    expect(screen.getByRole('textbox')).toHaveValue('My answer');
-    expect(screen.getByText('work.pdf')).toBeInTheDocument();
-
-    // A rewritten question can't be matched, so the answer is listed instead.
-    mockedFetchDetail.mockResolvedValue({
-      ...detail,
-      items: [{ ...textItem, id: 'text-rewritten', prompt: 'Why that sensor?' }],
-    });
-    returnToTab();
     await screen.findByText('Your teacher changed the questions');
+    expect(screen.getByRole('textbox')).toHaveValue('');
     expect(screen.getByText('My answer', { selector: 'li' })).toBeInTheDocument();
     expect(screen.getByText('work.pdf', { selector: 'li' })).toBeInTheDocument();
+  });
+
+  it('says so when the teacher saves a quiz again after a choice was made', async () => {
+    const quiz = (itemId: string, optionId: string) => ({
+      ...detail,
+      items: detail.items.map((item) => ({
+        ...item,
+        id: itemId,
+        options: [{ id: optionId, position: 1, text: 'Ultrasonic' }],
+      })),
+    });
+    mockedFetchDetail.mockResolvedValue(quiz('item-1', '33333333-3333-3333-3333-333333333333'));
+    const user = userEvent.setup();
+    renderDetail();
+    await user.click(await screen.findByRole('radio', { name: 'Ultrasonic' }));
+    expect(screen.queryByText('Your teacher changed the questions')).not.toBeInTheDocument();
+
+    mockedFetchDetail.mockResolvedValue(quiz('item-new', '44444444-4444-4444-4444-444444444444'));
+    returnToTab();
+    await screen.findByText('Your teacher changed the questions');
+    expect(screen.getByText('Choose your answers again.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Ultrasonic' })).not.toBeChecked();
   });
 
   it.each([

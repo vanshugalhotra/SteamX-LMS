@@ -8,30 +8,24 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { PATHS } from '@/lib/paths';
 import { TestRouter } from '@/test/TestRouter';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const {
-  createAsset,
-  requestAssetFileUpload,
-  completeAssetFileUpload,
-  fetchAssetFile,
-  deleteAsset,
-  putAssetFile,
-} = vi.hoisted(() => ({
-  createAsset: vi.fn(),
-  requestAssetFileUpload: vi.fn(),
-  completeAssetFileUpload: vi.fn(),
-  fetchAssetFile: vi.fn(),
-  deleteAsset: vi.fn(),
-  putAssetFile: vi.fn(),
-}));
+const { createAsset, requestAssetFileUpload, completeAssetFileUpload, deleteAsset, putAssetFile } =
+  vi.hoisted(() => ({
+    createAsset: vi.fn(),
+    requestAssetFileUpload: vi.fn(),
+    completeAssetFileUpload: vi.fn(),
+    deleteAsset: vi.fn(),
+    putAssetFile: vi.fn(),
+  }));
 
 vi.mock('../api/api', () => ({
   createAsset,
   requestAssetFileUpload,
   completeAssetFileUpload,
-  fetchAssetFile,
   deleteAsset,
   fetchAssets: vi.fn(() => Promise.resolve({ items: [], page: 1, limit: 20, total: 0 })),
 }));
@@ -42,6 +36,7 @@ vi.mock('../api/put-asset-file', () => ({
 }));
 
 import { useAssetUpload } from './use-asset-upload';
+import { AssetUploadForm } from '../components/AssetUploadForm';
 import { ReplaceAssetFile } from '../components/ReplaceAssetFile';
 import type { AssetDetail } from '../model/types';
 
@@ -106,7 +101,6 @@ describe('useAssetUpload replacement mode', () => {
     createAsset.mockReset();
     requestAssetFileUpload.mockReset();
     completeAssetFileUpload.mockReset();
-    fetchAssetFile.mockReset();
     putAssetFile.mockReset();
     requestAssetFileUpload.mockResolvedValue(replacementRequest);
     completeAssetFileUpload.mockResolvedValue({ ...replacementRequest.file, status: 'READY' });
@@ -132,16 +126,11 @@ describe('useAssetUpload replacement mode', () => {
       createAsset.mockReset();
       requestAssetFileUpload.mockReset();
       completeAssetFileUpload.mockReset();
-      fetchAssetFile.mockReset();
       putAssetFile.mockReset();
       createAsset.mockResolvedValue(videoRequest);
       requestAssetFileUpload.mockResolvedValue(videoRequest);
       completeAssetFileUpload.mockResolvedValue(processingFile);
       putAssetFile.mockReturnValue({ promise: Promise.resolve(), abort: vi.fn() });
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
     });
 
     function videoFile() {
@@ -151,131 +140,45 @@ describe('useAssetUpload replacement mode', () => {
       return new File([bytes], 'video.mp4', { type: 'video/mp4' });
     }
 
-    async function selectVideo(chooseFile: (file: File) => Promise<void>) {
-      await act(async () => {
-        await chooseFile(videoFile());
+    it('opens the asset page once a new video is processing', async () => {
+      const router = createMemoryRouter(
+        [
+          { path: '/upload', element: <AssetUploadForm /> },
+          { path: PATHS.admin.assetView('asset-1'), element: <p>Asset page</p> },
+        ],
+        { initialEntries: ['/upload'] },
+      );
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      );
+      const input = document.querySelector('input[type=file]');
+      if (!input) throw new Error('No file input');
+      fireEvent.change(input, { target: { files: [videoFile()] } });
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Asset title/)).toHaveValue('video');
       });
-    }
-
-    it('polls until ready without retrying completion', async () => {
-      fetchAssetFile
-        .mockResolvedValueOnce(processingFile)
-        .mockResolvedValueOnce({ ...processingFile, status: 'READY' });
-      const { result, unmount } = renderHook(() => useAssetUpload(), { wrapper: createWrapper() });
-      await selectVideo(result.current.chooseFile);
-      vi.useFakeTimers();
-      await act(async () => {
-        await result.current.startUpload();
-      });
-
-      expect(result.current.phase).toBe('processing');
-      expect(result.current.busy).toBe(true);
-      expect(result.current.error).toBeNull();
-      expect(result.current.canRetry).toBe(false);
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(10_000);
-      });
-      expect(result.current.phase).toBe('processing');
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(10_000);
-      });
-      expect(result.current.phase).toBe('ready');
-      expect(fetchAssetFile).toHaveBeenCalledTimes(2);
-      expect(fetchAssetFile).toHaveBeenCalledWith('asset-1', 'file-2');
-      expect(completeAssetFileUpload).toHaveBeenCalledTimes(1);
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(30_000);
-      });
-      expect(fetchAssetFile).toHaveBeenCalledTimes(2);
-      unmount();
+      fireEvent.click(screen.getByRole('button', { name: 'Upload asset' }));
+      expect(await screen.findByText('Asset page')).toBeInTheDocument();
+      expect(completeAssetFileUpload).toHaveBeenCalledOnce();
     });
 
-    it('shows the processing failure and stops polling for replacement uploads', async () => {
-      fetchAssetFile.mockResolvedValue({
-        ...processingFile,
-        status: 'FAILED',
-        lastError: 'PROCESSING_FAILED',
-      });
+    it('leaves a processing replacement to the asset page', async () => {
       const { result } = renderHook(
         () => useAssetUpload({ existingAsset: { id: 'asset-1', type: 'VIDEO' } }),
         { wrapper: createWrapper() },
       );
-      await selectVideo(result.current.chooseFile);
-      vi.useFakeTimers();
+      await act(async () => {
+        await result.current.chooseFile(videoFile());
+      });
       await act(async () => {
         await result.current.startUpload();
-        await vi.advanceTimersByTimeAsync(10_000);
-      });
-      expect(result.current.phase).toBe('failed');
-      expect(result.current.error).toBe('The file uploaded, but could not be processed.');
-      expect(result.current.retryStep).toBe('replace');
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(30_000);
-      });
-      expect(fetchAssetFile).toHaveBeenCalledTimes(1);
-      expect(completeAssetFileUpload).toHaveBeenCalledTimes(1);
-    });
-
-    it('retries a failed status check without completing the upload again', async () => {
-      fetchAssetFile
-        .mockRejectedValueOnce(new Error('Network unavailable'))
-        .mockResolvedValueOnce({ ...processingFile, status: 'READY' });
-      const { result } = renderHook(() => useAssetUpload(), { wrapper: createWrapper() });
-      await selectVideo(result.current.chooseFile);
-      vi.useFakeTimers();
-      await act(async () => {
-        await result.current.startUpload();
-      });
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(10_000);
-      });
-      expect(result.current.phase).toBe('failed');
-      expect(result.current.error).toMatchObject({
-        context: 'Could not check file processing status.',
-      });
-      expect(result.current.retryStep).toBe('status');
-      await act(async () => {
-        await result.current.retryUpload();
-      });
-      expect(result.current.phase).toBe('processing');
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(10_000);
-      });
-      expect(result.current.phase).toBe('ready');
-      expect(completeAssetFileUpload).toHaveBeenCalledTimes(1);
-    });
-
-    it('ignores a status response after the upload is reset', async () => {
-      let resolveStatus: (value: typeof processingFile) => void = () => {
-        throw new Error('Status request was not started');
-      };
-      fetchAssetFile.mockReturnValue(
-        new Promise<typeof processingFile>((resolve) => {
-          resolveStatus = resolve;
-        }),
-      );
-      const { result } = renderHook(() => useAssetUpload(), { wrapper: createWrapper() });
-      await selectVideo(result.current.chooseFile);
-      vi.useFakeTimers();
-      await act(async () => {
-        await result.current.startUpload();
-      });
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(10_000);
-      });
-      expect(fetchAssetFile).toHaveBeenCalledTimes(1);
-      act(() => {
-        result.current.reset();
-      });
-      await act(async () => {
-        resolveStatus({ ...processingFile, status: 'READY' });
-        await Promise.resolve();
       });
       expect(result.current.phase).toBe('idle');
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(30_000);
-      });
-      expect(fetchAssetFile).toHaveBeenCalledTimes(1);
+      expect(result.current.file).toBeNull();
+      expect(result.current.error).toBeNull();
+      expect(completeAssetFileUpload).toHaveBeenCalledOnce();
     });
   });
 

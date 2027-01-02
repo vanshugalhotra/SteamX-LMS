@@ -83,7 +83,7 @@ export function LessonEditor({
   useEffect(() => {
     const header = headerRef.current;
     const root = rootRef.current;
-    if (!header || !root || typeof ResizeObserver !== 'function') return;
+    if (!header || !root) return;
     const observer = new ResizeObserver(() => {
       const { position, top } = getComputedStyle(header);
       const offset =
@@ -290,16 +290,12 @@ export function LessonEditor({
           setReloadOpen(false);
         }}
       />
-      {editor.lastRemoved && view === 'edit' && !editor.pending ? (
+      {editor.canUndoRemove && view === 'edit' && !editor.pending ? (
         <div role="status" className="le-toast">
-          <span>{getBlockLabel(editor.lastRemoved.block.type)} block removed</span>
-          {editor.undoBlocked ? (
-            <span>The lesson is full, so it can’t be restored.</span>
-          ) : (
-            <button type="button" aria-label="Undo remove" onClick={editor.undoRemove}>
-              Undo
-            </button>
-          )}
+          <span>Block removed</span>
+          <button type="button" aria-label="Undo remove" onClick={editor.undoRemove}>
+            Undo
+          </button>
         </div>
       ) : (
         notice && (

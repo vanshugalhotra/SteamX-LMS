@@ -105,9 +105,7 @@ export function TeacherSubmissionRosterPage() {
     previousSubmission.current = submissionId;
     const review = reviewRef.current;
     if (!changed || !review || review.getBoundingClientRect().top >= HEADER_OFFSET) return;
-    // jsdom has no scrollIntoView.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    review.scrollIntoView?.({ block: 'start' });
+    review.scrollIntoView({ block: 'start' });
   }, [submissionId]);
 
   const loadError = getLoadError(assignment) ?? getLoadError(delivery) ?? getLoadError(roster);

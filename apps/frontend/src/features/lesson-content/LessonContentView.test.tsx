@@ -18,12 +18,7 @@ class FakeHls {
   static isSupported = vi.fn(() => true);
 
   readonly options: { xhrSetup: (xhr: XMLHttpRequest) => void };
-  readonly levels = [
-    { height: 0, url: ['https://example.test/index_1080p.m3u8'] },
-    { height: 0, url: ['https://example.test/index_720p.m3u8'] },
-    { height: 0, url: ['https://example.test/index_480p.m3u8'] },
-    { height: 0, url: ['https://example.test/index_360p.m3u8'] },
-  ];
+  readonly levels = [{ height: 480 }, { height: 720 }];
   readonly handlers = new Map<string, HlsCallback>();
   readonly attachMedia = vi.fn();
   readonly loadSource = vi.fn();
@@ -157,7 +152,7 @@ it('uses credentialed HLS requests and offers configured renditions', async () =
   const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe');
   const previousInstanceCount = hlsInstances.length;
   vi.mocked(fetchStudentLessonAssetAccess).mockResolvedValueOnce({
-    url: 'https://example.test/lesson/video/hls/manifest',
+    url: 'https://example.test/lesson/video/hls/index.m3u8',
     expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     type: 'VIDEO',
     mimeType: 'application/x-mpegURL; charset=utf-8',
@@ -181,7 +176,7 @@ it('uses credentialed HLS requests and offers configured renditions', async () =
     expect(hlsInstances).toHaveLength(previousInstanceCount + 1);
   });
   const hls = hlsInstances[previousInstanceCount];
-  expect(hls.loadSource).toHaveBeenCalledWith('https://example.test/lesson/video/hls/manifest');
+  expect(hls.loadSource).toHaveBeenCalledWith('https://example.test/lesson/video/hls/index.m3u8');
   expect(hls.attachMedia).toHaveBeenCalledWith(video);
   const request = new XMLHttpRequest();
   hls.options.xhrSetup(request);
@@ -190,10 +185,11 @@ it('uses credentialed HLS requests and offers configured renditions', async () =
   hls.emit(FakeHls.Events.MANIFEST_PARSED);
   const quality = await screen.findByRole('combobox', { name: 'Video quality' });
   expect(quality).toHaveDisplayValue('Auto');
-  expect(screen.getByRole('option', { name: '1080p' })).toBeInTheDocument();
-  expect(screen.getByRole('option', { name: '720p' })).toBeInTheDocument();
-  expect(screen.getByRole('option', { name: '480p' })).toBeInTheDocument();
-  expect(screen.queryByRole('option', { name: '360p' })).not.toBeInTheDocument();
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+    'Auto',
+    '720p',
+    '480p',
+  ]);
   await user.selectOptions(quality, '1');
   expect(hls.currentLevel).toBe(1);
 

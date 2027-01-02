@@ -16,7 +16,6 @@ import {
   getItemErrors,
   getSubmitWarning,
   getSubmittedAnswers,
-  matchReplacedQuestions,
 } from '../../model/submission-rules';
 import type { StudentAssignmentDetail, StudentAssignmentItem } from '../../model/types';
 import { studentAssignmentKeys, useSubmitStudentAssignment } from '../../queries';
@@ -85,23 +84,8 @@ export function SubmissionForm({
     };
   }, []);
 
-  const [seenItems, setSeenItems] = useState(detail.items);
-  if (seenItems !== detail.items) {
-    setSeenItems(detail.items);
-    const moved = matchReplacedQuestions(seenItems, detail.items);
-    const next = Object.fromEntries(
-      Object.entries(edits).map(([id, value]) =>
-        id in moved.items ? [moved.items[id], moved.options[value] ?? value] : [id, value],
-      ),
-    );
-    setEdits(next);
-    uploads.move(moved.items);
-    if (storageKey && Object.keys(next).length > 0) {
-      saveDraft(storageKey, { submittedAt, answers: next });
-    }
-  }
-
-  // Work for questions that were changed or removed stays on the page, where it can be copied.
+  // A teacher saving the questions gives each a new id. Text and file names for the old ones stay on
+  // the page, where they can be copied.
   const itemIds = detail.items.map(({ id }) => id);
   const leftOver = [
     ...Object.entries(edits)
@@ -111,6 +95,9 @@ export function SubmissionForm({
       .filter(([id]) => !itemIds.includes(id))
       .flatMap(([, list]) => list.map(({ id, file }) => ({ id, text: file.name }))),
   ];
+  const lostChoice = Object.entries(edits).some(
+    ([id, value]) => !itemIds.includes(id) && OPTION_ID.test(value),
+  );
   const hasChanges =
     uploads.hasFiles ||
     leftOver.length > 0 ||
@@ -320,6 +307,11 @@ export function SubmissionForm({
               </li>
             ))}
           </ul>
+        </Alert>
+      )}
+      {lostChoice && leftOver.length === 0 && (
+        <Alert variant="warning" className="m-4 sm:mx-6" title="Your teacher changed the questions">
+          Choose your answers again.
         </Alert>
       )}
       <ol className={questionListClass}>{detail.items.map(renderQuestion)}</ol>
