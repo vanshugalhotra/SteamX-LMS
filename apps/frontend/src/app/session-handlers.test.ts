@@ -31,3 +31,19 @@ it('sends only a required password change to its page and leaves other 403s to t
   onForbidden(new ApiError(403, 'x', { code: 'PASSWORD_CHANGE_REQUIRED' }));
   expect(mocks.navigate).toHaveBeenCalledWith(PATHS.changePassword, { replace: true });
 });
+
+it('reloads into the maintenance page, but not for other 503s', () => {
+  const reload = vi.fn();
+  vi.stubGlobal('location', { reload });
+  registerSessionHandlers();
+  const { onServiceUnavailable } = mocks.setApiHandlers.mock.lastCall?.[0] as {
+    onServiceUnavailable: (error: ApiError) => void;
+  };
+
+  onServiceUnavailable(new ApiError(503, 'x', { code: 'DATABASE_UNAVAILABLE' }));
+  expect(reload).not.toHaveBeenCalled();
+
+  onServiceUnavailable(new ApiError(503, 'x', { code: 'MAINTENANCE' }));
+  expect(reload).toHaveBeenCalledOnce();
+  vi.unstubAllGlobals();
+});

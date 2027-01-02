@@ -104,6 +104,8 @@ export const API_ERROR_CODE = {
   FILE_SIZE_INVALID: 'FILE_SIZE_INVALID',
   FILE_TOO_SMALL: 'FILE_TOO_SMALL',
   FILE_TOO_LARGE: 'FILE_TOO_LARGE',
+  // Sent by CloudFront, not the backend (infra/lib/edge/api-maintenance.js).
+  MAINTENANCE: 'MAINTENANCE',
 } as const;
 
 type ApiErrorCode = (typeof API_ERROR_CODE)[keyof typeof API_ERROR_CODE];
@@ -202,6 +204,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   EMAIL_TAKEN: 'This email is already used by another account.',
   LAST_ADMIN_CANNOT_BE_DEACTIVATED: 'This is the last active admin, so it cannot be deactivated.',
   LAST_ADMIN_CANNOT_BE_DELETED: 'This is the last active admin, so it cannot be deleted.',
+  MAINTENANCE: 'STEAMX LMS is under maintenance. Please try again when it is back.',
   LESSON_ANCHORS_PUBLISHED_ASSIGNMENT:
     'A published assignment is attached to this lesson, so it can’t be teachers only. To hide its content now, keep a copy, then clear the lesson and save.',
   LESSON_NOT_ACTIVE: 'This lesson is not active.',

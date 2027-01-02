@@ -44,6 +44,8 @@ Destroying Foundation deletes all data.
 | `/media/*` | `media` bucket `assets/` (OAC) | Needs signed cookies. The viewer-request function allows only lowercase-UUID HLS paths and strips `/media`. `original/` is blocked even with a valid cookie |
 | `/api/*`   | ALB `origin.<domain>`          | Uncached, all methods, adds `X-Origin-Verify`                                                                                                               |
 
+- Page and `/api/*` requests also check the maintenance flag first
+  ([Maintenance mode](./runbooks/maintenance.md)).
 - Do not add distribution-level custom error responses. They would turn API and media errors into
   `index.html`.
 - The cookie policy resource is the viewer URL `https://<host>/media/<assetId>/<fileId>/hls/*`.

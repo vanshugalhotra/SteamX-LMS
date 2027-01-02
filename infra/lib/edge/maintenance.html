@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Maintenance | STEAMX LMS</title>
+    <!-- Everything is inline: the page must not depend on S3 or the API. -->
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        min-height: 100vh;
+        background: #fff;
+        color: #4b5565;
+        font:
+          1.25rem/1.5 Inter,
+          system-ui,
+          sans-serif;
+      }
+      .scene {
+        position: relative;
+        height: 70vw;
+        overflow: hidden;
+      }
+      .scene svg {
+        position: absolute;
+        bottom: 0;
+        left: -8vw;
+        width: 140vw;
+        height: 79vw;
+      }
+      main {
+        position: relative;
+        max-width: 38rem;
+        margin: auto;
+        padding: 2.5rem 1.5rem;
+        text-wrap: balance;
+      }
+      /* The balloon's stripes */
+      main::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto;
+        height: 8px;
+        background: linear-gradient(
+          90deg,
+          #5d13d8 14%,
+          #fb38c0 0 28%,
+          #fc284c 0 43%,
+          #fe9729 0 57%,
+          #fde304 0 72%,
+          #02bcfd 0 86%,
+          #0063e9 0
+        );
+      }
+      .tag {
+        display: inline-block;
+        padding: 0.375rem 1rem;
+        border-radius: 99px;
+        background: #fdf0e6;
+        color: #a34a12;
+        font-size: 1rem;
+        font-weight: 600;
+      }
+      h1,
+      b {
+        font:
+          700 clamp(2.25rem, 3.7vw, 4rem)/1.15 system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 1.25rem 0 1rem;
+        color: #0f1b2d;
+      }
+      #timer {
+        margin-top: 2rem;
+        font-size: 1rem;
+      }
+      #left {
+        display: flex;
+        gap: 0.75rem;
+        margin: 0.75rem 0;
+      }
+      #left span {
+        flex: 1;
+        padding: 1.25rem 0 1rem;
+        border-radius: 8px;
+        background: #0a3f8f;
+        color: #cddff9;
+        text-align: center;
+      }
+      b {
+        display: block;
+        color: #fff;
+        font-variant-numeric: tabular-nums;
+      }
+      .note {
+        margin-top: 2rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid #e2e6ec;
+        color: #5f6b7d;
+        font-size: 1rem;
+      }
+      @media (min-width: 1024px) {
+        body {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+        }
+        .scene {
+          position: fixed;
+          inset: 0;
+          height: auto;
+        }
+        /* Narrow screens: the picture slides left so the card does not hide the explorers. */
+        .scene svg {
+          right: 0;
+          left: auto;
+          width: max(100%, 50vw + 683px);
+          height: 100%;
+        }
+        main {
+          overflow: hidden;
+          width: clamp(28rem, 43vw, 46rem);
+          max-width: none;
+          margin: 2rem 4vw 2rem 0;
+          padding: 3.25rem 3rem 2.5rem;
+          border-radius: 8px;
+          background: #fff;
+          box-shadow: 0 12px 32px rgb(15 27 45 / 0.16);
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .sway {
+          transform-origin: 0 270px;
+          animation: sway 7s ease-in-out infinite alternate;
+        }
+        .drift {
+          animation: drift 60s ease-in-out infinite alternate;
+        }
+        .roll {
+          animation: roll 1.4s ease-in-out infinite alternate;
+        }
+      }
+      @keyframes sway {
+        from {
+          transform: rotate(-0.7deg);
+        }
+        to {
+          transform: rotate(0.7deg);
+        }
+      }
+      @keyframes drift {
+        to {
+          transform: translateX(50px);
+        }
+      }
+      @keyframes roll {
+        to {
+          transform: rotate(9deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="scene">
+      <svg
+        fill="none"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        viewBox="0 0 1600 900"
+        preserveAspectRatio="xMinYMax slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <!-- Right half of the balloon; the stripes are this shape, narrower each time. It starts left of 0 so the halves overlap. -->
+          <path id="h" d="M-3-160H0C100-160 156-88 156-8 156 70 97 118 37 176H-3z" />
+          <path id="p" d="M0-98l15 30H8l15 27h-9L32-8H4v38h-8V-8h-28l18-33h-9l15-27h-7z" />
+          <!-- Crew member without arms and legs; the feet are at 0,0 -->
+          <g id="man">
+            <path d="M-5-112H5v14H-5z" fill="#7a3d24" />
+            <circle cy="-118" r="11" fill="#954c2e" />
+            <path d="M-14-121a14 13 0 0 1 28 0q3 0 3 4h-34q0-4 3-4z" fill="#f2b705" />
+            <path d="M-20-96q1-8 10-8H10q9 0 10 8l-4 42h-32z" fill="#f07a4a" />
+            <path d="M-10-104v49M10-104v49M-17-72h34" stroke="#fdf5dc" stroke-width="4" />
+          </g>
+        </defs>
+
+        <!-- Dawn, as on the sign-in page -->
+        <path fill="#cddff9" d="M0 0h1600v900H0z" />
+        <circle cx="700" cy="560" r="640" fill="#e4eefc" />
+        <circle cx="700" cy="560" r="410" fill="#fdece6" />
+        <circle cx="700" cy="560" r="250" fill="#fdf5dc" />
+        <circle cx="700" cy="560" r="112" fill="#fae196" />
+        <path
+          class="drift"
+          stroke="#fff"
+          stroke-width="16"
+          d="M40 176h140M-10 198h120M690 128h160M770 150h130M1380 118h150"
+        />
+        <path
+          fill="#cebcef"
+          d="M0 600l96-76 84 62 170-132 150 128 90 54 130-20 150-110 130 96 110-66 190-132 170 130 130-60v260H0z"
+        />
+        <path
+          fill="#e1d5f5"
+          d="M96 524l84 62 70 120h-80l-50-82zM870 506L720 616l-60 110h120l50-120zM1300 404l-190 132-90 190h130l94-160z"
+        />
+        <path
+          fill="#aecbf4"
+          d="M0 640c120-22 250 50 400 56s250-44 390-40 260 76 420 46 260-82 390-72v270H0z"
+        />
+        <path fill="#3f83e6" d="M0 718c170-38 300 30 470 34s300-60 500-34 360 70 630 0v182H0z" />
+        <path fill="#0057d1" d="M0 790c160-30 300 0 470 20s330 0 510-12 380 40 620-46v148H0z" />
+        <g fill="#0a3f8f">
+          <use href="#p" x="40" y="812" />
+          <use href="#p" transform="translate(96 816)scale(1.4)" />
+
+          <use href="#p" transform="translate(930 822)scale(1.2)" />
+          <path d="M0 836c150-16 290-10 440-4s260 6 400 6 480 10 760-60v122H0z" />
+        </g>
+
+        <!-- Shadows on the grass -->
+        <path
+          d="M340 842h130M262 848h100M600 848h50M690 844h130"
+          stroke="#0b1b33"
+          stroke-width="10"
+          opacity=".3"
+        />
+
+        <!-- Ropes to the pegs -->
+        <path
+          stroke="#0b1b33"
+          stroke-width="3"
+          d="M362 690L206 842M438 690l116 148M200 830l10 18M560 826l-10 18"
+        />
+
+        <g transform="translate(400 396)scale(1.6)">
+          <g class="sway">
+            <use href="#h" fill="#0063e9" />
+            <use href="#h" transform="scale(.885 1)" fill="#02bcfd" />
+            <use href="#h" transform="scale(.603 1)" fill="#fde304" />
+            <use href="#h" transform="scale(-1 1)" fill="#5d13d8" />
+            <use href="#h" transform="scale(-.885 1)" fill="#fb38c0" />
+            <use href="#h" transform="scale(-.603 1)" fill="#fc284c" />
+            <!-- Each panel's shaded side -->
+            <g fill="#0b1b33" opacity=".1">
+              <use href="#h" transform="scale(-.94 1)" />
+              <use href="#h" transform="scale(-.4 1)" />
+              <use href="#h" transform="scale(.4 1)" />
+            </g>
+            <use href="#h" transform="scale(.212 1)" fill="#fe9729" />
+            <use href="#h" transform="scale(-.212 1)" fill="#fe9729" />
+            <!-- Seams give the balloon its round shape -->
+            <path
+              d="M-145-60Q0-34 145-60M-154 20Q0 52 154 20M-112 96Q0 124 112 96"
+              stroke="#fff"
+              stroke-width="1.5"
+              opacity=".5"
+            />
+            <path d="M-37 168h74l-4 18h-66z" fill="#0b1b33" />
+            <path
+              d="M-31 186l9 50M31 186l-9 50M-10 186l2 50M10 186l-2 50"
+              stroke="#0b1b33"
+              stroke-width="2"
+            />
+            <!-- Patches, sewn on -->
+            <path
+              fill="#fdece6"
+              stroke="#954c2e"
+              stroke-width="2"
+              stroke-dasharray="4 4.5"
+              d="M72-22l40-7 7 38-40 7zM-76-84l26 6-6 26-26-6z"
+            />
+            <path d="M-25 238h50l-4 31q-1 5-6 5h-30q-5 0-6-5z" fill="#954c2e" />
+            <path d="M-23 249h46M-22 260h44" stroke="#f9c7b3" stroke-width="2" />
+            <path d="M-25 238h50" stroke="#542b1a" stroke-width="6" />
+          </g>
+        </g>
+
+        <!-- Ladder, with one of the crew rolling the patch flat. The rungs are the dashes of one wide line. -->
+        <g transform="translate(690 840)rotate(-9.2)">
+          <path d="M0 0v-560M40 0v-560" stroke="#542b1a" stroke-width="7" />
+          <path
+            d="M20-20v-530"
+            stroke="#954c2e"
+            stroke-width="36"
+            stroke-dasharray="6 32"
+            stroke-linecap="butt"
+          />
+          <g transform="translate(20 -372)" stroke-width="10">
+            <path d="M-8-56L-9-10M8-56l13 10-8 34" stroke="#1f2937" stroke-width="15" />
+            <path d="M-12-2h6M10-6h6" stroke="#542b1a" />
+            <path d="M16-97l14 18-8 20" stroke="#0057d1" />
+            <path d="M21-58v1" stroke="#954c2e" />
+            <g transform="translate(-16 -96)">
+              <g class="roll">
+                <path d="M-44-9l-14-9" stroke="#1f2937" stroke-width="4" />
+                <path d="M-64-28l7 20" stroke="#8a94a3" />
+                <path d="M0 0l-22 8-20-16" stroke="#0057d1" />
+                <path d="M-44-10v1" stroke="#954c2e" />
+              </g>
+            </g>
+            <use href="#man" />
+          </g>
+        </g>
+
+        <!-- The other one holds the ladder -->
+        <g transform="translate(776 842)" stroke-width="10">
+          <path d="M-8-56l-2 48M8-56l4 48" stroke="#1f2937" stroke-width="15" />
+          <path d="M-16-2h7M12-2h6" stroke="#542b1a" />
+          <path d="M-16-96l-20 14-20-14M16-96l12 20-12 14" stroke="#0057d1" />
+          <path d="M-58-98v1" stroke="#954c2e" />
+          <use href="#man" />
+        </g>
+
+        <!-- Toolbox and safety cone -->
+        <path d="M294 806v-14h36v14" stroke="#1f2937" stroke-width="6" />
+        <path d="M264 818h96v28h-96z" fill="#c92a3a" />
+        <path d="M268 802h88l6 18H262z" fill="#fc284c" />
+        <path d="M284 814v12M340 814v12" stroke="#e2e6ec" stroke-width="7" />
+        <path d="M618 786h12l15 58h-42z" fill="#fe9729" />
+        <path d="M613 806h22l4 14h-30z" fill="#fff" />
+        <path d="M596 842h56v7h-56z" fill="#c85a15" />
+      </svg>
+    </div>
+
+    <main>
+      <p class="tag">Under maintenance</p>
+      <h1>We've landed for repairs</h1>
+      <p id="message" role="status">Our crew is on it. We'll be flying again soon.</p>
+      <div id="timer" hidden>
+        Back in about
+        <div id="left" role="timer"></div>
+        <span id="by"></span>
+      </div>
+      <p class="note">Keep this page open. It takes you back in when we're ready.</p>
+    </main>
+
+    <script>
+      (function () {
+        // The edge function replaces this with { endsAt, remainingSeconds }; both are null without a timer.
+        var state = __MAINTENANCE_STATE__;
+        var $ = function (id) {
+          return document.getElementById(id);
+        };
+        var tile = function (n, unit) {
+          return '<span><b>' + (n < 10 ? '0' : '') + n + '</b>' + unit + '</span>';
+        };
+
+        if (state.remainingSeconds !== null) {
+          // Counts from the time left, not from endsAt: the clock on this computer may be wrong.
+          var end = Date.now() + state.remainingSeconds * 1000;
+          $('by').textContent =
+            'Expected by ' +
+            new Date(state.endsAt).toLocaleTimeString('en-IN', {
+              timeZone: 'Asia/Kolkata',
+              hour: 'numeric',
+              minute: '2-digit',
+            }) +
+            ' IST';
+          var tick = function () {
+            var s = Math.ceil((end - Date.now()) / 1000);
+            $('timer').hidden = s <= 0;
+            if (s <= 0) {
+              clearInterval(ticker);
+              $('message').textContent =
+                "The repairs are taking a little longer than planned. We'll be flying again soon.";
+              return;
+            }
+            $('left').innerHTML =
+              tile(Math.floor(s / 3600), 'hours') +
+              tile(Math.floor(s / 60) % 60, 'min') +
+              tile(s % 60, 'sec');
+          };
+          var ticker = setInterval(tick, 1000);
+          tick();
+        }
+
+        // Reload only once the site answers, so a lost connection does not replace this page with a browser error.
+        setInterval(function () {
+          fetch(location.href, { cache: 'no-store' }).then(
+            function () {
+              location.reload();
+            },
+            function () {},
+          );
+        }, 60000);
+      })();
+    </script>
+  </body>
+</html>

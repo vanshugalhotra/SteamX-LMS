@@ -45,6 +45,16 @@ describe('apiFetch', () => {
     });
   });
 
+  it('reports a 503 even for calls that skip the auth handlers, such as login', async () => {
+    const onServiceUnavailable = vi.fn();
+    setApiHandlers({ onServiceUnavailable });
+    mockFetch(new Response('{}', { status: 503 }));
+    await expect(apiFetch('/auth/login', { skipAuthHandlers: true })).rejects.toMatchObject({
+      status: 503,
+    });
+    expect(onServiceUnavailable).toHaveBeenCalledOnce();
+  });
+
   it('reports 401 and 403 to the global handlers unless the call opts out', async () => {
     const onUnauthorized = vi.fn();
     const onForbidden = vi.fn();

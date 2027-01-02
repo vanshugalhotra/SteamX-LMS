@@ -41,6 +41,11 @@ async function main(): Promise<void> {
   );
 
   console.log('\n✓ Environment started. ECS and RDS are running.');
+  // Not turned off here: the operator checks the site through the bypass link first.
+  console.log(
+    `If maintenance is on, get your bypass link with: pnpm infra:maintenance --${config.envName} status\n` +
+      `Check the site, then reopen it with: pnpm infra:maintenance --${config.envName} off`,
+  );
 }
 
 main().catch((error: unknown) => {

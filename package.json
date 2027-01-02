@@ -37,6 +37,7 @@
     "infra:deploy": "pnpm --dir infra infra:deploy",
     "infra:stop": "pnpm --dir infra infra:stop",
     "infra:start": "pnpm --dir infra infra:start",
+    "infra:maintenance": "pnpm --dir infra infra:maintenance",
     "infra:destroy": "pnpm --dir infra infra:destroy",
     "infra:destroy-data": "pnpm --dir infra infra:destroy-data",
     "infra:destroy-all": "pnpm --dir infra infra:destroy-all",

@@ -33,5 +33,9 @@ export function registerSessionHandlers() {
       }
       // Any other 403 is explained by the screen that made the request.
     },
+    onServiceUnavailable: (error) => {
+      // CloudFront answers the reload with the maintenance page, which returns to this address afterwards.
+      if (hasErrorCode(error, API_ERROR_CODE.MAINTENANCE)) window.location.reload();
+    },
   });
 }

@@ -54,3 +54,20 @@ jobs:
       - run: pnpm test:backend
       - run: pnpm test:frontend
       - run: pnpm build
+
+  # Own job: infra has its own lockfile and needs no database.
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: infra/pnpm-lock.yaml
+      # Not infra:install: it skips pnpm-workspace.yaml, whose overrides the lockfile needs.
+      - run: pnpm --dir infra install --frozen-lockfile
+      - run: pnpm --dir infra build
+      - run: pnpm infra:test
